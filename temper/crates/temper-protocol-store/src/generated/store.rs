@@ -5622,6 +5622,10 @@ pub fn land_refusal_to_record(value: &temper_engine_domain_forge_vocabulary::Lan
         temper_engine_domain_forge_vocabulary::LandRefusal::Words { words: field_000000 } => crate::v25::LandRefusal::Words(crate::v25::OfferRefusalWords {
             words: field_000000.clone()
         }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::Landing { task: field_000000 } => crate::v25::LandRefusal::Landing(crate::v25::OfferWork {
+            task: *field_000000
+        }),
+        temper_engine_domain_forge_vocabulary::LandRefusal::NotLanded => crate::v25::LandRefusal::NotLanded,
     })
 }
 
@@ -5708,6 +5712,13 @@ pub fn land_refusal_to_domain(record: crate::v25::LandRefusal) -> temper_engine_
                 words: field_000000
             }
         },
+        crate::v25::LandRefusal::Landing(held) => {
+            let crate::v25::OfferWork { task: field_000000 } = held;
+            temper_engine_domain_forge_vocabulary::LandRefusal::Landing {
+                task: field_000000
+            }
+        },
+        crate::v25::LandRefusal::NotLanded => temper_engine_domain_forge_vocabulary::LandRefusal::NotLanded,
     }
 }
 

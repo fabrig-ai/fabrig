@@ -236,7 +236,7 @@ record CopyBusy { change: u64 }
 record WayNotExit { way: text 32 exits: list 64 text 32 again: option u32 }
 record RecipeChanged { way: text 32 offered_revision: u64 current_revision: u64 again: option u32 }
 record OfferRefusalWords { words: bytes 1024 }
-enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords }
+enum LandRefusal { no_copy, ended, not_requester: OfferRequester, no_offer, superseded: SupersededOffer, retired, landed, busy: CopyBusy, head_moved: CopyBusy, way_not_exit: WayNotExit, recipe_changed: RecipeChanged, delegate_not_accepted, started: OfferWork, words: OfferRefusalWords, landing: OfferWork, not_landed }
 record LandRefused { task: u64 offer: u32 reason: LandRefusal }
 record BatchFile { path: text 256 text: bytes 16609 }
 record WaysBatchRead { project: u32 offer: list 64 text 32 default: option text 32 = none files: list 62 BatchFile }

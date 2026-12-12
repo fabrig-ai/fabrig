@@ -46,7 +46,9 @@ pub fn reoffered(copy: &w::CopyAnswer, reason: &w::LandRefusal) -> bool {
         | w::LandRefusal::NoOffer
         | w::LandRefusal::Superseded(_)
         | w::LandRefusal::Retired
+        | w::LandRefusal::Landing(_)
         | w::LandRefusal::Landed
+        | w::LandRefusal::NotLanded
         | w::LandRefusal::Busy(_)
         | w::LandRefusal::HeadMoved(_)
         | w::LandRefusal::DelegateNotAccepted
@@ -141,6 +143,9 @@ pub fn refusal(root: &Domain, accept: &Accept, copy: Copy<'_>, words: &Words) ->
     match &accept.answer {
         Accepted::Refused(reason) => {
             let line = refused(root, accept, reason, words);
+            if let w::LandRefusal::Landing(_) = reason {
+                return Some(line);
+            }
             if let Copy::Held(copy) = copy
                 && reoffered(copy, reason)
             {
@@ -169,7 +174,9 @@ fn refused(root: &Domain, accept: &Accept, reason: &w::LandRefusal, words: &Word
         w::LandRefusal::NoOffer => Word::OfferNoOffer,
         w::LandRefusal::Superseded(_) => Word::OfferSuperseded,
         w::LandRefusal::Retired => Word::OfferRetired,
+        w::LandRefusal::Landing(answer) => return words.say(Word::OfferAlreadyLanding, &[Hole::Number(answer.task)]),
         w::LandRefusal::Landed => Word::OfferAlreadyLanded,
+        w::LandRefusal::NotLanded => Word::OfferNotLanded,
         w::LandRefusal::Busy(answer) => return words.say(Word::OfferBusy, &[Hole::Number(answer.change)]),
         w::LandRefusal::HeadMoved(answer) => return words.say(Word::OfferHeadMoved, &[Hole::Number(answer.change)]),
         w::LandRefusal::WayNotExit(_) | w::LandRefusal::RecipeChanged(_) => {

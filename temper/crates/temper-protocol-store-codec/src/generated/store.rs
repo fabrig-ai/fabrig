@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x99, 0x9e, 0x5a, 0x7f, 0x5c, 0xeb, 0xc8, 0x08, 0x4c, 0x50, 0xb9, 0x91, 0xe0, 0x19, 0x5e, 0x9a, 0x5f, 0x6c, 0x82,
-    0x33, 0xe0, 0xf5, 0x28, 0xb2, 0x9a, 0xcb, 0x41, 0xf9, 0x40, 0xe5, 0xf3, 0x67,
+    0x09, 0xd1, 0xeb, 0xef, 0xdb, 0x53, 0x0f, 0x5e, 0x43, 0x7c, 0xc0, 0x12, 0x1e, 0x9f, 0x35, 0x93, 0x8f, 0x45, 0x94,
+    0x49, 0xcf, 0x3f, 0x22, 0x46, 0x83, 0x72, 0x9d, 0x8c, 0xdc, 0x18, 0x59, 0xfb,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -25876,6 +25876,8 @@ pub enum LandRefusal {
     DelegateNotAccepted,
     Started(OfferWork),
     Words(OfferRefusalWords),
+    Landing(OfferWork),
+    NotLanded,
 }
 
 // Record: LandRefusal.
@@ -25895,7 +25897,9 @@ impl LandRefusal {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("OfferWork"),
         skein_codec::bounds::Node::Named("OfferRefusalWords"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
+        skein_codec::bounds::Node::Named("OfferWork"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -25939,6 +25943,8 @@ impl Record for LandRefusal {
             Self::DelegateNotAccepted => field::put(out, &[11], paths::LAND_REFUSAL_TAG),
             Self::Started(value) => { field::put(out, &[12], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
             Self::Words(value) => { field::put(out, &[13], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::Landing(value) => { field::put(out, &[14], paths::LAND_REFUSAL_TAG)?; value.write(limits, out) },
+            Self::NotLanded => field::put(out, &[15], paths::LAND_REFUSAL_TAG),
         }
     }
 
@@ -25959,7 +25965,9 @@ impl Record for LandRefusal {
             11 => Ok(Self::DelegateNotAccepted),
             12 => Ok(Self::Started(OfferWork::read(limits, reader)?)),
             13 => Ok(Self::Words(OfferRefusalWords::read(limits, reader)?)),
-            14..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
+            14 => Ok(Self::Landing(OfferWork::read(limits, reader)?)),
+            15 => Ok(Self::NotLanded),
+            16..=u8::MAX => Err(Problem { path: paths::LAND_REFUSAL_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

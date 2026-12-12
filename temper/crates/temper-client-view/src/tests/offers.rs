@@ -293,6 +293,25 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
 }
 
 #[test]
+fn already_accepted_offers_show_their_changes_state_as_alerts() {
+    const CHANGE: u64 = 812;
+    let (mut root, watch) = chat();
+    deliver(&mut root, watch, Some(&copy()));
+    for (reason, line) in [
+        (
+            w::LandRefusal::Landing(w::OfferWork { task: CHANGE }),
+            b"Already accepted: change T812 is landing.".as_slice(),
+        ),
+        (w::LandRefusal::Landed, b"Not accepted: it has landed."),
+        (w::LandRefusal::NotLanded, b"Not accepted: its change ended without landing."),
+    ] {
+        let attempt = accept(&mut root);
+        answer(&mut root, attempt, w::Outcome::LandRefused(w::LandRefused { task: f::chat::TASK, offer: 2, reason }));
+        assert!(f::find(f::browser_page_view(&root).tree(), Role::Alert, line).is_some(), "{line:?}");
+    }
+}
+
+#[test]
 #[expect(clippy::disallowed_methods, reason = "the assertion locates the refusal within the panel")]
 fn a_tour_accept_uses_only_the_bound_standing_offer_and_keeps_its_refusal() {
     let (mut root, watch, forges) = chat_with_forges();

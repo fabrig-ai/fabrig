@@ -2174,7 +2174,9 @@ pub enum Word {
     OfferNoOffer,
     OfferSuperseded,
     OfferRetired,
+    OfferAlreadyLanding,
     OfferAlreadyLanded,
+    OfferNotLanded,
     OfferBusy,
     OfferHeadMoved,
     OfferWayNotExit,
@@ -3105,7 +3107,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3702;
+const PHRASES: u32 = 3704;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3147,10 +3149,10 @@ const PHRASES: u32 = 3702;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 6966;
+const SEGMENTS: u32 = 6970;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84684;
-const ALL: [Word; 2903] = [
+const ENGLISH_BYTES: u32 = 84755;
+const ALL: [Word; 2905] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -5232,7 +5234,9 @@ const ALL: [Word; 2903] = [
     Word::OfferNoOffer,
     Word::OfferSuperseded,
     Word::OfferRetired,
+    Word::OfferAlreadyLanding,
     Word::OfferAlreadyLanded,
+    Word::OfferNotLanded,
     Word::OfferBusy,
     Word::OfferHeadMoved,
     Word::OfferWayNotExit,
@@ -8275,7 +8279,9 @@ impl Word {
             Self::OfferNoOffer => 10321,
             Self::OfferSuperseded => 10322,
             Self::OfferRetired => 10323,
+            Self::OfferAlreadyLanding => 10369,
             Self::OfferAlreadyLanded => 10324,
+            Self::OfferNotLanded => 10370,
             Self::OfferBusy => 10325,
             Self::OfferHeadMoved => 10326,
             Self::OfferWayNotExit => 10327,
@@ -12653,7 +12659,9 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::OfferNoOffer => (&[b"this chat made no such offer."], &[]),
         Word::OfferSuperseded => (&[b"a newer offer replaced it."], &[]),
         Word::OfferRetired => (&[b"the copy moved on since it was offered."], &[]),
+        Word::OfferAlreadyLanding => (&[b"Already accepted: change T", b" is landing."], &[Number]),
         Word::OfferAlreadyLanded => (&[b"it has landed."], &[]),
+        Word::OfferNotLanded => (&[b"its change ended without landing."], &[]),
         Word::OfferBusy => (&[b"this chat's change T", b" is still landing."], &[Number]),
         Word::OfferHeadMoved => (&[b"change T", b" moved since it was offered."], &[Number]),
         Word::OfferWayNotExit => (&[b"", b" no longer offers ", b"."], &[Name, Name]),

@@ -1423,7 +1423,7 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
         ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
             task,
             offer: 2,
-            reason: forge_top::LandRefusal::Landed
+            reason: forge_top::LandRefusal::Landing { task: change }
         })
     );
     assert_opened_offer(&world, task, change, &offered, &offer_branch);
@@ -1447,6 +1447,14 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     let policy = row.way_policy.as_ref().expect("the chat's recorded landing rule");
     assert!(policy.landing.ci && policy.landing.up_to_date);
     wait_landed(&mut world, CHANNEL, task, change, second);
+    assert_eq!(
+        application(&mut world, 199, 199, Application::AcceptOffer(request)),
+        ApplicationAnswer::Adopt(ApplicationOutcome::LandRefused {
+            task,
+            offer: 2,
+            reason: forge_top::LandRefusal::Landed
+        })
+    );
     replay_chat(&mut world, task, change, second, base_id, &copy_branch);
     world.close();
 }

@@ -372,42 +372,48 @@ fn a_full_accept_history_fits_the_tree_limits() {
 
 #[test]
 fn copy_refusals_show_before_the_list_head_or_alone() {
+    const CHANGE: u64 = 812;
     let mut h = CopyChat::new(&c::Input::empty());
     let mut copy = copy();
     copy.offer = Some(offer(3, READ, Some(b"milestone"), None));
     for (reason, words) in [
-        (w::LandRefusal::NoCopy, "this chat holds no copy."),
-        (w::LandRefusal::Ended, "this chat has ended."),
+        (w::LandRefusal::NoCopy, "Not accepted: this chat holds no copy."),
+        (w::LandRefusal::Ended, "Not accepted: this chat has ended."),
         (
             w::LandRefusal::NotRequester(w::OfferRequester { person: 73 }),
-            "only the person who started this chat accepts its offers.",
+            "Not accepted: only the person who started this chat accepts its offers.",
         ),
-        (w::LandRefusal::NoOffer, "this chat made no such offer."),
-        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 4 }), "a newer offer replaced it."),
-        (w::LandRefusal::Retired, "the copy moved on since it was offered."),
-        (w::LandRefusal::Landed, "it has landed."),
-        (w::LandRefusal::Busy(w::CopyBusy { change: 15 }), "this chat's change T15 is still landing."),
-        (w::LandRefusal::HeadMoved(w::CopyBusy { change: 15 }), "change T15 moved since it was offered."),
+        (w::LandRefusal::NoOffer, "Not accepted: this chat made no such offer."),
+        (w::LandRefusal::Superseded(w::SupersededOffer { newest: 4 }), "Not accepted: a newer offer replaced it."),
+        (w::LandRefusal::Retired, "Not accepted: the copy moved on since it was offered."),
+        (w::LandRefusal::Landing(w::OfferWork { task: CHANGE }), "Already accepted: change T812 is landing."),
+        (w::LandRefusal::Landed, "Not accepted: it has landed."),
+        (w::LandRefusal::NotLanded, "Not accepted: its change ended without landing."),
+        (w::LandRefusal::Busy(w::CopyBusy { change: 15 }), "Not accepted: this chat's change T15 is still landing."),
+        (w::LandRefusal::HeadMoved(w::CopyBusy { change: 15 }), "Not accepted: change T15 moved since it was offered."),
         (
             w::LandRefusal::WayNotExit(w::WayNotExit {
                 way: b"milestone".as_slice().into(),
                 exits: List::with_capacity(0),
                 again: None,
             }),
-            "cowsql no longer offers Milestone.",
+            "Not accepted: cowsql no longer offers Milestone.",
         ),
-        (recipe_changed(None), "cowsql's Milestone changed since it was offered."),
-        (w::LandRefusal::DelegateNotAccepted, "this temper doesn't accept Milestone's offers yet."),
-        (w::LandRefusal::Started(w::OfferWork { task: WORK }), "it already started T16."),
+        (recipe_changed(None), "Not accepted: cowsql's Milestone changed since it was offered."),
+        (w::LandRefusal::DelegateNotAccepted, "Not accepted: this temper doesn't accept Milestone's offers yet."),
+        (w::LandRefusal::Started(w::OfferWork { task: WORK }), "Not accepted: it already started T16."),
         (
             w::LandRefusal::Words(w::OfferRefusalWords { words: b"That check is still red.".as_slice().into() }),
-            "That check is still red.",
+            "Not accepted: That check is still red.",
         ),
     ] {
         h.deliver(&copy);
         let attempt = h.accept(3);
         h.reply(attempt, refused(3, reason));
-        in_order(&shown(&h.frame(120)), &[&format!("Not accepted: {words}\n"), ONE]);
+        let printed = shown(&h.frame(120));
+        let mut lines = printed.lines().map(str::trim_start);
+        assert!(lines.any(|line| line == words), "missing {words:?} in {printed}");
+        assert!(lines.any(|line| line.contains(ONE)), "missing {ONE:?} after {words:?} in {printed}");
     }
     let attempt = h.accept(3);
     copy.offer = None;
