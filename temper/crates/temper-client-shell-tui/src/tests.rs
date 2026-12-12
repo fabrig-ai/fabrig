@@ -2607,7 +2607,9 @@ fn config_changes_and_saves_only_the_picked_preference() {
         let name = match preference {
             Preference::Thinking => "Thinking",
             Preference::Theme => "Theme",
-            Preference::Dial | Preference::StatusAgent => unreachable!("this table changes the local preferences"),
+            Preference::Dial | Preference::StatusAgent | Preference::RunConfinement => {
+                unreachable!("this table changes the local preferences")
+            }
         };
         let frame = text(&mut host);
         assert!(

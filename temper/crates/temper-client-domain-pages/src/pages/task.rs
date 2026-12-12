@@ -502,6 +502,7 @@ impl Task {
             | Act::Decided(_)
             | Act::SetDial { .. }
             | Act::SetStatusAgent { .. }
+            | Act::SetRunConfinement { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)
@@ -666,6 +667,7 @@ impl Task {
             | Act::Decided(_)
             | Act::SetDial { .. }
             | Act::SetStatusAgent { .. }
+            | Act::SetRunConfinement { .. }
             | Act::Terminal(_)
             | Act::Told(_)
             | Act::Remembered(_)

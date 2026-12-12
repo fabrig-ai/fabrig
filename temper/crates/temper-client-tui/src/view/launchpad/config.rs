@@ -3,13 +3,13 @@ use super::{Entry, Launchpad, columns, cut, ink, item, padded, span};
 use crate::{
     Preference, Row, Tui, look,
     theme::ThemeChoice,
-    words::{Word, Words, dial_position, status_agent_value},
+    words::{Word, Words, dial_position, switch_value},
 };
 use skein_lib::List;
 use skein_ui::Builder;
 use temper_client_domain::{
     Domain,
-    pages::{how, status_agent},
+    pages::{how, run_confinement, status_agent},
 };
 
 #[derive(Debug)]
@@ -64,8 +64,18 @@ pub(super) fn read(part: &mut Launchpad, root: &Domain, tui: &Tui, project: u32)
         let row = PreferenceRow {
             preference: Preference::StatusAgent,
             name: Word::ConfigStatusAgent,
-            value: status_agent_value(choice.on),
+            value: switch_value(choice.on),
             hint: Word::ConfigStatusAgentHint,
+            sending: choice.sending,
+        };
+        part.entries.push(Entry::Preference(row)).expect("launchpad preferences");
+    }
+    if let Some(choice) = run_confinement::choice(root, project) {
+        let row = PreferenceRow {
+            preference: Preference::RunConfinement,
+            name: Word::ConfigRunConfinement,
+            value: switch_value(choice.on),
+            hint: Word::ConfigRunConfinementHint,
             sending: choice.sending,
         };
         part.entries.push(Entry::Preference(row)).expect("launchpad preferences");

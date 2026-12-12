@@ -25,6 +25,7 @@ row:
    Theme        auto                             light or dark, or as your terminal says
    Your dial    as set                                      how much agents ask you
    Status agent off                  a brief in the Home page and in the TUI Status
+   Run confinement off                                            applies to new runs
 ```
 
 - **Its name,** "Config", the TUI's own word, the tab row's last, with
@@ -55,16 +56,17 @@ row:
     the TUI Status". While its change is out (4) the value is dim
     (`tui-hint`). The row is drawn only once its read has answered, and
     only while `me`'s role on the project is owner, the role Rename and
-    Delete project read
-    (`../../view-navigation.md`, 1), so a person who isn't an owner sees
-    the three rows above it.
+    Delete project read (`../../view-navigation.md`, 1).
+  - *Run confinement:* "off" or "on" for the selected project (5).
+    Its hint is "applies to new runs". The row appears for deployment
+    owners once the policy is read. The pending value is dim.
 - **Its words** are the TUI's own (`README.md`, *Its words*): no view
   says them.
 - **Nothing to read:** Thinking and Theme draw the TUI's own state, so
   the tab stands at once, with no "Reading" line, and the notes follow
   it as on every tab (`launchpad.md`, 7); Your dial joins them as its
-  document arrives, and Status agent as its read answers, each with no
-  line of its own meanwhile.
+  document arrives. Status agent and Run confinement join as their
+  reads answer, each with no line of its own meanwhile.
 
 ## 2. Changing a preference
 
@@ -72,7 +74,7 @@ row:
   that row's preference to its next value, and the row says it in the
   same frame: Thinking "hidden" and "shown in the conversation" in
   turn; Theme "auto", "light", "dark", then "auto" again; Your dial as
-  3 says and Status agent as 4 says, through the engine. Right does
+  3 says, Status agent as 4 says, and Run confinement as 5 says. Right does
   what Enter does, as on every row (`keys.md`, 2). Up, Down and the
   list's other keys move as on every tab; no other key acts on a
   Config row.
@@ -175,8 +177,22 @@ is the one control drawn for it; the web draws none
   kind 23 is left out of that test, so turning the status agent on
   doesn't end To begin.
 
-## 5. Open questions
+## 5. Run confinement
 
-- **More preferences** come as rows, in the order the person meets
-  them; the request names the tab as their place, and names none yet
-  beyond these four.
+A deployment owner can require confinement for new assignments in the
+selected project. Config reads the deployment's `run-confinement` policy
+(`../../../protocol/configuration/settings-kinds.md`, 1) and shows whether
+it includes that project. The switch is available in the terminal.
+
+On Enter, Space or Right, the client adds or removes the selected
+project and preserves every other active entry. It leaves out inactive
+projects identified by the read. It sends a revision-checked settings
+edit. If that revision is stale, it reads the policy again and applies
+the same requested value to the fresh list once. The request keeps the
+project it was sent for if the person switches projects while it is out.
+The terminal reports the confirmed value or that the change did not go
+through, then refreshes the policy. Assigned attempts keep their mode.
+
+## 6. Open questions
+
+- **More preferences** come as rows, in the order the person meets them.

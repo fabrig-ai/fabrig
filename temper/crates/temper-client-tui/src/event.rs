@@ -69,6 +69,7 @@ pub enum Preference {
     Theme,
     Dial,
     StatusAgent,
+    RunConfinement,
 }
 
 /// A selectable row of the launchpad (temper/docs/design/client/tui/pages/launchpad.md, 7).
