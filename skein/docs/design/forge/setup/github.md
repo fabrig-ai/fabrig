@@ -132,14 +132,18 @@ accepted set; then:
    stops the run as any does, so it answers no account, and what the
    owner holds from an earlier read stands.
 2. **Its permissions and events** against the wanted: contents, pull
-   requests and issues, and merge queues, to write; checks, statuses,
-   actions, administration and metadata to read; never workflows, never
+   requests, issues, merge queues and workflows, to write; checks,
+   statuses, actions, administration and metadata to read; never
    administration to write. The events: push, pull request and its
    reviews and review comments, issue comments, issues, check runs and
    suites, statuses, workflow jobs and runs, branch creation and
    deletion, and merge groups. Each lacking one is named in the outcome,
    `Lacking`, at most the wanted's count, never refused: GitHub asks the
    person to approve what a newer service asks more, on the App's page.
+   An App made before Workflows was wanted, or whose owner removed it,
+   lacks `workflows` to write, named as any other; the forge goes on,
+   its git token minted without it (../connection.md, 5.3). How a
+   person grants what is lacking is the owner's words.
 3. **Its hook,** `GET /app/hook/config`; one whose URL is not
    `https://<slug>.invalid/` is set to it (`PATCH /app/hook/config`),
    when `repair_hook` is true (1.10); otherwise it is read and left.

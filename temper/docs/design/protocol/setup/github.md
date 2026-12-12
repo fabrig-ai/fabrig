@@ -12,20 +12,27 @@ listener's (`../../client/forge/README.md`, the browser's steps).
 
 - **One App per deployment,** public, so that it installs on any
   account (skein's `forge/setup/github.md`, section 1). Its permissions:
-  contents, pull requests, issues and merge queues, write; checks,
-  statuses, actions, administration and metadata, read; never
-  workflows, never administration's write. Its events are skein's
+  contents, pull requests, issues, merge queues and workflows, write;
+  checks, statuses, actions, administration and metadata, read; never
+  administration's write. Its events are skein's
   (`reconcile.md`, 6). Beside them (`../../domain/landing-turn.md`, 1): statuses and actions,
   write,
   so that a project landing by turn has its gates dispatched and its
   receipts and verdicts posted; installations made before keep reading
   only until their owner accepts the new permissions, and adoption says
   so. The `Always` bypass the turn needs is a repository's ruleset's,
-  granted by its admin, never asked by the App. `workflows` stays
-  unasked: a change under `.github/workflows/` (a gate's or a tier's
-  definition, or a member rebased over one) is pushed by a person, and
-  whether GitHub refuses a ref update or a merge that brings one
-  without it is to check.
+  granted by its admin, never asked by the App.
+- **Workflows** lets temper's changes add, change or remove files under
+  `.github/workflows/`, asked by default with nothing more to confirm
+  (the user, 2026-12-12). So an agent may write a workflow, and a
+  workflow on temper's branch runs on GitHub's Actions with what the
+  repository grants it, its secrets included. An owner who doesn't want
+  that removes the permission from the App on GitHub: git's token is
+  then minted without it (skein's `forge/connection.md`, 5.3), a push
+  touching `.github/workflows/` is refused and says why
+  (`../../client/forge/repositories.md`, 4), and every other push, read
+  and landing goes on. Whether GitHub refuses a merge through its API
+  that brings a workflow change without it is to check.
 - **Its hook** points at `https://<slug>.invalid/`, an address that
   never resolves, so GitHub delivers nowhere and holds no secret of
   temper's; the App's changes come from its delivery log (6).

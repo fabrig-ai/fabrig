@@ -25,9 +25,16 @@
 ### 1.2 The mint
 
 - **`POST /app/installations/<id>/access_tokens`,** on the JSON Web
-  Token, `201`, either `Full`, with no body, or `Contents`, with
-  `{"permissions":{"contents":"write"}}`, the git token of a forge's
-  `Event::GitToken`.
+  Token, `201`, one of three scopes (`request::Scope`): `Full`, with no
+  body; `Contents`, with `{"permissions":{"contents":"write"}}`; or
+  `Workflows`, with
+  `{"permissions":{"contents":"write","workflows":"write"}}`. The last
+  two are git's token of a forge's `Event::GitToken`, `Workflows` where
+  the installation holds Workflows to write (1.3) and `Contents`
+  elsewhere (connection.md, 5.3). GitHub refuses a mint asking a
+  permission the installation lacks, `422` "The permissions requested
+  are not granted to this installation." (GitHub's documentation,
+  unchecked live).
 - **Its decoder** keeps `token`, as a `Secret` within `string_bytes`,
   `expires_at`, and the `contents` and `pull_requests` levels of
   `permissions` (`read`, `write`, absent or another word as none). The
@@ -56,8 +63,14 @@
 
 - **`GET /app/installations?per_page=100&page=<n>`,** on the JSON Web
   Token, every page: each row's `id`, `account.login`, `account.id`,
-  `account.type` (`User` or `Organization`), `created_at`, and
-  `suspended_at` not null as suspended.
+  `account.type` (`User` or `Organization`), `created_at`,
+  `suspended_at` not null as suspended, and `permissions.workflows`, the
+  installation's own Workflows level, read as 1.2's levels are; only
+  `write` lets git's token ask it. An installation
+  holds what its owner approved, which may lag the App's: an App's owner
+  who adds a permission waits for each installation's owner to approve
+  it, and GitHub then delivers `installation` `new_permissions_accepted`.
+  `GET /app/installations/<id>` answers the same row.
 - **An installation's repositories:** `GET
   /installation/repositories?per_page=100&page=<n>`, on that
   installation's token, every page: each `id`, `owner.id`,
@@ -111,8 +124,12 @@ Pure functions and decoders; setup/README.md's plans run them.
   and `default_events`. The values are the name, the url, the hook's
   url and the two return addresses; the permissions and events are the
   module's constants, `PERMISSIONS` and `EVENTS` (contents, pull
-  requests, issues and merge queues write; checks, statuses, actions, administration and metadata read; the fourteen
-  events).
+  requests, issues, merge queues and workflows write, in that order;
+  checks, statuses, actions, administration and metadata read; the
+  fourteen events). Workflows lets the App's git token add, change or
+  remove files under `.github/workflows/`; an App's owner who doesn't
+  want that removes it on GitHub, and every other call and push goes on
+  (connection.md, 5.3).
 - **The form's target:** `<web>/settings/apps/new?state=<s>` for a
   person or `<web>/organizations/<org>/settings/apps/new?state=<s>` for
   an organization, `<web>` being `https://github.com` or the fake's

@@ -347,8 +347,9 @@ An installation's tokens are, by the component itself:
   change goes up. Another `4xx` but `429` stops the forge,
   `TokenRefused`, naming the installation and the status: the App's
   permissions do not cover the mint (github-app.md, section 1.2), and
-  asking again would not mend that. Anything else is asked again as a
-  start's read is (3.3).
+  asking again would not mend that. The one exception is a `Workflows`
+  mint answered `422`, which 5.3 takes. Anything else is asked again as
+  a start's read is (3.3).
 - **A token refused in a call,** `401` on an installation's token, ends
   that call `Forbidden` (forgejo.md, section 1.4), and the component mints
   that installation's tokens anew, once until a mint is heard.
@@ -376,11 +377,29 @@ An installation's tokens are, by the component itself:
 
 ### 5.3 Git's tokens
 
-Git pushes with a token narrower than the API's: `contents` alone, for
-the whole installation (github-app.md, section 1.2). The component
-mints it beside the API's token, renews it the same way (5.1), and hands
-each one up as a `git token`, with its installation, account and expiry,
-at each mint.
+Git pushes with a token narrower than the API's, for the whole
+installation (github-app.md, section 1.2): `contents` and `workflows` to
+write where the installation holds Workflows, `contents` alone where it
+doesn't. The component mints it beside the API's token, renews it the
+same way (5.1), and hands each one up as a `git token`, with its
+installation, account and expiry, at each mint.
+
+- **Its scope is the installation's,** as its row in the installations'
+  table last read it (github-app.md, 1.3): `Workflows` where the row
+  reads Workflows to write, `Contents` otherwise. A read of the
+  installations (`connection-calls.md`, 1.4; GitHub's `installation`
+  deliveries, `new_permissions_accepted` among them, ask one) that
+  changes an accepted installation's Workflows makes its git mint due at
+  once, in the new scope; its API token is left as it is.
+- **A `Workflows` mint refused `422`** (the installation lost Workflows
+  after the row was read) stops nothing: the installation's Workflows is
+  taken as none until a read of the installations says otherwise, and
+  its git mint is made again at once as `Contents`. So an App or an
+  installation without Workflows, an App made before temper asked it,
+  one pasted in without it, or one whose owner removed it or hasn't
+  approved it on an installation, keeps every
+  push that doesn't touch `.github/workflows/`, and every read and
+  landing, as before.
 
 - **It keeps only the expiry,** to renew it: the value goes up once, and
   the owner holds it for git, in one git identity per forge whose login
@@ -388,8 +407,8 @@ at each mint.
 - **The owner drops it** at the installation's `Deleted` or `Suspended`,
   and at an `installations` that no longer accepts it. The component
   mints none for those.
-- **GitHub doesn't fully honour the narrowing:** a contents-only git
-  token can still open issues as the bot for its hour, though it is
+- **GitHub doesn't fully honour the narrowing:** a git token can still
+  open issues as the bot for its hour, though it is
   refused an edit (observed 2026-10-20, `token-narrowed-creates-not-edits`,
   github-app.md, section 1.2). The narrowing stays; a second App would
   close the gap, and that is the user's call.

@@ -23,7 +23,8 @@ This document holds git identity credentials, split from [`credentials.md`](cred
   built from the forge component's `Event::GitToken { forge,
   installation, account, token, expires }` and held in memory only, by
   installation. The component mints each token with the App's key, for
-  contents alone, for every accepted installation that is present and
+  contents, and workflows where the installation holds it (skein's
+  `forge/connection.md`, 5.3), for every accepted installation that is present and
   not suspended, and again `renew_before` ahead of its expiry (skein's
   `forge/connection.md`). The login is `x-access-token`; the author
   defaults to the App's bot, `<slug>[bot]` with
