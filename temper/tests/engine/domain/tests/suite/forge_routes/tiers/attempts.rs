@@ -37,7 +37,7 @@ fn offset_run_ids(world: &mut World) {
 
 pub(super) struct CompletedJob {
     pub run: raw::Run,
-    job: raw::Job,
+    pub job: raw::Job,
 }
 
 // Read while the fake still retains the run, independently of Temper's log.
@@ -75,22 +75,26 @@ fn expected_attempt(entry: &CompletedJob, part: TierAttemptPart, commit: skein_f
     }
 }
 
-#[test]
-fn tier_parts_keep_distinct_api_job_ids_and_the_verdict_keeps_the_whole_run() {
+pub(super) fn red_with_jobs() -> (World, engine::Assignment, [u64; 3], u64, [CompletedJob; 4]) {
     let mut world = tier_runs::world(false, Tier::default());
     offset_run_ids(&mut world);
     let (world, chat) = start_chat(world);
     let mut jobs = Vec::new();
-    let (mut world, [cleared, blamed, tip], task) = red_range_in(world, &chat, Some(&mut jobs));
+    let (world, landings, task) = red_range_in(world, &chat, Some(&mut jobs));
     jobs.sort_by_key(|entry| entry.run.number);
-    let [_, whole, rerun, probe] = jobs.as_slice() else { panic!("baseline and three parts") };
+    (world, chat, landings, task, jobs.try_into().unwrap_or_else(|_| panic!("baseline and three parts")))
+}
+
+#[test]
+fn tier_parts_keep_distinct_api_job_ids_and_the_verdict_keeps_the_whole_run() {
+    let (mut world, _, [cleared, blamed, tip], task, [_, whole, rerun, probe]) = red_with_jobs();
     let tip = merge(&world, tip);
     let blamed = merge(&world, blamed);
     let cleared = merge(&world, cleared);
     let expected = [
-        expected_attempt(whole, TierAttemptPart::Whole, tip),
-        expected_attempt(rerun, TierAttemptPart::Rerun, tip),
-        expected_attempt(probe, TierAttemptPart::Probe, blamed),
+        expected_attempt(&whole, TierAttemptPart::Whole, tip),
+        expected_attempt(&rerun, TierAttemptPart::Rerun, tip),
+        expected_attempt(&probe, TierAttemptPart::Probe, blamed),
     ];
     assert_evidence(&world, task, cleared, blamed, &expected);
     until(&mut world, LANDING_TICKS, "restart cut", restart_cut);

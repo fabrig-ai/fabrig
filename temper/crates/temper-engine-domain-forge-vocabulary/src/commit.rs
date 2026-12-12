@@ -7,18 +7,21 @@ use skein_lib::List;
 /// adapter commit nor the adopted repository retains an object format.
 #[must_use]
 pub fn commit_text(commit: &skein_forge::api::Commit) -> Box<[u8]> {
-    let mut length = 20;
-    for byte in &commit[20..] {
-        if *byte != 0 {
-            length = 32;
-            break;
-        }
-    }
     let mut out = List::with_capacity(64);
-    for byte in commit.get(..length).expect("a commit has 20 or 32 bytes") {
+    for byte in commit_bytes(commit) {
         for digit in crate::hex(*byte) {
             out.push(digit).expect("commit digits fit");
         }
     }
     out.into_boxed()
+}
+
+pub(crate) fn commit_bytes(commit: &skein_forge::api::Commit) -> &[u8] {
+    let (short, tail) = commit.split_at_checked(20).expect("a commit has at least 20 bytes");
+    for byte in tail {
+        if *byte != 0 {
+            return commit;
+        }
+    }
+    short
 }

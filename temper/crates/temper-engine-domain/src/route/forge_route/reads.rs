@@ -129,6 +129,16 @@ pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answ
         && let Ok(Answer::Checks(statuses)) = &mut result
     {
         let tiers = domain.forge.logged_tiers(repository, commit);
+        let mut attempts = List::uncapped();
+        for entry in tiers {
+            let (run, check) = match &entry.verdict {
+                forge::LoggedVerdict::Verifying => continue,
+                forge::LoggedVerdict::Cleared { run, .. } => (*run, api::Check::Passed),
+                forge::LoggedVerdict::Red { run, .. } => (*run, api::Check::Failed),
+            };
+            let kept = domain.forge.logged_attempts(repository, &entry.tier, run);
+            forge::checks::append_attempt_checks(&mut attempts, &entry.tier, run, check, kept);
+        }
         let flight = domain.host_calls.render(&right).expect("decoded read");
         let failure = landing_failure(domain, key.task, flight.requester, repository, commit);
         let cap = u32::try_from(smith_domain_run::HostAnswer::CAPACITY).expect("host cap fits u32");
@@ -143,6 +153,7 @@ pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answ
         forge::checks::append_tier_checks(
             statuses,
             tiers,
+            attempts.as_slice(),
             failure,
             domain.limits.forge.client.rows,
             domain.limits.forge.client.op_bytes,

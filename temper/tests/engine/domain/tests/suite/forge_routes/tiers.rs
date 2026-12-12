@@ -1057,11 +1057,9 @@ fn any_task_reads_a_logged_landings_red_tests_and_many_report_names() {
                 }));
                 continue;
             }
-            let (local, forge) = statuses.split_last().expect("local red row");
-            assert!(forge.iter().any(|row| row.context.as_ref() == b"own-check"));
-            assert_eq!(local.context.as_ref(), b"temper/verdict/slow");
+            let local =
+                statuses.iter().rfind(|row| row.context.as_ref() == b"temper/verdict/slow").expect("local red row");
             assert_eq!(local.check, skein_forge::api::Check::Failed);
-            assert!(local.url.is_empty());
             assert_eq!(local.job, None);
             let expected = if many {
                 let names = (0..16).map(|at| format!("suite::t{at:02}")).collect::<Vec<_>>().join(", ");
@@ -1075,6 +1073,126 @@ fn any_task_reads_a_logged_landings_red_tests_and_many_report_names() {
             assert!(std::str::from_utf8(rendered.text()).unwrap().contains(&expected));
         }
     }
+}
+
+fn read_landing_checks(world: &mut World, caller: &engine::Assignment, commit: skein_forge::api::Commit) -> String {
+    let digits = forge_top::commit_text(&commit);
+    let digits = std::str::from_utf8(&digits).expect("hex commit");
+    let input = format!(r#"{{"what":"checks","commit":"{digits}"}}"#);
+    let (text, error) =
+        temper_engine_domain_world::host_tool::forge_host_tool(world, caller, 500, b"read_ci", input.as_bytes());
+    let text = String::from_utf8(text.into_vec()).expect("checks text");
+    assert!(!error, "{text}");
+    text
+}
+
+fn follow_job_line(world: &mut World, caller: &engine::Assignment, line: &str) -> (String, bool) {
+    let fields = line.split_ascii_whitespace().collect::<Vec<_>>();
+    let ["read_ci", "what=job", "commit", commit, "run", run, "job", job, "attempt", attempt] = fields.as_slice()
+    else {
+        panic!("a printed job pin: {line}");
+    };
+    let input = format!(r#"{{"what":"job","commit":"{commit}","run":{run},"job":{job},"attempt":{attempt}}}"#);
+    let (text, error) =
+        temper_engine_domain_world::host_tool::forge_host_tool(world, caller, 501, b"read_ci", input.as_bytes());
+    (String::from_utf8(text.into_vec()).expect("job text"), error)
+}
+
+#[test]
+fn a_red_landing_names_each_part_and_reads_the_rerun_log() {
+    let (mut world, caller, [_, red, tip], _, [_, whole, rerun, probe]) = attempts::red_with_jobs();
+    let red = merge(&world, red);
+    let tip = merge(&world, tip);
+    let words = read_landing_checks(&mut world, &caller, red);
+    let whole_url = tier_runs::run_url(&whole.run);
+    let local = words.lines().skip_while(|line| !line.starts_with("temper/verdict/slow:")).collect::<Vec<_>>();
+    let [verdict, no_job, whole_row, whole_pin, rerun_row, rerun_pin, probe_row, probe_pin] = local.as_slice() else {
+        panic!("red row then three pinned attempt rows: {words}");
+    };
+    assert_eq!(
+        *verdict,
+        format!("temper/verdict/slow: failed slow run 2 found this landing red: suite.alpha, suite.beta. {whole_url}")
+    );
+    assert_eq!(*no_job, "No job attempt resolved from this check's link.");
+    for (entry, part, commit, row, pin) in [
+        (&whole, "judged run", tip, whole_row, whole_pin),
+        (&rerun, "failed-test rerun", tip, rerun_row, rerun_pin),
+        (&probe, "bisection probe", red, probe_row, probe_pin),
+    ] {
+        let attempts::CompletedJob { run, job } = entry;
+        let url = tier_runs::run_url(run);
+        let digits = String::from_utf8(forge_top::commit_text(&commit).into_vec()).expect("hex commit");
+        assert_ne!(run.number, run.id);
+        assert_ne!(u64::from(job.index), job.id);
+        assert_eq!(
+            *row,
+            format!(
+                "temper/tier/slow/test: failed slow run 2 {part}, forge run {}, attempt 1: failed. {url}",
+                run.number
+            )
+        );
+        assert_eq!(*pin, format!("read_ci what=job commit {digits} run {} job {} attempt 1", run.id, job.id));
+    }
+    let failing =
+        rerun.job.steps.iter().find(|step| step.status == raw::StepStatus::Failure).expect("rerun's failing step");
+    let diagnostic = "diagnostic from the failed-test rerun";
+    fake::set_job_log(&mut world.fake, b"org/repo", rerun.job.id, failing.number, diagnostic.as_bytes())
+        .expect("rerun log kept by the forge");
+    let (log, error) = follow_job_line(&mut world, &caller, rerun_pin);
+    assert!(!error && log.ends_with(diagnostic), "{log}");
+}
+
+#[test]
+fn a_runner_fault_leaves_two_pins_but_the_old_log_is_missing() {
+    let (mut world, caller) = chat_world(false, Tier::default());
+    baseline(&mut world);
+    let change = produce(&mut world, &caller, 93, b"file", b"edit checked by slow.yml");
+    verifying(&mut world, change);
+    let landed = merge(&world, change);
+    // Fault the first completion of the second run, not the baseline or retry.
+    world.fake_env.limits.setup_faults = 1000;
+    let raw_head = u64::from_be_bytes(landed[8..16].try_into().expect("fake commit id"));
+    until(&mut world, RUN_TICKS, "the second run's first attempt ended", |world| {
+        tier_runs::runs(world).last().is_some_and(|run| run.commit == raw_head && run.state == raw::RunState::Completed)
+    });
+    world.fake_env.limits.setup_faults = 0;
+    cleared(&mut world, change);
+    let runs = tier_runs::runs(&world);
+    let [_, run] = runs.as_slice() else { panic!("baseline and one judged forge run") };
+    let attempts::CompletedJob { job, .. } = attempts::completed_job(&world, run);
+    let url = tier_runs::run_url(run);
+    let digits = String::from_utf8(forge_top::commit_text(&landed).into_vec()).expect("hex commit");
+    let words = read_landing_checks(&mut world, &caller, landed);
+    let local = words.lines().skip_while(|line| !line.starts_with("temper/tier/slow/")).collect::<Vec<_>>();
+    let [first, first_pin, second, second_pin] = local.as_slice() else {
+        panic!("two attempts on a cleared landing: {words}")
+    };
+    assert_eq!(
+        *first,
+        format!(
+            "temper/tier/slow/test: failed slow run 2 judged run, forge run {}, attempt 1: failed. {url}",
+            run.number
+        )
+    );
+    assert_eq!(
+        *second,
+        format!(
+            "temper/tier/slow/test: passed slow run 2 judged run, forge run {}, attempt 2: passed. {url}",
+            run.number
+        )
+    );
+    let run = run.id;
+    let job = job.id;
+    assert_eq!(*first_pin, format!("read_ci what=job commit {digits} run {run} job {job} attempt 1"));
+    assert_eq!(*second_pin, format!("read_ci what=job commit {digits} run {run} job {job} attempt 2"));
+    let (refusal, error) = follow_job_line(&mut world, &caller, first_pin);
+    assert!(error, "{refusal}");
+    assert_eq!(
+        refusal,
+        format!(
+            "Forge read failed: job missing. No job attempt at head {digits}, run {run}, job {job}, attempt 1, as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids."
+        )
+    );
 }
 
 #[test]

@@ -848,7 +848,7 @@ fn a_decoded_job_zero_read_reaches_the_fake_and_is_answered() {
             break;
         }
     }
-    assert_eq!(world.call_errors.last().expect("host refusal").text.as_ref(), b"Forge read failed: job missing. No job attempt at head 0100000000000000000000000000000000000000, run 2, job 0, attempt 1, as asked. read_ci what=checks at this head names each Actions job's run, job and attempt as read_ci what=job takes them; a link's run number and its index of the job are not those ids.");
+    assert_eq!(world.call_errors.last().expect("host refusal").text.as_ref(), b"Forge read failed: job missing. No job attempt at head 0100000000000000000000000000000000000000, run 2, job 0, attempt 1, as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids.");
     let mut observed = false;
     while let Some(fact) = world.root.pop_fact() {
         if let engine::Fact::ReadRefused { task, attempt, tool, layer, error, job, .. } = fact {

@@ -241,7 +241,7 @@ fn missing_attempt(text: &mut Text, attempt: api::JobAttempt) -> Result<(), Prob
     text.number(attempt.job)?;
     text.add(b", attempt ")?;
     text.number(u64::from(attempt.attempt))?;
-    text.add(b", as asked. read_ci what=checks at this head names each Actions job's run, job and attempt as read_ci what=job takes them; a link's run number and its index of the job are not those ids.")
+    text.add(b", as asked: the forge no longer has it, or never had it. read_ci what=checks names each Actions job's run, job and attempt as read_ci what=job takes them, at the job's head or, for a tier's job, at a landing its run judged; a link's run number and its index of the job are not those ids.")
 }
 
 /// The kind of a forge read's answer no agent read asks for, as the log's
