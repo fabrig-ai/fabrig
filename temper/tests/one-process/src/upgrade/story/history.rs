@@ -417,6 +417,10 @@ fn stock_release(
         release_words(charter, stock, shared_changes, parts);
         charter.policy.tools = released_tools(number, charter.policy.tools);
         assert_eq!(charter.policy.tools, stock.policy.tools.0, "charter {number} changes tools only as named");
+        if number == IMPLEMENTER {
+            assert!(stock.policy.shell, "the stock implementer grants shell");
+        }
+        charter.policy.shell = released_shell(number, charter.policy.shell);
         if number == CHAT {
             // Charter 17 leaves turns and time to the receiving agent; its reserve stays as kept.
             charter.policy.turns = 0;
@@ -734,6 +738,10 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
         }
         _ => tools,
     }
+}
+
+fn released_shell(charter: u32, shell: bool) -> bool {
+    charter == IMPLEMENTER || shell
 }
 
 fn released_wake(charter: u32, part: usize, on: u32) -> u32 {
