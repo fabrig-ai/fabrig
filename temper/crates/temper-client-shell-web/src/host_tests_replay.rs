@@ -272,6 +272,6 @@ fn worker_replacement_keeps_the_last_main_mounted_but_inert() {
     assert!(page.act(Ui::Click { node: busy, modifier: false }, &mut ops).is_none());
     assert!(page.act(Ui::Enter { node: busy, shift: false, composing: false }, &mut ops).is_none());
     assert!(!host.playground_start_over(busy));
-    let setup = node(&host, Role::Button, b"Set up temper");
+    let setup = node(&host, Role::Button, b"Exit playground");
     assert!(page.act(Ui::Click { node: setup, modifier: false }, &mut ops).is_none());
 }

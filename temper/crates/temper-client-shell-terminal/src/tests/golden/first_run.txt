@@ -12,7 +12,7 @@ demo:
   [9] Work
   [10] How work runs
   [11] New change
-  [12] Set up temper
+  [12] Exit playground
   [13] Deployment
   * Pat
 Where:

@@ -562,7 +562,7 @@ pub fn read_complete(page: &mut Page<()>, arrival: &Arrived, milestone: u64) {
     see(page, QUESTION);
     assert_eq!(TreeFace::new(page.tree()).find(&Find::exactly_named(Role::Button, RESOLVE)), Found::Absent);
     go(page, Address::Home { project: PROJECT });
-    find(page, &Find::exactly_named(Role::Link, b"Set up temper"));
+    find(page, &Find::exactly_named(Role::Link, b"Exit playground"));
     let landed = Target::Role { role: Role::Region, name: "Landed, last 24 h · ".as_bytes().into() };
     let link = find(page, &Find::exactly_named(Role::Link, COMMENTS.offer).within(Box::new([landed])));
     assert!(

@@ -86,7 +86,7 @@ fn whiteboard_has_room_for_its_arrival_and_both_tours() {
     let seed = screenplay.arrival();
     let chats = seed.chats.len() + tours;
     let goals = workload.batches.iter().sum::<usize>();
-    // Count the pieces started by the person, the chats and the Triager, then
+    // Count the pieces started by the person and the chats, then
     // both milestones' goals, including the ones the tour starts. Each goal
     // has an inner patch; milestones have none. Keep a landing, implementer
     // and review per patch, three rows for each repair, and eight for handoff.
@@ -94,7 +94,7 @@ fn whiteboard_has_room_for_its_arrival_and_both_tours() {
     let pieces = work + goals + tours;
     let patches = pieces - workload.batches.len();
     let inner_changes = goals + 2; // The two standalone goals also delegate.
-    let retained = chats + 1 + pieces + inner_changes + 3 * patches + 2 * 3 + 8;
+    let retained = chats + pieces + inner_changes + 3 * patches + 2 * 3 + 8;
     assert!(skein_lib::usize_of(caps.tasks.tasks.min(caps.tasks.project_tasks).min(caps.tasks.tree_tasks)) > retained);
     assert!(skein_lib::usize_of(caps.tasks.project_goals) > pieces);
     assert!(skein_lib::usize_of(caps.people.inbox_tasks) > 2 * retained);
@@ -104,9 +104,9 @@ fn whiteboard_has_room_for_its_arrival_and_both_tours() {
     assert!(skein_lib::usize_of(fake.statuses) > 3 * patches + 2 * 3 + 1);
     assert!(skein_lib::usize_of(fake.commits) > 5 * patches + 2 * 3 + 1);
 
-    // Requester-ended chats, Triager and status, two live goal/child
+    // Requester-ended chats, status, two live goal/child
     // pairs, and the cursor and translation tails can all hold places.
-    let active = chats + 2 + 2 * 2 + 2;
+    let active = chats + 1 + 2 * 2 + 2;
     assert!(deployment["workers"][0]["slots"].as_u64().unwrap() > active as u64);
     assert!(skein_lib::usize_of(own.checkout.workspaces.min(own.git_component.operations)) > active);
     assert!(own.root.brief.briefs > 2 * 2 + 1, "two goal/child pairs beside Home");

@@ -1,5 +1,5 @@
 //! Whiteboard opened by restart (temper/docs/design/protocol/setup/playground-laying.md, 3.2 and 6).
-use super::{Driver, ForgeStand, arrival, engine, fixtures, forge, laid, laid_triager};
+use super::{Driver, ForgeStand, arrival, engine, fixtures, forge, laid};
 use jig_domain_core::{documents, reads, tasks};
 use laid::{PERSON, PROJECT, task};
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -209,57 +209,20 @@ fn whiteboard_opens_at_its_arrival() {
 
 #[test]
 fn whiteboard_start_acts_then_lays_its_arrival() {
-    let mut opened = lay_whiteboard_after_start();
-    check_triager_files(&mut opened.0, &opened.1);
-    read_arrival(opened);
+    read_arrival(lay_whiteboard_after_start());
 }
 
-fn check_triager_files(driver: &mut Driver, numbers: &Numbers) {
-    use jig_domain_contract::ops::Op;
-    use jig_domain_core::{Record, people};
-    const NAME: &[u8] = b"triager";
-    const CHARTER: &[u8] = b".temper/charters/triager.md";
-    const ROLE: &[u8] = b".temper/roles/triager.toml";
+fn check_no_role_files(driver: &mut Driver) {
     const HOME: &[u8] = b"playground/whiteboard";
-    let triager = task(numbers, NAME);
-    assert!(driver.root.role_refusals(PROJECT).is_empty());
-    assert!(
-        !driver.store.rows.values().any(|record| matches!(record,
-            engine::Record::Core(Record::People(people::Stored::Acted { act, .. }))
-                if matches!(act.op, Op::MakeStanding { .. } | Op::AmendStanding { .. })
-        )),
-        "restart must not replace or amend the laid role"
-    );
     let (domain, env) = driver.forge.as_mut().expect("Whiteboard's forge").laying();
     let tip = domain.branch(HOME, b"main").expect("home tip");
-    let read = |path: &[u8]| {
-        let raw::Answer::File(file) = domain
-            .inspect(&env.limits, HOME, &raw::Read::File { commit: tip, path: path.into() })
-            .expect("home file reads")
-        else {
-            panic!("the path is a file: {path:?}")
-        };
-        file
+    let raw::Answer::Tree(tree) =
+        domain.inspect(&env.limits, HOME, &raw::Read::Tree { commit: tip }).expect("home tree reads")
+    else {
+        panic!("the home tree")
     };
-    let charter = read(CHARTER);
-    let stock = temper_engine_service_stock::stock::TRIAGER_WORDS
-        .strip_prefix(b"## shared\n\n")
-        .expect("Triager shared heading");
-    assert_eq!(charter.strip_prefix(b"+++\nsettings = \"standing-role\"\n+++\n"), Some(stock));
-    let file = read(ROLE);
-    let parsed = temper_protocol_temper_dir::read_role_file(NAME, &file).expect("laid role file reads");
-    let revision = driver.root.project_temper_revision(PROJECT).expect("home revision laid");
-    assert_eq!(revision.commit, Some(fake::commit_bytes(tip)));
-    assert_eq!(
-        revision.roles.as_ref(),
-        [forge::DotTemperRole { name: NAME.into(), task: triager, file: skein_lib::sha256::digest(&file) }]
-    );
-    let row = driver.task(triager).expect("the laid Triager task");
-    assert_eq!(row.scope(), Some(&tasks::CharterRef::Project(NAME.into())));
-    assert_eq!(row.executor(), tasks::Executor::Agent { charter: 13 });
-    assert_eq!(row.spec.words, parsed.spec);
-    assert_eq!(row.numbers.budget, parsed.budget);
-    assert!(parsed.grant.expect("the Triager has a grant").ways.iter().any(|name| name.as_ref() == b"change"));
+    assert!(!tree.iter().any(|file| file.path.starts_with(b".temper/roles/")));
+    assert!(!tree.iter().any(|file| file.path.as_ref() == b".temper/charters/triager.md"));
 }
 
 fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
@@ -268,13 +231,16 @@ fn read_arrival((mut driver, numbers, _): (Driver, Numbers, Screenplay)) {
     assert!(!driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Assigned { .. })));
     for row in driver.store.rows.values() {
         if let engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row))) = row {
+            assert_ne!(row.flags.ended_by, tasks::EndedBy::Standing, "Whiteboard seeds no standing role");
             assert!(row.open_attempt().is_none(), "task {} has no open attempt", row.number);
         }
     }
     check_work(&mut driver, &numbers);
     check_needs(&mut driver, &numbers);
     check_chats(&mut driver);
-    check_triager(&mut driver, &numbers);
+    check_no_role_files(&mut driver);
+    assert_eq!(driver.root.forge().project_triager(PROJECT), None);
+    check_cursor(&mut driver, &numbers);
     let sign_in = driver.session();
     let home = arrival::home_status(&mut driver, sign_in, PROJECT);
     assert_eq!(home.main, 7);
@@ -446,18 +412,11 @@ fn check_chats(driver: &mut Driver) {
     );
 }
 
-fn check_triager(driver: &mut Driver, numbers: &Numbers) {
-    let triager = task(numbers, b"triager");
-    assert_eq!(driver.root.forge().project_triager(PROJECT), Some(&forge::settings::AreaOwner::Task(triager)));
-    let note = laid_triager::read_now(driver, triager);
-    assert_eq!(
-        note.body.bytes.as_ref(),
-        b"#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you."
-    );
+fn check_cursor(driver: &mut Driver, numbers: &Numbers) {
     let answer = laid::read(driver, reads::Read::Task { task: task(numbers, b"cursor") });
-    let reads::Answer::Document(document) = answer else { panic!("the Triager's change: {answer:?}") };
+    let reads::Answer::Document(document) = answer else { panic!("the owner's change: {answer:?}") };
     let documents::Document::Task(cursor) = document.as_ref() else { panic!("the cursor task: {document:?}") };
-    assert_eq!(cursor.requester, tasks::Party::Task(triager));
+    assert_eq!(cursor.requester, tasks::Party::Person(PERSON));
     assert_eq!(cursor.chip.title.bytes.as_ref(), b"Fix cursor jitter at high zoom");
 }
 

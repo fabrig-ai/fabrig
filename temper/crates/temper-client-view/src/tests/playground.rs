@@ -361,7 +361,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     let [start_over, set_up] = foot.as_slice() else { panic!("two foot buttons") };
     assert_eq!((start_over.role, start_over.name.as_deref()), (Role::Button, Some(b"Start over".as_slice())));
     assert_eq!(start_over.styles.as_slice(), [look::PLAYGROUND_QUIET]);
-    assert_eq!((set_up.role, set_up.name.as_deref()), (Role::Button, Some(b"Set up temper".as_slice())));
+    assert_eq!((set_up.role, set_up.name.as_deref()), (Role::Button, Some(b"Exit playground".as_slice())));
     assert!(set_up.styles.is_empty());
     for (label, action) in [
         (HEAD, Action::Playground(PlaygroundAct::OpenGuide)),
@@ -369,11 +369,11 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
         (START_PAIR, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::PAIR.into() })),
         (START_MILESTONE, Action::Playground(PlaygroundAct::SelectTour { name: f::playground::MILESTONE.into() })),
         (b"Start over", Action::Playground(PlaygroundAct::StartOver)),
-        (b"Set up temper", Action::Forge(temper_client_domain::forge::Act::EndPlayground)),
+        (b"Exit playground", Action::Forge(temper_client_domain::forge::Act::EndPlayground)),
     ] {
         assert_eq!(button(&mut view, label), action);
     }
-    let rail = f::find(view.tree(), Role::Link, b"Set up temper").unwrap();
+    let rail = f::find(view.tree(), Role::Link, b"Exit playground").unwrap();
     assert_eq!(
         crate::act(&mut view, rail, skein_ui::Act::Press),
         Some(Action::Forge(temper_client_domain::forge::Act::EndPlayground))
@@ -383,7 +383,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
     hosted.standalone_playground();
     f::build(&mut hosted, &root);
     let tree = hosted.tree();
-    assert!(f::find(tree, Role::Button, b"Set up temper").is_none());
+    assert!(f::find(tree, Role::Button, b"Exit playground").is_none());
     for style in [look::PLAYGROUND_FOOT, look::PLAYGROUND_PANEL_ACTS] {
         let controls = children(styled(tree, style));
         let [start_over] = controls.as_slice() else { panic!("standalone foot has only Start over") };
@@ -476,7 +476,7 @@ fn the_tourless_guide_reopens_from_the_panel_and_leaving_has_no_button() {
     f::root_event(&mut root, Event::Act { action });
     f::build(&mut view, &root);
     assert_guide(&view, ARRIVAL);
-    let action = button(&mut view, b"Set up temper");
+    let action = button(&mut view, b"Exit playground");
     f::root_event(&mut root, Event::Act { action });
     let tree = f::build(&mut view, &root);
     let panel = panel_node(tree).expect("leaving panel");
@@ -488,7 +488,7 @@ fn the_tourless_guide_reopens_from_the_panel_and_leaving_has_no_button() {
     assert_eq!(crate::act(&mut view, head, skein_ui::Act::Press), None);
     let tree = view.tree();
     assert!(f::find(tree, Role::Dialog, ARRIVAL).is_none());
-    assert!(f::find(tree, Role::Link, b"Set up temper").is_none());
+    assert!(f::find(tree, Role::Link, b"Exit playground").is_none());
 }
 
 #[test]

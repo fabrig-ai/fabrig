@@ -1,5 +1,5 @@
 //! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
-use super::{Driver, core, engine, history, laid, laid_triager, whiteboard::lay_whiteboard};
+use super::{Driver, core, engine, history, laid, whiteboard::lay_whiteboard};
 use core::{reads, tasks as t};
 use jig_domain_contract::ops::{Batch, MessageKind, Op, party};
 use jig_domain_host::LinkUp;
@@ -178,27 +178,6 @@ fn whiteboard_ask_temper_answers_a_fresh_opening() {
             .starts_with(b"How whiteboard's work runs lives in its .temper/ files")
     );
     no_holds(&driver, "Ask temper chat");
-}
-
-#[test]
-fn whiteboard_triager_revises_its_now_on_new_words() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
-    let triager = laid::task(&numbers, b"triager");
-    let before = laid_triager::read_now(&mut driver, triager);
-    connect(&mut driver);
-    let words = b"How are the open issues looking now?";
-    say(&mut driver, triager, words);
-    let run = super::arrival::assignment(&driver, |run| run.task == triager);
-    assert!(run.messages.iter().any(|message| message.words.as_ref() == words));
-    play(&mut driver, &model(&screenplay), &run, None);
-    let after = laid_triager::read_now(&mut driver, triager);
-    assert_eq!((after.number, after.revision), (before.number, before.revision + 1));
-    assert_eq!(after.writer, core::notes::Author::Task { task: triager, attempt: run.attempt });
-    assert_eq!(
-        after.body.bytes.as_ref(),
-        b"#12: the cursor jitter fix is tracked.\n#13 PDF export and #14 board sorting are left for you."
-    );
-    no_holds(&driver, "Triager Now");
 }
 
 fn close_unrelated_pulls(

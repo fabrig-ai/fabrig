@@ -1,4 +1,4 @@
-//! Expand stock chat, goal, change, review, repair, standing and status turns
+//! Expand stock chat, goal, change, review, repair and status turns
 //! (temper/docs/design/protocol/setup/playground.md, 4–5).
 use super::source::{
     self, Build, Chat, File, Fix, Goal, Patch, Piece, Question, ReviewFix, Route, Shape, Source, Text,
@@ -17,8 +17,6 @@ const HEAD: Take = Take::system(b"head", b"\nHead: ", b"\n");
 const CREDIT: Take = Take::conversation(b"question", b", question ", b" answerer task ");
 const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
 const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
-const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
-const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
 
 pub(super) const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
 const PULL: Take = Take::system(b"pull", b"\nPull request: #", b"\n");
@@ -69,7 +67,6 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     // Specific review subjects precede the common receipt prefix at the same
     // byte. The brief's named head is still read before returning any verdict.
     keep(&mut cued, ordinary_review(&source.review_approval))?;
-    keep(&mut cued, triager(source))?;
     // A completed milestone is listed before the open findings in the ordinary brief.
     keep(&mut cued, status(b"\n- Comments on boards: complete at ", &source.status_comments_complete))?;
     keep(
@@ -364,82 +361,6 @@ fn report_note(report: &[u8]) -> Turn {
 
 fn scope() -> Json {
     obj(Box::new([(b"kind", s(b"goal")), (b"project", s(b"{{#project}}")), (b"goal", s(b"{{#task}}"))]))
-}
-
-fn headline(words: &[u8]) -> &[u8] {
-    let at = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
-    words.get(..at).expect("first line in words")
-}
-
-fn now_detail(words: &[u8]) -> &[u8] {
-    words.strip_prefix(headline(words)).expect("words start with headline").strip_prefix(b"\n").unwrap_or(b"")
-}
-
-fn triager(source: &Source) -> Script {
-    // Standing runs pass the Task section in the opening message.
-    const ROLE_TASK: Take = Take::conversation(b"task", b"[This task: ", b",");
-    const ROLE_PROJECT: Take = Take::conversation(b"project", b", in project ", b"]");
-    let role = &source.triager;
-    let change = source.piece(&role.start);
-    let standing = source.arrival.triager.as_ref().expect("Whiteboard has a Triager");
-    let mut script = Script::new(&task_cue(&standing.words), false);
-    let revise = Turn::call(
-        b"note",
-        obj(Box::new([
-            (b"scope", scope()),
-            (b"description", s(b"now")),
-            (b"headline", s(headline(&role.again))),
-            (b"body", s(now_detail(&role.again))),
-            (b"name", s(b"{{#now}}")),
-            (b"recalled", s(b"{{#revision}}")),
-        ])),
-    )
-    .taking(&[ROLE_TASK, ROLE_PROJECT, NOW, REVISION]);
-    let initial = Turn::call(
-        b"note",
-        obj(Box::new([
-            (b"scope", scope()),
-            (b"description", s(b"now")),
-            (b"headline", s(headline(&standing.now))),
-            (b"body", s(now_detail(&standing.now))),
-        ])),
-    )
-    .taking(&[ROLE_TASK, ROLE_PROJECT]);
-    // A recall receipt puts the headline directly below the description.
-    // The brief's NotesIndex only lists `N rR: now`, without the body.
-    // If both reads come back together, the Now hit outranks #12.
-    let recalled = read::joined(&[b": now\n", headline(&standing.now)]);
-    let recalled_again = read::joined(&[b": now\n", headline(&role.again)]);
-    let revision_turn = script.turns.len();
-    script.add(&recalled, revise);
-    if recalled_again != recalled {
-        script.inputs.push((recalled_again, revision_turn)).expect("the revised Now shares its revision turn");
-    }
-    script.add(DELEGATED, initial);
-    script.add(NOTE_WRITTEN, Turn::tools(Box::new([wait()])));
-    script.add(
-        &role.read_issue,
-        Turn::call(
-            b"start",
-            obj(Box::new([(b"way", s(b"change")), (b"words", s(&source::words(&change.title, &change.words)))])),
-        ),
-    );
-    script.add(
-        b"",
-        Turn::tools(Box::new([
-            call(
-                b"recall",
-                obj(Box::new([
-                    (b"kind", s(b"search")),
-                    (b"scopes", array(Box::new([scope()]))),
-                    (b"query", s(b"now")),
-                ])),
-            ),
-            call(b"read_issues", obj(Box::new([(b"what", s(b"items")), (b"item_kind", s(b"issue"))]))),
-        ]))
-        .taking(&[ROLE_TASK, ROLE_PROJECT]),
-    );
-    script
 }
 
 fn status(cue: &[u8], words: &[u8]) -> Script {

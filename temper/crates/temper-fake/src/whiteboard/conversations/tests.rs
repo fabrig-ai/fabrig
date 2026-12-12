@@ -143,12 +143,6 @@ fn turns_decode_and_replay_through_the_shared_model_until_each_arrival_stop() {
             }
         }
     }
-    let triager = seed.triager.as_ref().expect("Triager at arrival");
-    let opening = opening(&triager.conversation);
-    assert!(opening.starts_with(&[b"## Task\n\n".as_slice(), &triager.words, b"\n"].concat()));
-    assert!(text(&opening).contains("\nWays: change\n"));
-    replay.check(&fixture.model, b"", &triager.conversation, &triager.name);
-    assert_wait(&triager.conversation);
 }
 
 #[test]
@@ -188,14 +182,6 @@ fn tool_results_and_news_name_the_laid_tasks_notes_offers_and_commits() {
             text(&commit_text(&merge))
         )));
     }
-    let triager = &seed.triager.as_ref().expect("Triager").conversation;
-    assert_eq!(said(triager, "start"), format!("Delegated tasks: {}", fixture.task("cursor")));
-    assert_eq!(said(triager, "note"), format!("Note {} revision 1 written · 2 lines", note(b"triager")));
-    let now = json(&call(triager, "note"));
-    assert_eq!(now["headline"], "#12: started the cursor jitter fix.");
-    assert_eq!(now["scope"]["goal"], fixture.task("triager"));
-    assert_eq!(now["scope"]["project"], 1_u32);
-
     // temper-worker-domain/src/smith_delivery.rs: offer_text, detached/no branch.
     let dependencies = fixture.changed("dependencies");
     let japanese = fixture.changed("japanese");

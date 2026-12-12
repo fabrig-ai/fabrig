@@ -5,8 +5,8 @@ use jig_protocol_config::{Path, read::Object};
 use skein_json::{Document, Kind};
 use skein_lib::{Duration, List, Set, bytes};
 use temper_engine_domain_forge_vocabulary::playground_story::{
-    ChatKind, Name, Seed, SeedBrief, SeedChat, SeedCheck, SeedOffer, SeedTimes, SeedTriager, Story, Tour, TourLook,
-    TourPanel, TourPlace, TourPoint, TourStep, TourWhen,
+    ChatKind, Name, Seed, SeedBrief, SeedChat, SeedCheck, SeedOffer, SeedTimes, Story, Tour, TourLook, TourPanel,
+    TourPlace, TourPoint, TourStep, TourWhen,
 };
 
 mod arrival;
@@ -21,7 +21,6 @@ pub(super) struct Source {
     pub pieces: Box<[Piece]>,
     pub chats: Box<[Chat]>,
     pub ask_temper: Box<[Reply]>,
-    pub triager: Triager,
     pub review_approval: Text,
     pub status_comments_complete: Text,
     pub otherwise: Text,
@@ -165,12 +164,6 @@ pub(super) struct Offer {
 pub(super) struct Read {
     pub path: Text,
     pub cue: Text,
-}
-
-pub(super) struct Triager {
-    pub start: Name,
-    pub read_issue: Text,
-    pub again: Text,
 }
 
 pub(super) fn words(title: &[u8], body: &[u8]) -> Text {
@@ -339,7 +332,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let chat_rows = root.records(d, b"chats", 1, 8)?;
     let tour_rows = root.records(d, b"tours", 1, 2)?;
     let chat_count = chat_rows.len().saturating_add(tour_rows.len());
-    let mut names = Set::with_capacity(rows.len().saturating_add(chat_count).saturating_add(1));
+    let mut names = Set::with_capacity(rows.len().saturating_add(chat_count));
     let mut pieces = List::with_capacity(rows.len());
     for row in rows.into_boxed() {
         let item = piece(d, row)?;
@@ -357,7 +350,6 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
         chats.push(seed).expect("one seed per chat");
         row.finish(d)?;
     }
-    let (triager, role) = triager(d, &mut root, pieces.as_slice(), &mut origins, &mut names)?;
     let mut tours = List::with_capacity(tour_rows.len());
     for row in tour_rows.into_boxed() {
         let path = row.path.clone();
@@ -377,7 +369,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     root.finish(d)?;
     let pieces = pieces.into_boxed();
     let expanded = arrival::pieces(&pieces, &mut origins, &review_approval)?;
-    let arrival = Seed { chats: chats.into_boxed(), pieces: expanded, triager: Some(role), brief: Some(brief) };
+    let arrival = Seed { chats: chats.into_boxed(), pieces: expanded, triager: None, brief: Some(brief) };
     let story = Story { project, owner, name, landing, tours: tours.into_boxed() };
     Ok(Source {
         story,
@@ -386,7 +378,6 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
         pieces,
         chats: scripts.into_boxed(),
         ask_temper,
-        triager,
         review_approval,
         status_comments_complete,
         otherwise,
@@ -430,45 +421,6 @@ fn brief(d: &Document, root: &mut Record) -> Result<SeedBrief, Refusal> {
     let at = row.offset(d, b"ago")?;
     row.finish(d)?;
     Ok(SeedBrief { points, at })
-}
-
-fn triager(
-    d: &Document,
-    root: &mut Record,
-    pieces: &[Piece],
-    origins: &mut arrival::Origins,
-    names: &mut Set<Name>,
-) -> Result<(Triager, SeedTriager), Refusal> {
-    let at = root.required(d, b"triager")?;
-    let mut row = root.nested(d, at, b"triager")?;
-    let name = row.name(d)?;
-    unique(names, &name, &row.path)?;
-    let times = row.times(d)?;
-    if name.as_ref() != b"triager" {
-        return Err(row.why(b"name", b"must name the role in the home tree"));
-    }
-    let Ok(role) = temper_protocol_temper_dir::read_role_file(&name, super::ROLE_FILE) else {
-        return Err(row.why(b"name", b"the home role file does not read"));
-    };
-    let start = row.text(d, b"start", 32)?;
-    let target = find(pieces, &start, &row, b"start")?;
-    let Some(at) = &target.at else {
-        return Err(row.why(b"start", b"must name a seeded change"));
-    };
-    let eligible = match at.state {
-        AtState::Checking(_) => true,
-        AtState::Asking | AtState::Waiting | AtState::Running | AtState::Landed => false,
-    };
-    if !eligible || at.times.created > times.created || at.times.created < times.activity {
-        return Err(row.why(b"start", b"must name a checking change started during the Triager session"));
-    }
-    arrival::bind(origins, &start, arrival::Origin::Triager, &row.path.member(b"start"))?;
-    let read_issue = row.text(d, b"read_issue", 256)?;
-    let now = row.text(d, b"now", 4096)?;
-    let again = row.text(d, b"again", 4096)?;
-    row.finish(d)?;
-    let role = SeedTriager { name, words: role.spec, now, times, conversation: Box::new([]) };
-    Ok((Triager { start, read_issue, again }, role))
 }
 
 fn arrival_chat(
