@@ -154,7 +154,7 @@
       {"title":"Landed","words":"The change is in main. Look around or run a milestone next.","when":"landed","points_at":"chat-work",
         "panel":{"words":"Grid snapping is on main: shapes now line up by their corners.","look":[{"at":"work","label":"Open the change","words":"checks and review"}]}}
     ]},
-    {"name":"milestone","title":"Run a milestone","length":"About three minutes","reply_pace":{"reply_ms":{"min":3750,"max":4650}},"request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
+    {"name":"milestone","title":"Run a milestone","length":"About three minutes","reply_pace":{"reply_ms":{"min":1200,"max":1800}},"request":"Add comments to boards","offer":"comments","way":"milestone","reads":[
       {"path":"client/src/sync/doc.ts","cue":"The document applies operations"},
       {"path":"client/src/canvas/render.ts","cue":"Paint the shapes in board order"}
     ],"landed":"The comments milestone ended: threads, pins, mentions and resolution are on main.","steps":[

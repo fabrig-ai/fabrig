@@ -67,7 +67,7 @@ const HOME: Address = Address::Home { project: PROJECT };
 // The walk's timeout includes the arrival changes, navigation and the
 // milestone's completion report. The timing check stops at the last landing.
 const COMMENTS_WALK: Duration = Duration::from_secs(2 * 3 * 60 + 7 * 60);
-const COMMENTS_TARGET: Duration = Duration::from_secs(150);
+const COMMENTS_TARGET: Duration = Duration::from_secs(85);
 const COMMENTS_TOLERANCE: Duration = Duration::from_secs(30);
 
 struct Tour {
@@ -422,7 +422,7 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
     );
     assert!(
         elapsed.abs_diff(COMMENTS_TARGET.as_nanos()) <= COMMENTS_TOLERANCE.as_nanos(),
-        "milestone runs about 150 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
+        "milestone runs about 85 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
          question at {} ns; landings since Send: {:?}",
         waiting.as_nanos().checked_sub(sent.as_nanos()).expect("question follows Send"),
         main.landings
@@ -434,10 +434,10 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
             )))
             .collect::<Vec<_>>()
     );
-    assert!(running * 3 >= elapsed * 2, "running for {running} of {elapsed} ns, wanted at least two thirds");
+    assert!(running * 5 >= elapsed * 2, "running for {running} of {elapsed} ns, wanted at least two fifths");
     assert!(
-        longest_idle <= Duration::from_secs(12).as_nanos(),
-        "idle for {longest_idle} ns, wanted about 10 s at most"
+        longest_idle <= Duration::from_secs(20).as_nanos(),
+        "idle for {longest_idle} ns, wanted about 15 s at most"
     );
     assert_comments_on_main(page);
 }

@@ -3,7 +3,7 @@ use super::reading::read_work;
 use super::{Accepted, Armed, Instance, Ledger, Question, Red, forge, running};
 use alloc::boxed::Box;
 use forge::playground_story::{TourFocus, TourPoint, TourQuestion, TourReached, TourStep, TourWhen};
-use jig_domain_contract::ops::{Active, Phase, RunContext};
+use jig_domain_contract::ops::{Phase, RunContext};
 use jig_domain_core::{
     engine::application::{Facts, Read as FactRead},
     people,
@@ -240,8 +240,10 @@ impl Ledger {
             return None;
         }
         let mut tasks = List::with_capacity(work_tasks);
+        // A started goal stays active between its agent's runs, while its changes build and check: two
+        // active at once run side by side, whether or not their agents' runs overlap at this read.
         for goal in &snapshot.delegates {
-            if let Phase::Active(Active::Running { .. }) = &goal.phase
+            if let Phase::Active(_) = &goal.phase
                 && accepted.goals.contains(&goal.task)
             {
                 tasks.push(goal.task).expect("room for the next running goal");

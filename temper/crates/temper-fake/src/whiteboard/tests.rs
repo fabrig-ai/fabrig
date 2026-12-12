@@ -443,7 +443,7 @@ fn task_brief(charter: &str, title: &str) -> String {
 
 const UNPACED: core::ops::RangeInclusive<u64> = 0..=0;
 const PAIR_PACE: core::ops::RangeInclusive<u64> = 800..=1_600;
-const MILESTONE_PACE: core::ops::RangeInclusive<u64> = 3_750..=4_650;
+const MILESTONE_PACE: core::ops::RangeInclusive<u64> = 1_200..=1_800;
 
 fn reply(
     doc: &llm::Document,

@@ -111,7 +111,7 @@ fn work(tasks: &[u64]) -> client::TourFocus {
     client::TourFocus::Work { tasks: tasks.into() }
 }
 
-fn phase(d: &Driver, task: u64) -> bool {
+fn running(d: &Driver, task: u64) -> bool {
     d.task(task).is_some_and(|row| matches!(row.phase, tasks::Phase::Active(tasks::Active::Running { .. })))
 }
 
@@ -147,11 +147,16 @@ fn accepted_milestone() -> Milestone {
     tour.reached(1, None);
     let (offline, goals) = tour.accept(114, other);
     let [conflict, cache] = *goals else { panic!("the fixture offered two Offline goals") };
-    assert!(phase(&tour.driver, conflict) && phase(&tour.driver, cache), "two unrelated goals running");
+    assert!(running(&tour.driver, conflict) && running(&tour.driver, cache), "two unrelated goals running");
 
     let (task, [pins, mentions]) = accept_comments(&mut tour);
-    assert!(phase(&tour.driver, pins) ^ phase(&tour.driver, mentions), "only one bound goal has a slot");
-    tour.reached(3, Some(work(&[task])));
+    for goal in [pins, mentions] {
+        let row = tour.driver.task(goal).expect("accepted Comments goal");
+        assert!(matches!(row.phase, tasks::Phase::Active(_)), "goal T{goal}: {:?}", row.phase);
+    }
+    // The Offline goals occupy the other slots; the Comments agent runs cannot overlap yet.
+    assert!(running(&tour.driver, pins) ^ running(&tour.driver, mentions), "only one bound goal has a slot");
+    tour.reached(4, Some(work(&[pins, mentions])));
     let offline_chat = other;
     Milestone { tour, task, pins, mentions, offline, offline_chat, conflict, cache }
 }
@@ -172,7 +177,7 @@ fn accept_comments(tour: &mut Tour) -> (u64, [u64; 2]) {
 fn a_milestone_tour_follows_only_its_accepted_work() {
     let Milestone { mut tour, task, pins, mentions, offline, offline_chat, conflict, cache } = accepted_milestone();
     park(&mut tour.driver, cache, 0);
-    assert!(phase(&tour.driver, pins) && phase(&tour.driver, mentions), "both bound goals now have slots");
+    assert!(running(&tour.driver, pins) && running(&tour.driver, mentions), "both bound goals now have slots");
     tour.reached(4, Some(work(&[pins, mentions])));
 
     let unbound_question = arrival::ask_at_chat(&mut tour.driver, conflict, offline, offline_chat, OFFLINE_QUESTION);
