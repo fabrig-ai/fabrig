@@ -6,21 +6,38 @@ use skein_lib::{Env, List, Queue};
 use temper_engine_domain_boundary::routing::{Work, procedure_step};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_limits::Limits;
-fn projected_words(forge: &forge::Domain, task: u64, projection: &[u8]) -> Option<Box<[u8]>> {
+fn projected_words(
+    forge: &forge::Domain,
+    task: u64,
+    projection: &forge::TierProjection,
+    spec_bytes: u32,
+) -> Option<Box<[u8]>> {
     let row = forge.procedure_context(task)?;
-    let bound = u32::try_from(row.spec.words.len().checked_add(projection.len())?.checked_add(1)?).ok()?;
+    let mut room = skein_lib::usize_of(spec_bytes);
+    for parameter in &row.spec.parameters {
+        if let tasks::Parameter::Bytes { value, .. } = parameter {
+            room = room.saturating_sub(value.len());
+        }
+    }
+    compose(&row.spec.words, projection, room)
+}
+
+fn compose(existing: &[u8], projection: &forge::TierProjection, room: usize) -> Option<Box<[u8]>> {
+    let bound = u32::try_from(
+        existing.len().checked_add(projection.parts.len())?.checked_add(projection.jobs.len())?.checked_add(1)?,
+    )
+    .ok()?;
     let mut combined = List::with_capacity(bound);
-    for byte in &row.spec.words {
-        combined.push(*byte).expect("measured words");
-    }
+    append(&mut combined, existing);
     if combined.as_slice().last() != Some(&b'\n') {
-        combined.push(b'\n').expect("separator");
+        append(&mut combined, b"\n");
     }
-    for byte in projection {
-        combined.push(*byte).expect("measured projection");
-    }
+    append(&mut combined, &projection.parts);
+    append(&mut combined, &projection.jobs);
     let combined = combined.as_slice();
     let mut words = List::with_capacity(bound);
+    let mut jobs = List::with_capacity(bound);
+    let mut remainder = None;
     let mut from = 0;
     for at in 0..combined.len() {
         if combined.get(at) != Some(&b'\n') {
@@ -28,16 +45,61 @@ fn projected_words(forge: &forge::Domain, task: u64, projection: &[u8]) -> Optio
         }
         let line = combined.get(from..=at).expect("bounded projection line");
         from = at.checked_add(1).expect("bounded line cursor");
-        if has_run(combined, line) {
-            continue;
-        }
-        if skein_lib::bytes::find(words.as_slice(), line).is_none() {
-            for byte in line {
-                words.push(*byte).expect("measured projection");
+        if job_line(line) {
+            if !jobs.as_slice().contains(&line) {
+                jobs.push(line).expect("at most one line per byte");
             }
+        } else if line.starts_with(b"and ") && skein_lib::bytes::find(line, b" more job attempts").is_some() {
+            remainder = Some(line);
+        } else if !has_run(combined, line) && skein_lib::bytes::find(words.as_slice(), line).is_none() {
+            append(&mut words, line);
         }
     }
+    let mut omitted = 0_u64;
+    for line in jobs.as_slice() {
+        if fits(&words, line, room) {
+            append(&mut words, line);
+        } else {
+            omitted = omitted.checked_add(1).expect("at most one line per byte");
+        }
+    }
+    let added = if omitted > 0 { Some(remainder_line(omitted, projection.landing_tip)) } else { None };
+    if let Some(line) = added.as_deref().or(remainder)
+        && fits(&words, line, room)
+    {
+        append(&mut words, line);
+    }
     Some(words.into_boxed())
+}
+
+fn fits(words: &List<u8>, line: &[u8], room: usize) -> bool {
+    line.len() <= room.saturating_sub(skein_lib::usize_of(words.len()))
+        && line.len() <= skein_lib::usize_of(words.room())
+}
+
+fn job_line(line: &[u8]) -> bool {
+    line.starts_with(b"Judged run job ")
+        || line.starts_with(b"Failed-test rerun job ")
+        || line.starts_with(b"Bisection probe job ")
+}
+
+fn append(words: &mut List<u8>, bytes: &[u8]) {
+    for byte in bytes {
+        words.push(*byte).expect("measured projection");
+    }
+}
+
+fn remainder_line(omitted: u64, landing_tip: Option<[u8; 32]>) -> Box<[u8]> {
+    let mut line = List::with_capacity(128);
+    append(&mut line, b"and ");
+    append(&mut line, skein_lib::Decimal::of(omitted).as_bytes());
+    append(&mut line, b" more job attempts");
+    if let Some(tip) = landing_tip {
+        append(&mut line, b"; read_ci what=checks commit=");
+        append(&mut line, &forge::commit_text(&tip));
+    }
+    append(&mut line, b"\n");
+    line.into_boxed()
 }
 
 fn has_run(words: &[u8], line: &[u8]) -> bool {
@@ -52,11 +114,12 @@ fn has_run(words: &[u8], line: &[u8]) -> bool {
 }
 
 #[must_use]
-pub fn projection_needed(forge: &forge::Domain, task: u64) -> bool {
-    let Some(projection) = forge.tier_execution_words(task) else { return false };
-    let Some(words) = projected_words(forge, task, &projection) else { return false };
+pub fn projection_needed(forge: &forge::Domain, task: u64, spec_bytes: u32) -> bool {
+    let Some(projection) = forge.tier_projection(task) else { return false };
+    let Some(words) = projected_words(forge, task, &projection, spec_bytes) else { return false };
     match forge.procedure_context(task) {
-        Some(row) => row.spec.words != words,
+        // A batch that fits no lines and no marker still needs a successful step.
+        Some(row) => !projection.jobs.is_empty() || row.spec.words != words,
         None => false,
     }
 }
@@ -97,7 +160,7 @@ pub fn tier_decision(
     env: &Env<Limits>,
     task: u64,
     choice: forge::TierDecision,
-    projection: Option<Box<[u8]>>,
+    projection: Option<forge::TierProjection>,
 ) {
     let Some((connector, code, step)) = forge.offered_step(task) else { return };
     if connector != connector_number || code != 4 {
@@ -124,9 +187,9 @@ pub fn tier_decision(
             ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words }))
         }
     };
-    let projection = projection.or(forge.tier_execution_words(task));
+    let projection = projection.or(forge.tier_projection(task));
     if let Some(projection) = projection {
-        decision.words = projected_words(forge, task, &projection);
+        decision.words = projected_words(forge, task, &projection, env.limits.tasks.spec_bytes);
     }
     work.push(procedure_step(connector, task, step, code, decision));
 }

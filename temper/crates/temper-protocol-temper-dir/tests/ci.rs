@@ -27,6 +27,11 @@ fn form_faults_name_the_key_and_its_line() {
         (b"\n[[gates]]\nname = 'one'\nworkflow = 'one.yml'\n\n\nblocking = 1\n", 7, b"`blocking`: true or false"),
         (b"\n\n\n[[gates]]\nname = 'one'\nblocking = true\n", 4, b"`[[gates]]` has no `workflow`"),
         (b"\n[[tiers]]\nname = 'nightly'\nworkflow = 'ci.yml'\nformat = 'lines'\n", 2, b"`[[tiers]]` has no `artifact`"),
+        (
+            b"[[tiers]]\nname = 'tier'\nworkflow = 'ci.yml'\nartifact = 'tests'\nformat = 'lines'\nresults = false\n",
+            6,
+            b"`results`: text",
+        ),
         (b"unknown = true\nformat = 0\n", 2, b"format: a whole number from 1"),
         (
             b"unknown = true\nformat = 2\n",
@@ -66,6 +71,7 @@ fn absent_keys_take_defaults() {
             ignored: Box::default(),
             artifact: b"tests".as_slice().into(),
             format: CiFormat::Junit,
+            results: None,
             branch: CiBranch::Landing,
             span_ms: 0,
             description: None,
@@ -73,6 +79,13 @@ fn absent_keys_take_defaults() {
         }]),
     };
     assert_eq!(read_ci(DEFAULTS), Ok(file));
+}
+
+#[test]
+fn tier_results_read_as_the_artifact_name() {
+    let body = [DEFAULTS, b"results = \"results\"\n"].concat();
+    let file = read_ci(&body).expect("CI file with tier results");
+    assert_eq!(file.tiers[0].results.as_deref(), Some(b"results".as_slice()));
 }
 
 #[test]
@@ -116,6 +129,7 @@ fn frozen_format_one_reads_the_pinned_checks() {
                 ignored: Box::default(),
                 artifact: b"failed-tests".as_slice().into(),
                 format: CiFormat::Lines,
+                results: None,
                 branch: CiBranch::Goals,
                 span_ms: 0,
                 description: None,
@@ -128,6 +142,7 @@ fn frozen_format_one_reads_the_pinned_checks() {
                 ignored: Box::new([b"notes".as_slice().into()]),
                 artifact: b"weekly-results".as_slice().into(),
                 format: CiFormat::Junit,
+                results: None,
                 branch: CiBranch::Named(b"release".as_slice().into()),
                 span_ms: 604_800_000,
                 description: Some(b"Check \"weekly\" results in reports\\weekly.".as_slice().into()),
@@ -200,6 +215,7 @@ mod fuzzy {
             ignored: ignored(rng),
             artifact: b"tests".as_slice().into(),
             format: format(rng),
+            results: text(rng, "Résumé \"results\"".as_bytes()),
             branch: match rng.below(3) {
                 0 => CiBranch::Landing,
                 1 => CiBranch::Goals,

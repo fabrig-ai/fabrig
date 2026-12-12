@@ -124,6 +124,11 @@ pub enum CallAnswer {
     Follow(Box<crate::FollowToolAnswer>),
     /// One fresh bounded forge read, retained for named-call replay.
     ForgeRead(Box<Result<skein_forge::api::Answer, skein_forge::api::Error>>),
+    /// Fresh named results are rendered once and never retained as a call part.
+    ReadNamedTests {
+        answer: Box<temper_engine_domain_forge::test_results::Answer>,
+        room: u32,
+    },
     /// One held descendant decision reached its semantic terminal.
     EscalationDecided {
         task: u64,
@@ -376,6 +381,7 @@ impl CallAnswer {
             | Self::ModelRead(_)
             | Self::ForgeEffectRefused(_)
             | Self::ForgeRead(_)
+            | Self::ReadNamedTests { .. }
             | Self::ReadRepositoryRefused { .. } => Part::Connector { connector },
             Self::ForgeEffectDenied { answer, findings } => {
                 Part::EffectDenied { answer: *answer, findings: findings.clone() }
@@ -1092,6 +1098,7 @@ fn decision_bytes(decision: &people::EscalationDecision) -> u64 {
 #[must_use]
 pub fn call_answer_bytes(answer: &CallAnswer) -> Option<u64> {
     match answer {
+        CallAnswer::ReadNamedTests { .. } => unreachable!("named results are not retained"),
         CallAnswer::Follow(answer) => match answer.as_ref() {
             crate::FollowToolAnswer::Write { refusal, .. } => {
                 u64::try_from(size_of_val(answer.as_ref())).ok()?.checked_add(match refusal {

@@ -17,6 +17,7 @@ const ALPHA: &[u8] = b"alpha";
 const BETA: &[u8] = b"beta";
 const BROWSER: &[u8] = b"browser";
 const TIER: &str = "[[tiers]]\nname = 'browser'\nworkflow = 'tier.yml'\nartifact = 'report'\nformat = 'lines'\n";
+const RESULTS: &str = "results = 'results'\n";
 pub(crate) const EMPTY_CI: &[u8] = b"format = 1\n";
 
 pub(super) fn setting(kind: u32, value: Value) -> Stored {
@@ -76,7 +77,7 @@ fn gates(d: &Domain) -> Vec<&[u8]> {
 
 #[test]
 fn start_takes_only_the_files_checks_in_order() {
-    let body = [GATE_A, GATE_B, TIER].concat();
+    let body = [GATE_A, GATE_B, TIER, RESULTS].concat();
     let mut d = stored_config(&LIMITS, adopted(), Some(revision(Some(body.as_bytes()))));
     outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(fixtures::opening_row())) });
     start(&mut d, &env());
@@ -85,6 +86,7 @@ fn start_takes_only_the_files_checks_in_order() {
     assert_eq!(member.gates.len(), [ALPHA, BETA].len());
     let configured = crate::tiers::configured_all(&d, REPO);
     assert_eq!(configured.iter().map(|tier| tier.name.as_ref()).collect::<Vec<_>>(), [BROWSER]);
+    assert_eq!(configured[0].results.as_deref(), Some(b"results".as_slice()));
     assert_eq!(d.checks_revision(REPO), Some(CHECKS));
 }
 
@@ -151,4 +153,30 @@ fn a_saved_read_takes_the_repository_checks_at_once() {
     let expected = ChecksRevision { number: saved.number, commit: saved.commit.expect("a last good commit") };
     assert_eq!(gates(&w.d), [ALPHA]);
     assert_eq!(w.d.checks_revision(REPO), Some(expected));
+}
+
+#[test]
+fn a_results_only_revision_keeps_the_tier_key() {
+    let mut w = World::with_branch(
+        19,
+        vec![file(CI_TOML, TIER.as_bytes()), file(b".forgejo/workflows/tier.yml", b"on: workflow_dispatch\n")],
+        MAIN,
+        env(),
+    );
+    w.restart_rows(&[Stored::Repository(adopted_row(REPO, false))]);
+    w.settle();
+    let tier = &crate::tiers::configured_all(&w.d, REPO)[0];
+    assert_eq!(tier.results, None);
+    let key = tiers::definition_key(tier);
+    assert!(matches!(key, temper_engine_domain_forge_landing::Keyed::Key(_)));
+
+    let with_results = [TIER, RESULTS].concat();
+    for (body, results) in [(with_results.as_bytes(), Some(b"results".as_slice())), (TIER.as_bytes(), None)] {
+        let tip = w.push(MAIN, CI_TOML, body);
+        w.trigger_repository(REPO, MAIN, Some(tip));
+        w.settle();
+        let tier = &crate::tiers::configured_all(&w.d, REPO)[0];
+        assert_eq!(tier.results.as_deref(), results);
+        assert_eq!(tiers::definition_key(tier), key);
+    }
 }

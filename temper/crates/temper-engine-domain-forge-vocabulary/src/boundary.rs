@@ -2236,6 +2236,7 @@ pub struct Tier {
     pub ignored: Box<[Box<[u8]>]>,
     pub artifact: Box<[u8]>,
     pub format: temper_engine_domain_forge_tiers::Format,
+    pub results: Option<Box<[u8]>>,
     pub follows: Follows,
     pub span: Option<skein_lib::Duration>,
     pub description: Box<[u8]>,
@@ -2503,6 +2504,54 @@ pub struct ReceiptRun {
     pub number: u64,
     pub url: Box<[u8]>,
 }
+/// The forge execution of a tier part (temper/docs/design/domain/after-landing-storage.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TierExecution {
+    pub run: ReceiptRun,
+    pub commit: skein_forge::api::Commit,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TierAttemptPart {
+    Whole,
+    Rerun,
+    Probe,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum TierJobOutcome {
+    Passed,
+    Failed,
+    Cancelled,
+    Skipped,
+    Unfinished,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TierAttempt {
+    pub tier: Box<[u8]>,
+    /// Number in the tier's sequence, not a forge id or run number.
+    pub run: u64,
+    pub part: TierAttemptPart,
+    pub execution: TierExecution,
+    pub job: ReceiptJob,
+    pub outcome: TierJobOutcome,
+}
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TierObservedJob {
+    pub job: ReceiptJob,
+    pub outcome: TierJobOutcome,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct TierAttemptKey {
+    pub job: u64,
+    pub attempt: u32,
+}
+/// The current part's most recent job read and the attempts already kept for this forge run.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TierJobReading {
+    pub execution: TierExecution,
+    pub jobs: Box<[TierObservedJob]>,
+    pub kept: Box<[TierAttemptKey]>,
+}
+
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct ReceiptKey {
     pub project: u32,
@@ -2817,12 +2866,9 @@ pub const GOAL_PLAN_FILE_BYTES: u32 = 65_536;
 pub const GOAL_PLAN_TOTAL_BYTES: u32 = 262_144;
 
 /// The connector's durable records, wrapped by the root store.
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(
-        clippy::large_enum_variant,
-        reason = "the durable tier row stays inline and crosses the variant size threshold on 64-bit targets"
-    )
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the durable tier row stays inline to cross the parent boundary without an extra allocation"
 )]
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Stored {
@@ -3274,6 +3320,8 @@ pub enum Event {
     TierWords {
         task: u64,
         words: Box<[u8]>,
+        /// The job lines this step considered, including whole lines it left out.
+        jobs: Box<[u8]>,
     },
     StatusTask {
         project: u32,
@@ -4167,7 +4215,7 @@ pub enum Request {
         task: u64,
         decision: TierDecision,
         /// Execution facts retained when a terminal decision clears the tier row.
-        projection: Option<Box<[u8]>>,
+        projection: Option<TierProjection>,
         entry: Option<u64>,
     },
     /// Make or refresh the runtime (temper/docs/design/protocol/forge/engine.md, 2).
@@ -4650,6 +4698,14 @@ pub struct Unfinished {
     pub task: u64,
 }
 
+/// Execution facts for the tier task's specification (temper/docs/design/domain/after-landing-storage.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct TierProjection {
+    pub parts: Box<[u8]>,
+    pub jobs: Box<[u8]>,
+    pub landing_tip: Option<skein_forge::api::Commit>,
+}
+
 /// A tier task's step (temper/docs/design/domain/after-landing-storage.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum TierDecision {
@@ -4694,6 +4750,10 @@ pub enum TierHeld {
 pub struct TierRow {
     /// Forge id of the whole workflow run, not the rerun or probe.
     pub whole_run: Option<u64>,
+    pub whole: Option<TierExecution>,
+    pub job_reading: Option<TierJobReading>,
+    /// Job attempt lines awaiting acknowledgement of the task projection.
+    pub job_observations: Box<[u8]>,
     /// The judged run's whole report's names, retained until the next run starts.
     pub many: Option<temper_engine_domain_forge_tiers::ManyTests>,
     /// Observed execution identities awaiting or replaying the task projection across restart.
@@ -4832,6 +4892,7 @@ pub struct LandingLog {
     pub repository: skein_forge::api::Repository,
     pub landings: Box<[LoggedLanding]>,
     pub recent_main: Option<RecentMain>,
+    pub attempts: Box<[TierAttempt]>,
 }
 
 /// The adopted landing branch's display history, independent of tier judging.
@@ -4872,9 +4933,11 @@ pub enum LoggedVerdict {
     Verifying,
     Cleared {
         run: u64,
+        whole: Option<TierExecution>,
     },
     Red {
         run: u64,
+        whole: Option<TierExecution>,
         failing: Option<u32>,
         /// Sorted distinct ids blamed on this landing, empty for many failures.
         tests: Box<[temper_engine_domain_forge_tiers::TestId]>,

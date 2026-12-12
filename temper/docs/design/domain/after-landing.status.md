@@ -1,6 +1,12 @@
 # after-landing: status
 
-2026-11-19. Where temper's code lags or departs from [after-landing.md](after-landing.md).
+2026-12-12. Where temper's code lags or departs from [after-landing.md](after-landing.md).
+
+- **Departs:** 9, *`read_ci` reads a judged landing's job attempts*:
+  where the gate's and red rows leave no room for the row counting the
+  attempts left out, the answer leaves the count out too, rather than
+  displace a gate or red row or pass the answer's bound
+  (`temper-engine-domain-forge-vocabulary/src/checks.rs`).
 
 - **Not yet:** 5.2, 11: the suspects' rule and a
   red's pause, no member of `[landing]` yet (`landing-settings.md`, 1.1, and its status):

@@ -37,10 +37,29 @@ pub(crate) fn blame_bytes(blame: &p::Blame) -> Option<u64> {
 pub fn row_bytes(row: &TierRow) -> Option<u64> {
     let mut held = skein_lib::len_u64(row.tier.len())
         .checked_add(skein_lib::len_u64(row.observations.len()))?
+        .checked_add(skein_lib::len_u64(row.job_observations.len()))?
         .checked_add(failures_bytes(&row.record.failing)?)?
         .checked_add(
             skein_lib::len_u64(row.record.flakes.len()).checked_mul(u64::try_from(size_of::<p::Flake>()).ok()?)?,
         )?;
+    if let Some(whole) = &row.whole {
+        held = held.checked_add(skein_lib::len_u64(whole.run.url.len()))?;
+    }
+    if let Some(reading) = &row.job_reading {
+        held = held
+            .checked_add(skein_lib::len_u64(reading.execution.run.url.len()))?
+            .checked_add(
+                skein_lib::len_u64(reading.jobs.len())
+                    .checked_mul(u64::try_from(size_of::<crate::TierObservedJob>()).ok()?)?,
+            )?
+            .checked_add(
+                skein_lib::len_u64(reading.kept.len())
+                    .checked_mul(u64::try_from(size_of::<crate::TierAttemptKey>()).ok()?)?,
+            )?;
+        for observed in &reading.jobs {
+            held = held.checked_add(skein_lib::len_u64(observed.job.name.len()))?;
+        }
+    }
     if let Some(crate::TierHeld::Stalled(words)) = &row.held {
         held = held.checked_add(skein_lib::len_u64(words.len()))?;
     }

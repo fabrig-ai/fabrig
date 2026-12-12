@@ -10,6 +10,8 @@ use temper_engine_domain_store::{
     CallAnswer, CallKey, Changed, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, NoteFamily,
     RememberDid, RememberRefusal, Remembered,
 };
+mod named_tests;
+pub use named_tests::NamedTestsFlight;
 mod remember;
 pub use remember::RememberFlight;
 /// The call's work membership and the work tools its contract offers.
@@ -64,6 +66,16 @@ pub struct Flight {
 }
 
 impl Flight {
+    /// Answer room after accounting for the tool name kept in the transcript.
+    #[must_use]
+    pub fn read_room(&self, limits: &temper_engine_domain_limits::Limits) -> u32 {
+        limits
+            .call_answer_bytes
+            .min(limits.journal.transcript_bytes)
+            .saturating_sub(u32::try_from(self.tool.len()).expect("admitted tool name"))
+            .min(self.reply_bound.unwrap_or(u32::MAX))
+    }
+
     #[must_use]
     pub fn new(key: CallKey, name: Box<[u8]>, tool: Box<[u8]>, render: FlightRender) -> Self {
         Self {
@@ -113,6 +125,7 @@ pub enum FlightRender {
         path: Box<[u8]>,
         max_bytes: u32,
     },
+    NamedTests(Box<NamedTestsFlight>),
     Settings {
         see: Option<Box<SeeFlight>>,
         from: u32,
@@ -142,6 +155,7 @@ impl FlightRender {
             | Self::Change(_)
             | Self::PersonRoles(_)
             | Self::Document(_)
+            | Self::NamedTests(_)
             | Self::Remember(_) => None,
         }
     }
@@ -157,6 +171,7 @@ impl FlightRender {
             | Self::Change(_)
             | Self::PersonRoles(_)
             | Self::Document(_)
+            | Self::NamedTests(_)
             | Self::Remember(_) => false,
         }
     }
@@ -234,6 +249,7 @@ impl DocumentFlight {
             | CallAnswer::DelegationDenied { .. }
             | CallAnswer::DelegationRefused(_)
             | CallAnswer::ReadRepositoryRefused { .. }
+            | CallAnswer::ReadNamedTests { .. }
             | CallAnswer::SubscriptionRepositoryRefused { .. }
             | CallAnswer::ChangeRefused { .. }
             | CallAnswer::NoteDeleted { .. }

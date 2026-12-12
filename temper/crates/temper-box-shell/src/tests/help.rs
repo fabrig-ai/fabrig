@@ -1153,6 +1153,7 @@ fn tier_help_explains_report_formats_and_preserving_configuration() {
         "train takes its shape when it forms",
         "`junit` for JUnit reports",
         "`lines` for one failing test id per line",
+        "Alongside `artifact` and `format`, optional `results` names a second artifact: one JUnit file listing every case the run ran or skipped.",
         "`[[gates]]` entries for workflow gates",
         "`tier_retries` and `verification_bound_ms` under `[landing]`",
         "set `timeout_seconds` in the repository's `.temper/hooks/config.toml` under `[deliver]` and `[finish]`",

@@ -217,6 +217,8 @@ Each list has one entry per line; `#` starts a comment line.
   On fabrig's own Forgejo, temper dispatches `.forgejo/workflows/tier-main.yml`,
   the tier `after`, at a move of main, at most one start an hour: it runs the runner's `$CI_TIER` at `temper_commit`, with
   `temper_tests` as `CI_TIER_TESTS`, and uploads `junit.xml` as the artifact `junit`.
+  Where the runner writes `results.xml`, the workflow also uploads it as
+  `results` (`tools/tiers/results.md`, 4, for the handoff).
 - **The macOS tiers:** `.forgejo/workflows/tier-macos-e2e.yml` and
   `tier-macos-suites.yml`, on the runner label `relay`, run the runner's
   `$CI_TIER --tier macos-e2e` or `macos-suites` as tier main's runs `$CI_TIER`;

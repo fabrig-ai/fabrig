@@ -545,12 +545,12 @@ Offered where the run's charter names the read family and its authority holds it
 
 ## read_ci
 
-Checks, statuses and job logs; forge.client.rows/answer_bytes bounded. Statuses by page; logs by max_bytes. Each what: read_docs host-tools.
+CI checks, statuses, job logs and named test outcomes. Each what: read_docs host-tools.
 
 A read.
 Offered where the run's charter names the read family and its authority holds it.
 
-- `what`: one of `checks|job|statuses`; required. Read to make; each what below lists its required and optional members.
+- `what`: one of `checks|job|statuses|tests`; required. Read to make; each what below lists its required and optional members.
 - `repository`: text. owner/name; omit or empty for the project's one.
 - `commit`: text. Commit id: 40 or 64 lowercase hex digits.
 - `run`: integer [1, 18446744073709551615]. Run id from read_ci what=checks or what=statuses; never a link's run number.
@@ -558,9 +558,11 @@ Offered where the run's charter names the read family and its authority holds it
 - `attempt`: integer [0, 4294967295]. Attempt from read_ci what=checks or what=statuses; may be 0 on Forgejo.
 - `max_bytes`: integer [1, 4294967295]. Raw prefix or log bytes; default: read limit. Leave room for metadata and escaping (up to 4x); cuts are incomplete.
 - `page`: integer [1, 4294967295], 1 when absent. Page from 1; default 1. Next page uncut; same page and skip if cut.
+- `tests`: array. Test ids as in the tier report, 1 to forge.tiers.test_id_bytes UTF-8 bytes each, no control characters.
 - `what=checks`: requires commit; takes repository, commit.
 - `what=job`: requires commit, run, job, attempt; takes repository, commit, run, job, attempt, max_bytes.
 - `what=statuses`: requires commit; takes repository, commit, page.
+- `what=tests`: requires commit, tests; takes repository, commit, tests.
 
 ## read_ways
 

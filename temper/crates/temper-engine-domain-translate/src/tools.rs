@@ -160,6 +160,12 @@ pub enum Tool {
         path: Box<[u8]>,
         max_bytes: u32,
     },
+    /// Observe named tests in the whole runs that judged a logged landing.
+    ReadNamedTests {
+        repository: Option<Box<[u8]>>,
+        commit: skein_forge::api::Commit,
+        tests: Box<[Box<[u8]>]>,
+    },
     /// Read one adopted forge resource through the connector's bounded fresh lane.
     ReadForge {
         repository: skein_forge::api::Repository,

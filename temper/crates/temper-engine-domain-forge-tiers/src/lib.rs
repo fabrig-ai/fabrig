@@ -23,7 +23,7 @@ pub use boundary::{
     Next, Outcome, Part, Receipt, Record, Run, Selection, Settings, Suspects, TestId, Unreadable, Verdict,
 };
 pub use report::{
-    Enumeration, NamedFailures, NamedTest, TestObservation, enumerate, failed, many_tests, named_report, report,
-    selection,
+    Enumeration, NamedFailures, NamedTest, TestObservation, enumerate, enumerate_for_proof, failed, many_tests,
+    named_report, report, selection,
 };
 pub use verdict::{due, judged, repaired, start, step};

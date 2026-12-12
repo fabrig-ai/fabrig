@@ -957,7 +957,9 @@ fn logged(commit: [u8; 32], at: u64, tasks: &[u64]) -> LoggedLanding {
     }
 }
 fn install_log(d: &mut Domain, landings: Box<[LoggedLanding]>) {
-    d.landing_logs.insert(REPO, LandingLog { recent_main: None, repository: REPO, landings }).expect("log");
+    d.landing_logs
+        .insert(REPO, LandingLog { attempts: Box::new([]), recent_main: None, repository: REPO, landings })
+        .expect("log");
 }
 fn queue_history() -> Domain {
     let mut d = setup();

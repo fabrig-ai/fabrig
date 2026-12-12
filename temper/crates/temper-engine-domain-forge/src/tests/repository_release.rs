@@ -162,7 +162,12 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
     ));
     rows.push((
         Key::LandingLog { repository },
-        Stored::LandingLog(LandingLog { recent_main: None, repository, landings: Box::new([]) }),
+        Stored::LandingLog(LandingLog {
+            attempts: Box::new([]),
+            recent_main: None,
+            repository,
+            landings: Box::new([]),
+        }),
     ));
     let [_, _, _, mark, live, _, application] = links::repository_rows(repository);
     rows.push((Key::Client(skein_forge_client::Key::Repository(repository)), mark));
@@ -691,7 +696,12 @@ fn unnamed_releases_an_ended_forge_in_pages_and_restart_resumes_it() {
         (Key::Names(7), Stored::Names { task: 7, resources: Box::new([branch(R)]) }),
         (
             Key::LandingLog { repository: R },
-            Stored::LandingLog(LandingLog { recent_main: None, repository: R, landings: Box::new([]) }),
+            Stored::LandingLog(LandingLog {
+                attempts: Box::new([]),
+                recent_main: None,
+                repository: R,
+                landings: Box::new([]),
+            }),
         ),
     ];
     // Unnamed spends one write on Names; these leave one page slot before the paired change parts.

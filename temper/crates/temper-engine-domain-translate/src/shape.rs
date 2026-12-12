@@ -44,6 +44,7 @@ pub fn checked_call(mut body: Call, limits: &tasks::Limits, notes: &notes::Limit
             | Tool::SubscribeForge { .. }
             | Tool::SubscribeNamedForge { .. }
             | Tool::ReadBranchFile { .. }
+            | Tool::ReadNamedTests { .. }
             | Tool::ReadNamed { .. }
             | Tool::ReadForge { .. }
             | Tool::EffectForge { .. }
@@ -102,6 +103,7 @@ fn note_shape(tool: &Tool, limits: &notes::Limits) -> Option<notes::Refusal> {
         | Tool::SubscribeForge { .. }
         | Tool::SubscribeNamedForge { .. }
         | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamedTests { .. }
         | Tool::ReadNamed { .. }
         | Tool::ReadForge { .. }
         | Tool::EffectForge { .. }
@@ -167,6 +169,7 @@ fn call_shape(tool: &Tool, limits: &tasks::Limits) -> Option<tasks::Refusal> {
         | Tool::SubscribeForge { .. }
         | Tool::SubscribeNamedForge { .. }
         | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamedTests { .. }
         | Tool::ReadNamed { .. }
         | Tool::ReadForge { .. }
         | Tool::EffectForge { .. }
@@ -331,6 +334,7 @@ pub fn tool_kind(tool: &Tool) -> Option<jig_domain_core::ToolKind> {
         Tool::ReadTask { .. }
         | Tool::ReadWays { .. }
         | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamedTests { .. }
         | Tool::ReadNamed { .. }
         | Tool::ReadForge { .. } => jig_domain_core::ToolKind::Read,
         Tool::ReadModels { .. }
@@ -390,6 +394,7 @@ fn call_mode(tool: &Tool) -> (bool, bool) {
         | Tool::Recall { .. }
         | Tool::EffectForge { .. }
         | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamedTests { .. }
         | Tool::ReadNamed { .. }
         | Tool::ReadForge { .. }
         | Tool::Propose { .. }

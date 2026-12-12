@@ -470,6 +470,13 @@ enum TierFault { setup, completion, no_step, cancelled, other_commit, lost, miss
 record TierProbeBranch { landing: u32 branch: TierBranch }
 record TierFlight { entry: u64 start: option u64 since: option u64 waiting: bool next: option u64 run: option u64 pending: list 65536 JobAttempt fault: option TierFault report: option ReceiptRun clock: option ExecutionClock = none }
 record ReceiptJob { job: u64 attempt: u32 name: bytes 256 }
+record TierExecution { run: ReceiptRun commit: fixed 32 }
+enum TierAttemptPart { whole, rerun, probe }
+enum TierJobOutcome { passed, failed, cancelled, skipped, unfinished }
+record TierAttempt { tier: bytes 32 run: u64 part: TierAttemptPart execution: TierExecution job: ReceiptJob outcome: TierJobOutcome }
+record TierObservedJob { job: ReceiptJob outcome: TierJobOutcome }
+record TierAttemptKey { job: u64 attempt: u32 }
+record TierJobReading { execution: TierExecution jobs: list 16 TierObservedJob kept: list 4096 TierAttemptKey }
 record ReceiptTest { key: bytes 4096 matched was fuzzy: bool }
 record ReceiptTests {
     tests: list 1024 ReceiptTest
@@ -584,9 +591,9 @@ record Dismissed { party: u64 what: PersonFact }
 record ChangeFrom { task: u64 title: bytes 256 }
 record WorkLanding { piece: ChangeFrom inside: option ChangeFrom }
 record LoggedChange { fixes: list 8 u32 = [] person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none signed: list 8 SignOff task: u64 pull: option u64 title: bytes 256 goal: option u64 = none milestone: option u64 = none work: option WorkLanding = none }
-record LoggedCleared { run: u64 }
+record LoggedCleared { run: u64 whole: option TierExecution = none }
 record LoggedMany { more: u32 cut: bool }
-record LoggedRed { run: u64 failing: option u32 tests: list 64 FailingTest = [] many: option LoggedMany }
+record LoggedRed { run: u64 failing: option u32 tests: list 64 FailingTest = [] many: option LoggedMany whole: option TierExecution = none }
 enum LoggedVerdict { verifying, cleared: LoggedCleared, red: LoggedRed }
 record LoggedTier { tier: bytes 32 verdict: LoggedVerdict }
 record LoggedLanding { commit: fixed 32 branch: bytes 4096 at: u64 changes: list 64 LoggedChange tiers: list 32 LoggedTier = [] checks: option ChecksRevision = none }
@@ -596,7 +603,7 @@ record MilestoneEnd { at: u64 outcome: MilestoneOutcome done: u32 failed: u32 cl
 record MilestoneRow { project: u32 task: u64 name: bytes 256 last_landing: option MilestoneLanding ended: option MilestoneEnd }
 record RecentLanding { at: u64 commit: fixed 32 task: u64 title: bytes 256 signed: list 8 SignOff work: option WorkLanding = none }
 record RecentMain { branch: bytes 4096 changes: list 512 RecentLanding }
-record LandingLog { repository: Repository landings: list 256 LoggedLanding recent_main: option RecentMain = none }
+record LandingLog { repository: Repository landings: list 256 LoggedLanding recent_main: option RecentMain = none attempts: list 128 TierAttempt = [] }
 
 record StatusPurpose { name: bytes 80 pieces: list 16 u64 }
 enum PointTone { none, landed, moving, trouble, needs_you }
@@ -846,7 +853,7 @@ enum RepairJudging { landing: RepairLanding, after: RepairAfter, release }
 record FindingRepair { goal: u64 made: bool attempts: u8 cancelled: bool failing: list 64 bytes 512 until: option u64 judging: option RepairJudging answered: bool = false }
 record FindingSignature { repository: Repository source: bytes 64 ids: list 64 bytes 512 first: bytes 512 many: bool = false }
 record VerdictFiling { project: u32 kind: FindingKind severity: Severity title: bytes 200 body: bytes 4096 signature: FindingSignature blame: option FindingBlame follow: option u32 }
-record TierRow { waiting: list 8 VerdictFiling = [] unkept: u32 = 0 many: option ManyTests observations: bytes 8192 repository: Repository tier: bytes 32 record: TierRecord task: option u64 requested: bool cancelled: bool purpose: option fixed 30 pending: list 1537 TierPending baseline: option TierPending branch: TierBranch probe: option TierProbeBranch flight: option TierFlight held: option TierFault runner_wait: bool = false hold: option TierHold result: option Receipt posting: option TierPosting received: bool goals: list 256 TierGoal goal: option u64 started: option u64 stalled: option bytes 512 = none whole_run: option u64 = none }
+record TierRow { waiting: list 8 VerdictFiling = [] unkept: u32 = 0 many: option ManyTests observations: bytes 8192 repository: Repository tier: bytes 32 record: TierRecord task: option u64 requested: bool cancelled: bool purpose: option fixed 30 pending: list 1537 TierPending baseline: option TierPending branch: TierBranch probe: option TierProbeBranch flight: option TierFlight held: option TierFault runner_wait: bool = false hold: option TierHold result: option Receipt posting: option TierPosting received: bool goals: list 256 TierGoal goal: option u64 started: option u64 stalled: option bytes 512 = none whole_run: option u64 = none whole: option TierExecution = none job_reading: option TierJobReading = none job_observations: bytes 8192 = 0x }
 record Finding { project: u32 number: u32 kind: FindingKind severity: Severity area: option bytes 32 state: FindingState title: bytes 200 body: bytes 4096 filer: Filer at: u64 why: option bytes 200 hander: option Filer goal: option u64 reason: option bytes 400 signature: option FindingSignature seen: option u32 blame: option FindingBlame = none cleared: option FindingCleared = none repair: option FindingRepair = none escalation: option u64 = none holding: option FindingHolding = none filed_tests: option u32 = none proof: option FindingProofChoice = none claims: option u32 = none claim: option FindingClaim = none rate: option FlakeRate = none trials: option FlakeTrials = none ask: option FindingAsk = none proved: option FindingProved = none }
 record Escalation { task: u64 project: u32 by: Filer findings: list 16 u32 repair: option bytes 120 answered: bool }
 record Device { party: u64 number: u32 endpoint: bytes 1024 p256dh: fixed 65 auth: fixed 16 label: bytes 60 at: u64 }

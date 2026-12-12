@@ -2,7 +2,8 @@
 //! Landing targets use the adoption (temper/docs/design/domain/forge/adoption.md, 12).
 use crate::purpose::EffectPurpose;
 use crate::{
-    Domain, Follows, Limits, Name, Request, Stored, Tier, TierBranch, TierHeld, TierLanding, TierRow, Topic, What,
+    Domain, Follows, Limits, Name, Request, Stored, Tier, TierBranch, TierExecution, TierHeld, TierLanding, TierRow,
+    Topic, What,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit, Repository, Write};
@@ -10,6 +11,7 @@ use skein_lib::{Env, List, Map, Queue, Set, Time, Token, Wall};
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_domain_forge_tiers as p;
 pub use temper_engine_domain_forge_vocabulary::tiers::*;
+mod attempts;
 pub(crate) mod configuration;
 pub(crate) mod filing;
 mod goals;
@@ -208,7 +210,7 @@ pub(crate) fn watch(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
     );
 }
 
-/// The tier definition includes what it follows; the span does not change its key.
+/// The tier definition includes what it follows; span and results do not change its key.
 pub(crate) fn definition(tier: &Tier) -> Box<[u8]> {
     let mut length = tier
         .workflow
@@ -260,6 +262,9 @@ fn word(out: &mut skein_lib::Writer, value: usize) {
 fn empty(repository: Repository, tier: Box<[u8]>) -> TierRow {
     TierRow {
         whole_run: None,
+        whole: None,
+        job_reading: None,
+        job_observations: Box::new([]),
         many: None,
         hold: None,
         waiting: Box::new([]),
@@ -398,6 +403,7 @@ pub(crate) fn start_due(d: &mut Domain, env: &Env<Limits>, repository: Repositor
             let p::Next::Dispatch(run) = next else { unreachable!("a run without a receipt dispatches") };
             row.many = None;
             row.whole_run = None;
+            row.whole = None;
             row.result = d.landing.receipts.get(&receipt_key(d, &row, tip_key)).cloned();
             row.received = row.result.is_some();
             row.record.run = Some(p::Run { checks: d.checks_revision(repository), ..run });
@@ -811,6 +817,7 @@ fn observed_part(
         Some(landing::Verdict::Fault(fault)) => {
             let reason = fault_words(row.record.run.as_ref().expect("followed run"), &follow.workflow, fault);
             words::fault(row, follow, &reason);
+            attempts::keep(d, row, follow.run.as_ref(), true, out);
             p::Outcome::Fault
         }
         Some(landing::Verdict::Failed | landing::Verdict::Running) | None => return,
@@ -838,6 +845,7 @@ fn reported_part(
     let outcome = reported(d, env, row, answer);
     if outcome == p::Outcome::Fault {
         words::fault(row, follow, &reason);
+        attempts::keep(d, row, follow.run.as_ref(), true, out);
     }
     advance(d, env, row, follow, outcome, out);
     true
@@ -857,6 +865,7 @@ fn advance(
         && let Some(receipt) = &observation
     {
         row.whole_run = Some(receipt.run.id);
+        row.whole = Some(TierExecution { run: receipt.run.clone(), commit: receipt.candidate });
         if row.goal.is_none() {
             crate::landing::put_receipt(d, env, receipt_key(d, row, run.key), receipt.clone(), out);
         }
@@ -874,6 +883,7 @@ fn advance(
             } else {
                 row.record.run = Some(next);
                 row.flight = None;
+                row.job_reading = None;
                 *follow = following(d, row);
             }
         }
@@ -1133,7 +1143,16 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
             }
         }
         let run = row.record.run.as_ref().expect("judged range");
-        crate::verification::judged(d, row.repository, &row.tier, &verdict, &run.landings, row.many.as_ref(), out);
+        crate::verification::judged(
+            d,
+            row.repository,
+            &row.tier,
+            &verdict,
+            &run.landings,
+            row.many.as_ref(),
+            row.whole.as_ref(),
+            out,
+        );
     }
     let run = row.record.run.clone();
     if !goal {
@@ -1157,6 +1176,7 @@ fn finish(d: &mut Domain, env: &Env<Limits>, row: &mut TierRow, message_bytes: u
     }
 }
 fn done(d: &mut Domain, row: &mut TierRow, words: Box<[u8]>, out: &mut Queue<Request>) {
+    let projection = Some(words::projection(d, row, false));
     d.tier_ops.run_settings.remove(&(row.repository, row.tier.clone()));
     row.record.run = None;
     let task = row.task.take().expect("tier task");
@@ -1169,7 +1189,9 @@ fn done(d: &mut Domain, row: &mut TierRow, words: Box<[u8]>, out: &mut Queue<Req
     row.received = false;
     row.purpose = None;
     row.cancelled = false;
-    let projection = Some(core::mem::replace(&mut row.observations, Box::new([])));
+    row.observations = Box::new([]);
+    row.job_observations = Box::new([]);
+    row.job_reading = None;
     save(row, out);
     out.push(Request::TierDecision { task, decision: crate::TierDecision::Done { words }, entry: None, projection });
 }
@@ -1243,6 +1265,7 @@ fn cached_part(d: &Domain, row: &mut TierRow) {
     let run = row.record.run.as_ref().expect("cached run");
     let checks = run.checks;
     let receipt = row.result.as_ref().expect("cached receipt");
+    row.whole = Some(TierExecution { run: receipt.run.clone(), commit: receipt.candidate });
     if receipt.candidate == run.tip {
         row.whole_run = Some(receipt.run.id);
     }
@@ -1452,6 +1475,7 @@ fn release_hold(d: &mut Domain, key: &(Repository, Box<[u8]>), task: u64, out: &
         Some(TierHeld::Faults(_) | TierHeld::RunnerWait) => {
             row.record.run.as_mut().expect("held run").faults = 0;
             row.flight = None;
+            row.job_reading = None;
             d.tier_ops.follows.remove(key);
             d.stall_words.remove(&task);
             save(row, out);
@@ -1606,7 +1630,7 @@ fn answered_run(
     let ended = if reporting {
         reported_part(d, env, &mut row, &mut follow, answer, out)
     } else {
-        let ended = run_answered(d, &mut follow, answer, writer, env);
+        let ended = run_answered(d, &mut row, &mut follow, answer, writer, env, out);
         words::observe(&mut row, &follow);
         if row.held.is_none() && row.result.is_none() {
             observed_part(d, env, &mut row, &mut follow, out);
@@ -1658,16 +1682,27 @@ pub(crate) fn unanswered(d: &mut Domain, owner: Token, error: api::Error) {
 }
 
 fn run_answered(
-    d: &Domain,
+    d: &mut Domain,
+    row: &mut TierRow,
     follow: &mut crate::runs::Follow,
     answer: Result<api::Answer, api::Error>,
     writer: u64,
     env: &Env<Limits>,
+    out: &mut Queue<Request>,
 ) -> bool {
+    if let Ok(api::Answer::Run(run)) = &answer
+        && let Some(known) = &follow.run
+        && known.id == run.id
+    {
+        attempts::read(row, run);
+    }
     let previous = follow.clock;
     let forge = follow.repository.forge;
     let outage = crate::domain::outage::execution_gap(d, forge, previous, env.wall);
     let ended = follow.answered(answer, writer, env.now, env.wall, env.limits.client.lifetime, outage).is_some();
+    if ended && (follow.outcome == Some(landing::Verdict::Passed) || follow.outcome == Some(landing::Verdict::Failed)) {
+        attempts::keep(d, row, follow.run.as_ref(), false, out);
+    }
     // A listing names no job attempts. Its first job reading continues that
     // wait; before the first listing, the tier waited from its dispatch.
     if let Some(clock) = &mut follow.clock {
@@ -2537,6 +2572,8 @@ fn drop_run(d: &mut Domain, row: &mut TierRow, limits: &Limits) {
     row.cancelled = false;
     row.baseline = None;
     row.observations = Box::new([]);
+    row.job_observations = Box::new([]);
+    row.job_reading = None;
 }
 
 fn end_unconfigured(

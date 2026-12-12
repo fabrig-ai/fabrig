@@ -72,6 +72,7 @@ impl ProjectLanding {
                         ignored: tier.ignored.clone(),
                         artifact: tier.artifact.clone(),
                         format: tier.format,
+                        results: None,
                         follows: tier.follows.clone(),
                         span: match tier.span_ms {
                             0 => None,

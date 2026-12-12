@@ -413,6 +413,9 @@ fn tier_rows(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng, 
     };
     let mut tier = forge::TierRow {
         whole_run: None,
+        whole: None,
+        job_reading: None,
+        job_observations: Box::new([]),
         many: None,
         posting: None,
         hold: None,
@@ -606,6 +609,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::LandingLog(forge::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository,
         landings: Box::new([forge::LoggedLanding {

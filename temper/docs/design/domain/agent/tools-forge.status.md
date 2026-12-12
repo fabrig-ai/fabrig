@@ -1,6 +1,7 @@
 # tools-forge: status
 
-2026-11-22. Where the tree's code lags or departs from [tools-forge.md](tools-forge.md).
+2026-12-12. Where the tree's code lags or departs from [tools-forge.md](tools-forge.md).
+
 
 - **Not yet:** the whole document: `read_reviews`, `read_remarks` and
   `read_pull_files` take no `skip`, and a page the answer's bytes cut

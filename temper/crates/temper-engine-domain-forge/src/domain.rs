@@ -2402,7 +2402,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 save_change(d, out, row);
             }
         }
-        Event::TierWords { task, words } => crate::tiers::words::projected(d, task, &words, out),
+        Event::TierWords { task, words, jobs } => crate::tiers::words::projected(d, task, &words, &jobs, out),
         Event::StatusTask { project, party, task } => crate::status::task(d, env.wall, party, project, Some(task), out),
         Event::StatusRefused { project, party } => crate::status::task(d, env.wall, party, project, None, out),
         Event::StatusHeard { task, report } => crate::status::heard(d, env.wall, task, report, out),

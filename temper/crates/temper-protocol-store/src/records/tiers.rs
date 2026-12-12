@@ -1,6 +1,7 @@
 //! Family 28's bounded policy record (temper/docs/design/protocol/store.md, 2).
 use super::{FITS, landing, names, verification, w};
 use crate::Undecodable;
+use crate::generated::store as maps;
 use alloc::boxed::Box;
 use skein_lib::List;
 use skein_lib::Time;
@@ -200,6 +201,15 @@ pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
     let record = encode_record(&row.record);
     w::TierRow {
         whole_run: row.whole_run,
+        whole: match &row.whole {
+            Some(whole) => Some(maps::tier_execution_to_record(whole)),
+            None => None,
+        },
+        job_reading: match &row.job_reading {
+            Some(reading) => Some(maps::tier_job_reading_to_record(reading).expect(FITS)),
+            None => None,
+        },
+        job_observations: row.job_observations.clone(),
         many: match &row.many {
             Some(many) => {
                 let (tests, dropped) = encode_shown(&many.tests);
@@ -264,9 +274,13 @@ pub(super) fn encode(row: &d::TierRow) -> w::TierRow {
         },
     }
 }
+#[expect(clippy::too_many_lines, reason = "the stored tier and its execution evidence decode together")]
 pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
     let w::TierRow {
         whole_run,
+        whole,
+        job_reading,
+        job_observations,
         many,
         observations,
         waiting,
@@ -306,6 +320,15 @@ pub(super) fn decode(row: w::TierRow) -> Result<d::TierRow, Undecodable> {
     let run = record.run.as_ref();
     Ok(d::TierRow {
         whole_run,
+        whole: match whole {
+            Some(whole) => Some(maps::tier_execution_to_domain(whole)),
+            None => None,
+        },
+        job_reading: match job_reading {
+            Some(reading) => Some(maps::tier_job_reading_to_domain(reading)),
+            None => None,
+        },
+        job_observations,
         many: decode_many(many)?,
         observations,
         waiting: super::findings::decode_filings(waiting)?,

@@ -23,7 +23,12 @@ pub(super) fn write(lay: &mut Laying, site: &Site) -> (u64, u64) {
     if lay.landings.is_empty() {
         return (0, 0);
     }
-    let mut log = forge::LandingLog { repository: site.repository, landings: Box::new([]), recent_main: None };
+    let mut log = forge::LandingLog {
+        repository: site.repository,
+        landings: Box::new([]),
+        recent_main: None,
+        attempts: Box::new([]),
+    };
     let mut landings = List::uncapped();
     let mut facts = forge::ProjectFacts {
         project: site.project,

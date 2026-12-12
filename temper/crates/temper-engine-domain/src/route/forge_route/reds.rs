@@ -13,12 +13,6 @@ pub fn reds_for_run(domain: &Domain, run: &tasks::RunContext) -> Box<[RunRed]> {
     reds::reds_for_run(&domain.forge, domain.limits.forge.branch_reds, domain.limits.forge.name_bytes, run)
 }
 
-/// Read whether this run started from a dependency that has landed
-/// (temper/docs/design/domain/forge/change/questions.md, 1, A running producer catches up).
-pub(crate) fn landed_for_run(domain: &Domain, run: &tasks::RunContext, head: &[u8; 32]) -> bool {
-    reds::landed_for_run(&domain.forge, run, head)
-}
-
 fn goal_for_change(domain: &Domain, change: &forge::ChangeRow) -> Option<u64> {
     reds::goal_for_change(&domain.forge, domain.limits.forge.name_bytes, change)
 }

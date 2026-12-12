@@ -12,24 +12,35 @@ pub fn report(format: Format, file: &[u8], limits: &Limits) -> Result<Failures, 
 }
 
 /// What a whole report says about one requested test.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum TestObservation {
     NotListed,
+    Skipped,
     Passed,
     Failed,
 }
 
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Enumeration {
     /// In the same order as the requested ids. On a cut, absence is not evidence.
     pub tests: Box<[TestObservation]>,
     pub complete: bool,
 }
 
-/// Read only the requested tests from a `JUnit` enumeration. No answer from a
-/// lines report, a malformed report or a report with no non-skipped cases.
+/// Read only the requested tests from a `JUnit` report. A lines report or an
+/// unreadable `JUnit` document has no enumeration.
 #[must_use]
 pub fn enumerate(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) -> Option<Enumeration> {
+    observations(format, file, cut, wanted, false)
+}
+
+/// A proof requires evidence that tests ran, not just that cases were listed.
+#[must_use]
+pub fn enumerate_for_proof(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) -> Option<Enumeration> {
+    observations(format, file, cut, wanted, true)
+}
+
+fn observations(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>, proof: bool) -> Option<Enumeration> {
     if format == Format::Lines {
         return None;
     }
@@ -39,8 +50,8 @@ pub fn enumerate(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) 
         limit = limit.max(u32::try_from(id.len()).ok()?);
         tests.push(TestObservation::NotListed).expect("one observation per id");
     }
-    let mut enumeration = Wanted { ids: wanted, tests, any: false };
-    junit_read(
+    let mut enumeration = Wanted { ids: wanted, tests, ran: false, proof };
+    let (_, suite) = junit_read(
         file,
         Limits { failing_tests: 0, test_id_bytes: limit },
         KeyForm::Tier,
@@ -50,7 +61,7 @@ pub fn enumerate(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) 
         Some(&mut enumeration),
     )
     .ok()?;
-    if !enumeration.any {
+    if !suite || (proof && !enumeration.ran) {
         return None;
     }
     Some(Enumeration { tests: enumeration.tests.into_boxed(), complete: !cut })
@@ -59,22 +70,23 @@ pub fn enumerate(format: Format, file: &[u8], cut: bool, wanted: Box<[TestId]>) 
 struct Wanted {
     ids: Box<[TestId]>,
     tests: List<TestObservation>,
-    any: bool,
+    ran: bool,
+    proof: bool,
 }
 
 fn enumerated(wanted: &mut Wanted, case: &Case) {
-    if case.skipped {
-        return;
-    }
-    wanted.any = true;
+    wanted.ran |= !case.skipped;
+    let outcome = if case.failed && !(case.skipped && wanted.proof) {
+        TestObservation::Failed
+    } else if case.skipped {
+        TestObservation::Skipped
+    } else {
+        TestObservation::Passed
+    };
     let Some(test) = &case.id else { return };
     for (id, observed) in wanted.ids.iter().zip(wanted.tests.iter_mut()) {
         if *id == test.key {
-            if case.failed {
-                *observed = TestObservation::Failed;
-            } else if *observed == TestObservation::NotListed {
-                *observed = TestObservation::Passed;
-            }
+            *observed = (*observed).max(outcome);
         }
     }
 }
@@ -322,7 +334,8 @@ struct Case {
 }
 
 fn junit_cases(file: &[u8], limits: Limits, form: KeyForm, errors: bool) -> Result<NamedFailures, Unreadable> {
-    junit_read(file, limits, form, errors, false, None, None)
+    let (failures, _) = junit_read(file, limits, form, errors, false, None, None)?;
+    Ok(failures)
 }
 
 #[expect(clippy::manual_map, reason = "step code matches optional case ids without closures")]
@@ -334,7 +347,7 @@ fn junit_read(
     cut: bool,
     mut names: Option<&mut ManyNames>,
     mut wanted: Option<&mut Wanted>,
-) -> Result<NamedFailures, Unreadable> {
+) -> Result<(NamedFailures, bool), Unreadable> {
     let mut failures = NamedFailures::Tests(Box::new([]));
     // The artifact bounds the nesting; the stack grows only as tags arrive.
     let Ok(capacity) = u32::try_from(file.len()) else { return Err(Unreadable) };
@@ -434,7 +447,7 @@ fn junit_read(
     if !cut && (!suite || !elements.is_empty() || case.is_some()) {
         return Err(Unreadable);
     }
-    Ok(failures)
+    Ok((failures, suite))
 }
 
 fn element(

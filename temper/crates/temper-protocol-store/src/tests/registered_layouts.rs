@@ -658,6 +658,7 @@ fn earlier_landing_members_and_change_rows_default_goal_facts() {
     cold.goal_title = goal_title.clone();
     cold.draft = draft.clone();
     let log = d::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository: cold.repository,
         landings: Box::new([d::LoggedLanding {
@@ -935,6 +936,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
     let mut work = Workspace::new();
     assert!(work.fit(&write_old));
     let stored = d::Stored::LandingLog(d::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
@@ -948,6 +950,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
                     tier: b"main".as_slice().into(),
                     verdict: d::LoggedVerdict::Red {
                         run: 7,
+                        whole: None,
                         failing: Some(2),
                         tests: Box::new([b"suite::a".as_slice().into()]),
                         many: None,
@@ -957,6 +960,7 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
                     tier: b"fuzzy".as_slice().into(),
                     verdict: d::LoggedVerdict::Red {
                         run: 9,
+                        whole: None,
                         failing: None,
                         tests: Box::new([]),
                         many: Some(temper_engine_domain_forge_tiers::ManyTests {
@@ -966,7 +970,10 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
                         }),
                     },
                 },
-                d::LoggedTier { tier: b"removed".as_slice().into(), verdict: d::LoggedVerdict::Cleared { run: 6 } },
+                d::LoggedTier {
+                    tier: b"removed".as_slice().into(),
+                    verdict: d::LoggedVerdict::Cleared { run: 6, whole: None },
+                },
             ]),
         }]),
     });
@@ -985,13 +992,22 @@ fn an_earlier_landing_red_defaults_test_ids_and_many_names() {
         &[
             d::LoggedTier {
                 tier: b"main".as_slice().into(),
-                verdict: d::LoggedVerdict::Red { run: 7, failing: Some(2), tests: Box::new([]), many: None }
+                verdict: d::LoggedVerdict::Red {
+                    run: 7,
+                    whole: None,
+                    failing: Some(2),
+                    tests: Box::new([]),
+                    many: None
+                }
             },
             d::LoggedTier {
                 tier: b"fuzzy".as_slice().into(),
-                verdict: d::LoggedVerdict::Red { run: 9, failing: None, tests: Box::new([]), many: None }
+                verdict: d::LoggedVerdict::Red { run: 9, whole: None, failing: None, tests: Box::new([]), many: None }
             },
-            d::LoggedTier { tier: b"removed".as_slice().into(), verdict: d::LoggedVerdict::Cleared { run: 6 } },
+            d::LoggedTier {
+                tier: b"removed".as_slice().into(),
+                verdict: d::LoggedVerdict::Cleared { run: 6, whole: None }
+            },
         ]
     );
 }
@@ -1021,6 +1037,7 @@ fn an_earlier_landing_log_defaults_member_goals_tier_entries_and_recent_main() {
     let mut work = Workspace::new();
     assert!(work.fit(&write_old));
     let stored = d::Stored::LandingLog(d::LandingLog {
+        attempts: Box::new([]),
         recent_main: Some(d::RecentMain {
             branch: b"main".as_slice().into(),
             changes: Box::new([d::RecentLanding {
@@ -1151,6 +1168,7 @@ fn an_earlier_landing_member_defaults_fixes() {
     let old_root = old.root(b"Row", Some(b"landing_log")).unwrap();
     let new_root = new.root(b"Row", Some(b"landing_log")).unwrap();
     let mut stored = d::Stored::LandingLog(d::LandingLog {
+        attempts: Box::new([]),
         recent_main: None,
         repository: skein_forge::api::Repository { forge: 1, repository: 2 },
         landings: Box::new([d::LoggedLanding {
@@ -1947,4 +1965,57 @@ fn change_hot_preserves_the_clock_and_defaults_its_old_layout() {
     assert!(workspace.fit(&up));
     up.convert(prior_bytes.as_slice(), &mut lifted, &mut workspace).unwrap();
     assert_eq!(records::decode(lifted.as_slice(), &bounds), Ok(expected_old));
+}
+
+#[test]
+fn an_older_landing_log_defaults_attempts_and_whole_executions() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary as d;
+    let (empty_evidence, _) = super::dev_layouts::landing_log();
+    let mut with_evidence = empty_evidence.clone();
+    let d::Stored::LandingLog(log) = &mut with_evidence else { panic!("landing log") };
+    let execution = d::TierExecution {
+        run: d::ReceiptRun { id: 71, number: 12, url: b"https://forge.example/run/12".as_slice().into() },
+        commit: [7; 32],
+    };
+    for tier in &mut log.landings[0].tiers {
+        match &mut tier.verdict {
+            d::LoggedVerdict::Cleared { whole, .. } | d::LoggedVerdict::Red { whole, .. } => {
+                *whole = Some(execution.clone());
+            }
+            d::LoggedVerdict::Verifying => panic!("judged fixture"),
+        }
+    }
+    log.attempts = Box::new([d::TierAttempt {
+        tier: b"focused".as_slice().into(),
+        run: 7,
+        part: d::TierAttemptPart::Whole,
+        execution,
+        job: d::ReceiptJob { job: 81, attempt: 1, name: b"tests".as_slice().into() },
+        outcome: d::TierJobOutcome::Failed,
+    }]);
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    let bytes = crate::records::encode(&with_evidence);
+    assert_eq!(crate::records::decode(&bytes, &bounds), Ok(with_evidence));
+
+    let source = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current;
+    let previous =
+        source.replace(" whole: option TierExecution = none", "").replace(" attempts: list 128 TierAttempt = []", "");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(source.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"landing_log")).unwrap();
+    let new_root = new.root(b"Row", Some(b"landing_log")).unwrap();
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    assert!(work.fit(&write_old));
+    write_old.convert(&bytes, &mut earlier, &mut work).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("new evidence defaults to none");
+    let mut current = skein_lib::Buffer::with_capacity(4096);
+    assert!(work.fit(&read_old));
+    read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
+    assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(empty_evidence));
 }

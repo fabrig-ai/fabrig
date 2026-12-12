@@ -605,25 +605,30 @@ fn landing_and_gates_read_the_configured_values() {
             base: true,
             report: None,
         }]),
-        tiers: [Follows::Landing, Follows::Branch(b"stable".as_slice().into()), Follows::Goals]
-            .map(|follows| Tier {
-                name: b"smoke".as_slice().into(),
-                workflow: b"smoke.yml".as_slice().into(),
-                artifact: b"result".as_slice().into(),
-                format: Format::Junit,
-                ignored: Box::new([b"docs".as_slice().into()]),
-                follows,
-                span: None,
-                description: b"the slow suites".as_slice().into(),
-            })
-            .into(),
+        tiers: [
+            (Follows::Landing, Some(b"all-cases".as_slice().into())),
+            (Follows::Branch(b"stable".as_slice().into()), None),
+            (Follows::Goals, None),
+        ]
+        .map(|(follows, results)| Tier {
+            name: b"smoke".as_slice().into(),
+            workflow: b"smoke.yml".as_slice().into(),
+            artifact: b"result".as_slice().into(),
+            format: Format::Junit,
+            results,
+            ignored: Box::new([b"docs".as_slice().into()]),
+            follows,
+            span: None,
+            description: b"the slow suites".as_slice().into(),
+        })
+        .into(),
     };
     for (repository, source, text) in [
         (none, SeeChecks::None, "gates of org/empty:\n  none\ntiers of org/empty:\n  none\n"),
         (
             SeeRepository { name: b"org/repo".as_slice().into(), checks },
             SeeChecks::File(file_commit()),
-            "gates of org/repo:\n  tests: workflow tests.yml, not blocking, base, ignoring docs, notes\ntiers of org/repo:\n  smoke: workflow smoke.yml, artifact result, follows the landing branch, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows stable, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows goals' branches, checks the slow suites, ignoring docs\nfrom .temper/ci.toml at 0123456789ab\n",
+            "gates of org/repo:\n  tests: workflow tests.yml, not blocking, base, ignoring docs, notes\ntiers of org/repo:\n  smoke: workflow smoke.yml, artifact result, results all-cases, follows the landing branch, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows stable, checks the slow suites, ignoring docs\n  smoke: workflow smoke.yml, artifact result, follows goals' branches, checks the slow suites, ignoring docs\nfrom .temper/ci.toml at 0123456789ab\n",
         ),
     ] {
         assert_eq!(

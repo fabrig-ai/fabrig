@@ -1,0 +1,4 @@
+<testsuite name="two">
+  <testcase classname="two" name="error"><error message="removed"/></testcase>
+  <testcase classname="two" name="skip"><skipped message="removed"/></testcase>
+</testsuite>

@@ -21,8 +21,8 @@ impl TestOutcome {
         match enumeration.tests.get(at).expect("one observation per requested test") {
             TestObservation::Passed => Some(Self::Passed),
             TestObservation::Failed => Some(Self::Failed),
-            TestObservation::NotListed if enumeration.complete => Some(Self::Missed),
-            TestObservation::NotListed => None,
+            TestObservation::NotListed | TestObservation::Skipped if enumeration.complete => Some(Self::Missed),
+            TestObservation::NotListed | TestObservation::Skipped => None,
         }
     }
 }

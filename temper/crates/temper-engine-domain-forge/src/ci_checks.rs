@@ -109,6 +109,7 @@ impl Checking {
             ignored: read.ignored.clone(),
             artifact: read.artifact.clone(),
             format: format(&read.format),
+            results: read.results.clone(),
             follows,
             span,
             description: read.description.clone().unwrap_or_default(),

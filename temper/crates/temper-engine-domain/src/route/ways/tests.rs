@@ -232,6 +232,7 @@ fn repositories(domain: &mut Domain, env: &Env<Limits>, home: bool) {
                 ignored: Box::new([]),
                 artifact: b"result".as_slice().into(),
                 format: temper_engine_domain_forge_tiers::Format::Junit,
+                results: None,
                 follows: forge::Follows::Goals,
                 span: None,
                 description: b"the slow suites".as_slice().into(),

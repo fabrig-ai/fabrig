@@ -95,12 +95,13 @@ fn forge_whats_refuse_missing_members_at_decode_and_ignore_other_reads_members()
             "read_issues: what=pull_for needs the members branch and base.",
         ),
         ("read_forge", r#"{"what":"file"}"#, "read_forge: what=file needs the member path."),
+        ("read_ci", r#"{"what":"tests","commit":"bad"}"#, "read_ci: what=tests needs the members commit and tests."),
         (
             "read_forge",
             r#"{"what":"file","commit":"bad","branch":"main","path":"x"}"#,
             "read_forge: what=file takes commit or branch, not both.",
         ),
-        ("read_ci", "{}", "read_ci: what is one of checks, job or statuses."),
+        ("read_ci", "{}", "read_ci: what is one of checks, job, statuses or tests."),
         (
             "read_forge",
             "{}",
@@ -111,7 +112,7 @@ fn forge_whats_refuse_missing_members_at_decode_and_ignore_other_reads_members()
             "{}",
             "read_issues: what is one of items, item, pull, pull_for, reviews, remarks or pull_files.",
         ),
-        ("read_ci", r#"{"what":"unknown"}"#, "read_ci: what is one of checks, job or statuses."),
+        ("read_ci", r#"{"what":"unknown"}"#, "read_ci: what is one of checks, job, statuses or tests."),
         (
             "read_forge",
             r#"{"what":"unknown"}"#,
@@ -309,4 +310,45 @@ fn declared_forge_needs_name_each_required_member_once_in_order() {
             .collect();
         assert_eq!(declared, required);
     }
+}
+
+fn named_tests_input(ids: &[u8]) -> Box<[u8]> {
+    skein_lib::bytes::concat(&[
+        br#"{"what":"tests","commit":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","tests":"#,
+        ids,
+        b"}",
+    ])
+}
+
+#[test]
+fn named_tests_require_a_bounded_list_of_nonempty_control_free_ids() {
+    // tools-forge.md, 1: a list of 1 to 16 test IDs.
+    const AT_BOUND: &[u8] = br#"["a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p"]"#;
+    let past_bound = skein_lib::bytes::concat(&[AT_BOUND.strip_suffix(b"]").expect("list"), br#","q"]"#]);
+    for (ids, expected) in [
+        (AT_BOUND, Ok(())),
+        (&past_bound, Err(Problem::Range(b"tests"))),
+        (b"[]", Err(Problem::Range(b"tests"))),
+        (br#"[""]"#, Err(Problem::Range(b"tests"))),
+        (br#"["suite\ncase"]"#, Err(Problem::Range(b"tests"))),
+        (br#"["suite\u0085case"]"#, Err(Problem::Range(b"tests"))),
+        (b"[17]", Err(Problem::Type(b"tests"))),
+        (br#""one""#, Err(Problem::Type(b"tests"))),
+    ] {
+        let input = named_tests_input(ids);
+        let accepted = match decided(b"read_ci", &input) {
+            Ok(_) => Ok(()),
+            Err(problem) => Err(problem),
+        };
+        assert_eq!(accepted, expected, "{ids:?}");
+    }
+}
+
+#[test]
+fn named_tests_keep_the_first_occurrence_of_each_id() {
+    let ids = named_tests_input(r#"["β","alpha","β","z","alpha"]"#.as_bytes());
+    let engine::Tool::ReadNamedTests { tests, .. } = decided(b"read_ci", &ids).expect("named test read").tool else {
+        panic!("named tests")
+    };
+    assert_eq!(tests.as_ref(), ["β", "alpha", "z"].map(|id| Box::from(id.as_bytes())));
 }

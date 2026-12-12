@@ -53,6 +53,7 @@ fn browser_tier(follows: Follows) -> Tier {
         ignored: Box::new([b"docs".as_slice().into()]),
         artifact: b"report".as_slice().into(),
         format: p::Format::Lines,
+        results: None,
         follows,
         span: None,
         description: Box::default(),
@@ -555,6 +556,24 @@ fn ignored_documentation_is_judged_by_receipt_without_dispatch() {
     completed(&mut d, api::Conclusion::Success, None);
     finish(&mut d);
     seen(&mut d, Some(BASE), HEAD);
+    outputs(
+        &mut d,
+        Event::Restore {
+            record: Stored::LandingLog(LandingLog {
+                repository: REPO,
+                landings: Box::new([LoggedLanding {
+                    commit: HEAD,
+                    branch: b"main".as_slice().into(),
+                    at: env().wall,
+                    changes: Box::new([]),
+                    tiers: Box::new([LoggedTier { tier: TIER.into(), verdict: LoggedVerdict::Verifying }]),
+                    checks: None,
+                }]),
+                recent_main: None,
+                attempts: Box::new([]),
+            }),
+        },
+    );
     let out = key_trees(&mut d);
     assert_eq!(requests(&out), [(2, HEAD)]);
     attach(&mut d, 2, NEXT_TASK);
@@ -573,6 +592,20 @@ fn ignored_documentation_is_judged_by_receipt_without_dispatch() {
     );
     assert!(d.entries.is_empty());
     assert_eq!(row(&d).record.judged.unwrap().tip, HEAD);
+    // The receipt was for the same tree key at BASE, not for HEAD.
+    assert_eq!(
+        d.logged_tiers(REPO, HEAD),
+        &[LoggedTier {
+            tier: TIER.into(),
+            verdict: LoggedVerdict::Cleared {
+                run: 2,
+                whole: Some(TierExecution {
+                    run: ReceiptRun { id: RUN, number: 1, url: b"https://forge.example/run/71".as_slice().into() },
+                    commit: BASE
+                }),
+            },
+        }]
+    );
 }
 #[test]
 fn outside_push_is_kept_in_the_next_range() {
@@ -1457,11 +1490,14 @@ fn pending_execution_words_survive_restart_until_the_task_keeps_them() {
     outputs(&mut cold, Event::Restore { record: Stored::Tier(saved.clone()) });
     outputs(&mut cold, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     assert_eq!(row(&cold).observations, saved.observations);
-    outputs(&mut cold, Event::TierWords { task: TIER_TASK, words: b"Tier browser run 1".as_slice().into() });
+    outputs(
+        &mut cold,
+        Event::TierWords { task: TIER_TASK, words: b"Tier browser run 1".as_slice().into(), jobs: Box::new([]) },
+    );
     assert_eq!(row(&cold).observations, saved.observations);
     let words = cold.tier_execution_words(TIER_TASK).expect("restored execution words");
     assert!(skein_lib::bytes::find(&words, b"forge run 1 https://forge.example/run/71").is_some());
-    let out = outputs(&mut cold, Event::TierWords { task: TIER_TASK, words });
+    let out = outputs(&mut cold, Event::TierWords { task: TIER_TASK, words, jobs: Box::new([]) });
     assert!(row(&cold).observations.is_empty());
     assert!(out.iter().any(|request| match request {
         Request::Save { record: Stored::Tier(row), .. } => row.observations.is_empty(),
@@ -1499,7 +1535,7 @@ fn goal_tiers_start_no_run_without_a_held_goal_branch() {
     }
 }
 
-fn definition_key(tier: &Tier) -> keys::Keyed {
+pub(super) fn definition_key(tier: &Tier) -> keys::Keyed {
     keys::key(
         keys::Repository { forge: REPO.forge, repository: REPO.repository },
         &tier.name,

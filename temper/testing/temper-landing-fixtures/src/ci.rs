@@ -39,6 +39,9 @@ fn write(out: &mut Writer, file: &CiFile) -> Result<(), Overflow> {
         field(out, b"workflow", &tier.workflow)?;
         field(out, b"artifact", &tier.artifact)?;
         field(out, b"format", format(&tier.format))?;
+        if let Some(results) = &tier.results {
+            field(out, b"results", results)?;
+        }
         ignored(out, &tier.ignored)?;
         match &tier.branch {
             CiBranch::Landing => {}

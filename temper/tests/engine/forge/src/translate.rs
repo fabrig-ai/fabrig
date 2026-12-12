@@ -354,7 +354,7 @@ pub fn answer_as(
         forge::Answer::Checks(checks) => checks_answer(asked, checks),
         forge::Answer::Directory(entries) => directory_answer(asked, &entries, l),
         forge::Answer::File(content) => byte_answer(asked, &content),
-        forge::Answer::Job { job, steps } => job_answer(asked, &job, &steps),
+        forge::Answer::Job { job, steps } => job_answer(asked, &job, &steps)?,
         forge::Answer::Protection(protection) => client::Answer::Protection(match protection {
             Some(p) => Some(client::Protection {
                 queue: p.queue,
@@ -668,7 +668,7 @@ pub fn digest(bytes: &[u8]) -> u64 {
     hash
 }
 
-fn job_answer(asked: &client::Op, job: &forge::Job, steps: &[forge::Step]) -> client::Answer {
+fn job_answer(asked: &client::Op, job: &forge::Job, steps: &[forge::Step]) -> Result<client::Answer, client::Error> {
     if let client::Op::Read(client::Read::JobState { attempt }) = asked {
         let state = match job.wait {
             Some(forge::JobWait::Runner) => client::JobState::Waiting,
@@ -682,12 +682,15 @@ fn job_answer(asked: &client::Op, job: &forge::Job, steps: &[forge::Step]) -> cl
             .iter()
             .find(|step| step.status == forge::StepStatus::Running)
             .map(|step| client::Step { number: step.number, name: step.name.clone() });
-        return client::Answer::JobState { attempt: *attempt, state, labels: job.labels.clone(), step, cut: false };
+        return Ok(client::Answer::JobState { attempt: *attempt, state, labels: job.labels.clone(), step, cut: false });
     }
     let client::Op::Read(client::Read::Job { attempt, max_bytes, part }) = asked else {
         panic!("Job answer requires a job read")
     };
-    assert_eq!(job.attempt, attempt.attempt, "Worlds read the pinned attempt");
+    // The Forgejo fake serves the latest attempt, not a log for every past pin.
+    if job.attempt != attempt.attempt {
+        return Err(client::Error::MissingJob);
+    }
     let mut failed = None;
     let mut content = Vec::new();
     for step in steps {
@@ -709,7 +712,7 @@ fn job_answer(asked: &client::Op, job: &forge::Job, steps: &[forge::Step]) -> cl
         client::LogPart::Start => Box::from(&content[..content.len().min(cap)]),
         client::LogPart::End => Box::from(&content[content.len().saturating_sub(cap)..]),
     };
-    client::Answer::Job { attempt: *attempt, step: failed, log, truncated }
+    Ok(client::Answer::Job { attempt: *attempt, step: failed, log, truncated })
 }
 
 fn byte_answer(asked: &client::Op, content: &[u8]) -> client::Answer {

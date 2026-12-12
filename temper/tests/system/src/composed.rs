@@ -731,6 +731,8 @@ impl World {
             if let Some(number) = committed {
                 self.root_step(engine::Event::Store(engine::StoreInput::Committed { number, fill: 0 }));
             }
+            // Give train formation an engine turn after the latch opens and before checking for wakes.
+            self.release_workload_train();
             engine::fire(&mut self.root, &self.env);
             for pass in 0..32 {
                 if pass == 0 {

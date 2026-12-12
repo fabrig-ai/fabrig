@@ -55,6 +55,7 @@ pub fn render(forge: &forge::Domain, flight: &Flight, to: ReplyTo, answer: CallA
         | FlightRender::ProjectRead
         | FlightRender::ForgeRead(_)
         | FlightRender::BranchFile { .. }
+        | FlightRender::NamedTests(_)
         | FlightRender::Settings { .. }
         | FlightRender::PersonRoles(_) => answer,
     };
@@ -375,6 +376,7 @@ pub fn rendered(calls: &mut Calls, limits: &Limits, right: Token, answer: Settle
             | FlightRender::RunRead
             | FlightRender::ProjectRead
             | FlightRender::BranchFile { .. }
+            | FlightRender::NamedTests(_)
             | FlightRender::Settings { .. }
             | FlightRender::Amended(_)
             | FlightRender::Change(_)

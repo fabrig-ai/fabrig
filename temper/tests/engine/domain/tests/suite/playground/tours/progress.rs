@@ -452,6 +452,7 @@ fn landing_fact(d: &Driver, task: u64, branch: &[u8]) -> forge::Event {
             tiers: Box::new([]),
             checks: None,
         }]),
+        attempts: Box::new([]),
         recent_main: None,
     });
     forge::Event::Restore { record }

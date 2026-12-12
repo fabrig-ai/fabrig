@@ -165,6 +165,7 @@ pub fn read_head(answer: &CallAnswer) -> Option<api::Commit> {
         | CallAnswer::DelegationDenied { .. }
         | CallAnswer::DelegationRefused(_)
         | CallAnswer::ReadRepositoryRefused { .. }
+        | CallAnswer::ReadNamedTests { .. }
         | CallAnswer::SubscriptionRepositoryRefused { .. }
         | CallAnswer::ChangeRefused { .. }
         | CallAnswer::WordsRecorded { .. }

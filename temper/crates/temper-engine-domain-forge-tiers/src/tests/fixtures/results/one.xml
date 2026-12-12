@@ -1,0 +1,4 @@
+<testsuite name="one">
+  <testcase classname="one" name="p&amp;&lt;ass"/>
+  <testcase classname="one" name="fail"><failure message="removed"/></testcase>
+</testsuite>

@@ -109,6 +109,11 @@ pub(crate) fn relay_payload(
         Domain::read_forge_call(domain, &env.limits, ReplyTo::new(right), key, adopted.provider, read);
         return;
     }
+    if let Tool::ReadNamedTests { repository, commit, tests } = body.tool {
+        let Some(adopted) = read_repository(domain, right, repository) else { return };
+        forge_route::named_tests::start(domain, &env.limits, right, key, adopted.provider, commit, tests);
+        return;
+    }
     let tool = if let Tool::ReadNamed { repository, mut read } = body.tool {
         let Some(adopted) = read_repository(domain, right, repository) else { return };
         if let skein_forge::api::Read::Branch { branch } | skein_forge::api::Read::Protection { branch } = &mut read
@@ -173,7 +178,7 @@ pub(crate) fn relay_payload(
             tool,
             caller.expect("settings proposal carried by an admitted call"),
         ),
-        Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } => {
+        Tool::ReadNamed { .. } | Tool::ReadBranchFile { .. } | Tool::ReadNamedTests { .. } => {
             unreachable!("named reads resolved before deciding")
         }
         Tool::Start { batch } => {
