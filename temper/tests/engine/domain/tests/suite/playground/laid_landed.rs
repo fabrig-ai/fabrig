@@ -30,6 +30,9 @@ const REVIEW_TURN: &[u8] = b"reviewer's opaque turn";
 const APPROVED: &[u8] = b"The cursor stays on its shape.";
 const ALLOTMENT: u64 = 20;
 const CHECK_LEFT: Duration = Duration::from_secs(120);
+// Fake forge chances are in parts per thousand.
+const ALL_CHECKS_PASS: u32 = 1000;
+const NO_CHECKS_PASS: u32 = 0;
 
 fn seed(pieces: Vec<SeedPiece>) -> Seed {
     Seed { chats: Box::new([]), pieces: pieces.into_boxed_slice(), triager: None, brief: None }
@@ -170,6 +173,10 @@ pub(super) fn timing_seed() -> Seed {
 }
 
 pub(super) fn world(seed: &Seed) -> laid::World {
+    world_with_check_passes(seed, ALL_CHECKS_PASS)
+}
+
+fn world_with_check_passes(seed: &Seed, passes: u32) -> laid::World {
     // Main, four copy/offer branches, one checking change and one asking goal.
     const BRANCHES: u32 = 7;
     let checks = fake::api::Checks {
@@ -180,7 +187,7 @@ pub(super) fn world(seed: &Seed) -> laid::World {
         latency_min: Duration::ZERO,
         latency_max: Duration::ZERO,
         silent: 0,
-        passes: 1000,
+        passes,
         reruns: 0,
         cue: None,
     };
@@ -214,7 +221,11 @@ pub(super) fn world(seed: &Seed) -> laid::World {
 }
 
 fn opened(seed: &Seed) -> (Driver, Numbers) {
-    let (mut driver, numbers) = laid::lay_fixture(world(seed), seed, forge_part);
+    open_world(world(seed), seed)
+}
+
+fn open_world(world: laid::World, seed: &Seed) -> (Driver, Numbers) {
+    let (mut driver, numbers) = laid::lay_fixture(world, seed, forge_part);
     assert!(driver.root.ready(), "restart opened the laid records");
     driver.sign_in();
     driver.settle();
@@ -749,6 +760,7 @@ fn a_laid_copy_landing_keeps_the_accepted_offer_and_replay() {
     assert!(matches!(ending(&driver, land), t::TaskResult::Change { .. }));
     let archive = archived(&driver, land);
     assert_eq!((archive.requester, archive.work, archive.root), (t::Party::Person(PERSON), land, land));
+    assert_eq!(row.person, Some(PERSON));
     assert_copy(&driver, &numbers, row.change.last_head.unwrap(), Some(merge), forge::CopyOfferState::Landed);
 }
 
@@ -780,6 +792,54 @@ fn a_laid_copy_landing_checks_and_lands_its_offer_commit() {
     // A live continuation keeps the started offer's task link. The copy's
     // separate change record shows its merge and the replay owed to the chat.
     assert_copy(&driver, &numbers, head, Some(merge), started);
+}
+
+#[test]
+fn releasing_a_laid_copy_landing_asks_its_chat_to_repair() {
+    use jig_domain_contract::ops::Op;
+
+    let seed = translations(false);
+    let (mut driver, numbers) = open_world(world_with_check_passes(&seed, NO_CHECKS_PASS), &seed);
+    let land = task(&numbers, LAND);
+    let chat = task(&numbers, COPY);
+    let due = driver.env.now.saturating_add(CHECK_LEFT);
+    let latest = due.saturating_add(driver.env.limits.forge.client.poll_max);
+    advance_ci(&mut driver, due);
+    let head = loop {
+        let state = &driver.store.change_hot(land).expect("continued land").change.state;
+        if let State::Held { was, .. } = state
+            && let State::WaitingCopy { holder, head } = was.as_ref()
+            && *holder == chat
+        {
+            break *head;
+        }
+        let next = driver
+            .root
+            .next_deadline(&driver.env)
+            .filter(|next| *next <= latest)
+            .unwrap_or_else(|| panic!("the failed check did not hold the change for its copy: {state:?}"));
+        advance_ci(&mut driver, next);
+    };
+    super::history::connect_worker(&mut driver, 1);
+    let revision = driver.task(land).expect("held land task").revisions.hold;
+    laid::person_act(&mut driver, 81, Op::Release { task: land, revision, again: None });
+
+    let subject = format!("repair of change {land}");
+    let copy = driver.root.forge().copy(chat).expect("copy chat");
+    assert!(copy.repair_holding.is_some(), "release must start the repair holding");
+    assert!(
+        driver
+            .task(chat)
+            .expect("live chat")
+            .connector_holdings()
+            .iter()
+            .any(|entry| entry.subject.as_ref() == subject.as_bytes())
+    );
+    let run = super::arrival::assignment(&driver, |run| run.task == chat);
+    let digits = forge::commit_text(&head);
+    let head = std::str::from_utf8(&digits).expect("the commit prints as hexadecimal");
+    let news = format!("Person {PERSON} asks you to repair change {land} at {head}: ");
+    assert!(run.messages.iter().any(|entry| entry.words.starts_with(news.as_bytes())), "{news}");
 }
 
 fn finish_checking_landing(driver: &mut Driver, land: u64, due: Time) {

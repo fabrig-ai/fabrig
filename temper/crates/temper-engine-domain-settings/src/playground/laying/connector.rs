@@ -426,6 +426,7 @@ fn origin(seed: &Seed, numbers: &Numbers, piece: &SeedPiece, change: &mut forge:
         Requester::Chat(chat) if piece.way.as_ref() == b"land" => {
             let branch = numbers.workspace_branch(seed, chat, b'o');
             handed(change, branch, facts.head);
+            change.person = Some(numbers.site().person);
             let policy = change.way_policy.as_mut().expect("land uses a change policy");
             policy.gates = Box::new([]);
             policy.producer = None;

@@ -104,6 +104,7 @@ default-filter = """
       | test(=playground::laid_landed::a_laid_milestone_reserves_and_waits_only_on_live_goals)
       | test(=playground::laid_landed::a_laid_person_change_and_its_agents_are_ended)
       | test(=playground::laid_landed::laid_stock_ways_are_kept_for_the_person)
+      | test(=playground::laid_landed::releasing_a_laid_copy_landing_asks_its_chat_to_repair)
       | test(=playground::laid_triager::a_laid_triager_opens_parked_with_its_change_and_status)
       | test(=playground::laid_triager::a_laid_triager_revises_its_status_on_new_words)
       | test(/^playground::tours::/)
