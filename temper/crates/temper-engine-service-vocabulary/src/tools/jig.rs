@@ -76,6 +76,7 @@ pub(super) fn call(body: Call, task_room: u32) -> CallInput {
         | Tool::ProposeSettings { .. }
         | Tool::ProposeSettingsNote { .. }
         | Tool::ReadBranchFile { .. }
+        | Tool::ReadNamedTests { .. }
         | Tool::ReadForge { .. }
         | Tool::ReadNamed { .. }
         | Tool::ReadWays { .. }

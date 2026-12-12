@@ -92,6 +92,7 @@ pub(crate) use temper_engine_domain_procedures::landing::Unavailable as LandingU
 pub(super) mod reds;
 pub use reds::{RunRed, reds_for_run};
 pub(crate) use reds::{checking as checking_run, landed_for_run};
+pub(super) mod named_tests;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;
 pub(super) mod reads;

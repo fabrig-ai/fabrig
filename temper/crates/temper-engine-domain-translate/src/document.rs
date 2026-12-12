@@ -270,6 +270,7 @@ impl DocumentFlight {
             | CallAnswer::DelegationDenied { .. }
             | CallAnswer::DelegationRefused(_)
             | CallAnswer::ReadRepositoryRefused { .. }
+            | CallAnswer::ReadNamedTests { .. }
             | CallAnswer::SubscriptionRepositoryRefused { .. }
             | CallAnswer::ChangeRefused { .. }
             | CallAnswer::NoteDeleted { .. }

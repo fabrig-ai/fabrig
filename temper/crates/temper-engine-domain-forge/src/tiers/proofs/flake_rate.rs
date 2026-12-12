@@ -57,7 +57,7 @@ pub(super) fn opportunities(candidates: Box<[Candidate]>, mut tests: &[p::TestOb
     for candidate in candidates {
         let (listed, rest) = tests.split_at_checked(candidate.ids.len()).expect("observations for every requested id");
         tests = rest;
-        if !listed.contains(&p::TestObservation::NotListed) {
+        if !listed.contains(&p::TestObservation::NotListed) && !listed.contains(&p::TestObservation::Skipped) {
             rates
                 .push(Opportunity { number: candidate.number, failed: listed.contains(&p::TestObservation::Failed) })
                 .expect("one opportunity per flake");

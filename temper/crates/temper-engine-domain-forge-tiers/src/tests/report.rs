@@ -6,7 +6,7 @@ use crate::{
 
 #[test]
 fn junit_enumeration_distinguishes_pass_failure_error_and_skip() {
-    use TestObservation::{Failed, NotListed, Passed};
+    use TestObservation::{Failed, NotListed, Passed, Skipped};
     let file = br"<testsuite>
         <testcase classname='s' name='ok'/>
         <testcase classname='s' name='failed'><failure/></testcase>
@@ -17,10 +17,33 @@ fn junit_enumeration_distinguishes_pass_failure_error_and_skip() {
     let wanted = [b"s.ok".as_slice(), b"s.failed", b"s.error", b"s.skipped", b"s.absent"].map(Box::from);
     assert_eq!(
         enumerate(Format::Junit, file, false, Box::new(wanted.clone())),
-        Some(Enumeration { tests: Box::new([Passed, Failed, Failed, NotListed, NotListed]), complete: true }),
+        Some(Enumeration { tests: Box::new([Passed, Failed, Failed, Skipped, NotListed]), complete: true }),
     );
     assert_eq!(enumerate(Format::Lines, b"s.failed\n", false, Box::new(wanted.clone())), None);
-    assert_eq!(enumerate(Format::Junit, b"<testsuite/>", false, Box::new(wanted)), None);
+    assert_eq!(
+        enumerate(Format::Junit, b"<testsuite/>", false, Box::new(wanted)),
+        Some(Enumeration { tests: Box::new([NotListed; 5]), complete: true }),
+    );
+}
+
+#[test]
+fn duplicate_cases_keep_the_highest_outcome_in_either_order() {
+    use TestObservation::{Failed, Passed};
+    let file = br"<testsuite>
+        <testcase name='passed-first'/>
+        <testcase name='passed-first'><skipped/></testcase>
+        <testcase name='skipped-first'><skipped/></testcase>
+        <testcase name='skipped-first'/>
+        <testcase name='failed-first'><failure/></testcase>
+        <testcase name='failed-first'/>
+        <testcase name='failed-last'/>
+        <testcase name='failed-last'><failure/></testcase>
+    </testsuite>";
+    let wanted = ["passed-first", "skipped-first", "failed-first", "failed-last"];
+    assert_eq!(
+        enumerate(Format::Junit, file, false, Box::new(wanted.map(|id| Box::from(id.as_bytes())))),
+        Some(Enumeration { tests: Box::new([Passed, Passed, Failed, Failed]), complete: true }),
+    );
 }
 
 #[test]
@@ -335,4 +358,21 @@ fn repair_keys_keep_the_case_name_separate_and_lines_verbatim() {
             name: b"fuzzy::line".as_slice().into()
         },])))
     );
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "read the generator's JUnit fixture and both of its inputs")]
+fn results_command_output_enumerates_like_its_suite_inputs() {
+    use TestObservation::{Failed, NotListed, Passed, Skipped};
+    let wanted = ["one.p&<ass", "one.fail", "two.error", "two.skip", "two.absent"];
+    for (file, outcomes) in [
+        (include_bytes!("fixtures/results/one.xml").as_slice(), [Passed, Failed, NotListed, NotListed, NotListed]),
+        (include_bytes!("fixtures/results/two.xml").as_slice(), [NotListed, NotListed, Failed, Skipped, NotListed]),
+        (include_bytes!("fixtures/results/combined.xml").as_slice(), [Passed, Failed, Failed, Skipped, NotListed]),
+    ] {
+        assert_eq!(
+            enumerate(Format::Junit, file, false, Box::new(wanted.map(|id| Box::from(id.as_bytes())))),
+            Some(Enumeration { tests: Box::new(outcomes), complete: true }),
+        );
+    }
 }

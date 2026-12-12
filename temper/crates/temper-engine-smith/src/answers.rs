@@ -14,6 +14,8 @@ use temper_engine_domain::{AskHow, CallAnswer, Changed};
 
 use crate::Problem;
 
+mod named_tests;
+
 /// Configured forge-client answer bounds named in read refusals (domain/agent/tools.md).
 #[derive(Clone, Copy, Debug)]
 pub struct ForgeReadBounds {
@@ -311,6 +313,9 @@ fn bounded(
     let cap = skein_lib::usize_of(max_bytes).min(HostAnswer::CAPACITY);
     if let Some(reason) = unasked_kind(answer) {
         return unasked_refusal(tool, reason, cap);
+    }
+    if let CallAnswer::ReadNamedTests { answer, room } = answer {
+        return named_tests::render(answer, cap.min(skein_lib::usize_of(*room)));
     }
     if let CallAnswer::Follow(answer) = answer {
         return crate::follow::render(answer, cap);
@@ -865,6 +870,9 @@ fn rendered(
 ) -> Result<HostAnswer, Problem> {
     let mut text = Text::new();
     let error = match answer {
+        CallAnswer::ReadNamedTests { answer, room } => {
+            return Ok(named_tests::render(answer, HostAnswer::CAPACITY.min(skein_lib::usize_of(*room))));
+        }
         CallAnswer::Red(answer) => return Ok(crate::red::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Finding(answer) => return Ok(crate::finding::render(answer, HostAnswer::CAPACITY)),
         CallAnswer::Follow(answer) => return Ok(crate::follow::render(answer, HostAnswer::CAPACITY)),

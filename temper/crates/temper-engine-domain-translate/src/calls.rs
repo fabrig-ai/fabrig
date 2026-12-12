@@ -85,6 +85,7 @@ pub fn call_answer_payload(answer: CallAnswer) -> Result<forge::CallPayload, Cal
         | CallAnswer::Delegated(_)
         | CallAnswer::DelegationDenied { .. }
         | CallAnswer::ReadRepositoryRefused { .. }
+        | CallAnswer::ReadNamedTests { .. }
         | CallAnswer::SubscriptionRepositoryRefused { .. }
         | CallAnswer::ChangeRefused { .. }
         | CallAnswer::DelegationRefused(_)

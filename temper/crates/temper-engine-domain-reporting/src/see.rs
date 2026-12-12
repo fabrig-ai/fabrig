@@ -245,6 +245,7 @@ pub fn person_reading(flight: &Flight) -> bool {
         | FlightRender::RunRead
         | FlightRender::ForgeRead(_)
         | FlightRender::BranchFile { .. }
+        | FlightRender::NamedTests(_)
         | FlightRender::Settings { see: None, .. }
         | FlightRender::Amended(_)
         | FlightRender::Change(_)

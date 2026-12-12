@@ -5,7 +5,7 @@ use crate::findings::run_proofs::{self, TestOutcome, compare_needed, current, in
 use alloc::boxed::Box;
 use skein_forge_client::Event;
 use skein_lib::{List, Map, Queue, Token};
-use temper_engine_domain_forge_tiers::{Format, enumerate};
+use temper_engine_domain_forge_tiers::{Format, enumerate_for_proof};
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 struct Source {
@@ -121,7 +121,9 @@ impl Proof {
         for candidate in &self.candidates {
             tests.push(candidate.test.clone()).expect("one test per claim");
         }
-        let Some(enumeration) = enumerate(Format::Junit, bytes, *truncated, tests.into_boxed()) else { return false };
+        let Some(enumeration) = enumerate_for_proof(Format::Junit, bytes, *truncated, tests.into_boxed()) else {
+            return false;
+        };
         let mut any = false;
         for (at, candidate) in self.candidates.iter_mut().enumerate() {
             candidate.outcome = TestOutcome::observed(&enumeration, at);
@@ -145,7 +147,8 @@ impl Proof {
             }
         }
         if holds && let Some(artifact) = self.artifact.take() {
-            let read = crate::tiers::parts::enumeration_read(artifact.run, artifact.name, env);
+            let read =
+                crate::tiers::parts::enumeration_read(artifact.run, artifact.name, env.limits.client.answer_bytes);
             return Some((Reading::Artifact, read));
         }
         None

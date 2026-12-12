@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="results">
+<testsuite name="results">
+<testcase classname="one" name="fail"><failure/></testcase>
+<testcase classname="one" name="p&amp;&lt;ass"/>
+<testcase classname="two" name="error"><failure/></testcase>
+<testcase classname="two" name="skip"><skipped/></testcase>
+</testsuite>
+</testsuites>

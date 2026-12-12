@@ -35,6 +35,12 @@ pub fn checks(
             branch.clone_from(&adopted.settings.default_branch);
         }
         (adopted, read, false)
+    } else if let Tool::ReadNamedTests { repository, commit, .. } = tool {
+        let Ok(adopted) = crate::change::named_repository(forge, project, repository.as_deref()) else {
+            return;
+        };
+        // Landing outcomes and their artifacts share checks' repository authority.
+        (adopted, Read::Checks { commit: *commit }, false)
     } else if let Tool::ReadBranchFile { repository, branch, .. } = tool {
         let Ok(adopted) = crate::change::named_repository(forge, project, repository.as_deref()) else {
             return;

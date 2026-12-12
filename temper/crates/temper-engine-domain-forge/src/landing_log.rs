@@ -18,13 +18,20 @@ impl Domain {
     /// The retained verdict entries at a commit, or none outside the log.
     #[must_use]
     pub fn logged_tiers(&self, repository: Repository, commit: Commit) -> &[LoggedTier] {
-        let Some(log) = self.landing_log(repository) else { return &[] };
-        for landing in &log.landings {
+        match self.logged_landing(repository, commit) {
+            Some(landing) => &landing.tiers,
+            None => &[],
+        }
+    }
+
+    #[expect(clippy::manual_find, reason = "step code scans the retained log without a closure")]
+    pub(crate) fn logged_landing(&self, repository: Repository, commit: Commit) -> Option<&LoggedLanding> {
+        for landing in &self.landing_log(repository)?.landings {
             if landing.commit == commit {
-                return &landing.tiers;
+                return Some(landing);
             }
         }
-        &[]
+        None
     }
 
     /// The kept attempts of a tier's run, oldest first.

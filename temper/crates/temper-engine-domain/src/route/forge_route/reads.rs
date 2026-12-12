@@ -49,42 +49,52 @@ impl Domain {
         read: Read,
     ) {
         let right = to.into_token();
-        let to = ReplyTo::new(right);
-        let project = match domain.host_calls.render(&right) {
-            Some(flight) => flight.project,
-            None => None,
-        };
-        if let Err((layer, reason, answer)) = admit(domain, limits, project, repository, &read) {
-            refused(domain, key, layer, reason, &answer);
-            return super::super::host_route::read(domain, to, *answer);
+        if let Err(error) = queue_read(domain, limits, right, key, repository, read) {
+            super::super::host_route::read(domain, ReplyTo::new(right), CallAnswer::ForgeRead(Box::new(Err(error))));
         }
-        let next = match domain.next_effect_owner.checked_add(1) {
-            Some(serial) => match forge::root_read(serial) {
-                Some(owner) => Some((serial, owner)),
-                None => None,
-            },
-            None => None,
-        };
-        let Some((serial, owner)) = next else {
-            let answer = CallAnswer::ForgeRead(Box::new(Err(Error::Busy)));
-            refused(domain, key, "forge-route", "read correlation exhausted", &answer);
-            return super::super::host_route::read(domain, to, answer);
-        };
-        domain.next_effect_owner = serial;
-        let checks = if let Read::Checks { commit } = &read { Some(*commit) } else { None };
-        assert!(
-            domain.forge_reading.insert(owner, (to, key, repository, checks)) == Ok(None),
-            "one fresh read correlation"
-        );
-        domain.work.push(Work::Forge(forge::Event::Client(skein_forge_client::Event::Read {
-            owner,
-            repository,
-            read,
-        })));
     }
 }
 
-fn admit(
+pub(super) fn queue_read(
+    domain: &mut Domain,
+    limits: &Limits,
+    right: Token,
+    key: CallKey,
+    repository: Repository,
+    read: Read,
+) -> Result<(), Error> {
+    let project = match domain.host_calls.render(&right) {
+        Some(flight) => flight.project,
+        None => None,
+    };
+    if let Err((layer, reason, answer)) = admit(domain, limits, project, repository, &read) {
+        refused(domain, key, layer, reason, &answer);
+        let CallAnswer::ForgeRead(result) = *answer else { unreachable!("forge read admission refusal") };
+        return Err(result.expect_err("forge read admission refusal"));
+    }
+    let next = match domain.next_effect_owner.checked_add(1) {
+        Some(serial) => match forge::root_read(serial) {
+            Some(owner) => Some((serial, owner)),
+            None => None,
+        },
+        None => None,
+    };
+    let Some((serial, owner)) = next else {
+        let answer = CallAnswer::ForgeRead(Box::new(Err(Error::Busy)));
+        refused(domain, key, "forge-route", "read correlation exhausted", &answer);
+        return Err(Error::Busy);
+    };
+    domain.next_effect_owner = serial;
+    let checks = if let Read::Checks { commit } = &read { Some(*commit) } else { None };
+    assert!(
+        domain.forge_reading.insert(owner, (ReplyTo::new(right), key, repository, checks)) == Ok(None),
+        "one fresh read correlation"
+    );
+    domain.work.push(Work::Forge(forge::Event::Client(skein_forge_client::Event::Read { owner, repository, read })));
+    Ok(())
+}
+
+pub(super) fn admit(
     domain: &Domain,
     limits: &Limits,
     project: Option<u32>,
@@ -165,7 +175,11 @@ pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answ
         let answer = CallAnswer::ForgeRead(Box::new(Err(*error)));
         refused(domain, key, "forge-client", reason, &answer);
     }
-    if result == Err(Error::Busy) {
+    if let Some(flight) = domain.host_calls.render(&right)
+        && let super::super::host_route::FlightRender::NamedTests(_) = flight.render
+    {
+        super::named_tests::answered(domain, right, key, result);
+    } else if result == Err(Error::Busy) {
         let right = to.into_token();
         domain.host_calls.take_render(&right);
         crate::stopping::call(domain, ReplyTo::new(right));

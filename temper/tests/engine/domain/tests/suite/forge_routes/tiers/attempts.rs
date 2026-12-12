@@ -2,7 +2,7 @@
 use super::*;
 use forge_top::{LoggedVerdict, ReceiptJob, ReceiptRun, TierAttempt, TierAttemptPart, TierExecution, TierJobOutcome};
 
-fn offset_run_ids(world: &mut World) {
+pub(super) fn offset_run_ids(world: &mut World) {
     // One unrelated push creates a forge-wide run id, without spending a
     // repository run number in org/repo.
     fake::repository(

@@ -113,6 +113,7 @@ pub enum FlightRender {
         path: Box<[u8]>,
         max_bytes: u32,
     },
+    NamedTests(Box<NamedTestsFlight>),
     Settings {
         see: Option<Box<SeeFlight>>,
         from: u32,
@@ -142,6 +143,7 @@ impl FlightRender {
             | Self::Change(_)
             | Self::PersonRoles(_)
             | Self::Document(_)
+            | Self::NamedTests(_)
             | Self::Remember(_) => None,
         }
     }
@@ -157,9 +159,18 @@ impl FlightRender {
             | Self::Change(_)
             | Self::PersonRoles(_)
             | Self::Document(_)
+            | Self::NamedTests(_)
             | Self::Remember(_) => false,
         }
     }
+}
+
+/// Volatile progress through the landing log's tier entries in order.
+#[derive(Hash, Debug)]
+pub struct NamedTestsFlight {
+    pub repository: skein_forge::api::Repository,
+    pub results: temper_engine_domain_forge::test_results::Results,
+    pub next: usize,
 }
 
 /// The call's words join the note family's durable result (domain/agent/ask-temper.md, 3).
@@ -234,6 +245,7 @@ impl DocumentFlight {
             | CallAnswer::DelegationDenied { .. }
             | CallAnswer::DelegationRefused(_)
             | CallAnswer::ReadRepositoryRefused { .. }
+            | CallAnswer::ReadNamedTests { .. }
             | CallAnswer::SubscriptionRepositoryRefused { .. }
             | CallAnswer::ChangeRefused { .. }
             | CallAnswer::NoteDeleted { .. }

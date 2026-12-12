@@ -1221,3 +1221,14 @@ filter = "binary(=suite)"
 [[fixture]]
 paths = ["tools/tiers/fixtures/one-process/*"]
 reader = [{ suite = "tools/tiers/test_one_process.py" }]
+
+# Generate combined.xml with python3 -I -B tools/tiers/results.py --out combined.xml one.xml two.xml
+# (use repository-relative paths to these three files).
+[[fixture]]
+paths = ["temper/crates/temper-engine-domain-forge-tiers/src/tests/fixtures/results/combined.xml"]
+regenerate = ["tools/tiers/results.py"]
+reader = [{ pair = "default", package = "temper-engine-domain-forge-tiers", filter = "test(=tests::report::results_command_output_enumerates_like_its_suite_inputs)" }]
+
+[[fixture]]
+paths = ["temper/crates/temper-engine-domain-forge-tiers/src/tests/fixtures/results/one.xml", "temper/crates/temper-engine-domain-forge-tiers/src/tests/fixtures/results/two.xml"]
+reader = [{ pair = "default", package = "temper-engine-domain-forge-tiers", filter = "test(=tests::report::results_command_output_enumerates_like_its_suite_inputs)" }]

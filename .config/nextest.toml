@@ -141,6 +141,7 @@ default-filter = """
       | test(/^forge_routes::goal_acceptance::/)
       | test(/^forge_routes::tiers::proofs::/)
        | test(/^forge_routes::tiers::attempts::/)
+      | test(/^forge_routes::tiers::named_tests::/)
       | test(=findings::proof::a_check_flake_files_at_one_failed_of_one)
       | test(=forge_routes::red_findings::a_claimed_red_that_still_fails_goes_back_to_its_owner)
       | test(=forge_routes::red_findings::a_goals_end_takes_precedence_over_the_same_runs_claim_judgement)

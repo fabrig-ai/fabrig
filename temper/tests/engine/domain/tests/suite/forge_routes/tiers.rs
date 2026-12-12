@@ -9,6 +9,8 @@ use temper_engine_domain_world::tier_runs::{
 pub(super) use temper_engine_domain_world::tier_task_show as task_show;
 #[path = "tiers/attempts.rs"]
 mod attempts;
+#[path = "tiers/named_tests.rs"]
+mod named_tests;
 #[path = "tiers/post.rs"]
 mod post;
 #[path = "tiers/proofs.rs"]
@@ -23,9 +25,13 @@ fn start_chat(world: World) -> (World, engine::Assignment) {
 }
 
 fn start_chat_on(world: World, hello: engine::Event) -> (World, engine::Assignment) {
-    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method, start_change_owner};
+    start_chat_with_files(world, hello, &[])
+}
+
+fn start_chat_with_files(world: World, hello: engine::Event, files: &[(&[u8], &[u8])]) -> (World, engine::Assignment) {
+    use temper_engine_domain_world::forge_routes::{ChangeOwner, change_method_with, start_change_owner};
     let bound = world.env.limits.tasks.result_bytes;
-    let mut world = change_method(world, ChangeOwner::Untracked, false, bound);
+    let mut world = change_method_with(world, ChangeOwner::Untracked, false, bound, files);
     world.send(hello);
     // The coordinator funds four producers while their landed changes remain live.
     let owner = start_change_owner(&mut world, 92, &[b'x'; 128], tasks::TemplateBudget::AsAllowed { cap: Some(400) });
