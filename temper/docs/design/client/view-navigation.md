@@ -20,7 +20,8 @@ navigation named by the open project, in this order:
   (`pages/needs-you.md`, 1, *What the client keeps*), omitted when zero
   (*All projects,* below); "Work", to the open project's Work page
   (`pages/work.md`, 1, *The Work page*), left out on a page across projects;
-  "Team", while the rail's
+  "Chats", where "Work" shows, to `Chats` with its All filter (`/chats`),
+  without a count (`pages/chats.md`, 1); "Team", while the rail's
   parts show it (*The rail's parts,* below), to Team's page
   (`../draft/surfaces.md`, section 6); "Ask temper", to the person's newest
   Ask temper chat open in the project or else `Ask { project }` (`pages/ask-temper.md`, 1, *The
@@ -31,12 +32,13 @@ navigation named by the open project, in this order:
   Kind 7's retired switches hide no entry of the rail or list
   (`pages/work.md`, 1, *Work*). "Home" is current on Home in either mode;
   "Work" on the project's Work page, a piece's Work page, Goals and Changes;
-  "Ask temper" on `Ask` and an Ask temper chat; "How work runs" on `Settings`,
+  "Chats" on the Chats page under any filter, on New chat and in a chat
+  other than an Ask temper chat; "Ask temper" on `Ask` and an Ask temper
+  chat; "How work runs" on `Settings`,
   `Repositories` and `Adopt`;
-- the new box, `div.temper-rail-new`, one dashed box, "+ New change", a link
-  named "New change", to `NewChat` (`pages/chat/README.md`, 2), with no
-  menu: the "Draft" door is gone (`../draft/ways-only.md`, 7), and with it
-  "+ New draft or change" and its menu. The box
+- the new box, `div.temper-rail-new`, one dashed box, "+ New chat", a link
+  named "New chat" in both shells, to `NewChat` (`pages/chat/README.md`,
+  2), with no menu or Draft door (`../draft/ways-only.md`, 7). The box
   takes the hover's grey. A phone doesn't show the box;
 - at its foot: while the
   playground runs and is not leaving (`forge/family.md`, 7),
@@ -118,7 +120,7 @@ and what is current is the view's. Its rules:
 | To begin's cut, above | `home::beginning` holds | `home::beginning(root, project, wall)` |
 | "Home", the hairline, "How work runs", "Deployment" | always | |
 | "Needs you" | always, To begin's cut aside | |
-| "Work" | on a project page, To begin's cut aside | whether the page is across projects (`rail::across`) |
+| "Work" and "Chats" | on a project page, To begin's cut aside | whether the page is across projects (`rail::across`) |
 
 "Forges", "Accounts" and "Adopt a repository" are no entries of the
 rail's navigation: they are Deployment's tabs and the Repositories tab's (`pages/README.md`).
@@ -135,19 +137,22 @@ rail's parts, which the browser draws from and decides nothing again:
 |---|---|---|
 | "Home" | always | as the rail's "Home" |
 | "Needs", with its count after it in the signal colour, "N+" where cut, named by its words, "Needs 2" | the rail's "Needs you" shows: its count while more than zero | as the rail's "Needs you" |
+| "Chats", with no count | the rail's "Chats" shows | as the rail's "Chats" |
 | "Ask", named "Ask temper" | the rail's "Ask temper" shows | as the rail's "Ask temper": Ask temper's page, an Ask temper chat and `Tell` |
 | "Deployment" | To begin's cut holds | as the rail's "Deployment" |
 
 Each tab goes where its rail entry goes, so on a page across projects "Home"
 opens `AllHome` and "Needs" *Needs you* across them, with the rail's count
 (*All projects,* below).
-So three tabs in columns as wide as their words, or To begin's three,
-"Home", "Ask" and "Deployment", equal, and one fewer while `me` offers no Ask
-temper. Team, How work runs and Deployment are reached by the switcher's "Team
+On a project page, four tabs in columns as wide as their words, or three
+without Ask. Across projects there is no Chats tab. To begin keeps its
+three equal tabs, "Home", "Ask" and "Deployment", one fewer while `me`
+offers no Ask temper. Team, How work runs and Deployment are reached by the switcher's "Team
 for PROJECT", "How work runs for PROJECT" and "Deployment" (below), the phone
-drawing no rail's foot and no person's menu. A chat's layout draws no tab bar
-on a phone, but Ask temper's page and an Ask temper chat, the Ask tab's, whose
-tabs close it under the composer (`pages/README.md`). Every target the top bar and the tab bar draw, the
+drawing no rail's foot and no person's menu. On New chat and in a chat
+on a phone, the tabs close the page below the composer where Chats is
+available. They also close Ask temper's page and an Ask temper chat
+(`pages/README.md`). Every target the top bar and tab bar draw, the
 switcher, the night switch and each tab, is at least 44 pixels
 tall to a press (`web/look.md`, *What a phone presses*). The terminal has
 no tab bar.
@@ -224,8 +229,9 @@ and the phone's "Home" go to `AllHome`, current on it, and temper's name in
 the terminal; "Needs
 you" and the phone's "Needs" go to `Inbox` with no project, current on it,
 their count across the person's projects (`pages/needs-you.md`, 1, *What the
-client keeps*). There is no Work entry across projects. The remaining entries keep the open project, the one last
-open, so that "Team" and "How work runs" open on it, and the switcher
+client keeps*). There is no Work or Chats entry across projects. The
+remaining entries keep the open project, the one last open, so that
+"Team" and "How work runs" open on it, and the switcher
 names it again there; "Team" shows by that project's parts. Whether the page
 is across projects is one function,
 `temper_client_domain::pages::rail::across(root)`, which the rail's facts and

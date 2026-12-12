@@ -10,13 +10,14 @@ demo:
   [7] Home
   [8] Needs you
   [9] Work
-  [10] How work runs
-  [11] New change
-  [12] Deployment
+  [10] Chats (current)
+  [11] How work runs
+  [12] New chat
+  [13] Deployment
   * Pat
 Where:
-  [13] Chats
   [14] Chats
+  [15] Chats
 0 spent · of 1
 Conversation:
   Today · Thursday 1 January
@@ -35,12 +36,12 @@ Conversation:
       - Pull request opened
       - CI passed
       - Landed
-    [15] Task 2 ↗
+    [16] Task 2 ↗
   Waited:
     `wait`
   Message:
     * ✦ Waiting on a change: Export widget's table as CSV · Running · 0 s
-    [16] Message: (empty) (enter sends)
+    [17] Message: (empty) (enter sends)
     [-] Send (disabled)
     Enter sends · Shift+Enter for a new line
     the default model

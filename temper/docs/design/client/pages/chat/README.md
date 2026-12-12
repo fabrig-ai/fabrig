@@ -6,13 +6,12 @@
   chat and `NewChat` take the layout of Ask temper's page
   (`temper-session`; `../ask-temper.md`, 1, *Ask temper's page*). The rail stays
   on every chat: the user's choice in `configure-chat-in-settings`, which
-  supersedes the mock's rail-less chat. On a phone, at 760 px or less, rail
-  and tab bar go, but for the rail's night switch, at the chat's bar's right
-  (`../../view-navigation.md`, 1), and the tab bar of Ask temper's page and of an Ask temper chat, the
-  phone's Ask tab (`../ask-temper.md`, 1, *Ask temper's page*). A chat differs from an Ask temper chat only in its path: a
-  chat's path is "Chats /", "‹" on a phone a
-  link to `Chats`; an Ask temper chat's is "Ask temper /", "‹" on a
-  phone a link to `Ask { project }`, the rail's "Ask temper" current.
+  supersedes the mock's rail-less chat. On a phone, at 760 px or less, the
+  rail goes except for its night switch at the chat bar's right. The tabs
+  follow the frame's rules (`../../view-navigation.md`, 1, *On a phone*).
+  A chat's path is "Chats /", "‹" on a phone a link to `Chats`, with
+  "Chats" current. An Ask temper chat's path is "Ask temper /", "‹" on
+  a phone a link to `Ask { project }`, with "Ask temper" current.
   The path names no project, which the rail's switcher names, in a
   browser and in the terminal alike (the look request `chat-path`,
   2026-11-12); `NewChat`'s is a chat's (2). Ask temper's page before its
