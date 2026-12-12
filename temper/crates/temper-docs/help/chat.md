@@ -22,6 +22,14 @@ A chat is a conversation between a party and an agent in a project: an untracked
   and make edits in that copy, then offer a way for you to accept. To
   design a piece of work, ask it to write a draft. The old design-session
   template is no longer offered; a session that ended still reads as a chat.
+- **Shell commands:** stock copy chats inherit the coding charter's shell
+  access, enabled by default. They can run builds and tests. An unconfined
+  run's commands have the worker account's access; projects on the
+  `run-confinement` list require confinement for new assignments.
+- **After an upgrade:** send another message in the same chat. Its next
+  run picks up the new settings if its charter and model are still
+  offered. A run already in progress keeps the tools it started with
+  (temper help configure, step 5).
 - **A failed settings proposal** creates no proposal to accept. Its activity
   summary says "failed to propose a change" and counts failed attempts
   separately from successful proposals; expand the activity to read the refusal.

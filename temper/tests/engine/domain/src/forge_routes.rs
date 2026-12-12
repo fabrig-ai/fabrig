@@ -3270,6 +3270,13 @@ impl World {
         self.restart_domain(config, true);
     }
 
+    /// Restart a release over the same store and peers with new charter defaults.
+    pub fn restart_with_charter_defaults(&mut self, charters: Box<[jig_domain_core::Charter]>) {
+        let mut config = crate::oracle::config::copy(&self.restart_config);
+        config.core.defaults.charters = charters;
+        self.restart_domain(config, true);
+    }
+
     /// Restart at a committed landing cut with every job declaration but Prepare kept.
     pub fn crash_restart_without_prepare(&mut self, seed: u64) {
         let mut jobs = core::mem::take(&mut self.restart_config.core.jobs).into_vec();

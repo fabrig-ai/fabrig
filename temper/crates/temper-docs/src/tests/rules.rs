@@ -68,7 +68,7 @@ fn tester_recipe_enables_the_shell_but_keeps_the_coding_charters_tools() {
         .lines()
         .find(|line| line.starts_with("temper ctl DIR settings show charter 2 --json"))
         .expect("copy stock coding charter 2");
-    assert!(command.contains(".shell = true"), "the stock shell is disabled; the tester must run tests");
+    assert!(command.contains(".shell = true"), "the tester must run tests even if charter 2 disables shell");
     assert!(!command.contains(".tools ="), "keep the coding charter's tool-family bits");
     assert!(command.contains(".instructions ="), "give the tester its own instructions");
     assert!(command.contains("Report each test, its path, its content and its result. Fix nothing."));

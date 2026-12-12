@@ -122,21 +122,21 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     let chat = current.made_charter(17, false, &[]).unwrap();
     assert_eq!(chat.name.as_deref(), Some(b"chat".as_slice()));
     assert_eq!(chat.policy.tools, Tools(514));
-    assert!(!chat.policy.shell);
+    assert!(chat.policy.shell, "the stock chat inherits shell from the implementer");
     assert_eq!(chat.policy.waiting, skein_lib::Duration::ZERO);
     assert_eq!(chat.policy.turns, 0);
     assert_eq!(chat.policy.time, skein_lib::Duration::ZERO);
     assert!(chat.policy.resume);
     assert_eq!(chat.wake, WakePolicy::DEFAULT);
     let mut overlay = Overlay::empty();
-    overlay.shell = Some(true);
+    overlay.shell = Some(false);
     overlay.alternatives = Some(Box::new([]));
     overlay.model = Some(chat.policy.alternatives[0].clone());
     overlay.tools = Some(Tools(512));
     let edits = [Item { setting: Setting::Charter(2), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
     let implementer = current.made_charter(2, false, &edits).unwrap();
     let overlaid_chat = current.made_charter(17, false, &edits).unwrap();
-    assert!(overlaid_chat.policy.shell, "the implementer's overlay grants shell to its chat");
+    assert!(!overlaid_chat.policy.shell, "the implementer's overlay disables shell for its chat");
     assert_eq!(overlaid_chat.policy.model, implementer.policy.model);
     assert_eq!(overlaid_chat.policy.alternatives, implementer.policy.alternatives);
     assert_eq!(overlaid_chat.hosts, implementer.hosts);
@@ -519,7 +519,8 @@ fn stock_charters_keep_their_workspace_families() {
     for charter in &defaults.charters {
         let number = charter.number;
         assert_eq!(charter.policy.inspect, number < 9 || number == 17);
-        assert!(!charter.policy.shell);
+        // Charter 17 takes this grant from charter 2 when settings are resolved.
+        assert_eq!(charter.policy.shell, number == 2);
         assert_eq!(charter.policy.modify, number == 2 || number == 5 || number == 17);
         assert_eq!(charter.policy.agents, number == 2 || number == 5 || number == 17);
     }
@@ -1483,6 +1484,7 @@ fn the_reviewer_keeps_the_coding_run_with_read_only_workspace_families() {
     expected.name = Some(b"reviewer".as_slice().into());
     expected.policy.instructions = crate::stock::REVIEW_INSTRUCTIONS.as_bytes().into();
     expected.policy.modify = false;
+    expected.policy.shell = false;
     expected.policy.agents = false;
     expected.policy.tools = jig_domain_tasks::Tools(512);
     assert_eq!(*defaults.charters.iter().find(|charter| charter.number == 4).unwrap(), expected);
@@ -2179,6 +2181,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     // The charter's distinct model order is checked by the model-order test.
     expected.policy.alternatives = coordinator.policy.alternatives.clone();
     expected.parts = coordinator.parts.clone();
+    expected.policy.shell = false;
     expected.policy.resume = false;
     expected.policy.waiting = skein_lib::Duration::ZERO;
     expected.policy.tools = jig_domain_tasks::Tools(991);
