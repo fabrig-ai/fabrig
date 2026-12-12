@@ -10,6 +10,7 @@ name = "after"
 workflow = "tier-main.yml"
 artifact = "junit"
 format = "junit"
+results = "results"
 branch = "main"
 span_ms = 3600000
 description = "the real-loop and end-to-end tests, at most one run an hour, and the docs check"
