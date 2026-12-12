@@ -1353,8 +1353,8 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > .temper-rail [role=menuitem] > span + span { font-size: 12.5px; line-height: 1.5; color: var(--gf-muted); }
 @media (max-width: 760px) {
   #app > .temper-rail > .temper-rail-new { display: none; }
-  #app:has(> .temper-session) > .temper-tabbar:not(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats) { display: none; }
-  #app:has(> .temper-session):has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats)) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  #app:has(> .temper-session) > .temper-tabbar:not(.temper-tabbar-beginning, .temper-tabbar-ask) { display: none; }
+  #app:has(> .temper-session):has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask)) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 
 #app > .temper-rail > .temper-rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--gf-muted); }
@@ -4647,7 +4647,7 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
     --tour-phone-bar: 56px;
   }
   #app:has(> .temper-playground-compact):not(:has(> .temper-tabbar)),
-  #app:has(> .temper-playground-compact):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats))) {
+  #app:has(> .temper-playground-compact):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask))) {
     --tour-phone-inset: calc(8px + env(safe-area-inset-bottom));
   }
   #app:has(> :is(.temper-playground-panel, .temper-playground-compact)) { padding-bottom: var(--tour-phone-bar); }

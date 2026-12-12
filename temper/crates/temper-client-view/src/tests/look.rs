@@ -122,7 +122,7 @@ const GOALS_NAMES: [(skein_ui::Style, &[u8]); 65] = [
     (SHEET_FOOT, b"temper-sheet-foot"),
     (SHEET_ERROR, b"temper-sheet-error"),
 ];
-const RAIL_NAMES: [(skein_ui::Style, &[u8]); 10] = [
+const RAIL_NAMES: [(skein_ui::Style, &[u8]); 9] = [
     (RAIL, b"temper-rail"),
     (RAIL_NAV, b"temper-rail-nav"),
     (RAIL_NEW, b"temper-rail-new"),
@@ -132,7 +132,6 @@ const RAIL_NAMES: [(skein_ui::Style, &[u8]); 10] = [
     (TABBAR, b"temper-tabbar"),
     (TABBAR_BEGINNING, b"temper-tabbar-beginning"),
     (TABBAR_ASK, b"temper-tabbar-ask"),
-    (TABBAR_CHATS, b"temper-tabbar-chats"),
 ];
 #[test]
 #[expect(clippy::too_many_lines, reason = "the table checks the closed vocabulary of view tokens")]

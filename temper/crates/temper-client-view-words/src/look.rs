@@ -285,7 +285,6 @@ pub const CHATS_FACT: Style = Style { owner: owner(), token: 1330 };
 pub const CHATS_NAME: Style = Style { owner: owner(), token: 1331 };
 pub const CHATS_INSIDE: Style = Style { owner: owner(), token: 1332 };
 pub const CHATS_META: Style = Style { owner: owner(), token: 1333 };
-pub const TABBAR_CHATS: Style = Style { owner: owner(), token: 1334 };
 pub const STATE_NEEDS: Style = Style { owner: owner(), token: 269 };
 /// A session's byline, status, spend and controls (client/pages/README.md).
 pub const SESSION_RIGHT: Style = Style { owner: owner(), token: 246 };
@@ -2155,7 +2154,6 @@ pub const NAMES: Names<'static> = Names {
         b"temper-chats-name",
         b"temper-chats-inside",
         b"temper-chats-meta",
-        b"temper-tabbar-chats",
     ],
     regions: &[b"temper-link"],
 };

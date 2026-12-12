@@ -132,7 +132,7 @@ fn print_writes_every_page_and_the_bundle() {
         assert_eq!(page.contains("open class=\"temper-goal-landed-fold\""), name == "goal-landed-open");
     }
     for (name, parts) in [
-        ("ask-chat", ["class=\"temper-tabbar temper-tabbar-chats temper-tabbar-ask\"", ">Ask</span"]),
+        ("ask-chat", ["class=\"temper-tabbar temper-tabbar-ask\"", ">Ask</span"]),
         ("rail-new-change", ["aria-label=\"Needs\"", ">Needs</span"]),
     ] {
         let page = fs::read_to_string(out.join(format!("{name}.html"))).expect("page print");

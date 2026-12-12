@@ -149,10 +149,9 @@ without Ask. Across projects there is no Chats tab. To begin keeps its
 three equal tabs, "Home", "Ask" and "Deployment", one fewer while `me`
 offers no Ask temper. Team, How work runs and Deployment are reached by the switcher's "Team
 for PROJECT", "How work runs for PROJECT" and "Deployment" (below), the phone
-drawing no rail's foot and no person's menu. On New chat and in a chat
-on a phone, the tabs close the page below the composer where Chats is
-available. They also close Ask temper's page and an Ask temper chat
-(`pages/README.md`). Every target the top bar and tab bar draw, the
+drawing no rail's foot and no person's menu. On a phone, Ask temper's page
+and an Ask temper chat keep the tabs below the composer (`pages/README.md`);
+New chat and other chats do not. Every target the top bar and tab bar draw, the
 switcher, the night switch and each tab, is at least 44 pixels
 tall to a press (`web/look.md`, *What a phone presses*). The terminal has
 no tab bar.

@@ -530,7 +530,6 @@ pub(crate) fn tabbar(
         needs_link(b, bindings, needs, &name, tabs.count, tabs.cut, current == Shown::Inbox);
     }
     if tabs.chats {
-        b.style(crate::look::TABBAR_CHATS);
         chats_link(b, w, bindings, current == Shown::Chats);
     }
     if tabs.ask {
