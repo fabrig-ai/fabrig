@@ -798,21 +798,32 @@ fn a_message_of_opaque_blocks_alone_draws_no_message() {
     }
 }
 
+fn standalone_result(summary: &[u8], failed: bool) -> skein_ui::Tree {
+    use super::fixtures::first_run as run;
+    let thread = conversation_turn(
+        &[run::message(c::Speaker::Tool, &[c::Block::Result { call: 1, summary: run::text(summary), failed }])],
+        false,
+    );
+    fixtures::chat::tree(&thread)
+}
+
 #[test]
 fn an_agents_result_line_is_its_first_line() {
-    use super::fixtures::first_run as run;
     for summary in [b"first\nsecond".as_slice(), b"\n\r\n \t\r\nfirst\r\nsecond"] {
-        let thread = conversation_turn(
-            &[run::message(
-                c::Speaker::Tool,
-                &[c::Block::Result { call: 1, summary: run::text(summary), failed: false }],
-            )],
-            false,
-        );
-        let drawn = fixtures::chat::tree(&thread);
+        let drawn = standalone_result(summary, false);
         assert!(fixtures::find(&drawn, Role::Paragraph, b"first").is_some());
         assert!(skein_lib::bytes::find(&fixtures::text(&drawn), b"second").is_none());
     }
+}
+
+#[test]
+fn a_lone_delivery_failure_shows_the_unescaped_host_line() {
+    let answer = br#"delivery-failed directory=1 reason=refused-by-target cut=0 tail="Push of \x22caf\xc3\xa9\x5cci\x22 refused\x0d\x0aRemote detail""#;
+    let drawn = standalone_result(answer, true);
+    assert!(fixtures::find(&drawn, Role::Paragraph, "Push of \"café\\ci\" refused".as_bytes()).is_some());
+    let said = fixtures::text(&drawn);
+    assert!(skein_lib::bytes::find(&said, b"Tool failed").is_some());
+    assert!(skein_lib::bytes::find(&said, b"Remote detail").is_none());
 }
 
 #[test]

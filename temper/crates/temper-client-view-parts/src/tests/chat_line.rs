@@ -159,6 +159,85 @@ fn a_failed_call_is_said_on_the_line_and_its_row() {
     assert!(fixtures::find(&tree, Role::Paragraph, b"read_file: failed: ").is_some());
 }
 
+const DELIVER_INPUT: &[u8] = br#"{"fields":{"title":"Update CI"}}"#;
+// Smith feedback encodes the diagnostic's line feed as \x0a.
+const WORKFLOW_REFUSAL: &[u8] = br#"delivery-failed directory=1 reason=refused-by-target cut=0 tail="GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.\x0arefusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission""#;
+const DELIVERY_FAILURE: &[u8] = br#"delivery-failed directory=1 reason=broken cut=0 tail="Push failed""#;
+
+fn failed_deliver(answer: &[u8]) -> c::Call {
+    let mut call = call(1, b"deliver", DELIVER_INPUT, Some(answer));
+    call.failed = true;
+    call
+}
+
+#[test]
+fn a_failed_delivers_row_shows_the_bounded_host_line() {
+    // Conversation design, section 1: the whole row has 160 bytes, including the ellipsis.
+    const ROW_BYTES: usize = 160;
+    let row = "deliver Update CI: failed: GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permiss…";
+    let call = failed_deliver(WORKFLOW_REFUSAL);
+    for words in [fixtures::browser_words(), fixtures::words()] {
+        let tree = line_with_words(core::slice::from_ref(&call), &[], None, false, 0, &words);
+        let mut name = None;
+        for node in tree.nodes() {
+            if node.role == Role::Paragraph {
+                name = node.name.as_deref();
+                break;
+            }
+        }
+        let name = name.expect("named workflow refusal row");
+        assert_eq!(name, row.as_bytes());
+        assert_eq!(name.len(), ROW_BYTES);
+    }
+}
+
+#[test]
+fn a_failed_deliver_without_a_tail_keeps_its_line() {
+    for (answer, row) in [
+        (b"checks-failed\ndetails".as_slice(), b"deliver Update CI: failed: checks-failed".as_slice()),
+        (b"stale\nsecond line", b"deliver Update CI: failed: stale"),
+        (
+            b"delivery-failed directory=1 reason=broken cut=0",
+            b"deliver Update CI: failed: delivery-failed directory=1 reason=broken cut=0",
+        ),
+    ] {
+        let tree = line(&[failed_deliver(answer)], &[], None, false, 0);
+        assert!(fixtures::find(&tree, Role::Paragraph, row).is_some());
+    }
+}
+
+#[test]
+fn another_failed_tool_keeps_its_delivery_shaped_text() {
+    let mut call = call(1, b"read_file", b"{}", Some(DELIVERY_FAILURE));
+    call.failed = true;
+    let tree = line(&[call], &[], None, false, 0);
+    let row = br#"read_file: failed: delivery-failed directory=1 reason=broken cut=0 tail="Push failed""#;
+    assert!(fixtures::find(&tree, Role::Paragraph, row).is_some());
+}
+
+#[test]
+fn a_successful_deliver_keeps_its_answer_line() {
+    let call = call(1, b"deliver", DELIVER_INPUT, Some(DELIVERY_FAILURE));
+    let tree = line(&[call], &[], None, false, 0);
+    let row = br#"deliver Update CI: delivery-failed directory=1 reason=broken cut=0 tail="Push failed""#;
+    assert!(fixtures::find(&tree, Role::Paragraph, row).is_some());
+}
+
+#[test]
+fn a_failed_deliver_names_the_host_reason_in_the_tui() {
+    let line = tui_line(&[failed_deliver(DELIVERY_FAILURE)], None, false);
+    assert_eq!(line.description.as_deref(), Some("failed: Push failed · 8 s".as_bytes()));
+}
+
+#[test]
+fn a_whole_failed_deliver_keeps_the_raw_answer() {
+    let call = failed_deliver(WORKFLOW_REFUSAL);
+    let mut run = Run::with_capacity(CALLS);
+    run.call(&call, Wall::EPOCH, None);
+    let line = run.line(None, crate::shared::RunStatus::Ended, true, &fixtures::words()).unwrap();
+    assert_eq!(line.calls.first().unwrap().result.as_deref(), Some(WORKFLOW_REFUSAL));
+}
+
 #[test]
 fn a_call_under_way_with_none_ended_is_a_line() {
     let tree = line(&[], &[], Some(&current()), true, 0);
