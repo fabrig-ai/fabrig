@@ -277,15 +277,15 @@ pub const CHATS_ROWS: Style = Style { owner: owner(), token: 264 };
 pub const CHATS_ROW: Style = Style { owner: owner(), token: 265 };
 pub const CHATS_ROW_ENDED: Style = Style { owner: owner(), token: 266 };
 pub const CHATS_LINE: Style = Style { owner: owner(), token: 268 };
-pub const CHATS_HEAD: Style = Style { owner: owner(), token: 1324 };
-pub const CHATS_HEADLINE: Style = Style { owner: owner(), token: 1325 };
-pub const CHATS_SIGNAL: Style = Style { owner: owner(), token: 1326 };
-pub const CHATS_FACTS: Style = Style { owner: owner(), token: 1327 };
-pub const CHATS_FACT: Style = Style { owner: owner(), token: 1328 };
-pub const CHATS_NAME: Style = Style { owner: owner(), token: 1329 };
-pub const CHATS_INSIDE: Style = Style { owner: owner(), token: 1330 };
-pub const CHATS_META: Style = Style { owner: owner(), token: 1331 };
-pub const TABBAR_CHATS: Style = Style { owner: owner(), token: 1332 };
+pub const CHATS_HEAD: Style = Style { owner: owner(), token: 1326 };
+pub const CHATS_HEADLINE: Style = Style { owner: owner(), token: 1327 };
+pub const CHATS_SIGNAL: Style = Style { owner: owner(), token: 1328 };
+pub const CHATS_FACTS: Style = Style { owner: owner(), token: 1329 };
+pub const CHATS_FACT: Style = Style { owner: owner(), token: 1330 };
+pub const CHATS_NAME: Style = Style { owner: owner(), token: 1331 };
+pub const CHATS_INSIDE: Style = Style { owner: owner(), token: 1332 };
+pub const CHATS_META: Style = Style { owner: owner(), token: 1333 };
+pub const TABBAR_CHATS: Style = Style { owner: owner(), token: 1334 };
 pub const STATE_NEEDS: Style = Style { owner: owner(), token: 269 };
 /// A session's byline, status, spend and controls (client/pages/README.md).
 pub const SESSION_RIGHT: Style = Style { owner: owner(), token: 246 };
@@ -2145,6 +2145,8 @@ pub const NAMES: Names<'static> = Names {
         b"temper-piece-kind",
         b"temper-piece-why",
         b"temper-piece-way-card",
+        b"temper-new-chat-caret",
+        b"temper-new-chat-hint",
         b"temper-chats-head",
         b"temper-chats-headline",
         b"temper-chats-signal",
@@ -2820,6 +2822,10 @@ pub const RAIL_CHAT: Style = Style { owner: owner(), token: 996 };
 pub const NEW_CHAT_SHEET: Style = Style { owner: owner(), token: 997 };
 pub const NEW_CHAT_PROMPT: Style = Style { owner: owner(), token: 998 };
 pub const NEW_CHAT_FOOT: Style = Style { owner: owner(), token: 999 };
+pub const NEW_CHAT_CARET: Style = Style { owner: owner(), token: 1324 };
+pub const NEW_CHAT_HINT: Style = Style { owner: owner(), token: 1325 };
+
+pub const DECORATIVE_TEXT: &[Style] = &[PIECE_DOT, NEW_CHAT_CARET];
 pub const HOW_OPTIONAL: Style = Style { owner: owner(), token: 1000 };
 pub const HOW_KICKER: Style = Style { owner: owner(), token: 1001 };
 

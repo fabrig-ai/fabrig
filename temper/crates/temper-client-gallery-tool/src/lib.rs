@@ -200,7 +200,7 @@ fn page_with(
             pictures: &[],
             components: &[],
             elements: temper_client_view::look::ELEMENTS,
-            decorative_text: &[temper_client_view::look::PIECE_DOT],
+            decorative_text: temper_client_view::look::DECORATIVE_TEXT,
             button_labels: temper_client_view::look::BUTTON_LABELS,
             wrapped_disclosure_names: &[],
             draw,
