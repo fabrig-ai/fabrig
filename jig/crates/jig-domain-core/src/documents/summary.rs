@@ -4,6 +4,7 @@ use super::{Missing, ProjectSummary, SummaryName, summary_task_bound};
 use crate::{Core, Limits};
 use alloc::boxed::Box;
 use core::cmp::Reverse;
+use jig_domain_contract::settings::RunNames;
 use jig_domain_contract::summary::{Phase, Stage, classify};
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Time};
@@ -43,21 +44,45 @@ pub(crate) fn current_charter(row: &tasks::TaskRecord) -> Option<u32> {
     Some(row.agent()?.charter)
 }
 
-// A settings revision can change a running name without saving the task.
-pub(crate) fn uses_current_charter_name(row: &tasks::TaskRecord) -> bool {
-    current_charter(row).is_some() && classify(stage(row)) == Some(Phase::Running)
-}
-
 pub(crate) fn kind_name<'a>(core: &'a Core, row: &'a tasks::TaskRecord) -> Option<&'a [u8]> {
     match row.phase {
         tasks::Phase::Ended(_) => return None,
         tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
     }
     let agent = row.agent()?;
-    Some(match project_name(row) {
-        Some(name) => name,
-        None => agent_name(core, agent.charter),
-    })
+    let (binding, runs) = match project_name(row) {
+        Some(name) => {
+            let runs = match core.project_charter_words(row.project, row.charters, name) {
+                Some(charter) => charter.runs.as_ref(),
+                None => None,
+            };
+            (name, runs)
+        }
+        None => (agent_name(core, agent.charter), None),
+    };
+    Some(kind_for_binding(core, binding, runs, agent.run.reasons))
+}
+
+pub(crate) fn kind_for_binding<'a>(
+    core: &'a Core,
+    binding: &'a [u8],
+    project_runs: Option<&'a RunNames>,
+    reasons: tasks::Reasons,
+) -> &'a [u8] {
+    let mut runs = project_runs;
+    if runs.is_none() {
+        for entry in &core.settings.configured().agent_run_names {
+            if entry.charter.as_ref() == binding {
+                runs = Some(&entry.runs);
+                break;
+            }
+        }
+    }
+    match runs {
+        Some(runs) if reasons.meets(tasks::Reasons::FIRST) => &runs.first,
+        Some(runs) => &runs.later,
+        None => binding,
+    }
 }
 
 pub(crate) fn contribution(core: &Core, row: &tasks::TaskRecord) -> Option<Contribution> {

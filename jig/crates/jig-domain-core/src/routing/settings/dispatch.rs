@@ -539,7 +539,6 @@ fn decide_with(
         core,
         &env.limits,
         templates || charters || rules || models,
-        charters,
         &charter_names,
     );
     s::facts::revision(core, &env.limits, &mut routed.out);
