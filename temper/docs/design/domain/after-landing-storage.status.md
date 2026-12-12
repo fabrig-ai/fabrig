@@ -1,6 +1,6 @@
 # after-landing-storage: status
 
-2026-11-22. Where the tree's code lags or departs from [after-landing-storage.md](after-landing-storage.md).
+2026-12-12. Where the tree's code lags or departs from [after-landing-storage.md](after-landing-storage.md).
 
 `after-landing-storage.md`, section 1's public queue merges read the log's commits and tasks alone;
 there is no known gap in that projection. Older public history is deferred
@@ -9,6 +9,9 @@ in `after-landing.md`, section 14. The log's other gaps and the retained change 
 - **Not yet:** 1: no `trailers` or `trailer_bytes` limit;
   a push from outside temper and trailers stay out of the log
   until `after-landing.md`, sections 8 and 9 need them.
+- **Not yet:** 1: the run task's words name no job attempt, the log
+  keeps no recent tier job attempts, and a tier's verdict entry no
+  whole execution [in flight: change 39930]
 - **Departs:** 1: a tier task holds the project's whole ceiling, not
   kinds 6, 7, 9, 16 and 17 alone, as a landing does (`landing.md`,
   section 11), because jig gives a procedure the deployment starts its
