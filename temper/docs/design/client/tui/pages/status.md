@@ -86,7 +86,12 @@ ended work. Illustrative, at 80 columns:
   project's offer, `tui-way-1` to `tui-way-6` (`../theme.md`, 1, *The
   ways' colours*), past six or no longer offered `tui-hint`; its
   title, cut at a word with "…"; its state, as a chat's (`launchpad.md`, 4), the view's
-  `shared::chat_state` of its line (`StatusTab::line`) painted by its kind;
+  `shared::chat_state` of its line (`StatusTab::line`) painted by its kind, but where
+  In flight's line says its piece is moving: a change says what In flight's line says
+  of it, its step or its way's word ("implementing", "repairing", "in review",
+  `../../pages/work.md`, 1, *A change's step*), and a piece that is no change says its
+  way's word where its root's part sends one (*A way's word*, there), each painted as
+  working, the same piece reading the same on the web and here;
   "N of M" (`tui-hint`), its `delegates_done` and `delegates_total`,
   where it has direct tasks; and its last activity, dated, at the row's
   end. Enter, Right or `o` on one opens its page on the web

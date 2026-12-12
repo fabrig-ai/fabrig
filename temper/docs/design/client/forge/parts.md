@@ -49,7 +49,7 @@ version `CLIENT_VERSION`.
 | `GOAL_PART` | 1 | 1,024 | `notes`, `records` | its newest report's headline and when it was written; the milestone that gathers it; whether it holds a goal branch; what needs attention |
 | `CHAT_PART` | 2 | 1,024 | `notes` | its document's description |
 | `MILESTONE_PART` | 3 | 32,768 | `line`, `delegates`, `delegate_notes`, `records` | whole or so far; its totals; at most 16 of its goals, each its line and its report's headline; how many more; what needs attention |
-| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention; a change's landing into its goal's branch, its child's recipe and its step |
+| `CHANGE_PART` | 4 | 1,024 | `records` | what needs attention; a change's landing into its goal's branch, its child's recipe and its step; the word its way gives what it does |
 | `NEED_PART` | 5 | 2,048 | `line` | its task's requester; the milestone and the goal it comes from; its path up to a chat; a chat's card's question |
 | `WORK_PART` | 6 | 2,048 | `line`, `records` | a work root's attention, reds, closing and direct live task facts |
 
@@ -92,7 +92,7 @@ enum MilestoneLiveGoals { landing, waiting }
 versioned record MilestonePart { whole: option u64 totals: MilestoneTotals goals: list 16 MilestoneGoal more: u32 attention: option Attention = none live_goals: option MilestoneLiveGoals = none waiting_goals: option u32 = none }
 record GoalBranchLanding { goal: u64 at: u64 }
 enum ChangeStep { building, repairing, resolving, reviewing }
-versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none step: option ChangeStep = none }
+versioned record ChangePart { attention: option Attention goal_branch_landing: option GoalBranchLanding = none recipe: option text 32 = none step: option ChangeStep = none doing: option text 14 = none }
 # ChangeFrom: records.md, *A project's changes*.
 enum NeedNodeKind { build, repair, resolution, change, goal, milestone, chat, task }
 record NeedNode { task: u64 kind: NeedNodeKind }
@@ -228,7 +228,20 @@ versioned record WorkPart { attention: option Attention reds_owed: u32 closing: 
   a watch sees each step (`../pages/work.md`, 1, *A change's step*). It
   is appended with its default, so a part of an engine before reads
   none; it moves the client wire's layout, its version frozen
-  (`../../protocol/wires.md`, 9). `attention`, appended to
+  (`../../protocol/wires.md`, 9). `doing`, of any row, the word the
+  way's recipe gives what the row's task does, as the engine resolves
+  it (`../../domain/ways/doing.md`, 3): a change's producer's while
+  its `step` is `building`, its running gate's while `reviewing`, a
+  producer's or a gate's task its recipe's, a task of a way's agent or
+  person recipe that recipe's; none where its recipe names none, in a
+  change's every other step, and for any other row. It is UTF-8 of 1 to
+  14 bytes, as the way file bounds it. The row's task is marked when
+  its word moves, as when its step does. A client words it only in
+  place of the generic running word and the building and review steps
+  (`../pages/work.md`, 1, *A way's word*); with none it words the row
+  from `step` as before. Appended with its default, so a part of an
+  engine before reads none, it moves the client wire's layout, its
+  version frozen; the requester chose it on 2026-12-12. `attention`, appended to
   `GoalPart` and `MilestonePart` with its default, so a part of an engine
   before reads none: what needs attention (4, *What needs attention*),
   none where nothing does. `held`, a task's own hold, by its `task`, its

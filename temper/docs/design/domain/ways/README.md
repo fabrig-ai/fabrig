@@ -11,7 +11,8 @@ of work picks a way when it starts, how temper resolves that way to the
 work's recipes at the project's repository revision, what the work
 records and starts from that record, the rule its changes add to the
 floor, what reaches its requester, and what a standing role's grant
-lets it start and set. What alone makes a root of work is `roots.md`.
+lets it start and set. What alone makes a root of work is `roots.md`;
+what a running task says, `doing.md`.
 A way's file is
 `../../protocol/way-file.md`; the recipes' admission is jig's
 (`jig/docs/design/domain/tasks/recipes.md`); the terminal's commands
@@ -358,6 +359,8 @@ as well, every time.
   - *the work's:* its classes (8), a `[reaches]` table written whole;
   - *an agent's recipe that names models:* its models, as its executor
     writes them, read at each creation from the recipe (3);
+  - *an agent's or a person's recipe naming `doing`:* its word
+    (`doing.md`, 4);
   - *a change's recipe, and an agent's that holds a branch:* a change
     text, what the change procedure takes for what it lands
     (`../forge/change/README.md`, 1): its `into`, its producer's charter
