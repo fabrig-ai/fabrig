@@ -1,6 +1,11 @@
 # repositories: status
 
-2026-11-10. Where the tree's code lags or departs from [repositories.md](repositories.md).
+2026-12-12. Where the tree's code lags or departs from [repositories.md](repositories.md).
+
+- **Not yet:** 4: the workflows refusal's words in the deliver tool's
+  answer and after "Copy save failed: " [in flight: change 40356].
+- **Not yet:** 4: serve's way to grant each lacking permission
+  [in flight: change 40362].
 
 - **Departs:** 1: GitHub's installation records carry no repository selection
   mode, so the client cannot tell selected repositories from all repositories.

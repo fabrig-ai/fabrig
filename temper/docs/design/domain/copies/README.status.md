@@ -1,6 +1,9 @@
 # README: status
 
-2026-12-07. Where temper's code lags or departs from [README.md](README.md).
+2026-12-12. Where temper's code lags or departs from [README.md](README.md).
+
+- **Not yet:** 3: "Copy save failed" stands alone, naming no why
+  [in flight: change 40356].
 
 
 - **Departs:** 5, *Closing*: ctl moves the live delegates it read before
