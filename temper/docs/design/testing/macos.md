@@ -14,9 +14,10 @@ built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
 
 - **The workflow,** `.github/workflows/macos.yml`, runs one browser smoke
   when GitHub's `main` advances. It uses the push's commit and selects
-  `temper-client-browser-world::browser_all.browser_output::a_jobs_page_follows_its_hook_to_its_end`
-  through the `e2e` set. Chromium follows a native box's goal close hook
-  with a scripted model and a fake forge. One smoke runs at a time and
+  `temper-client-browser-world::browser_all.browser_playground::whiteboard_walks_the_pair_tour_in_the_built_playground`
+  through the `e2e` set. Chromium starts a chat and accepts a change in
+  Whiteboard, then sees the change land with its scripted model and fake
+  forge. One smoke runs at a time and
   only the latest pending smoke waits. The verdict and JUnit are on
   GitHub for manual review.
 - **Dispatch** still takes a caller-selected set and keeps its own run.

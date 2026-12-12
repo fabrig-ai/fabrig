@@ -143,7 +143,7 @@ jobs:
         id: plan
         env:
           SET: ${{ inputs.set || 'e2e' }}
-          TESTS: ${{ github.event_name == 'push' && 'temper-client-browser-world::browser_all.browser_output::a_jobs_page_follows_its_hook_to_its_end' || inputs.tests }}
+          TESTS: ${{ github.event_name == 'push' && 'temper-client-browser-world::browser_all.browser_playground::whiteboard_walks_the_pair_tour_in_the_built_playground' || inputs.tests }}
         run: python3 -I -B _macos/tools/macos/macos.py plan --packages tested/tools/tiers/packages.toml
 
   # macos.md, 1, 2, 4–6: build first, fetch the forge, then the process pair.
