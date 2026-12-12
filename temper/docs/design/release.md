@@ -33,13 +33,10 @@ file the site serves beside it (5.1). The site that links them is
 - **Proved on a fresh machine:** rung A walked from the downloaded file,
   by the help alone, on a machine that has only what section 4 lists
   (section 6).
-- **Apple Silicon's file, for the site:**
-  `.github/workflows/release-macos.yml`, started by a dispatch alone on
-  GitHub's `macos-26`, builds `temper-box` for release at the commit it is
-  started on, strips it and signs it again ad hoc, checks that it runs,
-  and leaves it with that commit as the run's artifact
-  `temper-Darwin-arm64`, which the site's host fetches; no tag, no
-  release, no signature but an ad hoc one (5.1).
+- **Apple Silicon's downloads:** `.github/workflows/release-macos.yml`
+  builds the pinned release's `temper` and `temper-box` on GitHub's
+  `macos-26`, verifies the stripped and signed files, and hands them to
+  the site's host with the commit and checksums (5.1).
 
 ## 2. The file
 
@@ -163,61 +160,28 @@ file the site serves beside it (5.1). The site that links them is
 The site's install line downloads
 `https://fabrig.ai/temper/$(uname -s)-$(uname -m)`, for x86-64 Linux and
 Apple Silicon. Apple Silicon's, `Darwin-arm64`, needs a Mac to build:
-GitHub's hosted `macos-26` runners, free on the public repository, the
-ones `testing/tiers.md`, 1.8 runs on. It is the site's file, not a
-release's: no tag names it, and the workflow writes no checksum.
+GitHub's hosted `macos-26` runners, the ones `testing/tiers.md`, 1.8
+runs on, build both downloads.
 
-- **One workflow,** `.github/workflows/release-macos.yml`, beside
-  `macos.yml`: started by a dispatch alone (`workflow_dispatch`; no
-  schedule, no push, no pull request), at the commit it is started on.
-  One run at a time; its only permission is `contents: read`, and it
-  uses no secret and writes nothing to the repository.
-- **Its toolchain:** the one the repository's `rust-toolchain.toml`
-  pins (`skein/docs/foundation/programming-model.md`, 10.1), installed
-  as `macos.yml` installs it: rustup reads the file in the checkout,
-  and no version is written in the workflow. The file names the
-  `wasm32-unknown-unknown` target the browser's bundle needs
-  (`client/web/bundle.md`, 1). Its actions
-  are pinned by full commit, the version in a comment, as `macos.yml`'s
-  are.
-- **Its cache:** the registry may be restored by `macos.yml`'s keys,
-  and nothing is saved; the release's target is never cached, so each
-  file is built from the commit and the registry's sources alone.
-- **The build:** `TEMPER_INTERNAL_BUNDLE=embed cargo build --release --locked -p
-  temper --bin temper`, for the runner's own target,
-  `aarch64-apple-darwin`, under the release profile exactly as the
-  workspace's `Cargo.toml` has it: the workflow sets no profile, flag
-  or feature of its own, and builds nothing else.
-- **Stripped on the runner:** after the build, Xcode's `strip` takes
-  the symbols out of `target/release/temper`, in place. Stripping
-  invalidates the linker's ad hoc signature, without which Apple
-  Silicon runs no file, so `codesign --force --sign -` signs it again,
-  ad hoc, and `codesign --verify` checks the new signature; a strip,
-  signature or verification that fails uploads nothing. Only Apple's
-  tools remake the signature, so the file is stripped here, where it
-  is built, and not on the host that publishes it. The build before
-  it keeps the release profile as it is, which sets no `strip`.
-- **Its signature is ad hoc,** the one `codesign` makes after the
-  strip, which is all Apple Silicon needs to run a file. No Developer
-  ID, no notarization: curl marks nothing it downloads as quarantined,
-  so Gatekeeper never asks (section 7).
-- **Its checks, before the upload,** on the stripped file: `file`
-  names it a Mach-O 64-bit arm64 executable, and `temper --help` exits
-  0 with its usage line first (`usage: temper COMMAND [ARGUMENT...]`),
-  which also shows that Apple Silicon runs it under its new signature.
-  A failed check annotates the run with what it found and uploads
-  nothing.
-- **What it hands over:** one artifact of the run,
-  `temper-Darwin-arm64`, kept 7 days, holding two files at its root:
-  `temper`, the stripped and signed binary, and `commit`, the full SHA
-  of the commit built, one line. GitHub's artifact is a zip, which
-  keeps no file mode. `commit` names the build beside the file, as
-  section 3's `--version` does within it.
-- **Where it goes is the site's:** the host that serves fabrig.ai
-  fetches the artifact and serves `temper` at `/temper/Darwin-arm64`
-  unpacked, stripped and signed as the workflow left it, with its
-  checksum made there, and starts the workflow when it wants a newer
-  file; all of it happens outside the repository.
+- **Dispatch on `main`** with the release's full SHA. The workflow
+  checks that the current mirror contains it and checks it out detached.
+  One build per commit runs at a time. The workflow has `contents: read`.
+- **The build** uses the pinned Rust toolchain, the wasm32 target and
+  the macOS test workflow's wasm C compiler selection. It builds
+  `temper` and `temper-box` under the locked release profile, with the
+  browser bundle embedded. Registry dependencies may be restored from
+  cache. The release target is built fresh.
+- **The runner** strips both binaries, signs them ad hoc again, verifies
+  the signatures, checks their arm64 Mach-O type, and runs each
+  executable's `--help` and commit-bearing `--version`.
+- **The artifact** `temper-Darwin-arm64` has four files at its root.
+  It holds `temper`, `temper-box`, `commit` with the full SHA, and
+  `SHA256SUMS` for the two binaries as signed. GitHub keeps it for seven
+  days.
+- **The site host** checks the artifact against the cut, packs the signed
+  Box with zstd, and publishes it and its checksum in the commit's
+  directory. It then updates `/temper/Darwin-arm64` and its checksum.
+  The Linux and macOS entries share the commit's checksum manifest.
 - **The site's two files, packed as each is fetched:** `temper`, the
   client, at `/temper/<os>-<arch>`, is served unpacked and stripped, so
   the install line needs no unpacking step: `curl -fL
