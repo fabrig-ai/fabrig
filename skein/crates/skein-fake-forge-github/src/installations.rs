@@ -1,6 +1,7 @@
 //! Installations and their tokens (testing/fakes/github.md, 1.1).
 pub(crate) mod image;
 use alloc::boxed::Box;
+use skein_forge::github::delivery::Change;
 use skein_lib::{Duration, List, Queue, Rng, Secret, Wall, Writer, bytes};
 
 /// GitHub's longest login, in bytes.
@@ -29,12 +30,14 @@ pub struct Installation {
     pub reach: Reach,
     pub suspended: bool,
     pub created: Wall,
+    pub withheld: List<Box<[u8]>>,
 }
-/// Everything its installation may do, or contents alone (forge/github-app.md, 1.2).
+/// The permissions an installation token was minted for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scope {
     Full,
     Contents,
+    Workflows,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Grant {
@@ -160,9 +163,17 @@ impl Installations {
             }
         };
         let id = self.next;
-        let row =
-            Installation { id, account, login: bytes::copy_of(login), kind, reach, suspended: false, created: now };
-        self.events.push(changed(&row, skein_forge::github::delivery::Change::Created, now));
+        let row = Installation {
+            id,
+            account,
+            login: bytes::copy_of(login),
+            kind,
+            reach,
+            suspended: false,
+            created: now,
+            withheld: List::with_capacity(0),
+        };
+        self.events.push(changed(&row, Change::Created, now));
         self.rows.push(Some(row)).expect("installation room checked");
         self.now = now;
         self.next = next;
@@ -177,7 +188,7 @@ impl Installations {
         for at in 0..self.rows.len() {
             let row = self.rows.get(at).expect("stored row").as_ref().expect("packed installation");
             if row.id == id {
-                self.events.push(changed(row, skein_forge::github::delivery::Change::Deleted, self.now));
+                self.events.push(changed(row, Change::Deleted, self.now));
                 let last = self.rows.len().checked_sub(1).expect("installation found");
                 for index in at..last {
                     let next = index.checked_add(1).expect("before last");
@@ -210,11 +221,7 @@ impl Installations {
                 row.suspended = suspended;
                 self.events.push(changed(
                     row,
-                    if suspended {
-                        skein_forge::github::delivery::Change::Suspended
-                    } else {
-                        skein_forge::github::delivery::Change::Unsuspended
-                    },
+                    if suspended { Change::Suspended } else { Change::Unsuspended },
                     self.now,
                 ));
                 return true;
@@ -246,7 +253,7 @@ impl Installations {
             let row = self.rows.get_mut(index).expect("stored row").as_mut().expect("packed installation");
             if row.id == id {
                 row.reach = reach;
-                self.events.push(changed(row, skein_forge::github::delivery::Change::Repositories, self.now));
+                self.events.push(changed(row, Change::Repositories, self.now));
                 return true;
             }
         }
@@ -263,6 +270,41 @@ impl Installations {
     pub(crate) fn take_event(&mut self) -> Option<Changed> {
         self.events.pop()
     }
+    pub(crate) fn withhold(&mut self, id: u64, name: &[u8], cap: u32) -> bool {
+        let Some(row) = self.get_mut(id) else { return false };
+        if row.holds(name) {
+            row.withheld.raise(cap);
+            row.withheld.push(bytes::copy_of(name)).expect("withheld names come from the App");
+        }
+        true
+    }
+
+    pub(crate) fn approve(&mut self, id: u64) -> bool {
+        let room = self.events.room();
+        let now = self.now;
+        let Some(row) = self.get_mut(id) else { return false };
+        if row.withheld.is_empty() {
+            return true;
+        }
+        if room == 0 {
+            return false;
+        }
+        row.withheld = List::with_capacity(0);
+        let event = changed(row, Change::NewPermissionsAccepted, now);
+        self.events.push(event);
+        true
+    }
+
+    #[expect(clippy::manual_find, reason = "step code scans the packed installations without closures")]
+    fn get_mut(&mut self, id: u64) -> Option<&mut Installation> {
+        for row in self.rows.iter_mut().flatten() {
+            if row.id == id {
+                return Some(row);
+            }
+        }
+        None
+    }
+
     /// Renames one installation's account, retaining the new login in its event.
     pub fn rename(&mut self, id: u64, login: &[u8]) -> bool {
         if login.is_empty() || login.len() > LOGIN_BYTES || self.events.room() == 0 {
@@ -275,11 +317,7 @@ impl Installations {
                     return true;
                 }
                 row.login = bytes::copy_of(login);
-                self.events.push(changed(
-                    row,
-                    skein_forge::github::delivery::Change::Renamed { login: bytes::copy_of(login) },
-                    self.now,
-                ));
+                self.events.push(changed(row, Change::Renamed { login: bytes::copy_of(login) }, self.now));
                 return true;
             }
         }
@@ -407,6 +445,18 @@ impl Installations {
     }
 }
 
+impl Installation {
+    /// Whether a permission of the App is also granted to this installation.
+    pub(crate) fn holds(&self, name: &[u8]) -> bool {
+        for withheld in &self.withheld {
+            if withheld.as_ref() == name {
+                return false;
+            }
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/memory.rs"]
 mod tests;
@@ -416,7 +466,7 @@ pub(crate) struct Changed {
     pub payload: skein_forge::github::delivery::Delivery,
     pub at: Wall,
 }
-fn changed(row: &Installation, change: skein_forge::github::delivery::Change, at: Wall) -> Changed {
+fn changed(row: &Installation, change: Change, at: Wall) -> Changed {
     Changed {
         payload: skein_forge::github::delivery::Delivery::Installation {
             installation: row.id,

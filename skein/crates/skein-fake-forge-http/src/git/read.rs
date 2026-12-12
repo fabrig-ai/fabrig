@@ -379,10 +379,10 @@ pub(super) fn answer(doc: &Document, name: Name, limits: &Limits) -> Result<Answ
         }
     }
 }
-pub(super) fn error(doc: &Document) -> Result<api::Error, ()> {
+pub(super) fn error(doc: &Document, limits: &Limits) -> Result<api::Error, ()> {
     use api::Error as E;
     root(doc)?;
-    let m = object(doc, 0, &[b"error"], &[b"what", b"reset", b"number", b"head", b"position"])?;
+    let m = object(doc, 0, &[b"error"], &[b"what", b"reset", b"number", b"head", b"position", b"path"])?;
     let name = text(doc, m.at(0)?, Kind::String)?;
     let (error, fields): (E, &[&[u8]]) = match name {
         b"missing" => {
@@ -431,6 +431,9 @@ pub(super) fn error(doc: &Document) -> Result<api::Error, ()> {
         b"protected" => (E::Protected, &[b"error"]),
         b"unreachable" => (E::Unreachable, &[b"error"]),
         b"refused" => (E::Refused, &[b"error"]),
+        b"workflows" => {
+            (E::Workflows { path: content(doc, m.at(6)?, limits.documents.string_bytes)? }, &[b"error", b"path"])
+        }
         _ => return Err(()),
     };
     object(doc, 0, fields, &[])?;

@@ -29,7 +29,7 @@ impl Service {
     }
     #[expect(clippy::manual_map, reason = "step code spells optional wall times without closures")]
     fn encode_image(&self, out: &mut Encoder) {
-        out.bytes(b"github image");
+        out.bytes(b"github image 2");
         out.num(self.rng.state());
         out.num(self.app.id);
         out.bytes(&self.app.slug);
@@ -84,9 +84,12 @@ impl Service {
     #[expect(clippy::too_many_lines, reason = "the flat image schema stages every field before one atomic replacement")]
     pub fn restore(&mut self, bytes: &[u8]) -> Result<(), Refusal> {
         let mut input = reader(bytes)?;
-        if data(&mut input, 32, "format").or(Err(Refusal::Malformed("format")))?.as_ref() != b"github image" {
-            return Err(Refusal::Malformed("format"));
-        }
+        let format = data(&mut input, 32, "format").or(Err(Refusal::Malformed("format")))?;
+        let has_withheld = match format.as_ref() {
+            b"github image" => false,
+            b"github image 2" => true,
+            _ => return Err(Refusal::Malformed("format")),
+        };
         let limits = self.limits;
         let string = usize_of(limits.github.string_bytes);
         let cap = limits.github.inner;
@@ -222,7 +225,7 @@ impl Service {
                     .expect("admitted repositories"),
             );
         }
-        let installations = self.installations.decode_image(&mut input, &limits.installations)?;
+        let installations = self.installations.decode_image(&mut input, &limits, &app, has_withheld)?;
         let pages = pages::Store::decode_image(&mut input, &limits)?;
         let deliveries = self.deliveries.decode_image(&mut input, &limits)?;
         let logs = logs::Store::decode_image(&mut input, &limits)?;

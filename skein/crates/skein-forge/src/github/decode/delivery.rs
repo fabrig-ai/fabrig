@@ -239,6 +239,7 @@ impl Decoder {
                     (Event::Installation, b"deleted") => Change::Deleted,
                     (Event::Installation, b"suspend") => Change::Suspended,
                     (Event::Installation, b"unsuspend") => Change::Unsuspended,
+                    (Event::Installation, b"new_permissions_accepted") => Change::NewPermissionsAccepted,
                     (Event::Repositories, b"added" | b"removed") => Change::Repositories,
                     (Event::Target, b"renamed") => Change::Renamed { login: bytes::copy_of(&self.account.login) },
                     (

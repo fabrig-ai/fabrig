@@ -350,7 +350,7 @@ fn render(json: &mut Encoder, record: &Recorded) -> Option<()> {
                     json.key(b"commit");
                     optional_number(json, *commit);
                     json.key(b"error");
-                    write_error(json, error);
+                    write_error(json, error)?;
                     json.key(b"by");
                     json.unsigned(*by);
                 }
@@ -400,7 +400,7 @@ fn write_content(json: &mut Encoder, bytes: &[u8]) -> Option<()> {
     json.string(&out.finish());
     Some(())
 }
-fn write_error(json: &mut Encoder, error: &a::Error) {
+fn write_error(json: &mut Encoder, error: &a::Error) -> Option<()> {
     json.object_start();
     json.key(b"name");
     match error {
@@ -468,8 +468,14 @@ fn write_error(json: &mut Encoder, error: &a::Error) {
         a::Error::Refused => {
             json.string(b"refused");
         }
+        a::Error::Workflows { path } => {
+            json.string(b"workflows");
+            json.key(b"path");
+            write_content(json, path)?;
+        }
     }
     json.object_end();
+    Some(())
 }
 fn operation(value: Operation) -> &'static [u8] {
     match value {

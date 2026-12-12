@@ -119,7 +119,7 @@ pub(super) fn repository_name(name: &[u8]) -> bool {
     true
 }
 fn failed(error: Error, limits: &Limits) -> Reply {
-    let failure = crate::errors::answer(error, crate::Route::CreateFile, skein_lib::Time::ZERO);
+    let failure = crate::errors::answer(&error, crate::Route::CreateFile, skein_lib::Time::ZERO);
     crate::response::failure(limits, failure)
 }
 

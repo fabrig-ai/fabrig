@@ -203,6 +203,7 @@ fn installation(
         Change::Deleted => (b"installation", b"deleted"),
         Change::Suspended => (b"installation", b"suspend"),
         Change::Unsuspended => (b"installation", b"unsuspend"),
+        Change::NewPermissionsAccepted => (b"installation", b"new_permissions_accepted"),
         Change::Repositories => (b"installation_repositories", b"added"),
         Change::Renamed { login } => {
             if login != &account.login {

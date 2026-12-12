@@ -13,6 +13,7 @@
 //! the head of each open pull request that follows the branch.
 
 use alloc::boxed::Box;
+use core::ops::Bound::{Included, Unbounded};
 
 use skein_lib::bytes::copy_of;
 use skein_lib::{Env, Id, List, Map, Queue, Set};
@@ -224,6 +225,7 @@ pub(crate) fn serve(
     id: Id<Repository>,
     user: u64,
     git: Git,
+    workflows: Workflows,
 ) -> Result<Answer, Error> {
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     if !repository.reachable {
@@ -258,15 +260,113 @@ pub(crate) fn serve(
             }
         }
         Git::Push { branch, commit, expected } => {
-            push(domain, env, id, user, &branch, commit, Update::FastForward(expected))
+            push(domain, env, id, user, &branch, Transfer { commit, workflows }, Update::FastForward(expected))
         }
         Git::PushWithLease { branch, commit, expected } => {
-            push(domain, env, id, user, &branch, commit, Update::WithLease(expected))
+            push(domain, env, id, user, &branch, Transfer { commit, workflows }, Update::WithLease(expected))
         }
-        Git::Create { branch, commit } => create(domain, env, id, user, &branch, commit),
-        Git::PushNew { branch, commit } => push_new(domain, env, id, user, &branch, commit),
-        Git::PushRef { reference, commit, expected } => push_ref(domain, env, id, user, reference, commit, expected),
+        Git::Create { branch, commit } => create_branch(domain, env, id, user, &branch, Transfer { commit, workflows }),
+        Git::PushNew { branch, commit } => push_new(domain, env, id, user, &branch, Transfer { commit, workflows }),
+        Git::PushRef { reference, commit, expected } => {
+            push_ref(domain, env, id, user, reference, Transfer { commit, workflows }, expected)
+        }
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Workflows {
+    Allowed,
+    Restricted,
+}
+
+#[derive(Clone, Copy)]
+struct Transfer {
+    commit: u64,
+    workflows: Workflows,
+}
+impl Transfer {
+    fn check(self, domain: &Domain, repository: &Repository) -> Result<(), Error> {
+        match self.workflows {
+            Workflows::Allowed => Ok(()),
+            Workflows::Restricted => check_workflows(domain, repository, self.commit),
+        }
+    }
+}
+
+/// Check both parents' incoming histories. The repository already has the
+/// ancestry of each object it knows, so no known object needs looking at.
+fn check_workflows(domain: &Domain, repository: &Repository, tip: u64) -> Result<(), Error> {
+    if repository.has.contains(&tip) {
+        return Ok(());
+    }
+    let mut seen = Set::with_capacity(domain.commits.len());
+    let mut pending = Queue::with_capacity(domain.commits.len());
+    seen.insert(tip).expect("room for the tip");
+    pending.push(tip);
+    let mut first = None;
+    for _ in 0..domain.commits.len() {
+        let Some(commit) = pending.pop() else { break };
+        let object = domain.commits.get(&commit).expect("a commit of the store");
+        if let Some(path) = workflow_change(domain, commit) {
+            first = Some(match first {
+                Some(prior) => core::cmp::min(prior, path),
+                None => path,
+            });
+        }
+        for parent in [object.parent, object.merge_parent] {
+            if let Some(parent) = parent
+                && !repository.has.contains(&parent)
+                && seen.insert(parent).expect("an incoming history no longer than the store")
+            {
+                pending.push(parent);
+            }
+        }
+    }
+    match first {
+        Some(path) => Err(Error::Workflows { path: copy_of(path) }),
+        None => Ok(()),
+    }
+}
+
+/// Compare each commit with its first parent's tree (or the empty tree).
+/// In path order, find the first addition, edit or deletion of a workflow.
+fn workflow_change(domain: &Domain, commit: u64) -> Option<&[u8]> {
+    const PREFIX: &[u8] = b".github/workflows/";
+    let object = domain.commits.get(&commit).expect("a commit of the store");
+    #[expect(clippy::manual_map, reason = "step code spells out optional parents without closures")]
+    let before = match object.parent {
+        Some(parent) => Some(&domain.commits.get(&parent).expect("a parent of the store").tree),
+        None => None,
+    };
+    let mut first = None;
+    for (path, content) in object.tree.range::<[u8], _>((Included(PREFIX), Unbounded)) {
+        if !path.starts_with(PREFIX) {
+            break;
+        }
+        let same = match before {
+            Some(before) => before.get(path.as_ref()) == Some(content),
+            None => false,
+        };
+        if !same {
+            first = Some(path.as_ref());
+            break;
+        }
+    }
+    let Some(before) = before else { return first };
+    for (path, _) in before.range::<[u8], _>((Included(PREFIX), Unbounded)) {
+        if !path.starts_with(PREFIX) {
+            break;
+        }
+        if let Some(first) = first
+            && path.as_ref() >= first
+        {
+            break;
+        }
+        if !object.tree.contains_key(path.as_ref()) {
+            return Some(path);
+        }
+    }
+    first
 }
 
 #[derive(Clone, Copy)]
@@ -282,9 +382,10 @@ fn push(
     id: Id<Repository>,
     user: u64,
     branch: &[u8],
-    commit: u64,
+    transfer: Transfer,
     update: Update,
 ) -> Result<Answer, Error> {
+    let commit = transfer.commit;
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
     fits(branch, env.limits.limits.name_bytes)?;
@@ -337,6 +438,7 @@ fn push(
             }
         }
     }
+    transfer.check(domain, repository)?;
     upload(domain, id, commit);
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     repository.branches.insert(copy_of(branch), commit).expect("checked for room above");
@@ -352,9 +454,10 @@ fn push_ref(
     id: Id<Repository>,
     user: u64,
     reference: Box<[u8]>,
-    commit: u64,
+    transfer: Transfer,
     expected: Option<u64>,
 ) -> Result<Answer, Error> {
+    let commit = transfer.commit;
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
     fits(&reference, env.limits.limits.name_bytes)?;
@@ -370,6 +473,7 @@ fn push_ref(
     if expected.is_none() && repository.refs.len() == repository.refs.capacity() {
         return Err(Error::Full);
     }
+    transfer.check(domain, repository)?;
     upload(domain, id, commit);
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     repository.refs.insert(reference, commit).expect("an existing ref or room for a new one");
@@ -414,7 +518,19 @@ pub(crate) fn create(
     branch: &[u8],
     commit: u64,
 ) -> Result<Answer, Error> {
-    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
+    create_branch(domain, env, id, user, branch, Transfer { commit, workflows: Workflows::Allowed })
+}
+
+fn create_branch(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    id: Id<Repository>,
+    user: u64,
+    branch: &[u8],
+    transfer: Transfer,
+) -> Result<Answer, Error> {
+    let commit = transfer.commit;
+    let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
     fits(branch, env.limits.limits.name_bytes)?;
     if repository.refusing {
@@ -424,11 +540,18 @@ pub(crate) fn create(
         return Err(Error::Protected);
     }
     if !repository.has.contains(&commit) {
+        // Create still requires a commit already in the repository. If the
+        // caller supplies a store-only commit, report a workflow refusal
+        // before the missing-commit answer, without taking any objects.
+        if domain.commits.contains_key(&commit) {
+            transfer.check(domain, repository)?;
+        }
         return Err(Error::Missing(What::Commit));
     }
     if repository.branches.contains_key(branch) {
         return Ok(Answer::Branch(Created::Exists));
     }
+    let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     if repository.branches.insert(copy_of(branch), commit).is_err() {
         return Err(Error::Full);
     }
@@ -536,8 +659,9 @@ fn push_new(
     id: Id<Repository>,
     user: u64,
     branch: &[u8],
-    commit: u64,
+    transfer: Transfer,
 ) -> Result<Answer, Error> {
+    let commit = transfer.commit;
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, Permission::Write)?;
     fits(branch, env.limits.limits.name_bytes)?;
@@ -554,7 +678,8 @@ fn push_new(
         return Ok(Answer::PushNew { existing: Some(*head) });
     }
     // No domain call interleaves the empty-lease check and this upload.
-    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, commit, Update::FastForward(None))? else {
+    let Answer::Pushed(Pushed::Pushed) = push(domain, env, id, user, branch, transfer, Update::FastForward(None))?
+    else {
         unreachable!("an absent branch accepts its store commit")
     };
     Ok(Answer::PushNew { existing: None })

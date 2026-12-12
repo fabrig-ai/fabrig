@@ -6,7 +6,10 @@ use crate::{
 };
 use skein_fake_forge_domain::{self as domain, api};
 use skein_fake_forge_http::git::{self, Call};
-use skein_forge::github::request::Method;
+use skein_forge::github::{
+    document::{Document, Kind as DocumentKind},
+    request::{Method, Scope as Requested},
+};
 use skein_lib::{
     Duration, List, ReplyTo, Secret, Token, Wall,
     base64::{self, Alphabet},
@@ -32,16 +35,25 @@ fn call(h: &mut Harness, call: &Call, authorization: Option<&Secret>) -> crate::
 fn clone() -> Call {
     Call::Clone { repository: boxed(b"acme/widgets") }
 }
+const REPOSITORY: &[u8] = b"acme/widgets";
+const TRUNK: &[u8] = b"trunk";
+const FIRST: u64 = 1; // The fixture repository's initial commit.
+
 fn push(commit: u64) -> Call {
-    Call::Push { repository: boxed(b"acme/widgets"), branch: boxed(b"trunk"), commit, expected: Some(1) }
+    update(commit, FIRST)
+}
+fn update(commit: u64, parent: u64) -> Call {
+    Call::Push { repository: boxed(REPOSITORY), branch: boxed(TRUNK), commit, expected: Some(parent) }
+}
+fn branch_head(h: &Harness, branch: &[u8]) -> Result<api::Answer, api::Error> {
+    h.domain.inspect(&h.env.limits, REPOSITORY, &api::Read::Branch { branch: boxed(branch) })
 }
 fn head(h: &Harness) -> Result<api::Answer, api::Error> {
-    h.domain.inspect(&h.env.limits, b"acme/widgets", &api::Read::Branch { branch: boxed(b"trunk") })
+    branch_head(h, TRUNK)
 }
 fn commit(h: &mut Harness) -> u64 {
     domain::grant(&mut h.domain, b"acme/widgets", f::BOT, api::Permission::Write);
-    domain::commit_tree(&mut h.domain, &h.env.limits, Some(h.first), None, Box::new([]), b"next")
-        .expect("fixture commit")
+    commit_files(h, h.first, None, &[])
 }
 #[test]
 fn a_minted_token_clones_and_pushes_on_the_private_route() {
@@ -354,4 +366,160 @@ fn github_fake_git_keeps_documents_refs_out_of_heads_but_reads_their_history() {
         panic!("file")
     };
     assert_eq!(&*bytes, b"plan bytes");
+}
+
+const ORGANIZATION_INSTALLATION: u64 = 1; // The fixture's all-repositories installation.
+const WORKFLOW: &[u8] = b".github/workflows/ci.yml";
+const WORKFLOW_CONTENT: &[u8] = b"name: ci";
+const WORKFLOW_TREE: &[(&[u8], &[u8])] = &[(WORKFLOW, WORKFLOW_CONTENT)];
+const WORKFLOW_REFUSAL: &[u8] = br#"{"error":"workflows","path":"LmdpdGh1Yi93b3JrZmxvd3MvY2kueW1s"}"#;
+// Looks similar, but does not sit under `.github/workflows/`.
+const ORDINARY_PATH: &[u8] = b".github/workflows-other/ci.yml";
+const NEW_BRANCH: &[u8] = b"work";
+
+fn git_harness() -> Harness {
+    let mut h = Harness::with_workflows();
+    domain::grant(&mut h.domain, REPOSITORY, f::BOT, api::Permission::Write);
+    h
+}
+
+fn credentials(h: &mut Harness, scope: Requested) -> Secret {
+    let response = h.mint_response(ORGANIZATION_INSTALLATION, scope);
+    let (_, Document::Minted(minted)) = h.decode(DocumentKind::Minted, &response) else { panic!("minted token") };
+    basic(b"x-access-token", minted.token.expose())
+}
+
+fn commit_files(h: &mut Harness, parent: u64, merge: Option<u64>, files: &[(&[u8], &[u8])]) -> u64 {
+    let mut tree = List::with_capacity(u32::try_from(files.len()).unwrap());
+    for (path, content) in files {
+        tree.push(api::File { path: boxed(path), content: boxed(content) }).unwrap();
+    }
+    domain::commit_tree(&mut h.domain, &h.env.limits, Some(parent), merge, tree.into_boxed(), b"next")
+        .expect("fixture commit")
+}
+
+fn workflow_refused(h: &mut Harness, request: &Call, auth: &Secret) {
+    let reply = call(h, request, Some(auth));
+    assert_eq!(reply.status, 403);
+    assert_eq!(reply.body.as_ref(), WORKFLOW_REFUSAL);
+}
+
+#[test]
+fn a_token_with_workflows_can_push_a_new_workflow() {
+    for scope in [Requested::Workflows, Requested::Full] {
+        let mut h = git_harness();
+        let auth = credentials(&mut h, scope);
+        let next = commit_files(&mut h, FIRST, None, WORKFLOW_TREE);
+        let reply = call(&mut h, &push(next), Some(&auth));
+        assert_eq!(reply.status, 200);
+        assert_eq!(head(&h), Ok(api::Answer::Commit(next)));
+    }
+}
+
+#[test]
+fn a_token_without_workflows_cannot_push_a_new_workflow() {
+    for (scope, withhold) in [(Requested::Contents, false), (Requested::Full, true)] {
+        let mut h = git_harness();
+        if withhold {
+            h.service.withhold_permission(ORGANIZATION_INSTALLATION, b"workflows");
+        }
+        let auth = credentials(&mut h, scope);
+        let next = commit_files(&mut h, FIRST, None, WORKFLOW_TREE);
+        workflow_refused(&mut h, &push(next), &auth);
+        assert_eq!(head(&h), Ok(api::Answer::Commit(FIRST)));
+    }
+}
+
+fn known_workflow(h: &mut Harness) -> u64 {
+    let before = commit_files(h, FIRST, None, WORKFLOW_TREE);
+    // Set up the parent as an already uploaded workflow; this is not the push under test.
+    let _answer = h
+        .drive(domain::Event::Call {
+            reply_to: ReplyTo::new(Token::new(77)),
+            user: f::BOT,
+            repository: boxed(REPOSITORY),
+            op: api::Op::Git(api::Git::Push { branch: boxed(TRUNK), commit: before, expected: Some(FIRST) }),
+        })
+        .expect("fixture workflow push");
+    before
+}
+
+#[test]
+fn contents_tokens_cannot_edit_or_remove_a_workflow() {
+    let mut h = git_harness();
+    let before = known_workflow(&mut h);
+    let auth = credentials(&mut h, Requested::Contents);
+    let changed = [(WORKFLOW, b"edited".as_slice())];
+    for files in [&changed[..], &[]] {
+        let next = commit_files(&mut h, before, None, files);
+        workflow_refused(&mut h, &update(next, before), &auth);
+        assert_eq!(head(&h), Ok(api::Answer::Commit(before)));
+    }
+}
+
+#[test]
+fn workflow_refusals_choose_the_first_path_across_both_parent_histories() {
+    let mut h = git_harness();
+    let auth = credentials(&mut h, Requested::Contents);
+    let other = [(b".github/workflows/z.yml".as_slice(), b"name: z".as_slice())];
+    let left = commit_files(&mut h, FIRST, None, &other);
+    let right = commit_files(&mut h, FIRST, None, WORKFLOW_TREE);
+    let merge = commit_files(&mut h, left, Some(right), &other);
+    workflow_refused(&mut h, &push(merge), &auth);
+    assert_eq!(head(&h), Ok(api::Answer::Commit(FIRST)));
+}
+
+#[test]
+fn branch_creation_refuses_commits_with_new_workflow_changes() {
+    let mut h = git_harness();
+    let auth = credentials(&mut h, Requested::Contents);
+    let commit = commit_files(&mut h, FIRST, None, WORKFLOW_TREE);
+    for request in [
+        Call::Create { repository: boxed(REPOSITORY), branch: boxed(NEW_BRANCH), commit },
+        Call::PushNew { repository: boxed(REPOSITORY), branch: boxed(NEW_BRANCH), commit },
+    ] {
+        workflow_refused(&mut h, &request, &auth);
+        assert_eq!(branch_head(&h, NEW_BRANCH), Err(api::Error::Missing(api::What::Branch)));
+    }
+}
+
+#[test]
+fn an_unchanged_workflow_does_not_guard_ordinary_pushes() {
+    let mut h = git_harness();
+    let mut parent = known_workflow(&mut h);
+    for (scope, edit) in [
+        (Requested::Contents, b"first edit".as_slice()),
+        (Requested::Full, b"second edit"),
+        (Requested::Workflows, b"third edit"),
+    ] {
+        let auth = credentials(&mut h, scope);
+        let next = commit_files(&mut h, parent, None, &[(WORKFLOW, WORKFLOW_CONTENT), (ORDINARY_PATH, edit)]);
+        let reply = call(&mut h, &update(next, parent), Some(&auth));
+        assert_eq!(reply.status, 200);
+        assert_eq!(head(&h), Ok(api::Answer::Commit(next)));
+        parent = next;
+    }
+}
+
+#[test]
+fn ordinary_branch_creation_works_with_any_token_scope() {
+    const EXISTING_COMMIT_BRANCH: &[u8] = b"existing-commit";
+    for scope in [Requested::Contents, Requested::Full, Requested::Workflows] {
+        let mut h = git_harness();
+        let auth = credentials(&mut h, scope);
+        let known = known_workflow(&mut h);
+        let new = commit_files(&mut h, known, None, &[(WORKFLOW, WORKFLOW_CONTENT), (ORDINARY_PATH, b"ordinary file")]);
+        for (request, branch, expected) in [
+            (
+                Call::Create { repository: boxed(REPOSITORY), branch: boxed(EXISTING_COMMIT_BRANCH), commit: known },
+                EXISTING_COMMIT_BRANCH,
+                known,
+            ),
+            (Call::PushNew { repository: boxed(REPOSITORY), branch: boxed(NEW_BRANCH), commit: new }, NEW_BRANCH, new),
+        ] {
+            let reply = call(&mut h, &request, Some(&auth));
+            assert_eq!(reply.status, 200);
+            assert_eq!(branch_head(&h, branch), Ok(api::Answer::Commit(expected)));
+        }
+    }
 }

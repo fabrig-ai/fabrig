@@ -376,6 +376,7 @@ fn metadata(payload: &Delivery) -> (Option<u64>, Option<&[u8]>) {
                 Change::Deleted => b"deleted",
                 Change::Suspended => b"suspend",
                 Change::Unsuspended => b"unsuspend",
+                Change::NewPermissionsAccepted => b"new_permissions_accepted",
                 Change::Repositories => b"added",
                 Change::Renamed { .. } => b"renamed",
             }),

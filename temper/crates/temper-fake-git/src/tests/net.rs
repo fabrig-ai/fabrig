@@ -74,7 +74,7 @@ impl Net {
                 (200, server::encode(&answer, &limits()).expect("answer encoding").into_vec(), None)
             }
             Response::Error(status, error) => {
-                (status, server::error(error, &limits()).expect("error encoding").into_vec(), None)
+                (status, server::error(&error, &limits()).expect("error encoding").into_vec(), None)
             }
             Response::Raw(status, body) => (status, body, None),
             Response::Reset => {

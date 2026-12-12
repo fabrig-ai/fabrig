@@ -473,6 +473,7 @@ pub(crate) fn refused(error: Error, limits: &Limits) -> Response {
         | Error::Conflict
         | Error::Protected
         | Error::Unreachable
+        | Error::Workflows { .. }
         | Error::Refused => answers::failed(),
     }
 }
@@ -529,6 +530,7 @@ pub(crate) fn enqueue_finish(
             | Error::Closed
             | Error::Conflict
             | Error::Unreachable
+            | Error::Workflows { .. }
             | Error::Refused,
         ) => {
             return answers::response(

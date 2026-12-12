@@ -69,6 +69,19 @@ impl Harness {
     pub fn new() -> Self {
         Self::with(limits(), config())
     }
+    pub fn with_workflows() -> Self {
+        use github::document::{Access, Permission};
+        const FILES: u32 = 2; // The unchanged workflow and one ordinary path.
+        let mut config = config();
+        config.app.permissions = Box::new([
+            Permission { name: boxed(b"contents"), access: Access::Write },
+            Permission { name: boxed(b"pull_requests"), access: Access::Write },
+            Permission { name: boxed(b"workflows"), access: Access::Write },
+        ]);
+        let mut domain = domain_config();
+        domain.limits.files = FILES;
+        Self::with_domain(limits(), config, domain)
+    }
     pub fn with(limits: Limits, config: Config) -> Self {
         Self::with_domain(limits, config, domain_config())
     }
@@ -201,17 +214,15 @@ impl Harness {
         let jwt = self.jwt.clone();
         self.ask(method, target, Some(jwt.expose()), body)
     }
+    pub fn mint_response(&mut self, id: u64, scope: github::request::Scope) -> Response {
+        let encoded =
+            github::request::encode(&github::request::Request::Mint { installation: id, scope }, &self.limits.github)
+                .expect("fixture mint request");
+        self.app(encoded.method, &encoded.target, encoded.body.as_deref().unwrap_or(b""))
+    }
     pub fn mint(&mut self, id: u64, contents: bool) -> github::document::Minted {
-        let encoded = github::request::encode(
-            &github::request::Request::Mint { installation: id, scope: github::request::Scope::Full },
-            &self.limits.github,
-        )
-        .expect("fixture mint target");
-        let response = self.app(
-            Method::Post,
-            &encoded.target,
-            if contents { br#"{"permissions":{"contents":"write"}}"# } else { b"" },
-        );
+        let scope = if contents { github::request::Scope::Contents } else { github::request::Scope::Full };
+        let response = self.mint_response(id, scope);
         assert_eq!(response.status, 201);
         let (_, Document::Minted(minted)) = self.decode(DocumentKind::Minted, &response) else {
             panic!("mint document");

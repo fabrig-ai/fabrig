@@ -15,6 +15,7 @@ use skein_fake_forge_domain::{
     self as fake,
     api::{Answer, Error, Op, Permission, Read},
 };
+use skein_forge::github::document::Level;
 use skein_lib::{List, ReplyTo, Wall, usize_of};
 
 /// A resolved credential, valid while the owner completes this request.
@@ -37,7 +38,18 @@ impl Access {
     pub(crate) fn contents(self) -> bool {
         match self {
             Self::Person(_) => false,
-            Self::Installation { grant, .. } => grant.scope == Scope::Contents,
+            Self::Installation { grant, .. } => grant.scope != Scope::Full,
+        }
+    }
+    pub(crate) fn workflows(self, service: &Service) -> bool {
+        match self {
+            Self::Person(_) => false,
+            Self::Installation { grant, .. } => match grant.scope {
+                Scope::Contents => false,
+                Scope::Full | Scope::Workflows => {
+                    service.installation_level(grant.installation, b"workflows") == Level::Write
+                }
+            },
         }
     }
     pub(crate) fn reaches(self, service: &Service, repository: u32) -> bool {

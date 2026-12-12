@@ -436,6 +436,28 @@ impl Service {
         &self.installations
     }
 
+    /// Withholds one of the App's permissions from an installation, without a delivery.
+    /// False for an unknown installation or a permission the App does not hold.
+    pub fn withhold_permission(&mut self, id: u64, name: &[u8]) -> bool {
+        self.app.access(name).is_some() && self.installations.withhold(id, name, self.limits.github.inner)
+    }
+
+    /// Approves all withheld permissions and queues an installation delivery if any changed.
+    /// False for an unknown installation or when that delivery cannot be queued.
+    pub fn approve_permissions(&mut self, id: u64) -> bool {
+        self.installations.approve(id)
+    }
+
+    pub(crate) fn installation_level(&self, id: u64, name: &[u8]) -> d::Level {
+        match self.installations.get(id) {
+            Some(row) if row.holds(name) => match self.app.access(name) {
+                Some(access) => d::Level::read(access.text()),
+                None => d::Level::None,
+            },
+            Some(_) | None => d::Level::None,
+        }
+    }
+
     /// Serves browser pages without API headers or a credential, and never calls the domain.
     pub fn page(&mut self, page: &BrowserPage<'_>, now: Wall) -> Answer {
         self.poll(now);
@@ -706,7 +728,7 @@ impl Service {
             routes::App::SetHook => self.set_hook(request.body),
             routes::App::Installations(page) => self.installation_page(page, request.target),
             routes::App::Installation(id) => match self.installations.get(id) {
-                Some(row) => answers::response(200, &Body::Installation(&installation(row)), &self.limits),
+                Some(row) => answers::response(200, &Body::Installation(&self.installation(row)), &self.limits),
                 None => answers::missing(&self.limits),
             },
             routes::App::Mint(id) => self.mint(id, request.body, now),
@@ -767,22 +789,28 @@ impl Service {
         }
         let scope = match scope {
             request::Scope::Full => Scope::Full,
-            request::Scope::Contents | request::Scope::Workflows => Scope::Contents,
+            request::Scope::Contents => Scope::Contents,
+            request::Scope::Workflows => Scope::Workflows,
         };
-        let mut permissions = d::Levels::NONE;
-        for permission in &self.app.permissions {
-            if permission.name.as_ref() == b"contents" {
-                permissions.contents = d::Level::read(permission.access.text());
-            } else if permission.name.as_ref() == b"pull_requests" && scope == Scope::Full {
-                permissions.pull_requests = d::Level::read(permission.access.text());
+        let permissions = match scope {
+            Scope::Full | Scope::Contents => self.installation_permissions(row),
+            Scope::Workflows => {
+                if self.installation_level(id, b"contents") != d::Level::Write
+                    || self.installation_level(id, b"workflows") != d::Level::Write
+                {
+                    return answers::refusal(
+                        422,
+                        b"The permissions requested are not granted to this installation.",
+                        &self.limits,
+                    );
+                }
+                Box::new([])
             }
-        }
+        };
         match self.installations.mint(id, scope, now) {
-            Ok((token, expires)) => answers::response(
-                201,
-                &Body::Minted(&d::Minted { permissions, token, expires }, &self.app.permissions, scope),
-                &self.limits,
-            ),
+            Ok((token, expires)) => {
+                answers::response(201, &Body::Minted(&token, expires, &permissions, scope), &self.limits)
+            }
             Err(Mint::Missing) => answers::missing(&self.limits),
             Err(Mint::Suspended) => answers::refusal(403, answers::SUSPENDED, &self.limits),
             Err(Mint::Full) => answers::refusal(503, b"Server Error", &self.limits),
@@ -832,7 +860,7 @@ impl Service {
             let Ok(index) = u64::try_from(index) else {
                 return answers::failed();
             };
-            if page.contains(index) && rows.push(installation(row)).is_err() {
+            if page.contains(index) && rows.push(self.installation(row)).is_err() {
                 return answers::failed();
             }
         }
@@ -878,19 +906,33 @@ impl Service {
         }
         page.link(answers::response(200, &Body::Reachable(rows.as_slice(), total), &self.limits), target, &self.limits)
     }
-}
-fn installation(row: &installations::Installation) -> d::Installation {
-    d::Installation {
-        id: row.id,
-        login: row.login.clone(),
-        account: row.account,
-        kind: match row.kind {
-            Kind::User => d::Account::User,
-            Kind::Organization => d::Account::Organization,
-        },
-        created: row.created,
-        suspended: row.suspended,
-        workflows: d::Level::None,
+
+    fn installation_permissions(&self, row: &installations::Installation) -> Box<[d::Permission]> {
+        let mut permissions = List::with_capacity(self.limits.github.inner);
+        for permission in &self.app.permissions {
+            if row.holds(&permission.name) {
+                permissions.push(permission.clone()).expect("App permissions fit the document bound");
+            }
+        }
+        permissions.into_boxed()
+    }
+
+    fn installation(&self, row: &installations::Installation) -> server::GrantedInstallation {
+        server::GrantedInstallation {
+            row: d::Installation {
+                id: row.id,
+                login: row.login.clone(),
+                account: row.account,
+                kind: match row.kind {
+                    Kind::User => d::Account::User,
+                    Kind::Organization => d::Account::Organization,
+                },
+                created: row.created,
+                suspended: row.suspended,
+                workflows: self.installation_level(row.id, b"workflows"),
+            },
+            permissions: self.installation_permissions(row),
+        }
     }
 }
 

@@ -34,6 +34,17 @@ pub fn wanted() -> Box<[Permission]> {
     permissions.into_boxed()
 }
 
+impl App {
+    pub(crate) fn access(&self, name: &[u8]) -> Option<skein_forge::github::document::Access> {
+        for permission in &self.permissions {
+            if permission.name.as_ref() == name {
+                return Some(permission.access);
+            }
+        }
+        None
+    }
+}
+
 // The key and webhook bytes must never appear in a trace.
 impl core::fmt::Debug for App {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

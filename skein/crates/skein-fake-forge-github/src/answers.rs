@@ -1,8 +1,11 @@
 //! Bounded documents and GitHub's refusal texts.
-use crate::service::{Limits, Response};
+use crate::{
+    installations::Scope,
+    service::{Limits, Response},
+};
 use alloc::boxed::Box;
 use skein_forge::github::{document as d, server};
-use skein_lib::{Overflow, Writer, bytes};
+use skein_lib::{Overflow, Secret, Wall, Writer, bytes};
 
 pub(crate) const SUSPENDED: &[u8] = b"This installation has been suspended";
 
@@ -24,9 +27,9 @@ pub(crate) enum Body<'a> {
     AppIdentity(&'a d::App),
     BotUser(u64, &'a [u8]),
     Hook(&'a d::Hook),
-    Installation(&'a d::Installation),
-    Installations(&'a [d::Installation]),
-    Minted(&'a d::Minted, &'a [d::Permission], crate::installations::Scope),
+    Installation(&'a server::GrantedInstallation),
+    Installations(&'a [server::GrantedInstallation]),
+    Minted(&'a Secret, Wall, &'a [d::Permission], Scope),
     Reachable(&'a [d::Reachable], u64),
     Viewer(&'a d::Viewer),
     Graphql,
@@ -84,9 +87,9 @@ fn encode(body: &Body<'_>, out: &mut Writer) -> Result<(), Overflow> {
         Body::App(row) => server::app(row, out),
         Body::AppIdentity(row) => server::app_identity(row, out),
         Body::Hook(row) => server::hook(row, out),
-        Body::Installation(row) => server::installation(row, out),
-        Body::Installations(rows) => server::installations(rows, out),
-        Body::Minted(row, permissions, scope) => minted(row, permissions, *scope, out),
+        Body::Installation(row) => server::granted_installation(row, out),
+        Body::Installations(rows) => server::granted_installations(rows, out),
+        Body::Minted(token, expires, permissions, scope) => minted(token, *expires, permissions, *scope, out),
         Body::Reachable(rows, total) => server::reachable(rows, *total, out),
         Body::Viewer(row) => server::viewer(row, out),
         Body::GraphqlRefusal(kind, message) => server::graphql_refusal(kind, message, out),
@@ -193,45 +196,53 @@ fn extra_fields(detail: &Detail<'_>, json: &mut skein_json::writer::Encoder) -> 
     Ok(())
 }
 fn minted(
-    row: &d::Minted,
+    token: &Secret,
+    expires: Wall,
     permissions: &[d::Permission],
-    scope: crate::installations::Scope,
+    scope: Scope,
     out: &mut Writer,
 ) -> Result<(), Overflow> {
     use skein_json::writer::{Encoder, Limits};
     let Ok(length) = u32::try_from(out.room()) else { return Err(Overflow) };
     let limits = Limits { depth: 2, length };
     let mut measure = Encoder::measure(&limits);
-    minted_json(row, permissions, scope, &mut measure);
+    minted_json(token, expires, permissions, scope, &mut measure);
     let Ok(length) = measure.measured() else { return Err(Overflow) };
     let mut json = Encoder::write(length, &limits);
-    minted_json(row, permissions, scope, &mut json);
+    minted_json(token, expires, permissions, scope, &mut json);
     out.put(&json.finish())
 }
 fn minted_json(
-    row: &d::Minted,
+    token: &Secret,
+    expires: Wall,
     permissions: &[d::Permission],
-    scope: crate::installations::Scope,
+    scope: Scope,
     json: &mut skein_json::writer::Encoder,
 ) {
     json.object_start();
     json.key(b"token");
-    json.string(row.token.expose());
+    json.string(token.expose());
     json.key(b"expires_at");
-    json.string(&skein_forge::time::write(row.expires));
+    json.string(&skein_forge::time::write(expires));
     json.key(b"permissions");
     json.object_start();
-    for permission in permissions {
-        let include = match scope {
-            crate::installations::Scope::Full => true,
-            crate::installations::Scope::Contents => permission.name.as_ref() == b"contents",
-        };
-        if include {
-            json.key(&permission.name);
-            json.string(permission.access.text());
+    match scope {
+        Scope::Full | Scope::Contents => {
+            for permission in permissions {
+                if scope == Scope::Full || permission.name.as_ref() == b"contents" {
+                    json.key(&permission.name);
+                    json.string(permission.access.text());
+                }
+            }
+        }
+        Scope::Workflows => {
+            json.key(b"contents");
+            json.string(b"write");
+            json.key(b"workflows");
+            json.string(b"write");
         }
     }
-    if scope == crate::installations::Scope::Contents {
+    if scope != Scope::Full {
         json.key(b"metadata");
         json.string(b"read");
     }

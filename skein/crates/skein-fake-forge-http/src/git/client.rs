@@ -53,7 +53,7 @@ pub fn step(decoder: &mut Decoder, limits: &Limits, event: &tokenizer::Event) ->
     if decoder.status != 200 {
         return match result {
             Ok(None) => Step::Demand(tokenizer::Request::Next),
-            Ok(Some(document)) => Step::Decoded(Err(match read::error(&document) {
+            Ok(Some(document)) => Step::Decoded(Err(match read::error(&document, limits) {
                 Ok(error) => {
                     decoder.named = true;
                     error

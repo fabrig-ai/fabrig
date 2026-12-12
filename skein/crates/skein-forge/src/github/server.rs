@@ -21,8 +21,8 @@ mod pulls;
 pub use protection::{classic_protection, rules, ruleset};
 mod writes;
 pub use app::{
-    app, app_identity, bot_user, conversion, graphql, graphql_refusal, hook, hook_url, installation, installations,
-    mint_scope, minted, reachable, viewer,
+    GrantedInstallation, app, app_identity, bot_user, conversion, granted_installation, granted_installations, graphql,
+    graphql_refusal, hook, hook_url, installation, installations, mint_scope, minted, reachable, viewer,
 };
 pub use delivery::{Sent, encode};
 pub use pulls::{combined, enqueue_refused, enqueued, job, merge_refusal, merged, pull, pull_graphql, pulls, runs};

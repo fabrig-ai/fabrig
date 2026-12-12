@@ -716,7 +716,7 @@ fn observation(tokens: &List<Token>, root: &Object, variant: &[u8], limits: &Lim
             ))?,
             number: optional_number(tokens, root.at(tokens, b"number", variant)?, b"number", variant)?,
             commit: optional_number(tokens, root.at(tokens, b"commit", variant)?, b"commit", variant)?,
-            error: error(tokens, root.at(tokens, b"error", variant)?, variant)?,
+            error: error(tokens, root.at(tokens, b"error", variant)?, variant, limits.name_bytes)?,
             by: number(tokens, root.at(tokens, b"by", variant)?, b"by", variant)?,
         },
         b"rejected" => Observation::Rejected {
@@ -836,12 +836,13 @@ fn what(value: &[u8]) -> Option<a::What> {
         _ => return None,
     })
 }
-fn error(tokens: &List<Token>, at: u32, variant: &[u8]) -> Result<a::Error, Refusal> {
+fn error(tokens: &List<Token>, at: u32, variant: &[u8], max_path: u32) -> Result<a::Error, Refusal> {
     let object = object(tokens, at, variant, b"error")?;
     let name = text(tokens, object.at(tokens, b"name", variant)?, b"name", variant)?;
     let fields: &[&[u8]] = match name {
         b"rate_limited" => &[b"name", b"reset"],
         b"missing" => &[b"name", b"what"],
+        b"workflows" => &[b"name", b"path"],
         b"already_queued" => &[b"name", b"number", b"head", b"position"],
         b"unavailable" | b"timeout" | b"forbidden" | b"too_large" | b"full" | b"exists" | b"circular"
         | b"nothing_to_merge" | b"empty" | b"closed" | b"stale" | b"conflict" | b"protected" | b"unreachable"
@@ -880,6 +881,9 @@ fn error(tokens: &List<Token>, at: u32, variant: &[u8]) -> Result<a::Error, Refu
         b"protected" => a::Error::Protected,
         b"unreachable" => a::Error::Unreachable,
         b"refused" => a::Error::Refused,
+        b"workflows" => a::Error::Workflows {
+            path: content(tokens, object.at(tokens, b"path", variant)?, b"path", variant, max_path)?,
+        },
         _ => return Err(refuse(variant, b"name", Reason::Value)),
     })
 }

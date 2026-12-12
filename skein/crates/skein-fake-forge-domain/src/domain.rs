@@ -710,7 +710,7 @@ fn call(
             | Write::DeletePage { .. } => true,
         },
         Op::Read(_) => false,
-        Op::Git(_) => true,
+        Op::Git(_) | Op::GitWithoutWorkflows(_) => true,
     };
     let admission = if admitted {
         faults::available(domain, env, &subject, repository)
@@ -751,7 +751,7 @@ fn call(
                     }
                 }
             }
-            op @ (Op::Read(_) | Op::Write(_) | Op::Git(_)) => {
+            op @ (Op::Read(_) | Op::Write(_) | Op::Git(_) | Op::GitWithoutWorkflows(_)) => {
                 let (result, landing) = if can_land && faults::lands_late(domain, env) {
                     (
                         Err(Error::Timeout),
@@ -782,7 +782,7 @@ fn make(
 ) -> Result<Answer, Error> {
     let close = match &op {
         Op::Write(Write::Close { number }) => Some(*number),
-        Op::Write(_) | Op::Read(_) | Op::Git(_) => None,
+        Op::Write(_) | Op::Read(_) | Op::Git(_) | Op::GitWithoutWorkflows(_) => None,
     };
     let subject = observe::subject(&op);
     let result = execute(domain, env, user, repository, op);
@@ -797,13 +797,13 @@ fn make(
         fell.pull = Some(number);
         domain.record_fell(fell);
     }
-    if let Err(error) = result
+    if let Err(error) = &result
         && let Some((what, number, commit)) = subject
     {
-        if error == Error::Full {
+        if *error == Error::Full {
             domain.tally.full = domain.tally.full.saturating_add(1);
         }
-        refused(domain, repository, what, number, commit, error, user);
+        refused(domain, repository, what, number, commit, error.clone(), user);
     }
     result
 }
@@ -872,7 +872,8 @@ fn execute(domain: &mut Domain, env: &Env<Config>, user: u64, repository: &[u8],
             Write::PutPage { name, content } => wiki::put(domain, env, id, user, name, content),
             Write::DeletePage { name } => wiki::delete(domain, env, id, user, &name),
         },
-        Op::Git(git) => git::serve(domain, env, id, user, git),
+        Op::Git(git) => git::serve(domain, env, id, user, git, git::Workflows::Allowed),
+        Op::GitWithoutWorkflows(git) => git::serve(domain, env, id, user, git, git::Workflows::Restricted),
     }
 }
 

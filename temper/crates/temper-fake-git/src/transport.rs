@@ -278,6 +278,10 @@ pub(crate) fn fault(error: api::Error) -> Fault {
         api::Error::Missing(api::What::Branch) => Fault::Missing(What::Branch),
         api::Error::Missing(api::What::Commit) => Fault::Missing(What::Commit),
         api::Error::Refused | api::Error::Forbidden | api::Error::Protected => Fault::Refused,
+        api::Error::Workflows { path } => {
+            drop(path);
+            Fault::Refused
+        }
         api::Error::Unreachable | api::Error::Unavailable | api::Error::Timeout | api::Error::RateLimited { .. } => {
             Fault::Unreachable
         }

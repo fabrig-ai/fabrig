@@ -43,6 +43,8 @@ pub enum Op {
     Read(Read),
     Write(Write),
     Git(Git),
+    /// GitHub's private route when the token may not edit workflow files.
+    GitWithoutWorkflows(Git),
 }
 
 /// The reads change nothing; `ListingPermission` lets the protocol combine grants before filtering.
@@ -592,7 +594,7 @@ pub enum Answer {
 }
 
 /// Why a call failed.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Error {
     /// The forge failed, or was too busy: nothing was done. Worth retrying.
     Unavailable,
@@ -635,6 +637,10 @@ pub enum Error {
     Unreachable,
     /// The repository refuses what is pushed to it.
     Refused,
+    /// A newly transferred commit changes a path under `.github/workflows/`.
+    Workflows {
+        path: Box<[u8]>,
+    },
 }
 
 /// What the forge does not have.

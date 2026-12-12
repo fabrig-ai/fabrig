@@ -9,6 +9,8 @@ use skein_forge::forgejo::{
 };
 use skein_lib::{Decimal, List, Time, Wall, Writer};
 
+const MISSING_COMMIT: a::Error = a::Error::Missing(a::What::Commit);
+
 /// A fake's commit count in Forgejo's SHA-1 spelling.
 #[must_use]
 pub fn object(commit: u64) -> ObjectId {
@@ -182,7 +184,6 @@ pub fn check(state: d::StatusState) -> a::Check {
 )]
 #[expect(clippy::manual_map, reason = "step code spells Option transformations with exhaustive matches")]
 pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
-    let missing = a::Error::Missing(a::What::Commit);
     let read = match request {
         Request::Tokens { .. }
         | Request::CreateToken { .. }
@@ -219,7 +220,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let (page, limit) = page(config, *p);
             let object = match commit(id) {
                 Some(commit) => a::TreeOf::Commit(commit),
-                None => a::TreeOf::Tree(tree_id(id).ok_or(missing)?),
+                None => a::TreeOf::Tree(tree_id(id).ok_or(MISSING_COMMIT)?),
             };
             Read::GitTree { object, page, limit }
         }
@@ -227,7 +228,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let (page, limit) = page(config, *p);
             Read::Runs {
                 workflow: Some(workflow.clone()),
-                commit: Some(commit(head_sha).ok_or(missing)?),
+                commit: Some(commit(head_sha).ok_or(MISSING_COMMIT)?),
                 number: None,
                 page,
                 limit,
@@ -270,7 +271,7 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             Read::Pull { number: *number }
         }
         Request::PullFor { head, base, .. } => Read::FirstPull { head: head.clone(), base: base.clone() },
-        Request::CombinedStatus { commit: id, .. } => Read::Checks { commit: commit(id).ok_or(missing)? },
+        Request::CombinedStatus { commit: id, .. } => Read::Checks { commit: commit(id).ok_or(MISSING_COMMIT)? },
         Request::Ref { reference, .. } => Read::Ref { name: reference.clone() },
         Request::Branch { name, .. } => Read::Branch { branch: name.clone() },
         Request::Branches { .. } => return Ok(Op::Git(a::Git::Clone)),
@@ -288,22 +289,22 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let (page, limit) = page(config, *p);
             Read::PullFiles { number: *number, page, limit }
         }
-        Request::History { head, .. } => Read::History { head: commit(head).ok_or(missing)? },
+        Request::History { head, .. } => Read::History { head: commit(head).ok_or(MISSING_COMMIT)? },
         Request::Commits { before, after, .. } | Request::Compare { before, after, files: false, .. } => {
-            Read::Commits { before: commit(before).ok_or(missing)?, after: commit(after).ok_or(missing)? }
+            Read::Commits { before: commit(before).ok_or(MISSING_COMMIT)?, after: commit(after).ok_or(MISSING_COMMIT)? }
         }
         Request::Compare { before, after, files: true, .. } => Read::Compare {
-            base: commit(before).ok_or(missing)?,
-            head: commit(after).ok_or(missing)?,
+            base: commit(before).ok_or(MISSING_COMMIT)?,
+            head: commit(after).ok_or(MISSING_COMMIT)?,
             page: 1,
             limit: config.max_response_items,
         },
         Request::Contents { reference, path, .. } | Request::Raw { reference, path, .. } => {
-            Read::File { commit: commit(reference).ok_or(missing)?, path: path.clone() }
+            Read::File { commit: commit(reference).ok_or(MISSING_COMMIT)?, path: path.clone() }
         }
         Request::Runs { head_sha, run_number, .. } => Read::Runs {
             workflow: None,
-            commit: Some(commit(head_sha).ok_or(missing)?),
+            commit: Some(commit(head_sha).ok_or(MISSING_COMMIT)?),
             number: Some(*run_number),
             page: 1,
             limit: 1,
@@ -336,7 +337,6 @@ pub fn op(config: &Config, request: &Request) -> Result<Op, a::Error> {
     reason = "exhaustive domain request selection also names the protocol-only setup variants"
 )]
 fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
-    let missing = a::Error::Missing(a::What::Commit);
     match request {
         Request::Dispatch { workflow, branch, inputs, .. } => {
             let mut values = List::with_capacity(u32::try_from(inputs.len()).expect("bounded inputs"));
@@ -388,12 +388,12 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
             let how = match style {
                 d::MergeStyle::Squash => a::MergeHow::Style,
                 d::MergeStyle::FastForwardOnly => a::MergeHow::FastForwardOnly,
-                d::MergeStyle::ManuallyMerged => a::MergeHow::Recorded { commit: commit(head).ok_or(missing)? },
+                d::MergeStyle::ManuallyMerged => a::MergeHow::Recorded { commit: commit(head).ok_or(MISSING_COMMIT)? },
                 d::MergeStyle::Merge | d::MergeStyle::Rebase | d::MergeStyle::RebaseMerge => {
                     return Err(a::Error::Refused);
                 }
             };
-            Ok(Op::Write(Write::Merge { number: *number, head: commit(head).ok_or(missing)?, how }))
+            Ok(Op::Write(Write::Merge { number: *number, head: commit(head).ok_or(MISSING_COMMIT)?, how }))
         }
         Request::Update { number, style, .. } => {
             let style = match style {
@@ -403,14 +403,14 @@ fn write(config: &Config, request: &Request) -> Result<Op, a::Error> {
             Ok(Op::Write(Write::Update { number: *number, style }))
         }
         Request::PostStatus { commit: id, context, state, description, link, .. } => Ok(Op::Write(Write::Status {
-            commit: commit(id).ok_or(missing)?,
+            commit: commit(id).ok_or(MISSING_COMMIT)?,
             context: context.clone(),
             state: check(*state),
             description: description.clone(),
             link: link.clone(),
         })),
         Request::CreateBranch { branch, from, .. } => {
-            Ok(Op::Write(Write::CreateBranch { branch: branch.clone(), commit: commit(from).ok_or(missing)? }))
+            Ok(Op::Write(Write::CreateBranch { branch: branch.clone(), commit: commit(from).ok_or(MISSING_COMMIT)? }))
         }
         Request::DeleteBranch { branch, .. } => Ok(Op::Write(Write::DeleteBranch { branch: branch.clone() })),
         Request::Tokens { .. }

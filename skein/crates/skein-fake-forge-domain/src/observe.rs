@@ -298,7 +298,7 @@ pub(crate) fn subject(op: &Op) -> Option<(Operation, Option<u64>, Option<u64>)> 
             Write::PutPage { .. } => (Operation::PutPage, None, None),
             Write::DeletePage { .. } => (Operation::DeletePage, None, None),
         },
-        Op::Git(git) => match git {
+        Op::Git(git) | Op::GitWithoutWorkflows(git) => match git {
             Git::Clone => (Operation::Clone, None, None),
             Git::Fetch { .. } => (Operation::Fetch, None, None),
             Git::Push { commit, .. }

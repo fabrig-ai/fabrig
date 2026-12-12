@@ -647,9 +647,9 @@ fn decoded(
         return;
     }
     let op = routes::op(&service.config, &request);
-    let select = match server.range {
-        Ok(range) => response::select(&service.config, &request, range),
-        Err(error) => Err(error),
+    let select = match &server.range {
+        Ok(range) => response::select(&service.config, &request, *range),
+        Err(error) => Err(error.clone()),
     };
     let repository = routes::repository(&service.config, &request);
     server.request = Some(request);
@@ -898,7 +898,7 @@ fn fail(server: &mut Server, limits: &Limits, status: u16) {
 }
 fn error_reply(server: &mut Server, env: &Env<Limits>, error: api::Error) {
     let request = server.request.as_ref().expect("decoded request");
-    respond(server, &env.limits, response::failure(&env.limits, errors::for_request(error, request, env.now)));
+    respond(server, &env.limits, response::failure(&env.limits, errors::for_request(&error, request, env.now)));
 }
 fn respond(server: &mut Server, limits: &Limits, mut reply: response::Reply) {
     if reply.status == 200 || reply.status == 206 {

@@ -23,10 +23,10 @@ pub enum Unrouted {
 
 /// A domain error's status on the route (testing/fakes/github.md, section 3).
 #[must_use]
-pub fn status(error: api::Error, name: Name) -> u16 {
+pub fn status(error: &api::Error, name: Name) -> u16 {
     match error {
         api::Error::Missing(_) => 404,
-        api::Error::Forbidden | api::Error::Protected | api::Error::Refused => 403,
+        api::Error::Forbidden | api::Error::Protected | api::Error::Refused | api::Error::Workflows { .. } => 403,
         api::Error::Full => match name {
             Name::Commit | Name::Merge | Name::CommitTree => 507,
             Name::Clone
@@ -318,3 +318,6 @@ pub fn store_answer(
 ) -> Result<Box<[u8]>, api::Error> {
     store::answer(hosted, call, limits, cap)
 }
+
+#[cfg(test)]
+mod tests;

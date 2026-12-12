@@ -607,6 +607,10 @@ fn fault(error: Error) -> Fault {
         Error::Missing(What::Commit) => Fault::Missing(git::What::Commit),
         Error::Unreachable => Fault::Unreachable,
         Error::Refused => Fault::Refused,
+        Error::Workflows { path } => {
+            drop(path);
+            unreachable!("in-process git permits workflow edits")
+        }
         Error::Missing(
             What::Item | What::Pull | What::Comment | What::Label | What::File | What::Page | What::Review | What::Job,
         )
