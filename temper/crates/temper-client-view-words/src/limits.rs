@@ -20,6 +20,7 @@ impl Limits {
         let phrase = words.ordinary_capacity()?;
         let classes_phrase = words.classes_capacity()?;
         let ways_pushed = words.ways_pushed_capacity()?;
+        let chat_title = words.chat_title_capacity()?;
         // A follow box has its title, composed words, status and optional stopped line;
         // the tiers box composes every verify stop (client/pages/settings.md, 2).
         let follows_phrase = words.follows_capacity()?;
@@ -269,6 +270,8 @@ impl Limits {
             .checked_add(window_text)?
             .checked_add(offers.checked_mul(offer_prompt)?)?
             .checked_add(offer_answer.checked_mul(2)?)?
+            // The chat's numbered name and its hint, or the agent's full numbered heading.
+            .checked_add(chat_title.checked_mul(2)?)?
             .checked_add(skein_ui::markdown::max_text_bytes(receiving.long_text)?)?
             // One chat request, one composer and the Start goal request, each at long_text.
             .checked_add(receiving.long_text.checked_mul(3)?)?
@@ -300,6 +303,7 @@ impl Limits {
             depth: receiving.rows.checked_add(34)?,
             text_per_node: text
                 .max(ways_pushed)
+                .max(chat_title)
                 .max(follows_phrase.checked_mul(6)?)
                 .max(classes_phrase.checked_mul(2)?)
                 .max(turn.checked_mul(2)?)
