@@ -4,7 +4,7 @@ use crate::{
     words::{Word, Words},
 };
 use alloc::boxed::Box;
-use skein_lib::{Map, bytes::concat};
+use skein_lib::{Wall, bytes::concat};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
@@ -13,17 +13,7 @@ use temper_client_domain::{
 };
 use temper_client_protocol_wire::v1 as w;
 
-/// The two sources of offers share one number space.
-#[must_use]
-pub fn standing(copy: &w::CopyAnswer) -> Map<u32, &w::StandingOffer> {
-    let mut standing = Map::with_capacity(copy.offers.len().saturating_add(1));
-    for offer in copy.offer.iter().chain(copy.offers.iter()) {
-        if offer.way.is_some() {
-            let _prior = standing.insert(offer.number, offer).expect("both parts of the copy fit");
-        }
-    }
-    standing
-}
+pub use temper_client_domain::pages::chat::standing_offers as standing;
 
 /// Head the offer with the current exit's headline, if that name is still offered.
 #[must_use]
@@ -104,6 +94,22 @@ fn waits(prompt: &[u8]) -> Option<&[u8]> {
         start = next;
     }
     prompt.get(start..)?.trim_ascii().strip_prefix(b"It ")
+}
+
+/// The pending accept's line and the next change of its elapsed time.
+#[must_use]
+pub fn accepting(accept: &Accept, wall: Wall, words: &Words) -> (Box<[u8]>, Option<Wall>) {
+    let line = words.say(
+        if accept.again { Word::OfferAlreadyAccepting } else { Word::OfferAccepting },
+        &[Hole::Number(u64::from(accept.place))],
+    );
+    let busy = if accept.busy { words.say(Word::OfferAcceptRetry, &[]) } else { Box::default() };
+    let (time, next) = shared::since(accept.asked, wall, words);
+    if wall.as_nanos().saturating_sub(accept.asked.as_nanos()) >= 1_000_000_000 {
+        (concat(&[&line, &busy, &words.say(Word::OfferSeparator, &[]), &time]), next)
+    } else {
+        (concat(&[&line, &busy]), next)
+    }
 }
 
 #[must_use]

@@ -11,7 +11,8 @@ use crate::{
     },
 };
 use jig_client::{
-    Answered, Ask, Down, Family, Handle, Key, Readable, Readout, Told, UnlinkedRequest, Up, Watchable, contract as c,
+    Answered, Ask, Down, Family, FullTable, Handle, Key, Readable, Readout, Retry, TableFull, Told, UnlinkedRequest,
+    Up, Watchable, contract as c,
 };
 use jig_client_protocol_wire as j;
 use skein_lib::{Duration, List, Queue, RequestEnvelope, Time, Token, Wall};
@@ -51,11 +52,18 @@ struct Harness {
     fixture: f::Fixture,
     out: Queue<Request>,
     now: Time,
+    wall: Wall,
 }
 
 impl Harness {
     fn new(launchpad: bool, address: Address) -> Self {
-        let mut h = Self { root: Pages::new(), fixture: f::opened(), out: Queue::uncapped(), now: Time::ZERO };
+        let mut h = Self {
+            root: Pages::new(),
+            fixture: f::opened(),
+            out: Queue::uncapped(),
+            now: Time::ZERO,
+            wall: fixtures::NOW,
+        };
         h.client(jig_client::Event::Up { up: Up::FamilyServed { family: wire::FORGE, served: true } });
         h.client(jig_client::Event::Watch { handle: pages::me_handle(), subject: Watchable::Jig(c::Subject::Me) });
         h.client(jig_client::Event::Up {
@@ -73,13 +81,14 @@ impl Harness {
 
     fn client(&mut self, event: jig_client::Event) -> Queue<UnlinkedRequest> {
         let mut out = Queue::uncapped();
-        self.fixture.client.step_unlinked(self.now, Wall::EPOCH, event, &mut out);
+        self.fixture.client.step_unlinked(self.now, self.wall, event, &mut out);
         out
     }
 
     fn step(&mut self, event: Event) {
         let mut env = fixtures::env(&fixtures::limits());
         env.now = self.now;
+        env.wall = self.wall;
         pages::step(&mut self.root, &env, &self.fixture.client, event, &mut self.out);
     }
 
@@ -231,6 +240,7 @@ impl Harness {
         self.now = now;
         let mut env = fixtures::env(&fixtures::limits());
         env.now = now;
+        env.wall = self.wall;
         pages::fire(&mut self.root, &env, &self.fixture.client, &mut self.out);
     }
 
@@ -247,6 +257,10 @@ impl Harness {
 
     fn send(&mut self, key: Key, request: &Ask) -> Token {
         let out = self.client(jig_client::Event::Send { key, name: None, request: request.clone() });
+        self.sent(out, request)
+    }
+
+    fn sent(&mut self, out: Queue<UnlinkedRequest>, request: &Ask) -> Token {
         let mut sent = None;
         for message in &out {
             if let UnlinkedRequest::Down { down: Down::Send { attempt, request: sending, .. } } = message
@@ -259,6 +273,20 @@ impl Harness {
         let attempt = sent.expect("keyed wire send");
         self.told(out);
         attempt
+    }
+
+    fn again(&mut self, attempt: Token, why: Retry) {
+        let out = self.client(jig_client::Event::Up {
+            up: Up::Answer { attempt, envelope: RequestEnvelope::Again, why: Some(why), answer: None },
+        });
+        self.told(out);
+    }
+
+    fn resend(&mut self, request: &Ask) -> Token {
+        self.now = self.fixture.client.next_deadline().expect("client retries the accept");
+        let mut out = Queue::uncapped();
+        self.fixture.client.fire_unlinked(self.now, self.wall, &mut out);
+        self.sent(out, request)
     }
 
     fn answer(&mut self, attempt: Token, outcome: w::Outcome) {
@@ -281,7 +309,7 @@ impl Harness {
         assert_eq!(self.chat().accepts().last().unwrap().answer, Accepted::Asked, "the client can still resend");
         self.now = Time::from_nanos(fixtures::chats::me().retention.as_nanos());
         let mut out = Queue::uncapped();
-        self.fixture.client.fire_unlinked(self.now, Wall::EPOCH, &mut out);
+        self.fixture.client.fire_unlinked(self.now, self.wall, &mut out);
         self.told(out);
     }
 }
@@ -865,6 +893,55 @@ fn leaving_a_copy_cancels_both_pending_spans() {
         }
         assert!(released, "pending span {handle:?} is released");
     }
+}
+
+#[test]
+fn an_accept_keeps_its_busy_wait_through_resends() {
+    const ASKED: Wall = Wall::from_nanos(5_000_000_000);
+    const RETRYING: Wall = Wall::from_nanos(6_000_000_000);
+    let (mut h, watch, mut copy) = Harness::with_copy(true);
+    copy.offer = Some(offer(Some(b"land")));
+    h.deliver(watch, Some(&copy));
+    h.wall = ASKED;
+    let requests = h.act(Act::AcceptOffer { offer: OFFER });
+    let [(key, ask)] = requests.as_ref() else { panic!("one accept: {requests:?}") };
+    let first = h.send(*key, ask);
+    let pending = h.chat().accepts().last().unwrap();
+    assert_eq!(pending.answer, Accepted::Asked);
+    assert_eq!((pending.place, pending.asked), (1, ASKED));
+    assert!(!pending.busy && !pending.again);
+
+    h.wall = RETRYING;
+    h.again(first, Retry::NotReady);
+    assert!(!h.chat().accepts().last().unwrap().busy, "not ready is not busy");
+    let retry = h.resend(ask);
+    h.again(retry, Retry::TableFull(TableFull { table: FullTable::SignInExchanges, figure: 2 }));
+    assert!(h.chat().accepts().last().unwrap().busy, "table full marks the accept busy");
+    let resend = h.resend(ask);
+    assert_ne!(resend, retry);
+    let pending = h.chat().accepts().last().unwrap();
+    assert_eq!(pending.answer, Accepted::Asked);
+    assert!(pending.busy, "busy survives the resend");
+    assert_eq!((pending.place, pending.asked), (1, ASKED), "the resend keeps the original place and time");
+    assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty(), "another Enter sends nothing");
+    assert!(h.chat().accepts().last().unwrap().again);
+    h.answer(resend, w::Outcome::OfferLanding(w::OfferLanding { task: CHANGE }));
+    assert_eq!(h.chat().accepts().last().unwrap().answer, Accepted::Landing { task: CHANGE });
+}
+
+#[test]
+fn an_accept_keeps_the_older_offers_list_place() {
+    let (mut h, watch, mut copy) = Harness::with_copy(true);
+    let older = offer(Some(b"land"));
+    let newer = w::StandingOffer { number: OFFER + 1, ..offer(Some(b"hand-over")) };
+    let not_standing = w::StandingOffer { number: OFFER + 2, ..offer(None) };
+    copy.offer = Some(older);
+    copy.offers = List::from_boxed(Box::new([not_standing, newer]));
+    h.deliver(watch, Some(&copy));
+    h.act(Act::AcceptOffer { offer: OFFER });
+    copy.offers.clear();
+    h.deliver(watch, Some(&copy));
+    assert_eq!(h.chat().accepts().last().unwrap().place, 2);
 }
 
 #[test]

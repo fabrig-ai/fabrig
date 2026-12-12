@@ -1,7 +1,7 @@
 //! The browser's copy watch, offers and accept answers (client/pages/chat/README.md, 1).
 use super::fixtures as f;
-use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, Watchable, contract as c};
-use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
+use jig_client::{Answered, Down, Family, FullTable, Retry, TableFull, UnlinkedRequest, Up, Watchable, contract as c};
+use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token, Wall};
 use skein_ui::{Act as Press, Role, State};
 use temper_client_domain::{self as d, Address, Domain, pages::Act};
 use temper_client_protocol_wire::{
@@ -14,6 +14,7 @@ const TITLE: &[u8] = b"Retry a short write";
 const PROMPT: &[u8] = b"It may spend up to 40.";
 const ACCEPTED: &[u8] = b"You accepted Change: T16, Retry a short write, is this chat's work.";
 const REFUSED: &[u8] = b"Not accepted: a newer offer replaced it.";
+const ACCEPTING: &[u8] = "Accepting offer 1…".as_bytes();
 
 fn step(root: &mut Domain, event: d::Event) -> Queue<d::Request> {
     let mut out = Queue::uncapped();
@@ -271,10 +272,12 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
         for id in &buttons {
             assert_eq!(crate::act(&mut view, *id, Press::Press), None);
         }
+        assert!(f::find(view.tree(), Role::Status, ACCEPTING).is_some());
         assert!(f::find(view.tree(), Role::Status, ACCEPTED).is_none(), "a new accept clears the old answer");
         answer(&mut root, attempt, outcome);
         let view = f::browser_page_view(&root);
         let tree = view.tree();
+        assert!(f::find(tree, Role::Status, ACCEPTING).is_none());
         let offer_region = f::find(tree, Role::Region, b"Offers").unwrap();
         let feedback = f::find(tree, role, line).unwrap();
         let mut past_offers = false;
@@ -287,6 +290,49 @@ fn a_pending_accept_disables_every_button_then_the_answer_draws_below() {
             }
             if node.role == Role::Button && node.name.as_deref() == Some(b"Accept") {
                 assert!(!node.states.as_slice().contains(&State::Disabled));
+            }
+        }
+    }
+}
+
+#[test]
+fn the_busy_accept_status_ticks_below_the_offers() {
+    const CHOICES: u32 = 2;
+    const SECOND: u64 = 1_000_000_000;
+    const BUSY: &[u8] = "Accepting offer 1… the server is busy, trying again".as_bytes();
+    const TIMED: &[u8] = "Accepting offer 1… the server is busy, trying again · 12 s".as_bytes();
+    let (mut root, watch) = chat();
+    deliver(&mut root, watch, Some(&copy()));
+    let attempt = accept(&mut root);
+    up(
+        &mut root,
+        Up::Answer {
+            attempt,
+            envelope: RequestEnvelope::Again,
+            why: Some(Retry::TableFull(TableFull { table: FullTable::SignInExchanges, figure: 2 })),
+            answer: None,
+        },
+    );
+    let mut view = f::view_of(f::browser_words());
+    for (elapsed, line, next) in [(0, BUSY, 1), (12, TIMED, 13)] {
+        let wall = Wall::from_nanos(f::NOW.as_nanos() + elapsed * SECOND);
+        crate::build(&mut view, &root, wall, &mut Queue::uncapped());
+        assert_eq!(view.next_change(), Some(Wall::from_nanos(f::NOW.as_nanos() + next * SECOND)));
+        let tree = view.tree();
+        let region = f::find(tree, Role::Region, b"Offers").unwrap();
+        let status = f::find(tree, Role::Status, line).unwrap();
+        let mut buttons = 0_u32;
+        let mut past_offers = false;
+        for node in tree.nodes() {
+            if node.id == region {
+                past_offers = true;
+            }
+            if node.role == Role::Button && node.name.as_deref() == Some(b"Accept") {
+                assert!(node.states.as_slice().contains(&State::Disabled));
+                buttons += 1;
+            }
+            if node.id == status {
+                assert!(past_offers && buttons == CHOICES, "the status follows both choices");
             }
         }
     }

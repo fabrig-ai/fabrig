@@ -7,8 +7,8 @@
 )]
 use super::fixtures::{self as f, conversation as c};
 use crate::{Event, Told, Tui, look};
-use jig_client::{Answered, Down, Family, UnlinkedRequest, Up, contract as j};
-use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token};
+use jig_client::{Answered, Down, Family, FullTable, Retry, TableFull, UnlinkedRequest, Up, contract as j};
+use skein_lib::{Env, List, Queue, RequestEnvelope, Time, Token, Wall};
 use skein_ui::Role;
 use skein_ui_screen::{Focus, Frame, Size};
 use temper_client_domain::{
@@ -90,8 +90,12 @@ impl CopyChat {
     }
 
     fn accept(&mut self, offer: u32) -> Token {
-        self.act(Act::AcceptOffer { offer })
-            .into_boxed()
+        let out = self.act(Act::AcceptOffer { offer });
+        self.sent(out, offer)
+    }
+
+    fn sent(&self, out: Queue<d::Request>, offer: u32) -> Token {
+        out.into_boxed()
             .into_iter()
             .find_map(|request| {
                 if let d::Request::Unlinked { request: UnlinkedRequest::Down { down: Down::Send { attempt, .. } } } =
@@ -119,10 +123,13 @@ impl CopyChat {
     }
 
     fn frame(&mut self, columns: u16) -> Frame {
+        self.frame_at(&mut super::chat::view(), columns, f::NOW)
+    }
+
+    fn frame_at(&mut self, view: &mut crate::View, columns: u16, wall: Wall) -> Frame {
         self.tui.step(Told::Size { columns });
         crate::sync_offers(&mut self.tui, &self.root);
-        let mut view = super::chat::view();
-        crate::build(&mut view, &self.tui, &self.root, f::NOW, &mut Queue::uncapped());
+        crate::build(view, &self.tui, &self.root, wall, &mut Queue::uncapped());
         let size = Size { columns, rows: 35 };
         let mut frame = Frame::new(size);
         skein_ui_screen::render(
@@ -368,6 +375,70 @@ fn a_full_accept_history_fits_the_tree_limits() {
     let (delegate_nodes, delegate_text) = super::limits::delegate_band_and_anchors(&h.limits);
     assert!(bounds.nodes >= page.nodes + other_nodes + delegate_nodes + nodes);
     assert!(bounds.text_bytes >= page.text_bytes + other_text + delegate_text + bytes);
+}
+
+#[test]
+fn the_accept_note_follows_the_wait_until_answered() {
+    const COLUMNS: u16 = 120;
+    const OFFER: u32 = 2;
+    const CHANGE: u64 = 15;
+    const JUST_BEFORE_FIRST_SECOND: Wall = Wall::from_nanos(f::NOW.as_nanos() + 999_000_000);
+    const FIRST_SECOND: Wall = Wall::from_nanos(f::NOW.as_nanos() + 1_000_000_000);
+    const TWELVE_SECONDS: Wall = Wall::from_nanos(f::NOW.as_nanos() + 12_000_000_000);
+    const THIRTEEN_SECONDS: Wall = Wall::from_nanos(f::NOW.as_nanos() + 13_000_000_000);
+    let mut h = CopyChat::new(&c::Input::empty());
+    let mut copy = copy();
+    h.deliver(&copy);
+    let attempt = h.accept(OFFER);
+    let mut view = super::chat::view();
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, f::NOW));
+    in_order(&printed, &["Accepting offer 1…\n", ONE]);
+    assert!(view.tree().nodes().iter().any(|node| {
+        node.styles.as_slice() == [look::NOTE] && f::text(view.tree(), node).as_ref() == "Accepting offer 1…".as_bytes()
+    }));
+    assert_eq!(view.tick(), Some(FIRST_SECOND));
+
+    h.up(Up::Answer {
+        attempt,
+        envelope: RequestEnvelope::Again,
+        why: Some(Retry::TableFull(TableFull { table: FullTable::SignInExchanges, figure: 2 })),
+        answer: None,
+    });
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, JUST_BEFORE_FIRST_SECOND));
+    in_order(&printed, &["Accepting offer 1… the server is busy, trying again\n", ONE]);
+    assert_eq!(view.tick(), Some(FIRST_SECOND));
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, TWELVE_SECONDS));
+    in_order(&printed, &["Accepting offer 1… the server is busy, trying again · 12 s\n", ONE]);
+    assert_eq!(view.tick(), Some(THIRTEEN_SECONDS));
+
+    assert!(h.act(Act::AcceptOffer { offer: OFFER }).is_empty());
+    let again = "Already accepting offer 1… the server is busy, trying again · 12 s\n";
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, TWELVE_SECONDS));
+    in_order(&printed, &[again, ONE]);
+    copy.offer = None;
+    h.deliver(&copy);
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, TWELVE_SECONDS));
+    assert!(printed.contains(again) && !printed.contains(ONE), "{printed}");
+    let tree = view.tree();
+    let composer = tree.nodes().iter().position(|node| node.role == Role::TextArea).expect("the box");
+    let note = tree
+        .nodes()
+        .iter()
+        .position(|node| {
+            node.styles.as_slice() == [look::NOTE] && f::text(tree, node).as_ref() == again.trim_end().as_bytes()
+        })
+        .expect("the note without a list");
+    assert!(composer < note, "the note goes under the box without a list");
+
+    let now = h.root.client().next_deadline().expect("client retries the accept");
+    let mut out = Queue::uncapped();
+    d::fire(&mut h.root, &Env { now, wall: TWELVE_SECONDS, limits: h.limits }, &mut out);
+    let attempt = h.sent(out, OFFER);
+    h.reply(attempt, w::Outcome::OfferLanding(w::OfferLanding { task: CHANGE }));
+    let printed = shown(&h.frame_at(&mut view, COLUMNS, TWELVE_SECONDS));
+    assert!(!printed.contains("Accepting offer") && !printed.contains("Already accepting"), "{printed}");
+    assert_eq!(view.tick(), None);
+    assert!(printed.contains("You accepted it: change T15, Retry a short io_uring write once"), "{printed}");
 }
 
 #[test]
