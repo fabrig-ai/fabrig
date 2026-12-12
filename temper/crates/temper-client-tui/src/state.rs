@@ -262,6 +262,8 @@ pub enum Notice {
     DialUnchanged,
     StatusAgentSaved { project: Box<[u8]>, on: bool },
     StatusAgentUnchanged,
+    RunConfinementSaved { project: Box<[u8]>, on: bool },
+    RunConfinementUnchanged,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Told {

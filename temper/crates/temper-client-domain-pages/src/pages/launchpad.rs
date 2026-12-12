@@ -710,8 +710,8 @@ pub fn status_tab(pages: &mut Pages, env: &Env<Limits>, client: &Client, shown: 
     pages.shown = pages.shown.checked_add(1).expect("pages shown count fits");
 }
 
-/// Keep Config's dial watch with Home and read the status-agent setting on each show.
-pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
+/// Keep Config's dial watch with Home and refresh its switches when shown.
+pub fn config(pages: &mut Pages, client: &Client, limits: &Limits, against: u32, out: &mut Queue<Request>) {
     let Address::Home { project } = pages.address else { return };
     let Some(home) = &mut pages.home else { return };
     if !home.launchpad {
@@ -727,6 +727,9 @@ pub fn config(pages: &mut Pages, limits: &Limits, out: &mut Queue<Request>) {
         }
     }
     super::status_agent::refresh(pages, limits.forge, project, None, out);
+    if super::limit_settings::owner(pages.me(client)) {
+        super::run_confinement::refresh(pages, limits.forge, against, out);
+    }
 }
 
 /// The launchpad's close uses the page's common confirmation but has no open Chat.

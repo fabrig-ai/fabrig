@@ -774,3 +774,56 @@ fn a_note_that_wraps_takes_two_rows_from_the_window() {
     assert_eq!(f::count(view.tree(), Role::Item), VISIBLE_CHATS);
     f::find(view.tree(), Role::Paragraph, "  ↓ 3 more  ·  c shows closed".as_bytes());
 }
+
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the test finds the confinement row by its name")]
+fn config_shows_confinement_for_deployment_owners() {
+    use d::pages::run_confinement::{self, Choice};
+
+    for (role, enabled) in [(None, false), (Some(c::HeldRole::Owner), false), (Some(c::HeldRole::Owner), true)] {
+        let mut root = root(false);
+        config_role(&mut root, c::HeldRole::Owner);
+        let mut me = root.pages().me(root.client()).unwrap().clone();
+        me.deployment_role = role;
+        f::deliver(&mut root, CONFIG_ME, me);
+        let out = f::event(&mut root, Event::Config);
+        let mut read = None;
+        for request in &out {
+            if let Request::Unlinked { request: jig_client::UnlinkedRequest::Down { down } } = request
+                && let Down::Read { read: here, what: Readable::Family { scope: c::Scope::Deployment, record, .. } } =
+                    down
+                && record.family == wire::FORGE
+                && wire::decode_reading(&record.bytes, &w::CEILINGS).unwrap().read
+                    == w::Read::Setting(w::SettingRead { kind: 24, scope: 0, number: 1 })
+            {
+                read = Some(*here);
+            }
+        }
+        assert_eq!(read.is_some(), role.is_some());
+        if let Some(read) = read {
+            let value = if enabled {
+                let projects = List::from_boxed(Box::new([PROJECT]));
+                Some(w::RunConfinement { projects }.encode(&w::CEILINGS).unwrap())
+            } else {
+                None
+            };
+            let answer = w::SettingAnswer {
+                revision: Some(1),
+                value,
+                files: List::with_capacity(0),
+                areas_from: None,
+                combine_from: None,
+                stock: None,
+                inactive: List::with_capacity(0),
+            };
+            let result = Readout::Family { family: wire::FORGE, record: Some(wire::setting_answer(&answer)) };
+            f::client(&mut root, jig_client::Event::Up { up: Up::ReadDone { read, result } });
+        }
+        assert_eq!(run_confinement::choice(&root, PROJECT), role.map(|_| Choice { on: enabled, sending: false }));
+        let mut tui = on(Tab::Config);
+        tui.step(Told::Size { columns: FULL.columns });
+        let view = laid(&root, &mut tui, Scheme::Dark, FULL, false);
+        let tree = view.tree();
+        assert_eq!(tree.nodes().iter().any(|node| f::text(tree, node).as_ref() == b"Run confinement"), role.is_some());
+    }
+}

@@ -186,6 +186,11 @@ impl Domain {
     pub fn take_status_agent_answer(&mut self) -> Option<crate::pages::status_agent::Answer> {
         self.pages.take_status_agent_answer()
     }
+    /// Take the confinement switch's answer for the terminal's notice.
+    #[must_use]
+    pub fn take_run_confinement_answer(&mut self) -> Option<crate::pages::run_confinement::Answer> {
+        self.pages.take_run_confinement_answer()
+    }
     #[must_use]
     pub const fn client(&self) -> &jig_client::Client {
         &self.client

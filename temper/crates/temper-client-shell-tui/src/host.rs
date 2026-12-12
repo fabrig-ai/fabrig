@@ -22,7 +22,7 @@ use temper_client_domain::{
         },
         chat_name,
         how::{self, ReachDial},
-        needs, status_agent,
+        needs, run_confinement, status_agent,
         terminal::{self, Command as TuiCommand, Font, Look},
     },
 };
@@ -616,6 +616,7 @@ impl Host {
 
         self.dial_notice();
         self.status_agent_notice();
+        self.run_confinement_notice();
         self.keep_row_rename();
         self.rename_outcome(renaming_box);
         if self.words().is_empty() {
@@ -1144,6 +1145,7 @@ impl Host {
                 }
                 tui::Preference::Dial => self.change_dial(),
                 tui::Preference::StatusAgent => self.change_status_agent(),
+                tui::Preference::RunConfinement => self.change_run_confinement(),
             },
             tui::Event::Theme { choice } => {
                 self.tell(Told::ThemeList { open: false });
@@ -1800,6 +1802,24 @@ impl Host {
                 self.notice(tui::Notice::StatusAgentSaved { project: self.project_label(project), on });
             }
             Some(status_agent::Answer::Unchanged) => self.notice(tui::Notice::StatusAgentUnchanged),
+            None => {}
+        }
+    }
+
+    fn change_run_confinement(&mut self) {
+        let Some(project) = self.shown_launchpad() else { return };
+        let Some(choice) = run_confinement::choice(&self.root, project) else { return };
+        if !choice.sending {
+            self.act(Act::SetRunConfinement { project, on: !choice.on });
+        }
+    }
+
+    fn run_confinement_notice(&mut self) {
+        match self.root.take_run_confinement_answer() {
+            Some(run_confinement::Answer::Saved { project, on }) => {
+                self.notice(tui::Notice::RunConfinementSaved { project: self.project_label(project), on });
+            }
+            Some(run_confinement::Answer::Unchanged) => self.notice(tui::Notice::RunConfinementUnchanged),
             None => {}
         }
     }

@@ -56,7 +56,8 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
         }
         Event::Config => {
             let mut requests = Queue::uncapped();
-            crate::pages::launchpad::config(&mut root.pages, &env.limits, &mut requests);
+            let against = root.forge.settings_newest().unwrap_or(0);
+            crate::pages::launchpad::config(&mut root.pages, &root.client, &env.limits, against, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
         Event::ScreenLeft => pages(

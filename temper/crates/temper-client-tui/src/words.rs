@@ -29,7 +29,7 @@ pub(crate) fn file_display(bytes: &[u8], bound: u32) -> Box<[u8]> {
     skein_lib::bytes::concat(&[skein_lib::bytes::utf8_prefix(&rendered, bound.saturating_sub(3)), "…".as_bytes()])
 }
 
-pub(crate) const fn status_agent_value(on: bool) -> Word {
+pub(crate) const fn switch_value(on: bool) -> Word {
     if on { Word::StatusAgentOn } else { Word::StatusAgentOff }
 }
 
@@ -69,6 +69,10 @@ pub enum Word {
     ConfigStatusAgentHint,
     StatusAgentSaved,
     StatusAgentUnchanged,
+    ConfigRunConfinement,
+    ConfigRunConfinementHint,
+    RunConfinementSaved,
+    RunConfinementUnchanged,
     TabSwitches,
     MoreAbove,
     MoreBelow,
@@ -486,7 +490,7 @@ pub enum Word {
     DownloadLost,
     DownloadUnavailable,
 }
-pub(crate) const ALL: [Word; 442] = [
+pub(crate) const ALL: [Word; 446] = [
     Word::ChatsTab,
     Word::TeamTab,
     Word::StatusTab,
@@ -513,6 +517,10 @@ pub(crate) const ALL: [Word; 442] = [
     Word::ConfigStatusAgentHint,
     Word::StatusAgentSaved,
     Word::StatusAgentUnchanged,
+    Word::ConfigRunConfinement,
+    Word::ConfigRunConfinementHint,
+    Word::RunConfinementSaved,
+    Word::RunConfinementUnchanged,
     Word::TabSwitches,
     Word::MoreAbove,
     Word::MoreBelow,
@@ -1065,6 +1073,10 @@ impl Word {
             Self::ConfigStatusAgentHint => 572,
             Self::StatusAgentSaved => 573,
             Self::StatusAgentUnchanged => 574,
+            Self::ConfigRunConfinement => 615,
+            Self::ConfigRunConfinementHint => 616,
+            Self::RunConfinementSaved => 617,
+            Self::RunConfinementUnchanged => 618,
             Self::TabSwitches => 416,
             Self::MoreAbove => 417,
             Self::MoreBelow => 418,
@@ -1565,6 +1577,10 @@ impl Word {
             Self::ConfigStatusAgentHint => (&[b"a brief in the Home page and in the TUI Status"], &[]),
             Self::StatusAgentSaved => (&[b"The status agent is ", b" for ", b"."], &[Slot::Label, Slot::Label]),
             Self::StatusAgentUnchanged => (&[b"The status agent didn't change. Try again."], &[]),
+            Self::ConfigRunConfinement => (&[b"Run confinement"], &[]),
+            Self::ConfigRunConfinementHint => (&[b"applies to new runs"], &[]),
+            Self::RunConfinementSaved => (&[b"Run confinement is ", b" for ", b"."], &[Slot::Label, Slot::Label]),
+            Self::RunConfinementUnchanged => (&[b"Run confinement didn't change. Try again."], &[]),
             Self::TabSwitches => (&[b"Tab switches"], &[]),
             Self::MoreAbove => (&[b"\xe2\x86\x91 ", b" more"], &[Slot::Number]),
             Self::MoreBelow => (&[b"\xe2\x86\x93 ", b" more"], &[Slot::Number]),
@@ -2154,9 +2170,14 @@ impl Words {
             crate::Notice::DialUnchanged => self.say(Word::DialUnchanged, &[]),
             crate::Notice::StatusAgentSaved { project, on } => self.say(
                 Word::StatusAgentSaved,
-                &[Hole::Name(self.say(status_agent_value(*on), &[])), Hole::Name(project.clone())],
+                &[Hole::Name(self.say(switch_value(*on), &[])), Hole::Name(project.clone())],
             ),
             crate::Notice::StatusAgentUnchanged => self.say(Word::StatusAgentUnchanged, &[]),
+            crate::Notice::RunConfinementSaved { project, on } => self.say(
+                Word::RunConfinementSaved,
+                &[Hole::Name(self.say(switch_value(*on), &[])), Hole::Name(project.clone())],
+            ),
+            crate::Notice::RunConfinementUnchanged => self.say(Word::RunConfinementUnchanged, &[]),
             crate::Notice::Theme { choice, terminal } => {
                 let word = match choice {
                     crate::theme::ThemeChoice::Auto => match terminal {

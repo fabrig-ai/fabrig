@@ -212,6 +212,7 @@ pub fn step(pages: &mut Pages, env: &Env<Limits>, act: Act, out: &mut Queue<Requ
         | Act::Decided(_)
         | Act::SetDial { .. }
         | Act::SetStatusAgent { .. }
+        | Act::SetRunConfinement { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)

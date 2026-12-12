@@ -66,6 +66,7 @@ pub mod parts;
 pub mod project_ways;
 pub mod rail;
 pub mod report;
+pub mod run_confinement;
 mod signing;
 pub mod status_agent;
 pub mod switcher;
@@ -109,6 +110,7 @@ pub struct Pages {
     overturns: decided::Overturns,
     dial_writes: how::DialWrites,
     status_agent_writes: status_agent::Writes,
+    run_confinement: run_confinement::State,
     reaches_focus_count: u64,
     reaches_focus_for: Option<u32>,
     address: Address,
@@ -265,6 +267,10 @@ pub enum Act {
         position: how::ReachDial,
     },
     SetStatusAgent {
+        project: u32,
+        on: bool,
+    },
+    SetRunConfinement {
         project: u32,
         on: bool,
     },
@@ -502,6 +508,11 @@ impl Pages {
     pub fn take_status_agent_answer(&mut self) -> Option<status_agent::Answer> {
         self.status_agent_writes.answers.pop()
     }
+    /// Take the confinement switch's answer for the terminal's notice.
+    #[must_use]
+    pub fn take_run_confinement_answer(&mut self) -> Option<run_confinement::Answer> {
+        self.run_confinement.answers.pop()
+    }
     /// The look a person chose (client/pages/README.md, A chat's terminal).
     #[must_use]
     pub const fn look(&self) -> terminal::Look {
@@ -518,6 +529,7 @@ impl Pages {
             overturns: decided::Overturns::new(),
             dial_writes: how::DialWrites::new(),
             status_agent_writes: status_agent::Writes::new(),
+            run_confinement: run_confinement::State::new(),
             reaches_focus_count: 0,
             reaches_focus_for: None,
             address: Address::Inbox { filter: crate::address::Filter::ALL },
@@ -1190,6 +1202,9 @@ fn step_inner(
         }
         Event::Act { act: Act::StepNeed { key } } => needs::step_need(pages, approvals, key, out),
         Event::Act { act: Act::Decided(_) | Act::SetStatusAgent { .. } } => {}
+        Event::Act { act: Act::SetRunConfinement { project, on } } => {
+            run_confinement::set(pages, client, env.limits.forge, project, on, out);
+        }
         Event::Act { act: Act::SetDial { project, position } } => how::set_dial(pages, client, project, position, out),
         Event::Push(report) => pages.told.report(report, &mut pages.serial, env.limits.forge, out),
         Event::Started => started(pages, out),
@@ -2281,6 +2296,7 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     }
     if how::dial_told(pages, client, &told, env)
         || status_agent::told(pages, &env.limits, &told, out)
+        || run_confinement::told(pages, env.limits.forge, &told, out)
         || decided::overturn_told(pages, env, client, &told, out)
     {
         return true;
@@ -3925,6 +3941,7 @@ fn confirmation(pages: &mut Pages, env: &Env<Limits>, client: &Client, act: Act,
         | Act::Decided(_)
         | Act::SetDial { .. }
         | Act::SetStatusAgent { .. }
+        | Act::SetRunConfinement { .. }
         | Act::Terminal(_)
         | Act::Told(_)
         | Act::Remembered(_)
@@ -4294,6 +4311,7 @@ fn link_changed(pages: &mut Pages, limits: &Limits, link: Link, out: &mut Queue<
             pages.overturns = decided::Overturns::new();
             pages.dial_writes = how::DialWrites::new();
             pages.status_agent_writes = status_agent::Writes::new();
+            pages.run_confinement.clear(out);
             if let Some(home) = &mut pages.home {
                 home.status_agent.leave(out);
             }
