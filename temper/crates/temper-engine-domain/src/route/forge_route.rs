@@ -11,7 +11,7 @@ pub(crate) use effect_routes::EffectFlight;
 pub(super) use effect_routes::{resource_report, task_hold};
 use forge::change_words::news_words;
 #[cfg(test)]
-use forge::change_words::{REPAIR_PRESERVATION, context_fixed, landing_words, repair_words};
+use forge::change_words::{REPAIR_PRESERVATION, context_fixed, repair_words};
 use jig_domain_contract::{ops::Op, settings::Budgets};
 pub(crate) use temper_engine_domain_procedures::change::ChangeRefused;
 pub(super) use temper_engine_domain_procedures::change::OpenedInput;
@@ -90,8 +90,8 @@ pub(crate) use landing_route::{
 };
 pub(crate) use temper_engine_domain_procedures::landing::Unavailable as LandingUnavailable;
 pub(super) mod reds;
+pub(crate) use reds::checking as checking_run;
 pub use reds::{RunRed, reds_for_run};
-pub(crate) use reds::{checking as checking_run, landed_for_run};
 pub(super) mod named_tests;
 pub(crate) mod project_charters;
 pub(crate) mod push_admission;

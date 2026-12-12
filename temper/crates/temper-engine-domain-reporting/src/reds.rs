@@ -18,6 +18,47 @@ pub fn reds_for_run(forge: &forge::Domain, bound: u32, name_bytes: u32, run: &ta
     rows.into_boxed()
 }
 
+/// Answer only for the attempt which still serves the worker's request.
+#[must_use]
+pub fn landed_answer(forge: &forge::Domain, run: &tasks::RunContext, attempt: u64, head: &[u8; 32]) -> wire::Answer {
+    if serves_attempt(run, attempt) && landed_for_run(forge, run, head) {
+        wire::Answer::Landed
+    } else {
+        wire::Answer::Unlanded
+    }
+}
+
+/// Does this run still serve the named attempt?
+#[must_use]
+pub fn serves_attempt(run: &tasks::RunContext, asking: u64) -> bool {
+    use jig_domain_contract::ops::{Active, Closing, Phase, Stage, Was};
+    match &run.phase {
+        Phase::Active(Active::Claimed { attempt } | Active::Running { attempt })
+        | Phase::Closing(Closing { stage: Stage::Run { attempt }, .. })
+        | Phase::Held {
+            was:
+                Was::Active(Active::Claimed { attempt } | Active::Running { attempt })
+                | Was::Closing(Closing { stage: Stage::Run { attempt }, .. }),
+            ..
+        } => *attempt == asking,
+        Phase::Waiting
+        | Phase::Active(Active::Idle | Active::Due | Active::Preparing | Active::BackingOff { .. })
+        | Phase::Closing(Closing {
+            stage: Stage::Delegates | Stage::Effects | Stage::Releases | Stage::Settled, ..
+        })
+        | Phase::Held {
+            was:
+                Was::Waiting
+                | Was::Active(Active::Idle | Active::Due | Active::Preparing | Active::BackingOff { .. })
+                | Was::Closing(Closing {
+                    stage: Stage::Delegates | Stage::Effects | Stage::Releases | Stage::Settled, ..
+                }),
+            ..
+        }
+        | Phase::Ended(_) => false,
+    }
+}
+
 /// Read whether this run started from a dependency that has landed
 /// (temper/docs/design/domain/forge/change/questions.md, 1, A running producer catches up).
 #[must_use]
@@ -166,3 +207,6 @@ pub fn character_start(words: &[u8], limit: usize) -> usize {
     }
     end
 }
+
+#[cfg(test)]
+mod tests;

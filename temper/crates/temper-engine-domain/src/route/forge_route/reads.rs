@@ -2,7 +2,7 @@
 //! Authority findings reach both the tool result and volatile operator facts.
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, List, ReplyTo, Token, Work, forge};
 use alloc::boxed::Box;
-use skein_forge::api::{self, Answer, Error, Read, Repository};
+use skein_forge::api::{Answer, Error, Read, Repository};
 use temper_engine_domain_procedures::read_checks;
 
 type Refusal = (&'static str, &'static str, Box<CallAnswer>);
@@ -116,18 +116,6 @@ pub(in crate::route) fn refused(
     super::super::diagnostics::read(domain, key, layer, reason, error, findings);
 }
 
-/// Only a change's current landing repair sees the receipt's candidate checks
-/// (temper/docs/design/domain/forge/change/repairs.md, A landing's repair).
-fn landing_failure(
-    domain: &Domain,
-    task: u64,
-    requester: Option<super::tasks::Party>,
-    repository: Repository,
-    commit: api::Commit,
-) -> Option<forge::LandingFailure> {
-    read_checks::landing_failure(&domain.forge, task, requester, repository, commit)
-}
-
 /// Busy reads wait in the host's bounded backoff (temper/docs/design/domain/forge/keeping-up.md, 3).
 pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answer, Error>) {
     let Some((to, key, repository, checks)) = domain.forge_reading.remove(&owner) else { return };
@@ -138,35 +126,17 @@ pub(super) fn read_answer(domain: &mut Domain, owner: Token, result: Result<Answ
     if let Some(commit) = checks
         && let Ok(Answer::Checks(statuses)) = &mut result
     {
-        let tiers = domain.forge.logged_tiers(repository, commit);
-        let mut attempts = List::uncapped();
-        for entry in tiers {
-            let (run, check) = match &entry.verdict {
-                forge::LoggedVerdict::Verifying => continue,
-                forge::LoggedVerdict::Cleared { run, .. } => (*run, api::Check::Passed),
-                forge::LoggedVerdict::Red { run, .. } => (*run, api::Check::Failed),
-            };
-            let kept = domain.forge.logged_attempts(repository, &entry.tier, run);
-            forge::checks::append_attempt_checks(&mut attempts, &entry.tier, run, check, kept);
-        }
         let flight = domain.host_calls.render(&right).expect("decoded read");
-        let failure = landing_failure(domain, key.task, flight.requester, repository, commit);
         let cap = u32::try_from(smith_domain_run::HostAnswer::CAPACITY).expect("host cap fits u32");
-        let tool_bytes = flight.tool.len();
-        let bound = domain
-            .limits
-            .call_answer_bytes
-            .min(domain.limits.journal.transcript_bytes)
-            .saturating_sub(u32::try_from(tool_bytes).expect("admitted tool name"))
-            .min(flight.reply_bound.unwrap_or(cap))
-            .min(cap);
-        forge::checks::append_tier_checks(
+        let bound = flight.read_room(&domain.limits).min(cap);
+        read_checks::overlay(
+            &domain.forge,
+            &domain.limits,
+            key.task,
+            flight.requester,
+            repository,
+            commit,
             statuses,
-            tiers,
-            attempts.as_slice(),
-            failure,
-            domain.limits.forge.client.rows,
-            domain.limits.forge.client.op_bytes,
             bound,
         );
     }

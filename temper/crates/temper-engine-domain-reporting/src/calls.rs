@@ -10,6 +10,8 @@ use temper_engine_domain_store::{
     CallAnswer, CallKey, Changed, DocumentAction, DocumentOutcome, DocumentRefusal, Documented, NoteFamily,
     RememberDid, RememberRefusal, Remembered,
 };
+mod named_tests;
+pub use named_tests::NamedTestsFlight;
 mod remember;
 pub use remember::RememberFlight;
 /// The call's work membership and the work tools its contract offers.
@@ -64,6 +66,16 @@ pub struct Flight {
 }
 
 impl Flight {
+    /// Answer room after accounting for the tool name kept in the transcript.
+    #[must_use]
+    pub fn read_room(&self, limits: &temper_engine_domain_limits::Limits) -> u32 {
+        limits
+            .call_answer_bytes
+            .min(limits.journal.transcript_bytes)
+            .saturating_sub(u32::try_from(self.tool.len()).expect("admitted tool name"))
+            .min(self.reply_bound.unwrap_or(u32::MAX))
+    }
+
     #[must_use]
     pub fn new(key: CallKey, name: Box<[u8]>, tool: Box<[u8]>, render: FlightRender) -> Self {
         Self {
@@ -163,14 +175,6 @@ impl FlightRender {
             | Self::Remember(_) => false,
         }
     }
-}
-
-/// Volatile progress through the landing log's tier entries in order.
-#[derive(Hash, Debug)]
-pub struct NamedTestsFlight {
-    pub repository: skein_forge::api::Repository,
-    pub results: temper_engine_domain_forge::test_results::Results,
-    pub next: usize,
 }
 
 /// The call's words join the note family's durable result (domain/agent/ask-temper.md, 3).

@@ -3,7 +3,7 @@ use super::{CallAnswer, CallKey, Domain, Limits, ReplyTo, Token, reads};
 use crate::route::host_route::{self, FlightRender};
 use alloc::boxed::Box;
 use skein_forge::api::{self, Commit, Read, Repository};
-use temper_engine_domain_forge::test_results::{Answer, Evidence};
+use temper_engine_domain_forge::test_results::Answer;
 use temper_engine_domain_reporting::calls::NamedTestsFlight;
 
 pub(in crate::route) fn start(
@@ -36,7 +36,7 @@ pub(in crate::route) fn start(
         return;
     };
     domain.host_calls.render_mut(&right).expect("decoded named test read").render =
-        FlightRender::NamedTests(Box::new(NamedTestsFlight { repository, results, next: 0 }));
+        FlightRender::NamedTests(Box::new(NamedTestsFlight::new(repository, results)));
     next(domain, right, key);
 }
 
@@ -44,24 +44,17 @@ fn next(domain: &mut Domain, right: Token, key: CallKey) {
     let limits = domain.limits;
     let flight = domain.host_calls.render(&right).expect("named test read in flight");
     let FlightRender::NamedTests(tests) = &flight.render else { unreachable!("named test read in flight") };
-    let remaining = tests.results.entries.len().saturating_sub(tests.next);
+    let remaining = tests.remaining();
     for _ in 0..=remaining {
         let flight = domain.host_calls.render_mut(&right).expect("named test read in flight");
         let FlightRender::NamedTests(tests) = &mut flight.render else { unreachable!("named test read in flight") };
-        let repository = tests.repository;
-        let mut read = None;
-        for (at, entry) in tests.results.entries.iter().enumerate().skip(tests.next) {
-            if let Evidence::Artifact(artifact) = &entry.evidence {
-                tests.next = at;
-                read = Some(artifact.read(limits.forge.client.answer_bytes));
-                break;
-            }
-        }
+        let repository = tests.repository();
+        let read = tests.read(limits.forge.client.answer_bytes);
         let Some(read) = read else {
             let FlightRender::NamedTests(tests) = core::mem::replace(&mut flight.render, FlightRender::Plain) else {
                 unreachable!("named test read in flight");
             };
-            finish(domain, right, Answer::Results(tests.results));
+            finish(domain, right, tests.finish());
             return;
         };
         match reads::queue_read(domain, &limits, right, key, repository, read) {
@@ -80,19 +73,11 @@ pub(super) fn answered(domain: &mut Domain, right: Token, key: CallKey, result: 
 fn record(domain: &mut Domain, right: Token, result: Result<api::Answer, api::Error>) {
     let flight = domain.host_calls.render_mut(&right).expect("named test read in flight");
     let FlightRender::NamedTests(tests) = &mut flight.render else { unreachable!("named test read in flight") };
-    let entry = tests.results.entries.get_mut(tests.next).expect("artifact requested for this entry");
-    let Evidence::Artifact(artifact) = &mut entry.evidence else { unreachable!("artifact requested for this entry") };
-    artifact.answered(&tests.results.tests, result);
-    tests.next = tests.next.checked_add(1).expect("one step past a logged entry");
+    tests.answered(result);
 }
 
 fn finish(domain: &mut Domain, right: Token, answer: Answer) {
     let flight = domain.host_calls.render(&right).expect("decoded named test read");
-    let room = domain
-        .limits
-        .call_answer_bytes
-        .min(domain.limits.journal.transcript_bytes)
-        .saturating_sub(u32::try_from(flight.tool.len()).expect("admitted tool name"))
-        .min(flight.reply_bound.unwrap_or(u32::MAX));
+    let room = flight.read_room(&domain.limits);
     host_route::read(domain, ReplyTo::new(right), CallAnswer::ReadNamedTests { answer: Box::new(answer), room });
 }
