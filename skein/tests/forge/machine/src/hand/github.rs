@@ -198,6 +198,7 @@ pub fn github_account(h: &mut Harness, installation: u64, account: u64, login: &
                     refused_revision: None,
                     full: Clock { expiry: Time::from_nanos(3_600_000_000_000), ..Clock::empty() },
                     contents: Clock::empty(),
+                    workflows: document::Level::None,
                     account: skein_forge_connection::Account { id: account, login: Box::from(login) },
                     suspended: false,
                     accepted: true,

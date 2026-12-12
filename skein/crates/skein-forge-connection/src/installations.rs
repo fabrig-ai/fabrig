@@ -15,6 +15,7 @@ pub struct Row {
     pub refused_revision: Option<u64>,
     pub full: Clock,
     pub contents: Clock,
+    pub workflows: document::Level,
     pub account: Account,
     pub suspended: bool,
     pub accepted: bool,
@@ -27,10 +28,8 @@ impl Row {
     pub fn unminted(&mut self) {
         self.state = Tokens::Unminted;
         self.revision = self.revision.wrapping_add(1);
-        self.full.due = None;
-        self.full.pending = true;
-        self.contents.due = None;
-        self.contents.pending = true;
+        self.full.mark_pending();
+        self.contents.mark_pending();
     }
     pub fn forget(&mut self) {
         self.state = Tokens::Gone;
@@ -43,10 +42,31 @@ impl Row {
         self.contents = Clock::empty();
         self.refused_revision = None;
     }
+    fn refresh(&mut self, metadata: Metadata, accepted: bool) {
+        if !self.suspended && metadata.suspended {
+            self.forget();
+        } else if !metadata.suspended
+            && accepted
+            && (self.suspended || self.state == Tokens::Waiting || self.state == Tokens::Gone)
+        {
+            self.unminted();
+        }
+        if accepted && !metadata.suspended && self.workflows != metadata.workflows {
+            self.contents.mark_pending();
+        }
+        self.account = metadata.account;
+        self.workflows = metadata.workflows;
+        self.suspended = metadata.suspended;
+        self.accepted = accepted;
+    }
     /// Eligibility survives expiry; a caller waits when this returns no value.
     #[must_use]
     pub fn credential(&self, now: Time) -> Option<&Secret> {
         if self.accepted && !self.suspended && self.full.expiry > now { self.api.as_ref() } else { None }
+    }
+    #[must_use]
+    pub fn git_scope(&self) -> Scope {
+        if self.workflows == document::Level::Write { Scope::Workflows } else { Scope::Contents }
     }
     #[must_use]
     pub fn scope(&self) -> Option<Scope> {
@@ -56,7 +76,7 @@ impl Row {
                 if self.full.pending {
                     Some(Scope::Full)
                 } else if self.contents.pending {
-                    Some(Scope::Contents)
+                    Some(self.git_scope())
                 } else {
                     None
                 }
@@ -103,12 +123,15 @@ impl Clock {
         };
         Self { expiry, due: Some(due), pending: false, next }
     }
+    pub fn mark_pending(&mut self) {
+        self.due = None;
+        self.pending = true;
+    }
     fn fire(&mut self, now: Time) {
         if let Some(due) = self.due
             && due <= now
         {
-            self.due = None;
-            self.pending = true;
+            self.mark_pending();
         }
     }
     pub fn take(&mut self) {
@@ -156,6 +179,7 @@ pub struct HeldToken {
 #[derive(Debug)]
 pub struct Metadata {
     pub account: Account,
+    pub workflows: document::Level,
     pub suspended: bool,
     pub seen: bool,
 }
@@ -234,6 +258,7 @@ impl Reading {
                         row.id,
                         Metadata {
                             account: Account { id: row.account, login: row.login },
+                            workflows: row.workflows,
                             suspended: row.suspended,
                             seen: true,
                         },
@@ -525,6 +550,23 @@ impl GitHub {
         }
     }
     pub fn begin_read(&mut self, next: Duration) {
+        // A reread takes the reserved connection, not a pending mint's clock.
+        if let Some((id, scope)) = self.mint
+            && self.selected_valid()
+        {
+            let row = self.rows.get_mut(&id).expect("selected mint");
+            match self.work {
+                Work::Minting { .. } => {
+                    row.state = Tokens::Current;
+                    row.clock(scope).mark_pending();
+                }
+                Work::Waiting { until, resume: Resume::Minting { .. }, .. } => {
+                    row.state = Tokens::Current;
+                    row.clock(scope).due = Some(until);
+                }
+                Work::Idle | Work::Identity { .. } | Work::Waiting { resume: Resume::Identity, .. } => {}
+            }
+        }
         self.mint = None;
         self.selected = None;
         self.work = Work::Idle;
@@ -553,6 +595,7 @@ impl GitHub {
                     *id,
                     Metadata {
                         account: row.account.clone(),
+                        workflows: row.workflows,
                         suspended: row.suspended,
                         seen: reading.seen.contains(id),
                     },
@@ -583,19 +626,7 @@ impl GitHub {
             let id = *staged.first().expect("staged row").0;
             let metadata = staged.remove(&id).expect("staged row");
             match self.rows.get_mut(&id) {
-                Some(row) => {
-                    if !row.suspended && metadata.suspended {
-                        row.forget();
-                    } else if !metadata.suspended
-                        && self.accepted.contains(&id)
-                        && (row.suspended || row.state == Tokens::Waiting || row.state == Tokens::Gone)
-                    {
-                        row.unminted();
-                    }
-                    row.account = metadata.account;
-                    row.suspended = metadata.suspended;
-                    row.accepted = self.accepted.contains(&id);
-                }
+                Some(row) => row.refresh(metadata, self.accepted.contains(&id)),
                 None => {
                     drop(
                         self.rows
@@ -621,6 +652,7 @@ impl GitHub {
                                         Clock::empty()
                                     },
                                     account: metadata.account,
+                                    workflows: metadata.workflows,
                                     suspended: metadata.suspended,
                                     accepted: self.accepted.contains(&id),
                                     api: None,

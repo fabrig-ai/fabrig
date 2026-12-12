@@ -316,6 +316,33 @@ fn due_is_consumed_once_into_pending_work() {
     assert!(!clock.pending);
 }
 #[test]
+fn unchanged_read_preserves_a_waiting_git_mints_backoff() {
+    const RETRY: Time = Time::from_nanos(Duration::from_secs(2).as_nanos());
+    const FULL_DUE: Time = Time::from_nanos(Duration::from_secs(60).as_nanos());
+    let mut gh = GitHub::new(CAP);
+    gh.accept(&[LIVE]);
+    let mut installed = row(LIVE, NAME, false);
+    installed.workflows = document::Level::Write;
+    read(&mut gh, Box::from([installed.clone()]));
+    let row = gh.rows.get_mut(&LIVE).expect("accepted row");
+    row.state = Tokens::Waiting;
+    row.full = Clock { due: Some(FULL_DUE), ..Clock::empty() };
+    row.contents = Clock { next: NEXT, ..Clock::empty() };
+    let scope = Scope::Workflows;
+    gh.selected = Some(Selected { id: LIVE, connect: gh.connect, revision: row.revision });
+    gh.mint = Some((LIVE, scope));
+    gh.work = Work::Waiting { until: RETRY, next: NEXT, resume: Resume::Minting { scope } };
+
+    read(&mut gh, Box::from([installed]));
+    let row = gh.rows.get(&LIVE).expect("accepted row");
+    assert_eq!(row.scope(), None, "no new mint on unchanged read");
+    assert_eq!(row.contents.due, Some(RETRY));
+    assert_eq!(row.full.due, Some(FULL_DUE));
+    gh.fire(RETRY);
+    assert_eq!(gh.rows.get(&LIVE).expect("accepted row").scope(), Some(Scope::Workflows));
+}
+
+#[test]
 fn selection_orders_installations_then_full_before_contents() {
     let mut gh = GitHub::new(CAP);
     gh.accept(&[STRAY, LIVE]);
