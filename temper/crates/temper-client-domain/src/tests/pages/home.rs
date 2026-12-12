@@ -4127,8 +4127,13 @@ fn home_work_states_take_precedence_over_a_change_step() {
     temper_fixtures::client_documents::way_root(&mut change, b"change");
     change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
     let moving = change.chip.details.phase.clone();
-    let part =
-        w::ChangePart { recipe: None, attention: None, step: Some(w::ChangeStep::Building), goal_branch_landing: None };
+    let part = w::ChangePart {
+        recipe: None,
+        attention: None,
+        step: Some(w::ChangeStep::Building),
+        goal_branch_landing: None,
+        doing: None,
+    };
     let building = c::RowPart::Value(jig_client::Family {
         family: wire::FORGE,
         version: wire::CLIENT_VERSION,

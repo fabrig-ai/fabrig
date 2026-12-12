@@ -260,7 +260,7 @@ fn change_part(number: u64, title: &[u8], step: Option<w::ChangeStep>) -> c::Tas
     row.chip.executor = FORGE_CHANGE;
     row.chip.phase = c::Phase::Idle;
     row.chip.details.details.live_delegates = 0;
-    let change = w::ChangePart { recipe: None, goal_branch_landing: None, step, attention: None };
+    let change = w::ChangePart { recipe: None, goal_branch_landing: None, step, attention: None, doing: None };
     row.parts = list(&[family_part(change.encode(&w::CEILINGS).unwrap())]);
     row
 }

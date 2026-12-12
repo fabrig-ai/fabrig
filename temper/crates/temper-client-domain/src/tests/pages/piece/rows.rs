@@ -44,7 +44,7 @@ pub(super) fn dependencies() -> c::WaitsOn {
 }
 
 pub(super) fn change(step: Option<w::ChangeStep>, attention: Option<w::Attention>) -> w::ChangePart {
-    w::ChangePart { recipe: None, goal_branch_landing: None, step, attention }
+    w::ChangePart { recipe: None, goal_branch_landing: None, step, attention, doing: None }
 }
 
 #[test]

@@ -1300,7 +1300,7 @@ fn a_moving_change_root_uses_its_change_part_until_the_row_goes_away() {
         (Some(w::ChangeStep::Reviewing), InReview),
         (Some(w::ChangeStep::Building), Building),
     ] {
-        let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+        let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None, doing: None };
         change.parts = list(&[c::RowPart::Nothing, row_part(part.encode(&w::CEILINGS).unwrap())]);
         f.live(roots, core::slice::from_ref(&change));
         assert_eq!(change_root_doing(&f), Some(expected));
@@ -1421,6 +1421,7 @@ fn task(parent: u64, number: u64, state: work::DirectTaskState, clock_goal: Opti
             Some(goal) => Some(w::GoalBranchLanding { goal, at: OBSERVED.as_nanos() }),
             None => None,
         },
+        doing: None,
     };
     row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
     row
@@ -1479,6 +1480,7 @@ fn dashboard_delegates_open_independently_and_merge_by_number() {
             attention: None,
             goal_branch_landing: None,
             step: None,
+            doing: None,
         };
         row.parts = list(&[row_part(change.encode(&w::CEILINGS).unwrap())]);
         row

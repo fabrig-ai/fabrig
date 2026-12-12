@@ -141,7 +141,7 @@ pub fn change(
         Some(name) => Some(skein_lib::bytes::copy_of(name)),
         None => None,
     };
-    w::ChangePart { attention, goal_branch_landing, recipe, step }.encode(&w::CEILINGS).ok()
+    w::ChangePart { attention, goal_branch_landing, recipe, step, doing: None }.encode(&w::CEILINGS).ok()
 }
 
 /// Facts carried by a card's need (temper/docs/design/client/forge/parts.md, 3).

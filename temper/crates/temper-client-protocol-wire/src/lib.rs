@@ -313,6 +313,8 @@ pub fn answer(record: &v1::Answer) -> Box<[u8]> {
 }
 
 #[cfg(test)]
+mod fuzzy;
+#[cfg(test)]
 mod tests;
 
 /// Encode a project's follows (temper/docs/design/domain/forge/follows.md, 7).
@@ -955,15 +957,20 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
             if reader.is_empty()
                 && problem == v1::paths::CHANGE_PART_GOAL_BRANCH_LANDING.problem(skein_codec::Reason::Short) =>
         {
-            &[0; 3]
+            &[0; 4]
         }
         Err(problem)
             if reader.is_empty() && problem == v1::paths::CHANGE_PART_RECIPE.problem(skein_codec::Reason::Short) =>
         {
-            &[0; 2]
+            &[0; 3]
         }
         Err(problem)
             if reader.is_empty() && problem == v1::paths::CHANGE_PART_STEP.problem(skein_codec::Reason::Short) =>
+        {
+            &[0; 2]
+        }
+        Err(problem)
+            if reader.is_empty() && problem == v1::paths::CHANGE_PART_DOING.problem(skein_codec::Reason::Short) =>
         {
             &[0]
         }
@@ -972,9 +979,13 @@ pub fn decode_change_part(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Chang
     let bytes = with_part_defaults(bytes, defaults)?;
     let mut reader = Reader::new(&bytes);
     let part = v1::ChangePart::decode(limits, &mut reader).ok()?;
-    // The recipe's text shares its option tag's path. Padding must not
-    // complete a truncated recipe payload.
-    if reader.is_empty() && (defaults.len() == 1 || part.recipe.is_none()) { Some(part) } else { None }
+    // A text field shares its option tag's path. Padding must not complete
+    // a truncated payload at either field being defaulted.
+    if reader.is_empty() && part.doing.is_none() && (defaults.len() <= 2 || part.recipe.is_none()) {
+        Some(part)
+    } else {
+        None
+    }
 }
 
 /// Decode a complete need row part (temper/docs/design/client/forge/parts.md, 3).

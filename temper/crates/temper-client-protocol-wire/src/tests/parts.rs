@@ -294,7 +294,13 @@ fn change_parts_round_trip_each_attention_variant() {
         v1::Attention::Repairing(v1::AttentionRepairing { why: v1::Reason::Ci }),
         v1::Attention::Reds(v1::AttentionReds { owed: 2 }),
     ] {
-        let part = v1::ChangePart { attention: Some(attention), goal_branch_landing: None, recipe: None, step: None };
+        let part = v1::ChangePart {
+            attention: Some(attention),
+            goal_branch_landing: None,
+            recipe: None,
+            step: None,
+            doing: None,
+        };
         let bytes = part.encode(limits).expect("encode change part");
         assert!(bytes.len() <= usize::try_from(crate::CHANGE_PART_BYTES).expect("change kind bound"));
         assert_eq!(v1::ChangePart::decode(limits, &mut Reader::new(&bytes)), Ok(part));
@@ -531,6 +537,7 @@ fn repairing_holds_round_trip_within_the_row_part_bounds() {
             goal_branch_landing: Some(v1::GoalBranchLanding { goal: 12, at: 37 }),
             recipe: Some(bytes(32)),
             step: Some(v1::ChangeStep::Repairing),
+            doing: None,
         };
         let encoded = change.encode(limits).expect("bounded change part");
         assert!(encoded.len() <= usize::try_from(crate::CHANGE_PART_BYTES).unwrap());
@@ -568,7 +575,6 @@ fn the_largest_fitted_refusal_and_goal_headline_share_a_part() {
 #[test]
 fn work_facts_round_trip_and_default_at_the_old_layout() {
     const OPTIONAL_U32_BYTES: usize = 5; // Option tag and count.
-    const CLOCK_BYTES: usize = 17; // Option tag, goal number and wall.
     let limits = &v1::CEILINGS;
     let goal = v1::GoalPart {
         report: None,
@@ -591,26 +597,114 @@ fn work_facts_round_trip_and_default_at_the_old_layout() {
     assert_eq!(crate::decode_milestone_part(&bytes, limits), Some(part.clone()));
     assert_eq!(crate::decode_milestone_part(old, limits), Some(v1::MilestonePart { waiting_goals: None, ..part }));
     assert!(crate::decode_milestone_part(without_last_byte(&bytes, 2), limits).is_none());
+}
 
-    let change = v1::ChangePart {
-        recipe: Some(b"r".as_slice().into()),
-        attention: Some(v1::Attention::Held(held())),
-        goal_branch_landing: Some(v1::GoalBranchLanding { goal: 7, at: 31 }),
-        step: None,
+const WORD: &[u8] = b"implementing";
+const BOUND_WORD: &[u8; 14] = b"r\xc3\xa9visant tout";
+
+fn change_part(step: Option<v1::ChangeStep>, doing: Option<Box<[u8]>>) -> v1::ChangePart {
+    v1::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step, doing }
+}
+
+#[test]
+fn a_doing_word_round_trips_with_each_step() {
+    use v1::ChangeStep::{Building, Repairing, Resolving, Reviewing};
+
+    let limits = &v1::CEILINGS;
+    for step in [Building, Repairing, Resolving, Reviewing] {
+        let part = change_part(Some(step), Some(WORD.into()));
+        let bytes = part.encode(limits).expect("encode change part");
+        assert_eq!(crate::decode_change_part(&bytes, limits), Some(part));
+    }
+}
+
+#[test]
+fn a_full_change_part_fits_the_row_budget() {
+    let limits = &v1::CEILINGS;
+    // A fitted close refusal (see the goal part test above) is smaller
+    // than an authority reason at its wire ceiling.
+    let part = v1::ChangePart {
+        attention: Some(v1::Attention::ForgeHeld(authority_hold(limits.authority_hold_reason))),
+        goal_branch_landing: Some(v1::GoalBranchLanding { goal: u64::MAX, at: u64::MAX }),
+        recipe: Some(bytes(limits.change_part_recipe_some)),
+        step: Some(v1::ChangeStep::Building),
+        doing: Some(BOUND_WORD.as_slice().into()),
     };
-    let bytes = change.encode(limits).unwrap();
-    let with_recipe = without_last_byte(&bytes, 0);
-    let (with_clock, _) = with_recipe.split_last_chunk::<{ 1 + 4 + b"r".len() }>().unwrap();
-    let (old, _) = with_clock.split_last_chunk::<CLOCK_BYTES>().unwrap();
-    assert_eq!(crate::decode_change_part(&bytes, limits), Some(change.clone()));
-    assert_eq!(crate::decode_change_part(with_recipe, limits), Some(change.clone()));
-    assert_eq!(crate::decode_change_part(with_clock, limits), Some(v1::ChangePart { recipe: None, ..change.clone() }));
-    assert_eq!(
-        crate::decode_change_part(old, limits),
-        Some(v1::ChangePart { goal_branch_landing: None, recipe: None, ..change })
-    );
-    assert!(crate::decode_change_part(without_last_byte(with_clock, 31), limits).is_none());
-    assert!(crate::decode_change_part(without_last_byte(with_recipe, b'r'), limits).is_none());
+    assert!(part.measure(limits).expect("measure full change part") <= crate::CHANGE_PART_BYTES);
+}
+
+#[test]
+fn a_doing_word_one_byte_over_the_bound_is_refused() {
+    const TOO_LONG: &[u8; BOUND_WORD.len() + 1] = b"implementations";
+    let limits = &v1::CEILINGS;
+    let part = change_part(None, Some(TOO_LONG.as_slice().into()));
+    assert_eq!(part.encode(limits), Err(bound(v1::paths::CHANGE_PART_DOING)));
+}
+
+#[test]
+fn each_earlier_change_part_defaults_only_its_missing_fields() {
+    const GOAL: u64 = 7;
+    const LANDED_AT: u64 = 31;
+    const LANDING_BYTES: usize = 1 + 8 + 8; // Option tag, goal number and wall.
+    const RECIPE: &[u8] = b"r";
+    const RECIPE_BYTES: usize = 1 + 4 + RECIPE.len(); // Option tag, byte count and text.
+    const STEP_BYTES: usize = 1 + 1; // Option tag and step tag.
+
+    let limits = &v1::CEILINGS;
+    let oldest = v1::ChangePart { attention: Some(v1::Attention::Held(held())), ..change_part(None, None) };
+    let with_clock = v1::ChangePart {
+        goal_branch_landing: Some(v1::GoalBranchLanding { goal: GOAL, at: LANDED_AT }),
+        ..oldest.clone()
+    };
+    let with_recipe = v1::ChangePart { recipe: Some(RECIPE.into()), ..with_clock.clone() };
+    let with_step = v1::ChangePart { step: Some(v1::ChangeStep::Building), ..with_recipe.clone() };
+    let encoded = with_step.encode(limits).expect("encode change part");
+    let before_doing = without_last_byte(&encoded, 0);
+    let (before_step, _) = before_doing.split_last_chunk::<STEP_BYTES>().unwrap();
+    let (before_recipe, _) = before_step.split_last_chunk::<RECIPE_BYTES>().unwrap();
+    let (before_clock, _) = before_recipe.split_last_chunk::<LANDING_BYTES>().unwrap();
+    for (prior, expected) in
+        [(before_doing, with_step), (before_step, with_recipe), (before_recipe, with_clock), (before_clock, oldest)]
+    {
+        assert_eq!(crate::decode_change_part(prior, limits), Some(expected));
+    }
+}
+
+#[test]
+fn a_cut_inside_change_part_text_is_refused() {
+    const OPTION_TAG: usize = 1;
+    const TEXT_COUNT: usize = 4;
+    const TEXT_HEAD: usize = OPTION_TAG + TEXT_COUNT;
+    // A one-byte text can be completed by padding alone. It must still
+    // be refused when the payload is absent.
+    const RECIPE: &[u8] = b"r";
+    const SHORT_WORD: &[u8] = b"a";
+    const SHORT_TEXT_BYTES: usize = TEXT_HEAD + SHORT_WORD.len();
+    const AFTER_RECIPE: usize = 2; // The absent step and doing tags.
+
+    let limits = &v1::CEILINGS;
+    let no_text = change_part(None, None);
+    let word = change_part(None, Some(SHORT_WORD.into())).encode(limits).expect("encode word");
+    let recipe = v1::ChangePart { recipe: Some(RECIPE.into()), ..no_text }.encode(limits).expect("encode recipe");
+    let (recipe, _) = recipe.split_last_chunk::<AFTER_RECIPE>().unwrap();
+    for encoded in [word.as_ref(), recipe] {
+        for omitted in 1..SHORT_TEXT_BYTES {
+            let end = encoded.len().checked_sub(omitted).unwrap();
+            assert!(crate::decode_change_part(encoded.get(..end).unwrap(), limits).is_none());
+        }
+    }
+}
+
+#[test]
+fn a_cut_inside_the_landing_clock_is_refused() {
+    const LANDING: v1::GoalBranchLanding = v1::GoalBranchLanding { goal: 7, at: 31 };
+    const AFTER_LANDING: usize = 3; // The absent recipe, step and doing tags.
+    let limits = &v1::CEILINGS;
+    let bytes = v1::ChangePart { goal_branch_landing: Some(LANDING), ..change_part(None, None) }
+        .encode(limits)
+        .expect("encode change part");
+    let (clock, _) = bytes.split_last_chunk::<AFTER_LANDING>().unwrap();
+    assert!(crate::decode_change_part(without_last_byte(clock, 31), limits).is_none());
 }
 
 #[test]
@@ -619,9 +713,9 @@ fn change_part_steps_round_trip_and_refuse_malformed_tails() {
 
     let limits = &v1::CEILINGS;
     for (tag, step) in [(0, Building), (1, Repairing), (2, Resolving), (3, Reviewing)] {
-        let part = v1::ChangePart { attention: None, goal_branch_landing: None, recipe: None, step: Some(step) };
+        let part = change_part(Some(step), None);
         let bytes = part.encode(limits).unwrap();
-        let missing_step_tag = without_last_byte(&bytes, tag);
+        let missing_step_tag = without_last_byte(without_last_byte(&bytes, 0), tag);
         assert_eq!(crate::decode_change_part(&bytes, limits), Some(part));
         assert!(crate::decode_change_part(missing_step_tag, limits).is_none());
         let unknown_tag = skein_lib::bytes::concat(&[missing_step_tag, &[4]]);

@@ -813,7 +813,7 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
 }
 
 fn change_part(step: Option<w::ChangeStep>) -> c::RowPart {
-    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None, doing: None };
     family_part(part.encode(&w::CEILINGS).unwrap())
 }
 
@@ -1180,6 +1180,7 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
         attention: None,
         step: None,
         goal_branch_landing: Some(w::GoalBranchLanding { goal: branch_goal, at: RECENT }),
+        doing: None,
     };
     row.parts = list(&[family_part(part.encode(&w::CEILINGS).unwrap())]);
     row
