@@ -1,8 +1,10 @@
 # Dispatched parts and one report (temper/docs/design/testing/macos.md, 1–8).
 name: macos
-run-name: ${{ inputs.request }}
+run-name: ${{ inputs.request || format('Temper Box browser smoke {0}', github.sha) }}
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       set:
@@ -25,6 +27,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'push' && 'macos-browser-smoke' || format('macos-dispatch-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -84,7 +90,7 @@ jobs:
         name: The commit is on main, fetched now
         working-directory: ${{ github.workspace }}
         env:
-          COMMIT: ${{ inputs.commit }}
+          COMMIT: ${{ inputs.commit || github.sha }}
           REPOSITORY: ${{ github.repository }}
         run: |
           # This check precedes even the helper checkout (macos.md, 1).
@@ -122,7 +128,7 @@ jobs:
         name: The tested commit
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          ref: ${{ inputs.commit }}
+          ref: ${{ inputs.commit || github.sha }}
           path: tested
           persist-credentials: false
       - &checkout-helper
@@ -136,8 +142,8 @@ jobs:
       - name: Place the ids
         id: plan
         env:
-          SET: ${{ inputs.set }}
-          TESTS: ${{ inputs.tests }}
+          SET: ${{ inputs.set || 'e2e' }}
+          TESTS: ${{ github.event_name == 'push' && 'temper-client-browser-world::browser_all.browser_output::a_jobs_page_follows_its_hook_to_its_end' || inputs.tests }}
         run: python3 -I -B _macos/tools/macos/macos.py plan --packages tested/tools/tiers/packages.toml
 
   # macos.md, 1, 2, 4–6: build first, fetch the forge, then the process pair.

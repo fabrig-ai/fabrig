@@ -1,19 +1,21 @@
-# Apple Silicon's file for the site (temper/docs/design/release.md, 5.1):
-# temper built for release at the dispatched commit, stripped and signed
-# again ad hoc, checked, and left as the run's artifact. It writes nothing
-# to the repository and uses no secret.
+# Apple Silicon's downloads (temper/docs/design/release.md, 5.1).
 name: release-macos
+run-name: Apple Silicon release ${{ inputs.commit }}
 
 on:
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Forty lowercase hex digits on mirrored main
+        type: string
+        required: true
 
 permissions:
   contents: read
 
-# One run at a time, whatever the ref; a new run waits, and a later run
-# takes the waiting one's place.
+# Keep one build in progress for a given release commit.
 concurrency:
-  group: release-macos
+  group: release-macos-${{ inputs.commit }}
   cancel-in-progress: false
 
 env:
@@ -29,7 +31,23 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: main
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Check and use the exact release commit
+        env:
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || ! "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=release commit::Dispatch on main with a full commit SHA"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$COMMIT" HEAD; then
+            echo "::error title=release commit::The fetched main does not hold the commit"
+            exit 1
+          fi
+          git checkout --detach "$COMMIT"
 
       - name: Rust from the workspace's toolchain file, with wasm32 for the browser's bundle
         run: |
@@ -40,6 +58,7 @@ jobs:
           fi
           rustup --version
           rustup toolchain install
+          rustup target add wasm32-unknown-unknown
           rustc --version
           uname -a
 
@@ -55,51 +74,51 @@ jobs:
           key: cargo-home-macos-26-${{ hashFiles('Cargo.lock') }}
           restore-keys: cargo-home-macos-26-
 
+      - name: Set up the runner of checks
+        run: python3 -I -B tools/macos/macos.py setup-runner
+
+      - name: Select a wasm C compiler
+        run: python3 -I -B tools/macos/macos.py wasm-compiler
+
       - name: The build, under the release profile as the workspace has it
-        run: TEMPER_INTERNAL_BUNDLE=embed cargo build --release --locked -p temper-box --bin temper-box
+        env:
+          TEMPER_INTERNAL_BUNDLE: embed
+          TEMPER_BUNDLE: embed
+        run: cargo build --release --locked -p temper -p temper-box
 
       # Stripping invalidates the linker's ad hoc signature, without which
       # Apple Silicon runs no file; codesign makes it again, in place, so
       # the checks and the artifact below take the stripped file.
-      - name: Stripped by Xcode's strip, and signed again ad hoc
+      - name: Strip, sign, and verify both arm64 executables
         run: |
           xcrun --find strip
-          ls -l target/release/temper-box
-          xcrun strip target/release/temper-box
-          ls -l target/release/temper-box
-          codesign --force --sign - target/release/temper-box
-          if ! codesign --verify --verbose target/release/temper-box; then
-              echo "::error title=codesign::target/release/temper-box's signature does not verify after the strip"
+          commit=$(git rev-parse HEAD)
+          artifact="$RUNNER_TEMP/artifact"
+          mkdir "$artifact"
+          for binary in temper temper-box; do
+            path="target/release/$binary"
+            xcrun strip "$path"
+            codesign --force --sign - "$path"
+            codesign --verify --verbose "$path"
+            kind=$(file -b "$path")
+            echo "$binary: $kind"
+            if [[ "$kind" != *"Mach-O 64-bit"* || "$kind" != *executable* || "$kind" != *arm64* ]]; then
+              echo "::error title=file::$binary is not an arm64 Mach-O executable"
               exit 1
-          fi
-          codesign --display --verbose=2 target/release/temper-box
-
-      - name: An arm64 Mach-O executable
-        run: |
-          kind=$(file -b target/release/temper-box)
-          echo "$kind"
-          if [[ $kind != *"Mach-O 64-bit"* || $kind != *executable* || $kind != *arm64* ]]; then
-              echo "::error title=file::target/release/temper-box is not an arm64 Mach-O executable: $kind"
+            fi
+            version=$("$path" --version)
+            echo "$version"
+            if [[ "$version" != "$binary "*" (${commit:0:12})" ]]; then
+              echo "::error title=release commit::$binary does not report the release commit"
               exit 1
-          fi
-
-      - name: It prints its usage
-        run: |
-          status=0
-          ./target/release/temper-box --help >"$RUNNER_TEMP/help.txt" || status=$?
-          cat "$RUNNER_TEMP/help.txt"
-          first=$(head -n 1 "$RUNNER_TEMP/help.txt")
-          if [ "$status" -ne 0 ] || [[ $first != "usage: temper-box "* ]]; then
-              echo "::error title=temper-box --help::exit $status, first line: $first"
-              exit 1
-          fi
-
-      - name: The artifact's two files
-        run: |
-          mkdir "$RUNNER_TEMP/artifact"
-          cp target/release/temper-box "$RUNNER_TEMP/artifact/temper"
-          git rev-parse HEAD >"$RUNNER_TEMP/artifact/commit"
-          cat "$RUNNER_TEMP/artifact/commit"
+            fi
+            "$path" --help >"$RUNNER_TEMP/$binary-help.txt"
+            grep -Fiq 'usage:' "$RUNNER_TEMP/$binary-help.txt"
+            cp "$path" "$artifact/$binary"
+          done
+          printf '%s\n' "$commit" >"$artifact/commit"
+          cd "$artifact"
+          shasum -a 256 temper temper-box > SHA256SUMS
 
       - name: Upload temper-Darwin-arm64
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
