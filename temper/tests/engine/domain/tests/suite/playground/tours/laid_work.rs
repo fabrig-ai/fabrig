@@ -118,8 +118,7 @@ impl Walk {
         assert_eq!(offer.title.as_ref(), title);
         let number = offer.number;
         self.reached(2, Some(client::TourFocus::Offer { chat, offer: number }));
-        // Accept after Japanese labels finish their turn on main. The cursor
-        // fix's CI and landing still run beside the accepted work.
+        // The visitor accepts while cursor work is still in flight, after Japanese labels land.
         self.main_landing(self.translations);
         assert!(self.driver.task(self.cursor).is_some(), "cursor work continues beside the tour");
         let sign_in = self.driver.session();
@@ -332,6 +331,11 @@ fn push(
         "admitted push: {answer:?}"
     );
     forge.reclaim();
+    let stand = d.forge.as_ref().expect("Whiteboard forge");
+    let hints: Vec<_> = out.iter().filter_map(|hook| stand.hint(hook)).collect();
+    for hint in hints {
+        d.send(hint);
+    }
 }
 
 fn active_child(d: &Driver, task: u64, charter: u32) -> Option<engine::Assignment> {
@@ -473,7 +477,9 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     walk.driver.settle();
     assert!(!running(&walk.driver, walk.chat), "chat parked for the person's answer: {:?}", walk.driver.task(walk.chat).map(|row| &row.phase));
     walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
+    let choice_at = walk.driver.env.wall;
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
+    assert_eq!(walk.driver.env.wall, choice_at, "the person's answer takes no simulated time");
     walk.reached(8, Some(work(&[milestone])));
     let sign_in = walk.driver.session();
     let page = read(&mut walk.driver, &walk.demo, sign_in).expect("playground");
@@ -481,11 +487,17 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         page.tours[1].answered_question,
         Some(client::TourQuestion { task: walk.chat, message: question, card: Some(card) })
     );
-    let holder = arrival::assignment(&walk.driver, |a| a.task == walk.chat);
-    assert!(holder.messages.iter().any(|message| message.kind == tasks::MessageKind::DeferralMet { question }),
-        "chat must wake with the answer to question {question}: {:?}", walk.driver.task(walk.chat).map(|row| &row.phase));
-    arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
-    let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
+    let chat = walk.chat;
+    walk.until("the chat wakes with the person's answer", |d| {
+        running(d, chat).then(|| {
+            let holder = arrival::assignment(d, |a| a.task == chat);
+            assert!(holder.messages.iter().any(|message| message.kind == tasks::MessageKind::DeferralMet { question }));
+        })
+    });
+    arrival::relay_answer(&mut walk.driver, chat, resolve, question, ANSWER);
+    let run = walk.until("the goal wakes with the relayed answer", |d| {
+        running(d, resolve).then(|| arrival::assignment(d, |run| run.task == resolve))
+    });
     run.messages
         .iter()
         .find(|word| word.kind == tasks::MessageKind::Answer { question } && word.words.as_ref() == ANSWER.as_bytes())
@@ -502,7 +514,7 @@ fn running(d: &Driver, task: u64) -> bool {
 }
 
 fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
-    const TARGET: Duration = Duration::from_secs(210);
+    const TARGET: Duration = Duration::from_secs(150);
     const TOLERANCE: Duration = Duration::from_secs(30);
     let last = walk
         .driver
@@ -520,7 +532,7 @@ fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
     // The person's choice is delivered without advancing the virtual clock.
     let elapsed = last.checked_sub(walk.sent.as_nanos()).expect("the final landing follows Send");
     eprintln!("Milestone Send to last main landing, with no person wait: {elapsed} ns simulated");
-    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 210 s; got {elapsed} ns");
+    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 150 s; got {elapsed} ns");
 }
 
 #[test]
@@ -564,9 +576,7 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     walk.land_goal(pins, change, None);
 
     walk.until("resolve goal starts after pins land", |d| running(d, resolve).then_some(()));
-    let question_at = walk.driver.env.wall;
     let answer = answer_comments(&mut walk, milestone, resolve);
-    assert_eq!(walk.driver.env.wall, question_at, "the person's answer takes no simulated time");
     let change = walk.goal_change(
         mentions,
         1,

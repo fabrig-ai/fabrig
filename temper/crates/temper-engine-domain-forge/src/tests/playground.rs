@@ -123,6 +123,19 @@ fn chosen_keeps_the_starting_forge_without_asking_for_a_group() {
 }
 
 #[test]
+fn only_the_playground_forge_gets_a_short_fallback() {
+    let mut d = running();
+    let playground = d.playground().expect("running playground").forge;
+    outputs(&mut d, Event::Restore { record: Stored::Forge(super::records::record(2, Mode::Connected)) });
+    outputs(&mut d, Event::Restore { record: Stored::Forge(super::records::record(3, Mode::Fake)) });
+    let stock = LIMITS.client.poll_max;
+    assert_eq!(d.playground_poll(playground, stock), Duration::from_secs(2));
+    assert_eq!(d.playground_poll(playground, LIMITS.client.hinted), LIMITS.client.hinted);
+    assert_eq!(d.playground_poll(2, stock), stock);
+    assert_eq!(d.playground_poll(3, stock), stock);
+}
+
+#[test]
 fn a_real_forge_kept_refuses_the_start_not_offered() {
     let mut d = configured();
     outputs(

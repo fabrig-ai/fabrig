@@ -493,6 +493,19 @@ impl ForgeStand {
         );
     }
 
+    /// Translate a delivery from either a connector call or an external Git push.
+    #[must_use]
+    pub fn hint(&self, hook: &fake::Request) -> Option<engine::Event> {
+        let fake::Request::Hook { repository, .. } = hook else { return None };
+        if !self.hooks {
+            return None;
+        }
+        let (&number, _) = self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
+        let repository = api::Repository { forge: self.forge, repository: number };
+        let hint = translate::hint(repository, hook)?;
+        Some(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })))
+    }
+
     pub fn replies(&mut self) -> Vec<engine::Event> {
         let mut replies = Vec::new();
         for _ in 0..8 {
@@ -514,16 +527,7 @@ impl ForgeStand {
                         skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
                     ))));
                 }
-                ref hook @ fake::Request::Hook { ref repository, .. } if self.hooks =>
-                {
-                    let (&number, _) =
-                        self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
-                    let repo = api::Repository { forge: self.forge, repository: number };
-                    if let Some(hint) = translate::hint(repo, hook) {
-                        replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
-                    }
-                }
-                fake::Request::Hook { .. } => {}
+                ref hook @ fake::Request::Hook { .. } => replies.extend(self.hint(hook)),
             }
         }
         self.domain.reclaim();

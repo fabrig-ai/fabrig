@@ -289,7 +289,7 @@ fn whiteboard_rejects_unbound_names_and_dependencies() {
 }
 
 #[test]
-fn whiteboard_rejects_look_lists_past_three_and_unbound_places() {
+fn whiteboard_rejects_oversized_looks_and_unbound_places() {
     mutations(&[
         (
             "/tours/0/steps/1/panel/waiting_look/0/at",
@@ -300,6 +300,16 @@ fn whiteboard_rejects_look_lists_past_three_and_unbound_places() {
             "/tours/0/steps/1/panel/waiting_look",
             json!(vec![json!({"at":"chat","words":"the reads"}); 4]),
             "tours[0].steps[1].panel.waiting_look:",
+        ),
+        (
+            "/tours/0/steps/1/panel/waiting_look/0/label",
+            json!("Follow it in the cháts"),
+            "tours[0].steps[1].panel.waiting_look[0].label:",
+        ),
+        (
+            "/tours/1/steps/2/panel/look/0/label",
+            json!("See the milestone’s goals"),
+            "tours[1].steps[2].panel.look[0].label:",
         ),
     ]);
 }
@@ -431,7 +441,11 @@ fn task_brief(charter: &str, title: &str) -> String {
     )
 }
 
-fn reply(doc: &llm::Document, system: &str, mut messages: Vec<m::Message>, paced: bool) -> m::Answer {
+const UNPACED: core::ops::RangeInclusive<u64> = 0..=0;
+const PAIR_PACE: core::ops::RangeInclusive<u64> = 800..=1_600;
+const MILESTONE_PACE: core::ops::RangeInclusive<u64> = 3_750..=4_650;
+
+fn reply(doc: &llm::Document, system: &str, mut messages: Vec<m::Message>, pace: core::ops::RangeInclusive<u64>) -> m::Answer {
     if messages.is_empty() {
         messages.push(user("Begin this run."));
     }
@@ -458,9 +472,8 @@ fn reply(doc: &llm::Document, system: &str, mut messages: Vec<m::Message>, paced
         env.now = at;
         model::fire(&mut domain, &env, &mut out);
     }
-    let range =
-        if paced { Time::from_nanos(800_000_000)..=Time::from_nanos(1_600_000_000) } else { Time::ZERO..=Time::ZERO };
-    assert!(range.contains(&env.now), "wrong pace for {system}");
+    let ns = env.now.as_nanos();
+    assert!((pace.start() * 1_000_000..=pace.end() * 1_000_000).contains(&ns), "wrong pace for {system}: {ns} ns");
     let Some(model::Request::Reply { result, .. }) = out.pop() else { panic!("no reply for {system}") };
     result.unwrap_or_else(|error| panic!("expected a complete turn for {system}: {error:?}"))
 }
@@ -500,8 +513,8 @@ fn previous_calls(first: usize, count: usize) -> m::Message {
     m::Message { role: m::Role::Assistant, parts: parts.into_boxed_slice() }
 }
 
-fn step(doc: &llm::Document, system: &str, output: &[&str], paced: bool) -> m::Answer {
-    reply(doc, system, vec![previous_calls(0, output.len()), receipts_at(0, output)], paced)
+fn step(doc: &llm::Document, system: &str, output: &[&str], pace: core::ops::RangeInclusive<u64>) -> m::Answer {
+    reply(doc, system, vec![previous_calls(0, output.len()), receipts_at(0, output)], pace)
 }
 
 fn calls(reply: &m::Answer) -> Vec<(&[u8], Value)> {
@@ -533,7 +546,7 @@ fn text(answer: &m::Answer) -> &str {
 #[test]
 fn whiteboard_copy_receipts_route_milestone_questions_and_serve_both_choices() {
     let doc = document(&load().expect("story"));
-    for (request, read, goals, paced) in [
+    for (request, read, goals, pace) in [
         (
             "Plan offline mode",
             "1: # Working offline",
@@ -544,17 +557,17 @@ fn whiteboard_copy_receipts_route_milestone_questions_and_serve_both_choices() {
                 ("conflict", &["storage", "backoff"]),
                 ("offline-peers", &["conflict"]),
             ][..],
-            false,
+            UNPACED,
         ),
         (
             "Add comments to boards",
             "1: // Paint the shapes in board order.",
             &[("threads", &[][..]), ("pins", &["threads"]), ("mentions", &["threads"]), ("resolve", &["pins"])][..],
-            true,
+            MILESTONE_PACE,
         ),
     ] {
         let chat = chat_brief(request);
-        let output = one(&step(&doc, &chat, &[read], paced), b"write");
+        let output = one(&step(&doc, &chat, &[read], pace.clone()), b"write");
         assert_eq!(output["path"], "/documents/goals.md");
         let plan = temper_protocol_ways::goals::read(output["content"].as_str().expect("written plan").as_bytes())
             .expect("stock worker reads the proposed goal document");
@@ -568,13 +581,13 @@ fn whiteboard_copy_receipts_route_milestone_questions_and_serve_both_choices() {
             assert_eq!(*after, want_after.iter().map(|name| name.as_bytes()).collect::<Vec<_>>());
         }
         assert_eq!(graph.len(), goals.len());
-        let offer = one(&step(&doc, &chat, &["file created"], paced), b"deliver");
+        let offer = one(&step(&doc, &chat, &["file created"], pace.clone()), b"deliver");
         assert_eq!(offer["fields"]["way"], "milestone");
         let announced = step(
             &doc,
             &chat,
             &["offer 67, way `milestone`, at 123456789abc; your checkout stays detached, as expected"],
-            paced,
+            pace,
         );
         assert!(text(&announced).contains("67"), "only the real receipt licenses the offer number");
         one(&announced, b"wait");
@@ -599,54 +612,55 @@ fn check_question(doc: &llm::Document, toured: bool) {
             [("Keep the last move", "keep-last"), ("Keep both and flag it", "keep-both")],
         )
     };
+    let pace = || if toured { MILESTONE_PACE } else { UNPACED };
     let goal = task_brief("You run one goal.", title);
-    let first = one(&reply(doc, &goal, vec![], toured), b"decided");
+    let first = one(&reply(doc, &goal, vec![], pace()), b"decided");
     assert!(first.get("answers").is_none(), "goal asks instead of answering its own choice");
     let message = one(
-        &step(doc, &goal, &["Ask: your person. Ask your requester with message, as a question."], toured),
+        &step(doc, &goal, &["Ask: your person. Ask your requester with message, as a question."], pace()),
         b"message",
     );
     assert_eq!(message["target"], 109);
     assert_eq!(message["form"], "question");
     assert!(message["words"].as_str().expect("question words").starts_with(words));
     for receipt in ["Message 273 sent", "Sent message 273; task 109 reads no questions, so it went to task 88"] {
-        one(&step(doc, &goal, &[receipt], toured), b"wait");
+        one(&step(doc, &goal, &[receipt], pace()), b"wait");
     }
     let chat = chat_brief(request);
     let received = format!("Question from task 97 (passed from task 109):\n{words}");
-    let read = one(&step(doc, &chat, &[&received], toured), b"read_task");
+    let read = one(&step(doc, &chat, &[&received], pace()), b"read_task");
     assert_eq!(read["task"], 97, "read the named asker, not the conversation or the milestone");
     let credit = "Task 97, spec revision 0\nState: active\nDependencies:\nAnswer target 97, question 273 answerer task 88, activity 5\nWords from 0:";
-    let release = one(&step(doc, &chat, &[credit], toured), b"decided");
+    let release = one(&step(doc, &chat, &[credit], pace()), b"decided");
     assert_eq!(release["answers"], 273);
     assert_eq!(release["kind"], "implementation");
     if toured {
         // A live chat gets the question in its wait receipt, not as a new request.
         let messages = || vec![user(&chat), previous_calls(0, 1), receipts_at(0, &[&received])];
-        let read = one(&reply(doc, "", messages(), true), b"read_task");
+        let read = one(&reply(doc, "", messages(), MILESTONE_PACE), b"read_task");
         assert_eq!(read["task"], 97);
         let mut pending = messages();
         pending.push(previous_calls(1, 1));
         pending.push(receipts_at(1, &[credit]));
-        assert_eq!(one(&reply(doc, "", pending, true), b"decided")["answers"], 273);
+        assert_eq!(one(&reply(doc, "", pending, MILESTONE_PACE), b"decided")["answers"], 273);
     }
     let carded = "Ask: your words say Asks: always. Your question waits for your person as task 303; once they answer, answer question 273 with `message`, in the answer form.";
-    one(&step(doc, &chat, &[carded], toured), b"wait");
+    one(&step(doc, &chat, &[carded], pace()), b"wait");
     for (answer, policy) in choices {
         let result = format!("Result from task 303:\n{answer}\nA private note for the chat only.");
         let history = vec![user(&received), user(credit), user(carded), previous(), user(&result)];
-        let relayed = one(&reply(doc, &chat, history, toured), b"message");
+        let relayed = one(&reply(doc, &chat, history, pace()), b"message");
         assert_eq!(relayed["target"], 97);
         assert_eq!(relayed["question"], 273);
         assert_eq!(relayed["form"], "answer");
         let words = relayed["words"].as_str().expect("the chat's answer");
         assert_eq!(words, format!("{answer}\n\nUse that policy in the change for this goal."));
-        let build = one(&reply(doc, &goal, vec![user(words)], toured), b"start");
+        let build = one(&reply(doc, &goal, vec![user(words)], pace()), b"start");
         let words = build["words"].as_str().expect("build words");
         assert!(words.contains(&format!("\nChosen policy: {policy}\n")));
         assert_eq!(build["recipe"], "change");
         let implementation = task_brief("You write the change.", words);
-        let written = one(&step(doc, &implementation, &["missing path"], toured), b"write");
+        let written = one(&step(doc, &implementation, &["missing path"], pace()), b"write");
         assert!(written["content"].as_str().expect("the chosen patch").contains(&format!("'{policy}'")));
     }
     let reminded = reply(
@@ -655,18 +669,18 @@ fn check_question(doc: &llm::Document, toured: bool) {
         vec![user(
             "17: You heard message 86 and left it: record it with mark_read or a note's records, or defer it naming what you wait for.",
         )],
-        toured,
+        pace(),
     );
     let acknowledged = calls(&reminded);
     let [(mark, arguments), (waiting, _)] = acknowledged.as_slice() else { panic!("record and wait") };
     assert_eq!((*mark, *waiting), (b"mark_read".as_slice(), b"wait".as_slice()));
     assert_eq!(arguments["messages"], json!([86]));
-    let denied = reply(doc, &goal, vec![user(choices[0].0), previous(), user("An unrelated wake")], toured);
+    let denied = reply(doc, &goal, vec![user(choices[0].0), previous(), user("An unrelated wake")], pace());
     one(&denied, b"decided");
-    let note = one(&step(doc, &goal, &["Delegated tasks: 311"], toured), b"note");
+    let note = one(&step(doc, &goal, &["Delegated tasks: 311"], pace()), b"note");
     assert_eq!(note["scope"], json!({"kind":"goal","project":71,"goal":97}));
-    one(&step(doc, &goal, &["Note 16 revision 1 written · 1 lines"], toured), b"wait");
-    assert_eq!(one(&reply(doc, &goal, vec![user("Result from task 311:\n316")], toured), b"finish")["form"], "report");
+    one(&step(doc, &goal, &["Note 16 revision 1 written · 1 lines"], pace()), b"wait");
+    assert_eq!(one(&reply(doc, &goal, vec![user("Result from task 311:\n316")], pace()), b"finish")["form"], "report");
 }
 
 #[test]
@@ -677,28 +691,28 @@ fn whiteboard_stock_openings_select_their_own_way() {
     // The title alone must never supersede the stock Task opening.
     let boilerplate =
         "You run one goal. Other work: Export a board as SVG; Snap dragged shapes to the grid; Add comments to boards.";
-    for (title, first, toured) in [
-        ("Export a board as SVG", b"start".as_slice(), false),
-        ("Undo across reconnects", b"start", false),
-        ("Show who's viewing a board", b"read", false),
-        ("Write the SVG exporter", b"read", false),
-        ("Retain the undo stack", b"read", false),
-        ("Queue offline operations", b"read", false),
-        ("Store board snapshots", b"read", false),
-        ("Back off socket retries", b"read", false),
-        ("Label disconnected peers", b"read", false),
-        ("Fix cursor jitter at high zoom", b"read", false),
-        ("Snap dragged shapes to the grid", b"read", true),
-        ("Keep comment threads in the board's document", b"start", true),
-        ("Pin comments on the canvas", b"start", true),
-        ("Mention people by email and webhook", b"start", true),
-        ("Store comment threads", b"read", true),
-        ("Queue mention notifications", b"read", true),
-        ("Merge concurrent moves", b"read", false),
-        ("Hide resolved comment pins", b"read", true),
+    for (title, first, pace) in [
+        ("Export a board as SVG", b"start".as_slice(), UNPACED),
+        ("Undo across reconnects", b"start", UNPACED),
+        ("Show who's viewing a board", b"read", UNPACED),
+        ("Write the SVG exporter", b"read", UNPACED),
+        ("Retain the undo stack", b"read", UNPACED),
+        ("Queue offline operations", b"read", UNPACED),
+        ("Store board snapshots", b"read", UNPACED),
+        ("Back off socket retries", b"read", UNPACED),
+        ("Label disconnected peers", b"read", UNPACED),
+        ("Fix cursor jitter at high zoom", b"read", UNPACED),
+        ("Snap dragged shapes to the grid", b"read", PAIR_PACE),
+        ("Keep comment threads in the board's document", b"start", MILESTONE_PACE),
+        ("Pin comments on the canvas", b"start", MILESTONE_PACE),
+        ("Mention people by email and webhook", b"start", MILESTONE_PACE),
+        ("Store comment threads", b"read", MILESTONE_PACE),
+        ("Queue mention notifications", b"read", MILESTONE_PACE),
+        ("Merge concurrent moves", b"read", UNPACED),
+        ("Hide resolved comment pins", b"read", MILESTONE_PACE),
     ] {
         let brief = task_brief(boilerplate, title);
-        let opener = reply(&doc, &brief, vec![], toured);
+        let opener = reply(&doc, &brief, vec![], pace);
         let tools = calls(&opener);
         assert_eq!(tools.first().expect("script tool").0, first, "stock brief for {title}");
     }
@@ -706,15 +720,15 @@ fn whiteboard_stock_openings_select_their_own_way() {
     for (brief, user_words) in [(pair.as_str(), "Add comments to boards"), ("", "Snap shapes to a grid while dragging")]
     {
         assert_eq!(
-            one(&reply(&doc, brief, vec![user(user_words)], true), b"read")["path"],
+            one(&reply(&doc, brief, vec![user(user_words)], PAIR_PACE), b"read")["path"],
             "client/src/shapes/drag.ts"
         );
     }
     assert_eq!(
-        one(&step(&doc, &pair, &["2: export const dragX = () => 0;"], true), b"read")["path"],
+        one(&step(&doc, &pair, &["2: export const dragX = () => 0;"], PAIR_PACE), b"read")["path"],
         "client/src/canvas/grid.ts"
     );
-    let offer = step(&doc, &pair, &["2: export const spacing = 16;"], true);
+    let offer = step(&doc, &pair, &["2: export const spacing = 16;"], PAIR_PACE);
     assert!(text(&offer).contains("grid"), "the chat explains what it will do before the offer");
     assert_eq!(one(&offer, b"deliver")["fields"]["way"], "change");
     assert!(
@@ -722,7 +736,7 @@ fn whiteboard_stock_openings_select_their_own_way() {
             &doc,
             &pair,
             vec![user("Your work landed: task 2, `Snap dragged shapes to the grid`, into main at abc (offer 1).")],
-            true
+            PAIR_PACE
         ))
         .contains("corners")
     );
@@ -731,9 +745,9 @@ fn whiteboard_stock_openings_select_their_own_way() {
         ("Add Japanese translations", "1: {\"share\":\"Share board\"}", "client/src/i18n/ja.json"),
     ] {
         let brief = chat_brief(request);
-        one(&reply(&doc, &brief, vec![], false), b"read");
-        assert_eq!(one(&step(&doc, &brief, &[read], false), b"write")["path"], edited);
-        assert_eq!(one(&step(&doc, &brief, &["file created"], false), b"deliver")["fields"]["way"], "land");
+        one(&reply(&doc, &brief, vec![], UNPACED), b"read");
+        assert_eq!(one(&step(&doc, &brief, &[read], UNPACED), b"write")["path"], edited);
+        assert_eq!(one(&step(&doc, &brief, &["file created"], UNPACED), b"deliver")["fields"]["way"], "land");
     }
     let status = "Since the last brief: 0 hours; 7 pieces of work landed into main.\nLandings, newest first:\n";
     for (facts, expected) in [
@@ -749,11 +763,11 @@ fn whiteboard_stock_openings_select_their_own_way() {
     ] {
         let words = format!("{status}{facts}");
         let brief = task_brief("You write the few lines at the top of a project's home page", &words);
-        let report = one(&reply(&doc, &brief, vec![], false), b"finish");
+        let report = one(&reply(&doc, &brief, vec![], UNPACED), b"finish");
         assert_eq!(report["text"], core::str::from_utf8(expected).expect("story text"), "{facts}");
     }
     let otherwise = task_brief(boilerplate, "Explain the SQLite write queue");
-    let off = reply(&doc, &otherwise, vec![user("What should I ask?")], true);
+    let off = reply(&doc, &otherwise, vec![user("What should I ask?")], PAIR_PACE);
     assert!(
         text(&off).contains("Snap shapes to a grid while dragging") && text(&off).contains("Add comments to boards")
     );
@@ -774,7 +788,7 @@ fn whiteboard_ask_temper_answers_its_suggested_questions() {
     ] {
         // Requester-ended runs send the Task section as user text, not system text.
         let opening = task_brief("", question);
-        let answer = reply(&doc, system, vec![user(&opening)], false);
+        let answer = reply(&doc, system, vec![user(&opening)], UNPACED);
         let [m::Part::Text { text: words }] = answer.parts.as_ref() else { panic!("one text block: {answer:?}") };
         let words = utf8(words);
         assert!(words.starts_with(starts_with), "{question}: {words}");
@@ -782,11 +796,11 @@ fn whiteboard_ask_temper_answers_its_suggested_questions() {
         assert_eq!(answer.finish, m::Finish::Stop);
 
         let said = m::Message { role: m::Role::Assistant, parts: answer.parts };
-        let follow_up = reply(&doc, system, vec![user(&opening), said, user("What is on the agenda?")], true);
+        let follow_up = reply(&doc, system, vec![user(&opening), said, user("What is on the agenda?")], PAIR_PACE);
         assert_eq!(text(&follow_up), otherwise);
     }
     let unknown = task_brief("", "What is on the agenda?");
-    assert_eq!(text(&reply(&doc, system, vec![user(&unknown)], true)), otherwise);
+    assert_eq!(text(&reply(&doc, system, vec![user(&unknown)], PAIR_PACE)), otherwise);
 }
 
 #[test]
@@ -802,7 +816,7 @@ fn whiteboard_copy_chat_uses_the_plain_task_cue_on_follow_up() {
             user("Change 27 landed at e8d7da001b0181d6000000000000001700000000"),
             user("How did that landing go?"),
         ],
-        false,
+        UNPACED,
     );
     assert_eq!(text(&reply), "Japanese board labels landed on main.");
 }
@@ -823,9 +837,9 @@ fn whiteboard_review_reads_each_heads_content_and_only_repairs_centre_snapping()
     let good = "client/src/shapes/drag.ts at 0000000000000000000000000000000000000018:\nexport const dragX = (pointer: number, offset: number, _width: number) => snap(pointer - offset);";
     for (head, file, label) in [(FIRST, bad, "2"), (SECOND, good, "1")] {
         let brief = reviewer(head, title);
-        let read = one(&reply(&doc, &brief, vec![], true), b"read_forge");
+        let read = one(&reply(&doc, &brief, vec![], PAIR_PACE), b"read_forge");
         assert_eq!(read, json!({"what":"file","path":"client/src/shapes/drag.ts","commit":head}));
-        let verdict = one(&step(&doc, &brief, &[file], true), b"finish");
+        let verdict = one(&step(&doc, &brief, &[file], PAIR_PACE), b"finish");
         assert_eq!(verdict["label"], label);
         let words = verdict["text"].as_str().expect("review words");
         if label == "2" {
@@ -837,18 +851,18 @@ fn whiteboard_review_reads_each_heads_content_and_only_repairs_centre_snapping()
         &doc,
         &second,
         vec![previous_calls(0, 1), receipts_at(0, &[bad]), previous(), user("An unrelated notice")],
-        true,
+        PAIR_PACE,
     );
     one(&stale, b"read_forge");
     for title in ["Show who's viewing a board", "Fix cursor jitter at high zoom", "Land Export a board as SVG"] {
         let brief = reviewer(FIRST, title);
         assert_eq!(
-            one(&reply(&doc, &brief, vec![], false), b"read_issues"),
+            one(&reply(&doc, &brief, vec![], UNPACED), b"read_issues"),
             json!({"what":"pull_files","number":17,"commit":FIRST})
         );
         assert_eq!(
             one(
-                &step(&doc, &brief, &["client/src/ui/viewers.ts\nBefore contents\n->\nAfter contents"], false),
+                &step(&doc, &brief, &["client/src/ui/viewers.ts\nBefore contents\n->\nAfter contents"], UNPACED),
                 b"finish"
             )["label"],
             "1"
@@ -858,13 +872,13 @@ fn whiteboard_review_reads_each_heads_content_and_only_repairs_centre_snapping()
         "Keep the change and repair only what the gate requests.",
         "Repair gate 4 (review) at 000000000000: changes requested",
     );
-    assert_eq!(calls(&reply(&doc, &repair, vec![], true)).len(), 2);
-    let write = step(&doc, &repair, &[bad], true);
+    assert_eq!(calls(&reply(&doc, &repair, vec![], PAIR_PACE)).len(), 2);
+    let write = step(&doc, &repair, &[bad], PAIR_PACE);
     let changes = calls(&write);
     assert_eq!(changes.len(), 2);
     assert!(changes.iter().any(|(tool, args)| *tool == b"write"
         && args["content"].as_str().expect("replacement lines").contains("snap(pointer - offset)")));
-    assert_eq!(one(&step(&doc, &repair, &["file written", "file written"], true), b"finish")["form"], "change");
+    assert_eq!(one(&step(&doc, &repair, &["file written", "file written"], PAIR_PACE), b"finish")["form"], "change");
 }
 
 #[test]
@@ -935,7 +949,7 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
     let mut env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: forge.config.clone() };
     fake::grant(&mut forge.domain, REPO, forge::OWNER, f::Permission::Write);
     let pins = task_brief("Read only what the change needs, then write it in its files.", "Draw comment pins");
-    let changes = step(&doc, &pins, &["missing path"], true);
+    let changes = step(&doc, &pins, &["missing path"], MILESTONE_PACE);
     assert_eq!(calls(&changes).len(), 2);
     apply(&mut tree, &changes);
     assert_eq!(
@@ -949,7 +963,7 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
                     previous_calls(1, 1),
                     receipts_at(1, &["file created"])
                 ],
-                true
+                MILESTONE_PACE
             ),
             b"finish"
         )["form"],
@@ -959,14 +973,14 @@ fn whiteboard_seeds_one_root_and_runs_the_pins_head_then_its_repair() {
     sequence(&mut forge, &mut env, broken, f::Check::Failed, PINS_PACE_MS);
     let brief = task_brief("Keep the work that passed.", "Repair CI at 000000000000: / e2e (pull_request)");
     let paths =
-        calls(&reply(&doc, &brief, vec![], true)).into_iter().map(|(_, args)| args["path"].clone()).collect::<Vec<_>>();
+        calls(&reply(&doc, &brief, vec![], MILESTONE_PACE)).into_iter().map(|(_, args)| args["path"].clone()).collect::<Vec<_>>();
     assert!(paths.contains(&json!(".ci/e2e")) && paths.contains(&json!("client/src/canvas/pins.ts")));
     let remove =
-        step(&doc, &brief, &["1: fail\n2: A pin drifts from its shape when zoomed.\n(2 of 2 lines; skipped 0)"], true);
+        step(&doc, &brief, &["1: fail\n2: A pin drifts from its shape when zoomed.\n(2 of 2 lines; skipped 0)"], MILESTONE_PACE);
     assert_eq!(one(&remove, b"remove")["path"], ".ci/e2e");
     apply(&mut tree, &remove);
-    apply(&mut tree, &step(&doc, &brief, &["removed"], true));
-    assert_eq!(one(&step(&doc, &brief, &["file written", "file created"], true), b"finish")["form"], "change");
+    apply(&mut tree, &step(&doc, &brief, &["removed"], MILESTONE_PACE));
+    assert_eq!(one(&step(&doc, &brief, &["file written", "file created"], MILESTONE_PACE), b"finish")["form"], "change");
     let repaired = push(&mut forge, &env, broken, &tree);
     sequence(&mut forge, &mut env, repaired, f::Check::Passed, PINS_PACE_MS);
     assert!(forge.domain.object(repaired).expect("repaired object").tree.get(b".ci/e2e".as_slice()).is_none());
@@ -1087,7 +1101,7 @@ fn call(forge: &mut Forge, env: &Env<fake::Config>, op: f::Op) -> f::Answer {
 }
 
 // whiteboard.json's `client/src/canvas/pins.ts` rule.
-const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 1_500..=2_500;
+const PINS_PACE_MS: core::ops::RangeInclusive<u64> = 800..=1_200;
 
 fn sequence(
     forge: &mut Forge,

@@ -975,6 +975,24 @@ impl Domain {
         true
     }
 
+    /// The playground's in-memory forge can be reread promptly if no delivery wakes the work.
+    pub(crate) fn playground_poll(&self, forge: u16, interval: Duration) -> Duration {
+        if let Some(playground) = self.playground()
+            && playground.forge == forge
+            && let Some(record) = self.record(forge)
+            && record.mode == crate::Mode::Fake
+        {
+            interval.min(Duration::from_secs(2))
+        } else {
+            interval
+        }
+    }
+
+    fn closer_forge(&self, task: u64) -> Option<u16> {
+        let project = self.closing.projects.get(&task)?;
+        Some(self.home(*project)?.provider.forge)
+    }
+
     /// Keep the connector's retry deadline; the root carries no timer policy.
     pub fn wait_change(&mut self, env: &Env<Limits>, task: u64, until: Option<skein_lib::Wall>) {
         if connection_wait::contains(self, task) || self.waiting_for_room(task) {
@@ -984,14 +1002,23 @@ impl Domain {
         let until = match until {
             Some(until) => until,
             None => {
-                let unpushed = match self.changes.get(&task) {
+                let change = self.changes.get(&task);
+                let unpushed = match change {
                     Some(row) => !hints::has_head(self, row),
                     None => false,
+                };
+                let forge = match change {
+                    Some(row) => Some(row.repository.forge),
+                    None => self.closer_forge(task),
                 };
                 let interval = if unpushed && env.limits.client.fallback > Duration::ZERO {
                     env.limits.client.fallback
                 } else {
                     env.limits.queue_window
+                };
+                let interval = match forge {
+                    Some(forge) => self.playground_poll(forge, interval),
+                    None => interval,
                 };
                 skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(interval.as_nanos()))
             }
@@ -8356,6 +8383,7 @@ fn decide_step(
                             &facts,
                             execution_due(&row.change.state, &pending),
                             row.ci_recheck.is_some() && facts.recheck == change::Recheck::Owed,
+                            d.playground_poll(row.repository.forge, env.limits.client.poll_max),
                             crate::settle::cap(d, env, &row, &facts, decision),
                         ),
                     )
@@ -8516,12 +8544,13 @@ fn execution_poll(
     facts: &change::Facts,
     due: bool,
     measuring: bool,
+    interval: Duration,
     decision: change::Decision,
 ) -> change::Decision {
     if (facts.execution.is_some() || due || measuring)
         && let change::Decision::Wait { until } = decision
     {
-        let delay = if facts.execution.is_some() || measuring { env.limits.client.poll_max } else { Duration::ZERO };
+        let delay = if facts.execution.is_some() || measuring { interval } else { Duration::ZERO };
         let poll = skein_lib::Wall::from_nanos(env.wall.as_nanos().saturating_add(delay.as_nanos()));
         return change::Decision::Wait { until: Some(until.unwrap_or(poll).min(poll)) };
     }
