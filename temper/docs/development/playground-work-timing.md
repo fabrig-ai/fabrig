@@ -134,13 +134,21 @@ child landings by 30 s; the pins home landing followed its child by 62 s.
 The playground forge now caps fallback checks at 2 s without changing
 hinted reads or real forge timing. Jobs still run in sequence, with the
 milestone's own jobs drawn from 0.8–1.2 s each, including the pins failure
-and repair. Milestone script replies take 3.75–4.65 s; the browser's
+and repair. Milestone script replies took 3.75–4.65 s; the browser's
 demo endpoint derives its first-reply watchdog from the longest scripted
 reply plus one second. Pair's scripts and CI pace are unchanged. The
 before walk stopped at the old milestone timing assertion; the after
 walk passed the milestone and then Pair, whose leg took 39.280 s simulated.
 These are clock readings, not browser-tab or box wall times. The default
 gate selection is unchanged.
+
+On a box (2026-12-12, one run each, Send to the guide's Done, the question
+answered at once), the same tour took 200 s before this pace, 269 s with
+3.75–4.65 s replies, and 234 s and 248 s with 1.6–2.4 s and 1.2–1.8 s
+replies: on a box the runs' own overhead outweighs the scripted pace. At
+1.2–1.8 s two goals' runs rarely overlapped, which left the guide on Work
+starts; Side by side now passes while two of the milestone's goals are
+active, started and not ended, and milestone replies take 1.2–1.8 s.
 
 ## Whiteboard laid
 
