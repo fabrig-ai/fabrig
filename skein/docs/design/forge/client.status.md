@@ -15,6 +15,5 @@
   (`skein-forge/src/measure.rs`, `answer_rows`).
 - **Not yet:** 4: drift's `Fresh` read is a `Compare`.
 
-- **Not yet:** 2, 6, *Held, asked*: no `is_held` question [in flight: change 39945].
 
 - **Not yet:** 10: the update conformance gap remains `forgejo.status.md`, 2.

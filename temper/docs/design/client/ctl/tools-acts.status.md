@@ -7,7 +7,6 @@
 
 
 
-- **Not yet:** 1, the `task accept` row: `offer K is already accepted: change C is landing` and `offer K's change ended without landing` are printed `offer K has landed` [in flight: change 39949].
 
 - **Design departs:** 1, the `project role` row, from the request of
   2026-12-02 that an owner can take a person off a project's roster: it
