@@ -1,7 +1,10 @@
 # copy: status
 
-2026-12-11. Where the tree's code lags or departs from [copy.md](copy.md).
+2026-12-12. Where the tree's code lags or departs from [copy.md](copy.md).
 
+
+- **Not yet:** 5, *While it is asked*: nothing is drawn while an accept is asked, and an Enter meanwhile sends nothing and says nothing [in flight: change 39951].
+- **Not yet:** 6, `landing` and `not_landed`, and *Accepted already*: the wire has neither, and an accepted offer is refused "it has landed" [in flight: change 39949].
 
 - **Design departs:** 10, *Each run's* and *A turn's changes in the
   conversation*: the request has every turn that changed files end

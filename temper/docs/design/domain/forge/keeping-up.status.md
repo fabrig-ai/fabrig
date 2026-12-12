@@ -1,8 +1,10 @@
 # keeping-up: status
 
-2026-12-01. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
+2026-12-12. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
 
 
+
+- **Not yet:** 3, *A freed call goes to the line first*: a read of a copy's changes under way is refused busy while a read waits in the line, its own freed place not passed to it [in flight: change 39945].
 
 - **Not yet:** 1: at `forge.client.resources` pull observations, a new
   pull observation gets no refusal; the connector saves no row and
