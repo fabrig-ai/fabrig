@@ -11,6 +11,7 @@ use jig_domain_contract::ops;
 use tasks::{CharterRef, CharterScope, Executor, Reasons};
 
 mod following;
+mod kinds;
 
 pub(in crate::tests) const PROJECT: u32 = 3;
 const PARENT: u64 = 1;

@@ -65,6 +65,22 @@ fn a_chip_in_each_phase_becomes_the_contract_s_chip() {
     }
 }
 
+#[test]
+fn a_chip_carries_its_optional_kind_from_the_wire() {
+    const CHARTER: u32 = 7;
+    const KIND: &[u8] = b"lead";
+    let limits = fixtures::limits();
+    for kind in [Some(Box::from(KIND)), None] {
+        let wire = fixtures::chip_with_executor(w::ChipExecutor::Agent(w::ChipExecutorAgent {
+            charter: CHARTER,
+            scope: None,
+            kind: kind.clone(),
+        }));
+        let chip = documents::chip(wire, &limits).unwrap();
+        assert_eq!(chip.executor, c::ChipExecutor::Agent { charter: CHARTER, scope: None, kind });
+    }
+}
+
 fn a_task_keeps_every_supplied_field() {
     assert_eq!(documents::task(fixtures::task_record(), &fixtures::limits()), Ok(fixtures::task()));
 }

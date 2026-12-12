@@ -135,7 +135,7 @@ fn row(number: u64, name: &[u8], kind: &[u8], phase: c::ChipPhase) -> c::TaskLin
     let (executor, owner) = if kind == b"job" {
         (c::ChipExecutor::Job { kind: 4 }, c::Executor::Job { kind: 4 })
     } else {
-        (c::ChipExecutor::Agent { charter: 1, scope: Some(kind.into()) }, c::Executor::Agent { charter: 1 })
+        (c::ChipExecutor::Agent { charter: 1, scope: Some(kind.into()), kind: None }, c::Executor::Agent { charter: 1 })
     };
     row.chip.task = number;
     row.chip.title = f::goal::text(name);

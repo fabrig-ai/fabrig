@@ -35,24 +35,34 @@ pub(crate) enum Contribution {
     Stuck,
 }
 
+/// A settings revision can rename the binding of an agent not bound by name.
+pub(crate) fn current_charter(row: &tasks::TaskRecord) -> Option<u32> {
+    if project_name(row).is_some() {
+        return None;
+    }
+    Some(row.agent()?.charter)
+}
+
 // A settings revision can change a running name without saving the task.
 pub(crate) fn uses_current_charter_name(row: &tasks::TaskRecord) -> bool {
-    row.agent().is_some() && classify(stage(row)) == Some(Phase::Running) && project_name(row).is_none()
+    current_charter(row).is_some() && classify(stage(row)) == Some(Phase::Running)
+}
+
+pub(crate) fn kind_name<'a>(core: &'a Core, row: &'a tasks::TaskRecord) -> Option<&'a [u8]> {
+    match row.phase {
+        tasks::Phase::Ended(_) => return None,
+        tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Held { .. } => {}
+    }
+    let agent = row.agent()?;
+    Some(match project_name(row) {
+        Some(name) => name,
+        None => agent_name(core, agent.charter),
+    })
 }
 
 pub(crate) fn contribution(core: &Core, row: &tasks::TaskRecord) -> Option<Contribution> {
     Some(match classify(stage(row))? {
-        Phase::Running => {
-            let name = if let Some(agent) = row.agent() {
-                match project_name(row) {
-                    Some(name) => name,
-                    None => agent_name(core, agent.charter),
-                }
-            } else {
-                b"job"
-            };
-            Contribution::Running(Box::from(name))
-        }
+        Phase::Running => Contribution::Running(Box::from(kind_name(core, row).unwrap_or(b"job"))),
         Phase::Queued => Contribution::Queued,
         Phase::Idle => Contribution::Idle,
         Phase::Waiting => Contribution::Waiting,
@@ -156,7 +166,7 @@ fn project_name(row: &tasks::TaskRecord) -> Option<&[u8]> {
     }
 }
 
-fn agent_name(core: &Core, charter: u32) -> &[u8] {
+pub(crate) fn agent_name(core: &Core, charter: u32) -> &[u8] {
     if let Some(charter) = core.charter(charter)
         && let Some(name) = &charter.name
     {

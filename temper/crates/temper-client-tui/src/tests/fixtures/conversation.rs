@@ -114,7 +114,7 @@ pub(in crate::tests) fn task() -> c::Task {
     task.project = 1;
     task.chip.task = TASK;
     task.chip.title = c::DocumentText::complete(text(REQUEST));
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: ATTEMPT });
     task.chip.phase = c::Phase::Active;
     task.chip.details.details.live_delegates = 0;
@@ -470,7 +470,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
         task.waits_on = c::WaitsOn::News;
     }
     if input.session {
-        task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
+        task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None, kind: None };
     }
     if input.question {
         task.waits_on =

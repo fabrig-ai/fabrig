@@ -267,7 +267,7 @@ fn needs(w: World) -> c::Needs {
 /// The gallery's T10 is Ask temper beside ordinary chats.
 fn asking_chip(chip: &mut c::Chip) {
     if chip.task == 10 {
-        chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None };
+        chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None, kind: None };
     }
 }
 /// The Ask temper gallery states list template 5 and its creating bounds.
@@ -417,7 +417,7 @@ fn agent_work_task() -> c::Task {
     let mut task = chat_work::task("chat-work-running");
     task.label = 0;
     task.flags.conversation = false;
-    task.chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 11, scope: None, kind: None };
     task.chip.details.details.executor = c::Executor::Agent { charter: 11 };
     task.chip.details.details.attempt = Some(1);
     task.chip.details.details.run_since = Some(Wall::from_nanos(chat_work::AT));
@@ -3078,7 +3078,7 @@ fn chip(w: World, number: u64) -> c::Chip {
     t.chip.executor = if f.change {
         c::ChipExecutor::Procedure { connector: FORGE, kind: 1 }
     } else {
-        c::ChipExecutor::Agent { charter: f.charter, scope: None }
+        c::ChipExecutor::Agent { charter: f.charter, scope: None, kind: None }
     };
     t.budget = budget(&f);
     finish_document(t).chip
@@ -4468,7 +4468,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         chip: c::Chip {
             task: number,
             title: doc(title),
-            executor: c::ChipExecutor::Agent { charter: 1, scope: None },
+            executor: c::ChipExecutor::Agent { charter: 1, scope: None, kind: None },
             phase: c::Phase::Idle,
             details: Box::new(c::ChipPhaseFacts {
                 phase: c::ChipPhase::Active(c::RunStage::Idle),
@@ -4759,7 +4759,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
     }
     if then == Then::DelegatedGoal && task == 2 {
         t.priority = Some(1);
-        t.chip.executor = c::ChipExecutor::Agent { charter: 2, scope: None };
+        t.chip.executor = c::ChipExecutor::Agent { charter: 2, scope: None, kind: None };
         t.chip.title = doc("Keep widget's CSV export reliable");
         t.flags.conversation = false;
         t.flags.listed = true;
@@ -4811,7 +4811,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
         t.priority = None;
         t.flags.conversation = false;
         t.flags.listed = true;
-        t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+        t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
         let hold = c::ChipHold {
             placed: Some(c::PlacedHold {
                 number: 1,
@@ -4896,7 +4896,7 @@ fn shown_task(w: World, task: u64, then: Then) -> c::Task {
                 t.priority = None;
                 t.flags.conversation = false;
                 t.flags.listed = true;
-                t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+                t.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
                 t.chip.phase = c::Phase::Running;
                 t.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
                 t.acts = offers(&[c::ActKind::Stop, c::ActKind::Cancel]);

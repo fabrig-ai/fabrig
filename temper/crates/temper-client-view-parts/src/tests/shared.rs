@@ -966,7 +966,7 @@ mod waiting {
     fn delegate_line(recipes: Option<c::WorkRecipes>) -> c::TaskLine {
         let mut line = f::chats::line();
         line.chip.task = CHILD;
-        line.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+        line.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
         line.requester = c::Requester::Task(PARENT);
         line.recipes = recipes;
         line

@@ -19,8 +19,36 @@ fn layout_constants_equal_the_family_fingerprints() {
     }
 }
 
+const CHARTER: u32 = u32::MAX;
+
 #[test]
-fn a_chip_from_the_previous_layout_defaults_its_scope() {
+fn a_chip_from_before_scope_defaults_its_scope() {
+    const AGENT: &[u8] = b"family jig-client-wire 44\nrecord ChipExecutorAgent { charter: u32 }\n";
+    assert_eq!(
+        convert_chip_agent(AGENT, &CHARTER.to_be_bytes()),
+        crate::ChipExecutorAgent { charter: CHARTER, scope: None, kind: None }
+    );
+}
+
+#[test]
+fn a_chip_from_the_previous_layout_defaults_its_kind() {
+    const AGENT: &[u8] =
+        b"family jig-client-wire 44\nrecord ChipExecutorAgent { charter: u32 scope: option text 32 = none }\n";
+    const SCOPE: &[u8] = b"lead";
+    // A u32 charter, the present tag, and a u32-prefixed scope.
+    const BYTES: usize = 2 * size_of::<u32>() + 1 + SCOPE.len();
+    let mut previous = skein_lib::Writer::new(BYTES);
+    previous.put(&CHARTER.to_be_bytes()).unwrap();
+    previous.put(&[1]).unwrap();
+    previous.put(&u32::try_from(SCOPE.len()).unwrap().to_be_bytes()).unwrap();
+    previous.put(SCOPE).unwrap();
+    assert_eq!(
+        convert_chip_agent(AGENT, &previous.finish()),
+        crate::ChipExecutorAgent { charter: CHARTER, scope: Some(SCOPE.into()), kind: None }
+    );
+}
+
+fn convert_chip_agent(schema_before: &[u8], bytes: &[u8]) -> crate::ChipExecutorAgent {
     use crate::{self as w, Record as _};
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
@@ -28,12 +56,10 @@ fn a_chip_from_the_previous_layout_defaults_its_scope() {
     };
     use skein_lib::{Buffer, Reader};
 
-    const AGENT: &[u8] = b"family jig-client-wire 44\nrecord ChipExecutorAgent { charter: u32 }\n";
     const RECORD: &[u8] = b"ChipExecutorAgent";
-    const CHARTER: u32 = u32::MAX;
-    // The charter, option tag and (if present) length and name.
-    const CONVERTED_BYTES: u32 = 2 * (u32::BITS / 8) + 1 + super::CHIP_SCOPE_BYTES;
-    let previous = schema::parse(AGENT).unwrap();
+    // The charter, optional scope with its length and name, and absent kind tag.
+    const CONVERTED_BYTES: u32 = 2 * (u32::BITS / 8) + 2 + super::CHIP_SCOPE_BYTES;
+    let previous = schema::parse(schema_before).unwrap();
     let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
     let before = previous.root(RECORD, None).unwrap();
     let after = current.root(RECORD, None).unwrap();
@@ -42,13 +68,11 @@ fn a_chip_from_the_previous_layout_defaults_its_scope() {
     assert!(work.fit(&plan));
     let limits = super::fixtures::limits();
     let mut converted = Buffer::with_capacity(CONVERTED_BYTES);
-    plan.convert(&CHARTER.to_be_bytes(), &mut converted, &mut work).unwrap();
+    plan.convert(bytes, &mut converted, &mut work).unwrap();
     let mut reader = Reader::new(converted.as_slice());
-    assert_eq!(
-        w::ChipExecutorAgent::decode(&limits, &mut reader),
-        Ok(w::ChipExecutorAgent { charter: CHARTER, scope: None })
-    );
+    let agent = w::ChipExecutorAgent::decode(&limits, &mut reader).unwrap();
     assert_eq!(reader.remaining(), 0);
+    agent
 }
 
 #[test]

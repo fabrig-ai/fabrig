@@ -121,7 +121,7 @@ fn the_complete_list_opens_its_latest_attempts_process() {
 fn other_executors_read_no_output() {
     for executor in [
         c::ChipExecutor::Procedure { connector: CONNECTOR, kind: KIND },
-        c::ChipExecutor::Agent { charter: CHARTER, scope: None },
+        c::ChipExecutor::Agent { charter: CHARTER, scope: None, kind: None },
         c::ChipExecutor::Party { party: PERSON },
     ] {
         let limits = task_pages::domain_limits();

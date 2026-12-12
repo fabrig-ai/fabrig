@@ -19,6 +19,16 @@ pub fn phase_owner() -> (w::Chip, c::Chip) {
 pub fn chip_with_title(title: &[u8]) -> w::Chip {
     let w::Fact::Chip(mut root) = chip_root_fact() else { panic!("chip root fixture") };
     root.value.title.bytes = title.into();
+    waiting_chip(root)
+}
+
+pub fn chip_with_executor(executor: w::ChipExecutor) -> w::Chip {
+    let w::Fact::Chip(mut root) = chip_root_fact() else { panic!("chip root fixture") };
+    root.value.executor = executor;
+    waiting_chip(root)
+}
+
+fn waiting_chip(root: w::ChipRow) -> w::Chip {
     let rows = [
         w::Fact::Chip(root),
         w::Fact::ChipPhase(w::ChipPhaseRow {

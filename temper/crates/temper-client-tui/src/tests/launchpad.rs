@@ -1761,7 +1761,7 @@ fn a_chat_rows_time_moves_with_its_last_activity() {
 fn chats_word_a_lone_delegate_by_its_tag() {
     let goal = piece(WAITED_TASK, b"goal", b"Goal", BRIEF_AT);
     let mut task = line(WAITED_TASK, b"Plain task", BRIEF_AT, false);
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     task.recipes = None;
     let mut question = task.clone();
     question.chip.executor = c::ChipExecutor::Party { party: PARTY };
@@ -1870,7 +1870,7 @@ fn close_rows(session_delegates: u32) -> Domain {
     chat.ended_at = None;
     let mut session = chat.clone();
     session.chip.task = OLDER_CHAT;
-    session.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
+    session.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None, kind: None };
     session.chip.details.details.live_delegates = session_delegates;
     list_home_with_chats(&[chat, session])
 }

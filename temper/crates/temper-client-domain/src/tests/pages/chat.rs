@@ -2287,7 +2287,7 @@ fn only_asking_takes_document_acts() {
     let mut asking = opened_asking();
     let mut session = f::opened();
     let mut task = f::task();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None, kind: None };
     task.acts = fixtures::acts::offered(c::ActKind::Message, c::Admission::Allowed);
     f::deliver(&mut session.client, session.watch, task);
     deliver_me(&mut session, super::chats::drafting_me());
@@ -2328,7 +2328,7 @@ fn start_over_pages(with_document: bool) -> (crate::pages::Pages, jig_client::Cl
         &mut Queue::uncapped(),
     );
     let mut task = f::task();
-    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    task.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     task.acts = fixtures::acts::offered(c::ActKind::Cancel, c::Admission::Allowed);
     f::deliver(&mut f.client, f.watch, task);
     let mut pages = crate::pages::Pages::new();

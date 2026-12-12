@@ -79,7 +79,7 @@ const fn matches_placed(reason: c::HoldCategory) -> bool {
 pub fn kind<'a>(chip: &'a c::Chip, me: Option<&'a c::Me>) -> Option<&'a [u8]> {
     match &chip.executor {
         c::ChipExecutor::Job { .. } => Some(b"job"),
-        c::ChipExecutor::Agent { charter, scope } => {
+        c::ChipExecutor::Agent { charter, scope, .. } => {
             if let Some(scope) = scope {
                 return Some(scope);
             }

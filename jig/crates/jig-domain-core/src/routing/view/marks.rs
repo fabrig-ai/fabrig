@@ -10,11 +10,12 @@ use crate::{
     Core, Limits, Output,
     documents::{self, Proposer, Subject, Touch},
 };
+use alloc::boxed::Box;
 use jig_domain_people as people;
 use jig_domain_people::ApplicationScope;
 use jig_domain_tasks as tasks;
 use jig_domain_views as views;
-use skein_lib::{Env, List, Queue, Token};
+use skein_lib::{Env, List, Map, Queue, Token};
 
 impl Core {
     /// A list answer changes account lines and deployment facts without marking frames.
@@ -89,8 +90,12 @@ fn touch_task_views(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
     if core.watches.subjects().is_empty() {
         return;
     }
-    core.touch_deployment();
     core.watches.touch_summary(row.project, row.number);
+    touch_task_lines(core, limits, row);
+}
+
+fn touch_task_lines(core: &mut Core, limits: &Limits, row: &tasks::TaskRecord) {
+    core.touch_deployment();
     let mut trees = List::with_capacity(limits.tasks.depth.checked_add(1).expect("bounded lineage"));
     trees.push(row.number).expect("a task is in its own tree");
     let mut requester = row.requester;
@@ -426,7 +431,7 @@ pub(crate) fn end_invalid(core: &mut Core, env: &Env<Limits>) -> Queue<Output> {
         return Queue::uncapped();
     }
     let mut out = Queue::uncapped();
-    let mut pending = skein_lib::Map::with_capacity(core.flights.watch_flights());
+    let mut pending = Map::with_capacity(core.flights.watch_flights());
     for (id, flight) in core.flights.iter() {
         let crate::routing::flight::Flight::Watch { watcher: external, binding } = flight else { continue };
         let watcher = &id.token();
@@ -566,19 +571,48 @@ fn visibility_end(core: &Core, watcher: Token, binding: &crate::WatchBinding) ->
     }
 }
 
-/// A revision moves the settings watch; all documents derived from templates or
-/// future-project policies see one mark.
-pub(crate) fn settings_revised(core: &mut Core, frames_changed: bool, charters_changed: bool) {
+/// Keep the names of the charters being revised, including implicit revisions.
+pub(crate) fn charter_names_before(core: &Core, items: &[crate::settings::Item]) -> Map<u32, Box<[u8]>> {
+    let mut names = Map::with_capacity(u32::try_from(items.len()).expect("bounded version items"));
+    if !core.watches.subjects().is_empty() {
+        for item in items {
+            if let crate::settings::Setting::Charter(number) = item.setting {
+                let name = Box::from(documents::summary::agent_name(core, number));
+                let previous = names.insert(number, name).expect("one charter per version item");
+                assert!(previous.is_none(), "version items name distinct charters");
+            }
+        }
+    }
+    names
+}
+
+/// A revision moves the settings watch and any lines using a renamed charter.
+pub(crate) fn settings_revised(
+    core: &mut Core,
+    limits: &Limits,
+    frames_changed: bool,
+    charters_changed: bool,
+    before: &Map<u32, Box<[u8]>>,
+) {
     core.touch_settings();
     if frames_changed {
         core.touch_frames();
     }
-    if charters_changed && core.watches.summaries_watched() {
-        for candidate in core.tasks.view_tasks().as_ref() {
-            let row = core.tasks.task(candidate.number).expect("live task view");
-            if documents::summary::uses_current_charter_name(row) {
-                core.watches.touch_summary(row.project, row.number);
-            }
+    let summaries = charters_changed && core.watches.summaries_watched();
+    if !summaries && before.is_empty() {
+        return;
+    }
+    for candidate in core.tasks.view_tasks().as_ref() {
+        let row = core.tasks.task(candidate.number).expect("live task view");
+        if summaries && documents::summary::uses_current_charter_name(row) {
+            core.watches.touch_summary(row.project, row.number);
+        }
+        if let Some(charter) = documents::summary::current_charter(row)
+            && let Some(previous) = before.get(&charter)
+            && previous.as_ref() != documents::summary::agent_name(core, charter)
+        {
+            let row = row.clone();
+            touch_task_lines(core, limits, &row);
         }
     }
 }

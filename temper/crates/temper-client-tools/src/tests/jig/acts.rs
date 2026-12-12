@@ -700,7 +700,7 @@ fn a_change_cannot_repeat_a_run_of_its_own() {
 fn a_plain_change_release_and_an_agents_repeat_still_reach_the_engine() {
     for (executor, again) in [
         (c::ChipExecutor::Procedure { connector: temper_client_protocol_wire::FORGE, kind: 2 }, false),
-        (c::ChipExecutor::Agent { charter: 1, scope: None }, true),
+        (c::ChipExecutor::Agent { charter: 1, scope: None, kind: None }, true),
     ] {
         let mut root = fixtures::signed_in(fixtures::PARTY);
         let words = ["task", "release", "41", "--hold", "1", "--again"];
