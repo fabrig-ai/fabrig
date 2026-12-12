@@ -5,6 +5,7 @@ use crate::engine::application;
 use crate::engine::{Peer, Request};
 
 pub(super) mod binding;
+mod run_names;
 
 const PROJECT: u32 = 1;
 pub(super) const NAME: &[u8] = b"implementer";
@@ -16,6 +17,7 @@ pub(super) fn set(revision: u64) -> ProjectCharters {
         revision,
         source: Box::from(b"application source".as_slice()),
         charters: Box::new([ProjectCharter {
+            runs: None,
             name: Box::from(NAME),
             settings: Box::from(b"not-yet-offered".as_slice()),
             instructions: Box::from(b"Be careful.".as_slice()),

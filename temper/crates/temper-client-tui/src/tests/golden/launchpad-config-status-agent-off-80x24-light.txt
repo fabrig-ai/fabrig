@@ -6,8 +6,8 @@
                                              ──────
    Thinking       hidden                what the agent thinks, before its words
    Theme          auto                  light or dark, or as your terminal says
-   Your dial      as set                      how much agents ask you on fabrig
- ❯ Status agent   off                         a brief for each person on fabrig
+   Your dial      as set                                how much agents ask you
+ ❯ Status agent   off            a brief in the Home page and in the TUI Status
 
 
 
@@ -31,7 +31,7 @@
 .............................................gggggg.............................
 ...cccccccc.............................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
 ...ccccc................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
-...ccccccccc..................................eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.
+...ccccccccc............................................eeeeeeeeeeeeeeeeeeeeeee.
 .hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
 ................................................................................
 ................................................................................

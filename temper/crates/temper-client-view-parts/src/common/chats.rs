@@ -72,6 +72,37 @@ pub fn chats_row_state(root: &Domain, line: &TaskLine, me: &c::Me, words: &Words
     line_status(Some(root), line, me, words)
 }
 
+/// The wait that the Chats list puts first and marks with the signal colour.
+#[must_use]
+pub fn waits_on_person(line: &TaskLine, me: &c::Me) -> bool {
+    if line.ended_at.is_some() || ended(&line.chip) || temper_client_domain::pages::chat::paused(&line.chip, me) {
+        return false;
+    }
+    if let c::WaitsOn::Party { .. } = line.waits_on
+        && let jig_client::facts::ChatStatus::WaitingForYou { .. } =
+            jig_client::facts::chat_status(&line.chip, &line.waits_on, None, line.project, me)
+    {
+        return true;
+    }
+    waits_on_words(
+        &line.waits_on,
+        line.chip.details.details.live_delegates,
+        line.requester,
+        &line.chip.details.details.wake,
+        me,
+    )
+}
+
+fn waits_on_words(waits_on: &c::WaitsOn, live: u32, requester: c::Requester, wake: &c::WakePolicy, me: &c::Me) -> bool {
+    live == 0
+        && waits_on_delegates(waits_on)
+        && requester == c::Requester::Person(me.party.number)
+        && match wake.words {
+            c::WakeRule::Never => false,
+            c::WakeRule::Immediate | c::WakeRule::Batch { .. } | c::WakeRule::Paced { .. } => true,
+        }
+}
+
 fn line_status(root: Option<&Domain>, line: &TaskLine, me: &c::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
     use temper_client_domain::pages::{chat, delegation};
     let count = line.chip.details.details.live_delegates;
@@ -156,7 +187,7 @@ pub(super) fn status_words_for(
     words: &Words,
     terminal: bool,
 ) -> (skein_ui::Style, Box<[u8]>) {
-    use jig_client::contract::{ChipPhaseFacts, HoldCategory, Requester, TaskRunWait, TaskWaitWhy, WaitsOn, WakeRule};
+    use jig_client::contract::{ChipPhaseFacts, HoldCategory, TaskRunWait, TaskWaitWhy, WaitsOn};
     use jig_client::facts::{ChatStatus, RunWaitKind};
     if ended(chip) {
         return (crate::look::STATUS_QUIET, words.say(Word::ChatClosed, &[]));
@@ -169,23 +200,13 @@ pub(super) fn status_words_for(
         details.live_delegates
     });
     let waits_on = if live == 0 && *waits_on == WaitsOn::Delegates { &WaitsOn::News } else { waits_on };
-    let wake = match wake {
-        Some(wake) => Some(wake),
-        None => Some(&chip.details.details.wake),
-    };
+    let wake = wake.unwrap_or(&chip.details.details.wake);
     if let WaitsOn::Question { number } = waits_on {
         return (crate::look::STATUS_WAITING, words.say(Word::WaitingForQuestion, &[Hole::Number(*number)]));
     }
     let narrowed = if waits_on_delegates(waits_on) && live > 0 {
         Some(words.say(Word::WaitingForDelegates, &[Hole::Number(u64::from(live))]))
-    } else if *waits_on == WaitsOn::News
-        && requester == Requester::Person(me.party.number)
-        && let Some(wake) = wake
-        && match wake.words {
-            WakeRule::Never => false,
-            WakeRule::Immediate | WakeRule::Batch { .. } | WakeRule::Paced { .. } => true,
-        }
-    {
+    } else if waits_on_words(waits_on, live, requester, wake, me) {
         Some(words.say(Word::WaitingForYourWords, &[]))
     } else {
         None

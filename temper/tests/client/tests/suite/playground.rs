@@ -10,7 +10,7 @@ use temper_client_world::{
 };
 
 const PANEL_HEAD: &[u8] = b"Playground: scripted model, in-memory forge. About the playground";
-const SET_UP: &[u8] = b"Set up temper";
+const SET_UP: &[u8] = b"Exit playground";
 
 fn pump(front: &mut Joint, root: &mut Root, event: d::Event) -> usize {
     let limits = f::domain_limits();

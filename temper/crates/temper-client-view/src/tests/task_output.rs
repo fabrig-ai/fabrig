@@ -493,7 +493,7 @@ fn a_capped_list_draws_the_held_rows_and_a_cut_notice() {
 fn other_task_kinds_have_no_output_region() {
     for executor in [
         c::ChipExecutor::Procedure { connector: 1, kind: 1 },
-        c::ChipExecutor::Agent { charter: 1, scope: None },
+        c::ChipExecutor::Agent { charter: 1, scope: None, kind: None },
         c::ChipExecutor::Party { party: 1 },
     ] {
         let root = f::root(executor, None);

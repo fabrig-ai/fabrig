@@ -531,7 +531,8 @@ fn a_chat_keeps_its_activity_read_through_local_exchange_pressure() {
     use jig_client::{Asker, Handle, Readable, Request, contract as c};
     let mut host = fixtures::live_chat();
     let (old, _) = fixtures::activity_read(&mut host); // Its exchange occupies the first slot.
-    for slot in 1..crate::limits::EXCHANGES {
+    // Fill the remaining read-eligible slots; the last credit is reserved for keyed requests.
+    for slot in 1..(crate::limits::EXCHANGES - 1) {
         host.event(domain::Event::Client {
             event: jig_client::Event::Read {
                 handle: Handle { asker: Asker::JIG, number: 100 + u64::from(slot) },

@@ -52,14 +52,19 @@ it (4, *Following*).
   - **its charters,** each a `name` (`settings.md`, 1, *Names*), unique
     in the set; `settings`, the name of the deployment's charter whose
     settings it runs by; its `instructions`, text; and its `parts`, each
-    a part as a charter's (`CharterPart`: its reasons and its text). A
-    charter names no field: models, tools, hosts, waiting, resume and
-    budgets are its settings charter's.
+    a part as a charter's (`CharterPart`: its reasons and its text); and
+    its `runs`, none or both run names, `first` and `later`, each a name
+    but never `job` (`settings.md`, 1, *Agent run names*), naming its
+    tasks' runs in place of the startup map's entry for its name
+    (`views.md`, 7). A charter names no field: models, tools, hosts,
+    waiting, resume and budgets are its settings charter's, and its run
+    names are words alone, read by no run.
   - **its composed charters,** each keyed by a work's name and a
     recipe's name (`../tasks/recipes.md`, 6), with its `settings`, its
     instructions and its parts as a charter's: one charter the
     application composed from several of its files for that recipe.
-    Only a recipe names one; it counts toward the set's charters.
+    Only a recipe names one; it counts toward the set's charters. It has
+    no run names: its task takes M's entry (`views.md`, 7).
   - A set may hold no charter: its project then binds nothing (4).
   - **its followers,** at most `tasks.charters` names (`settings.md`,
     1, *Names*), none twice, so that every charter of a set may have
@@ -200,6 +205,10 @@ it (4, *Following*).
   each part's reasons not empty; its followers at most `tasks.charters`
   names, each a name, none twice. A set past one is refused whole,
   naming the charter and the bound, and the project's newest stays.
+  A charter whose run names break their rule (2), a run name that isn't
+  a name or is `job`, refuses the set whole as malformed, naming the
+  charter. Run names count toward no charter's room, since no run reads
+  them.
 - **A composed charter at each binding:** the charter section 5 composes counts
   as any charter does (`settings.md`, 8): its stored policy and parts
   within `core.run_bytes`, its parts within `tasks.charter_parts`. Past
@@ -233,6 +242,11 @@ it (4, *Following*).
   project and revision: its `source` and its charters. It is put in the
   decision that takes it and erased in the one that drops it (3). A
   project's newest is the highest revision kept for it.
+- **A charter's run names** are a field of the family's
+  `ProjectCharter`, added with its default, none, and marked
+  `droppable` (`../../protocol/store/layouts.md`, 5.6): they only change
+  what is shown, so a build gone back drops them and names those agents
+  as it always did, where keeping them would refuse its store's open.
 - **A task's `charters` and scope** are fields of its record, and a
   creation's charter scope a field of what makes it, each added with
   its default: 0, none and *project*.
@@ -253,13 +267,18 @@ it (4, *Following*).
   parts are text, as any charter's.
 - **Followers** are no stored value: a moved task's `charters` and scope
   are the fields its record holds already, so following moves no layout.
+- **Run names** (2, 8) move no version either: a set stored before them
+  reads with none, so its tasks take the startup map's entry for their
+  binding name at the first start.
 
 ## 10. Testing
 
 Focused, in the core's and the tasks child's tests; fuzzy where it says.
 
 - **Sets:** taken; stale and unknown refused; past each bound refused
-  whole; dropped when no longer newest and unheld, kept while a live
+  whole, and a charter's malformed run names too, naming it; one stored
+  without run names reading none, and a later store's run names dropped
+  by the layout before; dropped when no longer newest and unheld, kept while a live
   agent task records it, dropped at that task's end; restored at a
   start, and an unheld one dropped there.
 - **Binding:** a task recording the newest set; one bound by name, its

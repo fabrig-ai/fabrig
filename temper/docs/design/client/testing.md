@@ -120,7 +120,7 @@ own tests:
   account alone leaving it offered; a start sent once, its failure's
   words and "Try again"; the playground's pages, Forges listing its
   forge and Accounts its account, neither offering anything to add;
-  the panel's "Set up temper", sending
+  the panel's "Exit playground", sending
   `EndPlayground`, "Leaving the playground…" until the reset answers
   or the read answers none, then `Welcome { Forge }`, and a read
   answering resetting showing the same; Start over holds the current page until fresh Home, with neither Welcome nor an empty-project page in between; a model usable by another

@@ -9,6 +9,8 @@ mod agents;
 pub use agents::{AGENT_ENDPOINTS, AGENT_FALLBACK, AGENT_PROFILE, agents};
 mod agent_kind_marks;
 pub use agent_kind_marks::agent_kind_marks;
+mod agent_run_names;
+pub use agent_run_names::agent_run_names;
 mod providers;
 pub use providers::{providers, scripted};
 

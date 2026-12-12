@@ -51,7 +51,7 @@ pub(crate) struct Foot {
     pub notice: Option<Box<[u8]>>,
     pub notice_in_list: bool,
     pub offer_hint: Option<(u64, Box<[u8]>)>,
-    pub offer_refusal: Option<Box<[u8]>>,
+    pub offer_status: Option<(Box<[u8]>, Style)>,
     pub box_start: Option<Box<[u8]>>,
     pub box_state: Option<(Box<[u8]>, Style)>,
     pub closed: Option<Box<[u8]>>,
@@ -386,6 +386,25 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
     } else {
         None
     };
+    let (offer_status, offer_tick) = if in_chat && rename.is_none() {
+        if let Some((line, next)) = copy::accepting(root, words, wall) {
+            (Some((line, look::NOTE)), next)
+        } else {
+            (if let Some(line) = copy::refusal(root, tui, words) { Some((line, look::SIGNAL)) } else { None }, None)
+        }
+    } else {
+        (None, None)
+    };
+    let talk_tick =
+        if let Some(talking) = talking
+            && let Some(open) = talking.open()
+        {
+            Some(Wall::from_nanos(open.opened.as_nanos().saturating_add(
+                super::talk::minutes(open.opened, wall).saturating_add(1).saturating_mul(60_000_000_000),
+            )))
+        } else {
+            None
+        };
     Foot {
         projects_open,
         project_tick,
@@ -396,15 +415,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
             Some(talking) => super::talk::session(root, talking, words, wall),
             None => None,
         },
-        tick: match talking {
-            Some(talking) => match talking.open() {
-                Some(open) => Some(Wall::from_nanos(open.opened.as_nanos().saturating_add(
-                    super::talk::minutes(open.opened, wall).saturating_add(1).saturating_mul(60_000_000_000),
-                ))),
-                None => None,
-            },
-            None => None,
-        },
+        tick: [talk_tick, offer_tick].into_iter().flatten().min(),
         rule,
         task_refusal,
         state: words.say(Word::State, &[Hole::Name(state)]),
@@ -444,7 +455,7 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         },
         notice_in_list,
         offer_hint,
-        offer_refusal: if in_chat && rename.is_none() { copy::refusal(root, tui, words) } else { None },
+        offer_status,
         box_start: if super::welcome::shown(root, tui)
             && !temper_client_domain::pages::welcome::signed_in(root)
             && !super::sign_in_drawn(root, tui)
@@ -896,15 +907,19 @@ pub(crate) fn draw(
     }
     b.close();
     let escape = if let Some(list) = &part.list {
-        let signal = if part.notice_in_list { &part.notice } else { &part.offer_refusal };
-        lists::draw(b, list, binds, signal.as_deref());
+        let status = match &part.offer_status {
+            Some((line, style)) if !part.notice_in_list || *style == look::NOTE => Some((line.as_ref(), *style)),
+            Some(_) | None => None,
+        };
+        let notice = if part.notice_in_list { part.notice.as_deref() } else { None };
+        lists::draw(b, list, binds, status, notice);
         Some(list.escape.clone())
     } else {
-        if part.offer_refusal.is_some() || part.goal_refusal.is_some() {
+        if part.offer_status.is_some() || part.goal_refusal.is_some() {
             b.open(Role::Region);
             b.region(look::LIST);
-            if let Some(line) = &part.offer_refusal {
-                text(b, Role::Paragraph, line, Some(look::SIGNAL));
+            if let Some((line, style)) = &part.offer_status {
+                text(b, Role::Paragraph, line, Some(*style));
             }
             if let Some(refused) = part.goal_refusal {
                 too_large(b, words, &words.view().say(Shared::Goal, &[]), refused);

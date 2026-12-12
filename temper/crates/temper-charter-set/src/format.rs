@@ -5,6 +5,7 @@ use skein_toml::Limits;
 
 pub(super) const SETTINGS_WORDS: &str = "`settings` is a project's charter file's key";
 pub(super) const LINE_WORDS: &str = "`line` is a project's charter file's key";
+pub(super) const RUNS_WORDS: &str = "`runs` is a project's charter file's key";
 pub(super) const TOML_LIMITS: Limits =
     Limits { input_bytes: CHARTER_BYTES, depth: CHARTER_BYTES, entries: CHARTER_BYTES };
 
@@ -38,7 +39,8 @@ impl Refusal {
             | Self::BadFormat { .. }
             | Self::NewerFormat { .. }
             | Self::Settings { .. }
-            | Self::Line { .. } => return self,
+            | Self::Line { .. }
+            | Self::Runs { .. } => return self,
         };
         let text = match file {
             File::Common => source.common,
@@ -91,6 +93,7 @@ fn body(file: File, text: Option<&str>) -> Result<Option<&str>, Refusal> {
         Err(FormatFault::NewerFormat { number }) => Err(Refusal::NewerFormat { file, number }),
         Err(FormatFault::Settings { line, .. }) => Err(Refusal::Settings { file, line }),
         Err(FormatFault::Line { line }) => Err(Refusal::Line { file, line }),
+        Err(FormatFault::Runs { line }) => Err(Refusal::Runs { file, line }),
     }
 }
 
@@ -110,6 +113,9 @@ pub enum FormatFault {
         front_matter_line: u32,
     },
     Line {
+        line: u32,
+    },
+    Runs {
         line: u32,
     },
 }
@@ -133,8 +139,11 @@ fn project_key(rest: &str, front_matter_line: u32) -> Option<FormatFault> {
     if let Some(settings) = doc.get(doc.root(), b"settings") {
         return Some(FormatFault::Settings { line: source_line(settings.line), front_matter_line });
     }
-    let line = doc.get(doc.root(), b"line")?;
-    Some(FormatFault::Line { line: source_line(line.line) })
+    if let Some(line) = doc.get(doc.root(), b"line") {
+        return Some(FormatFault::Line { line: source_line(line.line) });
+    }
+    let runs = doc.get(doc.root(), b"runs")?;
+    Some(FormatFault::Runs { line: source_line(runs.line) })
 }
 
 pub(super) fn source_line(toml_line: u64) -> u32 {

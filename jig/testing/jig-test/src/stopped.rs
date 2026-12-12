@@ -125,6 +125,7 @@ fn core_failure(failure: &start::Failure) -> String {
         | start::Failure::Taken { .. }
         | start::Failure::Settings { .. }
         | start::Failure::CharterRoom(_)
+        | start::Failure::AgentRunNames { .. }
         | start::Failure::Application { .. }
         | start::Failure::ProjectPolicy { .. }
         | start::Failure::HeldPastLimit { .. }

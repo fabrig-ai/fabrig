@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xe1, 0x10, 0x40, 0x70, 0x43, 0x17, 0xee, 0x2f, 0xc3, 0xe1, 0xc3, 0x44, 0xf9, 0xd6, 0xfd, 0x20, 0x28, 0x2f, 0xd5,
-    0xe7, 0x3e, 0x5b, 0xe8, 0xa9, 0x7e, 0x99, 0x21, 0x09, 0x55, 0xba, 0xc7, 0x84,
+    0x41, 0x49, 0x3f, 0xf3, 0x32, 0xae, 0x57, 0xad, 0x8e, 0x5a, 0x36, 0x65, 0x3a, 0x76, 0x83, 0xf0, 0x5f, 0x5a, 0x0a,
+    0x69, 0x24, 0xd8, 0x52, 0xd7, 0xe1, 0xac, 0x23, 0x78, 0xd6, 0xf7, 0xe3, 0xcd,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -30,6 +30,7 @@ pub struct Limits {
     pub approval_sign_in_grant_some: u32,
     pub document_text_bytes: u32,
     pub chip_executor_agent_scope_some: u32,
+    pub chip_executor_agent_kind_some: u32,
     pub chip_phase_waiting_dependencies: u32,
     pub retry_notice_owner_failed_reason_some: u32,
     pub retry_notice_failed_reason_some: u32,
@@ -479,6 +480,7 @@ pub const CEILINGS: Limits = Limits {
     approval_sign_in_grant_some: 32,
     document_text_bytes: 262_144,
     chip_executor_agent_scope_some: 32,
+    chip_executor_agent_kind_some: 32,
     chip_phase_waiting_dependencies: 32,
     retry_notice_owner_failed_reason_some: 128,
     retry_notice_failed_reason_some: 128,
@@ -928,6 +930,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approval_sign_in_grant_some",
     "document_text_bytes",
     "chip_executor_agent_scope_some",
+    "chip_executor_agent_kind_some",
     "chip_phase_waiting_dependencies",
     "retry_notice_owner_failed_reason_some",
     "retry_notice_failed_reason_some",
@@ -1381,6 +1384,7 @@ impl Limits {
             self.approval_sign_in_grant_some,
             self.document_text_bytes,
             self.chip_executor_agent_scope_some,
+            self.chip_executor_agent_kind_some,
             self.chip_phase_waiting_dependencies,
             self.retry_notice_owner_failed_reason_some,
             self.retry_notice_failed_reason_some,
@@ -1835,6 +1839,7 @@ impl Limits {
             approval_sign_in_grant_some: self.approval_sign_in_grant_some.min(most),
             document_text_bytes: self.document_text_bytes.min(most),
             chip_executor_agent_scope_some: self.chip_executor_agent_scope_some.min(most),
+            chip_executor_agent_kind_some: self.chip_executor_agent_kind_some.min(most),
             chip_phase_waiting_dependencies: self.chip_phase_waiting_dependencies.min(most),
             retry_notice_owner_failed_reason_some: self.retry_notice_owner_failed_reason_some.min(most),
             retry_notice_failed_reason_some: self.retry_notice_failed_reason_some.min(most),
@@ -2297,6 +2302,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVAL_SIGN_IN_GRANT,
     paths::DOCUMENT_TEXT_BYTES,
     paths::CHIP_EXECUTOR_AGENT_SCOPE,
+    paths::CHIP_EXECUTOR_AGENT_KIND,
     paths::CHIP_PHASE_WAITING_DEPENDENCIES,
     paths::RETRY_NOTICE_OWNER_FAILED_REASON,
     paths::RETRY_NOTICE_FAILED_REASON,
@@ -2828,6 +2834,7 @@ pub mod paths {
     pub const DOCUMENT_TEXT_TAIL: Path = Path::new("DocumentText (tail)");
     pub const CHIP_EXECUTOR_AGENT_CHARTER: Path = Path::new("ChipExecutorAgent.charter");
     pub const CHIP_EXECUTOR_AGENT_SCOPE: Path = Path::new("ChipExecutorAgent.scope");
+    pub const CHIP_EXECUTOR_AGENT_KIND: Path = Path::new("ChipExecutorAgent.kind");
     pub const CHIP_EXECUTOR_AGENT_TAIL: Path = Path::new("ChipExecutorAgent (tail)");
     pub const CHIP_EXECUTOR_PROCEDURE_CONNECTOR: Path = Path::new("ChipExecutorProcedure.connector");
     pub const CHIP_EXECUTOR_PROCEDURE_KIND: Path = Path::new("ChipExecutorProcedure.kind");
@@ -8609,6 +8616,7 @@ impl Record for DocumentText {
 pub struct ChipExecutorAgent {
     pub charter: u32,
     pub scope: Option<Box<[u8]>>,
+    pub kind: Option<Box<[u8]>>,
 }
 
 // Record: ChipExecutorAgent.
@@ -8617,11 +8625,13 @@ impl ChipExecutorAgent {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, chip_executor_agent_scope_some) },
         skein_codec::bounds::Node::Option { item: 1 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, chip_executor_agent_kind_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for ChipExecutorAgent {
@@ -8648,6 +8658,7 @@ impl Record for ChipExecutorAgent {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.charter, limits, out, paths::CHIP_EXECUTOR_AGENT_CHARTER)?;
         field::write(field::Optional { item: field::Text { limit: limits.chip_executor_agent_scope_some.min(CEILINGS.chip_executor_agent_scope_some) } }, &self.scope, limits, out, paths::CHIP_EXECUTOR_AGENT_SCOPE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.chip_executor_agent_kind_some.min(CEILINGS.chip_executor_agent_kind_some) } }, &self.kind, limits, out, paths::CHIP_EXECUTOR_AGENT_KIND)?;
         Ok(())
     }
 
@@ -8655,6 +8666,7 @@ impl Record for ChipExecutorAgent {
         Ok(Self {
             charter: field::read(field::U32, limits, reader, paths::CHIP_EXECUTOR_AGENT_CHARTER)?,
             scope: field::read(field::Optional { item: field::Text { limit: limits.chip_executor_agent_scope_some.min(CEILINGS.chip_executor_agent_scope_some) } }, limits, reader, paths::CHIP_EXECUTOR_AGENT_SCOPE)?,
+            kind: field::read(field::Optional { item: field::Text { limit: limits.chip_executor_agent_kind_some.min(CEILINGS.chip_executor_agent_kind_some) } }, limits, reader, paths::CHIP_EXECUTOR_AGENT_KIND)?,
         })
     }
 }
@@ -8889,7 +8901,7 @@ impl ChipExecutor {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 10;
+    pub const ENCODED_AT_ZERO: u64 = 15;
 }
 
 impl Record for ChipExecutor {
@@ -15796,7 +15808,7 @@ impl ChipFields {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
+    pub const ENCODED_AT_ZERO: u64 = 33;
 }
 
 impl Record for ChipFields {
@@ -15857,7 +15869,7 @@ impl ChipRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 33;
+    pub const ENCODED_AT_ZERO: u64 = 38;
 }
 
 impl Record for ChipRow {
@@ -29399,7 +29411,7 @@ impl LackingTaskKind {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 11;
+    pub const ENCODED_AT_ZERO: u64 = 16;
 }
 
 impl Record for LackingTaskKind {
@@ -80455,6 +80467,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approval_sign_in_grant_some,
     CEILINGS.document_text_bytes,
     CEILINGS.chip_executor_agent_scope_some,
+    CEILINGS.chip_executor_agent_kind_some,
     CEILINGS.chip_phase_waiting_dependencies,
     CEILINGS.retry_notice_owner_failed_reason_some,
     CEILINGS.retry_notice_failed_reason_some,

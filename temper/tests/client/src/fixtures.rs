@@ -691,8 +691,8 @@ pub fn start_change() -> Vec<skein_fake_person::Step<temper_client_domain::Addre
     use skein_fake_person::{Find, Step};
     use skein_ui::Role;
     vec![
-        Step::See { find: Find::exactly_named(Role::Link, b"New change"), within: WITHIN },
-        Step::Press { find: Find::exactly_named(Role::Link, b"New change") },
+        Step::See { find: Find::exactly_named(Role::Link, b"New chat"), within: WITHIN },
+        Step::Press { find: Find::exactly_named(Role::Link, b"New chat") },
     ]
 }
 

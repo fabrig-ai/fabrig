@@ -50,7 +50,7 @@ impl Case {
         let me = if self.asking { f::asking_me(me) } else { me };
         let mut task = source.pages().chat().unwrap().task(source.client()).unwrap().clone();
         if self.asking {
-            task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None };
+            task.chip.executor = c::ChipExecutor::Agent { charter: 37, scope: None, kind: None };
         }
         task.activity = 3;
         task.spec.specification.words = c::DocumentText::complete(c::Text::new(Box::default(), TEXT).unwrap());

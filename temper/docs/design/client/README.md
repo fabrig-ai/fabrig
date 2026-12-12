@@ -84,7 +84,7 @@ section 5.
   account and the playground's project (`../protocol/setup/playground.md`),
   and the browser reads it from the engine (`forge/family.md`, 7). Its
   panel guides a tour beside each project page, folds into the corner,
-  and offers Start over or Set up temper even after both tours finish.
+  and offers Start over or Exit playground even after both tours finish.
   A story without tours keeps its NewChat suggestions (`pages/welcome.md`, 2).
   The TUI follows the ordinary project without a tour read or control
   (`tui/box.md`, 6). The printed link's sign-in in a browser lands on the

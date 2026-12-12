@@ -12,7 +12,6 @@ use temper_engine_domain_forge_vocabulary::playground_story::{
 pub(super) enum Origin {
     Chat { name: Name, way: Text },
     Milestone(Name),
-    Triager,
 }
 
 pub(super) type Origins = Map<Name, Origin>;
@@ -161,7 +160,6 @@ fn identity<'a>(piece: &Piece, origin: Option<&'a Origin>) -> (&'a [u8], Request
     match origin {
         Some(Origin::Chat { name, way }) => (way, Requester::Chat(name.clone())),
         Some(Origin::Milestone(name)) => (b"goal", Requester::Piece(name.clone())),
-        Some(Origin::Triager) => (b"change", Requester::Triager),
         None => {
             let way: &[u8] = match &piece.shape {
                 Shape::Patch(_) => b"change",

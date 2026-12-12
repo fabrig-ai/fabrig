@@ -802,7 +802,7 @@ pub fn page(bounds: &skein_ui::Limits, primary: Primary) -> Page<'static> {
             draw: view::paths::draw_any,
             components: &[],
             elements: view::look::ELEMENTS,
-            decorative_text: &[view::look::PIECE_DOT],
+            decorative_text: view::look::DECORATIVE_TEXT,
             button_labels: temper_client_view::look::BUTTON_LABELS,
             wrapped_disclosure_names: &[view::look::TASKS_RUN],
         },

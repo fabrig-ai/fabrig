@@ -92,7 +92,7 @@ ActorParty: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ActorProjectDeployment: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ActorTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 AddressChange: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
-Admission: ceilings encoded=101188749 decoded=101190752; at_most(3) encoded=269 decoded=635
+Admission: ceilings encoded=101188749 decoded=101190760; at_most(3) encoded=269 decoded=643
 AdmissionBounded: ceilings encoded=101188748 decoded=101190336; at_most(3) encoded=268 decoded=219
 AdmissionLimit: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 AdmissionProposed: ceilings encoded=137 decoded=128; at_most(3) encoded=21 decoded=12
@@ -199,11 +199,11 @@ ChipEndingDoneFields: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded
 ChipEndingFailedFields: ceilings encoded=262149 decoded=262144; at_most(3) encoded=8 decoded=3
 ChipEndingFields: ceilings encoded=262172 decoded=262144; at_most(3) encoded=31 decoded=3
 ChipEndingRow: ceilings encoded=262177 decoded=262144; at_most(3) encoded=36 decoded=3
-ChipExecutor: ceilings encoded=42 decoded=32; at_most(3) encoded=13 decoded=3
-ChipExecutorAgent: ceilings encoded=41 decoded=32; at_most(3) encoded=12 decoded=3
+ChipExecutor: ceilings encoded=79 decoded=64; at_most(3) encoded=21 decoded=6
+ChipExecutorAgent: ceilings encoded=78 decoded=64; at_most(3) encoded=20 decoded=6
 ChipExecutorJob: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 ChipExecutorProcedure: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-ChipFields: ceilings encoded=262204 decoded=262176; at_most(3) encoded=34 decoded=6
+ChipFields: ceilings encoded=262241 decoded=262208; at_most(3) encoded=42 decoded=9
 ChipHold: ceilings encoded=4784800 decoded=4785408; at_most(3) encoded=244 decoded=147
 ChipObservation: ceilings encoded=131114 decoded=131072; at_most(3) encoded=48 decoded=6
 ChipPhase: ceilings encoded=263 decoded=256; at_most(3) encoded=31 decoded=24
@@ -215,7 +215,7 @@ ChipPhaseOwnerFields: ceilings encoded=267 decoded=256; at_most(3) encoded=35 de
 ChipPhasePerson: ceilings encoded=27 decoded=0; at_most(3) encoded=27 decoded=0
 ChipPhaseRow: ceilings encoded=272 decoded=256; at_most(3) encoded=40 decoded=24
 ChipPhaseWaiting: ceilings encoded=262 decoded=256; at_most(3) encoded=30 decoded=24
-ChipRow: ceilings encoded=262209 decoded=262176; at_most(3) encoded=39 decoded=6
+ChipRow: ceilings encoded=262246 decoded=262208; at_most(3) encoded=47 decoded=9
 ChipWork: ceilings encoded=131081 decoded=131072; at_most(3) encoded=15 decoded=6
 ChipWorkTool: ceilings encoded=131080 decoded=131072; at_most(3) encoded=14 decoded=6
 Chips: ceilings encoded=16777220 decoded=16777216; at_most(3) encoded=7 decoded=3
@@ -420,7 +420,7 @@ Kept: ceilings encoded=1114406 decoded=1114368; at_most(3) encoded=41 decoded=3
 Keyed: ceilings encoded=1245344 decoded=1245312; at_most(3) encoded=38 decoded=6
 KeyedAnswer: ceilings encoded=16777228 decoded=16777216; at_most(3) encoded=41 decoded=36
 KindImplication: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
-Lacking: ceilings encoded=44 decoded=32; at_most(3) encoded=25 decoded=3
+Lacking: ceilings encoded=81 decoded=64; at_most(3) encoded=25 decoded=6
 LackingAgain: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LackingBudget: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 LackingCeiling: ceilings encoded=24 decoded=0; at_most(3) encoded=24 decoded=0
@@ -430,7 +430,7 @@ LackingFailed: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 LackingGrantKind: ceilings encoded=2 decoded=0; at_most(3) encoded=2 decoded=0
 LackingHoldOwner: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 LackingRequired: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
-LackingTaskKind: ceilings encoded=43 decoded=32; at_most(3) encoded=14 decoded=3
+LackingTaskKind: ceilings encoded=80 decoded=64; at_most(3) encoded=22 decoded=6
 LackingTasks: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 LackingUnguarded: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 Layout: ceilings encoded=35 decoded=0; at_most(3) encoded=35 decoded=0
@@ -541,7 +541,7 @@ ObjectKeyResult: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ObjectKeyTask: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 ObjectKeyWords: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 ObjectPage: ceilings encoded=16779343 decoded=16779328; at_most(3) encoded=24 decoded=9
-Offered: ceilings encoded=101188792 decoded=101190752; at_most(3) encoded=312 decoded=635
+Offered: ceilings encoded=101188792 decoded=101190760; at_most(3) encoded=312 decoded=643
 Open: ceilings encoded=16777284 decoded=16777216; at_most(3) encoded=71 decoded=3
 OpenAnswer: ceilings encoded=184 decoded=192; at_most(3) encoded=41 decoded=36
 OpenAnswerRefused: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
@@ -817,7 +817,7 @@ RecurringOverlap: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 Refusal: ceilings encoded=16777232 decoded=16777216; at_most(3) encoded=39 decoded=24
 RefusalAccount: ceilings encoded=5 decoded=0; at_most(3) encoded=5 decoded=0
 RefusalAccountMove: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
-RefusalAuthority: ceilings encoded=46 decoded=32; at_most(3) encoded=27 decoded=3
+RefusalAuthority: ceilings encoded=83 decoded=64; at_most(3) encoded=27 decoded=6
 RefusalCircle: ceilings encoded=261 decoded=256; at_most(3) encoded=29 decoded=24
 RefusalConcluded: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 RefusalDependency: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0

@@ -237,7 +237,7 @@ fn deployment_without_a_role_is_missing_and_never_watched() {
 fn task_sections_and_activity_sources_follow_the_executor() {
     use crate::state::{address::TaskSection, page::task};
     for executor in [
-        ChipExecutor::Agent { charter: 1, scope: None },
+        ChipExecutor::Agent { charter: 1, scope: None, kind: None },
         ChipExecutor::Procedure { connector: 2, kind: 3 },
         ChipExecutor::Party { party: 7 },
         ChipExecutor::Role { project: 1, role: 1 },
@@ -1147,7 +1147,7 @@ fn arranged_task() -> (Fixture, Box<[Request]>) {
 fn an_arranged_task_page_opens_its_watch_once() {
     let rows: [(ChipExecutor, Phase, &[Subject], &[Read]); 3] = [
         (
-            ChipExecutor::Agent { charter: 1, scope: None },
+            ChipExecutor::Agent { charter: 1, scope: None, kind: None },
             Phase::Running,
             &[Subject::Tree { task: 8, window: LIMITS.client.rows }, Subject::Run { task: 8, turn: None, offset: 0 }],
             &[Read::Activity { task: 8, before: None, thinking: false }],

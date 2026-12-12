@@ -126,7 +126,7 @@ fn due_job_with_holds(holds: Box<[tasks::Name]>) -> (Core, Limits) {
     (core, limits)
 }
 
-fn due_job_without_host(holds: Box<[tasks::Name]>) -> (Core, Limits) {
+pub(super) fn due_job_without_host(holds: Box<[tasks::Name]>) -> (Core, Limits) {
     make_due_job(holds, &limits())
 }
 

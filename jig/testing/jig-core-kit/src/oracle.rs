@@ -62,6 +62,7 @@ pub(crate) fn configuration(source: &root::Config) -> root::Config {
                 .collect(),
             settings: core::Settings {
                 agent_kind_marks: settings.agent_kind_marks.clone(),
+                agent_run_names: settings.agent_run_names.clone(),
                 private_tools: settings.private_tools.clone(),
                 endpoints: settings.endpoints.clone(),
                 deployment_provider: settings.deployment_provider,

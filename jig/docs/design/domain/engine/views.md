@@ -506,8 +506,7 @@ summary saves, and a page of jig's own could not have it.
   keeping only the project's agents and jobs. Each counts exactly once,
   by its phase (`../tasks/lifecycle.md`, 1 and 2):
   - *running:* active and preparing, claimed or running, counted under
-    its binding name (the scope of its project's charter), else its
-    charter's name, "agent" for a charter with none; every job "job";
+    its kind name (below); every job "job";
   - *queued:* active and due or backing off;
   - *idle:* active and idle;
   - *waiting:* in phase waiting;
@@ -525,6 +524,35 @@ summary saves, and a page of jig's own could not have it.
   the name counted above (`settings.md`, 1); `job` carries 0. Every count
   is whole: no window cuts it, and the bound on the names is derived from
   the live task limit (`../tasks/README.md`, section 6).
+- **An agent's kind name,** the name it is counted under and its chip
+  carries (`../../client/domain/contract/documents.md`, 1), at the newest
+  settings and the set the task records:
+  1. *its binding name* B (`project-charters.md`, 4, *Following*): its
+     scope's name where it is bound by name, else its charter M's name,
+     else "agent";
+  2. *its run names:* where it is bound by name, its project's charter's
+     `runs` where that names them (`project-charters.md`, 2); else the
+     startup map's entry for B (`settings.md`, 1, *Agent run names*);
+     else none. So a project's charter named as a deployment's takes
+     that name's entry, whatever its `settings`, unless it names its
+     own; one of another name keeps its own name; a composed charter's
+     task and an unbound one take M's entry;
+  3. *the name:* with run names, `first` while the task's kept run
+     reasons hold `first` (`../tasks/messages.md`, 6), else `later`;
+     without them, B.
+
+  The `first` bit is the one that selects a charter's `first` parts and
+  its `later` LLM choice: set at the task's making, kept through a retry
+  and a park kept by the run's own question, emptied when an activation
+  ends (a park idle, a finish, an end that holds the task). So the name
+  moves with that bit, with a move of the task's scope or set by
+  following, and, for an unbound task, with a settings change renaming
+  M; the bit can leave while the task is held, so the name can move with
+  no phase change. Following and a standing task's binding keep using
+  B: the kind name changes only what is counted and shown. temper's
+  goal's agent is so "designer" through its first activation and
+  "coordinator" after (temper's
+  `temper/docs/design/protocol/configuration/engine.md`, 9).
 - **One snapshot per project:** the core keeps, for each project whose
   summary is watched, the document it last made, and gives it to every
   watch of it, whatever their number. A watch admitted takes it as it is,
@@ -546,14 +574,23 @@ summary saves, and a page of jig's own could not have it.
   starts with none, as with watches (1).
 - **Marked by a move:** a task of the project entering, leaving or moving
   between the counts above, or changing the name counted while running,
-  marks its project's summary; any other change of a task, a
-  running agent's turn committed among them, does not. The core tells a
+  whatever moved its kind name, marks its project's summary; any other
+  change of a task, a running agent's turn committed among them, does
+  not. A live agent's kind name moving, in any phase, marks its chip
+  too, so every watch holding its line is delivered the move; a settings
+  change renaming M marks the chips and summaries of the agents whose
+  name it moves. The core tells a
   move by the contribution its last making counted for the task, which it
   keeps beside the snapshot, bounded by the project's live tasks and
   kept nowhere. A task of a project with no summary watched costs one
   comparison of its project.
 - **On the client's wire** only the layout moves
-  (`../../client/domain/contract/watches.md`, 1.1). Nothing stored changes.
+  (`../../client/domain/contract/watches.md`, 1.1), the chip's kind name
+  among it (`../../client/domain/contract/documents.md`, 1): a client at
+  the layout before is refused at its hello and reloads
+  (`../../protocol/client/versions.md`, 1). Nothing stored changes for
+  the summary; a project's charter's run names are stored with its set
+  (`project-charters.md`, 8).
 
 ## 8. Later
 

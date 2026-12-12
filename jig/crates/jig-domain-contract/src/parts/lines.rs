@@ -100,6 +100,8 @@ pub struct ChipDetails {
     pub executor: Executor,
     /// The project charter name held by an agent bound by name.
     pub scope: Option<Box<[u8]>>,
+    /// A live agent's kind name.
+    pub kind: Option<Box<[u8]>>,
     pub phase_since: Wall,
     /// Placement/adoption, never taken to mean that the agent started.
     pub run_since: Option<Wall>,

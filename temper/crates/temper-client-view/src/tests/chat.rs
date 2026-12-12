@@ -1061,12 +1061,9 @@ fn non_delegate_status_words_keep_their_precedence() {
     fixtures::task::phase(&mut held, c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 });
     let mut account = fixtures::terminal::state_task(1);
     account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
-    for (task, expected) in [
-        (person, b"waiting on an answer from you".as_slice()),
-        (paused, b"Paused"),
-        (held, b"Held"),
-        (account, b"Waiting for an account"),
-    ] {
+    for (task, expected) in
+        [(person, b"needs you".as_slice()), (paused, b"Paused"), (held, b"Held"), (account, b"Waiting for an account")]
+    {
         let root = asking_task_root(task, true, 1);
         let view = fixtures::browser_page_view(&root);
         assert_eq!(view.tree().nodes()[styled(view.tree(), crate::look::STATUS_LINE)].name.as_deref(), Some(expected));
@@ -1917,7 +1914,7 @@ fn working_dots_follow_each_status_in_the_browser_alone_including_asking_chats()
             let mut task = task.clone();
             task.chip = line.chip.clone();
             task.waits_on = line.waits_on.clone();
-            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
+            task.chip.executor = c::ChipExecutor::Agent { charter, scope: None, kind: None };
             deliver_chat(&mut root, watch, c::Delivery::Task(Box::new(task)));
             for browser in [false, true] {
                 let view = views.page(&root, browser);
@@ -2183,7 +2180,7 @@ fn a_closed_chat_says_what_it_ran_on() {
         (Some(model_effort("gpt-6-astra", Some("low"))), None, Some(1), 1, true, false, None),
     ] {
         let mut task = asking_task();
-        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None };
+        task.chip.executor = c::ChipExecutor::Agent { charter, scope: None, kind: None };
         task.activity = if caught_up { 1 } else { 2 };
         task.llm = own;
         if !closed {
@@ -2779,7 +2776,7 @@ fn bounded_composers(browser: bool) -> Box<[temper_client_domain::Domain]> {
     use temper_client_domain::Address;
     let mut agent = fixtures::task::document();
     agent.chip.task = TASK;
-    agent.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None };
+    agent.chip.executor = c::ChipExecutor::Agent { charter: 1, scope: None, kind: None };
     agent.priority = None;
     agent.acts = List::uncapped();
     agent.acts.push(c::Offered { act: c::ActKind::Message, admission: c::Admission::Allowed, effect: None }).unwrap();

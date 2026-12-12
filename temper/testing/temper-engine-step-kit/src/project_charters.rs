@@ -33,6 +33,7 @@ const EXAMPLE: Commit = [
 #[must_use]
 pub fn implementer() -> ProjectCharter {
     ProjectCharter {
+        runs: None,
         name: b"implementer".as_slice().into(),
         settings: b"implementer".as_slice().into(),
         instructions: WORDS.into(),
@@ -43,6 +44,7 @@ pub fn implementer() -> ProjectCharter {
 #[must_use]
 pub fn careful() -> ProjectCharter {
     ProjectCharter {
+        runs: None,
         name: b"careful".as_slice().into(),
         settings: b"implementer".as_slice().into(),
         instructions: b"Read the brief.".as_slice().into(),

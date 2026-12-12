@@ -116,7 +116,6 @@ default-filter = """
       | test(=playground::whiteboard_continues::whiteboard_cursor_fix_lands_after_its_laid_ci)
       | test(=playground::whiteboard_continues::whiteboard_translations_land_and_the_chat_hears)
       | test(=playground::whiteboard_continues::whiteboard_ask_temper_answers_a_fresh_opening)
-      | test(=playground::whiteboard_continues::whiteboard_triager_revises_its_now_on_new_words)
       | test(/^configuring::drafter_notes::/)
       | test(/^configuring::confinement::/)
       | test(=configuring::ended_goals::ended_goals_start_on_the_first_page_in_see_and_ctl)

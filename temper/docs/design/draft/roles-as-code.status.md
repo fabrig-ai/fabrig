@@ -1,10 +1,11 @@
 # roles-as-code: status
 
-2026-12-07. Where the design lags or departs from [roles-as-code.md](roles-as-code.md).
+2026-12-12. Where the design lags or departs from [roles-as-code.md](roles-as-code.md).
 
 - **Design lags:**
   - 4 and 8, step 4: `../protocol/configuration/stock-settings.md`, 1 and `../protocol/configuration/stock.md` keep charters 14 to 16 and charter 13's words, and `../domain/areas.md`, 6 and `../domain/agent/standing.md`, 2 say what holds once they go: the removal waits for dev.fabrig.ai to run the build that takes its triager over, which reaches it only once the goal building parts 1 to 5 lands, so part 6 is a later goal's (decided under the goal's requester's rules, 2026-12-07).
 - **Design departs:**
+  - 4 and 9: at the user's request, Whiteboard lays no standing Triager or files for it (`../protocol/setup/playground-laying.md`, 3.3).
   - 6: jig's `AmendStanding` takes any live standing task of the project whose requester is a person, not only one the deployment made, since 3's taking over amends a role a person started, and jig keeps no mark of which act made a task, which dev.fabrig.ai's store would carry as a second stored addition (jig's `domain/people/acts.md`, 3). The goal's designer decided, 2026-12-07.
   - 6: jig's `Close` of a standing task moves each live task it requested to its person, whoever funds it, since the goals a role starts are funded by the role (jig's `domain/authority.md`, 6.3), and 1 and 3 keep a role's work. The goal's designer decided, 2026-12-07.
   - 3 and 6: the deployment's amendment also gives a standing task another charter, named by the project's charter's name as a recipe names one, since 3 amends a role's charter and 8 moves dev.fabrig.ai's triager onto the project's `triager`, which no amendment of jig's `domain/tasks/changes.md`, 1 could (jig's `domain/engine/project-charters.md`, 4, *Named by its name*). The goal's designer decided, 2026-12-07.

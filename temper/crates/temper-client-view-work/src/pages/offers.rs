@@ -2,7 +2,7 @@
 use crate::{
     bindings::Bindings,
     look,
-    words::{Word, Words},
+    words::{Times, Word, Words},
 };
 use skein_ui::{Builder, Key, Role, Run, State, phrases::Hole};
 use temper_client_domain::{
@@ -15,7 +15,14 @@ use temper_client_domain::{
 };
 use temper_client_view_parts::copy_offers;
 
-pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, bindings: &mut Bindings) {
+pub(super) fn draw(
+    b: &mut Builder,
+    root: &Domain,
+    chat: &Chat,
+    words: &Words,
+    bindings: &mut Bindings,
+    times: &mut Times,
+) {
     let last = chat.accepts().last();
     let pending = if let Some(last) = last { last.answer == Accepted::Asked } else { false };
     let mut applying = None;
@@ -61,7 +68,11 @@ pub(super) fn draw(b: &mut Builder, root: &Domain, chat: &Chat, words: &Words, b
         status(b, &words.say(Word::OfferRepairApplying, &[Hole::Number(u64::from(offer))]));
     }
     if let Some(accept) = last {
-        if let Some(line) = copy_offers::accepted(accept, words) {
+        if pending {
+            let (line, next) = copy_offers::accepting(accept, times.now, words);
+            times.next = [times.next, next].into_iter().flatten().min();
+            status(b, &line);
+        } else if let Some(line) = copy_offers::accepted(accept, words) {
             if applying != Some(accept.offer.number) {
                 status(b, &line);
             }

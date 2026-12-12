@@ -424,9 +424,6 @@
     one at a time on a phone.
   - 7 and 15: Repositories at How work runs' foot, or in Deployment. The
     design keeps them with How work runs, as its second tab (lag 7).
-  - 2 and 15: `Chats` kept at its address, or folded away. The design
-    takes the default, kept, reached from Work's Chats filter
-    (`../client/pages/README.md`, *Work*).
   - 11.2 and 15: the drafter on the web as well as in the terminal. The
     design takes the default, both (`../domain/agent/agents.md`, 4).
   - 3 and 15: one brief across projects, written per person: which

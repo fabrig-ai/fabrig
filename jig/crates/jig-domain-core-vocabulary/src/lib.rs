@@ -78,7 +78,7 @@ pub use crate::{
     },
     settings::{
         charters::{Charter, CharterPart, Document},
-        project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault},
+        project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault, RunNames},
         templates::Template,
     },
     start::{Census, HeldLimit, Linked, ReadResults, Restore, RestoreRange, restore_cursor},
@@ -180,6 +180,8 @@ pub struct Settings {
     pub endpoints: Box<[EndpointFacts]>,
     /// Deployment-wide startup overrides for names in project summaries.
     pub agent_kind_marks: Box<[documents::summary::AgentKindMark]>,
+    /// Deployment-wide startup names for charter runs.
+    pub agent_run_names: Box<[documents::summary::AgentRunNames]>,
     /// Provider number for the application's services.
     pub deployment_provider: u16,
     /// The current catalogue by number: row `i` is setting `i + 1`, including holes

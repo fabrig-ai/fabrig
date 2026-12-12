@@ -3,6 +3,7 @@ use forge::{CopyChange, CopyOfferState as State, LandRefusal as Why};
 use temper_engine_step_kit::goal_hold;
 
 const PIN: [u8; 32] = [0x73; 32];
+const LIVE_CHANGE: CopyChange = CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
 
 fn pinned_holder() -> tasks::RunContext {
     let mut row = goal_hold::holder(Box::new([]));
@@ -51,7 +52,7 @@ fn selected(
     ask: u32,
     state: Option<State>,
     live: bool,
-    busy: bool,
+    change: Option<CopyChange>,
     live_way: Option<&[u8]>,
 ) -> Result<Selected, Why> {
     let project = 1;
@@ -61,9 +62,7 @@ fn selected(
         let mut row = forge::CopyRecord::new(task, 1, [1; 32]);
         row.next_offer = 3;
         row.offer = Some(offer(state));
-        if busy {
-            row.change = Some(CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None });
-        }
+        row.change = change;
         Some(row)
     } else {
         None
@@ -72,16 +71,16 @@ fn selected(
     select(person, call, copy.as_ref(), holder.as_ref(), None, live_way)
 }
 
-fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, busy: bool, why: Why) {
-    let Err(reason) = selected(person, ask, offer, live, busy, None) else { panic!("selected an offer") };
+fn refusal(person: u64, ask: u32, offer: Option<State>, live: bool, change: Option<CopyChange>, why: Why) {
+    let Err(reason) = selected(person, ask, offer, live, change, None) else { panic!("selected an offer") };
     assert_eq!(reason, why);
 }
 
 #[test]
 fn only_the_opening_way_can_pass_the_busy_check() {
-    let change = 88;
+    let change = LIVE_CHANGE.task;
     for (way, wanted) in [(b"land".as_slice(), Ok(Some(change))), (b"ship", Err(Why::Busy { change }))] {
-        let selection = selected(1, 2, Some(State::Standing), true, true, Some(way));
+        let selection = selected(1, 2, Some(State::Standing), true, Some(LIVE_CHANGE), Some(way));
         let repair = match selection {
             Ok(selected) => Ok(selected.repair),
             Err(why) => Err(why),
@@ -115,37 +114,46 @@ fn a_preliminary_landing_opens_waits_or_updates_only_in_its_way() {
 
 #[test]
 fn no_copy() {
-    refusal(1, 2, None, true, false, Why::NoCopy);
+    refusal(1, 2, None, true, None, Why::NoCopy);
 }
 #[test]
 fn ended_copy() {
-    refusal(1, 2, Some(State::Standing), false, false, Why::Ended);
+    refusal(1, 2, Some(State::Standing), false, None, Why::Ended);
 }
 #[test]
 fn only_requester() {
-    refusal(9, 2, Some(State::Standing), true, false, Why::NotRequester { person: 1 });
+    refusal(9, 2, Some(State::Standing), true, None, Why::NotRequester { person: 1 });
 }
 #[test]
 fn no_such_offer() {
-    refusal(1, 3, Some(State::Standing), true, false, Why::NoOffer);
+    refusal(1, 3, Some(State::Standing), true, None, Why::NoOffer);
 }
 #[test]
 fn an_unrecorded_number_is_not_superseded_by_the_landing_slot() {
-    refusal(1, 1, Some(State::Standing), true, false, Why::NoOffer);
+    refusal(1, 1, Some(State::Standing), true, None, Why::NoOffer);
 }
 #[test]
 fn retired_offer() {
-    refusal(1, 2, Some(State::Retired), true, false, Why::Retired);
+    refusal(1, 2, Some(State::Retired), true, None, Why::Retired);
 }
 #[test]
-fn landed_offer() {
-    refusal(1, 2, Some(State::Landed), true, false, Why::Landed);
+fn accepted_offer_without_a_change_did_not_land() {
+    refusal(1, 2, Some(State::Landed), true, None, Why::NotLanded);
+}
+#[test]
+fn accepted_offer_names_the_change_still_landing() {
+    refusal(1, 2, Some(State::Landed), true, Some(LIVE_CHANGE), Why::Landing { task: LIVE_CHANGE.task });
+}
+#[test]
+fn accepted_offer_has_landed_when_its_change_has_landed() {
+    let landed = CopyChange { landed: true, onto: Some([4; 32]), ..LIVE_CHANGE };
+    refusal(1, 2, Some(State::Landed), true, Some(landed), Why::Landed);
 }
 #[test]
 fn busy_copy_names_its_live_change() {
-    refusal(1, 2, Some(State::Standing), true, true, Why::Busy { change: 88 });
+    refusal(1, 2, Some(State::Standing), true, Some(LIVE_CHANGE), Why::Busy { change: LIVE_CHANGE.task });
 }
 #[test]
 fn ended_wins_over_the_missing_offer() {
-    refusal(9, 5, Some(State::Standing), false, true, Why::Ended);
+    refusal(9, 5, Some(State::Standing), false, Some(LIVE_CHANGE), Why::Ended);
 }

@@ -315,7 +315,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
         story.reach(1, n, Some(focus), Some(CHAT), Some(WORK));
         f::build(&mut view, &story.root);
         assert_current(&view, usize::from(n), look::PLAYGROUND_LIVE, title, count);
-        link(&mut view, "See the milestone’s goals".as_bytes(), Address::Work { task: WORK });
+        link(&mut view, b"Open the milestone", Address::Work { task: WORK });
         assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_HERE)).as_ref(), b"This page");
         assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_ELAPSED)).as_ref(), b"0 s");
     }
@@ -373,7 +373,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     assert_eq!(f::nodes_text(styled(view.tree(), look::PLAYGROUND_TERM)).as_ref(), b"temper: the Status tab");
     assert_eq!(story.root.pages().address(), &to);
     link(&mut view, b"A question", to.clone());
-    link(&mut view, "See the milestone’s goals".as_bytes(), Address::Work { task: WORK });
+    link(&mut view, b"Open the milestone", Address::Work { task: WORK });
     link(&mut view, b"Follow it on Home", HOME);
 
     story.reach(1, 9, None, Some(CHAT), Some(WORK));
@@ -381,7 +381,7 @@ fn milestone_shows_its_own_work_and_exact_question_then_next_pair() {
     f::build(&mut view, &story.root);
     assert_current(&view, 9, look::PLAYGROUND_FINISHED, b"Landed", b"Done");
     link(&mut view, b"A question", to);
-    link(&mut view, b"See the four landed goals", Address::Work { task: WORK });
+    link(&mut view, b"Open the milestone", Address::Work { task: WORK });
     story.press(&mut view, START_PAIR);
     story.reach(0, 4, None, Some(CHAT + 1), Some(WORK + 1));
     f::build(&mut view, &story.root);
@@ -455,14 +455,14 @@ fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() 
         bar.iter().any(|node| node.name.as_deref() == Some(b"Unfold the playground: Pair on a change, Done, Landed"))
     );
     assert!(!bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI)));
-    story.press(&mut view, b"Set up temper");
+    story.press(&mut view, b"Exit playground");
     f::build(&mut view, &story.root);
     assert!(!view.playground_folded());
 }
 
 #[test]
 fn a_folded_playground_can_retry_setup_after_an_end_limit() {
-    const SETUP: &[u8] = b"Set up temper";
+    const SETUP: &[u8] = b"Exit playground";
     const LEAVING: &[u8] = "Leaving the playground…".as_bytes();
     let mut story = Story::open(HOME);
     let mut view = f::browser_page_view(&story.root);

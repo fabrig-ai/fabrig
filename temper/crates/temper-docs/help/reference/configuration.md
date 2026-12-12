@@ -42,7 +42,7 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `[push]` | S E | public | a table | no push | the deployment's push |
 | `push.key` | S E | public | a nonempty data path, no NUL or relative .. component, at most 4096 bytes | required | the push key's file in the data directory |
 | `push.subject` | S E | public | a mailto: or https: subject, at most 256 visible ASCII bytes | required | where a push service may reach the operator |
-| `[agent_kind_marks]` | S E | public | a table of up to 256 charter names (not job) mapped to integers 1 to 5 | stock kind marks | marks for agent kind names; a present table replaces the whole stock map |
+| `[agent_kind_marks]` | S E | public | a table of up to 256 agent kind names (not job) mapped to integers 1 to 5 | stock kind marks | marks for agent kind names; a present table replaces the whole stock map |
 | `[programs]` | S W | public | a table | found or fetched | programs by their paths |
 | `programs.git` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH | the git executable |
 | `programs.claude` | S W | public | an absolute path, no NUL, at most 1048576 bytes | found on PATH or fetched | the Claude executable |
@@ -71,6 +71,10 @@ S: `temper-box`; E: `temper-engine`; W: `temper-worker`. Help lists public keys 
 | `test.google.transport.trust` | S E | test | a nonempty configuration path, no NUL or relative .. component, at most 4096 bytes | the machine's roots | the TLS trust file in the configuration directory |
 | `[test.push]` | S E | test | a table | the real push services | fake push services |
 | `test.push.services` | S E | test | 1 to 8 origins within 1024 bytes; HTTP only to loopback | required | the fake push services' origins |
+
+The stock kind marks are `chat` and `ask-temper` 1; `goal`, `designer` and `coordinator` 2;
+`implementer` 3; `reviewer` 4; and `triager` 5. The stock `goal` charter uses the kind name
+`designer` for its first run and `coordinator` for later runs. These run names are not set in `temper.toml`.
 
 ## Where each member of temper.json went
 

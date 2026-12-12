@@ -196,7 +196,7 @@ fn print_refuses_a_directory_not_its_own() {
 #[test]
 fn times_read_against_each_mockup_worlds_fixed_now() {
     for (name, expected) in [
-        ("chats-solo", "1 h 28 min"),
+        ("chats-solo", "1 h"),
         ("chats-reference", "50 min"),
         ("inbox-solo", "proposal"),
         ("inbox-solo", "12 min"),
@@ -208,10 +208,14 @@ fn times_read_against_each_mockup_worlds_fixed_now() {
         let sample = samples::samples().into_iter().find(|sample| sample.name == name).expect("named sample");
         let view = view(&sample);
         assert!(
-            view.tree()
-                .nodes()
-                .iter()
-                .any(|node| node.text.iter().any(|run| String::from_utf8_lossy(&run.text).contains(expected))),
+            view.tree().nodes().iter().any(|node| node.text.iter().any(|run| {
+                if name.starts_with("chats-") {
+                    node.styles.as_slice().contains(&temper_client_view::look::TIME)
+                        && run.text.as_ref() == expected.as_bytes()
+                } else {
+                    String::from_utf8_lossy(&run.text).contains(expected)
+                }
+            })),
             "{name}: {expected}"
         );
     }

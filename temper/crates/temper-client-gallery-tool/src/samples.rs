@@ -3072,8 +3072,15 @@ fn home_summary(name: &str) -> c::ProjectSummary {
         return crate::worlds::empty_summary();
     }
     let mut names = List::with_capacity(6);
-    for (name, count) in [("implementer", 5), ("goal", 2), ("agent", 1), ("job", 1), ("review", 1), ("triager", 1)] {
-        names.push(c::SummaryName { name: name.as_bytes().into(), count, mark: 0 }).expect("six names");
+    for (name, count, mark) in [
+        ("implementer", 5, 0),
+        ("coordinator", 2, 2),
+        ("agent", 1, 0),
+        ("job", 1, 0),
+        ("review", 1, 0),
+        ("triager", 1, 0),
+    ] {
+        names.push(c::SummaryName { name: name.as_bytes().into(), count, mark }).expect("six names");
     }
     c::ProjectSummary { names, queued: 2, idle: 1, waiting: 3, closing: 0, paused: 0, stuck: 3 }
 }

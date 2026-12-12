@@ -12,8 +12,8 @@ const STREAM: [u8; 16] = [11; 16];
 const HEARTBEAT: Duration = Duration::from_secs(1);
 // The fixture serves jig plus both Ops connector owners.
 const OWNERS: u32 = 3;
-// One initial inbox batch and one read/watch batch for each connector.
-const EXCHANGES: u32 = 3;
+// One initial inbox batch, one read/watch batch for each connector, and the keyed reserve.
+const EXCHANGES: u32 = 4;
 const INFRASTRUCTURE: u16 = 2;
 const OBSERVABILITY: u16 = 1;
 const ONE_PROJECT: u32 = 1;

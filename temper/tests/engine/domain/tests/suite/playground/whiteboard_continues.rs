@@ -1,5 +1,5 @@
 //! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
-use super::{Driver, core, engine, history, laid, laid_triager, whiteboard::lay_whiteboard};
+use super::{Driver, core, engine, history, laid, whiteboard::lay_whiteboard};
 use core::{reads, tasks as t};
 use jig_domain_contract::ops::{Batch, MessageKind, Op, party};
 use jig_domain_host::LinkUp;
@@ -178,27 +178,6 @@ fn whiteboard_ask_temper_answers_a_fresh_opening() {
             .starts_with(b"How whiteboard's work runs lives in its .temper/ files")
     );
     no_holds(&driver, "Ask temper chat");
-}
-
-#[test]
-fn whiteboard_triager_revises_its_now_on_new_words() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
-    let triager = laid::task(&numbers, b"triager");
-    let before = laid_triager::read_now(&mut driver, triager);
-    connect(&mut driver);
-    let words = b"How are the open issues looking now?";
-    say(&mut driver, triager, words);
-    let run = super::arrival::assignment(&driver, |run| run.task == triager);
-    assert!(run.messages.iter().any(|message| message.words.as_ref() == words));
-    play(&mut driver, &model(&screenplay), &run, None);
-    let after = laid_triager::read_now(&mut driver, triager);
-    assert_eq!((after.number, after.revision), (before.number, before.revision + 1));
-    assert_eq!(after.writer, core::notes::Author::Task { task: triager, attempt: run.attempt });
-    assert_eq!(
-        after.body.bytes.as_ref(),
-        b"#12: the cursor jitter fix is tracked.\n#13 PDF export and #14 board sorting are left for you."
-    );
-    no_holds(&driver, "Triager Now");
 }
 
 fn close_unrelated_pulls(
@@ -510,32 +489,9 @@ fn checkout_head(driver: &mut Driver, repo: &engine::ForgeRepository) -> api::Co
 }
 
 fn push(driver: &mut Driver, run: &engine::Assignment, path: &[u8], bytes: &[u8]) -> ChangeResource {
+    super::tours::push_files(driver, run, b"Whiteboard edit", &[(path, bytes)]);
+    driver.settle();
     let repo = &run.workspace.repositories[0];
-    let branch = repo.push.as_ref().expect("producer branch");
-    let commit = checkout_head(driver, repo);
-    let peer = driver.forge.as_mut().expect("forge");
-    let reply = Token::new(89);
-    let create = api::Op::Write(api::Write::CreateBranch { branch: branch.clone(), commit });
-    peer.call(reply, repo.provider, create, &driver.env.limits.forge.client);
-    let mut created = false;
-    for event in peer.replies() {
-        if matches!(&event, engine::Event::Forge(answer) if matches!(answer.as_ref(), super::forge::Event::Client(skein_forge_client::Event::Answered {
-            call, result: Ok(api::Answer::Branch(api::BranchCreation::Created)), ..
-        }) if *call == reply))
-        {
-            assert!(!created);
-            created = true;
-        } else {
-            driver.send(event);
-        }
-    }
-    assert!(created, "the worker's branch was created");
-    driver.settle();
-    let peer = driver.forge.as_mut().expect("forge");
-    let name = [repo.owner.as_ref(), b"/", &repo.name].concat();
-    let (forge, env) = peer.laying();
-    skein_fake_forge_domain::advance(forge, env, &name, branch, path, bytes, 2).expect("push agent's edit");
-    driver.settle();
     ChangeResource { connector: 1, kind: 2, resource: repo.tag }
 }
 

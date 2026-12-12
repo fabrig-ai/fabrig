@@ -950,7 +950,7 @@ impl Pages {
         match chat.tour_offer_ready(client, project, offer) {
             None => TourOffer::Reading,
             Some(false) => TourOffer::Stale,
-            Some(true) => match chat.accept_offer(offer, client, env.limits.forge, &mut self.serial, out) {
+            Some(true) => match chat.accept_offer(offer, client, env, &mut self.serial, out) {
                 Some(key) => TourOffer::Sent(key),
                 None => TourOffer::Stale,
             },
@@ -1376,7 +1376,7 @@ fn step_inner(
                 && let Some(chat) = &mut pages.chat
                 && chat.task == task
             {
-                let _sent = chat.accept_offer(offer, client, env.limits.forge, &mut pages.serial, out);
+                let _sent = chat.accept_offer(offer, client, env, &mut pages.serial, out);
             }
         }
         Event::Act { act: act @ (Act::Attach | Act::Detach { .. } | Act::Download { .. }) } => {
@@ -2387,6 +2387,12 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
     {
         return true;
     }
+    // Give the chat its pending keys before acts' catch-all redraw.
+    if let Some(chat) = &mut pages.chat
+        && (chat.files_told(env, client, &told, &mut pages.serial, out) || chat.copy_told(client, &told, env, out))
+    {
+        return true;
+    }
     if pages.builders.told(client, &told, &mut pages.serial, out)
         || pages.models.told(client, &told)
         || pages.choice.told(&told)
@@ -2397,11 +2403,6 @@ fn told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, out: 
         }
         pages.shown = pages.shown.checked_add(1).expect("pages shown fits");
         return false;
-    }
-    if let Some(chat) = &mut pages.chat
-        && (chat.files_told(env, client, &told, &mut pages.serial, out) || chat.copy_told(client, &told, env, out))
-    {
-        return true;
     }
     if let Told::Changed { handle } | Told::Ended { handle, .. } | Told::Page { handle, .. } = &told
         && let Some(page) = &mut pages.task_detail

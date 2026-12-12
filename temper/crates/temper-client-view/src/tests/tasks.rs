@@ -135,7 +135,7 @@ fn row(number: u64, name: &[u8], kind: &[u8], phase: c::ChipPhase) -> c::TaskLin
     let (executor, owner) = if kind == b"job" {
         (c::ChipExecutor::Job { kind: 4 }, c::Executor::Job { kind: 4 })
     } else {
-        (c::ChipExecutor::Agent { charter: 1, scope: Some(kind.into()) }, c::Executor::Agent { charter: 1 })
+        (c::ChipExecutor::Agent { charter: 1, scope: Some(kind.into()), kind: None }, c::Executor::Agent { charter: 1 })
     };
     row.chip.task = number;
     row.chip.title = f::goal::text(name);
@@ -237,15 +237,15 @@ fn contains(tree: &Tree, words: &[u8]) -> bool {
     skein_lib::bytes::find(&f::text(tree), words).is_some()
 }
 
-fn row_text(tree: &Tree, title: &[u8]) -> Box<[u8]> {
+fn row_at(tree: &Tree, title: &[u8]) -> usize {
     let link = f::find(tree, Role::Link, title).expect("task row by its title");
-    for (at, node) in tree.nodes().iter().enumerate() {
-        if node.id == link {
-            assert!(node.styles.as_slice().contains(&crate::look::TASKS_ROW));
-            return f::node_text(tree, at);
-        }
-    }
-    panic!("row link in tree");
+    let at = node_at(tree, link);
+    assert!(tree.nodes()[at].styles.as_slice().contains(&crate::look::TASKS_ROW));
+    at
+}
+
+fn row_text(tree: &Tree, title: &[u8]) -> Box<[u8]> {
+    f::node_text(tree, row_at(tree, title))
 }
 
 #[test]
@@ -374,6 +374,75 @@ fn census_summary(idle: u32) -> c::Delivery {
         paused: 0,
         stuck: 2,
     })
+}
+
+const GOAL_DESIGN: &[u8] = b"Design the release";
+const GOAL_COORDINATION: &[u8] = b"Coordinate the release";
+const GOAL_KIND_MARK: u8 = 2;
+
+fn goal_census() -> (World, c::Chip) {
+    const DESIGN_TASK: u64 = 19;
+    const COORDINATION_TASK: u64 = 20;
+    const ONE_PER_KIND: u32 = 1;
+    let mut w = World::new();
+    let (list, counts) = handles(&w.go(tasks_address(None)));
+    let mut design = row(DESIGN_TASK, GOAL_DESIGN, b"goal", running());
+    let mut coordination = row(COORDINATION_TASK, GOAL_COORDINATION, b"goal", running());
+    let mut names = List::uncapped();
+    for (row, name) in [(&mut design, b"designer".as_slice()), (&mut coordination, b"coordinator")] {
+        let c::ChipExecutor::Agent { kind, .. } = &mut row.chip.executor else { panic!("goal agent") };
+        *kind = Some(name.into());
+        names.push(c::SummaryName { name: name.into(), count: ONE_PER_KIND, mark: GOAL_KIND_MARK }).unwrap();
+    }
+    let chip = design.chip.clone();
+    w.window(list, &[design, coordination]);
+    w.deliver(
+        counts,
+        c::Delivery::Summary(c::ProjectSummary {
+            names,
+            queued: 0,
+            idle: 0,
+            waiting: 0,
+            closing: 0,
+            paused: 0,
+            stuck: 0,
+        }),
+    );
+    (w, chip)
+}
+
+fn goal_kind_dot(node: &Node) {
+    use crate::look::{HOME_TILE_KIND, HOME_TILE_KIND_MARKS};
+    let mark = HOME_TILE_KIND_MARKS[1]; // mark 2
+    assert!(node.styles.as_slice().contains(&HOME_TILE_KIND));
+    assert!(node.styles.as_slice().contains(&mark));
+}
+
+#[test]
+fn tasks_list_shows_each_goal_agents_kind_and_mark() {
+    let (w, _) = goal_census();
+    let terminal = f::page_view(&w.root);
+    let browser = f::browser_page_view(&w.root);
+    for view in [&browser, &terminal] {
+        let tree = view.tree();
+        knob(tree, b"Kind", &[b"All 2", b"coordinator 1", b"designer 1"], &[b"All 2"]);
+        for (chip, title, kind) in [
+            (b"coordinator 1".as_slice(), GOAL_COORDINATION, b"coordinator".as_slice()),
+            (b"designer 1", GOAL_DESIGN, b"designer"),
+        ] {
+            let chip = chip_node(tree, b"Kind", chip);
+            goal_kind_dot(&tree.nodes()[node_at(tree, chip)]);
+            let cell = row_at(tree, title).checked_add(1).expect("first row cell");
+            assert_eq!(f::node_text(tree, cell).as_ref(), kind);
+            goal_kind_dot(&tree.nodes()[cell]);
+        }
+    }
+    let print = terminal_text(&terminal);
+    for words in
+        ["coordinator 1", "designer 1", "coordinator · Coordinate the release", "designer · Design the release"]
+    {
+        assert!(skein_lib::bytes::find(&print, words.as_bytes()).is_some(), "terminal text missing {words:?}");
+    }
 }
 
 fn knob_nodes<'a>(tree: &'a Tree, label: &[u8]) -> &'a [Node] {
@@ -823,7 +892,23 @@ fn tasks_detail_head_names_the_task_and_only_the_kicker_links_back() {
     }
 }
 
-fn detail_head(tree: &Tree, words: &[u8], dot: bool) {
+#[test]
+fn tasks_detail_head_shows_the_live_kind_and_mark() {
+    const HEAD: &[u8] = "designer · Task 19".as_bytes();
+    let (mut w, chip) = goal_census();
+    let watch = detail_watch(&w.go(tasks_address(Some(chip.task))));
+    let mut selected = document(false);
+    selected.chip = chip;
+    w.deliver(watch, c::Delivery::Task(Box::new(selected)));
+    let terminal = f::page_view(&w.root);
+    let browser = f::browser_page_view(&w.root);
+    for view in [&browser, &terminal] {
+        goal_kind_dot(detail_head(view.tree(), HEAD, true));
+    }
+    assert!(skein_lib::bytes::find(&terminal_text(&terminal), HEAD).is_some());
+}
+
+fn detail_head<'a>(tree: &'a Tree, words: &[u8], dot: bool) -> &'a Node {
     for (at, head) in tree.nodes().iter().enumerate() {
         if !head.styles.as_slice().contains(&crate::look::TASKS_DETAIL_HEAD) {
             continue;
@@ -834,7 +919,7 @@ fn detail_head(tree: &Tree, words: &[u8], dot: bool) {
         assert!(kind.styles.as_slice().contains(&crate::look::TASKS_KIND));
         assert_eq!(kind.styles.as_slice().contains(&crate::look::HOME_TILE_KIND), dot);
         assert_eq!(f::node_text(tree, at).as_ref(), words);
-        return;
+        return kind;
     }
     panic!("task detail head missing");
 }

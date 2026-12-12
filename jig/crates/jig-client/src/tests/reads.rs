@@ -363,7 +363,7 @@ fn a_peer_version_refusal_ends_queued_reads_instead_of_admitting_them() {
 )]
 fn link_consequences_precede_the_next_domain_request() {
     let mut limits = fixtures::limits();
-    limits.exchanges = 3;
+    limits.exchanges = 4; // Three for reads and watch openings, one reserved for keyed requests.
     let mut client = Client::with_limits(limits, List::with_capacity(0));
     client.step(Event::SignIn { with: With::Held(fixtures::credential(&fixtures::CREDENTIAL)) });
     client.stream(fixtures::hello(jig_client_protocol_wire::VERSION));
@@ -391,6 +391,7 @@ fn link_consequences_precede_the_next_domain_request() {
     }
     for handle in [TASK, fixtures::ME] {
         client.step(Event::Read { handle, read: Readable::Jig(c::Read::Project { project: 1 }) });
+        assert!(client.requests().is_empty(), "the read waits while only keyed credit is free");
     }
     client.step(Event::SignIn { with: With::Held(fixtures::credential(&fixtures::NEW_CREDENTIAL)) });
     let mut closing = None;
@@ -433,11 +434,11 @@ fn link_consequences_precede_the_next_domain_request() {
         client.step(Event::Reply { exchange: *exchange, message: Box::new([]) });
         assert!(client.requests().is_empty(), "late old terminals only free credit");
     }
-    // Three reads occupy the exchange edge; the next
-    // two reads must wait, then leave in order as one slot is released.
+    // Three reads occupy all read-eligible credit; the next two wait,
+    // then leave in order as one slot is released.
     client.stream(fixtures::hello(jig_client_protocol_wire::VERSION));
     client.step(Event::Stored);
-    let opening = client.read(Handle { number: 300, ..TASK });
+    let blocker = client.read(Handle { number: 300, ..TASK });
     let first = client.read(TASK);
     let second = client.read(fixtures::ME);
     for number in [30, 31] {
@@ -445,7 +446,7 @@ fn link_consequences_precede_the_next_domain_request() {
             handle: Handle { number, ..TASK },
             read: Readable::Jig(c::Read::Project { project: u32::try_from(number).unwrap() }),
         });
-        assert!(client.requests().is_empty(), "the edge is occupied");
+        assert!(client.requests().is_empty(), "only keyed credit is free");
     }
     client.step(Event::Reply { exchange: first, message: fixtures::unknown_read() });
     let mut bytes = None;
@@ -470,7 +471,7 @@ fn link_consequences_precede_the_next_domain_request() {
     for request in client.requests() {
         assert_no_exchange(request);
     }
-    client.step(Event::Reply { exchange: opening, message: fixtures::unknown_read() });
+    client.step(Event::Reply { exchange: blocker, message: fixtures::unknown_read() });
     for request in client.requests() {
         if let Request::Exchange { message: Message::Read(_), .. } = request {
             panic!("releasing another exchange sends no read twice");

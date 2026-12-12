@@ -897,10 +897,19 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
         escape: if walking { Event::EndWalk } else { Event::Aside { object: question.object } },
     }
 }
-pub(super) fn draw(b: &mut Builder, list: &Options, binds: &mut Binds, offer_refusal: Option<&[u8]>) {
+pub(super) fn draw(
+    b: &mut Builder,
+    list: &Options,
+    binds: &mut Binds,
+    offer_status: Option<(&[u8], skein_ui::Style)>,
+    notice: Option<&[u8]>,
+) {
     b.open(Role::Region);
     b.region(look::LIST);
-    if let Some(line) = offer_refusal {
+    if let Some((line, style)) = offer_status {
+        text(b, Role::Paragraph, line, Some(style));
+    }
+    if let Some(line) = notice {
         text(b, Role::Paragraph, line, Some(look::SIGNAL));
     }
     if let Some(head) = &list.head {

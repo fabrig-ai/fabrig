@@ -117,6 +117,27 @@ it (`../../client/tui/pages/copy.md`, 10).
   they are in, as the documents' reads do (`../documents/README.md`, 8).
   A side is never kept: each read reads its files' sides again. A walk
   is kept (below).
+- **A read keeps its place:** a read under way passes the place its
+  answered call held to its next forge read, asked once that place is
+  reclaimed and before the engine's read line
+  (`../forge/keeping-up.md`, 3, *A freed call goes to the line first*)
+  or the forge client's keeping reads (skein's `forge/client.md`, 5,
+  *Refused at the entrance*) can take it. So neither its own finished
+  call, nor a keeping read queued meanwhile, nor a line formed meanwhile
+  leaves it busy partway. The user's report
+  of 2026-12-12: every read of one chat's changes was held 6 to 29
+  seconds, then ended busy, ask after ask. Each step had asked its next
+  forge read in the decision that answered its last, while the finished
+  call's place still counted, so a walk held two of the forge client's
+  four places (`forge.client.pending`) at each step. The keeping reads,
+  queued whenever a place is free, took the others, and a walk of tens of
+  reads met a full client partway. It ended busy, keeping nothing (*A
+  walk kept*), and the client's next ask walked again from its first
+  page: held for its walk so far, its reads paced by the client's two
+  calls in flight (`forge.client.calls`) and its window, then busy. The
+  busy was the engine's own forge client's, not the forge's or its
+  connector's: a connector's busy reaches the client as an invalid
+  answer, never as busy (skein's `forge/client.md`, 2.3).
 - **A walk kept:** the engine keeps the 16 walks it finished or used
   last, each by the repository it read and its two commits, `from` and
   `to`: the changed paths it found with their objects, and where it
@@ -146,7 +167,15 @@ In this order, the first that holds answering:
 3. **A last turn not known** (2): a `turn` read of a record without a
    start, including a record from before this member was kept, is
    refused until its next turn: `task T's last turn is not known yet`.
-4. **A forge read that fails:** refused naming the forge's error, as the
+4. **A busy forge at its start:** before its first forge read, a read
+   that finds the engine's reads in flight at their bound, the forge
+   client with no place for it (`has_room`), or its request budget
+   holding every class (`is_held`; skein's `forge/client.md`, 6) ends
+   busy then (jig's `Why::Busy`), with no forge read, rather than wait
+   for the forge and hold the client's exchange meanwhile. Under way, it
+   waits for the budget as any fresh read does, since ending it would
+   lose its walk so far (5, *A read keeps its place*).
+5. **A forge read that fails:** refused naming the forge's error, as the
    documents' reads name it; but a forge read refused busy
    (`Error::Busy`: the forge client's admission full, its read line
    waiting, or the engine's own reads in flight at their bound) ends the
@@ -221,7 +250,11 @@ Focused, in the crates' own tests:
 - **Who reads it:** a reader who may not read the chat refused with no
   forge read made; a task with no copy; a forge read's error named; a
   forge read refused busy, during the walk or at its first read, ending
-  the read busy with no words.
+  the read busy with no words; a read asked while the forge client's
+  budget holds ending busy at once, with no forge read.
+- **A read keeps its place:** a walk under way, every other place of the
+  forge client held by keeping reads, reads to its end and answers its
+  files, never busy partway.
 - **skein's line diff:** counts agreeing with `unified`'s lines; a long
   text with one change diffed as a short one.
 - **The wire:** the read and its answer round trip.
@@ -244,3 +277,8 @@ Focused, in the crates' own tests:
   kept*, is still about 90 reads, a run's end reading the counts.
   Skein's, for every reader of trees: its forge client bounds every
   list but `Branches`' by `rows` (skein's `forge/client.md`, 2.3).
+- **A walk kept partway:** a walk a busy or failed forge read ended
+  under way kept where it stopped, so the next ask of its pair reads on
+  from there rather than from its first page. Until then a walk under
+  way ends busy only for what 6, 5 names, and a rate refusal the forge
+  gives under way holds it until the forge's reset.

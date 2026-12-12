@@ -588,7 +588,7 @@ const INDEPENDENT_READS: u32 = 64;
 fn independent_reads_refuse_cancel_once_and_reuse_room() {
     let limits = Limits {
         domain: DomainLimits { handles: 0, watches: 1, reads: INDEPENDENT_READS, ..fixtures::domain_limits() },
-        exchanges: INDEPENDENT_READS,
+        exchanges: INDEPENDENT_READS + 1, // Send every admitted read while reserving one credit for keyed requests.
     };
     let mut c = Client::with_limits(limits, skein_lib::List::with_capacity(0));
     c.sign_in();

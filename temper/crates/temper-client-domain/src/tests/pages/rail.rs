@@ -41,13 +41,18 @@ const ORDINARY: Parts = Parts {
     how: true,
     new: New::Change,
 };
-const ORDINARY_TABS: Tabs = Tabs { needs: true, count: 0, cut: false, ask: false, deployment: false };
+const ORDINARY_TABS: Tabs = Tabs { needs: true, chats: true, count: 0, cut: false, ask: false, deployment: false };
 
 #[test]
 fn parts_follow_each_rails_rule_and_to_begin_cut() {
     for (name, facts, expected, expected_tabs) in [
         ("no facts", BASE, ORDINARY, ORDINARY_TABS),
-        ("across projects", Facts { across: true, ..BASE }, Parts { work: false, ..ORDINARY }, ORDINARY_TABS),
+        (
+            "across projects",
+            Facts { across: true, ..BASE },
+            Parts { work: false, ..ORDINARY },
+            Tabs { chats: false, ..ORDINARY_TABS },
+        ),
         ("one project", Facts { projects: 1, ..BASE }, ORDINARY, ORDINARY_TABS),
         ("two projects", Facts { projects: PROJECTS, ..BASE }, Parts { all_projects: true, ..ORDINARY }, ORDINARY_TABS),
         (
@@ -88,7 +93,7 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
             "to begin",
             Facts { beginning: true, ..BASE },
             Parts { needs_you: false, work: false, how: true, new: New::Chat, ..ORDINARY },
-            Tabs { needs: false, deployment: true, ..ORDINARY_TABS },
+            Tabs { needs: false, chats: false, deployment: true, ..ORDINARY_TABS },
         ),
         (
             "to begin with every fact",
@@ -113,7 +118,7 @@ fn parts_follow_each_rails_rule_and_to_begin_cut() {
                 how: true,
                 new: New::Chat,
             },
-            Tabs { needs: false, count: NEEDS, cut: true, ask: true, deployment: true },
+            Tabs { needs: false, chats: false, count: NEEDS, cut: true, ask: true, deployment: true },
         ),
     ] {
         let parts = rail::parts(&facts);

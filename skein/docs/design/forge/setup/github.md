@@ -14,12 +14,13 @@ lookup carry none.
 `Manifest { forge, target }` makes the form that sends the person's
 browser to GitHub to make the App. `target` is `Personal` or `Org(login)`.
 
-- **A pure function** of the given values: the proposed App name, taken
-  as given; GitHub's web origin, `<web>`, which is
-  `https://github.com` or the fake's (../github-app.md, section 2); the
-  deployment's URL; the redirect and setup addresses on the owner's
-  clients' listener, whole URLs; and the state, which the host draws
-  (1.7).
+- **A pure function** of the owner's word, GitHub's web origin `<web>`
+  (`https://github.com` or the fake's; ../github-app.md, section 2),
+  the deployment's URL, the whole redirect and setup URLs on the owner's
+  clients' listener, and the host's draws. The proposed App name is
+  `<word>-<random>`, with six lowercase hex digits from three fresh
+  bytes drawn separately from the state (1.7). The name is at most
+  `name_bytes`.
 - **The manifest:** `name`; `url`, the deployment's; `public` true;
   `redirect_url`, the redirect address; `setup_url`, the setup address,
   with `setup_on_update` true; `hook_attributes`, the URL

@@ -124,7 +124,7 @@ impl Page {
 }
 
 const PROCEDURE: c::ChipExecutor = c::ChipExecutor::Procedure { connector: f::FORGE, kind: 1 };
-const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: f::chat::CHAT_CHARTER, scope: None };
+const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: f::chat::CHAT_CHARTER, scope: None, kind: None };
 
 fn owner(executor: c::ChipExecutor, priority: Option<u32>) -> c::Task {
     let mut task = f::task::document();

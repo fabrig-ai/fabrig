@@ -1,4 +1,4 @@
-//! Expand stock chat, goal, change, review, repair, standing and status turns
+//! Expand stock chat, goal, change, review, repair and status turns
 //! (temper/docs/design/protocol/setup/playground.md, 4–5).
 use super::source::{
     self, Build, Chat, File, Fix, Goal, Patch, Piece, Question, ReviewFix, Route, Shape, Source, Text,
@@ -17,8 +17,6 @@ const HEAD: Take = Take::system(b"head", b"\nHead: ", b"\n");
 const CREDIT: Take = Take::conversation(b"question", b", question ", b" answerer task ");
 const ASKER: Take = Take::conversation(b"asker", b"Question from task ", b" (passed from task ");
 const OFFER: Take = Take::conversation(b"offer", b"offer ", b", way `");
-const NOW: Take = Take::conversation(b"now", b"Note ", b" revision ");
-const REVISION: Take = Take::conversation(b"revision", b" revision ", b": now\n");
 
 pub(super) const REVIEW_TITLE: &[u8] = b"Its pull request's title, supporting evidence: ";
 const PULL: Take = Take::system(b"pull", b"\nPull request: #", b"\n");
@@ -32,13 +30,13 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
     let mut cued = List::with_capacity(crate::llm::SCRIPT_COUNT);
     let mut asked = List::with_capacity(crate::llm::SCRIPT_COUNT);
     for reply in &source.ask_temper {
-        let mut script = Script::new(&reply.request, false);
+        let mut script = Script::new(&reply.request, None);
         script.counted(Turn::say(&reply.say));
         keep(&mut asked, script)?;
     }
     for chat in &source.chats {
         keep(&mut cued, expand_chat(source, chat)?)?;
-        if chat.toured {
+        if chat.tour_pace.is_some() {
             // Same play when the request is in the first user message instead of Task.
             let mut as_request = expand_chat(source, chat)?;
             as_request.cue.clone_from(&chat.request);
@@ -46,30 +44,29 @@ pub(super) fn expand(source: &Source) -> Result<Text, Refusal> {
         }
     }
     for piece in &source.pieces {
-        let toured = toured(source, piece);
+        let pace = tour_pace(source, piece);
         match &piece.shape {
             Shape::Milestone(_) => {}
             Shape::Patch(patch) => {
                 // The land way has no implementer of its own.
                 if !handed(source, piece) {
-                    keep(&mut cued, implement(&piece.title, &piece.words, &patch.files, toured, None))?;
+                    keep(&mut cued, implement(&piece.title, &piece.words, &patch.files, pace, None))?;
                 }
-                fixes(&mut cued, &piece.title, patch, toured)?;
+                fixes(&mut cued, &piece.title, patch, pace)?;
             }
             Shape::Goal(goal) => {
-                keep(&mut cued, goal_script(piece, goal, toured))?;
+                keep(&mut cued, goal_script(piece, goal, pace))?;
                 let (build, policy) = match &goal.route {
                     Route::Build(build) => (build, None),
                     Route::Ask(question) => (&question.change, Some(POLICY)),
                 };
-                build_script(&mut cued, build, toured, policy)?;
+                build_script(&mut cued, build, pace, policy)?;
             }
         }
     }
     // Specific review subjects precede the common receipt prefix at the same
     // byte. The brief's named head is still read before returning any verdict.
     keep(&mut cued, ordinary_review(&source.review_approval))?;
-    keep(&mut cued, triager(source))?;
     // A completed milestone is listed before the open findings in the ordinary brief.
     keep(&mut cued, status(b"\n- Comments on boards: complete at ", &source.status_comments_complete))?;
     keep(
@@ -119,23 +116,21 @@ fn handed(source: &Source, piece: &Piece) -> bool {
     false
 }
 
-fn toured(source: &Source, piece: &Piece) -> bool {
+fn tour_pace(source: &Source, piece: &Piece) -> Option<u32> {
     for chat in &source.chats {
-        if !chat.toured {
-            continue;
-        }
+        let Some(pace) = chat.tour_pace else { continue };
         let offer = chat.offer.as_ref().expect("tour offers work");
         let offered = source.piece(&offer.work);
         if offered.name == piece.name {
-            return true;
+            return Some(pace);
         }
         if let Shape::Milestone(goals) = &offered.shape
             && goals.contains(&piece.name)
         {
-            return true;
+            return Some(pace);
         }
     }
-    false
+    None
 }
 
 pub(super) fn task_cue(title: &[u8]) -> Text {
@@ -145,7 +140,7 @@ pub(super) fn task_cue(title: &[u8]) -> Text {
 
 fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     let cue = task_cue(&chat.request);
-    let mut script = Script::new(&cue, chat.toured);
+    let mut script = Script::new(&cue, chat.tour_pace);
     let Some(offer) = &chat.offer else {
         script.add(b"", Turn::say(chat.say.as_deref().expect("words-only chat")));
         return Ok(script);
@@ -285,8 +280,8 @@ fn goal_lines(source: &Source, goals: &[Text], path: &Path, out: &mut skein_lib:
     Ok(())
 }
 
-fn goal_script(piece: &Piece, goal: &Goal, toured: bool) -> Script {
-    let mut script = Script::new(&task_cue(&piece.title), toured);
+fn goal_script(piece: &Piece, goal: &Goal, pace: Option<u32>) -> Script {
+    let mut script = Script::new(&task_cue(&piece.title), pace);
     script.add(DELEGATED, report_note(&goal.report));
     script.add(NOTE_WRITTEN, Turn::tools(Box::new([wait()])));
     // A real delegated landing supplies the result; an unrelated wake does not
@@ -366,95 +361,24 @@ fn scope() -> Json {
     obj(Box::new([(b"kind", s(b"goal")), (b"project", s(b"{{#project}}")), (b"goal", s(b"{{#task}}"))]))
 }
 
-fn headline(words: &[u8]) -> &[u8] {
-    let at = skein_lib::bytes::find(words, b"\n").unwrap_or(words.len());
-    words.get(..at).expect("first line in words")
-}
-
-fn now_detail(words: &[u8]) -> &[u8] {
-    words.strip_prefix(headline(words)).expect("words start with headline").strip_prefix(b"\n").unwrap_or(b"")
-}
-
-fn triager(source: &Source) -> Script {
-    // Standing runs pass the Task section in the opening message.
-    const ROLE_TASK: Take = Take::conversation(b"task", b"[This task: ", b",");
-    const ROLE_PROJECT: Take = Take::conversation(b"project", b", in project ", b"]");
-    let role = &source.triager;
-    let change = source.piece(&role.start);
-    let standing = source.arrival.triager.as_ref().expect("Whiteboard has a Triager");
-    let mut script = Script::new(&task_cue(&standing.words), false);
-    let revise = Turn::call(
-        b"note",
-        obj(Box::new([
-            (b"scope", scope()),
-            (b"description", s(b"now")),
-            (b"headline", s(headline(&role.again))),
-            (b"body", s(now_detail(&role.again))),
-            (b"name", s(b"{{#now}}")),
-            (b"recalled", s(b"{{#revision}}")),
-        ])),
-    )
-    .taking(&[ROLE_TASK, ROLE_PROJECT, NOW, REVISION]);
-    let initial = Turn::call(
-        b"note",
-        obj(Box::new([
-            (b"scope", scope()),
-            (b"description", s(b"now")),
-            (b"headline", s(headline(&standing.now))),
-            (b"body", s(now_detail(&standing.now))),
-        ])),
-    )
-    .taking(&[ROLE_TASK, ROLE_PROJECT]);
-    // A recall receipt puts the headline directly below the description.
-    // The brief's NotesIndex only lists `N rR: now`, without the body.
-    // If both reads come back together, the Now hit outranks #12.
-    let recalled = read::joined(&[b": now\n", headline(&standing.now)]);
-    let recalled_again = read::joined(&[b": now\n", headline(&role.again)]);
-    let revision_turn = script.turns.len();
-    script.add(&recalled, revise);
-    if recalled_again != recalled {
-        script.inputs.push((recalled_again, revision_turn)).expect("the revised Now shares its revision turn");
-    }
-    script.add(DELEGATED, initial);
-    script.add(NOTE_WRITTEN, Turn::tools(Box::new([wait()])));
-    script.add(
-        &role.read_issue,
-        Turn::call(
-            b"start",
-            obj(Box::new([(b"way", s(b"change")), (b"words", s(&source::words(&change.title, &change.words)))])),
-        ),
-    );
-    script.add(
-        b"",
-        Turn::tools(Box::new([
-            call(
-                b"recall",
-                obj(Box::new([
-                    (b"kind", s(b"search")),
-                    (b"scopes", array(Box::new([scope()]))),
-                    (b"query", s(b"now")),
-                ])),
-            ),
-            call(b"read_issues", obj(Box::new([(b"what", s(b"items")), (b"item_kind", s(b"issue"))]))),
-        ]))
-        .taking(&[ROLE_TASK, ROLE_PROJECT]),
-    );
-    script
-}
-
 fn status(cue: &[u8], words: &[u8]) -> Script {
-    let mut script = Script::new(cue, false);
+    let mut script = Script::new(cue, None);
     script.counted(report(words));
     script
 }
 
-fn build_script(scripts: &mut List<Script>, build: &Build, toured: bool, policy: Option<Take>) -> Result<(), Refusal> {
-    keep(scripts, implement(&build.title, &build.words, &build.patch.files, toured, policy))?;
-    fixes(scripts, &build.title, &build.patch, toured)
+fn build_script(
+    scripts: &mut List<Script>,
+    build: &Build,
+    pace: Option<u32>,
+    policy: Option<Take>,
+) -> Result<(), Refusal> {
+    keep(scripts, implement(&build.title, &build.words, &build.patch.files, pace, policy))?;
+    fixes(scripts, &build.title, &build.patch, pace)
 }
 
-fn implement(title: &[u8], words: &[u8], files: &[File], toured: bool, policy: Option<Take>) -> Script {
-    let mut script = Script::new(&task_cue(title), toured);
+fn implement(title: &[u8], words: &[u8], files: &[File], pace: Option<u32>, policy: Option<Take>) -> Script {
+    let mut script = Script::new(&task_cue(title), pace);
     // Smith requires a read before replacing a file already in the checkout.
     script.counted(reads(files, None));
     let patch = writes(files);
@@ -466,24 +390,24 @@ fn implement(title: &[u8], words: &[u8], files: &[File], toured: bool, policy: O
     script
 }
 
-fn fixes(scripts: &mut List<Script>, title: &[u8], patch: &Patch, toured: bool) -> Result<(), Refusal> {
+fn fixes(scripts: &mut List<Script>, title: &[u8], patch: &Patch, pace: Option<u32>) -> Result<(), Refusal> {
     if let Some(review) = &patch.review_fix {
-        keep(scripts, reviewer(&read::joined(&[REVIEW_TITLE, title]), review, toured))?;
-        let mut repair = Script::new(b"## Task\n\nRepair gate ", toured);
+        keep(scripts, reviewer(&read::joined(&[REVIEW_TITLE, title]), review, pace))?;
+        let mut repair = Script::new(b"## Task\n\nRepair gate ", pace);
         repair.add(b"file written", change(title, &review.fix.words));
         repair.add(&review.before, writes(&review.fix.files));
         repair.add(b"", reads(&review.fix.files, None));
         keep(scripts, repair)?;
     }
     if let Some(fix) = &patch.ci_fix {
-        keep(scripts, ci_repair(title, fix, toured))?;
+        keep(scripts, ci_repair(title, fix, pace))?;
     }
     Ok(())
 }
 
-fn ci_repair(title: &[u8], fix: &Fix, toured: bool) -> Script {
+fn ci_repair(title: &[u8], fix: &Fix, pace: Option<u32>) -> Script {
     // The marker fails on the goal's change before the closer lands the goal.
-    let mut repair = Script::new(b"## Task\n\nRepair CI at ", toured);
+    let mut repair = Script::new(b"## Task\n\nRepair CI at ", pace);
     repair.add(b"file written", change(title, &fix.words));
     repair.add(b"file created", change(title, &fix.words));
     repair.add(b"removed", writes(&fix.files));
@@ -493,7 +417,7 @@ fn ci_repair(title: &[u8], fix: &Fix, toured: bool) -> Script {
 }
 
 fn ordinary_review(approval: &[u8]) -> Script {
-    let mut script = Script::new(REVIEW_TITLE, false);
+    let mut script = Script::new(REVIEW_TITLE, None);
     script.add(b"\n->\n", verdict(b"1", approval));
     script.add(
         b"",
@@ -506,8 +430,8 @@ fn ordinary_review(approval: &[u8]) -> Script {
     script
 }
 
-fn reviewer(cue: &[u8], fix: &ReviewFix, toured: bool) -> Script {
-    let mut script = Script::new(cue, toured);
+fn reviewer(cue: &[u8], fix: &ReviewFix, pace: Option<u32>) -> Script {
+    let mut script = Script::new(cue, pace);
     script.add(&fix.before, verdict(b"2", &fix.fix.words));
     script.add(&fix.after, verdict(b"1", &fix.approved));
     script.add(
@@ -579,14 +503,14 @@ fn writes(files: &[File]) -> Turn {
 
 struct Script {
     cue: Text,
-    toured: bool,
+    pace: Option<u32>,
     turns: List<Turn>,
     inputs: List<(Text, u32)>,
 }
 
 impl Script {
-    fn new(cue: &[u8], toured: bool) -> Self {
-        Self { cue: cue.into(), toured, turns: List::with_capacity(TURNS), inputs: List::with_capacity(TURNS) }
+    fn new(cue: &[u8], pace: Option<u32>) -> Self {
+        Self { cue: cue.into(), pace, turns: List::with_capacity(TURNS), inputs: List::with_capacity(TURNS) }
     }
 
     fn counted(&mut self, turn: Turn) {
@@ -606,8 +530,8 @@ impl Script {
         out.key(b"cue");
         out.string(&self.cue);
         out.key(b"pace");
-        if self.toured {
-            super::value(&source.forge.document, source.tour_pace, out);
+        if let Some(pace) = self.pace {
+            super::value(&source.forge.document, pace, out);
         } else {
             out.object_start();
             out.key(b"reply_ms");

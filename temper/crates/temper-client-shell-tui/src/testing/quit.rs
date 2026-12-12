@@ -121,7 +121,7 @@ impl Read {
                 value: w::ChipFields {
                     task: number,
                     title: w::DocumentText { bytes: title.into(), cut: false },
-                    executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None }),
+                    executor: w::ChipExecutor::Agent(w::ChipExecutorAgent { charter: 7, scope: None, kind: None }),
                     phase,
                     details: 1,
                 },

@@ -145,6 +145,8 @@ pub enum ChipExecutor {
         charter: u32,
         /// The project's charter name when bound by name.
         scope: Option<Box<[u8]>>,
+        /// The kind name while the agent's task is live.
+        kind: Option<Box<[u8]>>,
     },
     /// A connector procedure.
     Procedure {

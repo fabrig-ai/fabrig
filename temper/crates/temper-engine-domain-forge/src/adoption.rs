@@ -389,7 +389,9 @@ impl Domain {
             | crate::LandRefusal::NoOffer
             | crate::LandRefusal::Superseded { .. }
             | crate::LandRefusal::Retired
+            | crate::LandRefusal::Landing { .. }
             | crate::LandRefusal::Landed
+            | crate::LandRefusal::NotLanded
             | crate::LandRefusal::Started { .. }
             | crate::LandRefusal::Busy { .. }
             | crate::LandRefusal::HeadMoved { .. }

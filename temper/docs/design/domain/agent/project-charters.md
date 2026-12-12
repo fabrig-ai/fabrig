@@ -104,10 +104,14 @@ form and the check before it lands are `../../protocol/temper-dir.md`,
     `.temper/charters/NAME.md` among them, read by
     `../../protocol/temper-dir.md`, 3.3: its name, its `settings` or its
     own name, its instructions and its parts, each part's reasons as
-    jig names them;
+    jig names them, and its `runs` where the file names them, else none,
+    so that jig gives its tasks the stock run names for its name
+    (`../../protocol/configuration/engine.md`, 9; jig's
+    `jig/docs/design/domain/engine/views.md`, 7);
   - with, for each recipe of each offered way whose `agent` is composed
     in place, one composed charter keyed by the way's name and the
-    recipe's (`../ways/README.md`, 5);
+    recipe's (`../ways/README.md`, 5), with no run names: its files'
+    `runs` aren't read into it;
   - else, where the core holds a set for the project, an empty one, so
     its new tasks run as before; else nothing.
   - Its `source` is the home's name and the first 12 hex digits of the

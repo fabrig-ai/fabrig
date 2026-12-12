@@ -590,9 +590,7 @@ fn a_waiting_milestone_has_the_work_head_and_parts_but_no_closer_row() {
     timeline::milestone_lines(&page, &shown, &bindings);
 }
 
-#[test]
-fn live_now_follows_requesters_and_keeps_census_state_order() {
-    let mut page = waiting_milestone(AT);
+fn project_live_watch(page: &Fixture) -> Token {
     let mut watch = None;
     for request in &page.out {
         if let Request::Unlinked {
@@ -608,21 +606,46 @@ fn live_now_follows_requesters_and_keeps_census_state_order() {
             assert_eq!(watch.replace(*found), None);
         }
     }
-    let watch = watch.expect("Work's live tasks watch");
+    watch.expect("Work's live tasks watch")
+}
+
+#[test]
+fn live_now_shows_the_kind_of_a_milestones_goal_agent() {
+    let mut page = open(&document(MILESTONE, MILESTONE_TITLE, b"milestone"));
+    let watch = project_live_watch(&page);
+    let mut goal = part(GOAL, MILESTONE, GOAL_TITLE, b"goal");
+    goal.chip.executor = c::ChipExecutor::Agent {
+        charter: 3,
+        scope: Some(b"goal".as_slice().into()),
+        kind: Some(b"designer".as_slice().into()),
+    };
+    page.live(watch, &[goal]);
+    let (shown, _) = tree(&page);
+    let live = section_named(&shown, b"Live now");
+    let sections = children(&shown, live);
+    let rows = children(&shown, sections[1]);
+    let cells = children(&shown, rows[0]);
+    assert_eq!(subtree_text(&shown, cells[0]).as_ref(), b"designer");
+}
+
+#[test]
+fn live_now_follows_requesters_and_keeps_census_state_order() {
+    let mut page = waiting_milestone(AT);
+    let watch = project_live_watch(&page);
     let mut chat = part(timeline::CHAT, 999, b"The starting chat", b"chat");
     chat.flags.conversation = true;
-    chat.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"chat".as_slice().into()) };
+    chat.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"chat".as_slice().into()), kind: None };
     chat.requester = c::Requester::Person(f::chat::PARTY);
     chat.waits_on = c::WaitsOn::Delegates;
     chat.wait = None;
     let myself = part(MILESTONE, timeline::CHAT, MILESTONE_TITLE, b"milestone");
     let mut goal = part(GOAL, MILESTONE, GOAL_TITLE, b"goal");
     goal.tracked = Some(1);
-    goal.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"goal".as_slice().into()) };
+    goal.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"goal".as_slice().into()), kind: None };
     goal.work = GOAL;
     goal.recipes = document(GOAL, GOAL_TITLE, b"goal").recipes;
     let mut worker = part(155, GOAL, b"Fix the headers", b"build");
-    worker.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"build".as_slice().into()) };
+    worker.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: Some(b"build".as_slice().into()), kind: None };
     worker.chip.details.phase = c::ChipPhase::Held { reason: c::HoldCategory::Stalled, revision: 1 };
     worker.chip.phase = c::Phase::Held;
     let mut job = part(156, GOAL, b"", b"merge");
@@ -695,7 +718,7 @@ fn a_part_has_its_own_need_and_routes_titles_by_kind() {
     let mut job = part(JOB, GOAL, b"Check the files", b"check");
     job.chip.executor = c::ChipExecutor::Job { kind: 1 };
     let mut agent = part(AGENT, GOAL, b"Review the headings", b"check");
-    agent.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    agent.chip.executor = c::ChipExecutor::Agent { charter: 3, scope: None, kind: None };
     let mut change = change_part(timeline::LEAF_ASIDE, b"Change the headings", None);
     end(&mut change, c::ChipEnding::Done(c::ResultValue::Report(text(b"No change"))));
     let mut leaves = [person, job, agent];
@@ -966,7 +989,7 @@ fn a_waiting_pieces_empty_head_track_does_not_sweep() {
 #[test]
 fn leaf_work_links_to_tasks_after_its_facts() {
     const RUN: u64 = 21;
-    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None, kind: None };
     const JOB: c::ChipExecutor = c::ChipExecutor::Job { kind: 3 };
     let waiting = c::ChipPhase::Waiting { dependencies: list(&[MILESTONE]), more: false, holds: false };
     let paused = f::goal::paused_document();
@@ -1018,7 +1041,7 @@ fn leaf_work_links_to_tasks_after_its_facts() {
 #[test]
 fn work_facts_link_to_tasks_only_when_the_project_has_a_name() {
     const RUN: u64 = 21;
-    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None };
+    const AGENT: c::ChipExecutor = c::ChipExecutor::Agent { charter: 3, scope: None, kind: None };
     for (executor, tracking, named) in [
         (AGENT, Some(1), true),
         (AGENT, None, false),
