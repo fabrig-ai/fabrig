@@ -165,6 +165,11 @@ The kind name of an agent task, at the newest settings and its set:
   `jig/docs/design/protocol/store/layouts.md`, 5.6).
 - **Sent:** the chip's `kind` (3.3). `me`'s charters, the settings
   documents and a change's `Charter` don't change.
+- **Bounded:** the map by its 256 entries of three names of at most 32
+  bytes; a set's charter by two such names more, within the set's
+  bounds (`project-charters.md`, 6); a chip by one such name more,
+  priced where its `scope` is. None of them counts toward a charter's
+  room, since no run reads them.
 
 ## 4. In temper
 
