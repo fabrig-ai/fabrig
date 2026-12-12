@@ -6,7 +6,7 @@ use crate::{
     words::{Word, Words, dial_position, status_agent_value},
 };
 use skein_lib::List;
-use skein_ui::{Builder, phrases::Hole};
+use skein_ui::Builder;
 use temper_client_domain::{
     Domain,
     pages::{how, status_agent},
@@ -86,12 +86,7 @@ pub(super) fn draw(b: &mut Builder, row: &PreferenceRow, name_width: usize, part
     let picked = part.picks(row.selection());
     let name = words.say(row.name, &[]);
     let value = words.say(row.value, &[]);
-    let hint = match row.preference {
-        Preference::Thinking | Preference::Theme => words.say(row.hint, &[]),
-        Preference::Dial | Preference::StatusAgent => {
-            words.say(row.hint, &[Hole::Name(part.project.clone().unwrap_or_default())])
-        }
-    };
+    let hint = words.say(row.hint, &[]);
     let value_at = name_width.saturating_add(3);
     let (value, _) = cut(&value, part.room().saturating_sub(value_at), words);
     let used = value_at.saturating_add(columns(&value));
