@@ -21,7 +21,7 @@ fn a_way_word_only_replaces_the_old_running_building_or_review_label() {
     let mut rng = Rng::new(0);
     for (executor, is_change) in [
         (c::ChipExecutor::Procedure { connector: FORGE, kind: 2 }, true),
-        (c::ChipExecutor::Agent { charter: 1, scope: None }, false),
+        (c::ChipExecutor::Agent { charter: 1, scope: None, kind: None }, false),
     ] {
         let task = document(&limits, executor, None, false);
         let mut line = task_line(task, limits.client.domain.long_text);
