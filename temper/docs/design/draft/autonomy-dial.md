@@ -18,7 +18,7 @@ true (section 6). It revises:
 
 - `what-reaches-you.md`, sections 2 to 5 and 7;
 - `../domain/forge/attention.md`, sections 1 and 4 to 6;
-- `../protocol/way-file.md`, sections 5 and 6;
+- `../protocol/way-file.md`, section 5, and `../protocol/ways-toml.md`, section 1;
 - `../protocol/configuration/settings-kinds.md`, section 1;
 - `../domain/ways/README.md`, sections 3 and 8;
 - `../domain/copies/following.md`, sections 4 and 5;

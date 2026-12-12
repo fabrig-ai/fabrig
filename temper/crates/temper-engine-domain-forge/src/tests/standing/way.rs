@@ -8,6 +8,7 @@ pub(crate) fn policy() -> ChangeWay {
     ChangeWay {
         producer: None,
         producer_recipe: None,
+        producer_doing: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([]),
         rules: Box::new([]),
@@ -186,6 +187,7 @@ fn way_defaults_add_ci_and_select_path_only_gates_at_the_walked_head() {
             freshness: Freshness::Exact,
             lens: None,
             max_verdicts: None,
+            doing: None,
         }]);
         way.rules = Box::new([WayPathRule {
             patterns: Box::new([b"docs/**".as_slice().into()]),
@@ -270,6 +272,7 @@ fn review_gate(charter: WayCharter, blocking: bool, freshness: Freshness) -> Way
         freshness,
         lens: None,
         max_verdicts: None,
+        doing: None,
         llm: None,
     }
 }
@@ -398,6 +401,7 @@ fn either_review_can_refuse_when_the_floor_and_way_have_different_judges() {
         freshness: Freshness::Exact,
         lens: None,
         max_verdicts: None,
+        doing: None,
     }]);
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -499,6 +503,7 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
         freshness: Freshness::Exact,
         lens: None,
         max_verdicts: None,
+        doing: None,
     }]);
     row.way_policy = Some(Box::new(way));
     let row = d.change(CHANGE).unwrap();
@@ -549,6 +554,7 @@ max_verdicts = 1
     let mut way = policy();
     way.gates = Box::new([WayGate {
         max_verdicts: record.gates[0].max_verdicts,
+        doing: None,
         ..review_gate(WayCharter::Deployment(reviewer), true, Freshness::Exact)
     }]);
     way
@@ -620,10 +626,13 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
         assert_eq!(coverage.fallback, shared.then_some(named));
         for &(number, _) in wanted {
             let kind = change::Delegate::Gate { number, head: HEAD };
-            assert_eq!(
-                change_way::delegate_recipe(row, &kind, coverage.touched).as_deref(),
-                (number == named).then_some(REVIEW_RECIPE)
-            );
+            let recipe = change_way::delegate_recipe(row, &kind, coverage.touched);
+            #[expect(clippy::manual_map, reason = "borrow the admitted display name without a closure")]
+            let name = match &recipe {
+                Some(recipe) => Some(recipe.name.as_ref()),
+                None => None,
+            };
+            assert_eq!(name, (number == named).then_some(REVIEW_RECIPE));
             if number == named {
                 assert_eq!(
                     temper_engine_domain_ways::work::change::delegate(row, kind),

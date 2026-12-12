@@ -976,15 +976,21 @@ fn route_application(
         In::Status { .. } | In::EntranceJudged { .. } => unreachable!("local port exchanges do not advance work"),
         In::MoveRecipes { root, recipes } => {
             let mut child = Queue::uncapped();
-            let result = core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child);
-            if result.is_ok() {
-                if core.tasks.task(root).is_some() {
-                    core.touch_task_number(&env.limits, root);
-                } else {
-                    // The ended root's query keys belong to its stored row.
-                    core.ended_rows_changed();
+            let result = match core.tasks.move_recipes(&env.with(env.limits.tasks), root, recipes, &mut child) {
+                Ok((revision, changed)) => {
+                    if core.tasks.task(root).is_some() {
+                        core.touch_task_number(&env.limits, root);
+                    } else {
+                        // The ended root's query keys belong to its stored row.
+                        core.ended_rows_changed();
+                    }
+                    for task in changed.into_boxed() {
+                        core.touch_task_number(&env.limits, task);
+                    }
+                    Ok(revision)
                 }
-            }
+                Err(why) => Err(why),
+            };
             let mut out = tag_task_outputs(core, env, child);
             out.push(Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))));
             out

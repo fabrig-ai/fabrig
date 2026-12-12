@@ -63,7 +63,7 @@ temper-engine-domain                       the root: the journal, routing, trans
 │   └── temper-engine-domain-forge-issues  the goals' issues
 ├── temper-engine-domain-see               addresses, read order and answers for `see` (agent/ask-temper.md, 1)
 ├── temper-engine-domain-views             row parts, milestone reads, Changes provenance and status words
-├── temper-engine-domain-procedures        work and procedure decisions, change hold accounts, procedure and Save flights
+├── temper-engine-domain-procedures        work and procedure decisions, landed change results and hold accounts, procedure and Save flights
 ├── temper-engine-domain-settings          typed setting judgements, work settings, the playground's laid rows and tours
 ├── temper-engine-domain-reporting         read projections, host calls, proposal views and ways Save drafts
 ├── temper-engine-domain-calendar          each project's funding period, renewed on a span (5.7)
@@ -159,7 +159,8 @@ temper-engine-domain/src/
 ├── domain.rs           Domain, step, fire, release: the one shape (section 4)
 ├── decision.rs         the decision and the journal's limits (section 4)
 ├── route.rs, route/    routes child events and hand-offs, including `see` flights (section 5)
-│   └── forge_route/    routes forge decisions; change hold accounts come from procedures' change_holds.rs
+│   └── forge_route/    routes forge decisions; procedures' change_holds.rs accounts for holds and delegates.rs builds landed results
+│       └── tests.rs    root routing tests; procedures' landing/tests/ also checks preparation, pending dependencies and result wording
 ├── translate.rs        Config and the small total functions (section 6)
 ├── assemble.rs         assignments and briefs from their owners' parts (section 7)
 ├── link.rs             the hub's link records, and what a run left (sections 3 and 7)

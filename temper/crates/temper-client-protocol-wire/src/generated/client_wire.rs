@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x63, 0xd8, 0xe6, 0xdb, 0x3f, 0x2d, 0x5e, 0xee, 0x11, 0x5c, 0xce, 0xe0, 0x1d, 0x58, 0xf5, 0xd4, 0x5d, 0x44, 0xbc,
-    0x45, 0xd6, 0x60, 0xa1, 0x9a, 0xde, 0xee, 0x30, 0xed, 0xfc, 0x0a, 0x2b, 0xc5,
+    0x5d, 0xe0, 0xa9, 0xaf, 0x51, 0xcf, 0x51, 0xaa, 0x1c, 0x3e, 0x02, 0xda, 0x36, 0x3e, 0x94, 0x6b, 0xd9, 0x43, 0xc8,
+    0x36, 0x5c, 0x38, 0x7c, 0x5e, 0x80, 0x72, 0x36, 0x61, 0x17, 0x30, 0xb0, 0x6d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -449,6 +449,7 @@ pub struct Limits {
     pub milestone_goal_headline_some: u32,
     pub milestone_part_goals: u32,
     pub change_part_recipe_some: u32,
+    pub change_part_doing_some: u32,
     pub need_part_path: u32,
     pub work_part_source_chat_some: u32,
     pub changes_attending_title: u32,
@@ -989,6 +990,7 @@ pub const CEILINGS: Limits = Limits {
     milestone_goal_headline_some: 512,
     milestone_part_goals: 16,
     change_part_recipe_some: 32,
+    change_part_doing_some: 14,
     need_part_path: 4,
     work_part_source_chat_some: 256,
     changes_attending_title: 256,
@@ -1529,6 +1531,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "milestone_goal_headline_some",
     "milestone_part_goals",
     "change_part_recipe_some",
+    "change_part_doing_some",
     "need_part_path",
     "work_part_source_chat_some",
     "changes_attending_title",
@@ -2073,6 +2076,7 @@ impl Limits {
             self.milestone_goal_headline_some,
             self.milestone_part_goals,
             self.change_part_recipe_some,
+            self.change_part_doing_some,
             self.need_part_path,
             self.work_part_source_chat_some,
             self.changes_attending_title,
@@ -2618,6 +2622,7 @@ impl Limits {
             milestone_goal_headline_some: self.milestone_goal_headline_some.min(most),
             milestone_part_goals: self.milestone_part_goals.min(most),
             change_part_recipe_some: self.change_part_recipe_some.min(most),
+            change_part_doing_some: self.change_part_doing_some.min(most),
             need_part_path: self.need_part_path.min(most),
             work_part_source_chat_some: self.work_part_source_chat_some.min(most),
             changes_attending_title: self.changes_attending_title.min(most),
@@ -3171,6 +3176,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::MILESTONE_GOAL_HEADLINE,
     paths::MILESTONE_PART_GOALS,
     paths::CHANGE_PART_RECIPE,
+    paths::CHANGE_PART_DOING,
     paths::NEED_PART_PATH,
     paths::WORK_PART_SOURCE_CHAT,
     paths::CHANGES_ATTENDING_TITLE,
@@ -5223,6 +5229,7 @@ pub mod paths {
     pub const CHANGE_PART_GOAL_BRANCH_LANDING: Path = Path::new("ChangePart.goal_branch_landing");
     pub const CHANGE_PART_RECIPE: Path = Path::new("ChangePart.recipe");
     pub const CHANGE_PART_STEP: Path = Path::new("ChangePart.step");
+    pub const CHANGE_PART_DOING: Path = Path::new("ChangePart.doing");
     pub const CHANGE_PART_VERSION: Path = Path::new("ChangePart (version)");
     pub const CHANGE_PART_TAIL: Path = Path::new("ChangePart (tail)");
     pub const NEED_NODE_KIND_TAG: Path = Path::new("NeedNodeKind (tag)");
@@ -41726,6 +41733,7 @@ pub struct ChangePart {
     pub goal_branch_landing: Option<GoalBranchLanding>,
     pub recipe: Option<Box<[u8]>>,
     pub step: Option<ChangeStep>,
+    pub doing: Option<Box<[u8]>>,
 }
 
 // Record: ChangePart.
@@ -41739,11 +41747,13 @@ impl ChangePart {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("ChangeStep"),
         skein_codec::bounds::Node::Option { item: 6 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_part_doing_some) },
+        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 48;
+    pub const ENCODED_AT_ZERO: u64 = 53;
 }
 
 impl Record for ChangePart {
@@ -41773,6 +41783,7 @@ impl Record for ChangePart {
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?;
         field::write(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, &self.recipe, limits, out, paths::CHANGE_PART_RECIPE)?;
         field::write(field::Optional { item: field::Nested }, &self.step, limits, out, paths::CHANGE_PART_STEP)?;
+        field::write(field::Optional { item: field::Text { limit: limits.change_part_doing_some.min(CEILINGS.change_part_doing_some) } }, &self.doing, limits, out, paths::CHANGE_PART_DOING)?;
         Ok(())
     }
 
@@ -41783,6 +41794,7 @@ impl Record for ChangePart {
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_GOAL_BRANCH_LANDING)?,
             recipe: field::read(field::Optional { item: field::Text { limit: limits.change_part_recipe_some.min(CEILINGS.change_part_recipe_some) } }, limits, reader, paths::CHANGE_PART_RECIPE)?,
             step: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PART_STEP)?,
+            doing: field::read(field::Optional { item: field::Text { limit: limits.change_part_doing_some.min(CEILINGS.change_part_doing_some) } }, limits, reader, paths::CHANGE_PART_DOING)?,
         })
     }
 }
@@ -50964,6 +50976,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.milestone_goal_headline_some,
     CEILINGS.milestone_part_goals,
     CEILINGS.change_part_recipe_some,
+    CEILINGS.change_part_doing_some,
     CEILINGS.need_part_path,
     CEILINGS.work_part_source_chat_some,
     CEILINGS.changes_attending_title,

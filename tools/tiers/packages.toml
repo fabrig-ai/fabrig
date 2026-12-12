@@ -195,6 +195,7 @@ fuzzy-smith = [
 
 fuzzy-temper = [
     "temper-charter-set",
+    "temper-client-protocol-wire",
     "temper-client-shell-terminal",
     "temper-client-shell-tui",
     "temper-client-world",

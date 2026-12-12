@@ -53,7 +53,7 @@ In this order, the stock four first:
   them:
   - `docs-fast-lane`: `.temper/ways.toml` offering `change` and
     `milestone`, its default the first, its rule written `sets = ["docs"]` with `unless_only =
-    true` (`way-file.md`, 6); the two ways' files with `ci` left out of
+    true` (`ways-toml.md`, 1); the two ways' files with `ci` left out of
     their landings into `base`, so they take the default's `false`, and
     with no `max_verdicts` on Change's review, as the draft's file has
     none: it stays uncapped and shares the floor's rule 1 as an uncapped
@@ -65,14 +65,14 @@ In this order, the stock four first:
     1) and the forge refuses one.
   - `sensitive-paths`: `.temper/ways.toml`'s `[[defaults.sets]]` `auth`,
     its `reaches` `"must-ask"`, and a `[[defaults.rules]]` naming it and
-    asking two owners of a change touching it (`way-file.md`, 6), so
+    asking two owners of a change touching it (`ways-toml.md`, 1), so
     that changing it is a change to `.temper/` an owner signs off
     (`../domain/forge/temper-dir.md`, 5); no setting holds a path set
     (`configuration/settings-kinds.md`, 1).
   - `second-opinion`: its way's file and its own charter,
     `.temper/charters/data-safety-reviewer.md`, whole.
   - `standing-triage`: the grant's lines, `Ways: change,
-    milestone` (`way-file.md`, 7.2): a way starting with a gathering is
+    milestone` (`way-reader.md`, 1.2): a way starting with a gathering is
     proposed to the role's person whatever the grant
     (`../domain/ways/README.md`, 10), so the grant names Milestone
     among its ways, and no value it may set.
@@ -121,7 +121,7 @@ In this order, the stock four first:
   --against REVISION`, the project's number in place of 1; a grant by
   `temper ctl role start`'s `--way`, one a way.
 - **The page `way-file`,** rendered from the reader's names
-  (`way-file.md`, 7.3): every part of a way's file, of `ways.toml` and of
+  (`way-reader.md`, 1.3): every part of a way's file, of `ways.toml` and of
   a role's grant, a section a place and a row a name, saying what it
   does, its values and bound, what leaving it out means, and who else
   sets its value, by the four layers (`../domain/ways/README.md`, 3), so
@@ -157,7 +157,7 @@ Focused, with fuzzy where it says.
   judged with no fault (`temper-dir.md`, 8), the stock's charters by
   name given the stock's words; a `landing.toml` reads with no fault
   (`landing-file.md`, 2); the floor's settings decode as `settings
-  apply` reads them; a grant reads (`way-file.md`, 7.2); the stock
+  apply` reads them; a grant reads (`way-reader.md`, 1.2); the stock
   four's entries are the stock's texts; a held entry holds no
   file and names what it needs; names unique and of their form.
 - **The pages:** each equal to its rendering and within the reference

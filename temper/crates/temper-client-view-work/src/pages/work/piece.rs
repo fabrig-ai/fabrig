@@ -447,13 +447,10 @@ impl View<'_> {
                 }
                 Word::HomeWorkWaiting
             }
-            RowState::Live(Doing::Running) => Word::Running,
-            RowState::Live(Doing::Building) => Word::WorkBuilding,
-            RowState::Live(Doing::Repairing) => Word::HomeWorkRepairing,
-            RowState::Live(Doing::Resolving) => Word::WorkResolving,
-            RowState::Live(Doing::InReview) => Word::WorkInReview,
+            RowState::Live(doing) => flight::doing_word(doing),
         };
-        b.run(Run::Plain, &self.words.say(word, &[]));
+        let way_word = state.word(part.change.as_ref());
+        b.run(Run::Plain, &flight::state_text(self.words, word, way_word));
         b.close();
     }
 

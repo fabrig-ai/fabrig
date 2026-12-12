@@ -11,4 +11,5 @@ mod role_files;
 pub mod room;
 pub mod see;
 pub mod start;
+pub mod task_rows;
 pub mod temper_dir;

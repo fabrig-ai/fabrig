@@ -1,4 +1,4 @@
-//! The values of way files and resolved work texts (temper/docs/design/protocol/way-file.md, 2–7).
+//! The values of way files and resolved work texts (temper/docs/design/protocol/way-file.md, 2–5, and temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-reader.md, 1).
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Reasons;
 use temper_protocol_reaches::{Class, Classes};
@@ -149,6 +149,7 @@ pub struct Recipe {
     pub deadline: Option<u32>,
     pub priority: Option<u32>,
     pub tracked: Option<bool>,
+    pub doing: Option<Box<[u8]>>,
     pub lens: Option<Box<[u8]>>,
     pub advisory: Option<bool>,
     pub freshness: Option<Freshness>,
@@ -287,6 +288,7 @@ pub struct WayChange {
     pub producer_recipe: Option<Name>,
     pub handed: bool,
     pub producer_llm: Option<WayLlm>,
+    pub producer_doing: Option<Box<[u8]>>,
     pub questions: Questions,
     pub landing: ResolvedLanding,
     pub gates: Box<[WayGate]>,
@@ -310,6 +312,7 @@ pub struct WayGate {
     pub charter: GateCharter,
     pub path_only: bool,
     pub llm: Option<WayLlm>,
+    pub doing: Option<Box<[u8]>>,
     pub advisory: bool,
     pub freshness: Freshness,
     pub lens: Option<Box<[u8]>>,

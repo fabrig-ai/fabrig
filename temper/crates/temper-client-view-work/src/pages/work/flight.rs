@@ -3,6 +3,7 @@ use super::{
     Address, Bindings, Box, Builder, Domain, Hole, Role, Run, Shell, Style, TimeForm, Times, Word, Words, link, look,
 };
 use crate::pages::home::tiles::work_words;
+use skein_lib::bytes::{copy_of, is_utf8, utf8_replaced};
 use skein_ui::{Fraction, State};
 use temper_client_domain::pages::{
     Act,
@@ -42,7 +43,7 @@ impl Rows<'_> {
             Some(counts) => Some(count_words(self.words, counts.done, counts.total)),
             None => None,
         };
-        let state_word = self.words.say(word, &[]);
+        let state_word = state_text(self.words, word, piece.word.as_deref());
         match self.words.shell {
             Shell::Terminal => self.terminal(b, piece, owed.as_deref(), count.as_deref(), &state_word),
             Shell::Browser => {
@@ -198,7 +199,8 @@ impl Rows<'_> {
                 mark: label.mark,
                 good: label.colour == look::FLIGHT_GOOD,
                 count: clock.as_deref(),
-                state: &self.words.say(label.word, &[]),
+                state: &state_text(self.words, label.word, row.word.as_deref()),
+                muted: row.word.is_none(),
             },
         );
     }
@@ -230,7 +232,9 @@ impl Rows<'_> {
         }
         b.open(Role::Text);
         b.style(look::FLIGHT_STATE);
-        b.style(look::FLIGHT_MUTED);
+        if row.muted {
+            b.style(look::FLIGHT_MUTED);
+        }
         b.hint(row.state);
         b.run(Run::Plain, row.state);
         b.close();
@@ -246,6 +250,7 @@ struct Detail<'a> {
     good: bool,
     count: Option<&'a [u8]>,
     state: &'a [u8],
+    muted: bool,
 }
 
 pub(in crate::pages) fn way_tag(b: &mut Builder, way: &[u8], place: u32) {
@@ -352,7 +357,18 @@ pub(in crate::pages) fn count_cell(b: &mut Builder, count: &[u8]) {
     b.close();
 }
 
-const fn doing_word(doing: Doing) -> Word {
+#[cfg(test)]
+mod tests;
+
+pub(super) fn state_text(words: &Words, fallback: Word, word: Option<&[u8]>) -> Box<[u8]> {
+    match word {
+        Some(word) if is_utf8(word) => copy_of(word),
+        Some(word) => utf8_replaced(word),
+        None => words.say(fallback, &[]),
+    }
+}
+
+pub(super) const fn doing_word(doing: Doing) -> Word {
     match doing {
         Doing::Running => Word::Running,
         Doing::Building => Word::WorkBuilding,

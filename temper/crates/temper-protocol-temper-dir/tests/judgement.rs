@@ -1300,6 +1300,67 @@ mod fuzzy {
     }
 
     #[test]
+    fn a_running_word_judges_whole_or_names_its_fault() {
+        use temper_protocol_temper_dir::{DOING_BYTES, read_way, write_doing};
+
+        use ways::{PRODUCED_CHANGE, PRODUCER_FIRST};
+        let deployment = deployment();
+        let word_line = PRODUCER_FIRST.lines().count() + 1;
+        let after_change = word_line + PRODUCED_CHANGE.lines().count();
+        for seed in 0..SEEDS {
+            let mut rng = Rng::new(seed);
+            let word = running_word(&mut rng, DOING_BYTES);
+            let member = write_doing(word.as_bytes());
+            let member = str::from_utf8(&member).expect("a word written in TOML");
+            let good = format!("{PRODUCER_FIRST}{member}{PRODUCED_CHANGE}");
+            let (before, _) = ways::project(good.as_bytes()).read(FILE_BYTES);
+            let verdict = before.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&before));
+            assert!(verdict.faults.is_empty(), "seed {seed}: {verdict:?}");
+            let way = read_way(b"fast", good.as_bytes()).expect("the judged word reads");
+            assert_eq!(way.tasks[0].doing.as_deref(), Some(word.as_bytes()), "seed {seed}");
+
+            let (bad, at, why) = pick(
+                &mut rng,
+                &[
+                    (Some("'abcdefghijklmno'"), word_line, ways::DOING_FORM),
+                    (Some("''"), word_line, ways::DOING_FORM),
+                    (Some(r#""bad\u0085""#), word_line, ways::DOING_FORM),
+                    (Some("'Bad'"), word_line, ways::DOING_FORM),
+                    (None, after_change, ways::DOING_CHANGE),
+                ],
+            );
+            let changed = match bad {
+                Some(value) => format!("{PRODUCER_FIRST}doing = {value}\n{PRODUCED_CHANGE}"),
+                None => format!("{PRODUCER_FIRST}{PRODUCED_CHANGE}{member}"),
+            };
+            let (after, _) = ways::project(changed.as_bytes()).read(FILE_BYTES);
+            // A word has the same bounds even in a file this revision hasn't edited.
+            let verdict = after.judge(Home::Here, &deployment, &LANDING_BOUNDS, Some(&after));
+            assert_eq!(
+                verdict.faults.iter().map(shown).collect::<Vec<_>>(),
+                [format!(".temper/ways/fast.toml:{at}: {why}")],
+                "seed {seed}"
+            );
+            assert_eq!(verdict.more, 0, "seed {seed}");
+        }
+    }
+
+    fn running_word(rng: &mut Rng, bound: usize) -> String {
+        const CODEPOINTS: u64 = 0x11_0000;
+        let target = usize::try_from(rng.between(1, u64::try_from(bound).expect("the word bound fits a u64")))
+            .expect("a length within the word bound fits a usize");
+        let mut word = String::new();
+        while word.len() < target {
+            let raw = u32::try_from(rng.below(CODEPOINTS)).expect("the codepoints fit a u32");
+            let sampled = char::from_u32(raw).filter(|ch| {
+                !ch.is_ascii_uppercase() && !ch.is_control() && ch.len_utf8() <= target.saturating_sub(word.len())
+            });
+            word.push(sampled.unwrap_or_else(|| pick(rng, &['a', ' ', '"', '\\'])));
+        }
+        word
+    }
+
+    #[test]
     fn mutating_one_good_member_names_its_one_fault() {
         const GATE: &str = "holds = ['branch']\ncatch_up = 'after-each-landing'\ngates = ['review']\n[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nlens = 'data safety'\nadvisory = true\nfreshness = 'exact'\n";
         const DEFAULTS: &str = "offer = ['fast']\n[[defaults.sets]]\nname = 'docs'\npatterns = ['docs/**']\n[[defaults.rules]]\nsets = ['docs']\nci = true\nunless_only = true\n";

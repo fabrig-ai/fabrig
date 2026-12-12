@@ -689,6 +689,7 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
     Some(Box::new(ChangeWay {
         producer: None,
         producer_recipe: None,
+        producer_doing: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([WayGate {
             name: b"review".as_slice().into(),
@@ -700,6 +701,7 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
             freshness: temper_engine_domain_forge_change::Freshness::Exact,
             lens: None,
             max_verdicts: None,
+            doing: None,
         }]),
         rules: Box::new([]),
         way: None,

@@ -4912,7 +4912,7 @@ fn delegated(
     task: u64,
     child: u64,
     kind: change::Delegate,
-    (close_at, recipe): (Option<change::CloseAt>, Option<Box<[u8]>>),
+    (close_at, recipe): (Option<change::CloseAt>, Option<crate::change_way::DelegateRecipe>),
     out: &mut Queue<Request>,
 ) {
     let base = delegate_base(d, task, &kind);
@@ -4945,13 +4945,13 @@ fn delegated(
     }
     row.delegate = Some((child, kind.clone()));
     // The display account never changes admission or evicts a name already kept.
-    if let Some(name) = recipe
+    if let Some(crate::change_way::DelegateRecipe { name, doing }) = recipe
         && row.child_recipes.len() < skein_lib::usize_of(crate::CHILD_RECIPES)
         && row.child_recipe(child).is_none()
     {
         let mut children = List::from_boxed(core::mem::replace(&mut row.child_recipes, Box::new([])));
         children.raise(crate::CHILD_RECIPES);
-        children.push(crate::ChildRecipe { task: child, name }).expect("room in the child recipe account");
+        children.push(crate::ChildRecipe { task: child, name, doing }).expect("room in the child recipe account");
         row.child_recipes = children.into_boxed();
     }
     if kind == change::Delegate::Close {

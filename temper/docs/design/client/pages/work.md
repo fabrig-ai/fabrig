@@ -169,7 +169,10 @@
     is 14 px on 20 px, with 9 px above and below and a 1 px `--gf-line`
     rule beneath. No card, dot, attention outline, reason, headline,
     byline or change rows. The name has room for a 60-character title
-    with the widest state in the 1366 × 745 cut. In column order:
+    with temper's widest state in the 1366 × 745 cut, and for about 57
+    beside a way's word as wide as "implementing", the state column
+    taking its widest word (*A way's word*; chosen 2026-12-12). In
+    column order:
     - **Tag:** the root's `recipes.name`, not a template's word. Use the
       way's current place in `offer`, with one palette shared by all
       ways. Each place has its own style, as do the fallback way tag
@@ -224,7 +227,8 @@
       failed `--gf-signal`; landing `--gf-good`; waiting and paused
       `--gf-muted`; moving and repairing `--gf-ink-2`. A change whose
       state would be moving says its step instead (*A change's step*),
-      in moving's colour.
+      and a piece that is no change says its way's word where its part
+      sends one (*A way's word*), each in moving's colour.
   - **How a bar counts** (the look request `work-states`, 4): every bar
     of a piece counts its parts, its ordinary direct delegates, alike:
     In flight's line, a piece's own bar and a part's row on its page
@@ -269,7 +273,25 @@
     a live row: a change that waits says "waiting" whatever its step
     (*How a bar counts*). Sending the step was the user's to decide,
     as a change of the client wire's layout (`../web/look-requests.md`,
-    6), and they chose it on 2026-12-06.
+    6), and they chose it on 2026-12-06. Where the part sends a word
+    (*A way's word*), the change says it in place of "building" or "in
+    review", so a stock change says "implementing" while its implementer
+    writes it; "repairing" and "resolving" stay temper's.
+  - **A way's word** (`../../domain/ways/doing.md`, 3): a row's
+    `ChangePart` may send `doing`, the word its way's recipe gives what
+    its task does, resolved by the engine (`../forge/parts.md`, 3). A
+    live row says it, in moving's colour, where it would say the generic
+    running word: "moving" on In flight's line of a piece that is no
+    change, "running" on an opened line's task or a piece's part
+    (`piece.md`, 2), and a change's "building" or "in review" (*A
+    change's step*). Waiting, paused, needing you, stuck, failed,
+    repairing, resolving, landing and the endings stay temper's, whatever
+    is sent: they are temper's landing machinery, the same in every way.
+    With no word, or from an engine that sends none, the row says what
+    it said before. The word is the way's text, drawn as sent and cut by
+    the state's cell as any state is; it changes no bar, no count and no
+    order (*How a bar counts*), and Home's Work tile still counts the
+    piece as moving.
   - **Opening a line:** its tag button has `aria-expanded` false while
     folded, true while open; a second act folds it. Open, a 1 px inset
     outline in the tag's foreground. Multiple may be open, each by its
@@ -285,8 +307,8 @@
     child. The count column gives the recorded clock where the task
     landed. The muted state is "landed", "done" or "closed" once it
     ended, and while live the word its row says on its piece's page
-    (`piece.md`, 2, *Parts · N*): a change's step, "running",
-    "waiting", "paused" or "waiting on you". The direct delegates' live watch and ended read start
+    (`piece.md`, 2, *Parts · N*): a change's step, its way's word,
+    "running", "waiting", "paused" or "waiting on you". The direct delegates' live watch and ended read start
     only on opening; release them on folding, departure or removal.
   - **The landing window:** `landed_default` (`../forge/records.md`, 9)
     in the person's current clock hour and the 23 before it, including

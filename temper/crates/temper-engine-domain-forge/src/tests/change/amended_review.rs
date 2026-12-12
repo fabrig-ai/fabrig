@@ -103,11 +103,13 @@ pub(super) fn record_way(row: &mut ChangeRow, cap: u32) {
         freshness: c::Freshness::Exact,
         lens: None,
         max_verdicts: Some(cap),
+        doing: None,
     };
     row.change.gates = Box::new([way_gate(named(), &gate)]);
     row.way_policy = Some(Box::new(ChangeWay {
         producer: Some(WayCharter::Deployment(row.producing_charter)),
         producer_recipe: Some(b"implement".as_slice().into()),
+        producer_doing: None,
         landing: WayRequirements { ci: true, up_to_date: true, approvals: Box::new([]) },
         gates: Box::new([gate]),
         rules: Box::new([]),

@@ -16,8 +16,8 @@ pub mod work;
 pub use path::cards::{model_fact, role_card};
 pub use path::*;
 pub use resolving::{
-    ChangeResolving, CharterNames, RECIPE_CHANGE, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving, Unresolved,
-    WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, capture_delegate_exit, capture_landing_exit,
+    ChangeResolving, CharterNames, RECIPE_CHANGE, RECIPE_DOING, RECIPE_LLM, RECIPE_OFFERS, Resolved, Resolving,
+    Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues, capture_delegate_exit, capture_landing_exit,
     landing_offer_prompt, loosens, resolve, resolve_chat,
 };
 pub use ways::*;

@@ -2001,6 +2001,8 @@ fn work_change_chip(task: u64, title: &[u8]) -> w::Chip {
 
 #[test]
 fn launchpad_work_counts_ordinary_parts_but_never_change_jobs() {
+    use f::Record as _;
+    use temper_client_protocol_wire::{self as wire, v1 as f};
     const PROJECT: u32 = 3;
     const CHANGE: u64 = 10;
     const TITLE: &[u8] = b"Fix coverage";
@@ -2020,6 +2022,18 @@ fn launchpad_work_counts_ordinary_parts_but_never_change_jobs() {
     change.delegates_total = WRITERS;
     change.delegates_done = 0;
     change.ordinary_delegates = Some(w::OrdinaryDelegates { done: 0, running: WRITERS, waiting: 0, total: WRITERS });
+    let part = f::ChangePart {
+        attention: None,
+        goal_branch_landing: None,
+        recipe: None,
+        step: Some(f::ChangeStep::Building),
+        doing: Some(b"implementing".as_slice().into()),
+    };
+    *change.parts.get_mut(1).expect("change part slot") = w::RowPart::Value(w::Owned {
+        owner: w::Owner::Family(w::Family { number: wire::FORGE }),
+        version: wire::CLIENT_VERSION,
+        record: part.encode(&f::CEILINGS).unwrap(),
+    });
     deliver_work_rows(&mut host, roots, &[milestone, change]);
 
     let page = text(&mut host);
@@ -2027,7 +2041,7 @@ fn launchpad_work_counts_ordinary_parts_but_never_change_jobs() {
     let milestone = work.lines().find(|line| line.trim_start().starts_with("milestone")).expect("milestone row");
     let change = work.lines().find(|line| line.trim_start().starts_with("change")).expect("change row");
     assert!(milestone.contains("3 of 4"), "{milestone}");
-    assert!(change.contains("running"), "{change}");
+    assert!(change.contains("implementing"), "{change}");
     assert!(!change.contains(" of "), "{change}");
 }
 

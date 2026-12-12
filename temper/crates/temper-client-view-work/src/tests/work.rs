@@ -813,7 +813,15 @@ fn work_part(reds_owed: u32, attention: Option<w::Attention>, waiting_tasks: u32
 }
 
 fn change_part(step: Option<w::ChangeStep>) -> c::RowPart {
-    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None };
+    change_part_with_word(step, None)
+}
+
+fn change_part_with_word(step: Option<w::ChangeStep>, doing: Option<&[u8]>) -> c::RowPart {
+    let doing = match doing {
+        Some(word) => Some(Box::from(word)),
+        None => None,
+    };
+    let part = w::ChangePart { recipe: None, attention: None, step, goal_branch_landing: None, doing };
     family_part(part.encode(&w::CEILINGS).unwrap())
 }
 
@@ -1180,6 +1188,7 @@ fn landed_delegate(task: u64, title: &[u8], branch_goal: u64) -> c::TaskLine {
         attention: None,
         step: None,
         goal_branch_landing: Some(w::GoalBranchLanding { goal: branch_goal, at: RECENT }),
+        doing: None,
     };
     row.parts = list(&[family_part(part.encode(&w::CEILINGS).unwrap())]);
     row
@@ -1474,6 +1483,47 @@ fn change_roots_say_the_same_step_in_browser_and_terminal() {
         let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
         skein_ui_text::render(&terminal, b"temper", None, &mut print);
         let tail = skein_lib::bytes::concat(&[b"Fix my witness", " · ".as_bytes(), word]);
+        assert!(skein_lib::bytes::find(print.text.as_slice(), &tail).is_some(), "{tail:?}");
+    }
+}
+
+#[test]
+fn flight_says_the_way_word_without_changing_the_moving_row() {
+    const SHARES: c::OrdinaryDelegates = c::OrdinaryDelegates { done: 1, running: 1, waiting: 0, total: 2 };
+    let mut page = Fixture::new();
+    page.populate(false);
+    let mut ordinary = line(GOAL, b"Translate the chapter");
+    way_root(&mut ordinary, b"mission");
+    ordinary.ordinary_delegates = SHARES;
+    let progress = Fraction { done: u64::from(SHARES.done), total: u64::from(SHARES.total) };
+    for (mut line, step, sent, shown, count, bar) in [
+        (ordinary, None, b"translating".as_slice(), b"translating".as_slice(), b"1 / 2".as_slice(), Some(progress)),
+        (independent_change(), Some(w::ChangeStep::Building), b"implementing", b"implementing", b"", None),
+        (independent_change(), Some(w::ChangeStep::Reviewing), b"reading", b"reading", b"", None),
+        (independent_change(), Some(w::ChangeStep::Repairing), b"implementing", b"repairing", b"", None),
+        (independent_change(), Some(w::ChangeStep::Resolving), b"implementing", b"resolving", b"", None),
+    ] {
+        line.parts = list(&[work_part(0, None, 0), change_part_with_word(step, Some(sent))]);
+        page.live(page.roots, core::slice::from_ref(&line));
+        let browser = page.tree(&f::browser_words()).0;
+        let states = styled(&browser, look::FLIGHT_STATE);
+        let [state] = states.as_ref() else { panic!("one flight row") };
+        assert_eq!(subtree_text(&browser, state).as_ref(), shown);
+        assert_eq!(state.styles.as_slice(), [look::FLIGHT_STATE]);
+        let counts = styled(&browser, look::FLIGHT_COUNT);
+        let [shown_count] = counts.as_ref() else { panic!("one count cell") };
+        assert_eq!(subtree_text(&browser, shown_count).as_ref(), count);
+        let bars = styled(&browser, look::FLIGHT_BAR);
+        let shown_bar = match bars.as_ref() {
+            [] => None,
+            [bar] => Some(bar.fraction.expect("a segmented bar")),
+            _ => panic!("one bar at most"),
+        };
+        assert_eq!(shown_bar, bar);
+        let terminal = page.tree(&f::words()).0;
+        let mut print = skein_ui_text::Print::new(&f::tree_limits()).unwrap();
+        skein_ui_text::render(&terminal, b"temper", None, &mut print);
+        let tail = skein_lib::bytes::concat(&[" · ".as_bytes(), shown, b"\n"]);
         assert!(skein_lib::bytes::find(print.text.as_slice(), &tail).is_some(), "{tail:?}");
     }
 }
@@ -1932,13 +1982,7 @@ fn opened_lines_show_their_parts_states_and_marks() {
     const RUNNING: u64 = 22;
     const READER_WAIT: u64 = 23;
     const DESCENDANT: u64 = 24;
-    let mut page = Fixture::new();
-    page.populate(false);
-    page.live(page.roots, &[independent_change()]);
-    page.out.clear();
-    page.press_tag(INDEPENDENT, State::Collapsed);
-    let (watch, read) = delegate_reads(&page, INDEPENDENT);
-    page.answer(read, ended_page(&[]));
+    let (mut page, watch) = open_changes_tasks();
 
     let mut kept = line(KEPT, b"Kept change");
     kept.requester = c::Requester::Task(INDEPENDENT);
@@ -1993,6 +2037,36 @@ fn opened_lines_show_their_parts_states_and_marks() {
             "·Asking the readerwaiting on you",
         ],
     );
+}
+
+#[test]
+fn opened_lines_say_the_way_word_of_a_running_task() {
+    let (mut page, watch) = open_changes_tasks();
+
+    let mut producer = line(21, b"Write the change");
+    producer.requester = c::Requester::Task(INDEPENDENT);
+    producer.flags.conversation = false;
+    producer.chip.phase = c::Phase::Running;
+    producer.chip.details.phase = c::ChipPhase::Active(c::RunStage::Running { attempt: 1 });
+    producer.parts = list(&[change_part_with_word(None, Some(b"implementing"))]);
+    page.live(watch, &[producer]);
+    let browser = page.tree(&f::browser_words()).0;
+    let rows = styled(&browser, look::FLIGHT_DETAIL);
+    let [row] = rows.as_ref() else { panic!("the producer's row") };
+    assert_eq!(subtree_text(&browser, row).as_ref(), "▸Write the changeimplementing".as_bytes());
+    let state = child_styled(&browser, row, look::FLIGHT_STATE).unwrap();
+    assert_eq!(state.styles.as_slice(), [look::FLIGHT_STATE]);
+}
+
+fn open_changes_tasks() -> (Fixture, Token) {
+    let mut page = Fixture::new();
+    page.populate(false);
+    page.live(page.roots, &[independent_change()]);
+    page.out.clear();
+    page.press_tag(INDEPENDENT, State::Collapsed);
+    let (watch, read) = delegate_reads(&page, INDEPENDENT);
+    page.answer(read, ended_page(&[]));
+    (page, watch)
 }
 
 fn assert_opened_words(page: &Fixture, expected: [&str; 4]) {

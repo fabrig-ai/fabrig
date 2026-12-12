@@ -191,7 +191,7 @@ the branch:
 The question route is number parameter 14: 2 for `up`; absent means
 `none`, as a build before wrote it. The root writes 2 on every change a
 task makes but one with a way's change text, which carries the route
-itself (`../../../protocol/way-file.md`, 7.1), or with follows, up by
+itself (`../../../protocol/way-reader.md`, 1.1), or with follows, up by
 parameter 18 (below); registration then takes `none`
 for a change a person or the deployment requested (`questions.md`, 1).
 Any other value, 1, the retired foreman's, among them, refuses the

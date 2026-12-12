@@ -185,5 +185,5 @@ the forge's (`../domain/forge/temper-dir.md`, 7).
 
 - **The draft's other files** are designed where each belongs
   (`../draft/archive/temper-dir-settings.md`, section 9):
-  `areas-file.md`; `way-file.md`, 6, for `combine`; and
+  `areas-file.md`; `ways-toml.md`, 1, for `combine`; and
   `../domain/agent/project-charters.md`, 3, for the triager's words.

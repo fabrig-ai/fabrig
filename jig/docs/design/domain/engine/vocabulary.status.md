@@ -78,3 +78,12 @@
   call's rendered bytes, an ask's answer), which the draft's 4.2 does not
   have. Why: none comes from a link, and each finishes work the hosts'
   port admitted. Decided by goal 19169's designer, 2026-11-29.
+- **Design departs:** 2.3, *No root reads the core*: an application
+  reads some facts of the core in-process, a task's context among them,
+  and a recipe's bytes parameter by project, work root, recipe name and
+  number (`../tasks/recipes.md`, 8), which temper's root reads for a
+  row's running word as it makes the row's parts. Why: a running word is
+  a recipe's, and the work's recipes move (`../tasks/recipes.md`, 5);
+  carrying them in every parts ask would copy up to 8 templates per row,
+  where the read takes the one parameter afresh. Decided by goal 40041's
+  designer, 2026-12-12.

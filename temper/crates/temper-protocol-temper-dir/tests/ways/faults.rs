@@ -147,6 +147,11 @@ fn way_file_faults_pin_the_member_and_its_line() {
         ("producer = 'build'", "`producer`: only a change has this member; `build` is an agent"),
         ("questions = 'up'", "`questions`: only a change has this member; `build` is an agent"),
         ("holds = true", "`holds`: `[]` or `[\"branch\"]`"),
+        ("doing = 'éééééééx'", DOING_FORM), // Seven two-byte characters and one ASCII byte.
+        ("doing = ''", DOING_FORM),
+        (r#"doing = "bad\u0085""#, DOING_FORM),
+        ("doing = 'Bad'", DOING_FORM),
+        ("doing = 3", "`doing`: a string"),
         ("budget = '1.25'", "`budget`: an amount with at most two decimals, as 130 or 1.25"),
         ("wakes = 'words'", "`wakes`: an array of distinct wake names: results, questions, news, words or timers"),
         ("holds = ['branch', 'branch']", "`holds`: `[]` or `[\"branch\"]`"),
@@ -218,6 +223,9 @@ fn way_file_faults_pin_the_member_and_its_line() {
         (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ncontract = 'report'\n"), 8, "`contract`: only an agent or a person names a contract; `gather` is a gathering"),
         (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\n"), 5, "missing key `gathers`"),
         (format!("{BASE}[tasks.change]\nexecutor = 'change'\n"), 5, "missing key `producer`"),
+        (format!("{PRODUCER_FIRST}{PRODUCED_CHANGE}doing = 'working'\n"), 9, DOING_CHANGE),
+        (format!("{BASE}[tasks.gather]\nexecutor = 'gathering'\ngathers = 'build'\ndoing = 'working'\n"), 8,
+            "`doing`: only an agent or a person shows a word while it runs; `gather` is a gathering"),
     ] {
         only_fault(&project(source.as_bytes()), (WAY, line, why));
     }
@@ -646,6 +654,12 @@ fn a_sets_class_fault_names_its_member_and_allowed_words() {
 fn project_defaults_faults_pin_the_member_or_reference() {
     for (text, line, why) in [
         ("[defaults]\nfuture = true\n".to_owned(), 3, "unknown key `future`"),
+        (
+            "[chat]\nexecutor = { agent = 'implementer' }\nholds = ['copy']\nconversation = true\ndoing = 'chatting'\n"
+                .to_owned(),
+            6,
+            "`doing`: the chat's recipe has no such member",
+        ),
         ("[defaults]\nlanding = []\n".to_owned(), 3, "`landing`: a table of `base` and `held`"),
         ("[defaults.landing]\nparent = {}\n".to_owned(), 3, "unknown key `parent`"),
         ("[defaults.gates]\nbase = true\n".to_owned(), 3, "`base`: an array of at most 8 distinct gate recipe names"),
@@ -701,7 +715,7 @@ fn project_defaults_faults_pin_the_member_or_reference() {
         (
             "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\nbudget = 2\n".to_owned(),
             5,
-            "`budget`: a default gate recipe holds only `executor`, `contract`, `lens`, `advisory` and `freshness`",
+            "`budget`: a default gate recipe holds only `executor`, `contract`, `doing`, `lens`, `advisory` and `freshness`",
         ),
         (
             "[tasks.review]\nexecutor = { agent = { instructions = ['reviewer'] } }\ncontract = 'verdict'\n".to_owned(),

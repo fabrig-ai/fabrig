@@ -427,8 +427,13 @@ pub(super) fn home_progress_with_milestone() -> Domain {
     for change in [&mut held, &mut building] {
         change.chip.executor = c::ChipExecutor::Procedure { connector: wire::FORGE, kind: 2 };
     }
-    let change =
-        w::ChangePart { recipe: None, attention: None, step: Some(w::ChangeStep::Building), goal_branch_landing: None };
+    let change = w::ChangePart {
+        recipe: None,
+        attention: None,
+        step: Some(w::ChangeStep::Building),
+        goal_branch_landing: None,
+        doing: None,
+    };
     building.parts = list(&[
         work_part(None, w::GoalClosing::None, 0),
         c::RowPart::Value(jig_client::Family {

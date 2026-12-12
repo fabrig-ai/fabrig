@@ -51,7 +51,7 @@
     name where the project's charters hold one (jig's
     `domain/engine/project-charters.md`, 4). The deployment's order of models
     counts only as that charter's rest, and a project's `[chat]` model gives way
-    to this default (`../../../protocol/way-file.md`, 6.1). "Claude" goes before the shown
+    to this default (`../../../protocol/ways-toml.md`, 1.1). "Claude" goes before the shown
     name of a model of the `anthropic` provider and no other provider's name
     goes before one, so "Claude Opus 5.5 · high" and "GPT-6.2 Sol · high · ultrafast". Its
     effort is the one the choice names or, where it names none, that model's

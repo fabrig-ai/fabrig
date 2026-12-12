@@ -199,6 +199,7 @@ conversation = true
             charter: charter(b"project-reviewer", CharterScope::Project),
             path_only: path_only || replaces_default,
             llm: None,
+            doing: None,
             advisory: default_members,
             freshness: if default_members { freshness } else { Freshness::Clean },
             lens: default_members.then(|| format!("Default review {seed}").into_bytes().into()),
@@ -212,6 +213,7 @@ conversation = true
                     charter: charter(b"project-reviewer", CharterScope::Project),
                     path_only: false,
                     llm: None,
+                    doing: None,
                     advisory: true,
                     freshness,
                     lens: Some(format!("Way review {seed}").into_bytes().into()),
@@ -228,6 +230,7 @@ conversation = true
             handed: false,
             producer_recipe,
             producer_llm: None,
+            producer_doing: None,
             questions: Questions::Up,
             landing: ResolvedLanding {
                 ci: into == Into::Base && explicit_ci.unwrap_or(true),

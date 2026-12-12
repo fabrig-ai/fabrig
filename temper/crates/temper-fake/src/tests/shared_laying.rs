@@ -161,6 +161,7 @@ fn site(core: &jig::Config, limits: &jig::Limits, source: u32) -> Site {
         checking: Some(Box::new(change::ChangeWay {
             producer: None,
             producer_recipe: None,
+            producer_doing: None,
             gates: Box::new([]),
             rules: Box::new([]),
             way: None,

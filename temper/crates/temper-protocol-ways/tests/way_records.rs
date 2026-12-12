@@ -8,9 +8,9 @@
 
 use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
 use temper_protocol_ways::{
-    Approval, CatchUp, CharterScope, Combine, Freshness, GateCharter, GateFrom, Into, Questions, ResolvedLanding,
-    Share, WayChange, WayGate, WayLlm, WayModel, WayRule, read_change, read_classes, read_llm, write_change,
-    write_classes, write_llm,
+    Approval, CatchUp, CharterScope, Combine, DOING_BYTES, Freshness, GateCharter, GateFrom, Into, Questions,
+    ResolvedLanding, Share, WayChange, WayGate, WayLlm, WayModel, WayRule, read_change, read_classes, read_doing,
+    read_llm, write_change, write_classes, write_doing, write_llm,
 };
 
 // A work text from before the gate and rule members, including a path-only gate and an escaped pattern.
@@ -55,6 +55,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         producer: Some(GateCharter { name: b"fast-build".as_slice().into(), scope: CharterScope::Composed }),
         producer_recipe: None,
         producer_llm: None,
+        producer_doing: None,
         priority: None,
         share: None,
         catch_up: CatchUp::WhenNeeded,
@@ -71,6 +72,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 charter: GateCharter { name: b"reviewer".as_slice().into(), scope: CharterScope::Project },
                 path_only: false,
                 llm: None,
+                doing: None,
                 advisory: false,
                 freshness: Freshness::Exact,
                 lens: None,
@@ -82,6 +84,7 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
                 charter: GateCharter { name: b"stock-reviewer".as_slice().into(), scope: CharterScope::Deployment },
                 path_only: true,
                 llm: None,
+                doing: None,
                 advisory: false,
                 freshness: Freshness::Exact,
                 lens: None,
@@ -120,6 +123,52 @@ fn change_record_round_trips_producer_landing_ordered_gates_and_rules() {
         ],
     );
     assert_eq!(read_change(&text).unwrap(), value);
+}
+
+#[test]
+fn a_recipe_word_writes_one_line_and_reads_whole() {
+    const AT_BOUND: [u8; DOING_BYTES] = [b'\\'; DOING_BYTES];
+    let mut escaped = br#"doing = ""#.to_vec();
+    escaped.extend_from_slice(&[b'\\'; DOING_BYTES * 2]);
+    escaped.extend_from_slice(b"\"\n");
+    for (word, expected) in [
+        (b"in review".as_slice(), b"doing = \"in review\"\n".as_slice()),
+        (r#"é" \"#.as_bytes(), "doing = \"é\\\" \\\\\"\n".as_bytes()),
+        (AT_BOUND.as_slice(), escaped.as_slice()),
+    ] {
+        let written = write_doing(word);
+        assert_eq!(written.as_ref(), expected);
+        assert_eq!(read_doing(expected).as_deref(), Some(word));
+    }
+}
+
+#[test]
+fn absent_or_invalid_recipe_words_read_as_none() {
+    for text in [
+        b"# no word\n".as_slice(),
+        b"doing = \n",
+        b"doing = 'Bad'\n",
+        b"doing = ''\n",
+        b"doing = 3\n",
+        b"doing = '\xff'\n",
+    ] {
+        assert_eq!(read_doing(text), None, "{text:?}");
+    }
+}
+
+#[test]
+fn a_change_record_retains_each_producer_and_gate_word() {
+    let mut value = read_change(EXAMPLE).expect("the legacy change text reads");
+    value.producer_doing = Some(b"translating".as_slice().into());
+    value.gates[0].doing = Some("relisant".as_bytes().into());
+    value.gates[1].doing = Some(b"in review".as_slice().into());
+    let written = write_change(&value);
+    let text = str::from_utf8(&written).expect("change text is UTF-8");
+    assert_eq!(
+        text.lines().filter(|line| line.starts_with("doing")).collect::<Vec<_>>(),
+        [r#"doing = "translating""#, r#"doing = "relisant""#, r#"doing = "in review""#]
+    );
+    assert_eq!(read_change(&written), Ok(value));
 }
 
 const NAMED: &str = "scope = \"project\"\n";
@@ -169,6 +218,7 @@ fn branch_record() -> WayChange {
         handed: false,
         producer_recipe: None,
         producer_llm: None,
+        producer_doing: None,
         priority: None,
         share: None,
         catch_up: CatchUp::WhenNeeded,
@@ -493,6 +543,18 @@ mod fuzzy {
         (0..=rng.below(max)).map(|_| pick(rng, b"a b9\"\\")).collect()
     }
 
+    fn word(rng: &mut Rng) -> Box<[u8]> {
+        const CHARACTERS: [char; 9] = ['a', '9', ' ', '"', '\\', 'É', 'é', '界', '𐍈'];
+        let bound = rng.between(1, u64::try_from(DOING_BYTES).expect("small word bound"));
+        let bound = usize::try_from(bound).expect("small word bound");
+        let mut word = String::new();
+        while word.len() < bound {
+            let character = pick(rng, &CHARACTERS);
+            word.push(if character.len_utf8() <= bound.saturating_sub(word.len()) { character } else { 'x' });
+        }
+        word.into_bytes().into()
+    }
+
     fn models(rng: &mut Rng) -> WayLlm {
         WayLlm {
             model: rng.chance(500).then(|| name(rng, 128)),
@@ -520,6 +582,7 @@ mod fuzzy {
         let producer = (!handed && rng.chance(500))
             .then(|| GateCharter { name: b"a-producer".as_slice().into(), scope: pick(rng, &SCOPES) });
         let producer_llm = (producer.is_some() && rng.chance(500)).then(|| models(rng));
+        let producer_doing = (producer.is_some() && rng.chance(500)).then(|| word(rng));
         let landing = ResolvedLanding { ci: rng.chance(500), up_to_date: rng.chance(500), approvals: approvals(rng) };
         let default_count = rng.below(9);
         let gates = (0..rng.below(9))
@@ -531,6 +594,7 @@ mod fuzzy {
                 charter: GateCharter { name: format!("a-charter-{i}").into_bytes().into(), scope: pick(rng, &SCOPES) },
                 path_only: false,
                 llm: rng.chance(500).then(|| models(rng)),
+                doing: rng.chance(500).then(|| word(rng)),
                 advisory: rng.chance(500),
                 freshness: pick(rng, &[Freshness::Exact, Freshness::Clean]),
                 lens: rng.chance(500).then(|| format!("{i}: follow \"les données\" in src\\db").into_bytes().into()),
@@ -564,6 +628,7 @@ mod fuzzy {
             producer,
             producer_recipe: None,
             producer_llm,
+            producer_doing,
             handed,
             questions,
             landing,
@@ -619,6 +684,8 @@ mod fuzzy {
 
         let mut value = read_change(EXAMPLE).unwrap();
         value.producer_llm = Some(largest.clone());
+        let longest_word = Box::new([b'\\'; DOING_BYTES]);
+        value.producer_doing = Some(longest_word.clone());
         value.gates = (0..GATES)
             .map(|i| WayGate {
                 from: if i < 8 { GateFrom::Way } else { GateFrom::Defaults },
@@ -626,6 +693,7 @@ mod fuzzy {
                 charter: value.gates[0].charter.clone(),
                 path_only: (8..16).contains(&i),
                 llm: Some(largest.clone()),
+                doing: Some(longest_word.clone()),
                 advisory: true,
                 freshness: Freshness::Clean,
                 lens: Some(vec![b'"'; LENS_BYTES].into_boxed_slice()),

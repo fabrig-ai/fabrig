@@ -2,7 +2,8 @@
 mod timeline;
 
 use super::{
-    Fixture, NOW, RECENT, ended_page, f, family_part, has, limits, line, list, styled, subtree_text, text, title_link,
+    Fixture, NOW, RECENT, change_part_with_word, ended_page, f, family_part, has, limits, line, list, styled,
+    subtree_text, text, title_link,
 };
 use crate::{
     bindings::Bindings,
@@ -260,7 +261,7 @@ fn change_part(number: u64, title: &[u8], step: Option<w::ChangeStep>) -> c::Tas
     row.chip.executor = FORGE_CHANGE;
     row.chip.phase = c::Phase::Idle;
     row.chip.details.details.live_delegates = 0;
-    let change = w::ChangePart { recipe: None, goal_branch_landing: None, step, attention: None };
+    let change = w::ChangePart { recipe: None, goal_branch_landing: None, step, attention: None, doing: None };
     row.parts = list(&[family_part(change.encode(&w::CEILINGS).unwrap())]);
     row
 }
@@ -973,6 +974,34 @@ fn empty_part_tracks_sweep_only_while_the_row_runs() {
         assert_eq!(count.styles.as_slice(), [look::FLIGHT_COUNT]);
         assert!(count.text.is_empty());
         assert_eq!(subtree_text(&tree, state).as_ref(), word);
+    }
+}
+
+#[test]
+fn a_changes_producer_says_its_way_word_without_changing_progress() {
+    const PRODUCER: u64 = 121;
+    let mut change = document(GOAL, b"Change the reader", b"change");
+    change.chip.executor = FORGE_CHANGE;
+    let mut producer = part(PRODUCER, GOAL, b"Write the change", b"build");
+    producer.parts = list(&[change_part_with_word(None, Some(b"implementing"))]);
+    let mut page = open(&change);
+    table(&mut page, GOAL, &[producer], &[]);
+
+    for words in [f::browser_words(), f::words()] {
+        let (tree, _) = tree_for(&page, &words, &mut Times::new(NOW));
+        let rows = parts(&tree, "Parts · 1".as_bytes());
+        let [row] = rows.as_ref() else { panic!("the producer's row") };
+        let cells = children(&tree, row);
+        let [_, _, track, count, state] = cells.as_ref() else { panic!("a five-cell producer row") };
+        assert_eq!(subtree_text(&tree, state).as_ref(), b"implementing");
+        assert_eq!(state.styles.as_slice(), [look::FLIGHT_STATE]);
+        empty_track(track, true);
+        assert!(count.text.is_empty());
+        let bar = head_bar(&tree);
+        assert_eq!(bar.name.as_deref(), Some(b"0 / 1".as_slice()));
+        let shares = children(&tree, children(&tree, bar)[0]);
+        assert_eq!(shares.len(), 1);
+        assert_eq!(shares[0].styles.as_slice(), [look::FLIGHT_SHARE, look::FLIGHT_LIVE]);
     }
 }
 

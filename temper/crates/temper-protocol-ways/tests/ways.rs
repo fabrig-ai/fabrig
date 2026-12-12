@@ -1,4 +1,4 @@
-//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–8 and 10).
+//! Way file values, stock defaults and role grants (temper/docs/design/protocol/way-file.md, 2–5, and temper/docs/design/protocol/ways-toml.md, 1, and temper/docs/design/protocol/way-reader.md, 1, and temper/docs/design/protocol/way-file.md, 8 and 10).
 #![cfg(test)]
 #![expect(
     clippy::disallowed_macros,
@@ -96,6 +96,7 @@ fn bare(name: &[u8], executor: Executor) -> Recipe {
         deadline: None,
         priority: None,
         tracked: None,
+        doing: None,
         lens: None,
         advisory: None,
         freshness: None,
@@ -294,6 +295,36 @@ fn a_way_line_must_not_be_empty_or_hold_a_control_character() {
         assert_eq!(fault.path.as_ref(), b".temper/ways/fast.toml");
         assert_eq!(fault.line, 1);
         assert_eq!(fault.why.as_ref(), b"`line`: 1 to 160 bytes of text with no control character");
+    }
+}
+
+#[test]
+fn doing_reads_whole_or_stays_omitted_on_running_recipes() {
+    const CHANGE: &str = "headline = 'Translate'\nstart = 'translate'\n[tasks.translate]\nexecutor = 'change'\nproducer = 'write'\ngates = ['review']\n";
+    const PRODUCER: &str = "[tasks.write]\nexecutor = { agent = 'translator' }\ncontract = 'change'\n";
+    const REVIEW: &str = "[tasks.review]\nexecutor = { agent = 'reviewer' }\ncontract = 'verdict'\n";
+    const PERSON: &str = "headline = 'Ask'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n";
+    const OFFER: &str = "offer = ['translate']\n";
+    for (member, expected) in [
+        ("", None),
+        ("doing = 'abcdefghijklmn'\n", Some("abcdefghijklmn")),
+        // Seven two-byte characters, including non-ASCII uppercase.
+        ("doing = 'Ééééééé'\n", Some("Ééééééé")),
+    ] {
+        let agent = read_way(b"fast", format!("{BASE}{member}").as_bytes()).expect("an agent recipe reads");
+        let person = read_way(b"ask", format!("{PERSON}{member}").as_bytes()).expect("a person's recipe reads");
+        let change = read_way(b"translate", format!("{CHANGE}{PRODUCER}{member}{REVIEW}{member}").as_bytes())
+            .expect("a change's producer and gate recipes read");
+        let defaults = read_ways_toml(format!("{OFFER}{REVIEW}{member}").as_bytes()).expect("a default gate reads");
+        for (recipes, name) in [
+            (agent.tasks.as_ref(), b"build".as_slice()),
+            (person.tasks.as_ref(), b"ask"),
+            (change.tasks.as_ref(), b"write"),
+            (change.tasks.as_ref(), b"review"),
+            (defaults.tasks.as_ref(), b"review"),
+        ] {
+            assert_eq!(task(recipes, name).doing.as_deref(), expected.map(str::as_bytes), "{name:?}");
+        }
     }
 }
 
@@ -517,8 +548,10 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     let checked = Landing { ci: Some(true), up_to_date: Some(true), approvals: None };
     let mut build = bare(b"build", agent(b"implementer"));
     build.contract = Some(ContractKind::Change);
+    build.doing = Some(b"implementing".as_slice().into());
     let mut review = bare(b"review", agent(b"reviewer"));
     review.contract = Some(ContractKind::Verdict);
+    review.doing = Some(b"in review".as_slice().into());
     let mut change = bare(b"change", Executor::Change);
     change.into = Some(Into::Base);
     change.producer = Some(ChangeProducer::Recipe(b"build".as_slice().into()));
@@ -721,7 +754,7 @@ mod fuzzy {
     use skein_lib::Rng;
 
     const SEEDS: u64 = 256;
-    const MAX_WAYS: usize = 16; // protocol/way-file.md, 7.2
+    const MAX_WAYS: usize = 16; // protocol/way-reader.md, 1.2
     const PROSE_BYTES: u64 = 1_024;
     const SUFFIX_BYTES: &[u8] = b"abcdefghijklmnopqrstuvwxyz0123456789-";
 

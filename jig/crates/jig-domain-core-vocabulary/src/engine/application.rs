@@ -174,6 +174,8 @@ pub enum Read {
     StandingTasks { project: u32 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
+    /// A bytes parameter of one recipe in a retained work record, once open.
+    RecipeParameter { project: u32, work: u64, recipe: Box<[u8]>, parameter: u32 },
     /// Named deployment charters' base words from accepted settings, without overlays.
     DeploymentCharterBases { names: Set<Box<[u8]>> },
 }
@@ -188,6 +190,7 @@ pub enum Facts {
     ProjectFunding(Option<Box<ProjectFunding>>),
     InactiveProjects(Box<[u32]>),
     TaskContext(Option<Box<ops::RunContext>>),
+    RecipeParameter(Option<Box<[u8]>>),
     StandingTasks(Box<[StandingTask]>),
     DeploymentCharterBases(Box<[CharterBase]>),
 }

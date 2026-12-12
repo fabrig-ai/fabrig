@@ -44,7 +44,7 @@ pub(super) fn dependencies() -> c::WaitsOn {
 }
 
 pub(super) fn change(step: Option<w::ChangeStep>, attention: Option<w::Attention>) -> w::ChangePart {
-    w::ChangePart { recipe: None, goal_branch_landing: None, step, attention }
+    w::ChangePart { recipe: None, goal_branch_landing: None, step, attention, doing: None }
 }
 
 #[test]
@@ -154,6 +154,49 @@ fn live_parts_without_an_applicable_step_say_running() {
     ] {
         assert_eq!(doing(&line.chip, change), step);
         assert_eq!(row_state(line, change, false), Some(RowState::Live(Doing::Running)));
+    }
+}
+
+#[test]
+fn way_words_replace_only_running_building_and_review() {
+    let mut line = row();
+    let mut part = change(None, None);
+    part.doing = Some(b"translating".as_slice().into());
+    let state = row_state(&line, Some(&part), false).unwrap();
+    assert_eq!(state, RowState::Live(Doing::Running));
+    assert_eq!(state.word(Some(&part)), Some(b"translating".as_slice()));
+
+    line.chip.executor = FORGE_CHANGE;
+    for (step, doing, sent, shown) in [
+        (w::ChangeStep::Building, Doing::Building, b"implementing".as_slice(), Some(b"implementing".as_slice())),
+        (w::ChangeStep::Reviewing, Doing::InReview, b"in review", Some(b"in review".as_slice())),
+        (w::ChangeStep::Repairing, Doing::Repairing, b"implementing", None),
+        (w::ChangeStep::Resolving, Doing::Resolving, b"implementing", None),
+    ] {
+        part.step = Some(step);
+        part.doing = Some(sent.into());
+        let state = row_state(&line, Some(&part), false).unwrap();
+        assert_eq!(state, RowState::Live(doing));
+        assert_eq!(state.word(Some(&part)), shown);
+    }
+}
+
+#[test]
+fn a_way_word_cannot_rename_a_wait() {
+    let mut line = row();
+    line.chip.executor = FORGE_CHANGE;
+    let mut part = change(Some(w::ChangeStep::Building), None);
+    part.doing = Some(b"implementing".as_slice().into());
+    line.waits_on = dependencies();
+    let waiting = row_state(&line, Some(&part), false).unwrap();
+    stopped(&mut line);
+    let paused = row_state(&line, Some(&part), false).unwrap();
+    let on_you = row_state(&line, Some(&part), true).unwrap();
+    for (state, expected) in
+        [(waiting, RowState::Waiting), (paused, RowState::Paused), (on_you, RowState::WaitingOnYou)]
+    {
+        assert_eq!(state, expected);
+        assert_eq!(state.word(Some(&part)), None);
     }
 }
 

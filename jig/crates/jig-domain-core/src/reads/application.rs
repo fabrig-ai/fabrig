@@ -71,10 +71,31 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
             Facts::TaskContext(context)
         }
+        Read::RecipeParameter { project, work, recipe, parameter } => {
+            Facts::RecipeParameter(recipe_parameter(core, project, work, &recipe, parameter))
+        }
         Read::DeploymentCharterBases { names } => {
             Facts::DeploymentCharterBases(charter_bases(core.settings.current(), &names))
         }
     }
+}
+
+fn recipe_parameter(core: &Core, project: u32, work: u64, recipe: &[u8], parameter: u32) -> Option<Box<[u8]>> {
+    if !core.start_opened() {
+        return None;
+    }
+    let row = core.tasks.work_record(work)?;
+    if row.root != work || row.project != project {
+        return None;
+    }
+    for value in &row.recipes.named(recipe)?.parameters {
+        if let tasks::Parameter::Bytes { name, value } = value
+            && *name == parameter
+        {
+            return Some(value.clone());
+        }
+    }
+    None
 }
 
 fn standing_tasks(core: &Core, project: u32) -> Box<[StandingTask]> {

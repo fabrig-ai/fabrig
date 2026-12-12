@@ -31,7 +31,7 @@ place in its queue, the order packing reads, is `forge/queues.md`.
 
 - **Recorded when the change starts,** beside its work's rule
   (`ways/README.md`, 7), from its change text's `[share]`
-  (`../protocol/way-file.md`, 7.1), and kept on the change for its
+  (`../protocol/way-reader.md`, 1.1), and kept on the change for its
   life: a change to the way reaches new work only (`ways/README.md`, 9).
   Each member left out leaves the layer below:
   - **`alone`:** the change's unit lands in a landing of its own.
@@ -110,7 +110,7 @@ each whole, as before:
 - **The train's `combine`** is the project's: its `main` for a train
   into the repository's landing branch, its `other` for one into any
   other branch. The project's combine is its home's `ways.toml`
-  `[defaults] combine` (`../protocol/way-file.md`, 6) where the home's
+  `[defaults] combine` (`../protocol/ways-toml.md`, 1) where the home's
   last good revision holds one, read in the decision that makes the
   prepare request, so a landing that changes it reaches the next round
   formed after it; else the stock's, `merge` into main and `squash`

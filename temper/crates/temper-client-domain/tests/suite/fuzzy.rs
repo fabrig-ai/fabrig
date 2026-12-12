@@ -1,3 +1,5 @@
+mod row_words;
+
 use super::task_output::driver::*;
 use jig_client::contract as c;
 use skein_lib::{Rng, Wall};

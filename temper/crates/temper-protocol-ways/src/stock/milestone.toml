@@ -26,6 +26,7 @@ landing = { ci = false, up_to_date = false }
 [tasks.build]
 executor = { agent = "implementer" }
 contract = "change"
+doing = "implementing"
 
 [reaches]
 wording = "decide"

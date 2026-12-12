@@ -22,7 +22,8 @@ The drawing is the draft's (`../../draft/piece-page.md`, 3): Home's 760 px work 
   - "waiting on you", in `--gf-signal`, where a need of the reader's waits on it or below it, or it waits on the reader's answer;
   - "paused", held by a placed hold of mode Stop over its own subtree;
   - "waiting", where nothing runs for it (`work.md`, 1, *How a bar counts*): held otherwise; waiting on another party's answer; kept by its own question; kept by its dependencies with no live delegate; or not yet started, waiting for room. Kept by its dependencies (jig's wait on them, which the Tasks page words "Kept by its dependencies"), its hover names them by title, the page's parts' titles, else "task N": "after NAME", "after NAME and NAME", "after NAME, NAME and NAME", and past those jig lists, "N more" as the last;
-  - a change's step, where the part is a change;
+  - a change's step, where the part is a change, its way's word in place of "building" or "in review" where its part sends one (`work.md`, 1, *A change's step*);
+  - its way's word, where its part sends one (`work.md`, 1, *A way's word*), so that among a change's parts its implementer's task says "implementing";
   - "running".
 
   Each counts toward the piece's bar as its word says: waiting for the first three, live for the rest. An ended part has no bar, the clock it ended in the count's column, and its outcome in the state's column: "✓ landed" or "✓ done", "– set aside" for a change that ended with nothing kept, "✕ failed" with the ✕ in `--gf-signal`, or "– closed". A part a person closed shows as closed; a part its requester cancelled is left out, and so is a generated closer.

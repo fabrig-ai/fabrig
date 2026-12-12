@@ -1668,15 +1668,30 @@ pub struct ChangeCold {
     pub follows: Option<ChangeFollows>,
     pub report: Box<[u8]>,
 }
-/// A display name captured when the procedure's child is admitted.
+/// A procedure child's display name and word, captured at admission
+/// (temper/docs/design/domain/ways/doing.md, 4).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChildRecipe {
     pub task: u64,
     pub name: Box<[u8]>,
+    pub doing: Option<Box<[u8]>>,
 }
 
 /// The stock lifetime tree fits in the display account (the store's `ChangeHot.child_recipes`).
 pub const CHILD_RECIPES: u32 = 2048;
+
+impl ChildRecipe {
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code scans the admission account without a closure")]
+    pub fn for_task(children: &[Self], task: u64) -> Option<&Self> {
+        for child in children {
+            if child.task == task {
+                return Some(child);
+            }
+        }
+        None
+    }
+}
 
 /// A change's hot store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -1749,12 +1764,7 @@ pub struct ChangeHot {
 impl ChangeRow {
     #[must_use]
     pub fn child_recipe(&self, task: u64) -> Option<&[u8]> {
-        for child in &self.child_recipes {
-            if child.task == task {
-                return Some(&child.name);
-            }
-        }
-        None
+        Some(&ChildRecipe::for_task(&self.child_recipes, task)?.name)
     }
 
     /// A handed change's opening way, kept with the policy through repairs and restarts.
@@ -3800,7 +3810,7 @@ pub enum Event {
         task: u64,
         child: u64,
         kind: change::Delegate,
-        recipe: Option<Box<[u8]>>,
+        recipe: Option<crate::change_way::DelegateRecipe>,
         /// For a close job only, the goal and landing tips read by its decision, if both were read.
         close_at: Option<change::CloseAt>,
     },

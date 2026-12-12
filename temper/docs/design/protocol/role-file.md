@@ -41,8 +41,8 @@ at format 1, all at its top table:
 | `budget` | a string holding an amount as `temper ctl` reads one (`../client/ctl/results.md`, 1), `"25"` or `"12.50"`: its budget each period, above 0 | a fault |
 | `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/cadence.md`, 2) | template 7's (`configuration/stock-settings.md`, 1) |
 | `hears` | an array of at most 4 strings, each a topic as a `Hears:` line names one after `Hears: ` (`../domain/forge/topics.md`, 1.4), none twice | none |
-| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-file.md`, 7.2) | no grant: the project's default way alone (`../domain/ways/README.md`, 10) |
-| `may_set` | an array of the values `May set:` takes (`way-file.md`, 7.2) | none |
+| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../domain/ways/README.md`, 10) |
+| `may_set` | an array of the values `May set:` takes (`way-reader.md`, 1.2) | none |
 | `may_tighten` | an array of the values `May tighten:` takes | none |
 
 ```toml
@@ -101,7 +101,7 @@ in byte order, its format first, then its lines), each fault
    doesn't read, or a form that doesn't read, judges nothing further.
 2. **Its values,** each at its line: `cadence`'s time and period;
    `hears`, each a topic's form as `Hears:` reads one, at most 4;
-   `ways`, `may_set` and `may_tighten` as `way-file.md`, 7.2 judges the
+   `ways`, `may_set` and `may_tighten` as `way-reader.md`, 1.2 judges the
    grant's lines, its words, ``.temper/roles/triager.toml:7:
    `may_tighten` names `llm`, which only `may_set` gives``, and a
    `may_set` or `may_tighten` with no `ways` a fault, ``...: `may_set`
@@ -143,7 +143,7 @@ Beside the files, judged as `ways/` and `charters/` are
   role: the name, the charter's name, the spec's words, the budget in
   spend units, the cadence or none, and each key's line.
 - **The spec's words are laid down as `role start` wrote them**
-  (`way-file.md`, 7.2; `../domain/forge/topics.md`, 1.4): `brief`, its
+  (`way-reader.md`, 1.2; `../domain/forge/topics.md`, 1.4): `brief`, its
   trailing line feeds dropped; where the file names a grant or a topic,
   a blank line, then `Ways:`, `May set:` and `May tighten:` where each
   names any, in that order, names in the file's order, joined by a

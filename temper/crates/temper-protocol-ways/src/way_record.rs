@@ -1,4 +1,5 @@
-//! The work's change and branch texts (temper/docs/design/protocol/way-file.md, 7.1).
+//! The work's change and branch texts (temper/docs/design/protocol/way-reader.md, 1.1).
+use crate::way_doing::{self, DOING_LINE_BYTES};
 use crate::way_landing::{
     catch_up, freshness, into, landing_fields, lens, patterns, questions, require_landing_fields,
 };
@@ -22,7 +23,7 @@ const RULES: u32 = 8;
 const GATES: u32 = 17; // Eight way recipes, eight defaults recipes, and the stock fallback.
 // In addition to the landing/rules text, each role can write nine triples of
 // bounded names (up to 384 escaped bytes per triple), plus their TOML keys.
-const RECORD_BYTES: u32 = 232_000;
+const RECORD_BYTES: u32 = 232_000 + (1 + GATES) * DOING_LINE_BYTES;
 const LIMITS: Limits = Limits { input_bytes: RECORD_BYTES, depth: 8, entries: 1536 };
 const LANDING_LIMITS: Limits = Limits { input_bytes: 160_000, depth: 8, entries: 1024 };
 const PATH: &[u8] = b"change";
@@ -68,6 +69,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
     let mut producer = None;
     let mut producer_recipe = None;
     let mut producer_llm = None;
+    let mut producer_doing = None;
     if let Some(raw) = file.value(root, b"producer")
         && let Some(table) = file.table(raw, b"producer", b"a producer charter table")
     {
@@ -75,10 +77,11 @@ fn extract(file: &mut File) -> Option<WayChange> {
             file.faults.add(line(raw.line), member(b"producer", b"a handed change has no producer charter"));
         }
         producer_llm =
-            way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope", b"recipe"]), Later::Procedure);
+            way_llm::fields(file, table, Outer::Record(&[b"charter", b"scope", b"recipe", b"doing"]), Later::Procedure);
         if let Some(raw) = file.value(table, b"recipe") {
             producer_recipe = file.name(raw, b"recipe", b"a producer recipe name");
         }
+        producer_doing = way_doing::field(file, table);
         producer = charter(file, table, line(raw.line));
     }
     let mut landing = None;
@@ -122,6 +125,7 @@ fn extract(file: &mut File) -> Option<WayChange> {
         producer,
         producer_recipe,
         producer_llm,
+        producer_doing,
         handed,
         landing: landing?,
         gates,
@@ -195,6 +199,7 @@ fn gate(file: &mut File, raw: Value, produced: bool) -> Option<WayGate> {
             b"freshness",
             b"lens",
             b"max_verdicts",
+            b"doing",
         ]),
         Later::Procedure,
     );
@@ -253,6 +258,7 @@ fn gate(file: &mut File, raw: Value, produced: bool) -> Option<WayGate> {
         lens: lens_text,
         max_verdicts: limit,
         llm,
+        doing: way_doing::field(file, table),
     })
 }
 
@@ -367,6 +373,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         if let Some(recipe) = &change.producer_recipe {
             text.quoted(b"recipe", recipe);
         }
+        if let Some(word) = &change.producer_doing {
+            text.quoted(b"doing", word);
+        }
         if let Some(llm) = &change.producer_llm {
             way_llm::write_fields(&mut text, llm, b"\n[[producer.sub_agents]]\n");
         }
@@ -394,6 +403,9 @@ pub fn write_change(change: &WayChange) -> Box<[u8]> {
         }
         if let Some(limit) = gate.max_verdicts {
             text.whole(b"max_verdicts", u64::from(limit));
+        }
+        if let Some(word) = &gate.doing {
+            text.quoted(b"doing", word);
         }
         if let Some(llm) = &gate.llm {
             way_llm::write_fields(&mut text, llm, b"\n[[gates.sub_agents]]\n");

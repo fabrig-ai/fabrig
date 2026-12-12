@@ -66,14 +66,14 @@ impl Domain {
         recipe.template.resources.clone()
     }
 
-    /// Validate a replacement as one decision. Only the root's recipes and future set change.
+    /// Validate a replacement as one decision and name the live members whose recipe parameters changed.
     pub fn move_recipes(
         &mut self,
         env: &Env<Limits>,
         root: u64,
         mut recipes: Box<Recipes>,
         out: &mut Queue<Request>,
-    ) -> Result<u64, MoveRefusal> {
+    ) -> Result<(u64, List<u64>), MoveRefusal> {
         if !self.ready() {
             return Err(MoveRefusal::Unknown);
         }
@@ -108,18 +108,30 @@ impl Domain {
         }
         let row = self.works.get_mut(&root).expect("checked work record");
         recipes.origin = row.recipes.origin.take();
-        row.recipes = recipes;
+        let prior = core::mem::replace(&mut row.recipes, recipes);
         row.charters = after;
         out.push(Request::Save { record: crate::Stored::Work(Box::new(row.clone())) });
+        let current = &self.works.get(&root).expect("moved work record").recipes;
+        let mut changed = List::uncapped();
         let mut covered = skein_lib::Set::with_capacity(u32::MAX);
         for (&number, _) in &self.names {
             let task = record(self, number).expect("live name indexes its task");
             if task.work == root {
                 crate::holds::holder_moved(self, task, &mut covered, out);
+                if number != root
+                    && let Some(name) = task.recipe.as_deref()
+                    && recipe_parameters(&prior, name) != recipe_parameters(current, name)
+                {
+                    changed.push(number).expect("one mark per live member");
+                }
             }
         }
-        Ok(revision)
+        Ok((revision, changed))
     }
+}
+
+fn recipe_parameters<'a>(recipes: &'a Recipes, name: &[u8]) -> Option<&'a [Parameter]> {
+    Some(&recipes.named(name)?.parameters)
 }
 
 fn bounded_name(name: &[u8]) -> RecipeName {

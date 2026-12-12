@@ -25,8 +25,8 @@ below is illustrative: its words and look are refined on the recording
   wire's `StartChat { project, words, budget: as_allowed { cap: none },
   llm }`, family FORGE, keyed as every act of
   the root's is. The engine runs the project's `[chat]`, or the stock's
-  (`../../../domain/copies/README.md`, 6; `../../../protocol/way-file.md`,
-  6.1). `llm` is always the model, effort and account the launchpad's
+  (`../../../domain/copies/README.md`, 6; `../../../protocol/ways-toml.md`,
+  1.1). `llm` is always the model, effort and account the launchpad's
   picker shows, with the speed where the person chose one: the person's
   choice there (`README.md`, 2, *Offered*: `/model`, `/effort` and
   `/speed` on the launchpad), else the chat template's default with its

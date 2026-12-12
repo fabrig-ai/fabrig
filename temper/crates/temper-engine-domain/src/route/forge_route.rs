@@ -1773,34 +1773,6 @@ fn end_change_hold(domain: &mut Domain, task: u64) {
     );
 }
 
-fn finish_change_step(
-    domain: &Domain,
-    env: &Env<Limits>,
-    task: u64,
-    merge: &skein_forge::api::Commit,
-) -> ProcedureStep {
-    let pull = match domain.forge.change(task) {
-        Some(row) => row.pull,
-        None => None,
-    };
-    let Some(pull) = pull else {
-        return holds::decision(
-            domain,
-            env,
-            task,
-            Box::from(&b"landed change has no retained pull request identity"[..]),
-        );
-    };
-    ProcedureStep::new(StepEnd::Result(procedure_delegates::landed_change(
-        &domain.forge,
-        domain.config.forge_connector,
-        task,
-        merge,
-        pull,
-        procedure_delegates::change_result_bound(&domain.forge, task),
-    )))
-}
-
 fn delegate_change_step(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -2003,7 +1975,9 @@ fn change_decision_from_read(
             domain.forge.wait_change(&super::environment_forge(env), task, None);
             procedure_delegates::cancel_completed_change(&domain.forge, env, task, b"its change landed")
         }
-        forge_change::Decision::Finish { merge } => finish_change_step(domain, env, task, &merge),
+        forge_change::Decision::Finish { merge } => {
+            procedure_delegates::finish_change_step(&domain.forge, domain.config.forge_connector, env, task, &merge)
+        }
         forge_change::Decision::NoChange if procedure_delegates::change_has_live_delegates(&domain.forge, task) => {
             domain.forge.wait_change(&super::environment_forge(env), task, None);
             procedure_delegates::cancel_completed_change(&domain.forge, env, task, b"its change ended")

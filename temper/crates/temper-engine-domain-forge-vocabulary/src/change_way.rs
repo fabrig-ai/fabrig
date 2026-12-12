@@ -22,6 +22,7 @@ pub const WAY_RULE_SCOPE: u32 = u32::MAX;
 pub struct ChangeWay {
     pub producer: Option<WayCharter>,
     pub producer_recipe: Option<Box<[u8]>>,
+    pub producer_doing: Option<Box<[u8]>>,
     pub landing: WayRequirements,
     pub gates: Box<[WayGate]>,
     pub rules: Box<[WayPathRule]>,
@@ -56,6 +57,7 @@ pub struct WayGate {
     pub freshness: change::Freshness,
     pub lens: Option<Box<[u8]>>,
     pub max_verdicts: Option<u32>,
+    pub doing: Option<Box<[u8]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -165,21 +167,37 @@ pub(crate) fn shared_review(row: &crate::ChangeRow, number: u64, touched: Touche
     None
 }
 
+/// The recipe of a scheduled gate, including one shared with the floor.
+#[must_use]
+pub fn delegate_gate(row: &crate::ChangeRow, number: u64, touched: Touched) -> Option<&WayGate> {
+    match row.way_policy.as_deref()?.gate(number) {
+        Some(gate) => Some(gate),
+        None => shared_review(row, number, touched),
+    }
+}
+
+/// Display facts held until the offered procedure child is admitted
+/// (temper/docs/design/domain/ways/doing.md, 4).
+#[derive(PartialEq, Eq, Hash, Debug)]
+pub struct DelegateRecipe {
+    pub name: Box<[u8]>,
+    pub doing: Option<Box<[u8]>>,
+}
+
 /// The recipe selected for the offered procedure child, not a Jig recipe edge.
 #[must_use]
-pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched: Touched) -> Option<Box<[u8]>> {
+pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched: Touched) -> Option<DelegateRecipe> {
     let way = row.way_policy.as_deref()?;
     match kind {
-        change::Delegate::Produce => way.producer_recipe.clone(),
+        change::Delegate::Produce => {
+            Some(DelegateRecipe { name: way.producer_recipe.clone()?, doing: way.producer_doing.clone() })
+        }
         change::Delegate::Repair(change::Repair::Gate(number)) if row.final_review_head(*number).is_some() => {
-            way.producer_recipe.clone()
+            Some(DelegateRecipe { name: way.producer_recipe.clone()?, doing: None })
         }
         change::Delegate::Gate { number, .. } => {
-            let gate = match way.gate(*number) {
-                Some(gate) => gate,
-                None => shared_review(row, *number, touched)?,
-            };
-            Some(gate.name.clone())
+            let gate = delegate_gate(row, *number, touched)?;
+            Some(DelegateRecipe { name: gate.name.clone(), doing: gate.doing.clone() })
         }
         change::Delegate::Close
         | change::Delegate::Head { .. }
@@ -212,6 +230,9 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
     if let Some(recipe) = &way.producer_recipe {
         size = size.checked_add(skein_lib::len_u64(recipe.len()))?;
     }
+    if let Some(word) = &way.producer_doing {
+        size = size.checked_add(skein_lib::len_u64(word.len()))?;
+    }
     if let Some(producer) = &way.producer {
         size = size.checked_add(charter_bytes(producer)?)?;
     }
@@ -222,6 +243,9 @@ pub(crate) fn owned_bytes(way: Option<&ChangeWay>) -> Option<u64> {
             .checked_add(crate::llm_bytes(gate.llm.as_ref())?)?;
         if let Some(lens) = &gate.lens {
             size = size.checked_add(skein_lib::len_u64(lens.len()))?;
+        }
+        if let Some(word) = &gate.doing {
+            size = size.checked_add(skein_lib::len_u64(word.len()))?;
         }
     }
     for rule in &way.rules {
@@ -308,6 +332,7 @@ mod tests {
         let way = ChangeWay {
             producer: None,
             producer_recipe: None,
+            producer_doing: None,
             landing,
             gates: Box::new([]),
             rules: Box::new([rule.clone(), WayPathRule { unless_only: true, ..rule }]),

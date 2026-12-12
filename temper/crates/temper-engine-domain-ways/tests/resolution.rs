@@ -24,14 +24,14 @@ use jig_domain_tasks::{
 use skein_lib::Duration;
 use temper_engine_domain_forge_vocabulary::GOAL_BRANCH_SYMBOL;
 use temper_engine_domain_ways::{
-    RECIPE_CHANGE, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline, WorkValues,
-    resolve,
+    RECIPE_CHANGE, RECIPE_DOING, RECIPE_LLM, Resolved, Resolving, Unresolved, WORK_CLASSES, WORK_LANDING, WorkDeadline,
+    WorkValues, resolve,
 };
 use temper_protocol_reaches::{Class, Classes, Kind, Subject};
 use temper_protocol_temper_dir::{
     Approval, CatchUp, CharterScope, Freshness, GateCharter, GateFrom, Into, Name, Questions, ResolvedLanding, Way,
-    WayChange, WayGate, read_change, read_classes, read_llm, read_way, read_ways_toml, stock_ways, write_classes,
-    write_llm,
+    WayChange, WayGate, read_change, read_classes, read_doing, read_llm, read_way, read_ways_toml, stock_ways,
+    write_classes, write_llm,
 };
 
 use temper_protocol_ways::{Combine, Share};
@@ -217,6 +217,36 @@ executor = {{ agent = "draft" }}
     assert_eq!(resolve(&input, &way), Ok(resolved));
     input.text_bytes = bound - 1;
     assert_eq!(resolve(&input, &way), Err(Unresolved::TooLarge));
+}
+
+#[test]
+fn agent_and_person_recipes_keep_their_word_in_a_separate_parameter() {
+    let room = Room::new();
+    let way = read_way(
+        b"translate",
+        br"headline = 'Translate'
+start = 'translate'
+[tasks.translate]
+executor = { agent = 'draft', model = 'model-m' }
+doing = 'translating'
+delegates = { person = {}, plain = {} }
+[tasks.person]
+executor = 'person'
+doing = 'proofreading'
+[tasks.plain]
+executor = { agent = 'draft' }
+",
+    )
+    .unwrap();
+    let input = Resolving { stock: false, charters: &[name(b"draft")], ..room.input(&way.name, &WorkValues::EMPTY) };
+    let work = resolve(&input, &way).unwrap();
+    assert_eq!(RECIPE_DOING, 4);
+    for (name, word) in [(b"translate".as_slice(), b"translating".as_slice()), (b"person", b"proofreading")] {
+        assert_eq!(read_doing(text(&recipe(&work, name).parameters, RECIPE_DOING)).as_deref(), Some(word));
+    }
+    let agent = recipe(&work, b"translate");
+    assert_eq!(read_llm(text(&agent.parameters, RECIPE_LLM)).unwrap().model.as_deref(), Some(b"model-m".as_slice()));
+    assert!(recipe(&work, b"plain").parameters.is_empty());
 }
 
 #[test]
@@ -423,6 +453,7 @@ rules = []
 charter = "implementer"
 scope = "deployment"
 recipe = "build"
+doing = "implementing"
 
 [landing]
 ci = true
@@ -436,6 +467,7 @@ charter = "reviewer"
 scope = "deployment"
 freshness = "clean"
 max_verdicts = 1
+doing = "in review"
 "#,
     );
     assert_eq!(
@@ -446,6 +478,7 @@ max_verdicts = 1
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
             producer_recipe: Some(name(b"build")),
             producer_llm: None,
+            producer_doing: Some(name(b"implementing")),
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::new([WayGate {
@@ -454,6 +487,7 @@ max_verdicts = 1
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
                 llm: None,
+                doing: Some(name(b"in review")),
                 advisory: false,
                 freshness: Freshness::Clean,
                 lens: None,
@@ -465,9 +499,11 @@ max_verdicts = 1
             catch_up: CatchUp::WhenNeeded,
         }
     );
-    for (agent, number) in [(b"build".as_slice(), IMPLEMENTER), (b"review", REVIEWER)] {
+    for (agent, number, word) in
+        [(b"build".as_slice(), IMPLEMENTER, b"implementing".as_slice()), (b"review", REVIEWER, b"in review")]
+    {
         assert_eq!(recipe(&work, agent).template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(number)));
-        assert!(recipe(&work, agent).parameters.is_empty());
+        assert_eq!(read_doing(text(&recipe(&work, agent).parameters, RECIPE_DOING)).as_deref(), Some(word));
     }
     assert_eq!(text(&work.recipes.parameters, WORK_CLASSES), write_classes(&Classes::stock()).as_ref());
     assert_eq!(text(&work.recipes.parameters, WORK_LANDING), b"[landing]\nci = true\napprovals = []\n");
@@ -718,6 +754,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             handed: true,
             producer_recipe: None,
             producer_llm: None,
+            producer_doing: None,
             producer: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
@@ -833,6 +870,40 @@ fn change_text_keeps_the_producer_and_gate_recipes_models_by_name() {
     assert_eq!(change.gates[2].name.as_ref(), b"paths");
     assert_eq!(change.gates[2].from, GateFrom::Defaults);
     assert_eq!(change.gates[2].llm, Some(models(b"model = 'path-lens'\neffort = 'low'\n").unwrap()));
+}
+
+#[test]
+fn change_text_keeps_words_from_the_producer_the_way_and_the_defaults() {
+    let room = Room::new();
+    let file = PROJECT
+        .replace("producer = \"build\"", "producer = \"build\"\ngates = [\"way-review\"]")
+        .replace("[tasks.build]\n", "[tasks.build]\ndoing = 'implementing'\n")
+        .replace("[tasks.way-review]\n", "[tasks.way-review]\ndoing = 'checking docs'\n");
+    let way = read_way(b"release", file.as_bytes()).unwrap();
+    let defaults = landing::DEFAULTS.replace("[tasks.paths]\n", "[tasks.paths]\ndoing = 'checking paths'\n");
+    let ways = read_ways_toml(defaults.as_bytes()).unwrap();
+    let binding = [name(b"draft"), name(b"project-reviewer")];
+    let composed = composed();
+    let work = resolve(
+        &Resolving {
+            stock: false,
+            ways: Some(&ways),
+            charters: &binding,
+            composed: &composed,
+            ..room.input(&way.name, &WorkValues::EMPTY)
+        },
+        &way,
+    )
+    .unwrap();
+    let change = change(&work, b"change");
+    assert_eq!(change.producer_doing.as_deref(), Some(b"implementing".as_slice()));
+    for (from, gate, word) in [
+        (GateFrom::Way, b"way-review".as_slice(), b"checking docs".as_slice()),
+        (GateFrom::Defaults, b"paths", b"checking paths"),
+    ] {
+        let gate = change.gates.iter().find(|row| row.from == from && row.name.as_ref() == gate).unwrap();
+        assert_eq!(gate.doing.as_deref(), Some(word));
+    }
 }
 
 #[test]
