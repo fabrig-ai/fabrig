@@ -8,6 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain_forge::playground_story::{Requester, Story};
 
 const SEED: u64 = 7;
+// The 56 authored files in the Whiteboard screenplay's root tree.
+const WHITEBOARD_FILES: usize = 56;
 
 #[test]
 fn only_whiteboard_has_room_for_its_arrival_rate() {
@@ -216,7 +218,7 @@ fn check_seed(transport: &temper_fake_git::Typed, config: &Story) {
     };
     assert_eq!(head, 1, "one root commit");
     let api::Answer::Tree(files) = read(api::Read::Tree { commit: head }) else { panic!("root tree") };
-    assert_eq!(files.len(), 58);
+    assert_eq!(files.len(), WHITEBOARD_FILES);
     let api::Answer::Items { items, more: false, .. } = read(api::Read::Items {
         state: Some(api::State::Open),
         kind: Some(api::Kind::Issue),
