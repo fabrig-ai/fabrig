@@ -549,6 +549,7 @@ pub fn copy_push_reason_to_record(value: &temper_engine_domain_forge_vocabulary:
         temper_engine_domain_forge_vocabulary::CopyPushReason::TooLarge => crate::v25::CopyPushReason::TooLarge,
         temper_engine_domain_forge_vocabulary::CopyPushReason::Nothing => crate::v25::CopyPushReason::Nothing,
         temper_engine_domain_forge_vocabulary::CopyPushReason::Unknown => crate::v25::CopyPushReason::Unknown,
+        temper_engine_domain_forge_vocabulary::CopyPushReason::Workflows => crate::v25::CopyPushReason::Workflows,
     }
 }
 
@@ -568,6 +569,7 @@ pub fn copy_push_reason_to_domain(record: crate::v25::CopyPushReason) -> temper_
         crate::v25::CopyPushReason::TooLarge => temper_engine_domain_forge_vocabulary::CopyPushReason::TooLarge,
         crate::v25::CopyPushReason::Nothing => temper_engine_domain_forge_vocabulary::CopyPushReason::Nothing,
         crate::v25::CopyPushReason::Unknown => temper_engine_domain_forge_vocabulary::CopyPushReason::Unknown,
+        crate::v25::CopyPushReason::Workflows => temper_engine_domain_forge_vocabulary::CopyPushReason::Workflows,
     }
 }
 

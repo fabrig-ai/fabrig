@@ -1189,7 +1189,9 @@ fn stop_reason(fault: Option<git::Fault>) -> kernel::Reason {
         Some(git::Fault::TimedOut) => kernel::Reason::Deadline,
         Some(git::Fault::Cancelled) => kernel::Reason::Cancelled,
         Some(git::Fault::Broken) | None => kernel::Reason::Closed,
-        Some(git::Fault::Missing { .. } | git::Fault::Refused | git::Fault::Unreachable) => kernel::Reason::Unknown,
+        Some(git::Fault::Missing { .. } | git::Fault::Refused | git::Fault::Workflows | git::Fault::Unreachable) => {
+            kernel::Reason::Unknown
+        }
     }
 }
 

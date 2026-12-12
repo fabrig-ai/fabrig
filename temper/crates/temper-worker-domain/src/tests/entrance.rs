@@ -388,6 +388,27 @@ fn a_branch_past_the_receipts_bound_leaves_its_words_out() {
 
 #[test]
 fn a_delivery_not_made_never_says_pushed() {
+    for (fault, reason, output) in [
+        (
+            crate::checkout::git::Fault::Refused,
+            agent::DeliveryReason::RefusedByTarget,
+            b"pre-receive hook declined\n".as_slice(),
+        ),
+        (crate::checkout::git::Fault::Broken, agent::DeliveryReason::Broken, b"failed to update ref\n"),
+    ] {
+        let landing = crate::checkout::Landing::Explained {
+            fault,
+            diagnostic: crate::checkout::git::PushDiagnostic::new(output, 9),
+        };
+        assert_eq!(
+            crate::smith_delivery::landings(&[landing], &[None], false),
+            agent::Delivery::Failed(agent::DeliveryFailure {
+                directory: 0,
+                reason,
+                diagnostic: agent::Diagnostic::new(output, 9)
+            },)
+        );
+    }
     for (landing, expected) in [
         (crate::checkout::Landing::Moved, agent::Delivery::Stale),
         (crate::checkout::Landing::Unchanged, agent::Delivery::Nothing(None)),
@@ -401,6 +422,55 @@ fn a_delivery_not_made_never_says_pushed() {
         ),
     ] {
         assert_eq!(crate::smith_delivery::landings(&[landing], &[None], false), expected);
+    }
+}
+
+#[test]
+fn a_workflow_delivery_failure_keeps_the_advice_and_the_start_of_gits_diagnostic() {
+    use crate::checkout::{
+        Landing,
+        git::{Fault, PushDiagnostic},
+    };
+    use smith_domain::run::Returned;
+    const ADVICE: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
+    const REASON: &[u8] = b"refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission";
+    const STDERR: &[u8] = b"error: failed to push some refs to 'https://forge.example.test/acme/app.git'";
+    const ROOM: usize = agent::Diagnostic::CAPACITY - ADVICE.len() - 1;
+    let short = skein_lib::bytes::concat(&[REASON, b"\n", STDERR]);
+    let long = skein_lib::bytes::concat(&[REASON, b"\n", &[b'x'; PushDiagnostic::CAPACITY - REASON.len() - 1]]);
+    for (git_output, kept, earlier_cut, cut) in
+        [(&*short, &*short, 0, 0), (&*long, &long[..ROOM], 11, 11 + u64::try_from(ADVICE.len() + 1).unwrap())]
+    {
+        let delivery = crate::smith_delivery::landings(
+            &[
+                Landing::Unchanged,
+                Landing::Explained {
+                    fault: Fault::Workflows,
+                    diagnostic: PushDiagnostic::new(git_output, earlier_cut),
+                },
+            ],
+            &[None, None],
+            false,
+        );
+        let agent::Delivery::Failed(failure) = delivery else { panic!("workflow delivery failed: {delivery:?}") };
+        assert_eq!(failure.directory, 1);
+        assert_eq!(failure.reason, agent::DeliveryReason::RefusedByTarget);
+        assert_eq!(failure.diagnostic.cut(), cut);
+        assert_eq!(failure.diagnostic.output(), &*skein_lib::bytes::concat(&[ADVICE, b"\n", kept]));
+        if earlier_cut == 0 {
+            let feedback = smith_domain::feedback(Returned::DeliveryFailed { failure }, 1024).unwrap();
+            let expected = skein_lib::bytes::concat(&[
+                b"delivery-failed directory=1 reason=refused-by-target cut=0 tail=\"",
+                ADVICE,
+                br"\x0a",
+                REASON,
+                br"\x0a",
+                STDERR,
+                b"\"",
+            ]);
+            assert!(feedback.error);
+            assert_eq!(feedback.text, expected);
+        }
     }
 }
 

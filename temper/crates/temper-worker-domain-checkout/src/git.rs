@@ -523,6 +523,8 @@ pub enum Fault {
     /// `Store`, `Fetch`, `Counts`, `Create`, `Push`, `CheckOut`, `Merge`: the forge refused: the identity's
     /// credentials or permissions, a protected branch, a hook.
     Refused,
+    /// A push touched a workflow but its GitHub App lacks Workflows permission.
+    Workflows,
     /// `Store`, `Fetch`, `Counts`, `Create`, `Push`, `CheckOut`, `Merge`: the forge could not be reached or failed.
     Unreachable,
     /// Something failed on the worker's side: the disk, or git itself.
@@ -542,6 +544,7 @@ impl Fault {
             Self::Missing { missing: Missing::Branch } => b"Missing(Branch)",
             Self::Missing { missing: Missing::Commit } => b"Missing(Commit)",
             Self::Refused => b"Refused",
+            Self::Workflows => b"Workflows",
             Self::Unreachable => b"Unreachable",
             Self::Broken => b"Broken",
             Self::TimedOut => b"TimedOut",
@@ -669,8 +672,9 @@ impl Op {
     }
 }
 
-/// The last bytes of a failed git invocation's diagnostic output. The fixed
-/// protocol cap bounds every terminal, landing and reply without allocation.
+/// Bounded diagnostic output from a failed git invocation: stderr's tail,
+/// preceded by the remote's rejection reason when given. The fixed protocol
+/// cap bounds every terminal, landing and reply without allocation.
 /// The command names the invocation it ended in (`temper/docs/design/protocol/git.md`, section 6).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PushDiagnostic {

@@ -288,6 +288,30 @@ fn a_delivering_jobs_stale_push_answers_failed_undelivered() {
 
 /// temper/docs/design/domain/worker/jobs.md.
 #[test]
+fn a_jobs_workflow_refusal_names_the_fault_and_git_reason_for_operators() {
+    use crate::checkout::git::{Fault, PushDiagnostic};
+    const REASON: &[u8] = b"refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission";
+    let expected = joined(&[b"delivery Failed: push: Workflows: ", REASON]);
+    let mut h = Harness::new();
+    h.env.limits.host.detail_bytes = u32::try_from(expected.len()).expect("short operator line");
+    h.domain = Domain::new(&h.env.limits, Box::new([kind(true)]));
+    h.step(Event::Ready);
+    let owner = running(&mut h, true);
+    let rows = result(&mut h, owner);
+    let [Request::Io { owner: hold, op: Op::Commit { .. }, .. }] = rows.as_ref() else { panic!("job commits") };
+    let rows = h.step(Event::Done { owner: *hold, done: Done::Committed { commit: Commit::new([2; 32]) } });
+    let [Request::Io { owner: hold, op: Op::Push { .. }, .. }] = rows.as_ref() else { panic!("job pushes: {rows:?}") };
+    h.step(Event::Done {
+        owner: *hold,
+        done: Done::FailedWithOutput { fault: Fault::Workflows, diagnostic: PushDiagnostic::new(REASON, 0) },
+    });
+    let rows = job(&mut h, owner, tooling::Event::Gone { owner });
+    let host::JobEnding::Failed { detail, .. } = answer(&rows) else { panic!("workflow refusal fails delivery") };
+    assert_eq!(*detail, expected);
+}
+
+/// temper/docs/design/domain/worker/jobs.md.
+#[test]
 fn a_cancelled_job_is_killed_and_answered_once_its_processes_are_gone() {
     let mut h = harness(true);
     let owner = running(&mut h, true);

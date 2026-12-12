@@ -19,6 +19,7 @@ smith-host-domain.workspace = true
 [dev-dependencies]
 temper-worker-protocol-git.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
+smith-domain.workspace = true
 smith-domain-run.workspace = true
 smith-domain-session.workspace = true
 

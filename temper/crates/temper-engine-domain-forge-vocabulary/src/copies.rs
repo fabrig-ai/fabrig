@@ -777,6 +777,8 @@ pub enum CopyPushReason {
     TooLarge,
     Nothing,
     Unknown,
+    /// GitHub refused a push touching workflows without the App permission.
+    Workflows,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

@@ -34,7 +34,7 @@ record Files { files: list 1024 bytes 4096 }
 record Replayed { tag: u64 conflicts: Files }
 record Left { landed: list 64 Landed replayed: list 64 Replayed = [] }
 record Guides { guides: list 64 Guide }
-enum PushReason { missing_repository, missing_branch, missing_commit, refused, unreachable, broken, timed_out, cancelled, unavailable, busy, too_large, nothing, unknown }
+enum PushReason { missing_repository, missing_branch, missing_commit, refused, unreachable, broken, timed_out, cancelled, unavailable, busy, too_large, nothing, unknown, workflows }
 record Diagnostic { output: bytes 512 cut: u64 }
 record PushFailure { repository: option u32 reason: PushReason diagnostic: Diagnostic }
 enum Landing { conflicted: Files, explained: PushFailure, landed: Commit, moved, failed, refused, unchanged }

@@ -1,7 +1,8 @@
 //! Bounded feedback for a change that did not land.
 
-/// The last bytes of a failed git invocation's diagnostic output. The fixed
-/// protocol cap bounds every terminal, landing and reply without allocation.
+/// Bounded diagnostic output from a failed git invocation: stderr's tail,
+/// preceded by the remote's rejection reason when given. The fixed protocol
+/// cap bounds every terminal, landing and reply without allocation.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct PushDiagnostic {
     output: [u8; 512],
@@ -66,6 +67,8 @@ pub enum PushReason {
     Nothing,
     /// A boundary supplied no more specific reason.
     Unknown,
+    /// GitHub refused a push touching workflows without the App permission.
+    Workflows,
 }
 
 /// Feedback from a push: the first failed repository in workspace order, its

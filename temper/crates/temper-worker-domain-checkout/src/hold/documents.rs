@@ -329,7 +329,7 @@ pub(super) fn told(
 
 const fn uncertain(fault: Fault) -> bool {
     match fault {
-        Fault::Missing { .. } | Fault::Refused => false,
+        Fault::Missing { .. } | Fault::Refused | Fault::Workflows => false,
         Fault::Unreachable | Fault::Broken | Fault::TimedOut | Fault::Cancelled => true,
     }
 }

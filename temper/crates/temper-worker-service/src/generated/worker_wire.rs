@@ -256,6 +256,7 @@ pub fn push_reason_to_record(value: &temper_worker_domain::wire::PushReason) -> 
         temper_worker_domain::wire::PushReason::TooLarge => temper_protocol_worker_wire::v1::PushReason::TooLarge,
         temper_worker_domain::wire::PushReason::Nothing => temper_protocol_worker_wire::v1::PushReason::Nothing,
         temper_worker_domain::wire::PushReason::Unknown => temper_protocol_worker_wire::v1::PushReason::Unknown,
+        temper_worker_domain::wire::PushReason::Workflows => temper_protocol_worker_wire::v1::PushReason::Workflows,
     }
 }
 

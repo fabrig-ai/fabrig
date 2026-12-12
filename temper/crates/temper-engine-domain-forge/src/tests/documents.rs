@@ -319,9 +319,17 @@ fn a_failed_documents_read_leaves_the_entry_and_retries_the_ref() {
 fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
     let name = reference();
     for (outcome, why) in [
-        (CopyLanding::Moved, "their ref moved outside temper"),
-        (explained(), "draft.md is past its bound"),
-        (CopyLanding::Failed, "the push failed"),
+        (CopyLanding::Moved, "their ref moved outside temper."),
+        (explained(), "draft.md is past its bound."),
+        (CopyLanding::Failed, "the push failed."),
+        (
+            CopyLanding::Explained(CopyPushFailure {
+                repository: None,
+                reason: CopyPushReason::Workflows,
+                diagnostic: CopyDiagnostic { output: b"remote rejection".as_slice().into(), cut: 0 },
+            }),
+            "GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.",
+        ),
     ] {
         for (head, stay) in [(None, "They stay empty"), (Some(FIRST), "They stay at 050505050505")] {
             let mut d = domain();
@@ -349,7 +357,7 @@ fn a_final_documents_save_reports_the_failure_and_keeps_the_head() {
             assert_eq!(row.head, head);
             assert_eq!(row.saved, Some(CopySave { at, outcome: outcome.clone() }));
             let expected = format!(
-                "Your documents weren't saved as run {WORK} ended: {why}. {stay}; the edits since weren't kept."
+                "Your documents weren't saved as run {WORK} ended: {why} {stay}; the edits since weren't kept."
             );
             let requests = out.into_boxed();
             let mut count = 0_u32;

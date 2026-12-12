@@ -426,6 +426,7 @@ pub(crate) const fn push_reason(fault: git::Fault) -> wire::PushReason {
         git::Fault::Missing { missing: git::Missing::Branch } => wire::PushReason::MissingBranch,
         git::Fault::Missing { missing: git::Missing::Commit } => wire::PushReason::MissingCommit,
         git::Fault::Refused => wire::PushReason::Refused,
+        git::Fault::Workflows => wire::PushReason::Workflows,
         git::Fault::Unreachable => wire::PushReason::Unreachable,
         git::Fault::Broken => wire::PushReason::Broken,
         git::Fault::TimedOut => wire::PushReason::TimedOut,

@@ -69,6 +69,7 @@ pub fn push_reason_to_domain(record: temper_protocol_worker_wire::v1::PushReason
         temper_protocol_worker_wire::v1::PushReason::TooLarge => temper_engine_domain_forge::CopyPushReason::TooLarge,
         temper_protocol_worker_wire::v1::PushReason::Nothing => temper_engine_domain_forge::CopyPushReason::Nothing,
         temper_protocol_worker_wire::v1::PushReason::Unknown => temper_engine_domain_forge::CopyPushReason::Unknown,
+        temper_protocol_worker_wire::v1::PushReason::Workflows => temper_engine_domain_forge::CopyPushReason::Workflows,
     }
 }
 

@@ -805,6 +805,53 @@ fn a_copy_records_its_homes_unsuccessful_save_and_when_it_answered() {
 }
 
 #[test]
+fn copy_save_failures_tell_their_reason_to_the_chat() {
+    const DIAGNOSTIC: &[u8] = b"failed to update ref\nerror: failed to push some refs";
+    let explained = |reason, output: &[u8]| {
+        CopyLanding::Explained(CopyPushFailure {
+            repository: Some(0),
+            reason,
+            diagnostic: CopyDiagnostic { output: output.into(), cut: 0 },
+        })
+    };
+    for (outcome, expected) in [
+        (
+            explained(CopyPushReason::Workflows, b"refusing to allow a GitHub App to create or update workflow"),
+            b"Copy save failed: GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.".as_slice(),
+        ),
+        (explained(CopyPushReason::Broken, DIAGNOSTIC), b"Copy save failed: failed to update ref"),
+        (explained(CopyPushReason::Refused, b""), b"Copy save failed: the push was refused"),
+        (CopyLanding::Refused, b"Copy save refused"),
+        (CopyLanding::Failed, b"Copy save failed"),
+    ] {
+        let mut d = ready_copy(None);
+        let topic = Topic::Copy { holder: HOLDER };
+        outputs(&mut d, Event::Subscribe { subscription: Subscriber {
+            named: false, task: HOLDER, number: 9, topic: topic.clone(),
+            own_change: None, goal_tasks: None, paths: Box::new([]),
+        }});
+        claim_copy(&mut d, ATTEMPT, None);
+        let tag = tag(REPO.forge, REPO.repository);
+        let out = outputs(&mut d, Event::CopyAnswered { task: HOLDER, attempt: ATTEMPT, work: Box::new(CopyWork {
+            unhanded: Box::new([]), unhanded_more: 0,
+            saved: Box::new([CopySaved { tag, outcome: outcome.clone() }]), replayed: Box::new([]),
+        }) });
+        let mut messages = skein_lib::List::with_capacity(1);
+        for request in &out {
+            if let Request::News { task: HOLDER, subscription: 9, topic: which,
+                news: News::Copy { words, .. }, class: Class::Kept,
+            } = request && *which == topic {
+                messages.push(words.as_ref()).unwrap();
+            }
+        }
+        assert_eq!(messages.as_slice(), [expected]);
+        let row = d.copy(HOLDER).unwrap();
+        assert_eq!(row.saved, Some(CopySave { at: env().wall, outcome }));
+        assert_eq!(row.copy_head, TIP);
+    }
+}
+
+#[test]
 fn catch_up_gives_the_idle_bound_to_each_restored_copy_holding() {
     use contract::resources::{IdleBound, Name as Resource, Up};
     use skein_lib::Duration;
