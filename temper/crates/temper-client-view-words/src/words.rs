@@ -3167,7 +3167,7 @@ const PHRASES: u32 = 3720;
 // The removed Home step and three-step line used six segments.
 const SEGMENTS: u32 = 7000;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 84884;
+const ENGLISH_BYTES: u32 = 84886;
 const ALL: [Word; 2921] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
@@ -10680,7 +10680,7 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitTagJob => (&[b"job"], &[]),
         Word::WaitTagTask => (&[b"task"], &[]),
         Word::WaitSeparator => (&[b" \xc2\xb7 "], &[]),
-        Word::BannerSetUp => (&[b"Set up temper"], &[]),
+        Word::BannerSetUp => (&[b"Exit playground"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),
         Word::PublicBoardLede => (&[b"What temper is doing on this project, as it happens. Read-only."], &[]),
         Word::PublicNoGoals => (&[b"No goals to show yet."], &[]),

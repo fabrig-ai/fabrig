@@ -3,19 +3,24 @@
 Provisional, 2026-11-19, from `../draft/macos.md` and
 `../draft/macos-tiers.md`. macOS is a person's own machine and Linux the
 platform of record. What macOS tests is one workflow on GitHub (section
-1), dispatched after landing for a set of parts (section 4) and giving one
-report (section 5); fabrig's forge hands it its tiers' runs (section 9).
+1), running a smoke on pushes to mirrored main or dispatched for a set of
+parts (section 4). Both paths give one report (section 5). Fabrig's forge
+can hand it tier runs (section 9).
 The gate never reads it, and whatever is Linux's may be degraded there,
 its tests listed by name (section 3). Apple Silicon's file for the site is
 built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
 
 ## 1. The workflow
 
-- **The workflow,** `.github/workflows/macos.yml`, on `workflow_dispatch`
-  alone: no schedule, never on a push, and no concurrency group, since
-  temper runs one run per tier at a time and GitHub queues what passes its
-  limit of macOS jobs at once (`../draft/macos-tiers.md`, 4.5). A red run
-  blocks nothing.
+- **The workflow,** `.github/workflows/macos.yml`, runs one browser smoke
+  when GitHub's `main` advances. It uses the push's commit and selects
+  `temper-client-browser-world::browser_all.browser_playground::whiteboard_walks_the_pair_tour_in_the_built_playground`
+  through the `e2e` set. Chromium starts a chat and accepts a change in
+  Whiteboard, then sees the change land with its scripted model and fake
+  forge. One smoke runs at a time and
+  only the latest pending smoke waits. The verdict and JUnit are on
+  GitHub for manual review.
+- **Dispatch** still takes a caller-selected set and keeps its own run.
 - **Its inputs** (`../draft/macos-tiers.md`, 4.1):
   - `set`, a choice: `e2e`, `suites`, `live`, or `all`, which is `e2e`
     and `suites` together, for a run by hand;
@@ -29,7 +34,7 @@ built by a workflow of its own, which tests nothing (`../release.md`, 5.1).
   `set`, `commit` and `request` are required. An input reaches a step's
   script through that step's environment, never written into the script
   by an expression.
-- **Dispatched on `main`,** each job checks out `commit`, keeping no
+- **On `main`,** each job checks out the selected commit, keeping no
   credentials. The workflow's own helper, `tools/macos/macos.py`, comes
   from the workflow's commit (`github.sha`), checked out beside it, so
   that a probe of an older commit runs with the helper its workflow

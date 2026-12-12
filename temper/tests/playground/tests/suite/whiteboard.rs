@@ -1,6 +1,10 @@
 //! The first arrival snapshot and the person's ordinary project reads (temper/docs/design/playground.md, 9).
 use super::{BOUND, SEED};
-use jig_domain_core::{people::ApplicationScope, tasks::Party, test_access};
+use jig_domain_core::{
+    people::ApplicationScope,
+    tasks::{EndedBy, Party},
+    test_access,
+};
 use skein_fake_forge_domain::api;
 use skein_fake_person::{Face, Find, Found, Person, Step, Target, TreeFace};
 use skein_lib::Wall;
@@ -13,7 +17,7 @@ use temper_client_domain::{
 };
 use temper_client_walk_world::web::{Page, Walked};
 use temper_engine_domain::Domain;
-use temper_engine_domain_forge::{PlaygroundState, settings::AreaOwner};
+use temper_engine_domain_forge::PlaygroundState;
 use temper_engine_domain_forge_change::State;
 use temper_playground::{
     machine::Machine,
@@ -130,7 +134,6 @@ fn find_task(engine: &Domain, title: &[u8]) -> Option<u64> {
 
 pub(crate) struct Arrived {
     project: u32,
-    role: u64,
     conflict: u64,
     card: u64,
     dependent: u64,
@@ -148,10 +151,16 @@ pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
     );
     assert_eq!(main_pieces(engine), LANDED);
     assert_eq!(forge.project_landing_totals(project).1, 7);
-    let Some(AreaOwner::Task(role)) = forge.project_triager(project) else {
-        panic!("the effective Triager is a standing task")
-    };
-    assert_eq!(*role, task(engine, b"Triage Whiteboard's open issues"));
+    assert_eq!(forge.project_triager(project), None);
+    let tasks = &test_access::core(engine.test_engine()).tasks;
+    assert!(
+        tasks
+            .view_tasks()
+            .into_vec()
+            .iter()
+            .filter(|row| row.project == project)
+            .all(|row| { tasks.task(row.number).expect("live task").flags.ended_by != EndedBy::Standing })
+    );
     let limits = &story::parameters(world).deployment.limits.forge;
     for title in [CURSOR, TRANSLATIONS] {
         let (number, change) = forge
@@ -175,13 +184,12 @@ pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
         };
         assert!(checks.iter().any(|check| check.status.state == api::Check::Pending));
         if title == CURSOR {
-            assert_eq!(forge.procedure_context(*number).expect("cursor's requester").requester, Party::Task(*role));
+            assert_eq!(forge.procedure_context(*number).expect("cursor's requester").requester, Party::Person(OWNER));
         }
     }
     let milestone = task(engine, OFFLINE);
     assert!(forge.milestone(milestone).expect("offline milestone").ended.is_none());
     let (conflict, dependent) = (task(engine, CONFLICT), task(engine, DEPENDENT));
-    let tasks = &test_access::core(engine.test_engine()).tasks;
     assert_eq!(tasks.task(conflict).expect("asking goal").requester, Party::Task(milestone));
     let card = task(engine, CARD_QUESTION);
     let offline_chat = task(engine, b"Plan offline mode");
@@ -199,7 +207,7 @@ pub(crate) fn assert_arrival<H: programs::Harness>(world: &World<H>) -> Arrived 
         forge.person_brief(OWNER, project).and_then(|row| row.brief.as_ref()).expect("saved brief").points.as_ref(),
         &[Box::from(BRIEF)]
     );
-    Arrived { project, role: *role, conflict, card, dependent }
+    Arrived { project, conflict, card, dependent }
 }
 
 fn go(page: &mut Page<()>, address: Address) {
@@ -239,10 +247,6 @@ pub(super) fn read_home(page: &mut Page<()>) {
 }
 
 pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
-    read_details(page, arrival, b"started the cursor jitter fix");
-}
-
-fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
     see(page, "In flight · 3".as_bytes());
     for title in [OFFLINE, CURSOR] {
         see(page, title);
@@ -251,6 +255,10 @@ fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
     // Dashboard groups those individual landings by piece and labels copy transfers by provenance.
     see(page, b"Landed, last 24 h");
     see(page, b"Export a board as SVG");
+    let mut face = TreeFace::new(page.tree());
+    for link in [b"Team".as_slice(), b"Team for whiteboard"] {
+        assert_eq!(face.find(&Find::exactly_named(Role::Link, link)), Found::Absent);
+    }
 
     go(page, Address::Chats { filter: ChatsFilter::All });
     for title in CHATS {
@@ -266,9 +274,6 @@ fn read_details(page: &mut Page<()>, arrival: &Arrived, triager_text: &[u8]) {
         nodes[index..index + skein_lib::usize_of(list.size)].iter().filter(|node| node.role == Role::Item).count(),
         CHATS.len()
     );
-
-    go(page, Address::Team { project: arrival.project, role: Some(arrival.role) });
-    see(page, triager_text);
 
     open_arrival_card(page, arrival.project, arrival.card);
     see(page, QUESTION);
@@ -341,7 +346,7 @@ fn start_over_lays_again_on_the_same_disk() {
     let restart = page.wait(&restart, Some(&Act::Press), BOUND).expect("Start over in the arrival guide");
     page.act(restart, Act::Press).expect("start over from the guide");
     let starting = Find::exactly_named(Role::Button, "Starting over…".as_bytes());
-    let setup = Find::exactly_named(Role::Button, b"Set up temper");
+    let setup = Find::exactly_named(Role::Button, b"Exit playground");
     let mut held = false;
     page.until(page.now().saturating_add(BOUND), |page| {
         let mut face = TreeFace::new(page.tree());
@@ -362,7 +367,7 @@ fn start_over_lays_again_on_the_same_disk() {
                     .as_slice()
                     .contains(&skein_ui::State::Busy)
             );
-            let Found::Node(setup) = face.find(&setup) else { panic!("the held panel shows Set up temper") };
+            let Found::Node(setup) = face.find(&setup) else { panic!("the held panel shows Exit playground") };
             assert!(page.tree().disabled(setup));
         }
         Ok(matches!(face.find(&Find::exactly_named(Role::Dialog, b"This is the playground")), Found::Node(_))
@@ -378,9 +383,7 @@ fn start_over_lays_again_on_the_same_disk() {
     assert!(engine(page.world()).project_home(first.project).is_none());
     tours::dismiss_arrival(&mut page);
     tours::read_fresh_panel(&mut page);
-    // Reconnection may change the role's Now. Read its file on Team in
-    // the new project (temper/docs/design/draft/roles-as-code.md, 5).
-    read_details(&mut page, &second, b".temper/roles/triager.toml");
+    read_arrival(&mut page, &second);
 }
 
 const FOLLOWUP_CHAT: &[u8] = b"Bump dependencies";

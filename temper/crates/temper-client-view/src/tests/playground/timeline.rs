@@ -455,14 +455,14 @@ fn a_folded_playground_keeps_its_live_step_across_pages_and_unfolds_for_setup() 
         bar.iter().any(|node| node.name.as_deref() == Some(b"Unfold the playground: Pair on a change, Done, Landed"))
     );
     assert!(!bar.iter().any(|node| node.styles.as_slice().contains(&look::PLAYGROUND_MINI)));
-    story.press(&mut view, b"Set up temper");
+    story.press(&mut view, b"Exit playground");
     f::build(&mut view, &story.root);
     assert!(!view.playground_folded());
 }
 
 #[test]
 fn a_folded_playground_can_retry_setup_after_an_end_limit() {
-    const SETUP: &[u8] = b"Set up temper";
+    const SETUP: &[u8] = b"Exit playground";
     const LEAVING: &[u8] = "Leaving the playground…".as_bytes();
     let mut story = Story::open(HOME);
     let mut view = f::browser_page_view(&story.root);

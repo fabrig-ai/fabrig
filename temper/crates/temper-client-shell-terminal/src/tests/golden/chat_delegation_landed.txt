@@ -13,7 +13,7 @@ demo:
   [10] Chats (current)
   [11] How work runs
   [12] New chat
-  [13] Set up temper
+  [13] Exit playground
   [14] Deployment
   * Pat
 Where:

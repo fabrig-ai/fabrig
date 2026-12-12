@@ -70,7 +70,7 @@
     (`pages/accounts-words.md`, 1), on every page but the accounts page, `ConnectModel` and
     `Welcome`;
   - *the playground's panel and arrival guide:* on the web in the playground project's frame, with its own gutter or phone bar while the link is live (`pages/welcome.md`, 2; `forge/family.md`, 7). A held restart takes precedence over the empty-project main. Neither leaving nor restarting offers a guide.
-    The rail's "Set up temper" remains the way out;
+    The rail's "Exit playground" remains the way out;
   - *the main:* the page at the address (`pages/README.md`), its title its level-1
     heading, but `Home`'s, whose headline changes with what it says:
     "Home". Under the top bar the main is *the column* (`web/look.md`

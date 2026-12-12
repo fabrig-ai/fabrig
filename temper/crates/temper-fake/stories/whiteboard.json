@@ -140,7 +140,6 @@
     {"name":"offline-chat","created":880,"activity":15,"request":"Plan offline mode","accepted":true,"offer":"offline","way":"milestone","reads":[{"path":"docs/offline.md","cue":"# Working offline"}],"landed":"Offline mode landed. Boards can keep working when the connection drops."},
     {"name":"japanese-chat","created":810,"activity":76,"request":"Add Japanese translations","accepted":true,"offer":"japanese","way":"land","reads":[{"path":"client/src/i18n/en.json","cue":"\"Share board\""}],"landed":"Japanese board labels landed on main."}
   ],
-  "triager": {"name":"triager","created":830,"activity":815,"start":"cursor","read_issue":"Cursor jitters when zoomed past 400%","now":"#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you.","again":"#12: the cursor jitter fix is tracked.\n#13 PDF export and #14 board sorting are left for you."},
   "tours": [
     {"name":"pair","title":"Pair on a change","length":"About two minutes","request":"Snap shapes to a grid while dragging","offer":"pair-work","way":"change","reads":[
       {"path":"client/src/shapes/drag.ts","cue":"export const dragX"},

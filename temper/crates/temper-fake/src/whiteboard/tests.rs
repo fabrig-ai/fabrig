@@ -182,14 +182,10 @@ fn whiteboard_arrives_with_work_chats_and_a_brief() {
         assert_eq!(offer.way, row.way);
         assert_eq!(row.requester, Requester::Chat(chat.name.clone()));
     }
-    let role = seed.triager.as_ref().expect("standing Triager");
-    assert_eq!(utf8(&role.name), "triager");
-    assert_eq!(
-        utf8(&role.now),
-        "#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you."
-    );
-    assert!(role.conversation.is_empty());
-    assert_eq!(piece(seed, "cursor").requester, Requester::Triager);
+    assert!(seed.triager.is_none());
+    let cursor = piece(seed, "cursor");
+    assert_eq!(cursor.requester, Requester::Person);
+    assert_eq!(cursor.way.as_ref(), b"change");
     assert_eq!(utf8(&piece(seed, "japanese").way), "land");
     assert_eq!(piece(seed, "offline-peers").state, Waiting);
     assert_eq!(texts(&piece(seed, "offline-peers").after), ["conflict"]);
@@ -361,16 +357,15 @@ fn whiteboard_rejects_ci_states_the_repository_cannot_reach() {
 
 #[test]
 fn whiteboard_checks_the_expanded_forge_document_bound() {
-    const ROLE_FILES: usize = 2; // Expansion appends the role and its charter.
     let mut screenplay = screenplay();
     let tree = screenplay["tree"].as_array_mut().expect("tree");
-    let limit = usize::try_from(forge::limits().limits.files).expect("file limit fits") - ROLE_FILES;
+    let limit = usize::try_from(forge::limits().limits.files).expect("file limit fits");
     for i in tree.len()..limit {
         tree.push(json!({"path":format!("extra-{i}"),"content":"More files."}));
     }
     expand(&serde_json::to_vec(&screenplay).expect("full tree")).expect("the forge admits its limit");
     screenplay["tree"].as_array_mut().expect("tree").push(json!({"path":"excess","content":"One file too many."}));
-    refuse(&screenplay, "repositories[0].tree:");
+    refuse(&screenplay, "repositories.tree: past its bound");
 }
 
 #[test]
@@ -810,55 +805,6 @@ fn whiteboard_copy_chat_uses_the_plain_task_cue_on_follow_up() {
         false,
     );
     assert_eq!(text(&reply), "Japanese board labels landed on main.");
-}
-
-#[test]
-fn whiteboard_second_triager_wake_updates_now_without_starting_again() {
-    let story = load().expect("story");
-    let doc = document(&story);
-    let system = "You are the project's triager.";
-    // Standing runs send the complete Task section as user text, not system text.
-    let mut opening = task_brief("", utf8(&story.arrival().triager.as_ref().unwrap().words));
-    let after = |opening: &str, outputs: &[&str]| {
-        reply(&doc, system, vec![user(opening), previous_calls(0, outputs.len()), receipts_at(0, outputs)], false)
-    };
-    let listed =
-        "#12 Cursor jitters when zoomed past 400%\n#13 Export to PDF?\n#14 The board list doesn't sort by last edit";
-    for (wake, now) in [
-        (false, ""),
-        (
-            true,
-            "Note 31 revision 7: now\n#12: started the cursor jitter fix.\n#13 PDF export and #14 board sorting are left for you.\n",
-        ),
-    ] {
-        if wake {
-            opening.push_str("\n## Now\n\nNote 31, revision 7, written at 123 ns since Unix epoch.\n#12: started the cursor jitter fix.\n\n## Notes\n\n31 r7: now\n");
-        }
-        let opener = reply(&doc, system, vec![user(&opening)], false);
-        let read = calls(&opener);
-        assert_eq!(read.iter().map(|(name, _)| *name).collect::<Vec<_>>(), [b"recall".as_slice(), b"read_issues"]);
-        let branch = after(&opening, &[now, listed]);
-        let note = if wake {
-            let note = one(&branch, b"note");
-            assert_eq!(note["name"], 31);
-            assert_eq!(note["recalled"], 7);
-            note
-        } else {
-            let started = one(&branch, b"start");
-            assert_eq!(started["way"], "change");
-            assert!(
-                started["words"]
-                    .as_str()
-                    .expect("Triager's start words")
-                    .starts_with("Fix cursor jitter at high zoom\n")
-            );
-            one(&after(&opening, &["Delegated tasks: 42"]), b"note")
-        };
-        assert_eq!(note["description"], "now");
-        assert!(note["body"].as_str().expect("Now's words").contains("#13 PDF export and #14 board sorting"));
-        assert_eq!(note["scope"]["goal"], 97);
-        one(&after(&opening, &["Note 31 revision 8 written · 1 lines"]), b"wait");
-    }
 }
 
 fn reviewer(head: &str, title: &str) -> String {

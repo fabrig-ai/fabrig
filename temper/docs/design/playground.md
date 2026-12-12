@@ -63,7 +63,7 @@ desktop browsers are well supported (the user, 10-26).
   runs, its pages offer nothing to add, no forge and no model, as on
   any deployment (`client/forge/family.md`, 7). The playground's world can
   set nothing up, so the client should offer neither the welcome's Set
-  up temper nor the panel's "set up temper", which resets the
+  up temper nor the panel's "Exit playground", which resets the
   playground (`EndPlayground`) and opens the welcome's Forge step. That
   is the client's rule for every deployment that can set nothing up,
   never a branch for the playground (`client/README.md`). Until `playground.md`, section 11
@@ -166,7 +166,7 @@ desktop browsers are well supported (the user, 10-26).
 
 - **One screenplay** (`temper-fake`'s `stories/whiteboard.json`): the
   repository and issues, work and its dependencies, each piece's state
-  at arrival with the chats, the Triager and Home's brief, and the
+  at arrival with the chats and Home's brief, and the
   tours. `temper-fake` expands it into the checked model and forge
   documents (`protocol/setup/playground.md`, 4 and 9) and the typed
   arrival (`protocol/setup/playground-laying.md`, 2).
@@ -209,11 +209,13 @@ desktop browsers are well supported (the user, 10-26).
   Rust sync server give the agents something to read and edit; no code
   in the seed is built or run. The fake owns each CI verdict.
 - **A project already at work:** seven pieces landed, three in flight,
-  one conflict question, three chats, the standing Triager and a brief.
-  They are laid, as their ordinary admissions, work and landings would
-  leave them (`protocol/setup/playground-laying.md`); the cursor fix's
-  and the translations' CI is pending at arrival and ends at the
-  story's pace.
+  one conflict question, three chats and a brief. They are laid as their
+  ordinary admissions, work and landings would leave them
+  (`protocol/setup/playground-laying.md`). The owner requested the cursor
+  fix; it and the translations are still checking at arrival.
+- **No standing roles:** Whiteboard starts with one member, its owner.
+  With no second member or standing role, the ordinary rail has no Team
+  link (`client/view-navigation.md`, 1).
 - **Two requests for further work:** snap shapes to a grid in the pair
   tour; add comments to boards in the milestone tour. The screenplay
   carries both, with a reviewer asking for one change in the pair,
@@ -267,7 +269,7 @@ desktop browsers are well supported (the user, 10-26).
   over, also in the panel, starts a fresh life for the same story, choosing Try the
   playground once after the new sign-in. Keep the restarting frame until that
   world's Home and fresh guide are ready; never expose setup or an empty project on the way. The frame's Reset still opens the welcome.
-  The ended life cannot report to its replacement. Set up temper
+  The ended life cannot report to its replacement. Exit playground
   ends the playground's records and opens Forge without choosing
   Try the playground again (`client/forge/family.md`, 7).
 - **A failure** in either module stops the playground: the page says it
@@ -356,8 +358,9 @@ desktop browsers are well supported (the user, 10-26).
 - **Natively, in the gate,** `tests/playground` (`temper-playground-world`)
   drives the shipped web host with skein's fake person. Walk Whiteboard
   from the welcome through arrival: check the repository, seven landed
-  and three in-flight pieces, three chats, the question, Triager and brief
-  on their ordinary reads, by title as well as count. After landing, in
+  and three in-flight pieces, three chats, the question and the saved brief,
+  by title as well as count. Check that the Team link is absent on arrival
+  and after Start over. After landing, in
   two fresh starts, walk Pair on a change and Run a milestone on their timelines
   in both orders, with no reset between tours. Observe the pair's home
   landing; for the milestone, observe the two overlapping runs, the
@@ -423,7 +426,7 @@ desktop browsers are well supported (the user, 10-26).
   pair tour through its landing on the built playground in headless
   Chromium (`client/web/testing.md`). It checks arrival at Home, the
   arrival dialog's dismissal, the timeline sending the request and a fresh guide
-  after Start over; Set up temper opens Forge. It measures the download
+  after Start over; Exit playground opens Forge. It measures the download
   from the bundle's files (raw,
   and each compressed alone by the machine's `gzip`, a tool beside the
   code under test; one invocation emits an independent gzip member per
@@ -456,7 +459,7 @@ running (decided 2026-11-03).
 
 - **What the welcome and the playground guide offer on a deployment
   that can set nothing up:** the client tells nothing of it, and the
-  welcome is the user's page. Default: both as they are, Set up temper
+  welcome is the user's page. Default: both as they are, Exit playground
   unpressed, until the user says what replaces it.
 - **The memory and slice bars for a desktop browser:** the draft's
   256 MiB was a phone's, and a page that answers while the world steps

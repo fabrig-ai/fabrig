@@ -42,7 +42,7 @@ navigation named by the open project, in this order:
   takes the hover's grey. A phone doesn't show the box;
 - at its foot: while the
   playground runs and is not leaving (`forge/family.md`, 7),
-  "Set up temper", the playground's way out (`pages/welcome.md`, 2); the link's state, as
+  "Exit playground", the playground's way out (`pages/welcome.md`, 2); the link's state, as
   1 has it; "Behind" while a page's watch reopens, `me`'s document or
   the foreground inbox's (the shared surface's `behind`, which the TUI
   says too, `tui/pages/README.md`, *The link's state*), beside the link's
