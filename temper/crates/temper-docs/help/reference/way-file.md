@@ -113,6 +113,13 @@ For an agent or a person. Choose the form of the result.
 Form: `report`, `verdict` or `change`; for a person, only `report` or `verdict`.
 If omitted: An agent's `report` or a person's `verdict`.
 
+### `doing`
+
+For an agent or a person. Show this word while the task runs.
+
+Form: 1 to 14 bytes of UTF-8 with no ASCII uppercase letter or control character.
+If omitted: The generic running state.
+
 ### `labels`
 
 For a person's verdict. Give the person the verdicts they can return.
@@ -825,6 +832,13 @@ Take the review as a verdict.
 
 Form: `verdict`.
 If omitted: Required.
+
+### `doing`
+
+Show this word while the task runs.
+
+Form: 1 to 14 bytes of UTF-8 with no ASCII uppercase letter or control character.
+If omitted: The generic running state.
 
 ### `lens`
 

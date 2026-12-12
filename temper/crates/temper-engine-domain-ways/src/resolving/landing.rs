@@ -136,6 +136,7 @@ pub(crate) fn resolve_with(
         producer,
         producer_recipe,
         producer_llm,
+        producer_doing: None,
         handed,
         questions: Questions::Up,
         landing,
@@ -295,6 +296,7 @@ fn gate(
         lens: recipe.lens.clone(),
         max_verdicts: recipe.max_verdicts,
         llm: models(recipe),
+        doing: None,
     })
 }
 

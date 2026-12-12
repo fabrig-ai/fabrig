@@ -1,4 +1,5 @@
 //! The recipe schema (temper/docs/design/protocol/way-file.md, 3–4).
+use crate::way_doing::doing;
 use crate::way_landing::{catch_up, freshness, into, landing, lens};
 use crate::way_llm::{self, Later, Outer};
 use crate::way_names::Place;
@@ -74,7 +75,7 @@ fn recipe(file: &mut File, name: Box<[u8]>, value: Value, defaults: bool) -> Opt
                 file.bad(
                     raw,
                     &key,
-                    b"a default gate recipe holds only `executor`, `contract`, `lens`, `advisory` and `freshness`",
+                    b"a default gate recipe holds only `executor`, `contract`, `doing`, `lens`, `advisory` and `freshness`",
                 );
             } else {
                 member_value(file, table, &mut row, &key, raw);
@@ -118,6 +119,7 @@ fn recipe_row(name: Box<[u8]>, executor: Executor, contract: Option<ContractKind
         deadline: None,
         priority: None,
         tracked: None,
+        doing: None,
         lens: None,
         advisory: None,
         freshness: None,
@@ -230,8 +232,9 @@ fn permitted(file: &mut File, row: &Recipe, key: &[u8], raw: Value) -> bool {
         b"holds" => b"only an agent or a gathering holds",
         b"conversation" | b"delegates" | b"wakes" if agent => return true,
         b"conversation" | b"delegates" | b"wakes" => b"only an agent has this member",
-        b"tracked" if agent || person => return true,
+        b"tracked" | b"doing" if agent || person => return true,
         b"tracked" => b"only an agent or a person can set tracking",
+        b"doing" => b"only an agent or a person shows a word while it runs",
         b"lens" | b"advisory" | b"freshness" | b"max_verdicts"
             if agent && row.contract == Some(ContractKind::Verdict) =>
         {
@@ -271,6 +274,7 @@ fn member_value(file: &mut File, table: Table, row: &mut Recipe, key: &[u8], raw
         b"deadline" => row.deadline = file.whole(raw, key, 60, 31_536_000, b"whole seconds from 60 to 31,536,000"),
         b"priority" => row.priority = priority(file, raw),
         b"tracked" => row.tracked = file.boolean(table, key),
+        b"doing" => row.doing = doing(file, raw),
         b"lens" => row.lens = lens(file, raw),
         b"advisory" => row.advisory = file.boolean(table, key),
         b"freshness" => row.freshness = freshness(file, raw),

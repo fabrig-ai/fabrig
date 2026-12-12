@@ -313,6 +313,7 @@ mod tests {
             lens: None,
             max_verdicts: None,
             llm: None,
+            doing: None,
         }
     }
 
@@ -344,6 +345,7 @@ mod tests {
                 producer: None,
                 producer_recipe: None,
                 producer_llm: None,
+                producer_doing: None,
                 handed: true,
                 questions: Questions::Up,
                 landing: ResolvedLanding { ci, up_to_date, approvals: approvals.into() },

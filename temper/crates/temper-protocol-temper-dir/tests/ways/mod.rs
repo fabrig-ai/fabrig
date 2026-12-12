@@ -10,8 +10,15 @@ mod models;
 mod warnings;
 
 const WAY: &str = ".temper/ways/fast.toml";
+pub(super) const DOING_FORM: &str = "`doing`: 1 to 14 bytes of lowercase text with no control character";
+pub(super) const DOING_CHANGE: &str =
+    "`doing`: only an agent or a person shows a word while it runs; `change` is a change";
 pub(super) const BASE: &str =
     "headline = 'Fast'\nstart = 'build'\n[tasks.build]\nexecutor = { agent = 'implementer' }\n";
+
+pub(super) const PRODUCER_FIRST: &str =
+    "headline = 'Fast'\nstart = 'change'\n[tasks.build]\nexecutor = { agent = 'implementer' }\ncontract = 'change'\n";
+pub(super) const PRODUCED_CHANGE: &str = "[tasks.change]\nexecutor = 'change'\nproducer = 'build'\n";
 
 pub(super) fn project(body: &[u8]) -> Tree {
     let mut tree = tree(&[At::Listing(WAYS), At::Listing(CHARTERS)]);
@@ -75,6 +82,10 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         let mut built = read_way(name, stock.text).expect("stock way reads");
         assert_eq!(built.takes.as_ref(), [Take::Words, Take::Documents]);
         built.takes = Box::default();
+        assert!(frozen.tasks.iter().all(|task| task.doing.is_none()));
+        for task in &mut built.tasks {
+            task.doing = None;
+        }
         let built_repair = &mut built.reaches.as_mut().expect("stock reaches").items[7];
         let frozen_repair = &frozen.reaches.as_ref().expect("frozen reaches").items[7];
         assert_eq!(built_repair.words.as_ref(), b"routine repairs after landing");

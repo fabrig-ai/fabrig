@@ -297,6 +297,13 @@ const CONTRACT: Row = recipe(
     b"An agent's `report` or a person's `verdict`",
     b"Choose the form of the result.",
 );
+const DOING: Row = recipe(
+    For::AgentOrPerson,
+    b"doing",
+    b"1 to 14 bytes of UTF-8 with no ASCII uppercase letter or control character",
+    b"The generic running state",
+    b"Show this word while the task runs.",
+);
 const LENS: Row = recipe(
     For::Gate,
     b"lens",
@@ -338,6 +345,7 @@ const DEADLINE: Row = recipe(
 const RECIPE: &[Row] = &[
     EXECUTOR,
     CONTRACT,
+    DOING,
     recipe(
         For::PersonVerdict,
         b"labels",
@@ -755,6 +763,7 @@ const DEFAULT_GATE: &[Row] = &[
         b"Choose the agent for a default review.",
     ),
     row(CONTRACT.name.bytes(), b"`verdict`", b"Required", b"Take the review as a verdict."),
+    Row { applies: For::ThisTable, ..DOING },
     Row { applies: For::ThisTable, ..LENS },
     Row { applies: For::ThisTable, ..ADVISORY },
     Row { applies: For::ThisTable, ..FRESHNESS },

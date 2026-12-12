@@ -21,6 +21,7 @@ const GATHERING_BRANCH: &str = "headline = 'Example'\nstart = 'first'\n[tasks.fi
 const BRANCH_MEMBERS: &[&str] = &[
     "lands = 'whole'\ninto = 'base'\ngates = []\nlanding = {}\nshare = { combine = 'merge' }\ncatch_up = 'after-each-landing'\n",
 ];
+const WORD: &str = "doing = 'working'\n";
 const TRACKING: &str = "!tracked = true\npriority = 1\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,12 +134,18 @@ fn samples(place: Place) -> &'static [Sample] {
                 &[
                     recipe(
                         Shape::Agent,
-                        &["!executor = { agent = 'guide' }\ncontract = 'report'\n", LIMITS, AGENT_MEMBERS, TRACKING],
+                        &[
+                            "!executor = { agent = 'guide' }\ncontract = 'report'\n",
+                            LIMITS,
+                            AGENT_MEMBERS,
+                            TRACKING,
+                            WORD,
+                        ],
                         "",
                     ),
                     recipe(
                         Shape::Person,
-                        &["!executor = 'person'\ncontract = 'verdict'\nlabels = ['fine']\n", LIMITS, TRACKING],
+                        &["!executor = 'person'\ncontract = 'verdict'\nlabels = ['fine']\n", LIMITS, TRACKING, WORD],
                         "",
                     ),
                     recipe(
@@ -159,6 +166,7 @@ fn samples(place: Place) -> &'static [Sample] {
                             LIMITS,
                             AGENT_MEMBERS,
                             TRACKING,
+                            WORD,
                         ],
                         after: PRODUCER,
                     },
@@ -374,6 +382,7 @@ fn samples(place: Place) -> &'static [Sample] {
                     "offer = ['example']\n[tasks.review]\n",
                     &[
                         "!executor = { agent = 'reviewer' }\n!contract = 'verdict'\nlens = 'Tests'\nadvisory = true\nfreshness = 'exact'\n",
+                        WORD,
                     ],
                     "",
                 )]

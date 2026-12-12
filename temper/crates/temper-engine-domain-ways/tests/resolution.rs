@@ -446,6 +446,7 @@ max_verdicts = 1
             producer: Some(charter(b"implementer", CharterScope::Deployment)),
             producer_recipe: Some(name(b"build")),
             producer_llm: None,
+            producer_doing: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
             gates: Box::new([WayGate {
@@ -454,6 +455,7 @@ max_verdicts = 1
                 charter: charter(b"reviewer", CharterScope::Deployment),
                 path_only: false,
                 llm: None,
+                doing: None,
                 advisory: false,
                 freshness: Freshness::Clean,
                 lens: None,
@@ -718,6 +720,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
             handed: true,
             producer_recipe: None,
             producer_llm: None,
+            producer_doing: None,
             producer: None,
             questions: Questions::Up,
             landing: ResolvedLanding { ci: true, up_to_date: true, approvals: Box::default() },
