@@ -672,6 +672,7 @@ fn a_real_reconcile_prunes_accepted_after_kept_and_never_connects_or_writes_orig
         assert_eq!(number, 1);
         assert!(contains(&names, b"permission contents=write;"));
         assert!(contains(&names, b"event push;"));
+        assert!(contains(&names, b"Permissions, Commit statuses, \"Read-only\", then approve it on each installation"));
         assert!(values(&service).is_empty());
         assert!(service.engine.as_ref().expect("engine").setup.writes.is_empty(), "reconcile writes no Origin");
         assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty(), "reconcile connects nothing");
@@ -1030,6 +1031,13 @@ fn paste_connects(pem: Secret, bundle: Secret) {
     assert_person(service.engine.as_ref().unwrap(), Some(domain::PersonAnswer::NotTheirs));
     keep_next(&mut service, Item::Origin);
     assert!(service.engine.as_ref().unwrap().forge.starts.is_empty(), "Connect waits for root-directed durable erase");
+    assert!(service.notes().iter().any(|note| {
+        if let crate::Note::ForgeLacking { number: 1, names } = note {
+            contains(names, b"Permissions, Contents, \"Read and write\", then approve it on each installation")
+        } else {
+            false
+        }
+    }));
     assert_eq!(paste_ended(&mut service, true, pem.expose()), None);
     service.engine.as_mut().unwrap().forge.above.push(connection::Event::Connected { forge: 1 });
     crate::engine::forge_pass(service.engine.as_mut().unwrap());
