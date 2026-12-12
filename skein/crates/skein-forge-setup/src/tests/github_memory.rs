@@ -137,7 +137,7 @@ impl Counted {
         let mut machines = List::with_capacity(RUNS);
         for _ in 0..RUNS {
             let machine = match phase {
-                0 => Machine::Manifest(Manifest::new(given, &target, STATE).expect("manifest")),
+                0 => Machine::Manifest(Manifest::new(given, &target, STATE, [0; 3]).expect("manifest")),
                 1 => Machine::Convert(Convert::new(given, &code).expect("convert")),
                 2 => Machine::Install(Install::new(given, STATE).expect("install")),
                 3 => Machine::Accept(

@@ -9,7 +9,7 @@ pub struct Given {
     pub repair_hook: bool,
     /// Uninstall unaccepted installations past `state_life` (forge/setup/github.md, 1.10).
     pub uninstall_strays: bool,
-    /// The name proposed on GitHub's App creation page.
+    /// The prefix of the name proposed on GitHub's App creation page.
     pub word: Box<[u8]>,
     /// GitHub's web origin, no trailing '/'.
     pub web: Box<[u8]>,
