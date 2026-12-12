@@ -39,32 +39,29 @@ You can also connect your own coding agent, through a skill using
 ## Architecture
 
 ```
-temper TUI             web client             your coding agent
-direct, in your        decide and know,       through temper ctl
-terminal               in a browser           or MCP
-     |                      |                      |
-     +----------------------+----------------------+
-                            |
-                            v
-  +-------------------------------------+     changes,  +---------------------+
-  | engine                              |<------------->| forge               |
-  |   keeps every chat, task, setting   |    CI, landing| GitHub or Forgejo:  |
-  |   runs your ways and rules as code  |               | your repositories,  |
-  |   wakes an agent for judgement      |               | pull requests, CI   |
-  |   lands what passed its checks      |               +---------------------+
-  +-------------------------------------+                          ^
-                    ^                                              |
-                    | work out,                                    |
-                    v results back                                 |
-  +-------------------------------------+             git          |
-  | workers                             |<-------------------------+
-  |   check out your code, build, test  |
-  |                                     |      prompts  +---------------------+
-  |   +-------+  +-------+  +-------+   |-------------->| LLM providers       |
-  |   | agent |  | agent |  | agent |   |               | Claude or ChatGPT,  |
-  |   +-------+  +-------+  +-------+   |               | your account or an  |
-  |   each in its own copy of your code |               | API key             |
-  +-------------------------------------+               +---------------------+
+  temper TUI     web client     your coding agent
+      |              |                  |
+      +--------------+------------------+
+                     |
+                     v
+                +---------+         +-------+
+                | engine  |<------->| forge |
+                +---------+         +-------+
+                     |                  ^
+                     v                  |
+                +---------+             |
+                | workers |<------------+
+                +---------+
+                     |
+                     v
+                +---------+
+                | agents  |
+                +---------+
+                     |
+                     v
+             +---------------+
+             | LLM providers |
+             +---------------+
 ```
 
 You reach the **engine** through the temper TUI, the web client or your own
