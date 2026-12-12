@@ -51,7 +51,8 @@ def record(phase, **extra):
     entry = {'role': role, 'mode': mode, 'phase': phase, 'pid': os.getpid(), 'program': str(program),
              'argv': args, 'cwd': os.getcwd(), 'time': time.time(),
              'env': {key: os.environ.get(key) for key in ('ASAN_OPTIONS', 'LLVM_PROFILE_FILE', 'RUSTFLAGS',
-                                                          'RUSTUP_TOOLCHAIN', 'CARGO_NET_OFFLINE')}, **extra}
+                                                          'RUSTUP_TOOLCHAIN', 'CARGO_NET_OFFLINE')},
+             'bundles': {key: value for key, value in os.environ.items() if key.endswith('_BUNDLE')}, **extra}
     with open(SCENARIO['log'], 'a') as stream:
         stream.write(json.dumps(entry) + '\n')
 
@@ -393,6 +394,16 @@ class StepTests(Fakes):
                             for entry in coverage))
         self.assertTrue(all(Path(entry['program']).is_relative_to(self.base / 'target/fuzz-coverage')
                             for entry in coverage))
+
+    def test_builds_skip_the_browser_bundle(self):
+        with patch.dict(os.environ):
+            for key in [key for key in os.environ if key.endswith('_BUNDLE')]:
+                del os.environ[key]
+            self.assertEqual(self.invoke('--target', f'{HTTP}:server', '--seeds-only'), 0)
+        builds = self.calls('cargo', 'fuzz build')
+        self.assertEqual(len(builds), 2)
+        for entry in builds:
+            self.assertEqual(entry['bundles'], {'TEMPER_INTERNAL_BUNDLE': 'none'})
 
     def test_fuzzing_flags_and_starting_again(self):
         self.spec('server')['fuzz'] = [{'fail': 'panic', 'input': 'panic: one'}]

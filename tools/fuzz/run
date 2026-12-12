@@ -1032,8 +1032,7 @@ def main(argv=None):
     env = os.environ.copy()
     for key in ('CARGO_ENCODED_RUSTFLAGS', 'RUSTFLAGS', 'LLVM_PROFILE_FILE'):
         env.pop(key, None)
-    env.update(CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0', TEMPER_INTERNAL_BUNDLE='none',
-               TEMPER_BUNDLE='none')
+    env.update(CARGO_NET_OFFLINE='true', CARGO_INCREMENTAL='0', TEMPER_INTERNAL_BUNDLE='none')
     try:
         args = arguments(argv)
         run, targets = prepare(ROOT, args, env)
