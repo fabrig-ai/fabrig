@@ -1743,7 +1743,7 @@ pub static NAMES: [Name; 261] = [
         name: "clients.exchanges_per_client",
         unit: Unit::Count,
         applies: Applies::NextStart,
-        line: "Bounds exchanges in flight per sign-in, shared by its clients.",
+        line: "Bounds exchanges in flight per sign-in, shared by its clients; one keyed request may exceed it when none is in flight.",
         value: |limits| u64::from(limits.clients.exchanges_per_client),
     },
     Name {

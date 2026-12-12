@@ -24,19 +24,10 @@ fn not_drawn(reply: ReplyTo, words: &[u8]) -> Delivery {
     Delivery::ForgeRead { reply, answer: crate::ForgeReadAnswer::View(Box::new(View::NotDrawn(words.into()))) }
 }
 
-fn restore_forge(domain: &mut Domain, env: &Env<RootLimits>, record: forge::Stored) {
-    forge::step(
-        &mut domain.forge,
-        &env.with(env.limits.forge),
-        forge::Event::Restore { record },
-        &mut Queue::uncapped(),
-    );
-}
-
 #[test]
 fn a_copy_way_checks_the_view_and_task_before_the_home_or_forge() {
     let (mut domain, env, holder, _) = paired(Some(Role::Observer), IMMEDIATE);
-    let denied = Delivery::Read { reply: READ_REPLY, answer: TaskAnswer::None(Why::Unknown) };
+    let denied = task_read_refused(Why::Unknown);
     assert_eq!(read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Own, query(holder)), denied);
     let unknown = holder.saturating_add(32);
     let show = read_forge(
@@ -83,7 +74,7 @@ fn a_copy_way_checks_closed_then_copy_then_home_before_forge() {
     let mut other = owned_repository(1);
     other.project = PROJECT;
     other.home = false;
-    restore_forge(&mut domain, &env, forge::Stored::Repository(other));
+    restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(other));
     let nowhere = not_drawn(READ_REPLY, b".temper/: this project has no home repository");
     assert_eq!(read_forge(&mut domain, &env, READ_SIGN_IN, SCOPE, query(holder)), nowhere);
     assert!(domain.task_forge_reading.is_empty());
@@ -103,7 +94,7 @@ fn chat() -> (Domain, Env<RootLimits>, u64) {
         observed: 1,
         refused: None,
     };
-    restore_forge(&mut domain, &env, forge::Stored::DotTemperRevision(row));
+    restore_fixture_forge(&mut domain, &env, forge::Stored::DotTemperRevision(row));
     (domain, env, task)
 }
 

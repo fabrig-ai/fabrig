@@ -3,16 +3,15 @@
 
 use super::super::{bytes, resume_fixture};
 use crate::room::{BRIEF_ROOM, Cost, HostPart, Measure, Refusal, WAKES, Wake};
-use crate::{Domain, Limits, PartyInput};
+use crate::{Domain, Limits};
 use alloc::boxed::Box;
-use jig_domain_contract::ops;
 use jig_domain_core::{
     self as core,
     settings::{self, Edit, Item, Setting, Value},
 };
 use jig_domain_people as people;
 use jig_domain_tasks::Reasons;
-use skein_lib::{Env, List, ReplyTo};
+use skein_lib::{Env, List};
 use temper_engine_step_kit::room::*;
 
 #[path = "revision.rs"]
@@ -20,8 +19,8 @@ mod revision;
 
 use super::super::step_room_fixture::rest_configuration;
 use super::{
-    owner_root, owner_root_with_config, owner_root_with_records, run_proposal, run_root, run_root_with,
-    run_root_with_records, settled,
+    owner_root, owner_root_with_config, owner_root_with_records, run_proposal, run_root_with, run_root_with_records,
+    settled,
 };
 
 #[test]
@@ -40,36 +39,7 @@ fn an_overlay_is_judged_over_the_default_not_the_current_change() {
 
 #[test]
 fn a_reset_carries_its_previously_admitted_value() {
-    let (mut root, env) = owner_root();
-    let _changed = settled(&mut root, &env, change());
-    // Even the default leaves zero bytes under this new host bound.
-    *root.host_part = HostPart { bound: Some(0), ..HOST };
-    let reply = settled(&mut root, &env, {
-        let change = Box::new(settings::Change {
-            against: 2,
-            items: Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Reset }]),
-            running: settings::Running::Stays,
-        });
-        PartyInput::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [3; 16] },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [4; 32],
-                    projects: settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }
-    });
-    assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
-    assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).settings.current().charter(CHARTER),
-        Some(&resume_fixture::charter())
-    );
+    super::assert_reset_keeps_admitted_value();
 }
 
 fn project_file(instructions: u32, parts: u32, reason: &[u8], part_bytes: u32) -> Box<[u8]> {
@@ -284,38 +254,7 @@ fn exact_wake_rooms(core: &core::Core, fields: &crate::Charter, words: &settings
 
 #[test]
 fn a_runs_proposal_judges_overlays_over_the_default() {
-    let default_bytes = u32::try_from(resume_fixture::charter().policy.instructions.len()).unwrap();
-    let added = SHORT_INSTRUCTIONS - default_bytes - 2;
-    for (overlay, short) in [
-        (overlay(added, None), true),
-        (overlay(0, Some(added)), true),
-        (overlay(added - 1, None), false),
-        (overlay(0, Some(added - 1)), false),
-        (overlay(0, None), false),
-    ] {
-        let (mut root, env, task) = run_root(&HOST);
-        let (_, mut decision) = run_proposal(&mut root, &env, task, overlay_items(overlay), b"an overlay");
-        if short {
-            let call = super::engine_room_reply(&mut root, &env, &mut decision);
-            assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: WORDS.into() });
-        } else {
-            let Some(crate::Work::JudgedAct { input, .. }) = root.work.pop() else {
-                panic!("the fitting overlay reaches jig")
-            };
-            let core::Event::Hosting(core::engine::host::Hosting::Act {
-                act,
-                carrying: Some(core::Carrying::Proposed(_)),
-                ..
-            }) = *input
-            else {
-                panic!("the fitting overlay is carried to jig")
-            };
-            let [ops::Op::Propose { proposed: ops::Proposed::Settings { .. }, .. }] = act.ops.as_slice() else {
-                panic!("a settings proposal operation")
-            };
-        }
-        assert!(root.work.is_empty());
-    }
+    super::assert_run_proposal_overlay_room();
 }
 
 #[test]
@@ -372,71 +311,12 @@ fn run_proposal_with((mut root, env, task): (Domain, Env<Limits>, u64), items: B
         let part = jig_domain_core::test_access::core(&root.engine).calls.decision(key);
         let Some(core::CallPart::Proposed { .. }) = part else { panic!("{part:?}") };
     }
-    assert_eq!(jig_domain_core::test_access::core(&root.engine).settings.current().newest(), 1);
-    let next = crate::CallKey { completion: 2, ..key };
-    crate::route::relay_payload(
-        &mut root,
-        &env,
-        &mut decision,
-        ReplyTo::new(REPLY),
-        next,
-        crate::Call { completion: 2, position: 0, tool: crate::Tool::Unavailable },
-        None,
-        None,
-    );
-    crate::route::route_into(&mut root, &env, &mut decision);
-    assert_eq!(
-        jig_domain_core::test_access::core(&root.engine).calls.decision(next),
-        Some(&core::CallPart::Unavailable)
-    );
-    assert!(jig_domain_core::test_access::core(&root.engine).current_proof(task, 1));
-    assert!(jig_domain_core::test_access::core(&root.engine).tasks.task(task).is_some());
+    super::assert_can_decide_next_call(&mut root, &env, task, key, &mut decision);
 }
 
 #[test]
 fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
-    let (mut root, env) = owner_root();
-    let people::Reply::Outcome(people::Outcome::Proposed { proposal: number, .. }) =
-        settled(&mut root, &env, proposal())
-    else {
-        panic!("the proposal is stored");
-    };
-    *root.host_part = HOST;
-    let reply = settled(
-        &mut root,
-        &env,
-        PartyInput::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [3; 16] },
-                jig_domain_contract::requests::ApplicationScope::Project(people::DEPLOYMENT),
-                ops::Op::DecideProposal {
-                    proposer: people::Proposer::Party(1),
-                    proposal: number,
-                    decision: people::ProposalDecision::Accept,
-                    running: Some(people::Running::Stays),
-                },
-            )),
-            carrying: None,
-            models: Box::new([]),
-            kinds: Box::new([]),
-        },
-    );
-    let people::Reply::Outcome(people::Outcome::ProposalDecided { choice: people::ProposalChoice::Accepted, .. }) =
-        reply
-    else {
-        panic!("the stored proposal is accepted: {reply:?}");
-    };
-    assert_eq!(
-        jig_domain_core::test_access::core(&root.engine)
-            .settings
-            .current()
-            .charter(CHARTER)
-            .unwrap()
-            .policy
-            .instructions
-            .len(),
-        usize::try_from(SHORT_INSTRUCTIONS).unwrap()
-    );
+    super::assert_stored_proposal_keeps_charter();
 }
 
 #[test]

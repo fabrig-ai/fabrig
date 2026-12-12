@@ -195,13 +195,8 @@ fn assert_status_marked(edit: application::Edit) {
     if on {
         domain.kinds = Box::new([KindValue { kind: 23, scope: PROJECT, number: 1, value }]);
     } else {
-        domain.forge.keep_settings(
-            &env.with(env.limits.forge),
-            2,
-            None,
-            &[settings::Asked { kind: 23, scope: PROJECT, number: 1, edit: settings::Edit::Set(value) }],
-            &mut Queue::uncapped(),
-        );
+        let row = settings::Asked { kind: 23, scope: PROJECT, number: 1, edit: settings::Edit::Set(value) };
+        keep_fixture_settings(&mut domain, &env.with(env.limits.forge), 2, &[row]);
     }
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     let facts = facts(&domain);
@@ -639,13 +634,8 @@ fn a_forget_ask_erases_only_older_replaced_rows_in_the_roots_decision() {
     let (mut domain, env) = root();
     let forge_env = crate::translate::environment_forge(&env);
     for (revision, value) in [(1, rule(true)), (2, rule(false)), (3, rule(true))] {
-        domain.forge.keep_settings(
-            &forge_env,
-            revision,
-            None,
-            &[settings::Asked { kind: 1, scope: 0, number: EDITED_RULE, edit: settings::Edit::Set(value) }],
-            &mut Queue::uncapped(),
-        );
+        let row = settings::Asked { kind: 1, scope: 0, number: EDITED_RULE, edit: settings::Edit::Set(value) };
+        keep_fixture_settings(&mut domain, &forge_env, revision, &[row]);
     }
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     ask(&mut domain, &env, &mut decision, jig_domain_contract::settings::Ask::ForgetReplaced { before: 3 });
@@ -725,22 +715,31 @@ fn at_connector_restore(declared: bool) -> (Domain, Env<RootLimits>) {
     (domain, env)
 }
 
+fn assert_forge_restore_ends(domain: &mut Domain) {
+    let Some(Work::Connector(
+        jig_domain_contract::Connector(0),
+        jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done {
+            stage: forge::RestartStage::Restored,
+        }),
+    )) = domain.work.pop()
+    else {
+        panic!("the forge restore completes after its defaults");
+    };
+}
+
 #[test]
 fn a_start_gives_the_forge_its_defaults() {
     use jig_domain_core::start::Phase;
     let (mut domain, env) = at_connector_restore(true);
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     for (kind, value) in [(1, rule(true)), (3, charter(2))] {
-        forge::step(
-            &mut domain.forge,
+        restore_forge(
+            &mut domain,
             &crate::translate::environment_forge(&env),
-            forge::Event::Restore {
-                record: forge::Stored::Setting(settings::SettingRow {
-                    key: settings::SettingKey { kind, scope: 0, number: 1, slot: settings::SettingSlot::Default },
-                    edit: settings::Edit::Set(value),
-                }),
-            },
-            &mut Queue::uncapped(),
+            forge::Stored::Setting(settings::SettingRow {
+                key: settings::SettingKey { kind, scope: 0, number: 1, slot: settings::SettingSlot::Default },
+                edit: settings::Edit::Set(value),
+            }),
         );
     }
     assert_eq!(domain.forge.setting(3, 0, 1), Some(&charter(2)), "the stored default reached the forge");
@@ -774,15 +773,7 @@ fn a_start_gives_the_forge_its_defaults() {
             },
         ]
     );
-    let Some(Work::Connector(
-        jig_domain_contract::Connector(0),
-        jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done {
-            stage: forge::RestartStage::Restored,
-        }),
-    )) = domain.work.pop()
-    else {
-        panic!("the forge restore completes after its defaults");
-    };
+    assert_forge_restore_ends(&mut domain);
     assert!(domain.work.is_empty());
     assert!(domain.kinds_stock.is_none(), "defaults are given once at this start");
     assert_eq!(domain.forge.setting(3, 0, 1), Some(&charter(1)));
@@ -820,15 +811,7 @@ fn no_kinds_declared_gives_the_forge_defaults_without_a_core_event() {
     assert!(domain.kinds_stock.is_none(), "undeclared stock goes to the forge during construction");
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::forge_route::restore_page(&mut domain, &env, &mut decision, Box::new([]), None);
-    let Some(Work::Connector(
-        jig_domain_contract::Connector(0),
-        jig_domain_contract::Up::Lifecycle(jig_domain_contract::lifecycle::Up::Done {
-            stage: forge::RestartStage::Restored,
-        }),
-    )) = domain.work.pop()
-    else {
-        panic!("the forge restore completes after its defaults");
-    };
+    assert_forge_restore_ends(&mut domain);
     assert!(domain.work.is_empty(), "no SettingsDefaults precedes the restore completion");
     assert_eq!(domain.forge.setting(1, 0, RULE), Some(&rule(true)));
 }
@@ -989,6 +972,25 @@ fn ready_reader(
     );
     (domain, env)
 }
+fn enqueue_forge_read(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    sign_in: u64,
+    scope: jig_domain_people::ApplicationScope,
+    query: crate::ForgeRead,
+) {
+    crate::try_step(
+        domain,
+        env,
+        crate::Event::Party(crate::PartyInput::ForgeRead { reply: READ_REPLY, sign_in, scope, query }),
+    )
+    .unwrap();
+}
+
+fn read_delivery(delivery: Delivery) -> crate::Request {
+    crate::Request::Party(crate::PartyRequest::Deliver(delivery))
+}
+
 fn read_forge(
     domain: &mut Domain,
     env: &Env<RootLimits>,
@@ -1010,12 +1012,7 @@ fn read_forge_with_revision(
     query: crate::ForgeRead,
     revision: Option<&jig_domain_core::settings::Revision>,
 ) -> Delivery {
-    crate::try_step(
-        domain,
-        env,
-        crate::Event::Party(crate::PartyInput::ForgeRead { reply: READ_REPLY, sign_in, scope, query }),
-    )
-    .unwrap();
+    enqueue_forge_read(domain, env, sign_in, scope, query);
     let mut out = Queue::uncapped();
     for _ in 0_u32..32 {
         crate::release(domain, env, &mut out);
@@ -1067,6 +1064,25 @@ fn read_forge_with_revision(
     }
     panic!("one read answer");
 }
+fn task_read_refused(why: jig_domain_core::reads::Why) -> Delivery {
+    Delivery::Read { reply: READ_REPLY, answer: jig_domain_core::reads::Answer::None(why) }
+}
+
+fn plain_setting_answer(value: Option<Box<settings::SizedValue>>, revision: Option<u32>) -> Delivery {
+    Delivery::ForgeRead {
+        reply: READ_REPLY,
+        answer: crate::ForgeReadAnswer::Setting {
+            areas_from: None,
+            combine_from: None,
+            stock: None,
+            inactive: Box::default(),
+            files: Box::default(),
+            value,
+            revision,
+        },
+    }
+}
+
 #[test]
 fn forge_setting_reads_follow_kept_removed_and_reset_values() {
     use jig_domain_people::{ApplicationScope, Role};
@@ -1108,18 +1124,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
             };
             assert_eq!(
                 read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query.clone()),
-                Delivery::ForgeRead {
-                    reply: READ_REPLY,
-                    answer: crate::ForgeReadAnswer::Setting {
-                        areas_from: None,
-                        combine_from: None,
-                        stock: None,
-                        inactive: Box::default(),
-                        files: Box::default(),
-                        value: expected,
-                        revision: None
-                    }
-                }
+                plain_setting_answer(expected, None)
             );
         }
         assert_eq!(
@@ -1130,18 +1135,7 @@ fn forge_setting_reads_follow_kept_removed_and_reset_values() {
                 ApplicationScope::Deployment,
                 crate::ForgeRead::Setting { kind, scope: 0, number: RULE + 1 }
             ),
-            Delivery::ForgeRead {
-                reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting {
-                    areas_from: None,
-                    combine_from: None,
-                    stock: None,
-                    inactive: Box::default(),
-                    files: Box::default(),
-                    value: None,
-                    revision: None
-                }
-            }
+            plain_setting_answer(None, None)
         );
     }
 }
@@ -1153,13 +1147,9 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
     for has_value in [false, true] {
         let (mut domain, env) = reader_in(Some(Role::Member), PROJECT);
         let revision = test_access::core(&domain.engine).settings.current().newest();
-        domain.forge.keep_settings(
-            &crate::translate::environment_forge(&env),
-            u64::from(revision),
-            None,
-            &[settings::Asked { kind: 13, scope: PROJECT, number: 1, edit: settings::Edit::Set(dependency_setting()) }],
-            &mut Queue::uncapped(),
-        );
+        let row =
+            settings::Asked { kind: 13, scope: PROJECT, number: 1, edit: settings::Edit::Set(dependency_setting()) };
+        keep_fixture_settings(&mut domain, &crate::translate::environment_forge(&env), u64::from(revision), &[row]);
         let record = s::Revision {
             head: test_access::core(&domain.engine).settings.current().newest_head().clone(),
             items: Box::new([]),
@@ -1184,27 +1174,12 @@ fn a_revision_setting_answer_names_the_revision_it_read() {
                 crate::ForgeRead::RevisionSetting { kind: 13, scope: PROJECT, number: 1, revision },
                 Some(&record),
             ),
-            Delivery::ForgeRead {
-                reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting {
-                    areas_from: None,
-                    combine_from: None,
-                    stock: None,
-                    inactive: Box::default(),
-                    files: Box::default(),
-                    value: if has_value { Some(Box::new(dependency_setting())) } else { None },
-                    revision: Some(revision),
-                },
-            }
+            plain_setting_answer(if has_value { Some(Box::new(dependency_setting())) } else { None }, Some(revision))
         );
     }
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "the fixture checks the same application kind through settings admission and replay"
-)]
 fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
     use jig_domain_core::settings::{self as s, Kind, KindScope};
     use jig_domain_people::{self as people, ApplicationScope};
@@ -1245,18 +1220,7 @@ fn a_setting_answer_names_the_same_revision_as_its_committed_inventory() {
         assert_eq!(found.expect("deployment rule inventory line").last, revision);
         assert_eq!(
             read_forge(domain, &env, sign_in, ApplicationScope::Deployment, query.clone()),
-            Delivery::ForgeRead {
-                reply: READ_REPLY,
-                answer: crate::ForgeReadAnswer::Setting {
-                    areas_from: None,
-                    combine_from: None,
-                    stock: None,
-                    inactive: Box::default(),
-                    files: Box::default(),
-                    value: expected,
-                    revision
-                }
-            }
+            plain_setting_answer(expected, revision)
         );
         domain.reclaim();
     };
@@ -1392,12 +1356,7 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
             &mut test_access::core_mut(&mut reader.engine).people,
         );
         domain.forge.restore_begin(env.wall);
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Restore { record: forge::Stored::Repository(repository) },
-            &mut Queue::uncapped(),
-        );
+        restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(repository));
         let mut value = rule(false);
         let settings::Value::Rule(rule) = &mut value.value else { panic!("landing rule") };
         rule.enforce = enforce;
@@ -1438,7 +1397,7 @@ fn a_proposals_items_say_whether_an_approval_covers_an_owned_forgejo() {
 
 #[test]
 fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
-    use jig_domain_core::reads::{Answer, Why};
+    use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, Role};
     for query in
         [crate::ForgeRead::Setting { kind: 3, scope: 0, number: 1 }, crate::ForgeRead::ProposalItems { key: PROPOSAL }]
@@ -1450,10 +1409,7 @@ fn forge_reads_refuse_the_same_missing_membership_and_sign_in_as_settings() {
             (Some(Role::Owner), READ_SIGN_IN, ApplicationScope::Project(PROJECT), Why::Unknown),
         ] {
             let (mut domain, env) = reader(role);
-            assert_eq!(
-                read_forge(&mut domain, &env, sign_in, scope, query.clone()),
-                Delivery::Read { reply: READ_REPLY, answer: Answer::None(why) }
-            );
+            assert_eq!(read_forge(&mut domain, &env, sign_in, scope, query.clone()), task_read_refused(why));
         }
     }
 }
@@ -1469,42 +1425,23 @@ fn forge_reads_wait_for_the_preceding_settings_commit() {
     let Some(crate::Request::Store(crate::StoreRequest::Commit { number, .. })) = out.pop() else {
         panic!("the settings change waits for its commit")
     };
-    crate::try_step(
-        &mut domain,
-        &env,
-        crate::Event::Party(crate::PartyInput::ForgeRead {
-            reply: READ_REPLY,
-            sign_in: READ_SIGN_IN,
-            scope: ApplicationScope::Deployment,
-            query: crate::ForgeRead::Setting { kind: 1, scope: 0, number: EDITED_RULE },
-        }),
-    )
-    .unwrap();
+    let query = crate::ForgeRead::Setting { kind: 1, scope: 0, number: EDITED_RULE };
+    enqueue_forge_read(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Deployment, query);
     crate::release(&mut domain, &env, &mut out);
     assert!(out.is_empty(), "a read cannot escape before the settings commit");
     crate::try_step(&mut domain, &env, crate::Event::Store(crate::StoreInput::Committed { number, fill: 0 })).unwrap();
     crate::release(&mut domain, &env, &mut out);
     crate::release(&mut domain, &env, &mut out);
-    assert_eq!(
-        out.pop(),
-        Some(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
-            reply: READ_REPLY,
-            answer: crate::ForgeReadAnswer::Setting {
-                areas_from: None,
-                combine_from: None,
-                stock: None,
-                inactive: Box::default(),
-                files: Box::default(),
-                value: Some(Box::new(rule(false))),
-                revision: None
-            },
-        })))
-    );
+    assert_eq!(out.pop(), Some(read_delivery(plain_setting_answer(Some(Box::new(rule(false))), None))));
     assert!(out.is_empty());
 }
 
 fn dependency_setting() -> settings::SizedValue {
     settings::SizedValue { size: 4, value: settings::Value::Dependency(settings::Dependency { project: 2 }) }
+}
+
+fn keep_fixture_settings(domain: &mut Domain, env: &Env<forge::Limits>, revision: u64, items: &[settings::Asked]) {
+    domain.forge.keep_settings(env, revision, None, items, &mut Queue::uncapped());
 }
 
 fn keep_then_remove(
@@ -1556,7 +1493,7 @@ fn a_restore_refuses_a_retired_project_setting() {
 
 #[test]
 fn a_project_reads_its_own_kinds_with_a_role_there() {
-    use jig_domain_core::reads::{Answer, Why};
+    use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, DEPLOYMENT, Role};
     for kind in [12, 13, 14, 15, 23] {
         for (role, membership, scope, query_scope, good) in [
@@ -1590,34 +1527,15 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
                 },
                 _ => unreachable!("table kind"),
             };
-            domain.forge.keep_settings(
-                &crate::translate::environment_forge(&env),
-                2,
-                None,
-                &[settings::Asked { kind, scope: query_scope, number: 1, edit: settings::Edit::Set(value.clone()) }],
-                &mut Queue::uncapped(),
-            );
+            let row = settings::Asked { kind, scope: query_scope, number: 1, edit: settings::Edit::Set(value.clone()) };
+            keep_fixture_settings(&mut domain, &crate::translate::environment_forge(&env), 2, &[row]);
             for (query, read_value, revision) in [
                 (crate::ForgeRead::Setting { kind, scope: query_scope, number: 1 }, Some(Box::new(value)), None),
                 (crate::ForgeRead::RevisionSetting { kind, scope: query_scope, number: 1, revision: 1 }, None, None),
             ] {
                 let answer = read_forge(&mut domain, &env, READ_SIGN_IN, scope, query);
-                let expected = if good {
-                    Delivery::ForgeRead {
-                        reply: READ_REPLY,
-                        answer: crate::ForgeReadAnswer::Setting {
-                            areas_from: None,
-                            combine_from: None,
-                            stock: None,
-                            inactive: Box::default(),
-                            files: Box::default(),
-                            value: read_value,
-                            revision,
-                        },
-                    }
-                } else {
-                    Delivery::Read { reply: READ_REPLY, answer: Answer::None(Why::Unknown) }
-                };
+                let expected =
+                    if good { plain_setting_answer(read_value, revision) } else { task_read_refused(Why::Unknown) };
                 assert_eq!(answer, expected, "kind {kind}, membership {membership}, scope {scope:?}");
             }
         }
@@ -1635,14 +1553,14 @@ fn a_project_reads_its_own_kinds_with_a_role_there() {
         let (mut domain, env) = reader_in(Some(Role::Owner), PROJECT);
         assert_eq!(
             read_forge(&mut domain, &env, READ_SIGN_IN, ApplicationScope::Project(PROJECT), query),
-            Delivery::Read { reply: READ_REPLY, answer: Answer::None(Why::Unknown) }
+            task_read_refused(Why::Unknown)
         );
     }
 }
 
 #[test]
 fn only_the_owner_reads_the_program_environment() {
-    use jig_domain_core::reads::{Answer, Why};
+    use jig_domain_core::reads::Why;
     use jig_domain_people::{ApplicationScope, Role};
     let (mut domain, env) = reader(Some(Role::Owner));
     assert_eq!(
@@ -1657,7 +1575,7 @@ fn only_the_owner_reads_the_program_environment() {
         let (mut domain, env) = reader(role);
         assert_eq!(
             read_forge(&mut domain, &env, sign_in, scope, crate::ForgeRead::ProgramEnvironment),
-            Delivery::Read { reply: READ_REPLY, answer: Answer::None(why) }
+            task_read_refused(why)
         );
     }
 }
@@ -1765,12 +1683,7 @@ fn follow_root() -> (Domain, Env<RootLimits>) {
     for repository in
         [follow_repository(12, forge::Role::Owned, true), follow_repository(13, forge::Role::Context, false)]
     {
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Restore { record: forge::Stored::Repository(repository) },
-            &mut Queue::uncapped(),
-        );
+        restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(repository));
     }
     (domain, env)
 }
@@ -1952,13 +1865,10 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
         match fault {
             "source" => value.source.repository = value.target.repository,
             "target" => value.target.repository = value.source.repository,
-            "readonly" => forge::step(
-                &mut domain.forge,
-                &env.with(env.limits.forge),
-                forge::Event::Restore {
-                    record: forge::Stored::Repository(follow_repository(12, forge::Role::Owned, false)),
-                },
-                &mut Queue::uncapped(),
+            "readonly" => restore_fixture_forge(
+                &mut domain,
+                &env,
+                forge::Stored::Repository(follow_repository(12, forge::Role::Owned, false)),
             ),
             "owner" => value.owner = settings::FollowOwner::Person(99),
             "deployment owner" => {
@@ -1982,13 +1892,8 @@ fn a_follow_refusal_names_the_follow_and_the_failing_member() {
             "artifact long" => value.check.artifact = Box::new([b'a'; 257]),
             "fixed source" | "fixed target" => {
                 let kept = settings::SizedValue { size: 128, value: settings::Value::Follow(base.clone()) };
-                domain.forge.keep_settings(
-                    &env.with(env.limits.forge),
-                    2,
-                    None,
-                    &[settings::Asked { kind: 12, scope: 2, number: 1, edit: settings::Edit::Set(kept) }],
-                    &mut Queue::uncapped(),
-                );
+                let row = settings::Asked { kind: 12, scope: 2, number: 1, edit: settings::Edit::Set(kept) };
+                keep_fixture_settings(&mut domain, &env.with(env.limits.forge), 2, &[row]);
                 if fault == "fixed source" {
                     value.source.branch = b"other".as_slice().into();
                 } else {
@@ -2017,12 +1922,7 @@ fn follows_refuse_copy_and_offer_refs_by_name() {
         let mut value = follow_value();
         let mut source = follow_repository(value.source.repository.repository, forge::Role::Context, false);
         source.prefix = b"own/".as_slice().into();
-        forge::step(
-            &mut domain.forge,
-            &env.with(env.limits.forge),
-            forge::Event::Restore { record: forge::Stored::Repository(source) },
-            &mut Queue::uncapped(),
-        );
+        restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(source));
         value.source.branch = branch.into();
         assert_eq!(judge_follow(&mut domain, &env, 1, value), connector::Judged::Refuse { why: why.into() });
     }
@@ -2096,13 +1996,8 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
     for role in [Some(Role::Observer), Some(Role::Member), None] {
         let (mut reader, read_env) = follow_reader(role);
         let value = settings::SizedValue { value: settings::Value::Follow(expected.clone()), size };
-        reader.forge.keep_settings(
-            &read_env.with(read_env.limits.forge),
-            2,
-            None,
-            &[settings::Asked { kind: 12, scope: 2, number: 1, edit: settings::Edit::Set(value.clone()) }],
-            &mut Queue::uncapped(),
-        );
+        let row = settings::Asked { kind: 12, scope: 2, number: 1, edit: settings::Edit::Set(value.clone()) };
+        keep_fixture_settings(&mut reader, &read_env.with(read_env.limits.forge), 2, &[row]);
         let read = read_forge(
             &mut reader,
             &read_env,
@@ -2111,29 +2006,9 @@ fn follows_resolve_adopted_branches_and_allow_member_reads_but_not_outsiders() {
             crate::ForgeRead::Setting { kind: 12, scope: 2, number: 1 },
         );
         if role.is_some() {
-            assert_eq!(
-                read,
-                Delivery::ForgeRead {
-                    reply: READ_REPLY,
-                    answer: crate::ForgeReadAnswer::Setting {
-                        areas_from: None,
-                        combine_from: None,
-                        stock: None,
-                        inactive: Box::default(),
-                        files: Box::default(),
-                        value: Some(Box::new(value)),
-                        revision: None
-                    }
-                }
-            );
+            assert_eq!(read, plain_setting_answer(Some(Box::new(value)), None));
         } else {
-            assert_eq!(
-                read,
-                Delivery::Read {
-                    reply: READ_REPLY,
-                    answer: jig_domain_core::reads::Answer::None(jig_domain_core::reads::Why::Unknown)
-                }
-            );
+            assert_eq!(read, task_read_refused(jig_domain_core::reads::Why::Unknown));
         }
     }
 }
@@ -2148,12 +2023,7 @@ fn restoring_a_retired_setting_names_it_and_keeps_current_settings() {
         domain.forge.restore_begin(env.wall);
         let key = settings::SettingKey { kind, scope, number, slot: settings::SettingSlot::Replaced(2) };
         let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-        forge::step(
-            &mut domain.forge,
-            &crate::translate::environment_forge(&env),
-            forge::Event::Restore { record: forge::Stored::RefusedSetting(key) },
-            &mut Queue::uncapped(),
-        );
+        restore_forge(&mut domain, &crate::translate::environment_forge(&env), forge::Stored::RefusedSetting(key));
         let before = domain.forge.setting(3, 0, 1).cloned();
         let current = test_access::core(&domain.engine).settings.current().newest();
         restore_proposal(
@@ -2362,7 +2232,7 @@ fn home_root() -> (Domain, Env<RootLimits>) {
         provider: CI_REPOSITORY,
         ..owned_repository(CI_REPOSITORY.forge)
     };
-    restore_forge_setting_row(&mut domain, &env, forge::Stored::Repository(home));
+    restore_fixture_forge(&mut domain, &env, forge::Stored::Repository(home));
     (domain, env)
 }
 
@@ -2381,22 +2251,24 @@ fn setting_home_revision(
             bytes: b"headline = 'Fast'\nstart = 'ask'\n[tasks.ask]\nexecutor = 'person'\n".as_slice().into(),
         },
     ]);
-    restore_forge_setting_row(domain, env, forge::Stored::DotTemperRevision(row));
-    forge::step(
-        &mut domain.forge,
+    restore_fixture_forge(domain, env, forge::Stored::DotTemperRevision(row));
+    forge_event(
+        domain,
         &env.with(env.limits.forge),
         forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        &mut Queue::uncapped(),
     );
 }
 
-fn restore_forge_setting_row(domain: &mut Domain, env: &Env<RootLimits>, record: forge::Stored) {
-    forge::step(
-        &mut domain.forge,
-        &env.with(env.limits.forge),
-        forge::Event::Restore { record },
-        &mut Queue::uncapped(),
-    );
+fn restore_fixture_forge(domain: &mut Domain, env: &Env<RootLimits>, record: forge::Stored) {
+    restore_forge(domain, &env.with(env.limits.forge), record);
+}
+
+fn restore_forge(domain: &mut Domain, env: &Env<forge::Limits>, record: forge::Stored) {
+    forge_event(domain, env, forge::Event::Restore { record });
+}
+
+fn forge_event(domain: &mut Domain, env: &Env<forge::Limits>, event: forge::Event) {
+    forge::step(&mut domain.forge, env, event, &mut Queue::uncapped());
 }
 
 const COMBINE_REVISION: forge::ChecksRevision = forge::ChecksRevision { number: 3, commit: [0xab; 32] };

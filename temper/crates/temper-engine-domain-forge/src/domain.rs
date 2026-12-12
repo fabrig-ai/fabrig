@@ -294,6 +294,15 @@ pub enum TaskHold {
     Blocked,
 }
 
+/// A copy walk's next read, bound by the root's admitted reads
+/// (temper/docs/design/domain/copies/changes.md, 5).
+#[derive(Hash, Debug)]
+struct CopyRead {
+    owner: Token,
+    repository: skein_forge::api::Repository,
+    read: skein_forge::api::Read,
+}
+
 #[derive(Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the volatile full-outbox mark is independent of connector phases")]
 pub struct Domain {
@@ -492,6 +501,9 @@ pub struct Domain {
     client_out: Queue<skein_forge_client::Request>,
     // A refused brief read waits for the next client reclamation.
     pub(crate) read_line: read_line::Line,
+    copy_reads: Queue<CopyRead>,
+    // Only this prefix has had its calls' places reclaimed.
+    copy_reads_reclaimed: u32,
     pub(crate) brief_fetches: Map<Token, brief::BriefFetch>,
     pub(crate) brief_planned: Map<Token, held::Planned>,
     pub(crate) brief_documents: Map<Token, Box<crate::BriefDocument>>,
@@ -1445,6 +1457,8 @@ impl Domain {
             )?,
             client_out: Queue::uncapped(),
             read_line: read_line::Line::new(l),
+            copy_reads: Queue::uncapped(),
+            copy_reads_reclaimed: 0,
             brief_fetches: Map::with_capacity(l.brief_sections),
             // Offers follow live preparations, before the engine claims a gathering slot.
             brief_planned: Map::uncapped(),
@@ -1555,6 +1569,9 @@ impl Domain {
         if self.restore_phase == RestorePhase::Restoring {
             return None;
         }
+        if self.copy_reads_reclaimed != 0 {
+            return Some(skein_lib::Time::ZERO);
+        }
         let mut next = self.client.next_deadline();
         for at in &[
             brief::next_deadline(self),
@@ -1649,6 +1666,22 @@ impl Domain {
         next
     }
 
+    /// Whether a new copy changes read has a place and an open budget.
+    #[must_use]
+    pub fn can_start_copy_read(&self, now: skein_lib::Time) -> bool {
+        self.client.has_room() && !self.client.is_held(now)
+    }
+
+    /// Keep a walk's next read until its answered call's place is reclaimed.
+    pub fn continue_copy_read(
+        &mut self,
+        owner: Token,
+        repository: skein_forge::api::Repository,
+        read: skein_forge::api::Read,
+    ) {
+        self.copy_reads.push(CopyRead { owner, repository, read });
+    }
+
     pub(crate) fn room_for_revision_read(&self) -> bool {
         self.client.has_room() && !self.client.is_ready() && !self.read_line.waiting()
     }
@@ -1675,6 +1708,9 @@ impl Domain {
     pub fn is_ready(&self) -> bool {
         if self.restore_phase == RestorePhase::Restoring {
             return false;
+        }
+        if self.copy_reads_reclaimed != 0 {
+            return true;
         }
         if self.stopping {
             return self.full.dirty || self.client.is_ready();
@@ -1751,6 +1787,7 @@ impl Domain {
     pub fn reclaim(&mut self) {
         let had_room = self.client.has_room();
         self.client.reclaim();
+        self.copy_reads_reclaimed = self.copy_reads.len();
         if self.client.has_room() != had_room {
             self.full.dirty = true;
         }
@@ -2288,6 +2325,9 @@ pub fn step(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Req
         return;
     }
     let before = out.len();
+    if d.restore_fit.is_none() {
+        admit_copy_reads(d, env, out);
+    }
     decide(d, env, event, out);
     read_afresh_complete(d, env, out);
     if d.restore_phase == RestorePhase::Active {
@@ -3213,6 +3253,11 @@ fn drive(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if d.restore_phase == RestorePhase::Restoring && !d.stopping {
         return;
     }
+    let before = out.len();
+    admit_copy_reads(d, env, out);
+    if out.len() != before {
+        return;
+    }
     if d.stopping {
         skein_forge_client::resume(&mut d.client, &child_env(env), &mut d.client_out);
         drain(d, env, out);
@@ -3282,6 +3327,7 @@ fn expire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     if d.restore_fit.is_some() {
         return;
     }
+    admit_copy_reads(d, env, out);
     if d.stopping {
         skein_forge_client::fire(&mut d.client, &child_env(env), &mut d.client_out);
         drain(d, env, out);
@@ -3387,6 +3433,26 @@ pub(crate) fn child(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client
     }
     outage::track(d, env, &event, out);
     client_step(d, env, event, out);
+    outage::refresh(d, env, out);
+}
+
+// Pass the reclaimed places to the walks before dispatching any output that
+// could ask another read. Only these reads go around the connector's line
+// (temper/docs/design/domain/forge/keeping-up.md, 3).
+fn admit_copy_reads(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    let reclaimed = d.copy_reads_reclaimed;
+    if reclaimed == 0 {
+        return;
+    }
+    d.copy_reads_reclaimed = 0;
+    let child_env = child_env(env);
+    for _ in 0..reclaimed {
+        let ask = d.copy_reads.pop().expect("one continuation per reclaimed copy read");
+        let event = skein_forge_client::Event::Read { owner: ask.owner, repository: ask.repository, read: ask.read };
+        outage::track(d, env, &event, out);
+        skein_forge_client::step(&mut d.client, &child_env, event, &mut d.client_out);
+    }
+    drain(d, env, out);
     outage::refresh(d, env, out);
 }
 

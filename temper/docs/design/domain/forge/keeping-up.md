@@ -406,7 +406,10 @@ goals waited hours for their branches on 2026-11-19 and 20.
   table, with the same answer to the same asker: a read of the line's
   kinds joins its tail, and an agent's read takes the host's backoff.
   So no poll, no later read and no other kind takes the call a waiter
-  waits for.
+  waits for. A read of a copy's changes under way is the one exception:
+  the place its answered call frees passes to its next forge read, not
+  to the line (`../copies/changes.md`, 5, *A read keeps its place*), so a
+  line that formed while it read never ends it busy partway.
 - **A refused waiter keeps its place.** Asked and refused `Busy` again,
   by a full table or the client's reserve (4), it stays where it was and
   is asked again after the next call ends or at its deadline, never

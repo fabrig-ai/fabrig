@@ -76,6 +76,12 @@ fn accept_offer_uses_its_current_tag_and_keeps_both_budgets_and_typed_answers() 
         w::Outcome::LandRefused(w::LandRefused {
             task: 6,
             offer: 2,
+            reason: w::LandRefusal::Landing(w::OfferWork { task: 7 }),
+        }),
+        w::Outcome::LandRefused(w::LandRefused { task: 6, offer: 2, reason: w::LandRefusal::NotLanded }),
+        w::Outcome::LandRefused(w::LandRefused {
+            task: 6,
+            offer: 2,
             reason: w::LandRefusal::Busy(w::CopyBusy { change: 7 }),
         }),
         w::Outcome::LandRefused(w::LandRefused {

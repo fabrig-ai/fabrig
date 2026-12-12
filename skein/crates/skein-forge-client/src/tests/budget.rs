@@ -4,6 +4,46 @@ use skein_forge::api::{self, Error, Op, Read};
 use skein_lib::{Duration, Wall};
 
 #[test]
+fn a_fresh_clients_budget_is_not_held() {
+    let h = Harness::new(LIMITS);
+    assert!(!h.domain.is_held(h.env.now));
+}
+
+#[test]
+fn a_spent_window_is_held_until_its_deadline() {
+    const ONE_CALL: u32 = 1; // One send spends the window.
+    let mut h = Harness::new(Limits { rate: ONE_CALL, reserve: 0, ..LIMITS });
+    h.read(1);
+    let sent = h.one();
+    let end = at(160);
+    assert!(h.domain.is_held(h.env.now));
+    assert!(!h.domain.is_held(end));
+    assert!(h.domain.is_held(h.env.now), "looking at the deadline does not expire it");
+    assert_eq!(h.domain.next_deadline(), Some(end));
+    h.env.now = end;
+    h.fire();
+    assert!(!h.domain.is_held(h.env.now));
+    drop(h.answer(&sent, 1, Err(Error::Forbidden)));
+}
+
+#[test]
+fn a_rate_refusal_is_held_until_its_deadline() {
+    const AFTER: Duration = Duration::from_secs(30);
+    let mut h = Harness::new(LIMITS);
+    h.read(1);
+    let sent = h.one();
+    drop(h.answer(&sent, 1, Err(Error::RateLimited { after: AFTER })));
+    let reset = h.env.now.saturating_add(AFTER);
+    assert!(h.domain.is_held(h.env.now));
+    assert!(!h.domain.is_held(reset));
+    assert!(h.send().is_none(), "asking about the reset did not release the retry");
+    h.env.now = reset;
+    h.fire();
+    assert!(!h.domain.is_held(h.env.now));
+    assert_eq!(h.one().op, sent.op);
+}
+
+#[test]
 fn a_304_is_charged_nothing() {
     for priority in [Priority::Fresh, Priority::Write, Priority::Keep, Priority::Slow] {
         let mut h = Harness::new(LIMITS);
@@ -144,8 +184,10 @@ fn a_forge_window_of_zero_holds_every_class_until_its_reset() {
         assert_eq!(h.domain.next_deadline(), Some(at(130)));
         h.env.now = at(129);
         h.fire();
+        assert!(h.domain.is_held(h.env.now));
         assert!(h.send().is_none());
         h.env.now = at(130);
+        assert!(!h.domain.is_held(h.env.now));
         h.fire();
         assert!(h.send().is_some());
     }

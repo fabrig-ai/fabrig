@@ -204,6 +204,95 @@ fn cancelling_a_held_read_keeps_later_reads_openings_and_closings_in_asked_order
     assert!(result(&h, 1).is_none(), "a cancelled held read has no output");
 }
 
+const ONE_CREDIT: u32 = 1; // The one-credit fallback lends its credit to ordinary work.
+const TWO_CREDITS: u32 = 2; // One ordinary credit and one reserved for an act.
+const FIRST_READ: u64 = 10;
+const NEXT_READ: u64 = 11;
+const NEXT_ACT: Token = Token::new(12);
+const OTHER_KEY: skein_lib::RequestKey = [6; 16];
+
+fn held_read(credits: u32) -> (fixtures::Harness, Token) {
+    let limits = Limits::new(*fixtures::limits().client(), credits).unwrap();
+    let mut h = fixtures::Harness::with_hello(&limits);
+    gather(&mut h, FIRST_READ);
+    h.link.settle(&mut h.out);
+    let exchange = take_read(&mut h);
+    (h, exchange)
+}
+
+fn take_read(h: &mut fixtures::Harness) -> Token {
+    let Some(Request::Exchange { exchange, message: Message::Read(_), .. }) = h.out.pop() else {
+        panic!("a read leaves on ordinary credit: {:?}", h.out);
+    };
+    exchange
+}
+
+fn gather_keyed(h: &mut fixtures::Harness) {
+    h.link.step(
+        Time::ZERO,
+        Event::Send { attempt: NEXT_ACT, key: OTHER_KEY, ask: Ask::Jig(Box::new(fixtures::message())), value: None },
+        &mut h.out,
+    );
+    h.link.settle(&mut h.out);
+}
+
+fn take_keyed(h: &mut fixtures::Harness, key: skein_lib::RequestKey) -> Token {
+    let Some(Request::Exchange { exchange, message: Message::Request(body), .. }) = h.out.pop() else {
+        panic!("a keyed request leaves first");
+    };
+    assert_eq!(w::Keyed::decode(h.link.limits.wire(), &mut Reader::new(&body)).unwrap().key, key);
+    exchange
+}
+
+fn finish_held_read(h: &mut fixtures::Harness, exchange: Token) {
+    h.answer(exchange, &fixtures::read_none_answer(w::ReadNone::Gone));
+    let Some(Request::Read { read, .. }) = h.out.pop() else { panic!("the first read's terminal") };
+    assert_eq!(read, Token::new(FIRST_READ));
+}
+
+#[test]
+fn a_read_leaves_when_the_link_has_one_credit() {
+    held_read(ONE_CREDIT);
+}
+
+#[test]
+fn the_last_of_two_credits_goes_to_an_act() {
+    let (mut h, _) = held_read(TWO_CREDITS);
+    gather(&mut h, NEXT_READ);
+    h.link.settle(&mut h.out);
+    assert!(h.out.is_empty(), "the read cannot take the reserved credit");
+    gather_keyed(&mut h);
+    take_keyed(&mut h, OTHER_KEY);
+}
+
+#[test]
+fn a_waiting_act_takes_the_first_credit_to_return() {
+    let (mut h, read) = held_read(TWO_CREDITS);
+    h.send(fixtures::ATTEMPT, fixtures::KEY, fixtures::message());
+    let first_act = take_keyed(&mut h, fixtures::KEY);
+    gather(&mut h, NEXT_READ);
+    gather_keyed(&mut h);
+    finish_held_read(&mut h, read);
+    let second_act = take_keyed(&mut h, OTHER_KEY);
+    assert!(h.out.is_empty(), "the second read is still held");
+
+    h.answer(first_act, &fixtures::answer_busy());
+    assert_eq!(h.exchanges(), 0, "one free credit is still reserved");
+    h.clear();
+    h.answer(second_act, &fixtures::answer_busy());
+    let Some(Request::Answer { attempt: NEXT_ACT, .. }) = h.out.pop() else { panic!("the second act's terminal") };
+    take_read(&mut h);
+}
+
+#[test]
+fn a_waiting_act_precedes_a_read_with_one_credit() {
+    let (mut h, read) = held_read(ONE_CREDIT);
+    gather(&mut h, NEXT_READ);
+    gather_keyed(&mut h);
+    finish_held_read(&mut h, read);
+    take_keyed(&mut h, OTHER_KEY);
+}
+
 #[test]
 fn three_reads_and_an_opening_leave_as_one_ordered_batch() {
     let mut h = fixtures::Harness::admitted_stream();

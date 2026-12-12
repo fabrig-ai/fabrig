@@ -98,7 +98,13 @@ pub fn select(
     let way = offer.way.as_deref().ok_or(No::NoOffer)?;
     match offer.state {
         forge::CopyOfferState::Retired => return Err(No::Retired),
-        forge::CopyOfferState::Landed => return Err(No::Landed),
+        forge::CopyOfferState::Landed => {
+            return Err(match copy.change {
+                Some(change) if change.landed => No::Landed,
+                Some(change) => No::Landing { task: change.task },
+                None => No::NotLanded,
+            });
+        }
         forge::CopyOfferState::Superseded => return Err(No::Superseded { newest: offer.number }),
         forge::CopyOfferState::Started { task } | forge::CopyOfferState::Starting { task } => {
             return Err(No::Started { task });

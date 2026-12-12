@@ -86,6 +86,10 @@
   - *Accept* acts the root's `Act::AcceptOffer { offer }`, as Enter does in
     the terminal (`../../tui/pages/copy.md`, 5): one keyed request, no
     budget asked, every Accept disabled while an accept is out.
+  - *While it is asked,* the line under the list says so at once, in the
+    terminal's words, its busy words and its time included
+    (`../../tui/pages/copy.md`, 5, *While it is asked*). Every Accept
+    stays disabled meanwhile, so the web has no second accept to tell of.
   - *Its answer,* a line under the list, until the next accept or another
     page: an accept's line or a refusal's, in the terminal's words without
     its "●" (`../../tui/pages/copy.md`, 5, *Its line*, and 6, the offer

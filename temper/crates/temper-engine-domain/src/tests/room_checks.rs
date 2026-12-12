@@ -33,28 +33,27 @@ fn change() -> PartyInput {
     change_after(1)
 }
 fn change_after(against: u8) -> PartyInput {
-    {
-        let change = Box::new(settings::Change {
-            against: u32::from(against),
-            items: short_items(),
-            running: settings::Running::Stays,
-        });
-        PartyInput::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [against; 16] },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [against; 32],
-                    projects: settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }
+    settings_change(against, against, against, short_items())
+}
+
+fn settings_change(against: u8, key: u8, digest: u8, items: Box<[Item]>) -> PartyInput {
+    let change = Box::new(settings::Change { against: u32::from(against), items, running: settings::Running::Stays });
+    PartyInput::Act {
+        act: Box::new(ops::Act::one(
+            ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [key; 16] },
+            jig_domain_contract::requests::ApplicationScope::Deployment,
+            ops::Op::ChangeSettings {
+                against: change.against,
+                digest: [digest; 32],
+                projects: settings::application::projects(&change.items),
+            },
+        )),
+        carrying: Some(core::Carrying::Settings(change)),
+        models: Box::new([]),
+        kinds: Box::new([]),
     }
 }
+
 fn refused(input: PartyInput) -> people::Refusal {
     let (mut root, env) = root(&HOST);
     crate::try_step(&mut root, &env, Event::Party(input)).unwrap();
@@ -268,31 +267,16 @@ fn a_partys_proposal_refuses_the_short_charter_item() {
 
 #[test]
 fn a_reset_carries_its_previously_admitted_value() {
+    assert_reset_keeps_admitted_value();
+}
+
+fn assert_reset_keeps_admitted_value() {
     let (mut root, env) = owner_root();
     let _changed = settled(&mut root, &env, change());
     // A root-local measurement would leave zero bytes; it must not rejudge the reset.
     *root.host_part = crate::room::HostPart { bound: Some(0), ..HOST };
-    let reply = settled(&mut root, &env, {
-        let change = Box::new(settings::Change {
-            against: 2,
-            items: Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Reset }]),
-            running: settings::Running::Stays,
-        });
-        PartyInput::Act {
-            act: Box::new(ops::Act::one(
-                ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [3; 16] },
-                jig_domain_contract::requests::ApplicationScope::Deployment,
-                ops::Op::ChangeSettings {
-                    against: change.against,
-                    digest: [4; 32],
-                    projects: settings::application::projects(&change.items),
-                },
-            )),
-            carrying: Some(jig_domain_core::Carrying::Settings(change)),
-            models: Box::new([]),
-            kinds: Box::new([]),
-        }
-    });
+    let input = settings_change(2, 3, 4, Box::new([Item { setting: Setting::Charter(CHARTER), edit: Edit::Reset }]));
+    let reply = settled(&mut root, &env, input);
     assert_eq!(reply, people::Reply::Outcome(people::Outcome::SettingsChanged { revision: 3 }));
     assert_eq!(test_access::core(&root.engine).settings.current().charter(CHARTER), Some(&resume_fixture::charter()));
 }
@@ -361,30 +345,11 @@ fn a_settings_decision_replaces_the_forges_deployment_charters() {
     assert_eq!(root.forge.deployment_charters().limit, limits.tasks.charters);
     for (against, name) in [(1_u8, b"implementer".as_slice()), (2, b"renamed".as_slice())] {
         let charter = crate::Charter { number: 33, ..deployment_charter(name) };
-        let input = {
-            let change = Box::new(settings::Change {
-                against: u32::from(against),
-                items: Box::new([Item {
-                    setting: Setting::Charter(charter.number),
-                    edit: Edit::Set(Value::Charter(Box::new(charter))),
-                }]),
-                running: settings::Running::Stays,
-            });
-            PartyInput::Act {
-                act: Box::new(ops::Act::one(
-                    ops::Actor::Party { reply: ReplyTo::new(REPLY), sign_in: 1, key: [against; 16] },
-                    jig_domain_contract::requests::ApplicationScope::Deployment,
-                    ops::Op::ChangeSettings {
-                        against: change.against,
-                        digest: [against; 32],
-                        projects: settings::application::projects(&change.items),
-                    },
-                )),
-                carrying: Some(jig_domain_core::Carrying::Settings(change)),
-                models: Box::new([]),
-                kinds: Box::new([]),
-            }
-        };
+        let items = Box::new([Item {
+            setting: Setting::Charter(charter.number),
+            edit: Edit::Set(Value::Charter(Box::new(charter))),
+        }]);
+        let input = settings_change(against, against, against, items);
         assert_eq!(
             settled(&mut root, &env, input),
             people::Reply::Outcome(people::Outcome::SettingsChanged { revision: u32::from(against) + 1 })
@@ -687,13 +652,18 @@ pub(super) fn proposal_room_reply(
 
 #[test]
 fn a_runs_proposal_judges_overlays_over_the_default() {
+    assert_run_proposal_overlay_room();
+}
+
+fn assert_run_proposal_overlay_room() {
     let default_bytes = u32::try_from(resume_fixture::charter().policy.instructions.len()).unwrap();
-    let added = SHORT_INSTRUCTIONS - default_bytes - 2;
+    let added = SHORT_INSTRUCTIONS.checked_sub(default_bytes).unwrap().checked_sub(2).unwrap();
+    let fitting = added.checked_sub(1).unwrap();
     for (overlay, short) in [
         (overlay(added, None), true),
         (overlay(0, Some(added)), true),
-        (overlay(added - 1, None), false),
-        (overlay(0, Some(added - 1)), false),
+        (overlay(fitting, None), false),
+        (overlay(0, Some(fitting)), false),
         (overlay(0, None), false),
     ] {
         let (mut root, env, task) = run_root(&HOST);
@@ -737,19 +707,29 @@ fn run_refusal(host: &crate::room::HostPart, words: &[u8]) {
     let call = engine_room_reply(&mut root, &env, &mut decision);
     assert_eq!(call.answer, core::SettledAnswer::Host { error: true, body: words.into() });
     assert!(test_access::core(&root.engine).calls.decision(key).is_none());
+    assert_can_decide_next_call(&mut root, &env, task, key, &mut decision);
+}
+
+fn assert_can_decide_next_call(
+    root: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    key: crate::CallKey,
+    decision: &mut crate::Decision,
+) {
     assert_eq!(test_access::core(&root.engine).settings.current().newest(), 1);
     let next = crate::CallKey { completion: 2, ..key };
     crate::route::relay_payload(
-        &mut root,
-        &env,
-        &mut decision,
+        root,
+        env,
+        decision,
         ReplyTo::new(REPLY),
         next,
         crate::Call { completion: 2, position: 0, tool: crate::Tool::Unavailable },
         None,
         None,
     );
-    crate::route::route_into(&mut root, &env, &mut decision);
+    crate::route::route_into(root, env, decision);
     assert_eq!(test_access::core(&root.engine).calls.decision(next), Some(&core::CallPart::Unavailable));
     assert!(test_access::core(&root.engine).current_proof(task, 1));
     assert!(test_access::core(&root.engine).tasks.task(task).is_some());
@@ -809,6 +789,10 @@ pub(crate) fn settled(root: &mut Domain, env: &Env<Limits>, input: PartyInput) -
 
 #[test]
 fn an_accepted_stored_proposal_keeps_its_admitted_charter() {
+    assert_stored_proposal_keeps_charter();
+}
+
+fn assert_stored_proposal_keeps_charter() {
     let (mut root, env) = owner_root();
     let people::Reply::Outcome(people::Outcome::Proposed { proposal: number, .. }) =
         settled(&mut root, &env, proposal())

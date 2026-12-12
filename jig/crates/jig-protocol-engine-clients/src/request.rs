@@ -23,7 +23,7 @@ impl Component {
         let Some(owner) = self.owner(exchange) else {
             return;
         };
-        if self.active(sign_in) >= env.limits.exchanges_per_client {
+        if !self.keyed_room(sign_in, env.limits.exchanges_per_client) {
             self.respond(exchange, routes::table_full(w::FullTable::SignInExchanges, env.limits.exchanges_per_client));
             return;
         }

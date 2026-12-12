@@ -1,4 +1,5 @@
-//! Settled exchanges and each member's own reply (protocol/client/wire.md, 2.3).
+//! Settled exchanges, their credit and each member's reply (jig/docs/design/protocol/client/README.md, 10;
+//! jig/docs/design/protocol/client/wire.md, 2.3).
 use crate::{
     BATCH_BYTES, Link, Message, Request,
     component::{Gathered, unsent},
@@ -77,12 +78,28 @@ impl Link {
         }
     }
     pub fn settle(&mut self, out: &mut Queue<Request>) {
+        // Give every ready keyed request first claim on credit, preserving FIFO within each pass.
+        for entry in &self.gathered {
+            if keyed_exchange(entry) {
+                self.settle_pass(true, out);
+                break;
+            }
+        }
+        self.settle_pass(false, out);
+    }
+
+    fn settle_pass(&mut self, keyed: bool, out: &mut Queue<Request>) {
         let mut waiting = Queue::uncapped();
         for _ in 0..self.gathered.len() {
             let Some(first) = self.gathered.iter().next() else { break };
+            if keyed_exchange(first) != keyed {
+                let other = self.gathered.pop().expect("gathered transport in the other pass");
+                waiting.push(other);
+                continue;
+            }
             match first {
                 Gathered::Exchange { exchange, message, .. } => match self.admission(*exchange, message) {
-                    Admission::Ready if self.transport.len() < self.limits.exchanges() => {}
+                    Admission::Ready if self.exchange_credit(message) => {}
                     Admission::Ready | Admission::Wait => {
                         waiting.push(self.gathered.pop().expect("waiting exchange"));
                         continue;
@@ -108,6 +125,27 @@ impl Link {
         }
         assert!(self.gathered.is_empty(), "settling considered every gathered message");
         self.gathered = waiting;
+    }
+
+    fn exchange_credit(&self, message: &Message) -> bool {
+        let limit = self.limits.exchanges();
+        let room = match message {
+            Message::Read(_) | Message::Watch(_) | Message::Unwatch(_) | Message::Batch(_) => {
+                limit.saturating_sub(1).max(1)
+            }
+            Message::Request(_)
+            | Message::StreamGone(_)
+            | Message::Authorize(_)
+            | Message::SignInLink(_)
+            | Message::SignInService
+            | Message::SignOut
+            | Message::LinkAsk(_)
+            | Message::ApprovalAsk(_)
+            | Message::ApprovalRead(_)
+            | Message::ApprovalDecide(_)
+            | Message::SignInApproval(_) => limit,
+        };
+        self.transport.len() < room
     }
 
     fn settle_one(&mut self, out: &mut Queue<Request>) {
@@ -216,6 +254,13 @@ impl Link {
         for attempt in lost.into_boxed() {
             self.failure(attempt, out);
         }
+    }
+}
+
+fn keyed_exchange(entry: &Gathered) -> bool {
+    match entry {
+        Gathered::Exchange { message: Message::Request(_), .. } => true,
+        Gathered::Exchange { .. } | Gathered::OpenStream { .. } | Gathered::CloseStream => false,
     }
 }
 

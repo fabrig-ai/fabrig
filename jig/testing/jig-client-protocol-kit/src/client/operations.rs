@@ -133,7 +133,7 @@ impl Story {
         client: jig_client_domain::Limits,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
-        let mut story = Self::batch_serving(seed, holder, client, None, edit);
+        let mut story = Self::batch_serving(seed, holder, client, edit);
         story.sign_in_ready();
         story
     }
@@ -142,7 +142,6 @@ impl Story {
         seed: u64,
         holder: bool,
         client: jig_client_domain::Limits,
-        additional: Option<jig_protocol_engine_clients::Served>,
         edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
     ) -> Self {
         let mut limits = crate::fixtures::owner_limits();
@@ -158,17 +157,7 @@ impl Story {
             policy.roles[0].decides = a::Proposals(0);
             config.core.seed_projects[0].policy.policy = policy;
         }
-        let mut story = Self::configured_peers(seed, &limits, config, crate::fixtures::peers(), client);
-        if let Some(owner) = additional {
-            story.engine.env.limits.families = 3;
-            let mut settings = crate::fixtures::settings(story.engine.limits.engine.documents.rows);
-            settings.served.raise(3);
-            settings.served.push(owner).expect("extra owner fits the test deployment");
-            story.engine.component =
-                jig_protocol_engine_clients::Component::new(settings, &story.engine.env, &mut story.engine.out)
-                    .expect("test deployment serves the part owner");
-        }
-        story
+        Self::configured_peers(seed, &limits, config, crate::fixtures::peers(), client)
     }
 
     pub(super) fn sign_in_ready(&mut self) {
@@ -190,7 +179,17 @@ impl Story {
     /// The batch parts fixture with a story's engine limits.
     #[must_use]
     pub fn live_batch_parts_with(seed: u64, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
-        let mut story = Self::parts(seed, crate::fixtures::batch_config(seed), edit);
+        Self::batch_parts(seed, crate::fixtures::engine_limits().exchanges_per_client, edit)
+    }
+
+    /// The batch parts fixture with a configured exchange limit per sign-in.
+    #[must_use]
+    pub fn live_batch_parts_with_sign_in_room(seed: u64, exchanges_per_client: u32) -> Self {
+        Self::batch_parts(seed, exchanges_per_client, |_| {})
+    }
+
+    fn batch_parts(seed: u64, exchanges_per_client: u32, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
+        let mut story = Self::parts(seed, crate::fixtures::batch_config(seed), exchanges_per_client, edit);
         story.sign_in_ready();
         story
     }
@@ -206,20 +205,37 @@ impl Story {
     /// The person-parts fixture before sign-in, so a referee can see the first stream open.
     #[must_use]
     pub fn person_parts(seed: u64, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
-        Self::parts(seed, crate::fixtures::person_batch_config(seed), |limits| {
-            jig_test_profile::admit_person_reports(limits, 0);
-            edit(limits);
-        })
+        Self::parts(
+            seed,
+            crate::fixtures::person_batch_config(seed),
+            crate::fixtures::engine_limits().exchanges_per_client,
+            |limits| {
+                jig_test_profile::admit_person_reports(limits, 0);
+                edit(limits);
+            },
+        )
     }
 
-    fn parts(seed: u64, mut config: jig_test_domain::Config, edit: impl FnOnce(&mut jig_test_domain::Limits)) -> Self {
+    fn parts(
+        seed: u64,
+        mut config: jig_test_domain::Config,
+        exchanges_per_client: u32,
+        edit: impl FnOnce(&mut jig_test_domain::Limits),
+    ) -> Self {
         config.core.parts = jig_test_domain::parts::kinds();
+        let mut story = Self::batch_serving(seed, true, crate::fixtures::domain_limits(), |current, limits| {
+            *current = config;
+            edit(limits);
+        });
         let owner = jig_protocol_engine_clients::Served { family: Some(7), version: 12, layout: [7; 32] };
-        let mut story =
-            Self::batch_serving(seed, true, crate::fixtures::domain_limits(), Some(owner), |current, limits| {
-                *current = config;
-                edit(limits);
-            });
+        story.engine.env.limits.families = 3;
+        story.engine.env.limits.exchanges_per_client = exchanges_per_client;
+        let mut settings = crate::fixtures::settings(story.engine.limits.engine.documents.rows);
+        settings.served.raise(3);
+        settings.served.push(owner).expect("extra owner fits the test deployment");
+        story.engine.component =
+            jig_protocol_engine_clients::Component::new(settings, &story.engine.env, &mut story.engine.out)
+                .expect("test deployment serves the part owner");
         story.engine.driver.world.domain.script_parts();
         story
     }

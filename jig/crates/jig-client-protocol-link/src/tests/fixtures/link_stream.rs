@@ -247,6 +247,7 @@ pub fn assert_run_subject(open: &w::Open) {
 }
 
 pub const EXCHANGE_ROOM: u32 = 8;
+pub const ORDINARY_ROOM: u32 = EXCHANGE_ROOM - 1; // One transport credit is reserved for an act.
 impl Harness {
     pub fn admitted_stream() -> Self {
         let limits =
@@ -260,9 +261,9 @@ impl Harness {
         harness.clear();
         harness
     }
-    pub fn fill_reads(&mut self) -> Queue<Token> {
+    pub fn fill_ordinary_credit(&mut self) -> Queue<Token> {
         let mut exchanges = Queue::uncapped();
-        while self.link.has_exchange_room() {
+        for _ in 0..ORDINARY_ROOM {
             self.link.step(
                 Time::ZERO,
                 Event::Read { read: Token::new(100), what: Readable::Jig(history_read()) },

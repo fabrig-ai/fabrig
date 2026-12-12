@@ -1085,6 +1085,8 @@ pub enum LandRefusal {
     DelegateNotAccepted,
     Started { task: u64 },
     Words { words: Box<[u8]> },
+    Landing { task: u64 },
+    NotLanded,
 }
 
 /// The repository facts shown by the adoption's terminal (client/forge/records.md).
