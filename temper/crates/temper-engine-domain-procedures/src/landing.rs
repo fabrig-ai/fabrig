@@ -798,18 +798,4 @@ fn hold(forge: &forge::Domain, connector: u16, env: &Env<Limits>, task: u64, wor
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{Duration, prepare_job_spec};
-    use alloc::boxed::Box;
-
-    #[test]
-    fn a_prepare_job_has_at_least_ten_minutes_and_covers_the_deployment_hook_ceiling() {
-        let mut limits = temper_engine_step_kit::start::limits().forge;
-        assert_eq!(prepare_job_spec(Box::new([]), &limits).deadline, Duration::from_secs(3_600));
-        for (millis, seconds) in [(300_000, 600), (1_800_500, 1_801), (86_400_000, 86_400)] {
-            limits.hook_timeout_max_ms = millis;
-            let job = prepare_job_spec(Box::new([]), &limits);
-            assert_eq!(job.deadline, Duration::from_secs(seconds), "deployment hook ceiling {millis} ms");
-        }
-    }
-}
+mod tests;

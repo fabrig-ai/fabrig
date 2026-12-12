@@ -116,6 +116,32 @@ pub fn owned_repository(forge: u16) -> temper_engine_domain_forge::Repository {
     }
 }
 
+#[must_use]
+pub fn connected_forge_record(
+    number: u16,
+    person: Option<temper_engine_domain_forge::Link>,
+) -> temper_engine_domain_forge::ForgeRecord {
+    use temper_engine_domain_forge as forge;
+    forge::ForgeRecord {
+        person,
+        git_program: None,
+        link_client: None,
+        number,
+        kind: forge::Kind::Forgejo,
+        mode: forge::Mode::Connected,
+        state: forge::ForgeState::Kept,
+        place: forge::Place {
+            api: forge::Address { host: b"forge.example".as_slice().into(), port: 443, tls: None },
+            git: Box::new([]),
+            web: None,
+        },
+        read_only: false,
+        bot: forge::Bot { login: b"bot".as_slice().into(), name: b"Bot".as_slice().into(), email: Box::new([]) },
+        asked: false,
+        first: None,
+    }
+}
+
 /// Bind the checkout and start drivers to the consuming binary's engine root.
 #[macro_export]
 macro_rules! project_charter_fixture {

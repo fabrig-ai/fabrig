@@ -822,19 +822,12 @@ pub(crate) fn fixture_procedures(domain: &mut Domain) {
 }
 
 pub(crate) fn fixture_procedure(domain: &mut Domain, task: u64) {
-    let Some(context) = test_access::core(&domain.engine).tasks.run_context(task) else { return };
-    if let jig_domain_tasks::Executor::Procedure { connector, .. } = context.executor
-        && connector == domain.config.forge_connector
-    {
-        if let Some((connector, code, step)) = test_access::core(&domain.engine).tasks.procedure_due(task) {
-            domain.forge.offer_procedure_step(connector, code, step, context);
-        } else {
-            if let Some((_, _, step)) = domain.forge.offered_step(task) {
-                domain.forge.answer_procedure_step(task, step);
-            }
-            domain.forge.keep_procedure_context(context);
-        }
-    }
+    temper_engine_step_kit::task_rows::tell_procedure(
+        &mut domain.forge,
+        &test_access::core(&domain.engine).tasks,
+        domain.config.forge_connector,
+        task,
+    );
 }
 
 mod internal_drive {

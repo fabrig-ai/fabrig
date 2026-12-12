@@ -94,6 +94,7 @@ pub fn limits() -> engine::Limits {
 }
 
 pub use jig_test_profile::start_values::{authority_limits, charter, models};
+pub use temper_limits_fixtures::start_forge::configured_forges;
 
 /// Start a bare engine with a small durable store and connectors with no records.
 /// Each requested range fits in one page; writes are durable before held outputs leave.
@@ -268,7 +269,7 @@ macro_rules! start_fixture {
                     // worlds name at start (D10).
                     identities: Box::new([temper_engine_domain_forge::GitIdentity { forge: 1, credential: 1 }]),
                     machine: None,
-                    forges: temper_limits_fixtures::start_forge::configured_forges(),
+                    forges: $crate::start::configured_forges(),
                     under_box: false,
                     playground: None,
                 }

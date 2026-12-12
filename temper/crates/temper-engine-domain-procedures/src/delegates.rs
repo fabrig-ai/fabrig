@@ -484,6 +484,33 @@ pub fn cancel_completed_change(forge: &forge::Domain, env: &Env<Limits>, task: u
     ProcedureStep { card: None, ops: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
 }
 
+/// Finish a landed change using its retained pull identity, or hold if it has none.
+#[must_use]
+pub fn finish_change_step(
+    forge: &forge::Domain,
+    connector: u16,
+    env: &Env<Limits>,
+    task: u64,
+    merge: &skein_forge::api::Commit,
+) -> ProcedureStep {
+    let pull = match forge.change(task) {
+        Some(row) => row.pull,
+        None => None,
+    };
+    let Some(pull) = pull else {
+        let words = b"landed change has no retained pull request identity".as_slice().into();
+        return hold_decision(forge, connector, env, task, tasks::Hold::Procedure, words);
+    };
+    ProcedureStep::new(StepEnd::Result(landed_change(
+        forge,
+        connector,
+        task,
+        merge,
+        pull,
+        change_result_bound(forge, task),
+    )))
+}
+
 #[must_use]
 pub fn landed_change(
     forge: &forge::Domain,
