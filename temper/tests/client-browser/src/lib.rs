@@ -189,10 +189,10 @@ pub fn bundle() -> PathBuf {
 pub fn first_chat(title: &[u8]) -> Find {
     Find::exactly_named(Role::Heading { level: 1 }, &[b"T1 \xc2\xb7 ".as_slice(), title].concat())
 }
-/// Open the rail's New change link (temper/docs/design/client/view-navigation.md, 1).
+/// Open the rail's New chat link (temper/docs/design/client/view-navigation.md, 1).
 #[must_use]
 pub fn start_change() -> [Step; 2] {
-    let find = Find::exactly_named(Role::Link, b"New change");
+    let find = Find::exactly_named(Role::Link, b"New chat");
     [Step::Person(PersonStep::See { find: find.clone(), within: WITHIN }), Step::Person(PersonStep::Press { find })]
 }
 /// Choose the playground at the printed link's welcome and await its ready project.

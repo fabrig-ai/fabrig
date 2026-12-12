@@ -195,8 +195,8 @@ fn chats_link() -> Find {
     within(Find::exactly_named(Role::Link, b"Chats"), Role::Navigation, b"Where")
 }
 
-fn your_chats(find: Find) -> Find {
-    within(find, Role::List, b"Your chats")
+fn chats_page(find: Find) -> Find {
+    within(find, Role::Main, b"")
 }
 
 fn see(find: Find) -> Step {
@@ -290,13 +290,13 @@ fn pair_steps() -> Part {
         gone(dialog(PAIR)),
         see(conversation(Find::text("CI passed. Landed · merge commit".as_bytes()))),
         press(chats_link()),
-        see(your_chats(Find::text(PAIR_REQUEST))),
+        see(chats_page(Find::text(PAIR_REQUEST))),
         press(button(DOWNLOAD)),
     ])
 }
 
 fn start_over() -> Part {
-    let new_change = || Find::exactly_named(Role::Link, b"New change");
+    let new_chat = || Find::exactly_named(Role::Link, b"New chat");
     let mut steps = vec![
         press(within(button(b"Start over"), Role::Complementary, PANEL)),
         see(dialog(ARRIVAL)),
@@ -311,13 +311,13 @@ fn start_over() -> Part {
     steps.extend([
         see(Find::named(Role::Region, b"Landed, last 24 h")),
         press(button("10×".as_bytes())),
-        see(new_change()),
-        press(new_change()),
+        see(new_chat()),
+        press(new_chat()),
         see(chats_link()),
         press(chats_link()),
-        see(your_chats(Find::paragraph_text(b"Add Japanese translations"))),
+        see(chats_page(Find::named(Role::Link, b"Add Japanese translations"))),
         address(b"/chats"),
-        gone(your_chats(Find::text(PAIR_REQUEST))),
+        gone(chats_page(Find::text(PAIR_REQUEST))),
         press(button(DOWNLOAD)),
     ]);
     script(steps)

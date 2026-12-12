@@ -222,6 +222,52 @@ fn one_list_merges_activity_and_end_times_with_lower_numbers_first_on_a_tie() {
 }
 
 #[test]
+fn browser_chats_put_personal_waits_first_and_keep_closed_by_end_time() {
+    use skein_ui::State;
+    for waiting_on_words in [false, true] {
+        let mut personal = timed(9, 40, None);
+        personal.waits_on = if waiting_on_words {
+            personal.chip.details.details.live_delegates = 0;
+            personal.chip.details.details.wake.words = WakeRule::Immediate;
+            WaitsOn::News
+        } else {
+            WaitsOn::Party { whom: Whom::Person(73), entries: 1, task: 9, kind: WaitedFor::Question }
+        };
+        let mut delegates = timed(6, 90, None);
+        delegates.waits_on = WaitsOn::Delegates;
+        let closed = [timed(8, 200, Some(40)), timed(7, 0, Some(100))];
+        let mut root = listed(&[delegates, personal], &closed, true);
+        for (selected, expected, chip) in [
+            (ChatsFilter::All, [9, 6, 7, 8].as_slice(), b"All".as_slice()),
+            (ChatsFilter::Live, [9, 6].as_slice(), "Live · 2".as_bytes()),
+            (ChatsFilter::Closed, [7, 8].as_slice(), b"Closed".as_slice()),
+        ] {
+            filter(&mut root, selected);
+            let mut view = fixtures::browser_page_view(&root);
+            let tree = view.tree();
+            assert_eq!(numbers(tree).as_ref(), expected, "person waits first, then latest in each section");
+            assert!(fixtures::find(tree, Role::Heading { level: 1 }, b"Two chats live. One waits on you.").is_some());
+            assert_eq!(fixtures::find(tree, Role::List, b"Live chats").is_some(), selected != ChatsFilter::Closed);
+            assert_eq!(fixtures::find(tree, Role::List, b"Closed chats").is_some(), selected != ChatsFilter::Live);
+            let pressed = fixtures::find(tree, Role::Button, chip).expect("selected chip");
+            assert!(tree.find(pressed).unwrap().states.as_slice().contains(&State::Pressed));
+            let link = &tree.nodes()[style_index(tree, crate::look::CHATS_LINE)];
+            let (id, href) = (link.id, if selected == ChatsFilter::Closed { b"/chats/7" } else { b"/chats/9" });
+            assert!(fixtures::find(tree, Role::Link, b"T9").is_none());
+            assert!(fixtures::find(tree, Role::Status, b"Closed").is_none());
+            if selected != ChatsFilter::Closed {
+                let waits = if waiting_on_words { b"waiting on your words".as_slice() } else { b"needs you" };
+                for (state, signal) in [(waits, true), (b"waiting on 3", false)] {
+                    let id = fixtures::find(tree, Role::Status, state).expect("live status");
+                    assert_eq!(tree.find(id).unwrap().styles.as_slice().contains(&crate::look::STATE_NEEDS), signal);
+                }
+            }
+            assert_eq!(crate::href(&mut view, id, None).as_deref(), Some(href.as_slice()));
+        }
+    }
+}
+
+#[test]
 fn each_filter_selects_its_lines_and_presses_its_bound_button() {
     use temper_client_domain::{Action, address::ChatsFilter as Filter, pages::Act};
     for (selected, name, expected) in [
@@ -658,9 +704,17 @@ fn welcome_or_unknown_deployments_choose_their_no_project_page() {
     );
     let setup = Action::Pages(Act::Go { address: Address::Welcome { step: Step::Forge { forge: None } } });
     let cases = [
-        (Box::new(no_project_root(None)), b"Talk to an agent.".as_slice(), None, None, None),
+        (
+            Box::new(no_project_root(None)),
+            b"Talk to an agent.".as_slice(),
+            b"No chats live.".as_slice(),
+            None,
+            None,
+            None,
+        ),
         (
             Box::new(no_project_root(Some(true))),
+            b"No project yet",
             b"No project yet",
             Some(b"Setting temper up makes your first project.".as_slice()),
             Some(setup.clone()),
@@ -669,13 +723,16 @@ fn welcome_or_unknown_deployments_choose_their_no_project_page() {
         (
             Box::new(offered),
             b"No project yet",
+            b"No project yet",
             Some(b"Setting temper up makes your first project.".as_slice()),
             Some(setup),
             Some(Action::Pages(Act::Playground)),
         ),
     ];
-    for (root, heading, line, setup, playground) in cases {
-        for mut view in [fixtures::page_view(&root), fixtures::browser_page_view(&root)] {
+    for (root, terminal, browser, line, setup, playground) in cases {
+        for (mut view, heading) in
+            [(fixtures::page_view(&root), terminal), (fixtures::browser_page_view(&root), browser)]
+        {
             assert!(fixtures::find(view.tree(), Role::Heading { level: 1 }, heading).is_some());
             assert!(fixtures::find(view.tree(), Role::Form, b"New project").is_none());
             let paragraph =
@@ -928,16 +985,15 @@ fn a_row_says_what_it_writes() {
 
 #[test]
 fn a_row_says_which_goal_it_started() {
+    use temper_client_domain::{Action, Address, pages::Act};
     let page = DraftsPage::new(true, false, true);
-    for mut view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
+    for (mut view, href, address) in [
+        (fixtures::page_view(&page.root), b"/tasks/42".as_slice(), Address::Task { task: DRAFT_GOAL }),
+        (fixtures::browser_page_view(&page.root), b"/work/42".as_slice(), Address::Work { task: DRAFT_GOAL }),
+    ] {
         let goal = fixtures::find(view.tree(), Role::Link, b"Keep working").unwrap();
-        assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(b"/tasks/42".as_slice()));
-        assert_eq!(
-            crate::act(&mut view, goal, skein_ui::Act::Press),
-            Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Go {
-                address: temper_client_domain::Address::Task { task: DRAFT_GOAL }
-            }))
-        );
+        assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(href));
+        assert_eq!(crate::act(&mut view, goal, skein_ui::Act::Press), Some(Action::Pages(Act::Go { address })));
         let mut print = skein_ui_text::Print::new(&fixtures::tree_limits()).unwrap();
         skein_ui_text::render(view.tree(), b"temper", None, &mut print);
         assert!(skein_lib::bytes::find(print.text.as_slice(), b"started goal").is_some());
@@ -946,16 +1002,15 @@ fn a_row_says_which_goal_it_started() {
 }
 
 #[test]
-fn the_chats_filters_and_lede_ignore_kind_seven_drafts() {
+fn the_chats_filters_ignore_kind_seven_drafts() {
     for offered in [false, true] {
         let page = DraftsPage::new(offered, false, false);
-        for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
-            assert!(
-                fixtures::find(view.tree(), Role::Paragraph, b"A chat answers a question or changes the code.")
-                    .is_some()
-            );
+        for (view, live) in [
+            (fixtures::page_view(&page.root), b"Live".as_slice()),
+            (fixtures::browser_page_view(&page.root), "Live · 2".as_bytes()),
+        ] {
             assert!(fixtures::find(view.tree(), Role::Button, b"Drafts").is_none());
-            for filter in [b"All".as_slice(), b"Live", b"Closed"] {
+            for filter in [b"All".as_slice(), live, b"Closed"] {
                 assert!(fixtures::find(view.tree(), Role::Button, filter).is_some());
             }
             assert_eq!(numbers(view.tree()).as_ref(), [TASK, 7, 8]);
@@ -964,22 +1019,32 @@ fn the_chats_filters_and_lede_ignore_kind_seven_drafts() {
 }
 
 #[test]
-fn an_asking_chat_keeps_its_tag() {
+fn an_asking_chat_keeps_its_document_and_kind() {
     let page = DraftsPage::new(true, true, false);
-    for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
-        let mut found = false;
+    for (view, kind, browser) in [
+        (fixtures::page_view(&page.root), "T9 · Ask temper".as_bytes(), false),
+        (fixtures::browser_page_view(&page.root), b"Ask".as_slice(), true),
+    ] {
+        let mut asked = None;
         for (index, node) in view.tree().nodes().iter().enumerate() {
-            if node.styles.as_slice().contains(&crate::look::CHATS_TOP) {
-                let text = fixtures::node_text(view.tree(), index);
-                if skein_lib::bytes::find(&text, b"T9").is_some() {
-                    assert!(
-                        skein_lib::bytes::find(&text, "T9 · Ask temper · writes away-mode.md".as_bytes()).is_some()
-                    );
-                    found = true;
-                }
+            if let Some(key) = node.key
+                && key.a == TASK
+                && node.styles.as_slice().contains(&crate::look::CHATS_ROW)
+            {
+                asked = Some(index);
+                break;
             }
         }
-        assert!(found);
+        let index = asked.expect("asked chat");
+        let text = fixtures::node_text(view.tree(), index);
+        assert!(skein_lib::bytes::find(&text, kind).is_some());
+        assert!(skein_lib::bytes::find(&text, b"writes away-mode.md").is_some());
+        if browser {
+            assert_eq!(
+                view.tree().nodes()[index + 1].styles.as_slice(),
+                [crate::look::FLIGHT_TAG, crate::look::FLIGHT_WAY_3]
+            );
+        }
     }
 }
 
@@ -1007,8 +1072,7 @@ fn chats_rows_keep_delegates_but_no_spend_or_empty_detail_with_budgets_off() {
         fixtures::set_budgets(&mut page.root, page.me.unwrap(), budgets);
         for view in [fixtures::page_view(&page.root), fixtures::browser_page_view(&page.root)] {
             let tree = view.tree();
-            assert!(fixtures::find(tree, Role::Link, b"T8").is_some());
-            assert!(fixtures::find(tree, Role::Link, b"T9").is_some());
+            assert_eq!(numbers(tree).as_ref(), [9, 8]);
             let expected: &[&[u8]] = match budgets {
                 Budgets::On => &["7 spent · 3 delegates".as_bytes(), b"7 spent"],
                 Budgets::Off => &[b"3 delegates"],
@@ -1061,15 +1125,33 @@ fn chats_rows_cut_the_chat_and_linked_goal_titles_in_both_shells() {
     for (title, cut) in fixtures::row_titles() {
         let page = DraftsPage::named(true, false, true, Some(title));
         for words in [fixtures::words(), fixtures::browser_words()] {
+            let browser = words.shell == crate::words::Shell::Browser;
             let mut view = fixtures::view_of(words);
             let tree = fixtures::build(&mut view, &page.root);
-            assert!(fixtures::find(tree, Role::Paragraph, cut).is_some());
-            let id = fixtures::find(tree, Role::Link, cut).expect("cut goal link name");
+            let title_role = if browser { Role::Link } else { Role::Paragraph };
+            assert!(fixtures::find(tree, title_role, cut).is_some());
+            let goal = if browser {
+                let mut goal = None;
+                for node in tree.nodes() {
+                    if node.role == Role::Link
+                        && node.name.as_deref() == Some(cut)
+                        && !node.styles.as_slice().contains(&crate::look::CHATS_LINE)
+                    {
+                        goal = Some(node.id);
+                        break;
+                    }
+                }
+                goal.expect("goal link")
+            } else {
+                fixtures::find(tree, Role::Link, cut).expect("cut goal link name")
+            };
+            assert_eq!(tree.nodes()[index_of(tree.nodes(), goal)].name.as_deref(), Some(cut));
             assert_eq!(skein_lib::bytes::count(&fixtures::text(tree), cut, 3), 2);
             if title != cut {
                 assert!(skein_lib::bytes::find(&fixtures::text(tree), title).is_none());
             }
-            assert_eq!(crate::href(&mut view, id, None).as_deref(), Some(b"/tasks/42".as_slice()));
+            let href = if browser { b"/work/42".as_slice() } else { b"/tasks/42".as_slice() };
+            assert_eq!(crate::href(&mut view, goal, None).as_deref(), Some(href));
         }
     }
 }

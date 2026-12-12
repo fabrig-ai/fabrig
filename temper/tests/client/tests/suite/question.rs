@@ -217,9 +217,9 @@ fn question_card_links_to_chat_whose_wait_is_for_you() {
             see(Find::exactly_named(Role::Link, b"Needs you 1")),
             see(Find::exactly_named(Role::Link, format!("Open T{task} ↗").as_bytes())),
             Step::Press { find: Find::exactly_named(Role::Link, format!("Open T{task} ↗").as_bytes()) },
-            see(Find::text(b"waiting on an answer from you")),
+            see(Find::text(b"needs you")),
             Step::Go { address: f::chats_page() },
-            see(Find::text(b"waiting on an answer from you")),
+            see(Find::text(b"needs you")),
         ],
     );
 }

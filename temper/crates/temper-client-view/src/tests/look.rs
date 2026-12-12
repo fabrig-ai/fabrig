@@ -122,7 +122,7 @@ const GOALS_NAMES: [(skein_ui::Style, &[u8]); 65] = [
     (SHEET_FOOT, b"temper-sheet-foot"),
     (SHEET_ERROR, b"temper-sheet-error"),
 ];
-const RAIL_NAMES: [(skein_ui::Style, &[u8]); 9] = [
+const RAIL_NAMES: [(skein_ui::Style, &[u8]); 10] = [
     (RAIL, b"temper-rail"),
     (RAIL_NAV, b"temper-rail-nav"),
     (RAIL_NEW, b"temper-rail-new"),
@@ -132,6 +132,7 @@ const RAIL_NAMES: [(skein_ui::Style, &[u8]); 9] = [
     (TABBAR, b"temper-tabbar"),
     (TABBAR_BEGINNING, b"temper-tabbar-beginning"),
     (TABBAR_ASK, b"temper-tabbar-ask"),
+    (TABBAR_CHATS, b"temper-tabbar-chats"),
 ];
 #[test]
 #[expect(clippy::too_many_lines, reason = "the table checks the closed vocabulary of view tokens")]
@@ -251,7 +252,6 @@ fn each_style_or_region_is_named_under_temper() {
         (CHATS_PAGE, b"temper-chats-page".as_slice()),
         (CHATS_INTRO, b"temper-chats-intro".as_slice()),
         (CHATS_KICKER, b"temper-chats-kicker".as_slice()),
-        (CHATS_LEDE, b"temper-chats-lede".as_slice()),
         (CHATS_BAND, b"temper-chats-band".as_slice()),
         (CHATS_TAG, b"temper-chats-tag".as_slice()),
         (CHATS_SECTION, b"temper-chats-section".as_slice()),
@@ -261,8 +261,15 @@ fn each_style_or_region_is_named_under_temper() {
         (CHATS_ROWS, b"temper-chats-rows".as_slice()),
         (CHATS_ROW, b"temper-chats-row".as_slice()),
         (CHATS_ROW_ENDED, b"temper-chats-row-ended".as_slice()),
-        (CHATS_TOP, b"temper-chats-top".as_slice()),
         (CHATS_LINE, b"temper-chats-line".as_slice()),
+        (CHATS_HEAD, b"temper-chats-head".as_slice()),
+        (CHATS_HEADLINE, b"temper-chats-headline".as_slice()),
+        (CHATS_SIGNAL, b"temper-chats-signal".as_slice()),
+        (CHATS_FACTS, b"temper-chats-facts".as_slice()),
+        (CHATS_FACT, b"temper-chats-fact".as_slice()),
+        (CHATS_NAME, b"temper-chats-name".as_slice()),
+        (CHATS_INSIDE, b"temper-chats-inside".as_slice()),
+        (CHATS_META, b"temper-chats-meta".as_slice()),
         (STATE_NEEDS, b"temper-state-needs".as_slice()),
     ];
     for (style, name) in

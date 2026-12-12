@@ -132,7 +132,7 @@ fn print_writes_every_page_and_the_bundle() {
         assert_eq!(page.contains("open class=\"temper-goal-landed-fold\""), name == "goal-landed-open");
     }
     for (name, parts) in [
-        ("ask-chat", ["class=\"temper-tabbar temper-tabbar-ask\"", ">Ask</span"]),
+        ("ask-chat", ["class=\"temper-tabbar temper-tabbar-chats temper-tabbar-ask\"", ">Ask</span"]),
         ("rail-new-change", ["aria-label=\"Needs\"", ">Needs</span"]),
     ] {
         let page = fs::read_to_string(out.join(format!("{name}.html"))).expect("page print");
@@ -168,7 +168,7 @@ fn print_writes_every_page_and_the_bundle() {
     let (attributes, _) = dialog.split_once('>').expect("confirmation attributes");
     assert!(attributes.contains(" tabindex=\"-1\""), "static confirmation preserves the opening focus target");
     let chats = fs::read_to_string(out.join("chats-solo.html")).expect("chats page");
-    assert!(chats.contains("<title>Talk to an agent about robin/tally. · temper</title>"), "shell heading title");
+    assert!(chats.contains("<title>Chats · temper</title>"), "shell heading title");
     let signed_out = fs::read_to_string(out.join("signed-out.html")).expect("signed-out page");
     assert!(signed_out.contains("<title>Signed out · temper</title>"), "shell heading title");
 }

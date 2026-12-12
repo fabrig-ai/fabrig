@@ -230,7 +230,7 @@ fn night_survives_reload(harness: &Harness) {
 
 fn home_replaces(script: &mut PlaygroundHistory, path: &[u8], previous: &[u8]) {
     script.steps(go_in_playground(path).chain([
-        see(Find::exactly_named(Role::Link, b"New change")),
+        see(Find::exactly_named(Role::Link, b"New chat")),
         Step::Keep {
             selector: b"main.temper-home".as_slice().into(),
             attribute: Some(b"class".as_slice().into()),
@@ -462,10 +462,7 @@ fn latest_steps(tier: &Tier) -> Vec<Step> {
     let latest = || Find::exactly_named(Role::Button, b"Latest");
     let words = reading::latest_words;
     let mut steps: Vec<_> = go_in_playground(b"/chats")
-        .chain([
-            see(Find::named(Role::Heading { level: 1 }, b"Talk to an agent")),
-            temper_client_browser_world::park_page(),
-        ])
+        .chain([see(Find::named(Role::Heading { level: 1 }, b"chats live.")), temper_client_browser_world::park_page()])
         .collect();
     let history: Vec<_> = (1..=reading::LATEST_MESSAGES).map(words).collect();
     let then: Vec<_> = history.iter().map(|words| std::str::from_utf8(words).expect("latest words")).collect();

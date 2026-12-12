@@ -1353,8 +1353,8 @@ dialog { position: fixed; inset: 0; z-index: 20; height: fit-content; margin: au
 #app > .temper-rail [role=menuitem] > span + span { font-size: 12.5px; line-height: 1.5; color: var(--gf-muted); }
 @media (max-width: 760px) {
   #app > .temper-rail > .temper-rail-new { display: none; }
-  #app:has(> .temper-session) > .temper-tabbar:not(.temper-tabbar-beginning, .temper-tabbar-ask) { display: none; }
-  #app:has(> .temper-session):has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask)) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  #app:has(> .temper-session) > .temper-tabbar:not(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats) { display: none; }
+  #app:has(> .temper-session):has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats)) { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 
 #app > .temper-rail > .temper-rail-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--gf-muted); }
@@ -1923,51 +1923,60 @@ a.temper-repository-link:hover { text-decoration: underline; }
 #app > .temper-session .temper-thread-inner .temper-card:not(.temper-task-card) > div > a { flex-basis: 100%; color: var(--gf-muted); font-size: 13px; }
 
 /* The Chats page takes the mock's .main and .col on the main itself. */
-#app > .temper-chats-page { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 60px; font-size: 15px; letter-spacing: normal; }
+#app > .temper-chats-page { width: auto; min-width: 0; margin: 0; padding: 64px 48px 96px; display: flex; flex-direction: column; align-items: center; gap: 32px; font-size: 15px; letter-spacing: normal; }
 #app > .temper-chats-page > * { width: 100%; max-width: var(--temper-column); margin: 0; }
-#app > .temper-chats-page .temper-chats-intro { display: flex; flex-direction: column; gap: 16px; }
+#app > .temper-chats-page .temper-chats-intro { display: flex; flex-direction: column; gap: 14px; }
 #app > .temper-chats-page p { margin: 0; }
 #app > .temper-chats-page .temper-chats-kicker { font-size: 13px; color: var(--gf-muted); }
-#app > .temper-chats-page h1 { margin: 0; font: 500 32px/1.25 var(--gf-sans); letter-spacing: -.02em; color: var(--gf-ink); }
-#app > .temper-chats-page .temper-chats-lede { font-size: 17px; line-height: 1.65; color: var(--gf-ink-2); }
 #app > .temper-chats-page .temper-chats-band { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 20px 24px; border-radius: 12px; background: var(--gf-band-ground); }
 #app > .temper-chats-page .temper-chats-band > p { flex: 1 1 280px; }
 #app > .temper-chats-page .temper-chats-tag { display: block; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
-#app > .temper-chats-page .temper-chats-section { display: flex; flex-direction: column; gap: 14px; }
-#app > .temper-chats-page .temper-chats-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+#app > .temper-chats-page .temper-chats-section { display: flex; flex-direction: column; gap: 0; }
+#app > .temper-chats-page .temper-chats-section-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-bottom: 8px; border-bottom: 1px solid var(--gf-line); }
 #app > .temper-chats-page :is(.temper-chats-act, .temper-chats-more) { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 5px 12px; border: 1px solid var(--gf-line-2); border-radius: 8px; background: var(--gf-surface); color: var(--gf-ink); font: 400 13.5px/1.6 var(--gf-sans); text-decoration: none; text-align: left; }
 #app > .temper-chats-page .temper-chats-act:hover { border-color: var(--gf-control-hover-line); }
-#app > .temper-chats-page .temper-chats-section-head > a { font-size: 13px; }
 #app > .temper-chats-page .temper-chats-band > a { border-color: var(--gf-signal-line); }
-#app > .temper-chats-page .temper-chats-more { align-self: flex-start; border-color: transparent; background: none; color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-more { align-self: flex-start; margin-top: 10px; min-height: 0; padding: 3px 10px; border-radius: 6px; font-size: 13px; line-height: 20px; border-color: transparent; background: none; color: var(--gf-muted); }
 #app > .temper-chats-page .temper-chats-more:hover { background: var(--gf-hover); color: var(--gf-ink); }
-#app > .temper-chats-page .temper-filters { display: inline-flex; align-items: normal; flex-wrap: nowrap; justify-content: normal; gap: 2px; padding: 3px; border-radius: 9px; background: var(--gf-hover); }
-#app > .temper-chats-page .temper-filters button { min-height: 0; padding: 5px 12px; border: 0; border-radius: 7px; background: none; font: 400 13px/1.6 var(--gf-sans); color: var(--gf-muted); }
-#app > .temper-chats-page .temper-filters button[aria-pressed=true] { background: var(--gf-surface); color: var(--gf-ink); font-weight: 500; box-shadow: 0 1px 2px var(--gf-selection-shadow); }
+#app > .temper-chats-page .temper-filters { display: flex; flex-wrap: wrap; gap: 6px; justify-content: normal; padding: 0; border-radius: 0; background: none; }
+#app > .temper-chats-page .temper-filters button { min-height: 0; padding: 2px 9px; border: 1px solid var(--gf-line); border-radius: 999px; background: var(--gf-surface); font: 400 12px/1.6 var(--gf-sans); color: var(--gf-ink-2); box-shadow: none; }
+#app > .temper-chats-page .temper-filters button[aria-pressed=true] { border-color: var(--gf-signal-line); background: var(--gf-signal-pale); color: var(--gf-signal-ink); font-weight: 400; box-shadow: none; }
 #app > .temper-chats-page .temper-empty { margin: 0; padding: 4px 0; border: 0; border-radius: 0; background: none; text-align: left; font: inherit; color: var(--gf-muted); }
 #app > .temper-chats-page .temper-chats-rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-#app > .temper-chats-page .temper-chats-row { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 18px 0; border-bottom: 1px solid var(--gf-line); }
-#app > .temper-chats-page .temper-chats-top { display: flex; justify-content: space-between; gap: 12px; font-family: var(--gf-mono); font-size: 12px; color: var(--gf-faint); }
-#app > .temper-chats-page .temper-chats-top a { color: inherit; text-decoration: none; }
-#app > .temper-chats-page .temper-chats-top > :first-child > :first-child::after { content: ''; position: absolute; inset: 0; }
-#app > .temper-chats-page .temper-chats-top > :first-child > a:not(:first-child) { position: relative; z-index: 1; }
-#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible { outline: none; }
-#app > .temper-chats-page .temper-chats-top [role=status] { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: inherit; color: inherit; text-transform: lowercase; }
-#app > .temper-chats-page .temper-chats-top .temper-state-needs { color: var(--gf-signal); }
-#app > .temper-chats-page .temper-chats-top .temper-time { font: inherit; color: inherit; }
-#app > .temper-chats-page .temper-chats-line { font-size: 16px; }
+#app > .temper-chats-page .temper-chats-row { position: relative; display: grid; grid-template-columns: 48px minmax(0, 1fr) 52px 196px; align-items: center; gap: 0 12px; padding: 9px 0; font: 14px/20px var(--gf-sans); border-bottom: 1px solid var(--gf-line); }
 #app > .temper-chats-page .temper-chats-row:hover .temper-chats-line { text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
-#app > .temper-chats-page .temper-chats-row-ended .temper-chats-line { color: var(--gf-muted); }
 #app > .temper-chats-page .temper-chats-row > .temper-details { display: none; }
+#app > .temper-chats-page .temper-chats-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; margin-bottom: -6px; }
+#app > .temper-chats-page .temper-chats-head > .temper-chats-act { min-height: 0; padding: 4px 12px; font-size: 13px; line-height: 20px; }
+#app > .temper-chats-page .temper-chats-headline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; font: 700 16.33px/1.3 var(--gf-sans); letter-spacing: normal; color: var(--gf-ink); }
+#app > .temper-chats-page .temper-chats-signal { font-weight: 500; letter-spacing: -.01em; color: var(--gf-signal); }
+#app > .temper-chats-page .temper-chats-facts { font-size: 13px; color: var(--gf-line-2); }
+#app > .temper-chats-page .temper-chats-fact { color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-section-head > h2 { margin: 0; font: 600 13px/1.3 var(--gf-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-section-head > p { font-size: 13px; color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-name { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0 8px; min-width: 0; }
+#app > .temper-chats-page .temper-chats-line { flex: 0 0 auto; max-width: 100%; min-width: 0; white-space: nowrap; font-size: 14px; color: var(--gf-ink); text-decoration: none; }
+#app > .temper-chats-page .temper-chats-line > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+#app > .temper-chats-page .temper-chats-line::after { content: ''; position: absolute; inset: 0; }
+#app > .temper-chats-page .temper-chats-line:focus-visible { outline: none; }
+#app > .temper-chats-page .temper-chats-line:focus-visible::after { outline: 2px solid var(--gf-ink); outline-offset: 2px; border-radius: 6px; }
+#app > .temper-chats-page .temper-chats-inside { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-inside > code { font: 12px/20px var(--gf-mono); color: var(--gf-muted); background: none; padding: 0; }
+#app > .temper-chats-page .temper-chats-inside > a { position: relative; z-index: 1; color: inherit; text-decoration: underline; text-decoration-color: var(--gf-line-2); text-underline-offset: 3px; }
+#app > .temper-chats-page .temper-chats-meta { display: contents; }
+#app > .temper-chats-page .temper-chats-meta > .temper-time { grid-column: 3; text-align: right; font: 12px/20px var(--gf-mono); color: var(--gf-muted); white-space: nowrap; }
+#app > .temper-chats-page .temper-chats-meta > [role=status] { grid-column: 4; display: flex; align-items: center; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font: 400 13px/20px var(--gf-sans); color: var(--gf-ink-2); text-transform: none; white-space: nowrap; }
+#app > .temper-chats-page .temper-chats-meta > [role=status] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#app > .temper-chats-page .temper-chats-meta > .temper-state-needs { color: var(--gf-signal); }
+#app > .temper-chats-page .temper-chats-meta > .temper-status-active { color: var(--gf-good); }
+#app > .temper-chats-page .temper-chats-row-ended .temper-chats-line { color: var(--gf-muted); }
+#app > .temper-chats-page .temper-chats-row-ended .temper-flight-tag { opacity: .75; }
 @media (max-width: 760px) {
-  #app > .temper-chats-page { padding: 8px 20px 112px; gap: 32px; }
-  #app > .temper-chats-page .temper-chats-intro { gap: 10px; }
-  #app > .temper-chats-page h1 { font-size: 25px; line-height: 1.3; letter-spacing: -.015em; }
-  #app > .temper-chats-page .temper-chats-lede { font-size: 15.5px; }
-  #app > .temper-chats-page .temper-chats-row { padding: 12px 0; }
-  #app > .temper-chats-page .temper-chats-line { font-size: 15px; }
+  #app > .temper-chats-page { padding: 8px 20px 112px; gap: 28px; }
+  #app > .temper-chats-page .temper-chats-row { grid-template-columns: 48px minmax(0, 1fr); row-gap: 2px; padding: 11px 0; }
+  #app > .temper-chats-page .temper-chats-meta { grid-column: 2; display: flex; align-items: center; gap: 10px; }
+  #app > .temper-chats-page .temper-chats-meta > .temper-time { text-align: left; }
 }
-
 
 :root:has(#app > :is(.temper-session, .temper-chats-page)) {
   --gf-paper: #f7f7f5; --gf-surface: #ffffff; --gf-ink: #18181b; --gf-ink-2: #3f3f46; --gf-muted: #5b5b63; --gf-faint: #6b6b73; --gf-hint: #8a8a93;
@@ -4631,7 +4640,7 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
     --tour-phone-bar: 56px;
   }
   #app:has(> .temper-playground-compact):not(:has(> .temper-tabbar)),
-  #app:has(> .temper-playground-compact):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask))) {
+  #app:has(> .temper-playground-compact):has(> .temper-session):not(:has(> :is(.temper-tabbar-beginning, .temper-tabbar-ask, .temper-tabbar-chats))) {
     --tour-phone-inset: calc(8px + env(safe-area-inset-bottom));
   }
   #app:has(> :is(.temper-playground-panel, .temper-playground-compact)) { padding-bottom: var(--tour-phone-bar); }
@@ -4728,10 +4737,9 @@ html:root[data-night] .temper-how-gallery-card-go { background: #3b3b37; color: 
 }
 
 /* Browser focus (temper/docs/design/client/web/look.md, 15). The ring also draws on
-   Connect's visible labels and Chats' full-row link proxy. */
+   Connect's visible labels. Chats has its own full-row link proxy. */
 #app :where(:focus-visible:not(.temper-terminal, .temper-terminal *, [tabindex="-1"]:not([role=menuitem], [role=treeitem]))),
-#app .temper-connect-sources input:focus-visible + label,
-#app > .temper-chats-page .temper-chats-top > :first-child > :first-child:focus-visible::after {
+#app .temper-connect-sources input:focus-visible + label {
   outline: 2px solid var(--gf-composer-focus-line);
   outline-offset: 2px;
 }

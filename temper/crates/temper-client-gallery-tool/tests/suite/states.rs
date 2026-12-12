@@ -74,7 +74,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
 }
 
 // Expected words are the shipped view's; available counts are the worlds'
-// live/closed windows, combined in the named Your chats list.
+// live/closed windows, each with a separate list.
 const SOLO_LIVE: u32 = 2;
 const SOLO_CLOSED: u32 = 1;
 const REFERENCE_LIVE: u32 = 1;
@@ -249,7 +249,7 @@ const WORK_DASHBOARD: &[Part] = &[
     },
     Part::Text { text: "checks running 4 min" },
     Part::Absent { role: Role::Navigation, name: "Work's filters" },
-    Part::Links { style: look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+    Part::Links { style: look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
 ];
 
 static HOLDS: [Holds; samples::N] = [
@@ -493,7 +493,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Link, name: "Talk to it" },
             Part::Links {
                 style: temper_client_view::look::RAIL_NAV,
-                names: &["Home", "Needs you 3", "Work", "Team", "How work runs"],
+                names: &["Home", "Needs you 3", "Work", "Chats", "Team", "How work runs"],
             },
             Part::Named { role: Role::Paragraph, name: "Two of you." },
             Part::Named { role: Role::Text, name: "You" },
@@ -656,9 +656,9 @@ static HOLDS: [Holds; samples::N] = [
         heading: "Two pieces of work landed since your last sitting.",
         parts: &[
             Part::Destination { name: "Home", href: "/pocket" },
-            Part::Named { role: Role::Link, name: "New change" },
+            Part::Named { role: Role::Link, name: "New chat" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -668,7 +668,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::FirstButton { disclosure: "vsr", name: "All projects" },
             Part::Destination { name: "Home", href: "/vsr" },
             Part::Named { role: Role::Text, name: "2 projects" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -707,10 +707,10 @@ static HOLDS: [Holds; samples::N] = [
                 section: "Landed, last 24 h · 2",
                 titles: &["Changes", "CSV import keeps the last row", "Accounts page loads in one request"],
             },
-            Part::Named { role: Role::Link, name: "New change" },
+            Part::Named { role: Role::Link, name: "New chat" },
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Menu, name: "New draft or change" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -720,7 +720,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 1 }, name: "Four in flight, three landed this week." },
             Part::Named { role: Role::Navigation, name: "Work's filters" },
             Part::Goals { rows: &["membership-handoff", "fuzz-corpus"] },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -731,7 +731,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Named { role: Role::Link, name: "Witness rejoin test" },
             Part::Named { role: Role::Text, name: "checking" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -742,7 +742,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Absent { role: Role::Navigation, name: "Work's filters" },
             Part::Absent { role: Role::Region, name: "In flight" },
             Part::Absent { role: Role::Region, name: "Landed, last 24 h" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -757,7 +757,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "Prover" },
             Part::Named { role: Role::Text, name: "owner" },
             Part::Named { role: Role::Text, name: "maintainer" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -767,7 +767,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Heading { level: 2 }, name: "vsr · 2" },
             Part::Named { role: Role::Heading { level: 2 }, name: "cowsql" },
             Part::Named { role: Role::Paragraph, name: "Read by the project’s members." },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -783,7 +783,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "4.1 MB of 64 MB" },
             Part::Named { role: Role::Text, name: "9 of 50 tasks" },
             Part::Named { role: Role::Text, name: "3 of 50 tasks" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -792,7 +792,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Paragraph, name: "Limits are seen by the deployment’s owners." },
             Part::Absent { role: Role::Heading { level: 2 }, name: "Capacities" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds { name: "night-work", heading: "Four pieces of work landed since your last sitting.", parts: WORK_DASHBOARD },
@@ -810,7 +810,7 @@ static HOLDS: [Holds; samples::N] = [
             Part::Named { role: Role::Text, name: "9 of 50 tasks" },
             Part::Named { role: Role::Text, name: "3 of 50 tasks" },
             Part::Pressed { name: "Night mode" },
-            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Ask temper"] },
+            Part::Links { style: temper_client_view::look::TABBAR, names: &["Home", "Needs", "Chats", "Ask temper"] },
         ],
     },
     Holds {
@@ -3181,7 +3181,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "playground-resetting",
-        heading: "Talk to an agent",
+        heading: "No chats live.",
         parts: &[
             Part::Named { role: Role::Complementary, name: "Playground" },
             Part::Named { role: Role::Status, name: "Leaving the playground…" },
@@ -3191,7 +3191,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chats-first-run-5",
-        heading: "Talk to an agent",
+        heading: "Two chats live.",
         parts: &[
             Part::Absent { role: Role::List, name: "Suggested requests" },
             Part::Named { role: Role::Complementary, name: "Playground" },
@@ -3961,7 +3961,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "ask-chats-tag",
-        heading: "Talk to an agent",
+        heading: "Two chats live.",
         parts: &[Part::Text { text: "Ask temper" }, Part::Chats { live: SOLO_LIVE, closed: SOLO_CLOSED }],
     },
     Holds {
@@ -3984,20 +3984,20 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chats-no-repository",
-        heading: "Talk to an agent.",
+        heading: "Chats",
         parts: &[
             Part::Text { text: "No repository yet" },
             Part::Text { text: "A chat in Hello starts once a repository is in, in its own copy of it." },
             Part::Named { role: Role::Link, name: "Adopt a repository" },
         ],
     },
-    Holds { name: "chats-live", heading: "Talk to an agent", parts: &[Part::Chats { live: SOLO_LIVE, closed: 0 }] },
-    Holds { name: "chats-closed", heading: "Talk to an agent", parts: &[Part::Chats { live: 0, closed: SOLO_CLOSED }] },
+    Holds { name: "chats-live", heading: "Two chats live.", parts: &[Part::Chats { live: SOLO_LIVE, closed: 0 }] },
+    Holds { name: "chats-closed", heading: "Two chats live.", parts: &[Part::Chats { live: 0, closed: SOLO_CLOSED }] },
     Holds {
         name: "chats-solo",
-        heading: "Talk to an agent",
+        heading: "Two chats live.",
         parts: &[
-            Part::Named { role: Role::Paragraph, name: "Why is tally sum slow on big files?" },
+            Part::Named { role: Role::Link, name: "Why is tally sum slow on big files?" },
             Part::Chats { live: SOLO_LIVE, closed: SOLO_CLOSED },
         ],
     },
@@ -4165,7 +4165,7 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chats-first-run-1",
-        heading: "Talk to an agent",
+        heading: "No chats live.",
         parts: &[
             Part::Named { role: Role::Link, name: "Ask temper" },
             Part::Absent { role: Role::List, name: "Suggested requests" },
@@ -4265,9 +4265,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chats-reference",
-        heading: "Talk to an agent",
+        heading: "One chat live.",
         parts: &[
-            Part::Named { role: Role::Paragraph, name: "Director" },
+            Part::Named { role: Role::Link, name: "Director" },
             Part::Chats { live: REFERENCE_LIVE, closed: REFERENCE_CLOSED },
         ],
     },
@@ -4626,9 +4626,9 @@ static HOLDS: [Holds; samples::N] = [
     },
     Holds {
         name: "chats-empty",
-        heading: "Talk to an agent",
+        heading: "No chats live.",
         parts: &[
-            Part::Named { role: Role::Heading { level: 1 }, name: "Talk to an agent" },
+            Part::Named { role: Role::Heading { level: 1 }, name: "No chats live." },
             Part::Chats { live: 0, closed: 0 },
         ],
     },
@@ -5556,27 +5556,21 @@ fn states(project_home: bool) {
                     }
                 }
                 Part::Chats { live, closed } => {
-                    let available = (*live).min(limits.client.domain.rows) + (*closed).min(limits.client.domain.rows);
-                    if available == 0 {
-                        assert_eq!(main.find(&in_main(Role::List, "Your chats")), Found::Absent, "{}", sample.name);
-                        continue;
-                    }
-                    let list = find(tree, Role::List, "Your chats", sample.name);
-                    let nodes = tree.nodes();
-                    let start = nodes.iter().position(|node| node.id == list).expect("chats list");
-                    let end = start + usize::try_from(nodes[start].size).expect("chats subtree");
-                    let mut count = 0;
-                    for node in &nodes[start..end] {
-                        if node.role == Role::Link
-                            && let Some(name) = &node.name
-                            && name
-                                .strip_prefix(b"T")
-                                .is_some_and(|number| !number.is_empty() && number.iter().all(u8::is_ascii_digit))
-                        {
-                            count += 1;
+                    for (name, available) in [("Live chats", *live), ("Closed chats", *closed)] {
+                        let expected = available.min(limits.client.domain.rows);
+                        if expected == 0 {
+                            assert_eq!(main.find(&in_main(Role::List, name)), Found::Absent, "{}: {name}", sample.name);
+                        } else {
+                            let list = descendants(tree, Role::List, name, sample.name);
+                            let count = list
+                                .iter()
+                                .filter(|node| {
+                                    node.role == Role::Link && node.styles.as_slice().contains(&look::CHATS_LINE)
+                                })
+                                .count();
+                            assert_eq!(count, expected as usize, "{}: {name}", sample.name);
                         }
                     }
-                    assert_eq!(count, available, "{}: windowed chat rows", sample.name);
                 }
                 Part::Plan { live, title } => {
                     let plan = find(tree, Role::Tree, "Plan", sample.name);

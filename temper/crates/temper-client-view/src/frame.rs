@@ -529,6 +529,10 @@ pub(crate) fn tabbar(
         let name = needs_name(w, tabs.count, tabs.cut, [Word::NeedsTab, Word::NeedsTabCount, Word::NeedsTabCountCut]);
         needs_link(b, bindings, needs, &name, tabs.count, tabs.cut, current == Shown::Inbox);
     }
+    if tabs.chats {
+        b.style(crate::look::TABBAR_CHATS);
+        chats_link(b, w, bindings, current == Shown::Chats);
+    }
     if tabs.ask {
         if ask_current(root, project) {
             b.style(crate::look::TABBAR_ASK);
@@ -552,6 +556,7 @@ enum Shown {
     Home,
     Inbox,
     Work,
+    Chats,
     How,
     Team,
     None,
@@ -569,11 +574,10 @@ fn shown(root: &Domain) -> Shown {
         Address::Goals { .. } | Address::WorkOverview { .. } | Address::Changes { .. } | Address::Work { .. } => {
             Shown::Work
         }
+        Address::Chat { .. } if crate::pages::chat::asking(root) => Shown::None,
+        Address::Chats { .. } | Address::NewChat | Address::Chat { .. } => Shown::Chats,
         Address::Waits { .. }
-        | Address::Chats { .. }
-        | Address::NewChat
         | Address::Task { .. }
-        | Address::Chat { .. }
         | Address::Talk { .. }
         | Address::Tasks { .. }
         | Address::Ask { .. }
@@ -623,6 +627,7 @@ fn entries(
             current == Shown::Work,
             bindings,
         );
+        chats_link(b, w, bindings, current == Shown::Chats);
     }
     if parts.team {
         action(
@@ -650,6 +655,16 @@ fn entries(
             bindings,
         );
     }
+}
+fn chats_link(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, current: bool) {
+    action(
+        b,
+        Role::Link,
+        &w.say(crate::words::Word::Chats, &[]),
+        PageAct::Go { address: Address::Chats { filter: temper_client_domain::ChatsFilter::All } },
+        current,
+        bindings,
+    );
 }
 fn needs_name(w: &crate::words::Words, count: u32, cut: bool, words: [crate::words::Word; 3]) -> Box<[u8]> {
     let [plain, counted, limited] = words;
@@ -726,7 +741,7 @@ fn new_box(b: &mut Builder, w: &crate::words::Words, bindings: &mut Bindings, ne
             b.style(crate::look::RAIL_CHAT);
             (Role::Button, crate::words::Word::NewChat, PageAct::OpenNewChatSheet { project })
         }
-        rail::New::Change => (Role::Link, crate::words::Word::RailNewChange, PageAct::Go { address: Address::NewChat }),
+        rail::New::Change => (Role::Link, crate::words::Word::NewChat, PageAct::Go { address: Address::NewChat }),
     };
     action(b, role, &w.say(word, &[]), act, false, bindings);
     b.close();
