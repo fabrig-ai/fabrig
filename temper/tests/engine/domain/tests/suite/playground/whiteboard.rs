@@ -506,7 +506,7 @@ fn whiteboard_store_and_forge_agree() {
     let peer = Peer { domain, config: &env.limits, repository: &repository, provider: home.provider };
     check_issue_seed(&peer);
     check_stored_refs(&driver.store, &home, &peer);
-    check_stored_changes(&driver.store, &peer);
+    check_stored_changes(&driver.store, &numbers, &peer);
     check_seed_checks_and_copies(&driver.store, &numbers, &screenplay, &peer);
 }
 
@@ -669,7 +669,18 @@ fn check_landing_log(log: &forge::LandingLog, home: &forge::Repository, peer: &P
     }
 }
 
-fn check_stored_changes(store: &super::Store, peer: &Peer<'_>) {
+fn check_stored_changes(store: &super::Store, numbers: &Numbers, peer: &Peer<'_>) {
+    let japanese = task(numbers, b"japanese");
+    let key = engine::Key::Core(super::core::Key::Tasks(tasks::Key::Live(japanese)));
+    let Some(engine::Record::Core(super::core::Record::Tasks(tasks::Stored::Live(landing)))) = store.rows.get(&key)
+    else {
+        panic!("the translations landing is live at arrival");
+    };
+    assert_eq!(landing.requester, tasks::Party::Person(PERSON));
+    assert_eq!(store.change(japanese).expect("handed change").person, Some(PERSON));
+    let cursor = task(numbers, b"cursor");
+    assert_eq!(store.change(cursor).expect("plain change").person, None);
+
     for stored in connector_rows(store) {
         let forge::Stored::ChangeHot(hot) = stored else { continue };
         let row = store.change(hot.task).expect("hot and cold change rows join");

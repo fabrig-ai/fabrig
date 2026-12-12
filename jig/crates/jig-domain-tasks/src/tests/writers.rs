@@ -7,8 +7,9 @@
 )]
 use super::revisions::{Harness, LIMITS, task, to};
 use crate::{
-    Capacity, CapacityAction, CapacityCause, CapacityRefusal, Domain, Event, HoldKind, Holding, Limits, Name, Party,
-    Refusal, Request, ResourceKind, Stored, Taken, Writer, WriterSlot,
+    Capacity, CapacityAction, CapacityCause, CapacityRefusal, ClaimRefusal, Domain, Event, HoldKind, Holding,
+    InvalidWrite, InvalidWrites, Limits, Name, Party, Refusal, Request, ResourceAccess, ResourceKind, Stored, Taken,
+    Writer, WriterSlot,
 };
 use alloc::collections::BTreeMap;
 
@@ -22,6 +23,7 @@ const OCCUPIED: [u8; 3] = [1, 2, 3];
 const HOLDER_FREE: u8 = 4;
 const FIRST: u8 = 5;
 const SECOND: u8 = 6;
+const UNHELD: u8 = 7;
 // The two live tasks, with two new holds apiece, give four writer slots.
 const TINY: Limits = Limits { tasks: 2, holdings: 2, ..LIMITS };
 const WRITER_LIMIT: u32 = 4;
@@ -89,6 +91,51 @@ fn claim(h: &mut Harness, task: u64, writes: &[u8]) -> Vec<Request> {
         budget: RUN_BUDGET,
         writes: writes.iter().map(|&id| name(id)).collect(),
     })
+}
+
+#[test]
+fn a_writer_query_names_the_first_invalid_write() {
+    let mut h = one_slot_left();
+    h.send(Event::ResourceAccess { project: PROJECT, name: name(SECOND), access: ResourceAccess::Context });
+    let before = saved_slots(&h);
+    for (task, writes, invalid, holder, cause) in [
+        (CLAIMANT, [HOLDER_FREE].as_slice(), HOLDER_FREE, Some(HOLDER), InvalidWrite::Holder),
+        // A busy slot must not hide an invalid write later in the set.
+        (HOLDER, &[OCCUPIED[0], UNHELD], UNHELD, None, InvalidWrite::Holder),
+        (CLAIMANT, &[SECOND], SECOND, Some(CLAIMANT), InvalidWrite::Access),
+    ] {
+        let writes: Vec<_> = writes.iter().copied().map(name).collect();
+        let expected = InvalidWrites::Resource { resource: name(invalid), holder, cause };
+        assert_eq!(h.domain.check_run_writers(&TINY, task, ATTEMPT, &writes), Err(ClaimRefusal::Invalid(expected)));
+        assert_eq!(saved_slots(&h), before);
+        assert_eq!(h.domain.capacity_refusals().as_slice(), []);
+    }
+}
+
+#[test]
+fn a_writer_query_names_the_slot_it_waits_on() {
+    let h = one_slot_left();
+    let resource = name(OCCUPIED[0]);
+    assert_eq!(
+        h.domain.check_run_writers(&TINY, HOLDER, ATTEMPT, core::slice::from_ref(&resource)),
+        Err(ClaimRefusal::Waiting(resource)),
+    );
+}
+
+#[test]
+fn a_writer_query_names_the_room_that_is_full() {
+    let h = one_slot_left();
+    let writes = [name(FIRST), name(SECOND)];
+    assert_eq!(
+        h.domain.check_run_writers(&TINY, CLAIMANT, ATTEMPT, &writes),
+        Err(ClaimRefusal::Full(Capacity {
+            project: Some(PROJECT),
+            by: Party::Task(CLAIMANT),
+            action: CapacityAction::Claim { attempt: ATTEMPT },
+            cause: CapacityCause::Writers { limit: WRITER_LIMIT },
+        })),
+    );
+    assert_eq!(h.domain.capacity_refusals().as_slice(), []);
 }
 
 fn saved_slots(h: &Harness) -> Vec<WriterSlot> {

@@ -189,11 +189,19 @@ pub(crate) fn claim_failed(
     core: &mut Core,
     env: &Env<Limits>,
     task: u64,
+    problem: Option<tasks::Problem>,
     pending: &mut Queue<tasks::Request>,
     out: &mut Queue<Output>,
 ) {
-    crate::routing::run::claim::discard(core, task, out);
-    let event = crate::routing::run::preparation::preparation_failure(task, crate::routing::run::claim::failure(), out);
+    use crate::routing::run::{claim, preparation};
+
+    claim::discard(core, task, out);
+    let event = match problem {
+        Some(problem) if problem.why == tasks::Refusal::Holds && problem.capacity.is_none() => {
+            preparation::effects_hold(task, Box::from(b"The claim's writes were refused".as_slice()))
+        }
+        Some(_) | None => preparation::preparation_failure(task, claim::failure(), out),
+    };
     super::follow(core, env, event, pending);
 }
 

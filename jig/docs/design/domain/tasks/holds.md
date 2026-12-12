@@ -143,6 +143,24 @@ time.
   (`lifecycle-holds.md`, 1; `../engine/briefs.md`, 1.1, `claim:
   refused`). A connector's effect that finds the room full is refused
   the same way, naming its entry.
+- **A claim naming a write its task may not take holds the task.** A
+  slot taken frees, and so does room; a slot its task can never take
+  does not: a resource no task holds, one whose holder is neither the
+  task nor a task above it within the depth, one its project may not
+  write, or a name past its bounds. Pausing such a claim would claim
+  again forever, the task shown running and nothing saying why, so the
+  engine checks the claim's writer slots with the rest of its workspace
+  and holds the task (`Hold::Effects`) before any connector is asked to
+  take what the workspace holds: no try spent, its attempt unchanged,
+  its preparation words naming the task holding the resource, or that
+  none does, and the resource, within the hold's reason bound
+  (`../engine/preparation.md`, 3). The tasks child still refuses such a
+  claim whole, as `Refusal::Holds` with no capacity, and a claim so
+  refused holds its task the same way, with words saying its writes
+  were refused, never pausing it; only a slot taken and a room full
+  claim again by themselves. Its release prepares afresh, so it runs
+  once its holder has handed the resource down or released it to a task
+  above.
 - **A connector's own effects** on a held resource take the slot too,
   while they are in flight, and wait for it like a claim.
 - **Each use checks its writer** (skein/docs/foundation/programming-model.md,

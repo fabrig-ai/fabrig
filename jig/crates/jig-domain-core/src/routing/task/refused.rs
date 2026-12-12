@@ -124,7 +124,7 @@ fn refuse_flight(
 ) {
     core.flights.discard_settings_offer(token);
     match flight {
-        Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, pending, out),
+        Flight::Claim(claim) => super::terminals::claim_failed(core, env, claim.task, Some(problem), pending, out),
         Flight::Delegating { request, route: (key, _, _, _) } => {
             call_decision(core, out, ReplyTo::new(request), key, CallPart::DelegationRefused(problem));
         }

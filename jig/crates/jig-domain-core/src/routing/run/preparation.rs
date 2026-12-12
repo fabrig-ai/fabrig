@@ -36,15 +36,12 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     core.runs.discard_results(task);
     let Some(workspace) = core.preparation.workspace(task) else { return out };
     if workspace.unprepared {
-        clear_failed_preparation(core, task, &mut out);
-        work.push(Work::Tasks(tasks::Event::HoldFrom {
+        return hold_workspace(
+            core,
+            work,
             task,
-            why: tasks::Hold::Effects,
-            source: Box::new(tasks::HoldSource::Preparation {
-                words: Box::from(b"The run's required workspace could not be prepared".as_slice()),
-            }),
-        }));
-        return out;
+            Box::from(b"The run's required workspace could not be prepared".as_slice()),
+        );
     }
     let guide_limit = workspace.guide_limit;
     let attempt = core.preparation.attempt(task).expect("workspace owns a preparation attempt");
@@ -52,7 +49,11 @@ pub(crate) fn workspace_ready(core: &mut Core, env: &Env<Limits>, work: &mut Que
     let Some(current) = super::parts::preparation_facts(core, &context) else {
         return wait_for_preparation(core, work, task);
     };
-    let allowance = match admit_workspace(core, env, &current, attempt) {
+    let admitted = match admit_workspace(core, env, &current, attempt) {
+        Ok(admitted) => admitted,
+        Err(writes) => return hold_workspace(core, work, task, writes.words()),
+    };
+    let allowance = match admitted {
         WorkspaceAdmission::Agent(allowance) => allowance,
         WorkspaceAdmission::Job => return super::jobs::prepared(core, env, work, current, attempt),
         WorkspaceAdmission::Wait => return wait_for_readiness(core, work, current),
@@ -352,18 +353,23 @@ fn admit_workspace(
     env: &Env<Limits>,
     context: &tasks::RunContext,
     attempt: u64,
-) -> WorkspaceAdmission {
+) -> Result<WorkspaceAdmission, tasks::InvalidWrites> {
     let task = context.task;
     let workspace = core.preparation.workspace(task).expect("joined workspace");
+    match core.tasks.check_run_writers(&env.limits.tasks, task, attempt, &workspace.holds) {
+        Err(tasks::ClaimRefusal::Invalid(writes)) => return Err(writes),
+        // Temporary contention takes the normal route through the claim.
+        Ok(()) | Err(tasks::ClaimRefusal::Waiting(_) | tasks::ClaimRefusal::Full(_)) => {}
+    }
     let mut admitted = admission(core, env, context, workspace.writes.clone());
     if let WorkspaceAdmission::Wait | WorkspaceAdmission::Hold(_) = admitted {
-        return admitted;
+        return Ok(admitted);
     }
     let OptionalWrites::Planned(parts) = &workspace.optional else { unreachable!("workspace judged once") };
     if parts.is_empty() {
         core.preparation.workspace_mut(task).expect("joined workspace").optional =
             OptionalWrites::Selected(Box::new([]));
-        return admitted;
+        return Ok(admitted);
     }
     let mut writes = List::from_boxed(workspace.writes.clone());
     writes.raise(core.authority.limits().writes);
@@ -382,7 +388,7 @@ fn admit_workspace(
             }
             // A connector's verdict on the write does not reserve the tasks child's slot.
             if choice.hold.is_some()
-                && !core.tasks.run_writers_ready(&env.limits.tasks, task, attempt, holds.as_slice())
+                && core.tasks.check_run_writers(&env.limits.tasks, task, attempt, holds.as_slice()).is_err()
             {
                 holds.truncate(earlier_holds);
                 kept.push(false).expect("one decision per optional write");
@@ -408,7 +414,7 @@ fn admit_workspace(
     workspace.writes = writes.into_boxed();
     workspace.holds = holds.into_boxed();
     workspace.optional = OptionalWrites::Selected(selected.into_boxed());
-    admitted
+    Ok(admitted)
 }
 
 pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
@@ -418,6 +424,21 @@ pub(super) fn take_credentials(core: &mut Core, task: u64) -> Box<[u32]> {
         .credentials
         .take()
         .expect("workspace credentials moved once")
+}
+
+fn hold_workspace(core: &mut Core, work: &mut Queue<Work>, task: u64, words: Box<[u8]>) -> Queue<Output> {
+    let mut out = Queue::uncapped();
+    clear_failed_preparation(core, task, &mut out);
+    work.push(Work::Tasks(effects_hold(task, words)));
+    out
+}
+
+pub(crate) fn effects_hold(task: u64, words: Box<[u8]>) -> tasks::Event {
+    tasks::Event::HoldFrom {
+        task,
+        why: tasks::Hold::Effects,
+        source: Box::new(tasks::HoldSource::Preparation { words }),
+    }
 }
 
 pub(super) fn hold(core: &mut Core, work: &mut Queue<Work>, task: u64, why: tasks::Hold) -> Queue<Output> {

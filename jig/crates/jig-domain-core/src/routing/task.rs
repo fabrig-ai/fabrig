@@ -730,7 +730,7 @@ fn tag_tasks(
         }
         tasks::Request::WriterWaiting { reply_to, .. } => {
             if let Some(Flight::Claim(claim)) = core.flights.land_kind(reply_to.into_token(), Kind::Claim) {
-                terminals::claim_failed(core, env, claim.task, pending, out);
+                terminals::claim_failed(core, env, claim.task, None, pending, out);
             }
         }
         tasks::Request::EscalationNeeded { context } => {

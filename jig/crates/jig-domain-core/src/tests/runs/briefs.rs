@@ -861,6 +861,188 @@ fn a_required_write_refusal_still_holds_the_task() {
     assert_effects_hold(&engine);
 }
 
+const JOB_TASK: u64 = 1;
+const JOB_REQUESTER: u64 = 2;
+const SIBLING_HOLDER: u64 = 3;
+const JOB_TREE_TASKS: u32 = 3;
+const JOB_DELEGATES: u32 = 2;
+// The requester receives lifecycle and hold notices for two delegates.
+const JOB_REQUESTER_MESSAGES: u32 = 16;
+const JOB_REQUESTER_INBOX_BYTES: u32 = 2_048;
+
+fn sibling_holds_a_job_write() -> (Engine, Env<Limits>, tasks::Name) {
+    let mut limits = limits();
+    limits.tasks.tasks = JOB_TREE_TASKS;
+    limits.tasks.project_tasks = JOB_TREE_TASKS;
+    limits.tasks.tree_tasks = JOB_TREE_TASKS;
+    limits.tasks.delegates = JOB_DELEGATES;
+    limits.tasks.inbox_messages = JOB_REQUESTER_MESSAGES;
+    limits.tasks.inbox_bytes = JOB_REQUESTER_INBOX_BYTES;
+    let resource = workspace_name(b"writer");
+    let (mut core, limits) = jobs::ready_job(Box::new([resource.clone()]), &limits);
+    let mut sibling = new_row(&core, SIBLING_HOLDER, tasks::Funder::Task(JOB_REQUESTER), None);
+    sibling.holdings = core.tasks.task(JOB_REQUESTER).unwrap().holdings.clone();
+    fixtures::make_batch(&mut core, &limits, tasks::Party::Task(JOB_REQUESTER), Box::new([sibling]));
+    crate::routing::children::remember_due(&mut core, JOB_TASK, false);
+    (Engine::from_core(core), Env { now: Time::ZERO, wall: Wall::EPOCH, limits }, resource)
+}
+
+fn required_job_plan(engine: &mut Engine, env: &Env<Limits>, resource: &tasks::Name) -> Box<[Request]> {
+    answer(
+        engine,
+        env,
+        SERVING,
+        parts::Up::Planned {
+            task: JOB_TASK,
+            sections: Box::new([]),
+            workspace: items(FIRST_WORKSPACE, 0, Box::new([resource.clone()]), Box::new([])),
+        },
+    )
+}
+
+fn previous_proof(engine: &mut Engine, task: u64) -> RunProof {
+    let previous = fresh(&mut engine.core.counters, Family::Run).expect("previous attempt number");
+    let proof = RunProof::claimed(task, previous, previous, None, fleet::HostKind::Worker);
+    engine.core.runs.seed_proof(task, proof.clone());
+    proof
+}
+
+#[test]
+fn a_siblings_required_writer_holds_the_job_before_claim() {
+    const BACKOFF_WINDOWS: u64 = 3;
+    let (mut engine, mut env, resource) = sibling_holds_a_job_write();
+    let proof = previous_proof(&mut engine, JOB_TASK);
+    activate(&mut engine, &env);
+    let out = required_job_plan(&mut engine, &env, &resource);
+    assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: JOB_TASK, part: FIRST_WORKSPACE })]);
+    assert!(claimed(&out).is_empty());
+    assert_preparation_hold(
+        &engine,
+        JOB_TASK,
+        b"Required write is not held by this task or an ancestor; held by task 3: connector 1/writer",
+    );
+    assert_eq!(engine.core.runs.proof(JOB_TASK), Some(&proof));
+    assert!(!engine.core.runs.replacement_pending(JOB_TASK));
+    assert!(engine.core.tasks.writer(&resource).is_none());
+
+    let elapsed = env.limits.tasks.retries.transient.max.as_nanos().checked_mul(BACKOFF_WINDOWS).unwrap();
+    env.now = env.now.saturating_add(Duration::from_nanos(elapsed));
+    env.wall = Wall::from_nanos(env.wall.as_nanos().checked_add(elapsed).unwrap());
+    let mut out = Queue::uncapped();
+    engine::fire(&mut engine, &env, Timer::Tasks, &mut out);
+    assert!(parts_asks(&out.into_boxed()).is_empty());
+    assert_ne!(due(&engine, env.now, env.wall, engine::Admit::All), Some(Timer::Activate));
+    assert_effects_hold_for(&engine.core, JOB_TASK);
+}
+
+#[test]
+fn releasing_the_jobs_hold_prepares_with_its_new_holder() {
+    let (mut engine, env, resource) = sibling_holds_a_job_write();
+    activate(&mut engine, &env);
+    let abandoned = engine.core.preparation.attempt(JOB_TASK).unwrap();
+    required_job_plan(&mut engine, &env, &resource);
+    let holding = engine.core.tasks.task(SIBLING_HOLDER).unwrap().holdings.first().unwrap().clone();
+    // The failed sibling hands the resource back to the tree's root, above the job.
+    for event in [
+        tasks::Event::Fail {
+            reply_to: ReplyTo::new(Token::new(SIBLING_HOLDER)),
+            by: tasks::Party::Deployment { project: 1 },
+            operation: tasks::Fail { task: SIBLING_HOLDER, reason: b"Sibling failed".as_slice().into() },
+        },
+        tasks::Event::EffectsSettled { task: SIBLING_HOLDER },
+        tasks::Event::Retained { task: SIBLING_HOLDER, root: JOB_REQUESTER, holding },
+    ] {
+        send_task(&mut engine.core, &env.limits, event);
+    }
+    let mut out = Queue::uncapped();
+    step_core_for_test(
+        &mut engine,
+        &env,
+        CoreEvent::Tasks(tasks::Event::Release {
+            reply_to: ReplyTo::new(Token::new(JOB_TASK)),
+            by: tasks::Party::Task(JOB_REQUESTER),
+            operation: tasks::Release { task: JOB_TASK, revision: None, again: None, message: None },
+        }),
+        &mut out,
+    );
+    let out = activate(&mut engine, &env);
+    let [(SERVING, parts::Ask::Plan(plan))] = parts_asks(&out).as_slice() else { panic!("a fresh job plan: {out:?}") };
+    assert_eq!(plan.task, JOB_TASK);
+    assert!(plan.attempt > abandoned);
+    let out = required_job_plan(&mut engine, &env, &resource);
+    let [(SERVING, parts::Ask::Claim { request, attempt, task: JOB_TASK, part: FIRST_WORKSPACE, .. })] =
+        parts_asks(&out).as_slice()
+    else {
+        panic!("the fresh plan can claim: {out:?}");
+    };
+    assert_eq!(*attempt, plan.attempt);
+    let out = judged(&mut engine, &env, SERVING, *request, FIRST_WORKSPACE, true);
+    assert_eq!(claimed(&out).len(), 1);
+    let row = engine.core.tasks.task(JOB_TASK).unwrap();
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Claimed { attempt: *attempt }));
+    assert_eq!(
+        engine.core.tasks.writer(&resource).unwrap().writer,
+        tasks::Writer::Run { task: JOB_TASK, attempt: *attempt }
+    );
+}
+
+#[test]
+fn an_unheld_required_writer_holds_the_agent_before_claim() {
+    let (mut engine, env) = agent(&[SERVING], 6);
+    let resource = workspace_name(b"unheld");
+    finish_index(&mut engine, &env, TASK);
+    let out = answer(
+        &mut engine,
+        &env,
+        SERVING,
+        parts::Up::Planned {
+            task: TASK,
+            sections: pair(),
+            workspace: items(FIRST_WORKSPACE, 0, Box::new([resource.clone()]), Box::new([])),
+        },
+    );
+    assert!(drops(&out, TASK).is_empty());
+    sized(&mut engine, &env, TASK, HOME, 8);
+    let out = sized(&mut engine, &env, TASK, PULL, 9);
+    assert_eq!(drops(&out, TASK).as_slice(), [FIRST_WORKSPACE, HOME, PULL]);
+    assert_eq!(parts_asks(&out).len(), 3, "only the workspace and sections are dropped");
+    assert!(claimed(&out).is_empty());
+    assert_preparation_hold(
+        &engine,
+        TASK,
+        b"Required write is not held by this task or an ancestor; no task holds it: connector 1/unheld",
+    );
+    assert!(engine.core.tasks.writer(&resource).is_none());
+    assert!(engine.core.runs.proof(TASK).is_none());
+}
+
+#[test]
+fn a_tasks_child_write_refusal_holds_instead_of_pausing() {
+    let (mut engine, env, slot) = workspace_agent(WORKSPACE_WRITE, SINGLE_WRITE, SINGLE_WRITE);
+    let proof = previous_proof(&mut engine, TASK);
+    finish_index(&mut engine, &env, TASK);
+    let out = write_plan(&mut engine, &env, None, Box::new([slot.clone()]), Box::new([]));
+    let (request, _) = claim_choice(&out, &[]);
+
+    // Access to the writer changes after the connector is asked, without changing
+    // the run's other admission facts. Only the tasks child's final check sees it.
+    send_task(
+        &mut engine.core,
+        &env.limits,
+        tasks::Event::ResourceAccess { project: 1, name: slot.clone(), access: tasks::ResourceAccess::Context },
+    );
+    let out = judged(&mut engine, &env, SERVING, request, FIRST_WORKSPACE, true);
+    assert_eq!(parts_asks(&out).as_slice(), [(SERVING, &parts::Ask::Drop { task: TASK, part: FIRST_WORKSPACE })]);
+    assert!(claimed(&out).is_empty());
+    assert!(now(&out).is_empty(), "the refusal is a hold, not a preparation pause");
+    assert_preparation_hold(&engine, TASK, b"The claim's writes were refused");
+    assert!(engine.core.flights.get(skein_lib::Id::from_token(request)).is_none());
+    assert_eq!(engine.core.runs.proof(TASK), Some(&proof));
+    assert!(!engine.core.runs.replacement_pending(TASK));
+    assert!(engine.core.tasks.writer(&slot).is_none());
+    drop(finish_decision(&mut engine.core, &env));
+}
+
 fn required_and_optional_plan(writes: u32, holds: u32) -> (Engine, Env<Limits>, Box<[Request]>) {
     let (mut engine, env, slot) = workspace_agent(WORKSPACE_WRITE, writes, holds);
     finish_index(&mut engine, &env, TASK);
@@ -972,14 +1154,31 @@ fn a_plan_with_duplicate_part_tokens_holds_for_effects_and_drops_both_occurrence
 }
 
 fn assert_effects_hold(engine: &Engine) {
-    let tasks::Phase::Held { why: tasks::Hold::Effects, .. } =
-        test_access::core(engine).tasks.task(TASK).unwrap().phase
-    else {
+    assert_effects_hold_for(&engine.core, TASK);
+}
+
+fn assert_effects_hold_for(core: &Core, task: u64) {
+    let tasks::Phase::Held { why: tasks::Hold::Effects, .. } = core.tasks.task(task).unwrap().phase else {
         panic!("an unprepared workspace holds the task for its effects");
     };
-    assert!(test_access::core(engine).preparation.sections().is_empty());
-    assert!(test_access::core(engine).preparation.workspaces().is_empty());
-    assert_no_claim(test_access::core(engine), TASK);
+    assert!(core.preparation.sections().is_empty());
+    assert!(core.preparation.workspaces().is_empty());
+    assert_no_claim(core, task);
+}
+
+fn assert_preparation_hold(engine: &Engine, task: u64, expected: &[u8]) {
+    let core = &engine.core;
+    assert_effects_hold_for(core, task);
+    let row = core.tasks.task(task).unwrap();
+    let tasks::Phase::Held { source: Some(source), .. } = &row.phase else { panic!("retained preparation cause") };
+    let tasks::HoldSource::Preparation { words } = source.as_ref() else { panic!("a preparation source") };
+    assert_eq!(words.as_ref(), expected);
+    let public = tasks::hold_words(Some(&core.tasks), row).expect("a held task's public words");
+    assert!(public.bytes.starts_with(expected));
+    assert_eq!(row.tries(), tasks::Tries::NONE);
+    assert!(row.retry_notice().is_none());
+    assert_eq!((row.attempt, row.numbers.reserved), (0, 0));
+    assert!(core.preparation.attempt(task).is_none());
 }
 
 pub(super) fn assert_no_claim(core: &Core, task: u64) {
