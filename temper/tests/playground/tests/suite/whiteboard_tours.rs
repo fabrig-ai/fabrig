@@ -439,6 +439,10 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
         longest_idle <= Duration::from_secs(12).as_nanos(),
         "idle for {longest_idle} ns, wanted about 10 s at most"
     );
+    assert_comments_on_main(page);
+}
+
+fn assert_comments_on_main(page: &Page<()>) {
     let transport = story::parameters(page.world()).forge;
     let forge = transport.forge.borrow();
     let api::Answer::Commit(head) = forge
