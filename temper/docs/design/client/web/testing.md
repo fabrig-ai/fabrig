@@ -439,7 +439,7 @@ functions in `tests/client-browser/tests/browser_all` are:
 12. **Whiteboard's pair tour** on the built playground
     (`../../playground.md`, 9): Home on arrival, the native arrival guide dismissed from the keyboard, the request sent from the timeline, its standing offer accepted there, and the change landed. Download and replay
     its log natively. Start over returns to the guide at Home with
-    unused tours; Set up temper reaches Forge.
+    unused tours; Exit playground reaches Forge.
 13. **Reading a public project** (`public.md`, 4), with no sign-in, on a board
     made through ctl before the page opens (3): its board, and a goal's task
     page reached by the goal's link at its address, readable at 1440 px and

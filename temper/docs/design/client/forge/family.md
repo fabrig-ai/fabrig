@@ -319,8 +319,8 @@ client removes no account and closes no chat of its own.
   Answered running, or unknown, the side reads the playground again. It sends no start of its own
   beyond the person's: a start a restart cut short is the engine's to
   mend, with no client (`../../protocol/setup/playground.md`).
-- **Reset by "Set up temper" or "Start over"** (`../pages/welcome.md`, 2).
-  Set up temper sends `EndPlayground` while a playground is read and
+- **Reset by "Exit playground" or "Start over"** (`../pages/welcome.md`, 2).
+  Exit playground sends `EndPlayground` while a playground is read and
   no reset is under way. Start over takes the same reset, then sends
   one fresh `StartPlayground`. Only the initiating browser holds its page through both operations. Its panel, not the welcome, shows waiting, failure and retry. A missing project in `me`, an unavailable read or a late answer from the replaced playground cannot draw an intervening page or send another start. On the new running read with membership, discard the previous project's page and tour state and open Home with the arrival guide. The self-contained
   browser playground instead starts a fresh worker with the same story

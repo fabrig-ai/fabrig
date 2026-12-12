@@ -1,7 +1,7 @@
 //! Play the admitted screenplay against the laid arrival (temper/docs/design/protocol/setup/playground-laying.md, 2).
 use super::{Screenplay, model};
 use crate::{
-    Refusal, forge, read,
+    Refusal, read,
     transcript::{self, Input, Model, Picker, Player},
 };
 use alloc::boxed::Box;
@@ -11,13 +11,13 @@ use jig_protocol_config::Path;
 use skein_fake_llm_domain::api::{Finish, Part};
 use skein_forge::api::Commit;
 use skein_lib::{
-    Decimal, List, Map, Writer,
+    Decimal, List, Map,
     bytes::{concat, copy_of},
 };
 use temper_engine_domain_forge_vocabulary::{
     commit_text,
     playground_story::{
-        ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedFile, SeedPiece, SeedResult, SeedTriager,
+        ChatKind, Conversation, PieceState, Requester, Seed, SeedChat, SeedFile, SeedPiece, SeedResult,
     },
 };
 use temper_engine_domain_settings::playground::laying::{Forged, ForgedChange, Numbers};
@@ -66,10 +66,6 @@ impl Screenplay {
                 PieceState::Waiting | PieceState::Running | PieceState::Checking { .. } => continue,
             };
             agent.conversation = render(scene, &agent.name, &files, &mut picker, model)?;
-        }
-        if let Some(triager) = &mut rendered.triager {
-            let scene = triager_scene(seed, triager, numbers, forged.home, &self.repository, site);
-            triager.conversation = render(scene, &triager.name, &files, &mut picker, model)?;
         }
         Ok(rendered)
     }
@@ -445,49 +441,6 @@ fn change_scene(
             Some(scene)
         }
     }
-}
-
-fn triager_scene(
-    seed: &Seed,
-    role: &SeedTriager,
-    numbers: &Numbers,
-    home: Commit,
-    repository: &forge::Repository,
-    (project, person): (u32, u64),
-) -> Option<Scene> {
-    let task = task_line(numbers.task(&role.name)?, project);
-    let person = Decimal::of(person);
-    let opening =
-        concat(&[&model::task_cue(&role.words), &task, b"[Requested by person ", person.as_bytes(), b"]\n\n"]);
-    // The standing run's Task is in its opening, not in its system text.
-    let mut scene = Scene::new(Box::new([]), opening, home, End::Wait);
-    scene.receipt(b"recall", Box::new([]));
-    scene.receipt(b"read_issues", issue_listing(repository.issues.as_ref()?)?);
-    let work = requested(seed, &Requester::Triager, b"change")?;
-    scene.receipt(b"start", delegated(&Decimal::of(numbers.task(&work.name)?)));
-    // jig's routing::run::now prepends the headline to the stored body.
-    scene.receipt(b"note", written(numbers.note(&role.name)?, &role.now)?);
-    Some(scene)
-}
-
-fn issue_listing(issues: &forge::Issues) -> Option<Box<[u8]>> {
-    // temper-engine-smith's answers::forge_answer_at and summary.
-    let mut measure = Writer::measure(skein_lib::usize_of(crate::ANSWER_BYTES));
-    write_issues(issues, &mut measure)?;
-    let mut out = Writer::new(measure.written());
-    write_issues(issues, &mut out)?;
-    Some(out.finish())
-}
-
-fn write_issues(issues: &forge::Issues, out: &mut Writer) -> Option<()> {
-    out.put(b"Items:\n").ok()?;
-    for (index, issue) in issues.entries.iter().enumerate() {
-        let number = Decimal::of(issues.first.checked_add(u64::try_from(index).ok()?)?);
-        for part in [b"#".as_slice(), number.as_bytes(), b" ", &issue.title, b"\n", &issue.body, b"\n"] {
-            out.put(part).ok()?;
-        }
-    }
-    Some(())
 }
 
 fn work_brief(seed: &Seed, agent: &SeedPiece, numbers: &Numbers, (project, person): (u32, u64)) -> Option<Box<[u8]>> {

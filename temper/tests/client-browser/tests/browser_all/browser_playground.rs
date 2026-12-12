@@ -329,7 +329,7 @@ fn set_up_temper() -> Part {
         see(button(PLAYGROUND_HEAD)),
         press(button(PLAYGROUND_HEAD)),
         see(dialog(ARRIVAL)),
-        press(within(button(b"Set up temper"), Role::Dialog, ARRIVAL)),
+        press(within(button(b"Exit playground"), Role::Dialog, ARRIVAL)),
         see(Find::exactly_named(Role::Heading { level: 1 }, b"Connect a forge")),
         address(b"/welcome?at=forge"),
         gone(button(PLAYGROUND_HEAD)),

@@ -505,6 +505,13 @@ kind = "removed"
 why = "The piece-page cleanup removes the separate wall-ordered change history reader and index. Its two ChangeWall pagination scenarios each rehearsed one committed store; the retained history scenarios still rehearse theirs."
 by = "Landing repair 36786"
 
+[[gate.default.check_reasons]]
+binary = "temper-engine-domain-world::suite"
+checks = { store-check = 1 }
+kind = "removed"
+why = "Whiteboard no longer seeds or scripts a Triager, so its scripted Now wake no longer rehearses the store. The synthetic standing-role fixture still checks restoring and revising its Now."
+by = "Landing repair 39919"
+
 # Removed tests (section 13, missing names only): these tests contribute no check totals in the gate profiles.
 # removed: temper-engine-domain-forge::lib a_projects_merge_job_is_kept_per_project — the project merge-command slot is gone.
 # removed: temper-engine-domain-forge::lib a_projects_close_job_is_kept_per_project — the project close-command slot is gone.

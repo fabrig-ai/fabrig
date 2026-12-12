@@ -910,12 +910,12 @@ fn the_playground_setup_link_leads_the_foot_and_leaves() {
     for mut view in [f::page_view(&root), f::browser_page_view(&root)] {
         let foot = children(styled(view.tree(), look::RAIL_FOOT));
         let link = foot.iter().find(|node| node.styles.as_slice().contains(&look::LEAVE_PLAYGROUND)).unwrap();
-        assert_eq!(link.name.as_deref(), Some(b"Set up temper".as_slice()));
+        assert_eq!(link.name.as_deref(), Some(b"Exit playground".as_slice()));
         let id = link.id;
         assert_eq!(crate::act(&mut view, id, Act::Press), Some(d::Action::Forge(d::forge::Act::EndPlayground)));
     }
     f::root_event(&mut root, Event::Act { action: d::Action::Forge(d::forge::Act::EndPlayground) });
-    assert!(f::find(f::page_view(&root).tree(), Role::Link, b"Set up temper").is_none());
+    assert!(f::find(f::page_view(&root).tree(), Role::Link, b"Exit playground").is_none());
 }
 
 #[test]

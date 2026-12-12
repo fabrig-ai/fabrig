@@ -13,7 +13,7 @@ demo:
   [10] Work
   [11] How work runs (current)
   [12] New change
-  [13] Set up temper
+  [13] Exit playground
   [14] Deployment
   * Pat
 How work runs:

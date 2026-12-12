@@ -936,11 +936,11 @@ fn the_corner_leads_with_set_up_temper_while_the_playground_runs() {
         let at = setup.expect("playground setup in the corner");
         let link = &nodes[at];
         assert_eq!(link.role, Role::Link);
-        assert_eq!(link.name.as_deref(), Some(b"Set up temper".as_slice()));
+        assert_eq!(link.name.as_deref(), Some(b"Exit playground".as_slice()));
         assert_eq!(link.styles.as_slice(), [crate::look::LEAVE_PLAYGROUND]);
         let text = &nodes[at.checked_add(1).unwrap()];
         assert_eq!(text.role, Role::Text);
-        assert_eq!(text.text.get(0).unwrap().text.as_ref(), b"Set up temper");
+        assert_eq!(text.text.get(0).unwrap().text.as_ref(), b"Exit playground");
         let region = at.checked_add(usize::try_from(link.size).unwrap()).unwrap();
         assert_eq!(nodes[region].region, Some(crate::frame::link_region()));
         let id = link.id;
@@ -948,7 +948,7 @@ fn the_corner_leads_with_set_up_temper_while_the_playground_runs() {
     }
     fixtures::root_event(&mut root, Event::Act { action: Action::Forge(forge::Act::EndPlayground) });
     assert!(root.forge().leaving());
-    assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Link, b"Set up temper").is_none());
+    assert!(fixtures::find(fixtures::page_view(&root).tree(), Role::Link, b"Exit playground").is_none());
 }
 
 #[test]
@@ -972,7 +972,7 @@ fn the_corner_has_no_set_up_link_outside_the_playground_or_on_welcome() {
         let banner = banner.expect("banner");
         let end = banner.checked_add(usize::try_from(nodes[banner].size).unwrap()).unwrap();
         for node in &nodes[banner..end] {
-            assert!(node.role != Role::Link || node.name.as_deref() != Some(b"Set up temper"));
+            assert!(node.role != Role::Link || node.name.as_deref() != Some(b"Exit playground"));
         }
     }
 }
@@ -1446,7 +1446,7 @@ fn the_terminal_keeps_the_tour_hidden_while_leaving() {
     use temper_client_domain::{Address, Event, forge};
     let mut root = f::playground_root(Address::Chats { filter: ChatsFilter::All }, f::PROJECT, true);
     let mut view = f::page_view(&root);
-    let link = f::find(view.tree(), Role::Link, b"Set up temper").unwrap();
+    let link = f::find(view.tree(), Role::Link, b"Exit playground").unwrap();
     let action = crate::act(&mut view, link, Act::Press).unwrap();
     assert_eq!(action, Action::Forge(forge::Act::EndPlayground));
     f::root_event(&mut root, Event::Act { action });
@@ -1455,7 +1455,7 @@ fn the_terminal_keeps_the_tour_hidden_while_leaving() {
         f::root_event(&mut root, Event::Went { place: temper_client_domain::Place::Address(address) });
         let view = f::page_view(&root);
         assert!(f::find(view.tree(), Role::Region, b"Playground").is_none());
-        assert!(f::find(view.tree(), Role::Link, b"Set up temper").is_none());
+        assert!(f::find(view.tree(), Role::Link, b"Exit playground").is_none());
     }
 }
 

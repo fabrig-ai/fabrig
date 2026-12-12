@@ -118,7 +118,7 @@ any Forgejo.
 
 ## 3. Resetting and recovering the playground
 
-- **Its reset,** `EndPlayground`, the guide's "Set up temper"
+- **Its reset,** `EndPlayground`, the guide's "Exit playground"
   (`../../client/forge/family.md`, 7), of the deployment's scope: in one
   decision the row reads *resetting*, a start under way is answered *not
   offered*, and the forge connector keeps the reset's acts, in order,
@@ -151,7 +151,7 @@ any Forgejo.
   then the row erased, none again, and the reset answered *reset*. A
   step with nothing to remove, the project or the account not made,
   passes on. The page shows "Leaving the playground…" until the reset
-  answers. Set up temper opens the welcome's Forge step,
+  answers. Exit playground opens the welcome's Forge step,
   `/welcome?at=forge`; Start over instead makes a fresh playground
   (`../../client/forge/family.md`, 7). With no row the reset is
   refused *not offered*; one while another is under way waits for it
@@ -175,7 +175,7 @@ any Forgejo.
 - **A box restarted while the playground runs:** its fake forge keeps
   no state across its starts but the image of its arrival (section 6),
   so the engine's records of the work since would outlive it. The
-  start resets the playground, as Set up temper does, and the person
+  start resets the playground, as Exit playground does, and the person
   meets the welcome.
 
 ## 4. Scripts and scripted turns
@@ -226,9 +226,7 @@ only the steps that its run could take on any project.
   with the person's pick, which the goal's script follows
   (`../../domain/copies/following.md`, 5).
 - **Ask temper and the Home brief:** scripted text in their ordinary
-  chat and status runs. **Triager:** its standing run reads #12–#14,
-  starts the cursor fix, and records the other two in Now. A further
-  wake updates Now without starting a second fix.
+  chat and status runs.
 
 ## 6. Running the fake peers
 

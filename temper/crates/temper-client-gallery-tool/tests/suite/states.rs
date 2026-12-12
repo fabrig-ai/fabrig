@@ -43,11 +43,7 @@ fn navigation_links_have_addresses_and_install_action_links_keep_their_binding(
         {
             // The rail keeps its exit link; the panel's exit is a button checked separately.
             let reset = view.tree().nodes().iter().find(|shown| shown.id == node).expect("bound reset link");
-            assert!(
-                matches!(reset.name.as_deref(), Some(b"set up temper" | b"Set up temper")),
-                "{}: reset link label",
-                sample.name
-            );
+            assert!(reset.name.as_deref() == Some(b"Exit playground"), "{}: reset link label", sample.name);
         } else if let Some(temper_client_domain::Action::Pages(temper_client_domain::pages::Act::Needs(
             temper_client_domain::pages::needs::Act::Open { object },
         ))) = temper_client_view::act(view, node, skein_ui::Act::Press)
@@ -3185,7 +3181,7 @@ static HOLDS: [Holds; samples::N] = [
         parts: &[
             Part::Named { role: Role::Complementary, name: "Playground" },
             Part::Named { role: Role::Status, name: "Leaving the playground…" },
-            Part::AbsentExact { role: Role::Button, name: "Set up temper" },
+            Part::AbsentExact { role: Role::Button, name: "Exit playground" },
             Part::AbsentExact { role: Role::Button, name: "Start over" },
         ],
     },
@@ -5611,13 +5607,13 @@ fn states(project_home: bool) {
         named_controls_draw_only_intentional_text_children(&sample, &view);
         navigation_links_have_addresses_and_install_action_links_keep_their_binding(&sample, &root, &mut view);
         if matches!(sample.name, "chats-first-run-1" | "chats-first-run-5") {
-            let exit = find(view.tree(), Role::Button, "Set up temper", sample.name);
+            let exit = find(view.tree(), Role::Button, "Exit playground", sample.name);
             assert!(
                 matches!(
                     temper_client_view::act(&mut view, exit, skein_ui::Act::Press),
                     Some(temper_client_domain::Action::Forge(temper_client_domain::forge::Act::EndPlayground))
                 ),
-                "{}: the panel's Set up temper ends the playground",
+                "{}: the panel's Exit playground ends the playground",
                 sample.name
             );
         }
