@@ -125,9 +125,26 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   gates (`README.md`, 6, *A change records its way*): its producer's and
   each way gate's, so its word at each step is read from the change's
   row alone, as its rule is.
-- **A task's own word** is read from its work's recipes, which jig keeps
-  on the work's root (`jig/docs/design/domain/tasks/recipes.md`, 3), by
-  the recipe its line names. Nothing more is stored for it.
+- **An admitted child keeps its recipe's word** on the change's row,
+  beside its task and recipe name, written at its admission: its
+  producer's or its gate's, a way gate's or a default's, and none for
+  a repair, a resolution or a catch-up. So a child's row (3, case 2)
+  reads the exact word it was admitted with, though a way gate and a
+  default share a name, or the producer's name is a final review's
+  repair, and a later move of the work changes no word a change's own
+  task or child says.
+- **A task's own word** (3, case 3) is read from its work's recipes,
+  which jig keeps on the work's record
+  (`jig/docs/design/domain/tasks/recipes.md`, 3), by the recipe its line
+  names: the engine asks jig for that recipe's word parameter by project,
+  work root, recipe name and parameter number
+  (`jig/docs/design/domain/tasks/recipes.md`, 8, *The application reads
+  a recipe's parameter*), on each read and with no copy kept. A move
+  that changes a recipe's parameters marks the live tasks made from it
+  (`jig/docs/design/domain/tasks/recipes.md`, 5), so their rows say the
+  new word. An ended task's word reads while jig keeps its work's record
+  and is none once jig drops it; an ended row says no running word, so
+  nothing a page shows changes. Nothing more is stored for it.
 
 ## 5. The stock ways
 

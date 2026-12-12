@@ -205,6 +205,13 @@ Each recipe:
   counts needs no new place. Tasks already made keep their records,
   words and settings. The work's origin, if it has one, is kept on
   a move; it speaks of the start, not the new recipes.
+- **Marked where a recipe's parameters move:** a move marks the root as
+  before, and each live task of the work other than the root whose
+  recipe's parameters differ between the old recipes and the new, as a
+  changed task is marked (`../engine/views.md`, 2), so a watch of a row
+  that shows a parameter (8, *The application reads a recipe's
+  parameter*) sees the new one. A task whose recipe's parameters are
+  unchanged is not marked.
 
 ## 6. The work's charters
 
@@ -266,6 +273,15 @@ Each recipe:
   them. The work's origin is not a recipe name or a client task field.
   The root alone can supply it in-process for an application row part,
   after checking the reading party against the origin's party.
+- **The application reads a recipe's parameter** in-process, beside its
+  other facts (a task's context among them), by project, work root,
+  recipe name and parameter number: the bytes parameter of that number
+  in that recipe of the work's recipes as they stand, moved or not (5),
+  while jig keeps the work's record, ended members and all, and none
+  before the start opens, for a root of another project or no work, a
+  recipe the work lacks or a parameter it doesn't hold. Nothing is
+  cached; each read is answered afresh. temper reads a recipe's running
+  word this way (`temper/docs/design/domain/ways/doing.md`, 4).
 - **Why the root keeps them:** a work's recipes are dropped with its
   last task (3), but a list of ended work still names each by its
   application's words; the names are a few hundred bytes, where the
