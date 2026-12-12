@@ -261,9 +261,8 @@ fn paired_in(
     row.conflicts = Box::new([b"src/button.rs".as_slice().into()]);
     domain.forge.restore_begin(env.wall);
     let forge_env = crate::translate::environment_forge(&env);
-    for record in [forge::Stored::Repository(repository), forge::Stored::Copy(Box::new(row))] {
-        forge::step(&mut domain.forge, &forge_env, forge::Event::Restore { record }, &mut Queue::uncapped());
-    }
+    restore_forge(&mut domain, &forge_env, forge::Stored::Repository(repository));
+    restore_forge(&mut domain, &forge_env, forge::Stored::Copy(Box::new(row)));
     (domain, env, holder, change)
 }
 
@@ -364,16 +363,15 @@ fn copy_changes_refuses_no_copy_before_unknown_turn() {
 
 fn changes_chat(limits: &RootLimits, turn_from: Option<[u8; 32]>) -> (Domain, Env<RootLimits>, u64) {
     let (mut domain, env) = root_with_config(copy_roles(resume_fixture::config(7)), *limits);
-    let forge_env = crate::translate::environment_forge(&env);
     // Put the connector into runtime before seeding the adopted repository and copy.
     domain.forge.restore_begin(env.wall);
-    forge::step(
-        &mut domain.forge,
+    let forge_env = crate::translate::environment_forge(&env);
+    forge_event(
+        &mut domain,
         &forge_env,
         forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
-        &mut Queue::uncapped(),
     );
-    forge::step(&mut domain.forge, &forge_env, forge::Event::CatchUp, &mut Queue::uncapped());
+    forge_event(&mut domain, &forge_env, forge::Event::CatchUp);
     let (domain, env, task, _) = paired_in((domain, env), Some(Role::Observer), IMMEDIATE, turn_from);
     (domain, env, task)
 }
@@ -383,23 +381,17 @@ fn ask_changes(domain: &mut Domain, env: &Env<RootLimits>, task: u64, since: cra
 }
 
 fn ask_changes_query(domain: &mut Domain, env: &Env<RootLimits>, query: crate::ForgeRead) {
-    crate::try_step(
-        domain,
-        env,
-        crate::Event::Party(crate::PartyInput::ForgeRead {
-            reply: READ_REPLY,
-            sign_in: READ_SIGN_IN,
-            scope: ApplicationScope::Project(PROJECT),
-            query,
-        }),
-    )
-    .unwrap();
+    enqueue_forge_read(domain, env, READ_SIGN_IN, ApplicationScope::Project(PROJECT), query);
 }
 
-fn begin_changes_walk(since: crate::CopySince, turn_from: Option<[u8; 32]>) -> (Domain, Env<RootLimits>) {
-    let (mut domain, env, task) = changes_chat(&copy_limits(IMMEDIATE), turn_from);
+fn begin_changes_walk(
+    limits: &RootLimits,
+    since: crate::CopySince,
+    turn_from: Option<[u8; 32]>,
+) -> (Domain, Env<RootLimits>, u64) {
+    let (mut domain, env, task) = changes_chat(limits, turn_from);
     ask_changes(&mut domain, &env, task, since);
-    (domain, env)
+    (domain, env, task)
 }
 
 #[expect(
@@ -463,27 +455,32 @@ fn answer_forge_read(
     domain.reclaim();
 }
 
+fn answer_empty_page(domain: &mut Domain, env: &Env<RootLimits>, call: Token) {
+    let page = skein_forge::api::Answer::Tree { entries: Box::new([]), more: false };
+    answer_forge_read(domain, env, call, Ok(page));
+}
+
+fn assert_changes_answer(
+    domain: &mut Domain,
+    env: &Env<RootLimits>,
+    answer: Result<Box<crate::CopyChanges>, Box<[u8]>>,
+) {
+    assert_eq!(
+        changes_output(domain, env),
+        read_delivery(Delivery::ForgeRead { reply: READ_REPLY, answer: crate::ForgeReadAnswer::CopyChanges(answer) })
+    );
+    assert!(domain.task_forge_reading.is_empty());
+}
+
 fn assert_changes_span(since: crate::CopySince, from: [u8; 32]) {
-    let (mut domain, env) = begin_changes_walk(since, Some(TURN_FROM));
+    let (mut domain, env, _) = begin_changes_walk(&copy_limits(IMMEDIATE), since, Some(TURN_FROM));
     for head in [from, HEAD] {
         let call = changes_tree(&mut domain, &env, head);
-        answer_forge_read(
-            &mut domain,
-            &env,
-            call,
-            Ok(skein_forge::api::Answer::Tree { entries: Box::new([]), more: false }),
-        );
+        answer_empty_page(&mut domain, &env, call);
     }
     let changes =
         crate::CopyChanges { from, to: HEAD, files: Box::new([]), cut: None, diff: Box::new([]), diff_cut: None };
-    assert_eq!(
-        changes_output(&mut domain, &env),
-        crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
-            reply: READ_REPLY,
-            answer: crate::ForgeReadAnswer::CopyChanges(Ok(Box::new(changes))),
-        }))
-    );
-    assert!(domain.task_forge_reading.is_empty());
+    assert_changes_answer(&mut domain, &env, Ok(Box::new(changes)));
 }
 
 #[test]
@@ -545,31 +542,17 @@ fn copy_changes_ends_busy_when_the_forge_budget_is_held() {
 }
 
 fn assert_changes_busy(domain: &mut Domain, env: &Env<RootLimits>) {
-    use jig_domain_core::reads::{Answer, Why};
-
-    assert_eq!(
-        changes_output(domain, env),
-        crate::Request::Party(crate::PartyRequest::Deliver(Delivery::Read {
-            reply: READ_REPLY,
-            answer: Answer::None(Why::Busy),
-        }))
-    );
+    let busy = task_read_refused(jig_domain_core::reads::Why::Busy);
+    assert_eq!(changes_output(domain, env), read_delivery(busy));
     assert!(domain.task_forge_reading.is_empty());
 }
 
 #[test]
 fn copy_changes_names_a_forge_error_during_the_walk() {
-    let (mut domain, env) = begin_changes_walk(crate::CopySince::Base, None);
+    let (mut domain, env, _) = begin_changes_walk(&copy_limits(IMMEDIATE), crate::CopySince::Base, None);
     let call = changes_tree(&mut domain, &env, BASE);
     answer_forge_read(&mut domain, &env, call, Err(skein_forge::api::Error::Forbidden));
-    assert_eq!(
-        changes_output(&mut domain, &env),
-        crate::Request::Party(crate::PartyRequest::Deliver(Delivery::ForgeRead {
-            reply: READ_REPLY,
-            answer: crate::ForgeReadAnswer::CopyChanges(Err(b"forge refused permission".as_slice().into())),
-        }))
-    );
-    assert!(domain.task_forge_reading.is_empty());
+    assert_changes_answer(&mut domain, &env, Err(b"forge refused permission".as_slice().into()));
 }
 
 const ROOT_READS: u32 = 2; // One page per root, no subtrees.
@@ -668,12 +651,7 @@ fn empty_changes_at(domain: &mut Domain, env: &Env<RootLimits>, task: u64, head:
     // Replace the recorded head without exercising how a worker's save settles.
     let mut record = domain.forge.copy(task).expect("the chat's copy").clone();
     record.copy_head = head;
-    forge::step(
-        &mut domain.forge,
-        &crate::translate::environment_forge(env),
-        forge::Event::Restore { record: forge::Stored::Copy(Box::new(record)) },
-        &mut Queue::uncapped(),
-    );
+    restore_forge(domain, &crate::translate::environment_forge(env), forge::Stored::Copy(Box::new(record)));
     ask_changes(domain, env, task, crate::CopySince::Base);
     scripted_changes(domain, env, head, false).0
 }
@@ -681,8 +659,7 @@ fn empty_changes_at(domain: &mut Domain, env: &Env<RootLimits>, task: u64, head:
 #[test]
 fn copy_changes_walks_again_after_the_copy_head_moves() {
     const MOVED: [u8; 32] = [7; 32];
-    let (mut domain, env, task) = changes_chat(&copy_limits(IMMEDIATE), None);
-    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let (mut domain, env, task) = begin_changes_walk(&copy_limits(IMMEDIATE), crate::CopySince::Base, None);
     let (first, _) = scripted_changes(&mut domain, &env, HEAD, false);
     let moved = empty_changes_at(&mut domain, &env, task, MOVED);
     assert_eq!(first, (ROOT_READS, 0));
@@ -707,12 +684,11 @@ fn copy_changes_drops_the_walk_used_longest_ago() {
 
 #[test]
 fn copy_changes_rewalks_after_a_tree_read_fails() {
-    use skein_forge::api::{Answer, Error};
+    use skein_forge::api::Error;
 
-    let (mut domain, env, task) = changes_chat(&copy_limits(IMMEDIATE), None);
-    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let (mut domain, env, task) = begin_changes_walk(&copy_limits(IMMEDIATE), crate::CopySince::Base, None);
     let call = changes_tree(&mut domain, &env, BASE);
-    answer_forge_read(&mut domain, &env, call, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+    answer_empty_page(&mut domain, &env, call);
     let call = changes_tree(&mut domain, &env, HEAD);
     answer_forge_read(&mut domain, &env, call, Err(Error::Forbidden));
     let output = changes_output(&mut domain, &env);
@@ -733,15 +709,14 @@ fn full_changes_walk() -> (Domain, Env<RootLimits>, Token, Token) {
     let mut limits = copy_limits(IMMEDIATE);
     limits.forge.client.calls = TWO_CALLS;
     limits.forge.client.pending = TWO_CALLS;
-    let (mut domain, env, task) = changes_chat(&limits, None);
-    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let (mut domain, env, _) = begin_changes_walk(&limits, crate::CopySince::Base, None);
     let first = changes_tree(&mut domain, &env, BASE);
     let competing = competing_read(&mut domain, &env);
     (domain, env, first, competing)
 }
 
 fn finish_full_changes_walk(domain: &mut Domain, env: &Env<RootLimits>, first: Token) {
-    answer_forge_read(domain, env, first, Ok(skein_forge::api::Answer::Tree { entries: Box::new([]), more: false }));
+    answer_empty_page(domain, env, first);
     let (reads, changes) = remaining_changes(domain, env, HEAD, true, BASE_PAGE_READS);
     assert_eq!(reads, (ROOT_READS, ADDED_SIDE_READS));
     assert_eq!(changes.diff.as_ref(), ADDED_DIFF);
@@ -795,17 +770,15 @@ fn copy_changes_keeps_its_place_ahead_of_the_read_line() {
 
 fn keep_during_changes(domain: &mut Domain, env: &Env<RootLimits>, watches: Box<[skein_forge_client::Watch]>) {
     const KEEPER: Token = Token::new(701);
-    forge::step(
-        &mut domain.forge,
+    forge_event(
+        domain,
         &crate::translate::environment_forge(env),
         forge::Event::Client(skein_forge_client::Event::Keep { owner: KEEPER, watches }),
-        &mut Queue::uncapped(),
     );
 }
 
 #[test]
 fn copy_changes_rewalks_after_a_tree_read_is_busy() {
-    use skein_forge::api::Answer;
     use skein_forge_client::{Resource, Watch, What};
 
     const RATE: u32 = 4; // One call before the reserve, then a two-page rewalk once no poll is due.
@@ -813,12 +786,11 @@ fn copy_changes_rewalks_after_a_tree_read_is_busy() {
     let mut limits = copy_limits(IMMEDIATE);
     limits.forge.client.rate = RATE;
     limits.forge.client.reserve = RESERVE;
-    let (mut domain, env, task) = changes_chat(&limits, None);
-    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let (mut domain, env, task) = begin_changes_walk(&limits, crate::CopySince::Base, None);
     let first = changes_tree(&mut domain, &env, BASE);
     let resource = Resource { repository: owned_repository(1).provider, what: What::Branch(b"kept".as_slice().into()) };
     keep_during_changes(&mut domain, &env, Box::new([Watch { resource, participating: false }]));
-    answer_forge_read(&mut domain, &env, first, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+    answer_empty_page(&mut domain, &env, first);
     assert_changes_busy(&mut domain, &env);
 
     keep_during_changes(&mut domain, &env, Box::new([]));
@@ -828,16 +800,13 @@ fn copy_changes_rewalks_after_a_tree_read_is_busy() {
 
 #[test]
 fn copy_changes_under_way_waits_for_the_forge_budget() {
-    use skein_forge::api::Answer;
-
     const ONE_CALL: u32 = 1; // Each root page uses one window.
     let mut limits = copy_limits(IMMEDIATE);
     limits.forge.client.rate = ONE_CALL;
     limits.forge.client.reserve = 0;
-    let (mut domain, mut env, task) = changes_chat(&limits, None);
-    ask_changes(&mut domain, &env, task, crate::CopySince::Base);
+    let (mut domain, mut env, _) = begin_changes_walk(&limits, crate::CopySince::Base, None);
     let first = changes_tree(&mut domain, &env, BASE);
-    answer_forge_read(&mut domain, &env, first, Ok(Answer::Tree { entries: Box::new([]), more: false }));
+    answer_empty_page(&mut domain, &env, first);
 
     let mut out = Queue::uncapped();
     crate::try_step(&mut domain, &env, crate::Event::Resume).unwrap();

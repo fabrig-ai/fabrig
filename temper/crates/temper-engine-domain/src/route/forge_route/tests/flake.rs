@@ -164,36 +164,7 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
 
 #[test]
 fn an_inbox_repair_verdict_reaches_the_forge_as_a_flake_with_its_words() {
-    let (mut domain, env, mut context) = change_start_fixture();
-    let mut row = task_change_row(context.task, Some(7));
-    row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
-    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
-    context.inbox = Box::new([tasks::Word {
-        forced: false,
-        number: 1,
-        at: env.wall,
-        hits: 1,
-        eligible: true,
-        each: false,
-        passed: None,
-        from: tasks::Party::Task(52),
-        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
-            code: forge::REPAIR_FLAKE,
-            fields: Box::new([]),
-        }),
-        words: b"test a::t x passed again".as_slice().into(),
-    }]);
-    super::super::change_results(&mut domain, &context, None);
-    let Some(super::super::Work::Forge(forge::Event::DelegateResult {
-        status, flake, no_change, failed, words, ..
-    })) = domain.work.pop()
-    else {
-        panic!("typed terminal")
-    };
-    assert_eq!(status, change::Status::Passed);
-    assert!(flake);
-    assert!(!failed && !no_change);
-    assert_eq!(words.as_ref(), b"test a::t x passed again");
+    assert_inbox_repair_verdict(forge::REPAIR_FLAKE, b"test a::t x passed again", true, false);
 }
 
 const NO_TEST: &[u8] = b"\nNo test: if no test failed in the run below and nothing needs changing, finish with verdict 2, saying what its jobs show; its gate then runs once more at the same content.";
@@ -290,6 +261,10 @@ fn only_landing_repairs_of_a_gate_promising_no_report_offer_the_no_test_choice()
 
 #[test]
 fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
+    assert_inbox_repair_verdict(forge::REPAIR_NO_TEST, b"no tests ran; the build job failed", false, true);
+}
+
+fn assert_inbox_repair_verdict(code: u32, text: &[u8], expect_flake: bool, expect_no_test: bool) {
     let (mut domain, env, mut context) = change_start_fixture();
     let mut row = task_change_row(context.task, Some(7));
     row.delegate = Some((52, change::Delegate::Repair(change::Repair::Landing { gate: 0 })));
@@ -303,28 +278,18 @@ fn an_inbox_repair_verdict_reaches_the_forge_as_no_test_with_its_words() {
         each: false,
         passed: None,
         from: tasks::Party::Task(52),
-        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
-            code: forge::REPAIR_NO_TEST,
-            fields: Box::new([]),
-        }),
-        words: b"no tests ran; the build job failed".as_slice().into(),
+        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, fields: Box::new([]) }),
+        words: text.into(),
     }]);
     super::super::change_results(&mut domain, &context, None);
-    let Some(super::super::Work::Forge(forge::Event::DelegateResult {
-        status,
-        flake,
-        no_test,
-        no_change,
-        failed,
-        words,
-        ..
+    let Some(crate::Work::Forge(forge::Event::DelegateResult {
+        status, flake, no_test, no_change, failed, words, ..
     })) = domain.work.pop()
     else {
         panic!("typed terminal")
     };
     assert_eq!(status, change::Status::Passed);
-    assert!(no_test);
-    assert!(!flake);
+    assert_eq!((flake, no_test), (expect_flake, expect_no_test));
     assert!(!failed && !no_change);
-    assert_eq!(words.as_ref(), b"no tests ran; the build job failed");
+    assert_eq!(words.as_ref(), text);
 }

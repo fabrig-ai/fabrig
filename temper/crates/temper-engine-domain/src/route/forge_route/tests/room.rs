@@ -390,42 +390,29 @@ fn a_full_pinned_table_holds_with_the_named_limit_and_release_registers_after_un
 
 #[test]
 fn the_129th_change_replaces_the_oldest_ended_verifying_panel_in_one_decision() {
-    let (mut domain, env, context) = verifying_table(false);
-    assert_eq!(domain.forge.change_tasks().len(), 128);
-    assert!(start_change(&mut domain, &env, &context));
-    let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
-    crate::route::route_into(&mut domain, &env, &mut decision);
-    assert!(domain.forge.change(context.task).is_some(), "the 129th change registers");
-    assert!(domain.forge.change(5).is_none(), "the oldest ended verifying task gives its room");
-    assert!(domain.forge.change(9).is_some(), "the newer Red panel stays");
-    assert_eq!(domain.forge.change_tasks().len(), 128);
-    crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
-    let Some(crate::decision::JournalOutput::Commit { writes, .. }) =
-        crate::decision::commit(&mut domain.journal, &env.limits.journal)
-    else {
-        panic!("one root decision")
-    };
-    assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::ChangeHot(5)))));
-    let mut registered = false;
-    for write in &writes {
-        if let Write::Save(Record::Forge { row }) = write
-            && let forge::Stored::ChangeHot(row) = row.as_ref()
-        {
-            registered |= row.task == context.task;
-        }
-    }
-    assert!(registered);
+    assert_replaced_panel(verifying_table(false), 5, Some(9), "the oldest ended verifying task gives its room");
 }
 
 #[test]
 fn the_129th_change_replaces_the_oldest_settled_panel_in_one_decision() {
-    let (mut domain, env, context) = kept(KEPT);
+    assert_replaced_panel(kept(KEPT), FIRST, None, "the lowest task gives its room");
+}
+
+fn assert_replaced_panel(
+    (mut domain, env, context): (crate::Domain, Env<crate::Limits>, Box<jig_domain_tasks::RunContext>),
+    removed: u64,
+    newer: Option<u64>,
+    why: &str,
+) {
     assert_eq!(domain.forge.change_tasks().len(), 128);
     assert!(start_change(&mut domain, &env, &context));
     let mut decision = Decision::decide(&mut domain.journal, &env.limits.journal);
     crate::route::route_into(&mut domain, &env, &mut decision);
     assert!(domain.forge.change(context.task).is_some(), "the 129th change registers");
-    assert!(domain.forge.change(FIRST).is_none(), "the lowest task gives its room");
+    assert!(domain.forge.change(removed).is_none(), "{why}");
+    if let Some(newer) = newer {
+        assert!(domain.forge.change(newer).is_some(), "the newer Red panel stays");
+    }
     assert_eq!(domain.forge.change_tasks().len(), 128);
     crate::domain::close(&mut domain, &env, decision, &mut Queue::uncapped());
     let Some(crate::decision::JournalOutput::Commit { writes, .. }) =
@@ -433,7 +420,7 @@ fn the_129th_change_replaces_the_oldest_settled_panel_in_one_decision() {
     else {
         panic!("one root decision")
     };
-    assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::ChangeHot(FIRST)))));
+    assert!(writes.contains(&Write::Erase(Key::Forge(forge::Key::ChangeHot(removed)))));
     let mut registered = false;
     for write in &writes {
         if let Write::Save(Record::Forge { row }) = write

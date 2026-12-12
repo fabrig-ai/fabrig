@@ -790,7 +790,8 @@ fn assert_seeded_accept(
 ) {
     use forge_top::{CopyOfferState as State, LandRefusal as No};
     let before = copy(world, task);
-    let live = before.change.filter(|change| !change.landed);
+    let change = before.change;
+    let live = change.filter(|change| !change.landed);
     let opening = live.and_then(|link| world.store.change(link.task));
     let offer = before.newest_for_way(way).cloned();
     let next = before.next_offer;
@@ -802,7 +803,11 @@ fn assert_seeded_accept(
     let reason = match offer {
         None => No::NoOffer,
         Some(offer) => match offer.state {
-            State::Landed => No::Landed,
+            State::Landed => match change {
+                Some(link) if link.landed => No::Landed,
+                Some(link) => No::Landing { task: link.task },
+                None => No::NotLanded,
+            },
             State::Retired => No::Retired,
             State::Superseded => No::Superseded { newest: number },
             State::Started { task } | State::Starting { task } => No::Started { task },
