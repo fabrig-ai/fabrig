@@ -391,8 +391,9 @@ fn whiteboard_lands_one_change_in_chromium() {
         Step::Key(Key::Escape),
         gone(dialog(ARRIVAL)),
         see(Find::exactly_named(Role::Link, b"Offline mode")),
-        see(send),
     ];
+    steps.extend(await_stock_ways());
+    steps.extend([Step::Back, address(HOME), see(send)]);
     steps.extend(pair_landing());
     let mut change = Script::new(steps.into_boxed_slice());
     assert_eq!(temper_client_browser_world::harness(setup).run(&mut [&mut change]), Outcome::Done);
