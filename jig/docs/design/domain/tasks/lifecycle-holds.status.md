@@ -7,7 +7,6 @@
 - **Not yet:** 1, *A claim's cause stays readable while its attempt is placed*: a claim keeps no cause once it clears its retry notice, and nothing marks a recheck [in flight: change 9704].
 - **Not yet:** 1: a standing task's tries per session (`standing.md`, 5.1).
 - **Not yet:** 1: a dependency's or input's result whose load the store answered busy counts as transient, not infrastructure (`jig-domain-core/src/routing/run/results.rs`, `loaded`).
-- **Not yet:** 1: a claim naming a write its task may not take does not hold the task (`holds.md`, 3) [in flight: change 40326].
 
 - **Not yet:** 2: a drain; a project's scope; a
   party's proposal of a release; a hold parked until an event.
