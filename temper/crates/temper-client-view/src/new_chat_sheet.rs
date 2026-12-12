@@ -31,7 +31,16 @@ pub(crate) fn draw(
         crate::cards::text(b, Role::Paragraph, &w.say(Word::BeginChatSheetBox, &[]));
         b.open(Role::Paragraph);
         b.style(look::NEW_CHAT_PROMPT);
-        w.text(b, Word::BeginChatPrompt, &[Hole::Name(name)]);
+        b.open(Role::Text);
+        b.style(look::NEW_CHAT_CARET);
+        // The browser hides the decorative marker; the line client still prints its glyph.
+        b.text(Run::Plain, "❯".as_bytes());
+        b.close();
+        b.open(Role::Text);
+        b.style(look::NEW_CHAT_HINT);
+        b.run(Run::Plain, b" ");
+        b.run(Run::Plain, &w.say(Word::BeginChatPrompt, &[Hole::Name(name)]));
+        b.close();
         b.close();
     } else {
         let command = match origin {

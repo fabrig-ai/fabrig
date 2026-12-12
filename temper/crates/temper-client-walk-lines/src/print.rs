@@ -55,6 +55,8 @@ pub fn pages(marks: &[Mark]) -> Vec<Printed> {
         let html = numbered_ids(&html);
         let heading = if mark.html.contains("temper-main temper-home") {
             b"Home".as_slice()
+        } else if mark.html.contains("temper-main temper-chats-page") {
+            b"Chats".as_slice()
         } else if mark.html.contains("temper-main temper-welcome") {
             "Welcome · first run".as_bytes()
         } else {

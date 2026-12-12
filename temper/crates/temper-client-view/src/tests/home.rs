@@ -1888,6 +1888,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 };
                 expected.push((Role::Link, Some(needs)));
                 expected.push((Role::Link, Some(b"Work".as_slice())));
+                expected.push((Role::Link, Some(b"Chats".as_slice())));
             }
             expected.extend([
                 (Role::Link, Some(b"Ask temper".as_slice())),
@@ -1900,7 +1901,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
             let how = rows.last().unwrap().id;
             let new_box = styled(view.tree(), crate::look::RAIL_NEW);
             let new = children(subtree(view.tree(), new_box.id))[0];
-            let name = if cut { b"New chat".as_slice() } else { b"New change" };
+            let name = b"New chat".as_slice();
             assert_eq!(new.name.as_deref(), Some(name));
             assert_eq!(new.role, if cut { Role::Button } else { Role::Link });
             assert_eq!(new_box.styles.as_slice().contains(&crate::look::RAIL_CHAT), cut);
@@ -1930,7 +1931,7 @@ fn to_begin_cuts_the_rail_on_home_and_ask_alone() {
                 } else {
                     b"Needs".as_slice()
                 };
-                vec![b"Home".as_slice(), needs, b"Ask temper"]
+                vec![b"Home".as_slice(), needs, b"Chats", b"Ask temper"]
             },
             "{address:?}"
         );
@@ -2003,12 +2004,12 @@ fn new_chat_shares_the_sheet_and_guides_people_to_the_terminal() {
                 "You work with agents in the terminal. This page shows where things stand and what needs you.",
             );
             let instruction = "In the terminal running temper box, type a prompt asking for a code change:";
-            let prompt = "❯ What do you want to do in Shop?  / for commands";
+            let hint = "What do you want to do in Shop?  / for commands";
             let code = subtree(view.tree(), dialog).iter().find(|node| node.role == Role::Code);
             let copy = f::find(view.tree(), Role::Button, b"Copy");
             if let Some(command) = command {
                 absent(&text, instruction);
-                absent(&text, prompt);
+                absent(&text, hint);
                 let code = code.expect("command code");
                 assert_eq!(f::nodes_text(subtree(view.tree(), code.id)).as_ref(), command.as_bytes());
                 if browser {
@@ -2024,7 +2025,19 @@ fn new_chat_shares_the_sheet_and_guides_people_to_the_terminal() {
             } else {
                 contains(&text, instruction);
                 let sketch = styled(view.tree(), crate::look::NEW_CHAT_PROMPT);
-                assert_eq!(f::nodes_text(subtree(view.tree(), sketch.id)).as_ref(), prompt.as_bytes());
+                assert_eq!(sketch.role, Role::Paragraph);
+                let parts = children(subtree(view.tree(), sketch.id));
+                let [caret, words] = parts.as_ref() else { panic!("a caret and a hint") };
+                assert_eq!(caret.role, Role::Text);
+                assert_eq!(caret.styles.as_slice(), &[crate::look::NEW_CHAT_CARET]);
+                assert!(caret.text.is_empty() && caret.name.is_none(), "the web hides the decorative marker");
+                assert_eq!(f::nodes_text(subtree(view.tree(), caret.id)).as_ref(), "❯".as_bytes());
+                assert_eq!(words.role, Role::Text);
+                assert_eq!(words.styles.as_slice(), &[crate::look::NEW_CHAT_HINT]);
+                assert_eq!(f::nodes_text(subtree(view.tree(), words.id)).strip_prefix(b" "), Some(hint.as_bytes()));
+                if !browser {
+                    contains(&printed(&view), "❯ What do you want to do in Shop?  / for commands");
+                }
                 absent(&text, "/project");
                 absent(&text, "Or open another terminal");
                 assert!(code.is_none() && copy.is_none());

@@ -111,9 +111,9 @@ fn a_chats_row_carries_the_row_token() {
     assert_eq!(fixtures::styles(&tree, Role::Item).as_ref(), [Box::from([crate::look::CHATS_ROW])]);
     let nodes = tree.nodes();
     assert_eq!(nodes[0].key, Some(skein_ui::Key { owner: crate::look::owner(), kind: 10, a: TASK, b: 0 }));
-    assert_eq!(nodes[1].styles.as_slice(), [crate::look::CHATS_TOP]);
-    let title = style_index(&tree, crate::look::CHATS_LINE);
-    assert_eq!(title, 1 + usize::try_from(nodes[1].size).unwrap());
+    assert_eq!(nodes[1].role, Role::Slot);
+    let title = 1 + usize::try_from(nodes[1].size).unwrap();
+    assert_eq!(nodes[title].role, Role::Paragraph);
     assert_eq!(nodes[title].name.as_deref(), Some(b"Hello".as_slice()));
     assert!(style_index(&tree, crate::look::DETAILS) > title);
 
@@ -173,10 +173,7 @@ fn a_chats_line_counts_the_delegates_it_waits_on() {
     line.waits_on = WaitsOn::Delegates;
     let (tree, _) = tree(&line);
     assert!(fixtures::find(&tree, Role::Status, b"waiting on 3").is_some());
-    assert_eq!(
-        fixtures::styles(&tree, Role::Status).as_ref(),
-        [Box::from([crate::look::STATUS_WAITING, crate::look::STATE_NEEDS])]
-    );
+    assert_eq!(fixtures::styles(&tree, Role::Status).as_ref(), [Box::from([crate::look::STATUS_WAITING])]);
 }
 
 #[test]
@@ -378,7 +375,7 @@ fn a_kept_ended_row_without_a_clock_is_closed_even_with_stale_wait_metadata() {
 }
 
 #[test]
-fn asking_rows_name_the_chip_executor_in_the_top_line_in_both_shells() {
+fn asking_rows_tag_the_executor_in_each_shell() {
     use crate::look;
     let source = fixtures::chat::messaging_root();
     for listed in [false, true] {
@@ -409,17 +406,25 @@ fn asking_rows_name_the_chip_executor_in_the_top_line_in_both_shells() {
                     &mut crate::words::Times::new(fixtures::NOW),
                 );
                 let tree = b.finish();
-                let top = style_index(&tree, look::CHATS_TOP);
-                let top_text = fixtures::node_text(&tree, top);
-                assert_eq!(skein_lib::bytes::find(&top_text, "T9 · Ask temper".as_bytes()).is_some(), tagged);
-                assert_eq!(tree.nodes()[top].role, Role::Slot);
                 let mut print = skein_ui_text::Print::new(&fixtures::tree_limits()).unwrap();
                 skein_ui_text::render(&tree, b"temper", None, &mut print);
-                assert_eq!(skein_lib::bytes::find(print.text.as_slice(), b"Ask temper").is_some(), tagged);
-                if tagged && words.shell == crate::words::Shell::Terminal {
-                    assert!(
-                        skein_lib::bytes::find(print.text.as_slice(), "[1] T9 · Ask temper\n".as_bytes()).is_some()
-                    );
+                match words.shell {
+                    crate::words::Shell::Terminal => assert_eq!(
+                        skein_lib::bytes::find(print.text.as_slice(), "[1] T9 · Ask temper\n".as_bytes()).is_some(),
+                        tagged,
+                    ),
+                    crate::words::Shell::Browser => {
+                        let tag = style_index(&tree, look::FLIGHT_TAG);
+                        assert_eq!(
+                            fixtures::node_text(&tree, tag).as_ref(),
+                            if tagged { b"Ask" } else { b"chat".as_slice() }
+                        );
+                        assert_eq!(
+                            tree.nodes()[tag].styles.as_slice(),
+                            [look::FLIGHT_TAG, if tagged { look::FLIGHT_WAY_3 } else { look::FLIGHT_WAY_OTHER }]
+                        );
+                        assert!(fixtures::find(&tree, Role::Link, b"T9").is_none());
+                    }
                 }
                 assert!(skein_lib::bytes::find(print.text.as_slice(), b"A renamed role").is_none());
             }
@@ -444,7 +449,11 @@ fn a_paused_chat_s_row_says_paused() {
         let tree = b.finish();
         let mut status = None;
         for node in tree.nodes() {
-            if node.role == Role::Status && node.name.as_deref() == Some(b"Paused") {
+            let paused: &[u8] = match words.shell {
+                crate::words::Shell::Browser => b"paused",
+                crate::words::Shell::Terminal => b"Paused",
+            };
+            if node.role == Role::Status && node.name.as_deref() == Some(paused) {
                 status = Some(node);
                 break;
             }

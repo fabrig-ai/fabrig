@@ -3228,6 +3228,11 @@ fn local_commands_run_before_sign_in() {
                         let frame = text(&mut host);
                         assert!(frame.lines().any(|line| line.trim() == "/log"));
                         assert!(frame.contains("Nothing yet."));
+                        empty(&startup_command(&mut host, command, row, send));
+                        assert_eq!(host.words(), b"", "closing the log must clear the box");
+                        let frame = text(&mut host);
+                        assert!(!frame.lines().any(|line| line.trim() == "/log"));
+                        assert!(!frame.contains("Nothing yet."));
                     }
                     _ => unreachable!("startup command"),
                 }
@@ -4526,15 +4531,16 @@ fn in_front_quitting_asks_while_work_runs() {
         ("bare log", false, b"/log"),
         ("bare log begun", false, b"/lo"),
     ] {
-        rows.push((
-            name,
-            front,
-            true,
-            vec![(
-                FrontAct::Send(words),
-                FrontWant::Log { shown: front, unknown: if front { None } else { Some(words) } },
-            )],
-        ));
+        let mut steps = vec![(
+            FrontAct::Send(words),
+            FrontWant::Log { shown: front, unknown: if front { None } else { Some(words) } },
+        )];
+        if front {
+            for shown in [false, true] {
+                steps.push((FrontAct::Send(words), FrontWant::Log { shown, unknown: None }));
+            }
+        }
+        rows.push((name, front, true, steps));
     }
     let printed = local_link("127.0.0.1:8367", FRESH_SECRET);
     for (name, line) in [

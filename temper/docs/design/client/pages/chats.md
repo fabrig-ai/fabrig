@@ -2,85 +2,91 @@
 
 ## 1. The page
 
-- **The Chats page** (the greenfield mock's `chats.html`): `Chats { filter }`,
-  a page of the frame and no pane, a main with the token `CHATS_PAGE`,
-  drawn as the mock's `.main` and `.col`, in this order:
-  - *Its head,* `.intro`: `.kicker` "PROJECT · chats"; the level-1
-    `.headline` "Talk to an agent about OWNER/NAME.", OWNER/NAME the
-    project's home repository, read as Home reads it, or "Talk to an
-    agent." with none; `.lede` "A chat answers a question or changes the
-    code."
-  - *With no repository* (`home.md`, 1, *A project with no repository*), `.band.quiet-band`:
-    `.tag` "No repository yet", "A chat in PROJECT starts once a repository
-    is in, in its own copy of it." and a `.btn.small` link "Adopt a
-    repository", to `Adopt { project }`.
-  - *The list,* `.section`: `.section-head` with `.filters` at its left,
-    "All", "Live" and "Closed", no "Drafts" (`../../draft/ways-only.md`, 7),
-    pressed-or-not buttons that filter in the page, reading nothing, the filter
-    being in the page's address (`../web/addresses.md`, 1), a filter chosen a move, as
-    the inbox's; and `.btn.small` "+ New chat" at its right, a link to `NewChat`.
-    The chats' query names
-    `CHAT_PART`, so each row comes with its document's description, and a
-    note written later comes with its row's next delivery
-    (`../forge/parts.md`, 5); the page reads no notes, and watches the
-    person's facts. Read every live row as in `work.md`, 1, *Complete live
-    lists*. Its ended group is read again only as its mark grows
-    (`../forge/parts.md`, 6).
-  - *Its rows,* `.goal-rows` and `.goal-row`: the live group's lines by last
-    activity and the ended page's by when each ended, merged newest first,
-    a tie by the lower number first, each row one link: its number's, whose
-    `::after` covers the row. A row's top line, `.top.mono`, holds at its
-    left "T9", then for an Ask temper chat " · Ask temper", for a chat with a
-    document " · writes away-mode.md", then for a goal the person started from it
-    " · started goal TITLE", TITLE from the goal's chip by `Subject::Chips`, and at
-    its right its status, " · " and its age. The status is the bar's (one word for
-    one state in both places, and "Closed" for every ended chat, as the
-    filter says it; the user's pick, 10-23), in lower case by the look
-    alone (the terminal keeps its words), `.state-needs` while it waits on
-    the person: the tokens `STATUS_YOURS` and `STATUS_WAITING`. A chat
-    waiting on its delegates says a row's state, "waiting on a goal",
-    "waiting on 3", "waiting on a delegate" until its lone delegate's read answers,
-    the page holding that read for each live line under its filter, none
-    under "Closed" (`../tui/pages/waiting.md`, 3, *A row's state* and
-    *The lone delegates' reads*). Its age is
-    Home's short form (`../view.md`, 6, *span*): when it ended or was last active.
-    Under it `.line`, its title, `.goal-row.ended .line` on an ended chat.
-    A row names no project: the page is one project's. Its own spend, "N
-    spent", "1 delegate" or "N delegates" while it has live ones, and on an
-    ended line whose retention is Kept "Closed. Its transcript is kept."
-    stay in the view and are hidden in the browser; no other line claims
-    that its transcript stays.
-  - *Following its chat* (the user's finding of 2026-12-06: on the TUI's
-    launchpad a chat's row said "waiting on your words" through its runs,
-    and another's "waiting on 1" for half an hour after its last delegate
-    ended): a chat's line, here, on Home's rows (`home.md`, 1.1) and on
-    the TUI's launchpad (`../tui/pages/launchpad.md`, 4), says what the
-    chat's own page says, as the live list's watch delivers it: "working",
-    or the run's other words, while a run works, then what it waits on;
-    its delegate wait by the live delegates its line counts now, none
-    once the last has ended. Its time is the chat's last activity, which
-    moves on the person's words, on news, on each committed turn and on a
-    delegate's end, so a run or the person's words date it then. A whole
-    window is taken as it is delivered, a cut one once the walk it starts
-    ends (`tasks.md`, 1.1). Why: the row is what the person picks a chat
-    by, and one that says the chat waits while it works, or names a wait
-    that has ended, sends them to the wrong chat or away from the right
-    one. A row never says a bare count: "waiting on a delegate" for one
-    it can't name (`../tui/pages/waiting.md`, 3, *A row's state*).
-  - *With no line to show,* once its reads have answered, `.empty`, "None.",
-    under every filter.
-  - *"More closed chats",* under "All" or "Closed" while an older page of
-    ended chats remains, a `.btn.quiet.small` under the rows, reads it, in
-    place of the last.
+`Chats { filter }` is a project page in the frame, with no pane. Its
+main carries `CHATS_PAGE`; the browser's document title is "Chats".
 
-  On a phone, as the mock: `.headline` 25 px, `.goal-row { padding: 12px 0
-  }`, `.goal-row .line { font-size: 15px }`; the frame's top bar and tab bar
-  stay.
+- **The head.** "PROJECT · Chats" and "+ New chat" share the top line, as
+  on Changes; the link goes to `NewChat`. The compact level-1 headline
+  counts the whole live list, independent of the selected filter: "Four
+  chats live.",
+  "One chat live." or "No chats live." When a live chat waits on the
+  person, add "One waits on you." or "N wait on you." in the signal
+  colour, with N in words as on Changes. An unanswered or refused live
+  read does not assert a count. Below it, muted facts show `OWNER/NAME`
+  as Home reads it, and "last active AGE ago", separated by a dot when
+  both show. Use the newest live chat's last activity, or the newest
+  closed chat's last activity when there are no live rows.
+- **The filters.** "All", "Live" and "Closed" are Work's pill buttons,
+  pressed according to the address (`../web/addresses.md`, 1); a filter
+  chosen is a move. "Live · N" gives the count once known. Closed has no
+  count because its rows come a page at a time. With no repository, omit
+  that fact and keep the "No repository yet" band below the filters,
+  with "A chat in PROJECT starts once a repository is in, in its own
+  copy of it." and "Adopt a repository" to `Adopt { project }`
+  (`home.md`, 1, *A project with no repository*).
+- **The sections.** All shows both lists; Live and Closed show their
+  own. An empty section is omitted. Each has a ruled head like Work's:
+  the section title at the left, its muted byline at the right. "Live · N",
+  "what waits on you first, then latest": the chats waiting on the
+  person first, then the others, each group newest by last activity.
+  "Closed", "newest first": newest by end time. Ties go by the lower
+  task number. "More closed chats" reads the next page while there is
+  one, under All or Closed. Where the sections go, say "Reading chats…"
+  while waiting for the list, the refusal when refused, or "None." once
+  the selected reads answer with nothing to show.
+- **A browser row.** One ruled line about 40 px high, with columns for
+  kind, title and context, age, and state. A row names no project: the
+  page is one project's. Work's outlined tag says "chat"; Ask temper
+  uses Work's teal "Ask" tag, with its night colours. The title links to
+  `/chats/N`, covering the row with its `::after`; no task number is
+  drawn. Context reads "writes" followed by the document's filename in
+  mono, or "started goal TITLE", with the goal's title linking to
+  `/work/N` above the row's cover. A long line cuts the context first, then the title with
+  an ellipsis. Hover underlines the title; keyboard focus outlines the
+  row 2 px in ink, 2 px out. Age is Home's short span (`../view.md`, 6,
+  *span*), from last activity or the end, in muted mono. State is plain
+  text: "working" in good, "waiting on your words" and "needs you" in
+  signal, delegate waits and other states in ordinary ink. "Needs you"
+  replaces "waiting on an answer from you" in the row and the chat's bar.
+  A closed row has a muted title and a faded tag, and says no state.
+- **On a phone** (760 px and under), the frame keeps its top bar and
+  tabs (`../view-navigation.md`, 1). Sections are spaced 28 px apart
+  instead of 32 px. The tag and title sit on the first line; age and
+  state sit on the second, under the title, with age left-aligned.
+- **In the terminal,** keep the introductory heading and lede and the
+  list's own form: a numbered chat link is the row's command, followed by
+  its context, state, age and title. Merge the selected rows by last
+  activity or end time, newest first, ties by lower number. Spend,
+  delegate counts and "Closed. Its transcript is kept." (only for a
+  closed chat with Kept retention) stay in the view and are hidden in
+  the browser.
+
+**The reads.** The person's facts are watched. The chats query names
+`CHAT_PART`, so each row comes with its document's description, and a
+note written later comes with its row's next delivery; the page reads
+no notes (`../forge/parts.md`, 5). A goal's title comes from its chip by
+`Subject::Chips`. Read every live row as in `work.md`, 1, *Complete live
+lists*. The ended group is read again only as its mark grows
+(`../forge/parts.md`, 6).
+
+**Following its chat.** A chat's line, here, on Home (`home.md`, 1.1) and
+on the TUI's launchpad (`../tui/pages/launchpad.md`, 4), says what the
+chat's own page says, as the live list's watch delivers it: while a run
+works, "working" or the run's other words, then what it waits on. The
+delegate wait reflects the delegates still live: "waiting on a goal",
+"waiting on 3", or "waiting on a delegate" while a lone delegate is
+not yet named, and no delegate wait after the last one ends. The page
+holds the lone delegate's read for each live line under its filter, none
+under Closed (`../tui/pages/waiting.md`, 3, *A row's state* and *The lone
+delegates' reads*). Last activity moves on the person's words, on news,
+on each committed turn and on a delegate's end. A whole window is taken
+as it is delivered, a cut one once the walk it starts ends (`tasks.md`,
+1.1). The row is what the person picks a chat by; a stale wait can send
+them to the wrong chat or away from the right one.
 
 ## 2. Open questions
 
-- **What a chat did, on its line** (the same request): its chat's line
-  says "landed · 1 h" where the chat's delegates landed. The chats' list
-  gives a chat's state, not what its delegates landed, so saying it takes
-  one read per row. Default: the chat's state as `Chats` words it,
-  "closed · 1 h".
+- **What a chat did, on its line.** The chat's line could say "landed · 1 h"
+  where its delegates landed. The list gives the chat's state, not what
+  its delegates landed, so saying it takes one read per row. Default:
+  show the closed chat's age without claiming an outcome.

@@ -128,6 +128,20 @@ impl Document {
     pub fn asked(&self) -> &[api::Script] {
         &self.scripts.asked
     }
+    /// Largest reply delay admitted by any script or by the document's default.
+    #[must_use]
+    pub fn longest_reply(&self) -> Duration {
+        let mut longest = self.pace.max;
+        for scripts in [&self.scripts.cued, &self.scripts.asked] {
+            for script in scripts.as_ref() {
+                if let Some(pace) = script.pace {
+                    longest = longest.max(pace.max);
+                }
+            }
+        }
+        longest
+    }
+
     #[must_use]
     pub fn listen(&self) -> SocketAddr {
         self.listen

@@ -5,7 +5,9 @@ use super::*;
 use forge::playground_story::TourStart;
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_protocol_engine_clients as kit;
-use skein_lib::List;
+use skein_fake_forge_domain::{self as fake, api as raw};
+use skein_forge::api;
+use skein_lib::{List, Queue};
 use temper_client_domain_forge::forge as client;
 use temper_client_protocol_wire::{self as wire, v1 as w};
 use temper_engine_service_vocabulary::{family, forges::Forges};
@@ -121,6 +123,82 @@ fn accept_offer(
         panic!("the ordinary accept did not succeed: {answer:?}");
     };
     (task, goals)
+}
+
+/// Push a scripted worker's files at its admitted head, then forward the deliveries.
+pub(super) fn push_files(
+    d: &mut Driver,
+    run: &engine::Assignment,
+    title: &[u8],
+    edits: &[(&[u8], &[u8])],
+) -> api::Commit {
+    let checkout = &run.workspace.repositories[0];
+    let branch = checkout.push.as_ref().expect("patch writer");
+    let repository = [checkout.owner.as_ref(), b"/", &checkout.name].concat();
+    let stand = d.forge.as_mut().expect("Whiteboard forge");
+    let (fake, env) = stand.laying();
+    let expected = fake.branch(&repository, branch);
+    let base = match &checkout.start {
+        engine::ForgeStart::Commit(commit) => fake::commit_count(commit),
+        engine::ForgeStart::Base(branch) | engine::ForgeStart::Branch(branch) => fake.branch(&repository, branch),
+        other => panic!("the producer starts at one forge head: {other:?}"),
+    }
+    .expect("checkout base");
+    let tree = &fake.object(base).expect("base tree").tree;
+    let files = tree
+        .iter()
+        .filter(|(path, _)| !edits.iter().any(|(edit, _)| path.as_ref() == *edit))
+        .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
+        .chain(edits.iter().map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() }))
+        .collect();
+    let head = fake::commit_tree(fake, &env.limits, Some(base), None, files, title).expect("worker commit");
+    push(d, (history::CHANNEL, run.task, run.attempt), checkout, expected, head);
+    fake::commit_bytes(head)
+}
+
+fn push(
+    d: &mut Driver,
+    attempt: (Token, u64, u64),
+    checkout: &engine::ForgeRepository,
+    expected: Option<u64>,
+    head: u64,
+) {
+    let branch = checkout.push.as_ref().expect("writer branch");
+    admit_patch(d, attempt, checkout, expected.map(fake::commit_bytes), fake::commit_bytes(head));
+    let (forge, env) = d.forge.as_mut().expect("Whiteboard forge").laying();
+    let reply = Token::new(220);
+    let git = if expected.is_some() {
+        raw::Git::Push { branch: branch.clone(), commit: head, expected }
+    } else {
+        raw::Git::PushNew { branch: branch.clone(), commit: head }
+    };
+    let mut out = Queue::uncapped();
+    fake::step(
+        forge,
+        env,
+        fake::Event::Call {
+            reply_to: ReplyTo::new(reply),
+            user: 1,
+            repository: [&*checkout.owner, b"/", &checkout.name].concat().into(),
+            op: raw::Op::Git(git),
+        },
+        &mut out,
+    );
+    fake::fire(forge, env, &mut out);
+    let answer = out.iter().find_map(|out| match out {
+        fake::Request::Reply { to, result } if *to == ReplyTo::new(reply) => Some(result),
+        _ => None,
+    });
+    assert!(
+        matches!(answer, Some(Ok(raw::Answer::Pushed(raw::Pushed::Pushed) | raw::Answer::PushNew { existing: None }))),
+        "admitted push: {answer:?}"
+    );
+    forge.reclaim();
+    let stand = d.forge.as_ref().expect("Whiteboard forge");
+    let hints: Vec<_> = out.iter().filter_map(|hook| stand.hint(hook)).collect();
+    for hint in hints {
+        d.send(hint);
+    }
 }
 
 fn admit_patch(

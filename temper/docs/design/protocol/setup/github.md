@@ -68,8 +68,9 @@ listener's (`../../client/forge/README.md`, the browser's steps).
    script doesn't run or the page was reached through the browser's
    history; its headers allow a form to `<web>` alone, keep no copy
    and send no referrer.
-3. **GitHub's form:** temper proposes `temper`, without a suffix. If
-   GitHub says the name is taken, the person can change it on that form.
+3. **GitHub's form:** temper proposes `temper-` followed by six random
+   lowercase hex digits, since GitHub reserves `temper` for an account.
+   If GitHub says the name is taken, the person can change it on that form.
    The person creates the App under their own account. Nothing asks for
    an organization: the App is public, so
    GitHub's install page offers every account the person may install

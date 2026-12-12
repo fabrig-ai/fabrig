@@ -261,15 +261,20 @@ pub(super) fn read_arrival(page: &mut Page<()>, arrival: &Arrived) {
     }
 
     go(page, Address::Chats { filter: ChatsFilter::All });
+    let live = b"Live chats";
     for title in CHATS {
-        see(page, title);
+        let link = Find::exactly_named(Role::Link, title)
+            .within(Box::new([Target::ExactRole { role: Role::List, name: live.as_slice().into() }]));
+        page.wait(&link, Some(&Act::Press), BOUND)
+            .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(title)));
     }
     let nodes = page.tree().nodes();
     let (index, list) = nodes
         .iter()
         .enumerate()
-        .find(|(_, node)| node.role == Role::List && node.name.as_deref() == Some(b"Your chats"))
-        .expect("chat list");
+        .find(|(_, node)| node.role == Role::List && node.name.as_deref() == Some(live))
+        .expect("live chat list");
+    assert!(!nodes.iter().any(|node| node.role == Role::List && node.name.as_deref() == Some(b"Closed chats")));
     assert_eq!(
         nodes[index..index + skein_lib::usize_of(list.size)].iter().filter(|node| node.role == Role::Item).count(),
         CHATS.len()

@@ -20,6 +20,24 @@ fn only_whiteboard_has_room_for_its_arrival_rate() {
 }
 
 #[test]
+fn whiteboards_agent_waits_longer_than_every_scripted_reply() {
+    let screenplay = temper_fake::whiteboard::load().expect("checked screenplay");
+    let scripts: Value = serde_json::from_slice(screenplay.scripts()).expect("expanded scripts");
+    let longest = ["asked", "cued"]
+        .into_iter()
+        .flat_map(|group| scripts[group].as_array().expect("scripts"))
+        .map(|script| {
+            let reply = &script["pace"]["reply_ms"];
+            reply.as_u64().or_else(|| reply["max"].as_u64()).expect("script reply pace")
+        })
+        .max()
+        .expect("some scripts");
+    let agent = WHITEBOARD.configuration().agent.expect("Whiteboard hosted agent").configuration();
+    let head = agent.domain.limits[0].head;
+    assert!(head > skein_lib::Duration::from_millis(longest), "{head:?} must leave margin past {longest} ms");
+}
+
+#[test]
 fn whiteboard_worker_starts_at_its_default_forge() {
     let input = skein_ui_web::bridge::Start { story: b"whiteboard".as_slice().into(), seed: SEED, start: Wall::EPOCH };
     let mut slices = story::start_slices(&input, Time::ZERO).expect("the worker resolves Whiteboard");

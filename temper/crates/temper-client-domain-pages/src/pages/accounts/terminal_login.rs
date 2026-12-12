@@ -32,13 +32,15 @@ impl Terminal {
     }
 }
 pub fn offer(root: &mut dyn Routing, env: &Env<Limits>, terminal: u64) {
-    let login = root.parts().terminal;
-    if login.handle.is_some() {
+    let parts = root.parts();
+    if parts.terminal.handle.is_some() {
         return;
     }
-    // Accounts occupies MAX; both global watches stand outside increasing page handles.
-    let handle = Handle { asker: Owner::Pages.asker(), number: u64::MAX.checked_sub(1).expect("global handle") };
-    login.handle = Some(handle);
+    // Allocate from the page sequence rather than borrowing a fixed reader handle.
+    super::super::collect_page_handles(parts.pages);
+    let handle = super::super::handle(&mut parts.pages.next);
+    super::super::share_page_handles(parts.pages);
+    parts.terminal.handle = Some(handle);
     root.request(
         env,
         crate::pages::Request::Client(jig_client::Event::Watch {

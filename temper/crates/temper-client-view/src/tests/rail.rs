@@ -51,7 +51,7 @@ fn the_new_box_is_a_link_to_new_chat() {
             let parts = children(entry);
             assert_eq!(parts.len(), 1);
             assert_eq!(parts[0].role, Role::Link);
-            assert_eq!(parts[0].name.as_deref(), Some(b"New change".as_slice()));
+            assert_eq!(parts[0].name.as_deref(), Some(b"New chat".as_slice()));
             let id = parts[0].id;
             assert_eq!(
                 crate::href(&mut view, id, root.pages().me(root.client())).as_deref(),
@@ -409,8 +409,8 @@ fn current_names(tree: &Tree, style: Style) -> Vec<&[u8]> {
 }
 
 #[test]
-fn a_chat_is_never_goals() {
-    for (asking, expected) in [(false, &[][..]), (true, &[b"Ask temper".as_slice()][..])] {
+fn a_chat_selects_chats_or_ask_temper() {
+    for (asking, expected) in [(false, &[b"Chats".as_slice()][..]), (true, &[b"Ask temper".as_slice()][..])] {
         let (mut root, me, chat) = f::root_at(Address::Chat { task: GOAL_TASK }, &f::domain_limits());
         with_goal_fact(&mut root, me, Some(true));
         let asking_me = f::asking_me(root.pages().me(root.client()).unwrap().clone());
@@ -430,7 +430,7 @@ fn a_chat_is_never_goals() {
                 assert_eq!(tabs[0].styles.as_slice().contains(&look::TABBAR_ASK), asking);
                 assert_eq!(current_names(view.tree(), look::TABBAR), expected);
                 let ask = children(tabs).into_iter().find(|n| n.name.as_deref() == Some(b"Ask temper")).unwrap();
-                assert_eq!(f::nodes_text(styled(view.tree(), look::TABBAR)).as_ref(), b"HomeNeedsAsk");
+                assert_eq!(f::nodes_text(styled(view.tree(), look::TABBAR)).as_ref(), b"HomeNeedsChatsAsk");
                 assert_eq!(ask.states.as_slice().contains(&State::Current), asking);
             }
         }
@@ -449,9 +449,9 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
         (Address::Goals { project: f::PROJECT, filter: GoalsFilter::All }, "Work"),
         (Address::Changes { project: f::PROJECT }, "Work"),
         (Address::Tasks { project: f::PROJECT, task: Some(19), view: d::address::TasksView::all(), raw: false }, ""),
-        (Address::Chats { filter: ChatsFilter::All }, ""),
-        (Address::NewChat, ""),
-        (Address::Chat { task: 9 }, ""),
+        (Address::Chats { filter: ChatsFilter::All }, "Chats"),
+        (Address::NewChat, "Chats"),
+        (Address::Chat { task: 9 }, "Chats"),
         (Address::Task { task: 9 }, ""),
         (Address::Team { project: f::PROJECT, role: None }, "Team"),
         (Address::Team { project: f::PROJECT, role: Some(52) }, "Team"),
@@ -519,14 +519,14 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             let mut names = vec![Some(b"Home".as_slice()), Some(b"Needs you")];
             let work = home != b"/home";
             if work {
-                names.push(Some(b"Work"));
+                names.extend([Some(b"Work".as_slice()), Some(b"Chats")]);
             }
             if team {
                 names.push(Some(b"Team"));
             }
             names.extend([Some(b"Ask temper".as_slice()), None, Some(b"How work runs")]);
             assert_eq!(nav.iter().map(|n| n.name.as_deref()).collect::<Vec<_>>(), names);
-            let sep = nav[3 + usize::from(work) + usize::from(team)];
+            let sep = nav[3 + 2 * usize::from(work) + usize::from(team)];
             assert_eq!(sep.role, Role::Slot);
             assert_eq!(sep.styles.as_slice(), [look::RAIL_SEP]);
             let expected =
@@ -540,7 +540,7 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
             let rows: Vec<_> = nav.into_iter().filter(|n| n.role == Role::Link).map(|n| n.id).collect();
             let mut hrefs = vec![home, needs];
             if work {
-                hrefs.push(b"/Shop/work");
+                hrefs.extend([b"/Shop/work".as_slice(), b"/chats"]);
             }
             if team {
                 hrefs.push(b"/Shop/team");
@@ -556,9 +556,14 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                     current == "Ask temper"
                 );
                 let links = children(styled(view.tree(), look::TABBAR));
-                assert_eq!(f::nodes_text(styled(view.tree(), look::TABBAR)).as_ref(), b"HomeNeedsAsk");
+                let mut tab_hrefs = vec![home, needs];
+                if work {
+                    tab_hrefs.push(b"/chats");
+                }
+                tab_hrefs.push(b"/Shop/ask");
                 let ids: Vec<_> = links.iter().map(|n| n.id).collect();
-                for (id, href) in ids.into_iter().zip([home, needs, b"/Shop/ask"]) {
+                assert_eq!(ids.len(), tab_hrefs.len());
+                for (id, href) in ids.into_iter().zip(tab_hrefs) {
                     assert_eq!(crate::href(&mut view, id, root.pages().me(root.client())).as_deref(), Some(href));
                 }
                 assert_eq!(
@@ -566,11 +571,15 @@ fn rail_and_tabbar_keep_the_order_addresses_current_states_and_count() {
                         .iter()
                         .map(|n| n.name.as_deref().unwrap())
                         .collect::<Vec<_>>(),
-                    [b"Home".as_slice(), b"Needs", b"Ask temper"]
+                    if work {
+                        vec![b"Home".as_slice(), b"Needs", b"Chats", b"Ask temper"]
+                    } else {
+                        vec![b"Home".as_slice(), b"Needs", b"Ask temper"]
+                    }
                 );
                 assert_eq!(
                     current_names(view.tree(), look::TABBAR),
-                    if ["Home", "Needs you", "Ask temper"].contains(&current) {
+                    if ["Home", "Needs you", "Chats", "Ask temper"].contains(&current) {
                         vec![if current == "Needs you" { b"Needs".as_slice() } else { current.as_bytes() }]
                     } else {
                         vec![]
@@ -931,7 +940,7 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
                 "[9] Home",
                 "[10] Needs you (current)",
                 "[11] How work runs",
-                "[12] New change",
+                "[12] New chat",
                 "[13] Deployment",
             ][..],
         ),
@@ -946,10 +955,11 @@ fn the_terminal_numbers_the_rail_and_keeps_the_first_line() {
                 "[10] Home",
                 "[11] Needs you",
                 "[12] Work",
-                "[13] Team (current)",
-                "[14] How work runs",
-                "[15] New change",
-                "[16] Deployment",
+                "[13] Chats",
+                "[14] Team (current)",
+                "[15] How work runs",
+                "[16] New chat",
+                "[17] Deployment",
             ][..],
         ),
     ] {
@@ -1001,12 +1011,12 @@ fn navigation_keeps_the_project_pages_and_current_entry() {
                     names,
                     if style == look::RAIL_NAV {
                         if people == Some(2) {
-                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"Team", b"How work runs"]
+                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"Chats", b"Team", b"How work runs"]
                         } else {
-                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"How work runs"]
+                            vec![b"Home".as_slice(), b"Needs you", b"Work", b"Chats", b"How work runs"]
                         }
                     } else {
-                        vec![b"Home".as_slice(), b"Needs"]
+                        vec![b"Home".as_slice(), b"Needs", b"Chats"]
                     }
                 );
                 let expected = if style == look::RAIL_NAV { vec![b"Work".as_slice()] } else { vec![] };

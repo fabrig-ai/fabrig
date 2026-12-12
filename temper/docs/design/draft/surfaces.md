@@ -22,14 +22,16 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
   knows; the terminal is where they direct, working with agents at
   length (`whole-story.md`, section 2; `tui.md`, section 2). The phone is
   the web at a glance.
-- **A rail of five, then the process.** Home, Needs you, Work, Team and
-  Ask temper; then How work runs; Away, Deployment and the person at its
-  foot (section 2).
+- **A rail of six, then the process.** Home, Needs you, Work, Chats, Team
+  and Ask temper; then How work runs; Away, Deployment and the person at
+  its foot (section 2).
 - **Across projects where the person is.** Home and Needs you read every
   project; Work, Team and How work runs are a project's.
-- **Chats leave the rail.** A conversation is filed with what it is
-  about, a goal's or a role's, and is had in the terminal. Work lists the
-  chats that started work, and Ask temper keeps its entry.
+- **Chats has a place of its own.** A person can find their project's
+  chats from the rail or the phone's Chats tab, even before starting one.
+  A conversation is also filed with what it is about, a goal's or a role's,
+  and is had in the terminal. Work lists the chats that started work, and
+  Ask temper keeps its entry.
 - **Settings splits.** How work runs is the project's process, changed
   by proposal (section 7); Deployment keeps accounts, forges, models,
   workers, members and limits (section 8).
@@ -50,9 +52,9 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
 
 - **Its order:** temper's mark, a link to Home; the switcher; "Home";
   "Needs you", with the count across what it shows in the signal colour,
-  left out at zero; "Work"; "Team", while the project shows it (section
-  12); "Ask temper"; a hairline; "How work runs"; then "+ New draft or
-  change". At its foot: the Away switch, while it shows; on All
+  left out at zero; "Work"; "Chats"; "Team", while the project shows it
+  (section 12); "Ask temper"; a hairline; "How work runs"; then "+ New chat".
+  At its foot: the Away switch, while it shows; on All
   projects it sets every project the person is in, and reads "Away on 2
   of 4" while they differ; "Deployment"; the person's menu; the night switch, as today (`../client/view-navigation.md`,
   1).
@@ -60,10 +62,12 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
   second project. On Home and Needs you it is where a sign-in lands. Work,
   Team and How work runs are a project's: chosen under All projects, they
   open on the project last open, the switcher saying which.
-- **Chats leave the rail.** `Chats` keeps its address, reached from
-  Work's Chats filter (section 5) and from a chat's bar. A conversation is
-  filed with what it is about: a goal's on its goal's page, a role's on
-  Team (section 6), Ask temper's under its own entry.
+- **Chats follows Work.** `Chats` keeps its address. The rail opens it
+  without a filter or a count, on project pages outside the To begin cut;
+  there is no Chats entry across projects. Work's Chats filter (section 5)
+  and a chat's bar keep their ways in. A conversation is filed with what
+  it is about: a goal's on its goal's page, a role's on Team (section 6),
+  Ask temper's under its own entry.
 - **Goals and Changes fold into Work** (section 5). Their addresses stay,
   as Work's filters, so that links and tests hold.
 - **Settings splits.** The rail's "Settings" goes: its How work runs and
@@ -74,13 +78,11 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
   person's menu and the night switch at the foot, today's "Settings"
   being those two. A new project's Home asks for one deliberate choice,
   as today. Its mockup: `pair/first-run.html`.
-- **"+ New draft or change"** takes `div.temper-rail-new`'s place: a
-  dashed box whose menu offers "Draft", "A design session that ends in a
-  goal", best had in the terminal; "Change", "Ask for one change"; and
-  "Ask temper". A project at Pair (section 12) shows "+ New change" alone.
+- **"+ New chat"** is the dashed box's link to New chat, with no menu.
+  While To begin shows, the box opens its sheet instead.
 - **On a phone** the rail is the top bar, the switcher and the Away chip,
-  and a tab bar of four closes the page (section 10). The terminal's line
-  shell keeps no tab bar, as today.
+  and tabs close the page (section 10). The terminal's line shell keeps
+  no tab bar, as today.
 
 ## 3. Home
 
@@ -309,8 +311,10 @@ the terminal. Reasons: `whole-story.md` and `whole-story.notes.md`.
 
 ## 10. The phone
 
-- **Four tabs:** Home, Needs (with its count), Work, Ask. The top bar
-  holds the switcher, All projects first, and the Away chip.
+- **Four tabs on a project page:** Home, Needs (with its count), Chats,
+  Ask. Chats shows where its rail entry does; Ask shows where it is
+  offered. To begin keeps Home, Ask and Deployment. The top bar holds
+  the switcher, All projects first, and the Away chip.
 - **One tap:** a need's recommended choice is a full-width button on
   Home's card and on the need's page; "More" opens the need. An approval's
   or a sign-off's is "Review on GitHub ↗" or "Sign off on Forgejo ↗",
@@ -561,8 +565,6 @@ Focused and fuzzy tests only; a walk and a render check follow landing.
   phone.
 - **Repositories:** at How work runs' foot, or in Deployment. Default:
   How work runs, since a project's repositories are its own.
-- **`Chats`:** kept at its address and reached from Work, or folded
-  away. Default: kept.
 - **The drafter on the web:** the same session read in a chat's Split,
   or the terminal's alone. Default: both, as a chat is.
 - **One brief across projects,** written per person: which project's

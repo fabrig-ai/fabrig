@@ -1061,12 +1061,9 @@ fn non_delegate_status_words_keep_their_precedence() {
     fixtures::task::phase(&mut held, c::ChipPhase::Held { reason: c::HoldCategory::EffectFailed, revision: 1 });
     let mut account = fixtures::terminal::state_task(1);
     account.run_wait = Some(c::TaskRunWait::Account { account: None, source: None, why: c::TaskWaitWhy::Empty });
-    for (task, expected) in [
-        (person, b"waiting on an answer from you".as_slice()),
-        (paused, b"Paused"),
-        (held, b"Held"),
-        (account, b"Waiting for an account"),
-    ] {
+    for (task, expected) in
+        [(person, b"needs you".as_slice()), (paused, b"Paused"), (held, b"Held"), (account, b"Waiting for an account")]
+    {
         let root = asking_task_root(task, true, 1);
         let view = fixtures::browser_page_view(&root);
         assert_eq!(view.tree().nodes()[styled(view.tree(), crate::look::STATUS_LINE)].name.as_deref(), Some(expected));

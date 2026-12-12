@@ -40,7 +40,7 @@ fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration
     )
     .expect("checked Whiteboard LLM at the browser's endpoint");
     let provider = u32::try_from(provider["number"].as_u64().expect("scripted provider")).expect("provider number");
-    let mut deployment = documents::configuration::whiteboard(document, llm.listen());
+    let mut deployment = documents::configuration::whiteboard(document, llm.listen(), llm.longest_reply());
     deployment.demo = Some(temper_service::settings::Demo {
         provider,
         key_file: llm.key().into(),

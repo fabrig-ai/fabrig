@@ -11,9 +11,10 @@ use skein_lib::{List, Queue, Writer, bytes};
 
 const STATE: &[u8] = b"0123456789abcdef0123456789abcdef";
 const SECRET: &[u8] = b"hunter2-manifest-secret";
-const NAME_BYTES: u32 = 3;
-// Compact JSON for the given fixture and kit name.
-const MANIFEST_BYTES: u32 = 651;
+const NAME_DRAW: [u8; 3] = [0x01, 0xab, 0xef];
+const NAME_BYTES: u32 = 10; // kit-01abef
+// Compact JSON for the given fixture and proposed name.
+const MANIFEST_BYTES: u32 = 665;
 
 #[expect(clippy::disallowed_macros, reason = "test checks Debug against secret byte spellings")]
 fn diagnostic(text: &str) {
@@ -52,7 +53,7 @@ fn events() -> [Event; 6] {
     ]
 }
 fn make(given: &Given, target: &Target, state: &[u8]) -> Need {
-    let mut machine = Manifest::new(given, target, state).expect("checked inputs");
+    let mut machine = Manifest::new(given, target, state, NAME_DRAW).expect("checked inputs");
     let need = go(&mut machine, Event::Begin);
     silent(&mut machine);
     need
@@ -118,7 +119,7 @@ fn wanted(given: &Given) -> List<Token> {
     for token in [
         Token::ObjectStart,
         key(b"name"),
-        string(b"kit"),
+        string(b"kit-01abef"),
         key(b"url"),
         string(&given.url),
         key(b"public"),
@@ -132,7 +133,7 @@ fn wanted(given: &Given) -> List<Token> {
         key(b"hook_attributes"),
         Token::ObjectStart,
         key(b"url"),
-        string(b"https://kit.invalid/"),
+        string(b"https://kit-01abef.invalid/"),
         key(b"active"),
         Token::True,
         Token::ObjectEnd,
@@ -222,8 +223,8 @@ fn the_name_and_manifest_hold_at_the_bound() {
         assert_eq!(manifest.len(), usize::try_from(MANIFEST_BYTES).expect("manifest bound fits"));
         check_json(&manifest, &given);
     }
-    let login = b"A-0";
-    Manifest::new(&given, &Target::Org(login.as_slice().into()), STATE).expect("login at its bound");
+    let login = b"ABC-def123";
+    Manifest::new(&given, &Target::Org(login.as_slice().into()), STATE, NAME_DRAW).expect("login at its bound");
 }
 // Make the personal target as long as the JSON, plus the requested excess.
 fn target_bound_given(excess: usize) -> Given {
@@ -308,14 +309,14 @@ fn a_manifest_refuses_a_bad_target_or_state() {
         (Target::Personal, b"0123456789abcdef0123456789abcdeF", Place::State),
         (Target::Personal, b"0123456789abcdef0123456789abcdeg", Place::State),
     ] {
-        let refused = Manifest::new(&given, &target, state).expect_err("invalid input");
+        let refused = Manifest::new(&given, &target, state, NAME_DRAW).expect_err("invalid input");
         assert_eq!(refused, Refused { place, other: None });
         diagnostic(&format!("{refused:?}"));
     }
     let mut invalid = given;
     invalid.url = SECRET.into();
     assert_eq!(
-        Manifest::new(&invalid, &Target::Org(Box::new([])), b"").expect_err("given checked first"),
+        Manifest::new(&invalid, &Target::Org(Box::new([])), b"", NAME_DRAW).expect_err("given checked first"),
         Refused { place: Place::Url, other: None }
     );
 }
@@ -339,7 +340,7 @@ fn a_manifest_rejects_an_out_of_order_event_and_ends_once() {
         if event == Event::Begin {
             continue;
         }
-        let mut machine = Manifest::new(&given, &Target::Personal, STATE).expect("checked inputs");
+        let mut machine = Manifest::new(&given, &Target::Personal, STATE, NAME_DRAW).expect("checked inputs");
         assert_eq!(go(&mut machine, event), stopped());
         silent(&mut machine);
     }

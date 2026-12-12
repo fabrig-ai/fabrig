@@ -23,8 +23,8 @@ row:
                                            ──────
    Thinking     hidden                           what the agent thinks, before its words
    Theme        auto                             light or dark, or as your terminal says
-   Your dial    as set                           how much agents ask you on fabrig
-   Status agent off                              a brief for each person on fabrig
+   Your dial    as set                                      how much agents ask you
+   Status agent off                  a brief in the Home page and in the TUI Status
 ```
 
 - **Its name,** "Config", the TUI's own word, the tab row's last, with
@@ -44,19 +44,18 @@ row:
     (`README.md`, 2, *`/theme`*), which stays; its hint "light or dark,
     or as your terminal says".
   - *Your dial:* "hands-on", "as set" or "hands-off", the person's dial
-    on the launchpad's project (3); its hint "how much agents ask you
-    on PROJECT", PROJECT that project's name as the quiet line's left
-    names it. While its request is out (3) the value is dim
-    (`tui-hint`). The row is drawn only while the dial's document is
-    delivered: not while it is unread, refused or ended, as the
-    browser's select is not (`../../pages/settings-workflow.md`, 1,
-    *Its rows*), so the tab draws two rows then.
+    on the launchpad's project (3); its hint "how much agents ask you".
+    While its request is out (3) the value is dim (`tui-hint`). The row
+    is drawn only while the dial's document is delivered: not while it
+    is unread, refused or ended, as the browser's select is not
+    (`../../pages/settings-workflow.md`, 1, *Its rows*), so the tab draws
+    two rows then.
   - *Status agent:* "off" or "on", the project's status agent on the
-    launchpad's project (4); its hint "a brief for each person on
-    PROJECT", PROJECT named as Your dial's hint names it. While its
-    change is out (4) the value is dim (`tui-hint`). The row is drawn
-    only once its read has answered, and only while `me`'s role on the
-    project is owner, the role Rename and Delete project read
+    launchpad's project (4); its hint "a brief in the Home page and in
+    the TUI Status". While its change is out (4) the value is dim
+    (`tui-hint`). The row is drawn only once its read has answered, and
+    only while `me`'s role on the project is owner, the role Rename and
+    Delete project read
     (`../../view-navigation.md`, 1), so a person who isn't an owner sees
     the three rows above it.
 - **Its words** are the TUI's own (`README.md`, *Its words*): no view
@@ -102,10 +101,10 @@ browser's "Your dial" select sets (`../../pages/settings-workflow.md`, 1,
 *Its rows*), read and written in the terminal as there:
 
 - **Whose:** the person's, on the engine, where Thinking and Theme are
-  the terminal's: so its hint names the project, and a change made on
-  the web shows on the row as the document changes. With several
-  projects it is the launchpad's project's (`launchpad.md`, 2, *Its
-  project*), and `/project` shows the next project's.
+  the terminal's. A change made on the web shows on the row as the
+  document changes. With several projects the dial is for the
+  launchpad's project (`launchpad.md`, 2, *Its project*), and `/project`
+  shows the next project's.
 - **Read** from the person's `dial` document, the client wire's
   `Watch::Dial` in the person's own scope, one document holding every
   project's row (`../../forge/records.md`, 6), the launchpad's own
