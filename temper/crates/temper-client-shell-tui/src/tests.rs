@@ -3229,7 +3229,7 @@ fn local_commands_run_before_sign_in() {
                         assert!(frame.lines().any(|line| line.trim() == "/log"));
                         assert!(frame.contains("Nothing yet."));
                         empty(&startup_command(&mut host, command, row, send));
-                        assert!(host.words().is_empty());
+                        assert_eq!(host.words(), b"", "closing the log must clear the box");
                         let frame = text(&mut host);
                         assert!(!frame.lines().any(|line| line.trim() == "/log"));
                         assert!(!frame.contains("Nothing yet."));
