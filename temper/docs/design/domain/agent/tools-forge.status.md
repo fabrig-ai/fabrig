@@ -2,10 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [tools-forge.md](tools-forge.md).
 
-- **Not yet:** 1, *A job attempt the forge lacks*: its answer doesn't
-  say the forge may no longer have the attempt [in flight: change 39936]
-- **Not yet:** 1: `read_ci` has no `what=tests`, no member `tests`, and
-  its `Needs:` clause and refusal name no `tests` [in flight: change 39937]
 
 - **Not yet:** the whole document: `read_reviews`, `read_remarks` and
   `read_pull_files` take no `skip`, and a page the answer's bytes cut

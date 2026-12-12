@@ -9,9 +9,6 @@ in `after-landing.md`, section 14. The log's other gaps and the retained change 
 - **Not yet:** 1: no `trailers` or `trailer_bytes` limit;
   a push from outside temper and trailers stay out of the log
   until `after-landing.md`, sections 8 and 9 need them.
-- **Not yet:** 1: the run task's words name no job attempt, the log
-  keeps no recent tier job attempts, and a tier's verdict entry no
-  whole execution [in flight: change 39930]
 - **Departs:** 1: a tier task holds the project's whole ceiling, not
   kinds 6, 7, 9, 16 and 17 alone, as a landing does (`landing.md`,
   section 11), because jig gives a procedure the deployment starts its

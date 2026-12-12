@@ -2,13 +2,6 @@
 
 2026-12-12. Where temper's code lags or departs from [after-landing.md](after-landing.md).
 
-- **Not yet:** 9, the red rows' link and *`read_ci` reads a judged
-  landing's job attempts*; 12, *a red's job attempts*: a red row's link
-  is empty and no row names a tier's job attempt [in flight: change 39936]
-- **Not yet:** 9, *`read_ci what=tests` reads named outcomes*; 12,
-  *named outcomes*, its outcomes: `read_ci` has no `what=tests` [in flight: change 39937]
-- **Not yet:** 12, *named outcomes*, the triager's story with `read_ci`
-  alone [in flight: change 39938]
 - **Departs:** 9, *`read_ci` reads a judged landing's job attempts*:
   where the gate's and red rows leave no room for the row counting the
   attempts left out, the answer leaves the count out too, rather than
