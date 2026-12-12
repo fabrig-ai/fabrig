@@ -154,7 +154,10 @@ pub(crate) fn cap(
                 && !facts.writer_taken
                 && watches_pull(d, row)
             {
-                return change::Decision::Wait { until: Some(end.min(until)) };
+                let left = Duration::from_nanos(end.as_nanos().saturating_sub(env.wall.as_nanos()));
+                let interval = d.playground_poll(row.repository.forge, left);
+                let reread = Wall::from_nanos(env.wall.as_nanos().saturating_add(interval.as_nanos()));
+                return change::Decision::Wait { until: Some(end.min(until).min(reread)) };
             }
             let hinted = env.limits.client.hinted.as_nanos();
             let interval = env

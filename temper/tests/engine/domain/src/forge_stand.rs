@@ -13,7 +13,7 @@ pub struct ForgeStand {
     pending: std::collections::BTreeMap<Token, api::Op>,
     limits: skein_forge_client::Limits,
     repositories: std::collections::BTreeMap<u32, Box<[u8]>>,
-    job_hooks: bool,
+    hooks: bool,
     pub calls: u32,
     pub writes: u32,
 }
@@ -35,16 +35,16 @@ impl ForgeStand {
         self.forge = forge;
         self
     }
-    /// Forward completed jobs as ordinary forge hints, letting the connector read the verdict.
+    /// Forward Forgejo deliveries as ordinary hints, letting the connector read the facts.
     #[must_use]
-    pub fn with_job_hooks(mut self) -> Self {
-        self.job_hooks = true;
+    pub fn with_hooks(mut self) -> Self {
+        self.hooks = true;
         self
     }
 
     #[must_use]
     pub fn quiescent(&self) -> bool {
-        self.pending.is_empty() && self.out.is_empty() && (!self.job_hooks || !self.domain.is_due(self.env.now))
+        self.pending.is_empty() && self.out.is_empty() && (!self.hooks || !self.domain.is_due(self.env.now))
     }
     #[must_use]
     pub fn new() -> ForgeStand {
@@ -180,13 +180,14 @@ impl ForgeStand {
             pending: std::collections::BTreeMap::new(),
             limits: crate::fixtures::forge_limits().forge.client,
             repositories: names,
-            job_hooks: false,
+            hooks: false,
             calls: 0,
             writes: 0,
         }
     }
 
     /// Lay a settled story directly on the fake, before opening its engine.
+    #[track_caller]
     pub fn laying(&mut self) -> (&mut fake::Domain, &mut Env<fake::Config>) {
         assert!(self.quiescent(), "lay between stand calls");
         (&mut self.domain, &mut self.env)
@@ -493,6 +494,19 @@ impl ForgeStand {
         );
     }
 
+    /// Translate a delivery from either a connector call or an external Git push.
+    #[must_use]
+    pub fn hint(&self, hook: &fake::Request) -> Option<engine::Event> {
+        let fake::Request::Hook { repository, .. } = hook else { return None };
+        if !self.hooks {
+            return None;
+        }
+        let (&number, _) = self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
+        let repository = api::Repository { forge: self.forge, repository: number };
+        let hint = translate::hint(repository, hook)?;
+        Some(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })))
+    }
+
     pub fn replies(&mut self) -> Vec<engine::Event> {
         let mut replies = Vec::new();
         for _ in 0..8 {
@@ -514,16 +528,7 @@ impl ForgeStand {
                         skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result },
                     ))));
                 }
-                ref hook @ fake::Request::Hook { ref repository, change: raw::Change::Job, ended: Some(_), .. }
-                    if self.job_hooks =>
-                {
-                    let (&number, _) =
-                        self.repositories.iter().find(|(_, name)| *name == repository).expect("hook's repository");
-                    let repo = api::Repository { forge: self.forge, repository: number };
-                    let hint = translate::hint(repo, hook).expect("completed job's hint");
-                    replies.push(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
-                }
-                fake::Request::Hook { .. } => {}
+                ref hook @ fake::Request::Hook { .. } => replies.extend(self.hint(hook)),
             }
         }
         self.domain.reclaim();

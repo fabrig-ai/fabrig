@@ -24,7 +24,6 @@ pub(super) struct Source {
     pub review_approval: Text,
     pub status_comments_complete: Text,
     pub otherwise: Text,
-    pub tour_pace: u32,
 }
 
 #[derive(Debug)]
@@ -143,7 +142,7 @@ pub(super) struct Chat {
     pub request: Text,
     pub say: Option<Text>,
     pub offer: Option<Offer>,
-    pub toured: bool,
+    pub tour_pace: Option<u32>,
 }
 
 #[derive(Debug)]
@@ -353,7 +352,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
     let mut tours = List::with_capacity(tour_rows.len());
     for row in tour_rows.into_boxed() {
         let path = row.path.clone();
-        let (tour, chat) = tour(d, row, pieces.as_slice())?;
+        let (tour, chat) = tour(d, row, pieces.as_slice(), tour_pace)?;
         unique(&mut names, &tour.name, &path)?;
         arrival::offer(
             &mut origins,
@@ -381,7 +380,6 @@ pub(super) fn read(bytes: &[u8]) -> Result<Source, Refusal> {
         review_approval,
         status_comments_complete,
         otherwise,
-        tour_pace,
     })
 }
 
@@ -432,7 +430,7 @@ fn arrival_chat(
 ) -> Result<(Chat, SeedChat), Refusal> {
     let times = row.times(d)?;
     let accepted = row.flag(d, b"accepted")?;
-    let script = chat(d, row, pieces, false)?;
+    let script = chat(d, row, pieces, None)?;
     let (kind, offer) = if let Some(offer) = &script.offer {
         arrival::offer(origins, pieces, &name, offer, accepted, &row.path)?;
         let piece = find(pieces, &offer.work, row, b"offer")?;
@@ -669,7 +667,7 @@ fn find<'a>(pieces: &'a [Piece], name: &[u8], row: &Record, field: &[u8]) -> Res
     find_piece(pieces, name).ok_or(row.why(field, b"names no piece of work"))
 }
 
-fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Result<Chat, Refusal> {
+fn chat(d: &Document, row: &mut Record, pieces: &[Piece], tour_pace: Option<u32>) -> Result<Chat, Refusal> {
     let request = row.text(d, b"request", 220)?;
     let say = row.optional(d, b"say", 4096)?;
     let offer = if let Some(work) = row.optional(d, b"offer", 32)? {
@@ -704,19 +702,20 @@ fn chat(d: &Document, row: &mut Record, pieces: &[Piece], toured: bool) -> Resul
         let landed = row.text(d, b"landed", 4096)?;
         Some(Offer { work, way, reads, landed })
     } else {
-        if say.is_none() || toured {
+        if say.is_none() || tour_pace.is_some() {
             return Err(row.why(b"offer", b"expected an offer or a reply in words"));
         }
         None
     };
-    Ok(Chat { request, say, offer, toured })
+    Ok(Chat { request, say, offer, tour_pace })
 }
 
-fn tour(d: &Document, mut row: Record, pieces: &[Piece]) -> Result<(Tour, Chat), Refusal> {
+fn tour(d: &Document, mut row: Record, pieces: &[Piece], default_pace: u32) -> Result<(Tour, Chat), Refusal> {
     let name = row.name(d)?;
     let title = titled(d, &mut row, 96)?;
     let length = row.text(d, b"length", 48)?;
-    let chat = chat(d, &mut row, pieces, true)?;
+    let pace = row.take(d, b"reply_pace").unwrap_or(default_pace);
+    let chat = chat(d, &mut row, pieces, Some(pace))?;
     let way = chat.offer.as_ref().expect("a tour has an offer").way.clone();
     let rows = row.records(d, b"steps", 1, 9)?;
     let mut steps = List::with_capacity(rows.len());
@@ -786,7 +785,19 @@ fn tour_looks(d: &Document, row: &mut Record, field: &[u8]) -> Result<Box<[TourL
             _ => return Err(row.why(b"at", b"unknown tour place")),
         };
         let words = row.text(d, b"words", 96)?;
-        let label = row.optional(d, b"label", 96)?;
+        let label = row.optional(d, b"label", 84)?;
+        if let Some(label) = &label {
+            // JSON has already validated UTF-8: each non-continuation byte begins a character.
+            let mut characters = 0_u32;
+            for &byte in label {
+                if byte & 0xc0 != 0x80 {
+                    characters = characters.saturating_add(1);
+                }
+            }
+            if characters > 21 {
+                return Err(row.why(b"label", b"tour button label exceeds 21 characters"));
+            }
+        }
         row.finish(d)?;
         looks.push(TourLook { at, words, label }).expect("one look per admitted row");
     }

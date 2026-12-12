@@ -489,32 +489,9 @@ fn checkout_head(driver: &mut Driver, repo: &engine::ForgeRepository) -> api::Co
 }
 
 fn push(driver: &mut Driver, run: &engine::Assignment, path: &[u8], bytes: &[u8]) -> ChangeResource {
+    super::tours::push_files(driver, run, b"Whiteboard edit", &[(path, bytes)]);
+    driver.settle();
     let repo = &run.workspace.repositories[0];
-    let branch = repo.push.as_ref().expect("producer branch");
-    let commit = checkout_head(driver, repo);
-    let peer = driver.forge.as_mut().expect("forge");
-    let reply = Token::new(89);
-    let create = api::Op::Write(api::Write::CreateBranch { branch: branch.clone(), commit });
-    peer.call(reply, repo.provider, create, &driver.env.limits.forge.client);
-    let mut created = false;
-    for event in peer.replies() {
-        if matches!(&event, engine::Event::Forge(answer) if matches!(answer.as_ref(), super::forge::Event::Client(skein_forge_client::Event::Answered {
-            call, result: Ok(api::Answer::Branch(api::BranchCreation::Created)), ..
-        }) if *call == reply))
-        {
-            assert!(!created);
-            created = true;
-        } else {
-            driver.send(event);
-        }
-    }
-    assert!(created, "the worker's branch was created");
-    driver.settle();
-    let peer = driver.forge.as_mut().expect("forge");
-    let name = [repo.owner.as_ref(), b"/", &repo.name].concat();
-    let (forge, env) = peer.laying();
-    skein_fake_forge_domain::advance(forge, env, &name, branch, path, bytes, 2).expect("push agent's edit");
-    driver.settle();
     ChangeResource { connector: 1, kind: 2, resource: repo.tag }
 }
 

@@ -108,6 +108,40 @@ done
 Use the `timing change` and `timing goal` lines, not nextest's whole-test
 elapsed. The `setup`, `proof` and `drain` lines report the excluded phases.
 
+## Whiteboard tour pace
+
+The existing native simulator walk `walk::whiteboard_walks_the_milestone_then_the_pair_tour`,
+seed 7 at 1×, runs the shipped web host and Whiteboard worker world, with
+its ordinary Forgejo deliveries and the scripted model. Measure from
+Send to the last of the four goal landings on `main`, excluding the wait
+for the person's answer. Sample just before the world clock advances:
+a task counts only in `Running`, and only in the tour's chat or milestone
+tree. Pending CI alone does not count. Neither run spent simulated time
+waiting for the answer.
+
+| On the simulated clock | Before | After |
+| --- | ---: | ---: |
+| Send to last landing | 257.277 s | 142.040 s |
+| At least one tour task running | 32.195 s (12.5%) | 113.031 s (79.6%) |
+| Longest gap with none running | 92.000 s | 9.000 s |
+| Threads landed | 51.000 s | 48.041 s |
+| Pins landed | 181.694 s | 92.484 s |
+| Mentions landed | 121.694 s | 71.532 s |
+| Resolution landed | 257.277 s | 142.040 s |
+
+Before, the threads and resolution home landings each followed their
+child landings by 30 s; the pins home landing followed its child by 62 s.
+The playground forge now caps fallback checks at 2 s without changing
+hinted reads or real forge timing. Jobs still run in sequence, with the
+milestone's own jobs drawn from 0.8–1.2 s each, including the pins failure
+and repair. Milestone script replies take 3.75–4.65 s; the browser's
+demo endpoint derives its first-reply watchdog from the longest scripted
+reply plus one second. Pair's scripts and CI pace are unchanged. The
+before walk stopped at the old milestone timing assertion; the after
+walk passed the milestone and then Pair, whose leg took 39.280 s simulated.
+These are clock readings, not browser-tab or box wall times. The default
+gate selection is unchanged.
+
 ## Whiteboard laid
 
 ### Browser

@@ -1,5 +1,7 @@
 //! The two Whiteboard tours through the web host (temper/docs/design/playground.md, 9).
-use super::{Arrived, BOUND, BRIEF, OWNER, QUESTION, REPOSITORY, engine, go, open_arrival_card, press, see, task};
+use super::{
+    Arrived, BOUND, BRIEF, OWNER, QUESTION, REPOSITORY, engine, find_task, go, open_arrival_card, press, see, task,
+};
 use jig_domain_core::{
     tasks::{Active, ExecutorPart, Party, PersonAddress, Phase},
     test_access,
@@ -8,6 +10,7 @@ use skein_fake_forge_domain::{api, commit_count};
 use skein_fake_person::{Face, Find, Found, Target, TreeFace};
 use skein_lib::{Duration, Time, Wall};
 use skein_ui::{Act, NodeId, Role, State};
+use std::{cell::RefCell, rc::Rc};
 use temper_client_domain::{
     Action, Address, Event, PlaygroundAct,
     pages::{self, needs},
@@ -64,7 +67,7 @@ const HOME: Address = Address::Home { project: PROJECT };
 // The walk's timeout includes the arrival changes, navigation and the
 // milestone's completion report. The timing check stops at the last landing.
 const COMMENTS_WALK: Duration = Duration::from_secs(2 * 3 * 60 + 7 * 60);
-const COMMENTS_TARGET: Duration = Duration::from_secs(210);
+const COMMENTS_TARGET: Duration = Duration::from_secs(150);
 const COMMENTS_TOLERANCE: Duration = Duration::from_secs(30);
 
 struct Tour {
@@ -259,9 +262,83 @@ fn running(domain: &Domain, id: u64) -> bool {
     tasks.task(id).is_some_and(|row| matches!(row.phase, Phase::Active(Active::Running { .. })))
 }
 
+// Sample just before clock advances, when the engine has handled its ready work.
+// Neither an in-flight check nor an idle goal waiting for it is a running task.
+#[derive(Default)]
+struct Pace {
+    changes: Vec<(u64, bool)>,
+    chat: Option<u64>,
+    milestone: Option<u64>,
+}
+
+impl Pace {
+    fn observe(&mut self, now: Wall, domain: &Domain) {
+        if self.chat.is_none() {
+            self.chat = find_task(domain, COMMENTS.request);
+        }
+        if self.milestone.is_none() {
+            self.milestone = find_task(domain, COMMENTS.offer);
+        }
+        let tasks = &test_access::core(domain.test_engine()).tasks;
+        let live = self.chat.is_some()
+            && tasks.view_tasks().iter().any(|row| {
+                if !running(domain, row.number) {
+                    return false;
+                }
+                let mut task = row.number;
+                loop {
+                    if Some(task) == self.chat || Some(task) == self.milestone {
+                        return true;
+                    }
+                    let Some(Party::Task(parent)) = tasks.task(task).map(|row| row.requester) else { return false };
+                    task = parent;
+                }
+            });
+        let at = now.as_nanos();
+        if self.changes.last().is_none_or(|&(_, was)| was != live) {
+            self.changes.push((at, live));
+        }
+    }
+
+    fn summary(&self, sent: Wall, last: u64, waiting: Wall, answered: Wall) -> (u64, u64) {
+        let start = sent.as_nanos();
+        let end = start + last;
+        let waiting = waiting.as_nanos();
+        let answered = answered.as_nanos();
+        let mut running = 0;
+        let mut longest = 0;
+        let mut idle = 0;
+        let mut after = start;
+        let mut was_live = false;
+        for (at, live) in self.changes.iter().copied().chain([(end, false)]) {
+            let to = at.clamp(start, end);
+            let paused = to.min(answered).saturating_sub(after.max(waiting));
+            let elapsed = to - after - paused;
+            if was_live {
+                running += elapsed;
+                idle = 0;
+            } else {
+                idle += elapsed;
+                longest = longest.max(idle);
+            }
+            after = to;
+            was_live = live;
+            if to == end {
+                break;
+            }
+        }
+        (running, longest)
+    }
+}
+
 pub fn milestone(page: &mut Page<()>) -> u64 {
     let deadline = page.now().saturating_add(COMMENTS_WALK);
-    timed(page, &COMMENTS, |page, started| comments(page, started, deadline))
+    let timing = Rc::new(RefCell::new(Pace::default()));
+    let samples = Rc::clone(&timing);
+    page.observe_wait(move |world| samples.borrow_mut().observe(world.wall(), engine(world)));
+    let work = timed(page, &COMMENTS, |page, started| comments(page, started, deadline, &timing));
+    page.clear_wait_observer();
+    work
 }
 
 fn expand_milestone(page: &mut Page<()>, milestone: u64) {
@@ -280,7 +357,7 @@ fn expand_milestone(page: &mut Page<()>, milestone: u64) {
     page.act(toggle, Act::Press).expect("expand that milestone on Dashboard");
 }
 
-fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, deadline: Time) {
+fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, deadline: Time, timing: &RefCell<Pace>) {
     let goals = GOALS.map(|title| task(engine(page.world()), title));
     let [_, pins, mentions, resolve] = goals;
     let domain = engine(page.world());
@@ -289,7 +366,7 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
         assert_eq!(tasks.task(id).expect("admitted goal").requester, Party::Task(milestone));
     }
     let repository = domain.project_home(PROJECT).expect("project home").provider;
-    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
+    destination(page, &COMMENTS, b"Open the milestone", &Address::Work { task: milestone });
     see(page, COMMENTS.offer);
     see(page, GOALS[0]);
     destination(page, &COMMENTS, b"Follow it on Home", &HOME);
@@ -302,7 +379,7 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
     timeline(page, &COMMENTS, 4, look::PLAYGROUND_LIVE);
     see(page, GOALS[1]);
     see(page, GOALS[2]);
-    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
+    destination(page, &COMMENTS, b"Open the milestone", &Address::Work { task: milestone });
     pins_repair(page, pins, milestone);
     pins_home(page, pins, deadline);
     let chat = task(engine(page.world()), COMMENTS.request);
@@ -337,13 +414,15 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
     let last = landed.into_iter().max().expect("four goal landings");
     let answer_time = answered.as_nanos().checked_sub(waiting.as_nanos()).expect("answer follows the question");
     let elapsed = last.checked_sub(answer_time).expect("the final landing follows the answer");
+    let (running, longest_idle) = timing.borrow().summary(sent, last, waiting, answered);
     eprintln!(
         "Milestone Send to last landing, excluding time to answer: {elapsed} ns; \
+         running: {running} ns; longest idle: {longest_idle} ns; \
          per-goal landing offsets from Send: {landed:?} ns; answer wait: {answer_time} ns"
     );
     assert!(
         elapsed.abs_diff(COMMENTS_TARGET.as_nanos()) <= COMMENTS_TOLERANCE.as_nanos(),
-        "milestone runs about 210 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
+        "milestone runs about 150 s from Send to the last landing, excluding time to answer: {elapsed} ns; \
          question at {} ns; landings since Send: {:?}",
         waiting.as_nanos().checked_sub(sent.as_nanos()).expect("question follows Send"),
         main.landings
@@ -355,6 +434,15 @@ fn comments(page: &mut Page<()>, Started { work: milestone, sent }: Started, dea
             )))
             .collect::<Vec<_>>()
     );
+    assert!(running * 3 >= elapsed * 2, "running for {running} of {elapsed} ns, wanted at least two thirds");
+    assert!(
+        longest_idle <= Duration::from_secs(12).as_nanos(),
+        "idle for {longest_idle} ns, wanted about 10 s at most"
+    );
+    assert_comments_on_main(page);
+}
+
+fn assert_comments_on_main(page: &Page<()>) {
     let transport = story::parameters(page.world()).forge;
     let forge = transport.forge.borrow();
     let api::Answer::Commit(head) = forge
@@ -486,7 +574,7 @@ fn pins_repair(page: &mut Page<()>, pins: u64, milestone: u64) {
     })
     .unwrap_or_else(|why| panic!("pins change T{change} never passed at a repaired head: {why:?}"));
     timeline(page, &COMMENTS, 6, look::PLAYGROUND_LIVE);
-    destination(page, &COMMENTS, "See the milestone’s goals".as_bytes(), &Address::Work { task: milestone });
+    destination(page, &COMMENTS, b"Open the milestone", &Address::Work { task: milestone });
 }
 
 fn pins_home(page: &mut Page<()>, pins: u64, deadline: Time) {

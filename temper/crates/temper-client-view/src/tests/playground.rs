@@ -348,7 +348,7 @@ fn arriving_home_auto_opens_the_arrival_layout_and_its_acts() {
         look::PLAYGROUND_CARD_MILESTONE,
         Some(START_MILESTONE),
         f::playground::MILESTONE_TITLE,
-        b"About four minutes",
+        b"About three minutes",
     );
     let terminal = styled(tree, look::PLAYGROUND_TERMINAL);
     let line = b"All of this is in your terminal too: run temper.";
@@ -417,7 +417,7 @@ fn the_arrival_keeps_a_started_card_and_uses_pair_tint_for_another_name() {
         look::PLAYGROUND_CARD_MILESTONE,
         None,
         f::playground::MILESTONE_TITLE,
-        b"About four minutes",
+        b"About three minutes",
     );
     assert_eq!(crate::act(&mut view, started, skein_ui::Act::Press), None);
     assert_eq!(

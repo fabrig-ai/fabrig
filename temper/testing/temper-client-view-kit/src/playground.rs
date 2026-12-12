@@ -49,7 +49,7 @@ pub fn answer(reached: Option<w::TourReached>, other_started: bool) -> w::Playgr
     let other = w::PlaygroundTour {
         name: MILESTONE.into(),
         title: MILESTONE_TITLE.into(),
-        length: b"About four minutes".as_slice().into(),
+        length: b"About three minutes".as_slice().into(),
         request: b"Run the whiteboard milestone".as_slice().into(),
         steps: List::from_boxed(Box::new([w::TourStep {
             title: b"Start the milestone".as_slice().into(),

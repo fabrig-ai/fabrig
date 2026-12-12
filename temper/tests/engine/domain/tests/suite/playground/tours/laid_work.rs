@@ -5,9 +5,9 @@
 use super::*;
 use crate::playground::{arrival, history, laid, whiteboard};
 use jig_domain_tasks as tasks;
-use skein_fake_forge_domain::{self as fake, api as raw};
+
 use skein_forge::api;
-use skein_lib::{Queue, Time, Wall};
+use skein_lib::{Time, Wall};
 use temper_engine_domain_forge_change::{self as change, Status};
 use temper_protocol_worker_wire::v1 as worker;
 
@@ -45,9 +45,10 @@ struct Walk {
     armed: u32,
     repository: api::Repository,
     cursor: u64,
-    translations: u64,
     started: Time,
     sent: Wall,
+    reply_pace: Duration,
+    review_cursor: bool,
 }
 
 impl Walk {
@@ -56,6 +57,20 @@ impl Walk {
         let repository = driver.root.project_home(laid::PROJECT).expect("laid Whiteboard home").provider;
         let demo = demo(screenplay.story().clone());
         assert_eq!(row(&driver).expect("opened playground").state, forge::PlaygroundState::Running);
+        let opened = driver.env.now;
+        let cursor = laid::task(&numbers, b"cursor");
+        let translations = laid::task(&numbers, b"japanese");
+        for task in [cursor, translations] {
+            assert_eq!(driver.root.forge().change_ci(task).expect("laid CI").status, Status::Pending);
+        }
+        // Keep the worker's credential available across the arrival's serial CI.
+        history::connect_worker_for(&mut driver, SLOTS, WALK);
+        driver.settle();
+        // This stand has no catch-up job runner. Start the tour after the
+        // translations land so its work cannot strand that older pull.
+        drive_until(&mut driver, Some(cursor), opened.saturating_add(WALK), None, "translations land", |d| {
+            landing(d, repository, translations)
+        });
         let started = driver.env.now;
         let sign_in = driver.session();
         let answer = apply(&mut driver, &demo, sign_in, laid::PROJECT, 109, 109, arm(laid::PROJECT, tour));
@@ -73,16 +88,19 @@ impl Walk {
         ));
         assert!(chat > numbers.deployments().1.tasks, "tour chat follows every laid task");
         assert_eq!(driver.task(chat).expect("requested chat").spec.words.as_ref(), request);
-        let cursor = laid::task(&numbers, b"cursor");
-        let translations = laid::task(&numbers, b"japanese");
-        for task in [cursor, translations] {
-            assert_eq!(driver.root.forge().change_ci(task).expect("laid CI").status, Status::Pending);
-        }
-        history::connect_worker(&mut driver, SLOTS);
-        // The forge account remains available across the arrival's serial CI.
-        driver.send(engine::Event::Credential { number: 1, generation: 2, valid: Duration::from_secs(3600) });
-        driver.settle();
-        let mut walk = Self { driver, demo, chat, tour, armed, repository, cursor, translations, started, sent };
+        let mut walk = Self {
+            driver,
+            demo,
+            chat,
+            tour,
+            armed,
+            repository,
+            cursor,
+            started,
+            sent,
+            reply_pace: Duration::ZERO,
+            review_cursor: false,
+        };
         walk.reached(1, None);
         (walk, screenplay)
     }
@@ -101,6 +119,8 @@ impl Walk {
 
     fn make_and_accept_offer(&mut self, way: &[u8], title: &[u8], goals: worker::DeliveryGoals) -> (u64, Box<[u64]>) {
         let chat = self.chat;
+        // Read two files, write the plan and offer it.
+        self.worker_turns(4);
         history::commit_offer(
             &mut self.driver,
             chat,
@@ -119,81 +139,49 @@ impl Walk {
         assert_eq!(offer.title.as_ref(), title);
         let number = offer.number;
         self.reached(2, Some(client::TourFocus::Offer { chat, offer: number }));
-        // Accept after Japanese labels finish their turn on main. The cursor
-        // fix's CI and landing still run beside the accepted work.
-        self.main_landing(self.translations);
         assert!(self.driver.task(self.cursor).is_some(), "cursor work continues beside the tour");
         let sign_in = self.driver.session();
         let accepted = accept_offer(&mut self.driver, &self.demo, sign_in, 115, laid::PROJECT, chat, number);
+        self.review_cursor = self.tour == MILESTONE;
         let offer = self.driver.root.forge().copy(chat).and_then(|row| row.offer(number)).expect("accepted offer");
         assert_eq!(offer.state.started(), Some(accepted.0));
         accepted
     }
 
     #[track_caller]
-    fn until<T>(&mut self, what: &str, mut observe: impl FnMut(&Driver) -> Option<T>) -> T {
-        let deadline = self.started.saturating_add(WALK);
-        loop {
-            if let Some(run) = active_child(&self.driver, self.cursor, REVIEWER) {
-                review(&mut self.driver, &run, 1, b"The cursor fix is ready.");
-            }
-            let d = &mut self.driver;
-            if let Some(value) = observe(d) {
-                return value;
-            }
-            let (fake, _) = d.forge.as_mut().expect("Whiteboard forge").laying();
-            let next = fake.next_deadline().into_iter().chain(d.root.next_deadline(&d.env)).min().unwrap_or(deadline);
-            if next <= d.env.now || next > deadline {
-                let changes: Vec<_> = d
-                    .root
-                    .forge()
-                    .changes()
-                    .filter(|(task, _)| d.task(**task).is_some())
-                    .map(|(task, row)| (task, &row.change.state, d.root.forge().change_ci(*task)))
-                    .collect();
-                panic!("{what} at {:?}; no later event inside the walk; changes: {changes:?}", d.env.now);
-            }
-            d.advance_to(next);
-            self.sync_forge();
-            self.driver.settle();
-        }
+    fn until<T>(&mut self, what: &str, observe: impl FnMut(&Driver) -> Option<T>) -> T {
+        self.until_with_worker(what, None, observe)
     }
 
-    fn sync_forge(&mut self) {
-        let (_, env) = self.driver.forge.as_mut().expect("Whiteboard forge").laying();
-        env.now = self.driver.env.now;
-        env.wall = self.driver.env.wall;
+    #[track_caller]
+    fn until_with_worker<T>(
+        &mut self,
+        what: &str,
+        ready: Option<Time>,
+        observe: impl FnMut(&Driver) -> Option<T>,
+    ) -> T {
+        let deadline = self.started.saturating_add(WALK);
+        let cursor = self.review_cursor.then_some(self.cursor);
+        drive_until(&mut self.driver, cursor, deadline, ready, what, observe)
     }
 
     fn assignment(&mut self, task: u64, charter: u32) -> engine::Assignment {
         self.until("assignment", |d| active_child(d, task, charter))
     }
 
+    // Advance the direct fixture's scripted worker, which supplies receipts
+    // in place of the model. The hosted tour measures the real script draws.
+    fn worker_turns(&mut self, turns: u64) {
+        let ready = self.driver.env.now.saturating_add(self.reply_pace.saturating_mul(turns));
+        self.until_with_worker("scripted worker is ready", Some(ready), |d| (d.env.now >= ready).then_some(()));
+    }
+
     fn patch(&mut self, run: &engine::Assignment, title: &[u8], edits: &[(&[u8], &[u8])]) -> api::Commit {
-        self.sync_forge();
-        let checkout = &run.workspace.repositories[0];
-        let branch = checkout.push.as_ref().expect("patch writer");
-        let repository = [checkout.owner.as_ref(), b"/", &checkout.name].concat();
-        let stand = self.driver.forge.as_mut().expect("Whiteboard forge");
-        let (fake, env) = stand.laying();
-        let expected = fake.branch(&repository, branch);
-        let base = match &checkout.start {
-            engine::ForgeStart::Commit(commit) => fake::commit_count(commit),
-            engine::ForgeStart::Base(branch) | engine::ForgeStart::Branch(branch) => fake.branch(&repository, branch),
-            other => panic!("the producer starts at one forge head: {other:?}"),
-        }
-        .expect("checkout base");
-        let tree = &fake.object(base).expect("base tree").tree;
-        let files = tree
-            .iter()
-            .filter(|(path, _)| !edits.iter().any(|(edit, _)| path.as_ref() == *edit))
-            .map(|(path, content)| raw::File { path: path.clone(), content: content.clone() })
-            .chain(edits.iter().map(|(path, content)| raw::File { path: (*path).into(), content: (*content).into() }))
-            .collect();
-        let head = fake::commit_tree(fake, &env.limits, Some(base), None, files, title).expect("worker commit");
-        push(&mut self.driver, (history::CHANNEL, run.task, run.attempt), checkout, expected, head);
+        self.worker_turns(3); // Read, write and finish.
+        sync_forge(&mut self.driver);
+        let head = push_files(&mut self.driver, run, title, edits);
         arrival::finish_patch(&mut self.driver, run, title);
-        fake::commit_bytes(head)
+        head
     }
 
     #[track_caller]
@@ -265,12 +253,7 @@ impl Walk {
 
     fn main_landing(&mut self, task: u64) -> api::Commit {
         let repository = self.repository;
-        self.until("tour work landed on main", |d| {
-            d.root.forge().landing_log(repository)?.landings.iter().find_map(|landing| {
-                (landing.branch.as_ref() == laid::MAIN && landing.changes.iter().any(|change| change.task == task))
-                    .then_some(landing.commit)
-            })
-        })
+        self.until("tour work landed on main", |d| landing(d, repository, task))
     }
 
     fn file(&mut self, head: api::Commit, path: &[u8], expected: &[u8]) {
@@ -295,44 +278,54 @@ impl Walk {
     }
 }
 
-fn push(
+fn landing(d: &Driver, repository: api::Repository, task: u64) -> Option<api::Commit> {
+    d.root.forge().landing_log(repository)?.landings.iter().find_map(|landing| {
+        (landing.branch.as_ref() == laid::MAIN && landing.changes.iter().any(|change| change.task == task))
+            .then_some(landing.commit)
+    })
+}
+
+fn sync_forge(d: &mut Driver) {
+    let (_, env) = d.forge.as_mut().expect("Whiteboard forge").laying();
+    env.now = d.env.now;
+    env.wall = d.env.wall;
+}
+
+#[track_caller]
+fn drive_until<T>(
     d: &mut Driver,
-    attempt: (Token, u64, u64),
-    checkout: &engine::ForgeRepository,
-    expected: Option<u64>,
-    head: u64,
-) {
-    let branch = checkout.push.as_ref().expect("writer branch");
-    admit_patch(d, attempt, checkout, expected.map(fake::commit_bytes), fake::commit_bytes(head));
-    let (forge, env) = d.forge.as_mut().expect("Whiteboard forge").laying();
-    let reply = Token::new(220);
-    let git = if expected.is_some() {
-        raw::Git::Push { branch: branch.clone(), commit: head, expected }
-    } else {
-        raw::Git::PushNew { branch: branch.clone(), commit: head }
-    };
-    let mut out = Queue::uncapped();
-    fake::step(
-        forge,
-        env,
-        fake::Event::Call {
-            reply_to: ReplyTo::new(reply),
-            user: 1,
-            repository: [&*checkout.owner, b"/", &checkout.name].concat().into(),
-            op: raw::Op::Git(git),
-        },
-        &mut out,
-    );
-    fake::fire(forge, env, &mut out);
-    let answer = out.iter().find_map(|out| match out {
-        fake::Request::Reply { to, result } if *to == ReplyTo::new(reply) => Some(result),
-        _ => None,
-    });
-    assert!(
-        matches!(answer, Some(Ok(raw::Answer::Pushed(raw::Pushed::Pushed) | raw::Answer::PushNew { existing: None }))),
-        "admitted push: {answer:?}"
-    );
-    forge.reclaim();
+    cursor: Option<u64>,
+    deadline: Time,
+    ready: Option<Time>,
+    what: &str,
+    mut observe: impl FnMut(&Driver) -> Option<T>,
+) -> T {
+    loop {
+        if let Some(cursor) = cursor
+            && let Some(run) = active_child(d, cursor, REVIEWER)
+        {
+            review(d, &run, 1, b"The cursor fix is ready.");
+        }
+        if let Some(value) = observe(d) {
+            return value;
+        }
+        let (fake, _) = d.forge.as_mut().expect("Whiteboard forge").laying();
+        let next =
+            fake.next_deadline().into_iter().chain(d.root.next_deadline(&d.env)).chain(ready).min().unwrap_or(deadline);
+        if next <= d.env.now || next > deadline {
+            let changes: Vec<_> = d
+                .root
+                .forge()
+                .changes()
+                .filter(|(task, _)| d.task(**task).is_some())
+                .map(|(task, row)| (task, &row.change.state, d.root.forge().change_ci(*task)))
+                .collect();
+            panic!("{what} at {:?}; no later event inside the walk; changes: {changes:?}", d.env.now);
+        }
+        d.advance_to(next);
+        sync_forge(d);
+        d.settle();
+    }
 }
 
 fn active_child(d: &Driver, task: u64, charter: u32) -> Option<engine::Assignment> {
@@ -408,10 +401,12 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
     walk.file(source, DRAG, CORNER);
     walk.file(landed, DRAG, CORNER);
     walk.elapsed("Pair on a change");
+    // End the other review only after witnessing both of the pair's exact heads.
+    walk.review_cursor = true;
     walk.main_landing(walk.cursor);
 }
 
-fn comments_plan(screenplay: &temper_fake::whiteboard::Screenplay) -> worker::DeliveryGoals {
+fn comments_plan(screenplay: &temper_fake::whiteboard::Screenplay) -> (worker::DeliveryGoals, Duration) {
     use skein_fake_llm_domain::api::Line;
     const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[]}"#;
     let model = temper_fake::llm::Document::decode_with_scripts(CONFIG, Some(screenplay.scripts()))
@@ -451,7 +446,9 @@ fn comments_plan(screenplay: &temper_fake::whiteboard::Screenplay) -> worker::De
             budget_line: goal.budget_line,
         })
         .collect();
-    worker::DeliveryGoals::Read(worker::Goals { goals: List::from_boxed(goals) })
+    let pace = chat.pace.expect("paced milestone");
+    let midpoint = Duration::from_nanos(u64::midpoint(pace.min.as_nanos(), pace.max.as_nanos()));
+    (worker::DeliveryGoals::Read(worker::Goals { goals: List::from_boxed(goals) }), midpoint)
 }
 
 fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
@@ -464,10 +461,27 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
     assert_eq!(row.card, Some(tasks::CardLink { asker: resolve, question }));
     assert!(row.spec.words.windows(COMMENT_QUESTION.len()).any(|words| words == COMMENT_QUESTION.as_bytes()));
     let chat_run = arrival::assignment(&walk.driver, |run| run.task == walk.chat);
+    // The script reads the question before parking on the person's card.
+    let input = serde_json::json!({"messages": [question]});
+    let (body, error) = temper_engine_domain_world::host_tool::host_tool(
+        &mut walk.driver,
+        &chat_run,
+        20,
+        b"mark_read",
+        input.to_string().as_bytes(),
+    );
+    assert!(!error, "mark the chat question read: {}", String::from_utf8_lossy(&body));
     walk.driver.answer(history::CHANNEL, walk.chat, chat_run.attempt, 0, tasks::End::Parked, engine::Parts::none());
     walk.driver.settle();
+    assert!(
+        !running(&walk.driver, walk.chat),
+        "chat parked for the person's answer: {:?}",
+        walk.driver.task(walk.chat).map(|row| &row.phase)
+    );
     walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
+    let choice_at = walk.driver.env.wall;
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
+    assert_eq!(walk.driver.env.wall, choice_at, "the person's answer takes no simulated time");
     walk.reached(8, Some(work(&[milestone])));
     let sign_in = walk.driver.session();
     let page = read(&mut walk.driver, &walk.demo, sign_in).expect("playground");
@@ -475,8 +489,17 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         page.tours[1].answered_question,
         Some(client::TourQuestion { task: walk.chat, message: question, card: Some(card) })
     );
-    arrival::relay_answer(&mut walk.driver, walk.chat, resolve, question, ANSWER);
-    let run = arrival::assignment(&walk.driver, |run| run.task == resolve);
+    let chat = walk.chat;
+    walk.until("the chat wakes with the person's answer", |d| {
+        running(d, chat).then(|| {
+            let holder = arrival::assignment(d, |a| a.task == chat);
+            assert!(holder.messages.iter().any(|message| message.kind == tasks::MessageKind::DeferralMet { question }));
+        })
+    });
+    arrival::relay_answer(&mut walk.driver, chat, resolve, question, ANSWER);
+    let run = walk.until("the goal wakes with the relayed answer", |d| {
+        running(d, resolve).then(|| arrival::assignment(d, |run| run.task == resolve))
+    });
     run.messages
         .iter()
         .find(|word| word.kind == tasks::MessageKind::Answer { question } && word.words.as_ref() == ANSWER.as_bytes())
@@ -493,7 +516,7 @@ fn running(d: &Driver, task: u64) -> bool {
 }
 
 fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
-    const TARGET: Duration = Duration::from_secs(210);
+    const TARGET: Duration = Duration::from_secs(150);
     const TOLERANCE: Duration = Duration::from_secs(30);
     let last = walk
         .driver
@@ -511,15 +534,16 @@ fn assert_milestone_pace(walk: &Walk, goals: &[u64]) {
     // The person's choice is delivered without advancing the virtual clock.
     let elapsed = last.checked_sub(walk.sent.as_nanos()).expect("the final landing follows Send");
     eprintln!("Milestone Send to last main landing, with no person wait: {elapsed} ns simulated");
-    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 210 s; got {elapsed} ns");
+    assert!(elapsed.abs_diff(TARGET.as_nanos()) <= TOLERANCE.as_nanos(), "expected about 150 s; got {elapsed} ns");
 }
 
 #[test]
 fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     let (mut walk, screenplay) = Walk::ask(MILESTONE, COMMENTS);
     assert_eq!(walk.driver.env.limits.forge.client.poll_max, Duration::from_secs(30), "stock box polling");
-    let (milestone, goals) =
-        walk.make_and_accept_offer(b"milestone", b"Comments on boards", comments_plan(&screenplay));
+    let (plan, midpoint) = comments_plan(&screenplay);
+    walk.reply_pace = midpoint;
+    let (milestone, goals) = walk.make_and_accept_offer(b"milestone", b"Comments on boards", plan);
     let [threads, pins, mentions, resolve] = *goals else { panic!("four offered goals: {goals:?}") };
     walk.reached(3, Some(work(&[milestone])));
     let d = &walk.driver;
@@ -555,9 +579,7 @@ fn milestone_work_lands_four_goals_from_laid_whiteboard() {
     walk.land_goal(pins, change, None);
 
     walk.until("resolve goal starts after pins land", |d| running(d, resolve).then_some(()));
-    let question_at = walk.driver.env.wall;
     let answer = answer_comments(&mut walk, milestone, resolve);
-    assert_eq!(walk.driver.env.wall, question_at, "the person's answer takes no simulated time");
     let change = walk.goal_change(
         mentions,
         1,

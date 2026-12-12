@@ -365,7 +365,7 @@ desktop browsers are well supported (the user, 10-26).
   in both orders, with no reset between tours. Observe the pair's home
   landing; for the milestone, observe the two overlapping runs, the
   pins change's failed and repaired checks, the Needs you answer and
-  all four goals landed. Check about 210 s on the world clock from Send
+  all four goals landed. Check about 150 s on the world clock from Send
   to the last goal's main landing, excluding time to answer. After both
   tours the browser still shows the panel and offers the scripted model
   for a new chat, with no request for an account. The Widget fixture
