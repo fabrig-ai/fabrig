@@ -1220,9 +1220,12 @@ impl Host {
             tui::Event::Stay => self.tell(Told::Stay),
             tui::Event::Log => {
                 if self.state().front() {
+                    let show_log = !self.state().log_shown();
                     self.act(Act::Terminal(terminal::Act::Dismiss));
                     self.tell(Told::Cleared);
-                    self.tell(Told::Log);
+                    if show_log {
+                        self.tell(Told::Log);
+                    }
                 }
             }
             tui::Event::Send => self.send(duties),
