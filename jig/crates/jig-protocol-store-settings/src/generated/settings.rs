@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 3;
 pub const LAYOUT: [u8; 32] = [
-    0x81, 0xd8, 0x5e, 0x6d, 0x4f, 0x7c, 0x7a, 0xe3, 0x25, 0x35, 0x31, 0x18, 0x6c, 0xd9, 0xa2, 0xd3, 0x34, 0x86, 0x6b,
-    0xe1, 0x21, 0x77, 0x54, 0x25, 0xe9, 0xea, 0xdc, 0xf9, 0xc2, 0x7f, 0xff, 0x17,
+    0x9f, 0x25, 0x5b, 0xbf, 0x5d, 0xb0, 0xa5, 0xc7, 0x01, 0xef, 0x67, 0x80, 0xd0, 0x9d, 0x05, 0x5d, 0x99, 0x4b, 0x84,
+    0x46, 0xe7, 0xf4, 0x4b, 0xa1, 0x99, 0xbd, 0x5c, 0x11, 0x7b, 0x4d, 0xe8, 0x35,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -110,6 +110,8 @@ pub struct Limits {
     pub revision_models: u32,
     pub revision_items: u32,
     pub revision_applications: u32,
+    pub run_names_first: u32,
+    pub run_names_later: u32,
     pub project_charter_name: u32,
     pub project_charter_settings: u32,
     pub project_charter_instructions: u32,
@@ -221,6 +223,8 @@ pub const CEILINGS: Limits = Limits {
     revision_models: 64,
     revision_items: 3_221_225_472,
     revision_applications: 128,
+    run_names_first: 32,
+    run_names_later: 32,
     project_charter_name: 32,
     project_charter_settings: 32,
     project_charter_instructions: 65_536,
@@ -332,6 +336,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "revision_models",
     "revision_items",
     "revision_applications",
+    "run_names_first",
+    "run_names_later",
     "project_charter_name",
     "project_charter_settings",
     "project_charter_instructions",
@@ -447,6 +453,8 @@ impl Limits {
             self.revision_models,
             self.revision_items,
             self.revision_applications,
+            self.run_names_first,
+            self.run_names_later,
             self.project_charter_name,
             self.project_charter_settings,
             self.project_charter_instructions,
@@ -563,6 +571,8 @@ impl Limits {
             revision_models: self.revision_models.min(most),
             revision_items: self.revision_items.min(most),
             revision_applications: self.revision_applications.min(most),
+            run_names_first: self.run_names_first.min(most),
+            run_names_later: self.run_names_later.min(most),
             project_charter_name: self.project_charter_name.min(most),
             project_charter_settings: self.project_charter_settings.min(most),
             project_charter_instructions: self.project_charter_instructions.min(most),
@@ -687,6 +697,8 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REVISION_MODELS,
     paths::REVISION_ITEMS,
     paths::REVISION_APPLICATIONS,
+    paths::RUN_NAMES_FIRST,
+    paths::RUN_NAMES_LATER,
     paths::PROJECT_CHARTER_NAME,
     paths::PROJECT_CHARTER_SETTINGS,
     paths::PROJECT_CHARTER_INSTRUCTIONS,
@@ -1180,10 +1192,14 @@ pub mod paths {
     pub const CHARTER_VERSION_OVERLAY: Path = Path::new("CharterVersion.overlay");
     pub const CHARTER_VERSION_VERSION: Path = Path::new("CharterVersion (version)");
     pub const CHARTER_VERSION_TAIL: Path = Path::new("CharterVersion (tail)");
+    pub const RUN_NAMES_FIRST: Path = Path::new("RunNames.first");
+    pub const RUN_NAMES_LATER: Path = Path::new("RunNames.later");
+    pub const RUN_NAMES_TAIL: Path = Path::new("RunNames (tail)");
     pub const PROJECT_CHARTER_NAME: Path = Path::new("ProjectCharter.name");
     pub const PROJECT_CHARTER_SETTINGS: Path = Path::new("ProjectCharter.settings");
     pub const PROJECT_CHARTER_INSTRUCTIONS: Path = Path::new("ProjectCharter.instructions");
     pub const PROJECT_CHARTER_PARTS: Path = Path::new("ProjectCharter.parts");
+    pub const PROJECT_CHARTER_RUNS: Path = Path::new("ProjectCharter.runs");
     pub const PROJECT_CHARTER_TAIL: Path = Path::new("ProjectCharter (tail)");
     pub const COMPOSED_CHARTER_WAY: Path = Path::new("ComposedCharter.way");
     pub const COMPOSED_CHARTER_RECIPE: Path = Path::new("ComposedCharter.recipe");
@@ -8783,6 +8799,60 @@ impl Record for CharterVersion {
     }
 }
 
+// Type: RunNames.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RunNames {
+    pub first: Box<[u8]>,
+    pub later: Box<[u8]>,
+}
+
+// Record: RunNames.
+impl RunNames {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_names_first) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, run_names_later) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 8;
+}
+
+impl Record for RunNames {
+    type Limits = Limits;
+    const TAIL: Path = paths::RUN_NAMES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunNames")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RunNames")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.run_names_first.min(CEILINGS.run_names_first) }, &self.first, limits, out, paths::RUN_NAMES_FIRST)?;
+        field::write(field::Bytes { limit: limits.run_names_later.min(CEILINGS.run_names_later) }, &self.later, limits, out, paths::RUN_NAMES_LATER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            first: field::read(field::Bytes { limit: limits.run_names_first.min(CEILINGS.run_names_first) }, limits, reader, paths::RUN_NAMES_FIRST)?,
+            later: field::read(field::Bytes { limit: limits.run_names_later.min(CEILINGS.run_names_later) }, limits, reader, paths::RUN_NAMES_LATER)?,
+        })
+    }
+}
+
 // Type: ProjectCharter.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectCharter {
@@ -8790,6 +8860,7 @@ pub struct ProjectCharter {
     pub settings: Box<[u8]>,
     pub instructions: Box<[u8]>,
     pub parts: List<CharterPart>,
+    pub runs: Option<RunNames>,
 }
 
 // Record: ProjectCharter.
@@ -8800,11 +8871,13 @@ impl ProjectCharter {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, project_charter_instructions) },
         skein_codec::bounds::Node::Named("CharterPart"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, project_charter_parts), item: 3, size: size_of::<CharterPart>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
+        skein_codec::bounds::Node::Named("RunNames"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 16;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for ProjectCharter {
@@ -8833,6 +8906,7 @@ impl Record for ProjectCharter {
         field::write(field::Bytes { limit: limits.project_charter_settings.min(CEILINGS.project_charter_settings) }, &self.settings, limits, out, paths::PROJECT_CHARTER_SETTINGS)?;
         field::write(field::Bytes { limit: limits.project_charter_instructions.min(CEILINGS.project_charter_instructions) }, &self.instructions, limits, out, paths::PROJECT_CHARTER_INSTRUCTIONS)?;
         field::write(field::Sequence { limit: limits.project_charter_parts.min(CEILINGS.project_charter_parts), minimum: 8, item: field::Nested }, &self.parts, limits, out, paths::PROJECT_CHARTER_PARTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.runs, limits, out, paths::PROJECT_CHARTER_RUNS)?;
         Ok(())
     }
 
@@ -8842,6 +8916,7 @@ impl Record for ProjectCharter {
             settings: field::read(field::Bytes { limit: limits.project_charter_settings.min(CEILINGS.project_charter_settings) }, limits, reader, paths::PROJECT_CHARTER_SETTINGS)?,
             instructions: field::read(field::Bytes { limit: limits.project_charter_instructions.min(CEILINGS.project_charter_instructions) }, limits, reader, paths::PROJECT_CHARTER_INSTRUCTIONS)?,
             parts: field::read(field::Sequence { limit: limits.project_charter_parts.min(CEILINGS.project_charter_parts), minimum: 8, item: field::Nested }, limits, reader, paths::PROJECT_CHARTER_PARTS)?,
+            runs: field::read(field::Optional { item: field::Nested }, limits, reader, paths::PROJECT_CHARTER_RUNS)?,
         })
     }
 }
@@ -8960,7 +9035,7 @@ impl Record for ProjectCharters {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::put(out, &VERSION.to_be_bytes(), paths::PROJECT_CHARTERS_VERSION)?;
         field::write(field::Bytes { limit: limits.project_charters_source.min(CEILINGS.project_charters_source) }, &self.source, limits, out, paths::PROJECT_CHARTERS_SOURCE)?;
-        field::write(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 16, item: field::Nested }, &self.charters, limits, out, paths::PROJECT_CHARTERS_CHARTERS)?;
+        field::write(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 17, item: field::Nested }, &self.charters, limits, out, paths::PROJECT_CHARTERS_CHARTERS)?;
         field::write(field::Sequence { limit: limits.project_charters_composed.min(CEILINGS.project_charters_composed), minimum: 20, item: field::Nested }, &self.composed, limits, out, paths::PROJECT_CHARTERS_COMPOSED)?;
         Ok(())
     }
@@ -8969,7 +9044,7 @@ impl Record for ProjectCharters {
         field::version(reader, VERSION, paths::PROJECT_CHARTERS_VERSION)?;
         Ok(Self {
             source: field::read(field::Bytes { limit: limits.project_charters_source.min(CEILINGS.project_charters_source) }, limits, reader, paths::PROJECT_CHARTERS_SOURCE)?,
-            charters: field::read(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 16, item: field::Nested }, limits, reader, paths::PROJECT_CHARTERS_CHARTERS)?,
+            charters: field::read(field::Sequence { limit: limits.project_charters_charters.min(CEILINGS.project_charters_charters), minimum: 17, item: field::Nested }, limits, reader, paths::PROJECT_CHARTERS_CHARTERS)?,
             composed: field::read(field::Sequence { limit: limits.project_charters_composed.min(CEILINGS.project_charters_composed), minimum: 20, item: field::Nested }, limits, reader, paths::PROJECT_CHARTERS_COMPOSED)?,
         })
     }
@@ -9149,6 +9224,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "RevisionRecorded", nodes: RevisionRecorded::SHAPE },
     skein_codec::bounds::Declaration { name: "Role", nodes: Role::SHAPE },
     skein_codec::bounds::Declaration { name: "Rules", nodes: Rules::SHAPE },
+    skein_codec::bounds::Declaration { name: "RunNames", nodes: RunNames::SHAPE },
     skein_codec::bounds::Declaration { name: "RunPolicy", nodes: RunPolicy::SHAPE },
     skein_codec::bounds::Declaration { name: "Segment", nodes: Segment::SHAPE },
     skein_codec::bounds::Declaration { name: "Set", nodes: Set::SHAPE },
@@ -9272,6 +9348,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.revision_models,
     CEILINGS.revision_items,
     CEILINGS.revision_applications,
+    CEILINGS.run_names_first,
+    CEILINGS.run_names_later,
     CEILINGS.project_charter_name,
     CEILINGS.project_charter_settings,
     CEILINGS.project_charter_instructions,

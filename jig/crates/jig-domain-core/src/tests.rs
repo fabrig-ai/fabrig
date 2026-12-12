@@ -753,6 +753,7 @@ pub(crate) fn config(seed: u64) -> Config {
         connectors: Box::new([1, 2]),
         settings: Settings {
             agent_kind_marks: Box::new([]),
+            agent_run_names: Box::new([]),
             endpoints: Box::new([EndpointFacts {
                 direct: Box::new([]),
                 providers: Box::new([1]),

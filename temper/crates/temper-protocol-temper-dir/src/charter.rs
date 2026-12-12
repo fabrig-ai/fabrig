@@ -133,6 +133,7 @@ pub fn read_project_charter(name: &[u8], text: &str) -> Result<ProjectCharter, t
         None => Box::from(name),
     };
     Ok(ProjectCharter {
+        runs: None,
         name: Box::from(name),
         settings,
         instructions: file.instructions.into_boxed_bytes(),

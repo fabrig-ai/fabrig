@@ -11,7 +11,7 @@ pub use rules::Budgets;
 
 pub use catalogue::{CatalogueModel, EFFORT_BYTES, EFFORTS, Model, ModelSource, Speed};
 pub use charters::{Charter, CharterPart, HostKinds, Overlay, RunPolicy, parts_owned_bytes};
-pub use projects::{ComposedCharter, ProjectCharter, ProjectCharters, Template};
+pub use projects::{ComposedCharter, ProjectCharter, ProjectCharters, RunNames, Template};
 
 /// Jig's authority bits for the engine's tool families.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

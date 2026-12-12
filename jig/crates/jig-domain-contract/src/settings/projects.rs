@@ -43,6 +43,22 @@ pub struct ProjectCharter {
     pub settings: Box<[u8]>,
     pub instructions: Box<[u8]>,
     pub parts: Box<[CharterPart]>,
+    pub runs: Option<RunNames>,
+}
+
+/// The two names a charter gives its runs (jig/docs/design/domain/engine/settings.md, 1).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct RunNames {
+    pub first: Box<[u8]>,
+    pub later: Box<[u8]>,
+}
+
+impl RunNames {
+    #[must_use]
+    pub fn is_valid(&self) -> bool {
+        use crate::recipes::is_name;
+        is_name(&self.first) && self.first.as_ref() != b"job" && is_name(&self.later) && self.later.as_ref() != b"job"
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -89,6 +105,9 @@ impl ProjectCharters {
                 .checked_add(len_u64(charter.settings.len()))?
                 .checked_add(len_u64(charter.instructions.len()))?
                 .checked_add(parts_owned_bytes(&charter.parts)?)?;
+            if let Some(runs) = &charter.runs {
+                bytes = bytes.checked_add(len_u64(runs.first.len()))?.checked_add(len_u64(runs.later.len()))?;
+            }
         }
         for charter in &self.composed {
             bytes = bytes

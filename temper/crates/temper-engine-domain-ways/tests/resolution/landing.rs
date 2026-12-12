@@ -160,6 +160,7 @@ fn a_way_records_only_an_exact_project_copy_as_the_deployments_reviewer() {
             revision: 1,
             source: Box::new([]),
             charters: Box::new([ProjectCharter {
+                runs: None,
                 name: b"project-reviewer".as_slice().into(),
                 settings: settings.as_bytes().into(),
                 instructions: instructions.as_bytes().into(),

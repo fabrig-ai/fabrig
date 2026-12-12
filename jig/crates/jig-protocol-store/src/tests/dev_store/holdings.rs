@@ -28,11 +28,18 @@ enum Layout {
     ConnectorHoldings,
     BeforeSubjects,
     BeforeOwnWork,
+    BeforeRunNames,
 }
 
 fn previous_sets(layout: Layout) -> OwnerSets {
     let families = crate::STORE_FAMILIES.map(|family| {
         let text = match family.name {
+            "jig-store-settings" if layout == Layout::BeforeRunNames => {
+                let charter = family.current.lines().find(|line| line.starts_with("record ProjectCharter {")).unwrap();
+                family.current.replace(charter, "record ProjectCharter { name: bytes 32 settings: bytes 32 instructions: bytes 65536 parts: list 8 CharterPart }")
+                    .replace("record RunNames { first: bytes 32 later: bytes 32 }\n", "")
+            }
+            _ if layout == Layout::BeforeRunNames => return family,
             "jig-store-tasks" if layout == Layout::BeforeOwnWork => {
                 family.current.replace(AT_REFUSAL, "").replace(WORK_REFUSAL, "")
             }
@@ -296,7 +303,8 @@ fn upgraded_opaque_row(
     also: &[(&[u8], &Record)],
 ) -> (Disk, Store, OwnerSets, u64, Box<[u8]>) {
     let previous = previous_sets(layout);
-    let older = opaque_sets(previous);
+    let opaque = |sets| opaque_selected_sets(sets, layout == Layout::BeforeRunNames);
+    let older = opaque(previous);
     let mut disk = Disk::new(&[]);
     let mut old = opaque_store(&disk, older);
     opened(&disk.open(&mut old), false);
@@ -308,7 +316,7 @@ fn upgraded_opaque_row(
     }
     commit(&mut disk, &mut old, 1, writes.into_boxed_slice());
     let mut disk = Disk::new(&disk.items());
-    let mut current = opaque_store(&disk, opaque_sets(CURRENT));
+    let mut current = opaque_store(&disk, opaque(CURRENT));
     let upgraded = opened(&disk.open(&mut current), true);
     let switched = disk.request(&mut current, Request::Switch { owner: OWNER });
     let [Event::Switched { .. }] = switched.as_ref() else { panic!("switch: {switched:?}") };
@@ -356,6 +364,50 @@ fn receipts_default_on_upgrade_and_drop_on_downgrade_without_losing_seen() {
 #[test]
 fn the_previous_build_drops_the_horizon_refusal_detail() {
     check_droppable_refusal(Layout::Receipts, tasks::DeferralRefusal::AtHorizon { horizon: 21_600_000_000_020 });
+}
+
+#[test]
+fn project_charter_run_names_default_on_upgrade_and_drop_on_downgrade() {
+    use jig_domain_core_vocabulary::settings as s;
+    const PREVIOUS: &[u8] = b"s/0";
+    const CURRENT_ROW: &[u8] = b"s/1";
+    let mut set = core::ProjectCharters {
+        project: 1,
+        revision: 3,
+        source: b"previous source".as_slice().into(),
+        charters: Box::new([core::ProjectCharter {
+            name: b"builder".as_slice().into(),
+            settings: b"implementer".as_slice().into(),
+            instructions: b"Build.".as_slice().into(),
+            parts: Box::new([]),
+            runs: None,
+        }]),
+        composed: Box::new([]),
+    };
+    let stored = |set| Record::Core(core::CoreRecord::Settings(s::Record::ProjectCharters(set)));
+    let previous = stored(set.clone());
+    let (mut disk, mut current, older, upgraded, previous_value) =
+        upgraded_opaque_row(Layout::BeforeRunNames, PREVIOUS, &previous, &[]);
+    let read = |bytes: &[u8], store: &Store| {
+        codec::decode(&previous.key(), bytes, &store.codec_limits, &store.names).expect("charter set decodes")
+    };
+    assert_eq!(read(&kept_bytes(&mut disk, &mut current, PREVIOUS), &current), previous);
+    set.charters[0].runs =
+        Some(s::RunNames { first: b"designer".as_slice().into(), later: b"coordinator".as_slice().into() });
+    let row = stored(set);
+    let value = codec::encode(&row, &current.codec_limits, &current.names).expect("run names fit");
+    let number = upgraded.checked_add(1).expect("next fixture commit");
+    commit(
+        &mut disk,
+        &mut current,
+        number,
+        Box::new([fixtures::header(number), crate::Write::Put { key: CURRENT_ROW.into(), value }]),
+    );
+    assert_eq!(read(&kept_bytes(&mut disk, &mut current, CURRENT_ROW), &current), row);
+    let mut disk = Disk::new(&disk.items());
+    let mut old = opaque_store(&disk, older);
+    assert_eq!(opened(&disk.open(&mut old), false), number);
+    assert_eq!(kept_bytes(&mut disk, &mut old, CURRENT_ROW), previous_value);
 }
 
 #[test]

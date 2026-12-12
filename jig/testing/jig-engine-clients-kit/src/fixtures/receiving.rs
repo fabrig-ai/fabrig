@@ -102,6 +102,7 @@ fn configuration(limits: &core::Limits) -> core::Config {
         connectors: Box::new([]),
         settings: core::Settings {
             agent_kind_marks: Box::new([]),
+            agent_run_names: Box::new([]),
             endpoints: Box::new([core::EndpointFacts {
                 direct: Box::new([]),
                 providers: Box::new([]),

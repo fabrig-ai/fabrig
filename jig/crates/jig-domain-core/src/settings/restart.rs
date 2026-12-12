@@ -11,9 +11,11 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
 use jig_domain_contract as contract;
+use jig_domain_core_vocabulary::documents::summary::{AGENT_RUN_NAMES, AgentRunNames};
 use jig_domain_fleet as fleet;
+use jig_domain_people::settings::{NAME_BYTES, is_name};
 use jig_domain_tasks as tasks;
-use skein_lib::{Env, List, Map, Queue};
+use skein_lib::{Env, List, Map, Queue, Set, usize_of};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum DefaultsPosition {
@@ -122,7 +124,7 @@ impl Core {
                 "duplicate {:?}",
                 crate::Key::Core(CoreKey::Settings(Key::Proposal { proposer, proposal }))
             );
-            if value.items.len() > skein_lib::length::usize_of(tasks::SETTINGS_ITEMS)
+            if value.items.len() > usize_of(tasks::SETTINGS_ITEMS)
                 || self.settings.proposals.len() >= self.settings.proposals.capacity()
             {
                 self.refuse_restore(crate::start::Failure::Settings {
@@ -255,6 +257,10 @@ impl Core {
     pub(crate) fn finish_restored_settings(&mut self, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {
         if self.settings.restore.ready || self.lifecycle.restore_failure().is_some() {
             return self.lifecycle.restore_failure().is_none();
+        }
+        if let Err(failure) = check_agent_run_names(&self.settings.configured().agent_run_names) {
+            self.refuse_restore(failure);
+            return false;
         }
         // Only defaults still present can be judged or recorded as additions by this release.
         self.omit_held_model_names();
@@ -854,6 +860,32 @@ pub(crate) fn revision_writes_with_hold(
         writes.push(save(Record::Extent { oldest, keys })).expect("extent room reserved");
     }
     (writes, oldest)
+}
+
+fn check_agent_run_names(names: &[AgentRunNames]) -> Result<(), crate::start::Failure> {
+    use crate::start::AgentRunNamesFault as Fault;
+    if let Some(extra) = names.get(usize_of(AGENT_RUN_NAMES)) {
+        return Err(run_names_failure(&extra.charter, Fault::Count { bound: AGENT_RUN_NAMES }));
+    }
+    let mut keys = Set::with_capacity(u32::try_from(names.len()).expect("run names count checked"));
+    for entry in names {
+        let key = entry.charter.as_ref();
+        if !is_name(key) {
+            return Err(run_names_failure(key, Fault::CharterName));
+        }
+        if !entry.runs.is_valid() {
+            return Err(run_names_failure(key, Fault::RunNames));
+        }
+        if !keys.insert(key).expect("run names count checked") {
+            return Err(run_names_failure(key, Fault::Duplicate));
+        }
+    }
+    Ok(())
+}
+
+fn run_names_failure(charter: &[u8], fault: crate::start::AgentRunNamesFault) -> crate::start::Failure {
+    let prefix = charter.get(..usize_of(NAME_BYTES)).unwrap_or(charter);
+    crate::start::Failure::AgentRunNames { charter: prefix.into(), fault }
 }
 
 pub(crate) fn first_start(core: &mut Core, env: &Env<Limits>, out: &mut Queue<Output>) -> bool {

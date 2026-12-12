@@ -157,6 +157,7 @@ fn a_project_set_stored_before_composed_charters_reads_with_none() {
         revision: 7,
         source: b"previous source".as_slice().into(),
         charters: Box::new([core::ProjectCharter {
+            runs: None,
             name: b"builder".as_slice().into(),
             settings: b"implementer".as_slice().into(),
             instructions: b"Build.".as_slice().into(),

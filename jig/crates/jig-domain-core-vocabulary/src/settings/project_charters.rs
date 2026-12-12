@@ -8,7 +8,7 @@ use skein_lib::{Map, Set, bytes, len_u64, usize_of};
 
 pub const SOURCE_BYTES: u32 = 256;
 
-pub use jig_domain_contract::settings::{ComposedCharter, ProjectCharter, ProjectCharters};
+pub use jig_domain_contract::settings::{ComposedCharter, ProjectCharter, ProjectCharters, RunNames};
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ProjectChartersFault {
@@ -19,6 +19,7 @@ pub enum ProjectChartersFault {
     Count { charter: Box<[u8]>, bound: u32 },
     Name { charter: Box<[u8]>, bound: u32 },
     SettingsName { charter: Box<[u8]>, bound: u32 },
+    RunNames { charter: Box<[u8]> },
     Duplicate { charter: Box<[u8]> },
     Parts { charter: Box<[u8]>, bound: u32 },
     Reasons { charter: Box<[u8]> },
@@ -52,6 +53,11 @@ pub fn check(set: &ProjectCharters, limits: &Limits) -> Result<(), ProjectCharte
         }
         if !is_name(&charter.settings) {
             return Err(Fault::SettingsName { charter: charter.name.clone(), bound: NAME_BYTES });
+        }
+        if let Some(runs) = &charter.runs
+            && !runs.is_valid()
+        {
+            return Err(Fault::RunNames { charter: charter.name.clone() });
         }
         if let Some(fault) = words_fault(&charter.parts, Some(len_u64(charter.instructions.len())), limits) {
             return Err(charter_fault(fault, charter.name.clone(), limits));
@@ -126,9 +132,11 @@ pub fn capacity(limits: &Limits) -> Option<u32> {
 #[must_use]
 pub fn memory_bound(limits: &Limits) -> Option<u64> {
     let count = capacity(limits)?;
-    let charter = u64::from(limits.run_bytes)
-        .checked_add(u64::from(NAME_BYTES).checked_mul(3)?)?
-        .checked_add(u64::try_from(size_of::<ComposedCharter>()).ok()?)?;
+    let project =
+        u64::from(NAME_BYTES).checked_mul(4)?.checked_add(u64::try_from(size_of::<ProjectCharter>()).ok()?)?;
+    let composed =
+        u64::from(NAME_BYTES).checked_mul(3)?.checked_add(u64::try_from(size_of::<ComposedCharter>()).ok()?)?;
+    let charter = u64::from(limits.run_bytes).checked_add(project.max(composed))?;
     let set = u64::from(SOURCE_BYTES).checked_add(charter.checked_mul(u64::from(limits.tasks.charters))?)?;
     Map::<(u32, u64), ProjectCharters>::price(count)?.checked_add(set.checked_mul(u64::from(count))?)
 }

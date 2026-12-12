@@ -3023,8 +3023,26 @@ pub fn charter_version_to_domain(record: crate::settings_v3::CharterVersion, con
     })
 }
 
+#[must_use]
+pub fn run_names_to_record(value: &jig_domain_core_vocabulary::settings::RunNames) -> crate::settings_v3::RunNames {
+    let jig_domain_core_vocabulary::settings::RunNames { first: field_000000, later: field_000001 } = value;
+    crate::settings_v3::RunNames {
+        first: field_000000.clone(),
+        later: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn run_names_to_domain(record: crate::settings_v3::RunNames) -> jig_domain_core_vocabulary::settings::RunNames {
+    let crate::settings_v3::RunNames { first: field_000000, later: field_000001 } = record;
+    jig_domain_core_vocabulary::settings::RunNames {
+        first: field_000000,
+        later: field_000001
+    }
+}
+
 pub fn project_charter_to_record(value: &jig_domain_core_vocabulary::settings::ProjectCharter) -> Result<crate::settings_v3::ProjectCharter, crate::settings_v3::Problem> {
-    let jig_domain_core_vocabulary::settings::ProjectCharter { name: field_000000, settings: field_000001, instructions: field_000002, parts: field_000003 } = value;
+    let jig_domain_core_vocabulary::settings::ProjectCharter { name: field_000000, settings: field_000001, instructions: field_000002, parts: field_000003, runs: field_000004 } = value;
     Ok(crate::settings_v3::ProjectCharter {
         name: field_000000.clone(),
         settings: field_000001.clone(),
@@ -3038,12 +3056,19 @@ pub fn project_charter_to_record(value: &jig_domain_core_vocabulary::settings::P
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        runs: match field_000004 {
+            Some(item) => {
+                let converted = run_names_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn project_charter_to_domain(record: crate::settings_v3::ProjectCharter) -> Result<jig_domain_core_vocabulary::settings::ProjectCharter, crate::settings_v3::Problem> {
-    let crate::settings_v3::ProjectCharter { name: field_000000, settings: field_000001, instructions: field_000002, parts: field_000003 } = record;
+    let crate::settings_v3::ProjectCharter { name: field_000000, settings: field_000001, instructions: field_000002, parts: field_000003, runs: field_000004 } = record;
     Ok(jig_domain_core_vocabulary::settings::ProjectCharter {
         name: field_000000,
         settings: field_000001,
@@ -3057,6 +3082,13 @@ pub fn project_charter_to_domain(record: crate::settings_v3::ProjectCharter) -> 
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        runs: match field_000004 {
+            Some(item) => {
+                let converted = run_names_to_domain(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
