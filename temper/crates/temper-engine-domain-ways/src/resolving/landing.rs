@@ -71,16 +71,17 @@ pub(crate) fn resolve_with(
         Into::Parent => (&defaults.landing_held, &stock.landing_held, &defaults.gates_held, &stock.gates_held),
     };
     let landing = landing(input.values, into, &row.landing, project_landing, stock_landing);
-    let (producer, producer_recipe, producer_llm) = match &row.producer {
+    let (producer, producer_recipe, producer_llm, producer_doing) = match &row.producer {
         Some(Producer::Recipe(name)) => {
             let producer = named(&way.tasks, name)?;
             (
                 Some(template::gate_charter(input.bindings, &way.name, producer, input.stock_way)?),
                 Some(producer.name.clone()),
                 models(producer),
+                producer.doing.clone(),
             )
         }
-        Some(Producer::Handed) | None => (None, None, None),
+        Some(Producer::Handed) | None => (None, None, None, None),
     };
     let handed = row.producer == Some(Producer::Handed);
     let mut gates = List::with_capacity(17);
@@ -136,7 +137,7 @@ pub(crate) fn resolve_with(
         producer,
         producer_recipe,
         producer_llm,
-        producer_doing: None,
+        producer_doing,
         handed,
         questions: Questions::Up,
         landing,
@@ -296,7 +297,7 @@ fn gate(
         lens: recipe.lens.clone(),
         max_verdicts: recipe.max_verdicts,
         llm: models(recipe),
-        doing: None,
+        doing: recipe.doing.clone(),
     })
 }
 

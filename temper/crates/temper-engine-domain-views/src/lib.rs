@@ -19,4 +19,5 @@ pub mod task_lineage;
 #[cfg(test)]
 mod fuzzy {
     mod approval_people;
+    mod doing;
 }

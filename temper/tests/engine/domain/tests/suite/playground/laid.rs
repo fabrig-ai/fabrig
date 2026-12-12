@@ -408,6 +408,7 @@ fn checking_way() -> forge::change_way::ChangeWay {
     w::ChangeWay {
         producer: Some(w::WayCharter::Deployment(2)),
         producer_recipe: Some(b"build".as_slice().into()),
+        producer_doing: None,
         landing: w::WayRequirements { ci: true, up_to_date: true, approvals: Box::new([]) },
         gates: Box::new([w::WayGate {
             name: b"review".as_slice().into(),
@@ -419,6 +420,7 @@ fn checking_way() -> forge::change_way::ChangeWay {
             freshness: Freshness::Clean,
             lens: None,
             max_verdicts: None,
+            doing: None,
         }]),
         rules: Box::new([]),
         way: Some(b"change".as_slice().into()),

@@ -120,7 +120,7 @@ fn moving_recipes_refreshes_both_live_roles() {
         let mut recipes = h.domain.work(number).expect("fixture recipes").clone();
         recipes.revision = 2;
         let mut out = Queue::uncapped();
-        assert_eq!(h.domain.move_recipes(&h.env, number, Box::new(recipes.clone()), &mut out), Ok(2));
+        assert_eq!(h.domain.move_recipes(&h.env, number, Box::new(recipes.clone()), &mut out).unwrap().0, 2);
         assert_eq!(h.domain.task_context(number).expect("live member").recipes.as_deref(), Some(&recipes));
         assert_moves(&h, &out.into_boxed(), &[(number, connector)]);
     }

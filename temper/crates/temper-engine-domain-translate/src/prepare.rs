@@ -350,6 +350,7 @@ mod tests {
             change.way_policy = Some(Box::new(ChangeWay {
                 producer: None,
                 producer_recipe: None,
+                producer_doing: None,
                 landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::default() },
                 gates: Box::default(),
                 rules: Box::default(),

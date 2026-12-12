@@ -95,6 +95,7 @@ pub fn read_for_models(
                 },
                 lens: gate.lens,
                 max_verdicts: gate.max_verdicts,
+                doing: gate.doing,
             })
             .ok()?;
     }
@@ -117,6 +118,7 @@ pub fn read_for_models(
     let way = ChangeWay {
         producer,
         producer_recipe: raw.producer_recipe,
+        producer_doing: raw.producer_doing,
         landing: landing(raw.landing.ci, raw.landing.up_to_date, raw.landing.approvals),
         gates: gates.into_boxed(),
         rules: rules.into_boxed(),

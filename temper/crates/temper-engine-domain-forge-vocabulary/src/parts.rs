@@ -132,6 +132,7 @@ pub fn change(
     landing: Option<crate::GoalBranchLanding>,
     recipe: Option<&[u8]>,
     step: Option<w::ChangeStep>,
+    doing: Option<&[u8]>,
 ) -> Option<Box<[u8]>> {
     let goal_branch_landing = match landing {
         Some(landing) => Some(w::GoalBranchLanding { goal: landing.goal, at: landing.at.as_nanos() }),
@@ -141,7 +142,11 @@ pub fn change(
         Some(name) => Some(skein_lib::bytes::copy_of(name)),
         None => None,
     };
-    w::ChangePart { attention, goal_branch_landing, recipe, step, doing: None }.encode(&w::CEILINGS).ok()
+    let doing = match doing {
+        Some(word) => Some(skein_lib::bytes::copy_of(word)),
+        None => None,
+    };
+    w::ChangePart { attention, goal_branch_landing, recipe, step, doing }.encode(&w::CEILINGS).ok()
 }
 
 /// Facts carried by a card's need (temper/docs/design/client/forge/parts.md, 3).

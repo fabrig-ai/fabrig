@@ -652,7 +652,7 @@ pub struct ChangeStep {
 pub struct AdmittingDelegate {
     pub kind: change::Delegate,
     pub close_at: Option<change::CloseAt>,
-    pub recipe: Option<Box<[u8]>>,
+    pub recipe: Option<forge::change_way::DelegateRecipe>,
 }
 
 #[derive(Hash, Debug)]

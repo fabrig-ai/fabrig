@@ -11,6 +11,8 @@ use temper_engine_domain_forge_change as change;
 
 #[cfg(test)]
 pub(super) mod chat_tests;
+#[cfg(test)]
+pub(crate) mod doing_tests;
 
 #[derive(Clone, Copy)]
 enum Hold {
@@ -376,6 +378,7 @@ struct Saved {
     landing: Option<forge::GoalBranchLanding>,
     fact: Option<ChangeFact>,
     step: Option<w::ChangeStep>,
+    doing: Option<Box<[u8]>>,
     close: Option<CloseMark>,
     project: u32,
     goal: Option<u64>,
@@ -402,14 +405,15 @@ impl Marks {
     }
 }
 
-fn saved(
-    forge: &forge::Domain,
-    row: &forge::ChangeRow,
-    change: &change::Change,
-    close: Option<CloseMark>,
-) -> Option<Saved> {
+#[expect(clippy::manual_map, reason = "step code owns the saved word without a closure")]
+fn saved(forge: &forge::Domain, row: &forge::ChangeRow, hot: Option<&forge::ChangeHot>) -> Option<Saved> {
+    let (change, close_at, close_refresh) = match hot {
+        Some(hot) => (&hot.change, hot.close_at, hot.close_refresh),
+        None => (&row.change, row.close_at, row.close_refresh),
+    };
     let fact = encode::fact(change);
-    let step = encode::display_step(&change.state);
+    let close = close_mark(change, close_at, close_refresh);
+    let (step, doing) = super::doing::display(forge, row, hot);
     if fact.is_none() && step.is_none() && close.is_none() && row.goal_branch_landing.is_none() {
         return None;
     }
@@ -427,6 +431,10 @@ fn saved(
         landing: row.goal_branch_landing,
         fact,
         step,
+        doing: match doing {
+            Some(word) => Some(skein_lib::bytes::copy_of(word)),
+            None => None,
+        },
         close,
         project,
         goal: row.goal,
@@ -455,7 +463,7 @@ fn close_mark(
 pub fn restored(memory: &mut Memory, forge: &forge::Domain) {
     let mut marks = Marks::new();
     for (task, row) in forge.changes() {
-        if let Some(kept) = saved(forge, row, &row.change, close_mark(&row.change, row.close_at, row.close_refresh)) {
+        if let Some(kept) = saved(forge, row, None) {
             marks.saved.insert(*task, kept).expect("retained change attention");
         }
     }
@@ -470,7 +478,7 @@ pub fn change_saved(
     hot: &forge::ChangeHot,
 ) -> Option<List<u64>> {
     let next = match forge.change(hot.task) {
-        Some(row) => saved(forge, row, &hot.change, close_mark(&hot.change, hot.close_at, hot.close_refresh)),
+        Some(row) => saved(forge, row, Some(hot)),
         None => None,
     };
     changed(&mut memory.attention, forge.procedure_context(hot.task), depth, hot.task, next)

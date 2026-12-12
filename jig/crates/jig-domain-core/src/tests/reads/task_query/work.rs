@@ -7,6 +7,7 @@ use jig_domain_contract::recipes::WorkOrigin;
 
 const ROOT: u64 = 1;
 const MEMBER: u64 = 2;
+const MEMBER_LABEL: u32 = 42;
 const LEAF: u64 = 3;
 const PLAIN: u64 = 4;
 const PARTY: tasks::Party = tasks::Party::Person(1);
@@ -19,6 +20,7 @@ fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes, origin: Op
     start.template.flags.listed = true;
     let mut member = recipe(b"child", agent, Box::new([]));
     member.template.flags.listed = true;
+    member.template.label = MEMBER_LABEL;
     let set = tasks::Recipes {
         origin,
         name: names.name.clone(),
@@ -37,6 +39,7 @@ fn work(core: &mut Core, limits: &Limits, names: &tasks::WorkRecipes, origin: Op
     child.authority.delegation.depth =
         core.tasks.task(ROOT).unwrap().authority.delegation.depth.checked_sub(1).unwrap();
     child.flags.listed = true;
+    child.label = MEMBER_LABEL;
     child.recipe = Some(b"child".as_slice().into());
     fixtures::make_batch(core, limits, tasks::Party::Task(ROOT), Box::new([child]));
     assert!(core.tasks.task(MEMBER).is_some());
@@ -547,4 +550,121 @@ fn ended_root_reads_and_lines_use_live_names_then_the_names_kept_at_its_end() {
     let mut old = root;
     old.kept_recipes = None;
     assert_root_names(&mut core, &limits, &old, None);
+}
+
+const WORD_PARAMETER: u32 = 17;
+const TEXT: &[u8] = b"working";
+
+fn replace_recipes(core: &mut Core, limits: &Limits, set: tasks::Recipes) {
+    let revision = set.revision;
+    let out = watch_outputs(
+        core,
+        limits,
+        CoreEvent::Application(application::In::MoveRecipes { root: ROOT, recipes: Box::new(set) }),
+    );
+    for output in &out {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::RecipesMoved { root, result }))) = output {
+            assert_eq!((*root, *result.as_ref().unwrap()), (ROOT, revision));
+            return;
+        }
+    }
+    panic!("expected a move reply: {out:?}");
+}
+
+#[test]
+fn recipe_parameter_reads_the_retained_work_even_after_its_root_ends() {
+    let (mut core, limits) = tree_core();
+    core.lifecycle.set_opened_for_test(true);
+    let mut set = work(&mut core, &limits, &original(), None);
+    set.revision = 2;
+    set.recipes[0].parameters = Box::new([tasks::Parameter::Bytes { name: WORD_PARAMETER, value: TEXT.into() }]);
+    replace_recipes(&mut core, &limits, set);
+    detach_member(&mut core, &limits);
+    let mut engine = Engine::from_core(core);
+    for ended in [false, true] {
+        if ended {
+            drop(end(&mut engine.core, &limits, ROOT));
+        }
+        for (project, work, recipe, parameter, wanted) in [
+            (1, ROOT, b"start".as_slice(), WORD_PARAMETER, Some(TEXT)),
+            (1, ROOT, b"unknown", WORD_PARAMETER, None),
+            (1, ROOT, b"start", WORD_PARAMETER + 1, None),
+            (2, ROOT, b"start", WORD_PARAMETER, None),
+            (1, MEMBER, b"start", WORD_PARAMETER, None),
+        ] {
+            let read = application::Read::RecipeParameter { project, work, recipe: Box::from(recipe), parameter };
+            let reply = ReplyTo::new(Token::new(1));
+            let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+            let mut out = Queue::uncapped();
+            crate::engine::step(
+                &mut engine,
+                &env,
+                Event::Party(crate::engine::party::In::ReadFacts { reply, read }),
+                &mut out,
+            );
+            let Some(Request::Held(Peer::Application(application::Out::Facts {
+                facts: application::Facts::RecipeParameter(text),
+                ..
+            }))) = out.pop()
+            else {
+                panic!("recipe parameter read gets one held answer")
+            };
+            assert_eq!(text.as_deref(), wanted, "ended: {ended}, work {work}, parameter {parameter}, {recipe:?}");
+        }
+    }
+}
+
+#[test]
+fn moving_recipes_refreshes_a_member_only_when_its_parameters_change() {
+    use crate::engine::party;
+    let (mut core, mut limits) = work_with_chat(1);
+    let (auth, auth_limits) = watch_core();
+    core.people = auth.people;
+    limits.people = auth_limits.people;
+    let mut set = core.work(ROOT).unwrap().clone();
+    finish_watch_outputs(&mut core, &limits);
+    let kind = core.config.part_kinds()[0];
+    let query = TaskQuery {
+        label: Some(MEMBER_LABEL),
+        parts: List::from_boxed(Box::new([PartAsk { owner: kind.owner, kind: kind.kind, version: 1 }])),
+        ..all()
+    };
+    let watcher = Token::new(super::WATCHER);
+    let out = watch_outputs(
+        &mut core,
+        &limits,
+        CoreEvent::Party(party::In::Watch {
+            watcher,
+            sign_in: super::SIGN_IN,
+            subject: Watched::Query { query },
+            window: window(),
+        }),
+    );
+    let (connector, ask) = origin_ask(&out);
+    assert_member_only(ask);
+    answer_origin_part(&mut core, &limits, connector, ask.token);
+    watch_outputs(&mut core, &limits, CoreEvent::Party(party::In::Delivered { watcher }));
+
+    set.revision = 2;
+    set.recipes[1].parameters = Box::new([tasks::Parameter::Bytes { name: WORD_PARAMETER, value: TEXT.into() }]);
+    replace_recipes(&mut core, &limits, set.clone());
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let out = watch_decision(finish_decision(&mut core, &env));
+    let (connector, ask) = origin_ask(&out);
+    assert_member_only(ask);
+    answer_origin_part(&mut core, &limits, connector, ask.token);
+    watch_outputs(&mut core, &limits, CoreEvent::Party(party::In::Delivered { watcher }));
+
+    set.revision = 3;
+    replace_recipes(&mut core, &limits, set);
+    for output in &watch_decision(finish_decision(&mut core, &env)) {
+        if let Output::Port(Request::Ask(_, contract::Ask::Parts(_))) = output {
+            panic!("unchanged member parameters must not refresh its watch: {output:?}");
+        }
+    }
+}
+
+fn assert_member_only(ask: &PartsAsk) {
+    let [member] = ask.rows.as_slice() else { panic!("the watch selects just one member") };
+    assert_eq!(member.chip.number, MEMBER);
 }

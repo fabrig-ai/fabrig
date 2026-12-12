@@ -13,6 +13,9 @@ use temper_engine_domain_forge::parts as encode;
 use temper_engine_domain_store::{CoreRange, Range};
 
 mod attention;
+pub(crate) mod doing;
+#[cfg(test)]
+pub(crate) use attention::doing_tests;
 mod load;
 mod milestones;
 mod need;
@@ -110,10 +113,16 @@ impl Memory {
 }
 
 #[derive(Hash, Debug)]
+pub struct Inputs {
+    pub card_paths: Map<u64, List<NeedNode>>,
+    pub recipe_words: Map<u64, Box<[u8]>>,
+}
+
+#[derive(Hash, Debug)]
 pub struct Flight {
     connector: u16,
     ask: core::PartsAsk,
-    card_paths: Map<u64, List<NeedNode>>,
+    inputs: Inputs,
     made: List<MadePart>,
     refused: Full,
     row: u32,
@@ -157,13 +166,13 @@ pub fn ask(
     forge_connector: u16,
     connector: u16,
     ask: core::PartsAsk,
-    card_paths: Map<u64, List<NeedNode>>,
+    inputs: Inputs,
     full: Full,
 ) -> Next {
     let flight = Flight {
         connector,
         ask,
-        card_paths,
+        inputs,
         made: List::uncapped(),
         refused: Full::NONE,
         row: 0,
@@ -201,7 +210,7 @@ fn drive(
                 && kind.owner == wire::FORGE
                 && kind.version == wire::CLIENT_VERSION
             {
-                make(memory, forge, row, facts, flight.card_paths.get(&facts.task), kind.kind)
+                make(memory, forge, row, facts, &flight.inputs, kind.kind)
             } else {
                 unreadable()
             };
@@ -258,7 +267,7 @@ fn make(
     forge: &forge::Domain,
     row: &TaskLine,
     facts: &TaskFacts,
-    card_path: Option<&List<NeedNode>>,
+    inputs: &Inputs,
     kind: u32,
 ) -> Making {
     let task = row.chip.number;
@@ -298,26 +307,44 @@ fn make(
         }
         wire::MILESTONE_PART => milestone(memory, forge, row, facts),
         wire::CHANGE_PART => {
-            let (landing, step) = match attention::change_in(forge, task, row.project) {
-                Some(change) => (change.goal_branch_landing, encode::display_step(&change.change.state)),
-                None => (None, None),
+            let child = change_child(forge, row);
+            #[expect(clippy::manual_map, reason = "step code borrows the child name without a closure")]
+            let recipe = match child {
+                Some(child) => Some(child.name.as_ref()),
+                None => None,
             };
-            let recipe = match row.requester {
-                tasks::Party::Task(parent) => match attention::change_in(forge, parent, row.project) {
-                    Some(change) => change.child_recipe(task),
-                    None => None,
-                },
-                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => None,
+            let (landing, step, word) = match attention::change_in(forge, task, row.project) {
+                Some(change) => {
+                    let (step, word) = doing::display(forge, change, None);
+                    (change.goal_branch_landing, step, word)
+                }
+                None => {
+                    #[expect(clippy::manual_map, reason = "step code borrows the supplied word without a closure")]
+                    let word = match child {
+                        Some(child) => child.doing.as_deref(),
+                        None => match inputs.recipe_words.get(&task) {
+                            Some(word) => Some(word.as_ref()),
+                            None => None,
+                        },
+                    };
+                    (None, None, word)
+                }
             };
-            encoded(encode::change(attention::change(forge, row, facts), landing, recipe, step))
+            encoded(encode::change(attention::change(forge, row, facts), landing, recipe, step, word))
         }
-        wire::NEED_PART => match need::of(forge, row, facts, card_path) {
+        wire::NEED_PART => match need::of(forge, row, facts, inputs.card_paths.get(&task)) {
             Some(part) => encoded(encode::need(&part)),
             None => nothing(),
         },
         wire::WORK_PART => work::make(forge, row, facts),
         _ => unreadable(),
     }
+}
+
+fn change_child<'a>(forge: &'a forge::Domain, row: &TaskLine) -> Option<&'a forge::ChildRecipe> {
+    let tasks::Party::Task(parent) = row.requester else { return None };
+    let parent = attention::change_in(forge, parent, row.project)?;
+    forge::ChildRecipe::for_task(&parent.child_recipes, row.chip.number)
 }
 
 pub fn saved(memory: &mut Memory, record: &core::Record) {

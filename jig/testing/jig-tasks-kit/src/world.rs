@@ -1078,7 +1078,8 @@ impl World {
 
     pub fn move_recipes(&mut self, root: u64, recipes: tasks::Recipes) -> Result<u64, tasks::MoveRefusal> {
         assert!(self.pending.is_empty(), "commit a staged decision before moving the work");
-        let result = self.domain.move_recipes(&self.env, root, Box::new(recipes), &mut self.out);
+        let result =
+            self.domain.move_recipes(&self.env, root, Box::new(recipes), &mut self.out).map(|(revision, _)| revision);
         while let Some(request) = self.out.pop() {
             self.pending.push(request);
         }

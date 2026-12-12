@@ -315,8 +315,8 @@ fn change_recipe_records_default_at_the_previous_layout_and_keep_names_now() {
     let (old_cold, old_hot) = row.clone().split();
     row.way_policy.as_mut().unwrap().producer_recipe = Some(b"implement".as_slice().into());
     row.child_recipes = Box::new([
-        d::ChildRecipe { task: 71, name: b"implement".as_slice().into() },
-        d::ChildRecipe { task: 96, name: b"qualify".as_slice().into() },
+        d::ChildRecipe { task: 71, name: b"implement".as_slice().into(), doing: None },
+        d::ChildRecipe { task: 96, name: b"qualify".as_slice().into(), doing: None },
     ]);
     let (cold, hot) = row.clone().split();
     let bound = temper_protocol_store_codec::v25::CEILINGS.change_hot_child_recipes;
@@ -333,6 +333,61 @@ fn change_recipe_records_default_at_the_previous_layout_and_keep_names_now() {
         panic!("expected the decoded change parts in order");
     };
     assert_eq!(d::ChangeRow::join(*cold, *hot), row);
+}
+
+#[test]
+fn recorded_doing_round_trips_and_defaults_at_the_previous_layout() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+    use temper_engine_domain_forge_vocabulary as d;
+
+    let current = store_layout();
+    let mut before = current.to_owned();
+    for (record, added) in [
+        ("record ChangeWay {", " producer_doing:"),
+        ("record WayGate {", " doing:"),
+        ("record ChildRecipe {", " doing:"),
+    ] {
+        let line = current.lines().find(|line| line.starts_with(record)).unwrap();
+        let (fields, _) = line.split_once(added).unwrap();
+        before = before.replacen(line, &[fields, " }"].concat(), 1);
+    }
+    let mut row = fixtures::change_row(State::Ended);
+    row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
+    row.child_recipes = Box::new([d::ChildRecipe { task: 71, name: b"build".as_slice().into(), doing: None }]);
+    let old = [fixtures::change_cold(row.clone()), fixtures::change_hot(row.clone())];
+    let way = row.way_policy.as_mut().unwrap();
+    way.producer_doing = Some(b"implementing".as_slice().into());
+    way.gates[0].doing = Some(b"in review".as_slice().into());
+    row.child_recipes[0].doing = way.producer_doing.clone();
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    for ((kind, current), expected) in
+        [(b"change_cold".as_slice(), fixtures::change_cold(row.clone())), (b"change_hot", fixtures::change_hot(row))]
+            .into_iter()
+            .zip(old)
+    {
+        assert_eq!(crate::records::decode(&crate::records::encode(&current), &bounds).unwrap(), current);
+        assert_eq!(read_earlier_change_layout(&before, kind, &current), expected);
+    }
+}
+
+#[test]
+fn change_hot_still_fits_a_full_child_recipe_account_with_words() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+    use temper_engine_domain_forge_vocabulary as d;
+    use temper_protocol_store_codec::v25::CEILINGS;
+
+    let mut row = fixtures::change_row(State::Ended);
+    assert_eq!(d::CHILD_RECIPES, CEILINGS.change_hot_child_recipes);
+    let mut children = skein_lib::List::with_capacity(d::CHILD_RECIPES);
+    for task in 1..=u64::from(d::CHILD_RECIPES) {
+        children.push(d::ChildRecipe { task, name: Box::new([b'n'; 32]), doing: Some(Box::new([b'w'; 14])) }).unwrap();
+    }
+    row.child_recipes = children.into_boxed();
+    let record = fixtures::change_hot(row);
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(&crate::records::encode(&record), &bounds).unwrap(), record);
 }
 
 fn store_layout() -> &'static str {

@@ -13,7 +13,7 @@ use skein_lib::{Duration, List, Wall, usize_of};
 use temper_protocol_reaches::Classes;
 use temper_protocol_temper_dir::{
     Approval, Executor, Holding, Landing, Name, Recipe, Way, WaysToml, stock_defaults, write_change, write_classes,
-    write_landing, write_llm,
+    write_doing, write_landing, write_llm,
 };
 
 pub const WORK_CLASSES: u32 = 1;
@@ -21,6 +21,8 @@ pub const WORK_LANDING: u32 = 2;
 pub const RECIPE_CHANGE: u32 = 1;
 pub const RECIPE_LLM: u32 = 2;
 pub const RECIPE_OFFERS: u32 = 3;
+/// The recipe's word (temper/docs/design/domain/ways/doing.md, 4).
+pub const RECIPE_DOING: u32 = 4;
 
 #[derive(Debug)]
 pub struct Resolving<'a> {
@@ -110,7 +112,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
     let mut approvals = List::with_capacity(8 * 9 * 4);
     for row in &way.tasks {
         let template = template::resolve(input, row, row.name == way.start)?;
-        let mut recipe_parameters = List::with_capacity(2);
+        let mut recipe_parameters = List::with_capacity(3);
         if row.executor == Executor::Change || row.holds == Some(Holding::Branch) {
             let change = landing::resolve(&input.change(), way, row, &stock, &stock_tasks)?;
             collect(&mut approvals, &change.landing.approvals);
@@ -121,6 +123,9 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
         }
         if let Executor::Agent { llm: Some(llm), .. } = &row.executor {
             recipe_parameters.push(text(input, RECIPE_LLM, write_llm(llm))?).expect("one models text");
+        }
+        if let Some(word) = &row.doing {
+            recipe_parameters.push(text(input, RECIPE_DOING, write_doing(word))?).expect("one word text");
         }
         let mut delegates = List::with_capacity(8);
         for edge in row.delegates.as_deref().unwrap_or_default() {

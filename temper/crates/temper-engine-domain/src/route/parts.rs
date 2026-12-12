@@ -2,15 +2,22 @@
 use super::{Decision, Delivery, Domain, Env, Limits, Work, core, emit};
 use crate::{Key, Record, boundary::Read, loads};
 use alloc::boxed::Box;
-use jig_domain_contract::{Connector, Up, parts};
+use jig_domain_contract::{
+    Connector, Up,
+    parts::{self, ExecutorKind},
+};
 use jig_domain_core::PartFailure;
 use jig_domain_core_vocabulary::{
     engine::application::{Facts, Read as FactRead},
     tasks,
 };
 use skein_lib::{Id, List, Map, Token};
-use temper_client_protocol_wire::v1::NeedNode;
-use temper_engine_domain_views::parts::{self as view, Flight, Full, Next};
+use temper_client_protocol_wire::{self as wire, v1::NeedNode};
+use temper_engine_domain_views::parts::{self as view, Flight, Full, Inputs, Next};
+use temper_engine_domain_ways::RECIPE_DOING;
+
+#[cfg(test)]
+mod tests;
 
 pub(super) use view::note_projects;
 
@@ -22,15 +29,14 @@ pub(super) fn ask(
     ask: core::PartsAsk,
 ) {
     let full = pools_full(domain);
-    let card_paths = card_paths(domain, env, &ask);
-    let next =
-        view::ask(&mut domain.parts, &domain.forge, domain.config.forge_connector, connector, ask, card_paths, full);
+    let inputs = Inputs { card_paths: card_paths(domain, env, &ask), recipe_words: recipe_words(domain, env, &ask) };
+    let next = view::ask(&mut domain.parts, &domain.forge, domain.config.forge_connector, connector, ask, inputs, full);
     route(domain, env, decision, None, next);
 }
 
 fn card_paths(domain: &mut Domain, env: &Env<Limits>, ask: &core::PartsAsk) -> Map<u64, List<NeedNode>> {
     let mut paths = Map::with_capacity(ask.rows.len());
-    if !asks_need_part(&ask.kinds) {
+    if !asks_part(&ask.kinds, wire::NEED_PART) {
         return paths;
     }
     for row in &ask.rows {
@@ -61,10 +67,39 @@ pub(super) fn card_path(
     view::card_path(&domain.forge, chat, &source)
 }
 
-fn asks_need_part(kinds: &List<parts::PartAsk>) -> bool {
-    use temper_client_protocol_wire::{CLIENT_VERSION, FORGE, NEED_PART};
+// Read only the recorded text for the row's recipe (temper/docs/design/domain/ways/doing.md, 4).
+fn recipe_words(domain: &mut Domain, env: &Env<Limits>, ask: &core::PartsAsk) -> Map<u64, Box<[u8]>> {
+    let mut words = Map::with_capacity(ask.rows.len());
+    if !asks_part(&ask.kinds, wire::CHANGE_PART) {
+        return words;
+    }
+    for row in &ask.rows {
+        match row.chip.executor {
+            ExecutorKind::Agent | ExecutorKind::Person => {}
+            ExecutorKind::Job | ExecutorKind::Procedure => continue,
+        }
+        if let Some(recipe) = row.recipe.as_ref()
+            && let Facts::RecipeParameter(Some(text)) = super::application::facts(
+                domain,
+                env,
+                FactRead::RecipeParameter {
+                    project: row.project,
+                    work: row.work,
+                    recipe: recipe.clone(),
+                    parameter: RECIPE_DOING,
+                },
+            )
+            && let Some(word) = temper_protocol_temper_dir::read_doing(&text)
+        {
+            words.insert(row.chip.number, word).expect("one word per row");
+        }
+    }
+    words
+}
+
+fn asks_part(kinds: &List<parts::PartAsk>, part: u32) -> bool {
     for kind in kinds {
-        if kind.owner == FORGE && kind.kind == NEED_PART && kind.version == CLIENT_VERSION {
+        if kind.owner == wire::FORGE && kind.kind == part && kind.version == wire::CLIENT_VERSION {
             return true;
         }
     }

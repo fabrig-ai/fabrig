@@ -715,10 +715,10 @@ record WayProject { name: bytes 64 }
 record WayComposed { way: bytes 64 recipe: bytes 64 }
 enum WayCharter { deployment: WayDeployment, project: WayProject, composed: WayComposed }
 record WayRequirements { ci: bool up_to_date: bool approvals: list 4 RuleApproval }
-record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool charter: WayCharter path_only: bool blocking: bool = true freshness: Freshness = exact lens: option bytes 120 = none max_verdicts: option u32 = none }
+record WayGate { llm: option LlmChoice = none name: bytes 64 defaults: bool charter: WayCharter path_only: bool blocking: bool = true freshness: Freshness = exact lens: option bytes 120 = none max_verdicts: option u32 = none doing: option text 14 = none }
 record WayPathRule { patterns: list 36 bytes 80 landing: WayRequirements gates: list 17 bytes 64 unless_only: bool = false }
 record ChangeShare { alone: bool with: option list 16 bytes 32 at_most: option u16 combine: option LandingCombine }
-record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule way: option bytes 32 = none priority: option u32 = none share: option ChangeShare = none producer_recipe: option text 32 = none }
+record ChangeWay { producer: option WayCharter landing: WayRequirements gates: list 17 WayGate rules: list 8 WayPathRule way: option bytes 32 = none priority: option u32 = none share: option ChangeShare = none producer_recipe: option text 32 = none producer_doing: option text 14 = none }
 record HandedDocuments { task: u64 commit: fixed 32 }
 record ClaimTest { repository: Repository id: bytes 512 }
 record ChangeClaim { finding: u32 test: option ClaimTest }
@@ -740,7 +740,7 @@ enum RunnerCi { held: RunnerHold, released, counting: RunnerBaseline }
 record CiRecheck { job: JobAttempt taken: option u32 = none semantic: bool = false }
 record CopyUpdate { holder: u64 number: u32 head: fixed 32 commit: fixed 32 base: fixed 32 hook: bool readback: bool }
 record GoalBranchLanding { goal: u64 at: u64 }
-record ChildRecipe { task: u64 name: text 32 }
+record ChildRecipe { task: u64 name: text 32 doing: option text 14 = none }
 record CopyLandingRepair { head: fixed 32 handed: LandingHanded run: option u64 regate: option Regate words: bytes 16384 }
 record ChangeHot { source_head: option fixed 32 = none prepared_base: option fixed 32 = none behind_wait: option BehindWait = none runner_ci: option RunnerCi = none settling: bool = false close_at: option CloseAt = none close_failures: option CloseFailures = none room: option u64 = none delegate_head: option fixed 32 = none delegate_flake: bool = false delegate_no_test: bool = false delegate_words: option ResultText = none regate: option Regate = none kept: option fixed 32 = none task_release: option TaskRelease job: option HistoryJobRecord signed: list 8 SignOff ending: option ChangeEnding repair_tasks: list 1024 u64 resolution_tasks: list 1024 u64 result: ChangeResult task: u64 priority: u32 change: Change ci: option ChangeCi pull: option u64 pending: option u64 effect: EffectResult delegate: option DelegateRef delegate_status: ChangeStatus spec_revision: u64 = 0 gate_revision: u64 = 0 verdicts: list 1024 GateReport gate_remarks: list 1024 GateRemark drift: option ChangeHold queue_repair: option u64 queue_repairs: u32 effect_account: option EffectAccount producer_failure: option bytes 512 questions: Questions follow_check: option FollowCheckProgress merge_result: option bytes 512 history: option ChangeHistory asks: list 16 LandingHanded = [] handed: u32 = 0 ci_recheck: option CiRecheck = none temper_dir_fault: option bytes 65536 = none copy_update: option CopyUpdate = none goal_base_released: bool = false owner_ask: option OwnerAsk = none owner_signed: option SignOff = none owner_words: option bytes 4096 = none close_refresh: option CloseRefresh = none goal_branch_landing: option GoalBranchLanding = none child_recipes: list 2048 ChildRecipe = [] copy_landing_repair: option CopyLandingRepair = none }
 

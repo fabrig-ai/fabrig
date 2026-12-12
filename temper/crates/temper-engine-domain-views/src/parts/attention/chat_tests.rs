@@ -16,11 +16,11 @@ use temper_engine_step_kit::{
 };
 
 pub(in crate::parts) const PROJECT: u32 = 1;
-const PARTY: u64 = 1;
-const CHAT: u64 = 1;
-const FIRST: u64 = 2;
-const SECOND: u64 = 3;
-const DELEGATE: u64 = 4;
+pub(super) const PARTY: u64 = 1;
+pub(super) const CHAT: u64 = 1;
+pub(super) const FIRST: u64 = 2;
+pub(super) const SECOND: u64 = 3;
+pub(super) const DELEGATE: u64 = 4;
 const SIZE: u32 = 4; // One chat, two changes and a change's delegate.
 const CONNECTOR: u16 = 1;
 const NOW: Wall = Wall::from_nanos(20);
@@ -36,7 +36,7 @@ fn task(core: &mut Core, env: &Env<tasks::Limits>, event: tasks::Event) {
     }
 }
 
-fn chat() -> (Core, Limits) {
+pub(super) fn chat() -> (Core, Limits) {
     let mut limits = jig_test_profile::limits().engine;
     limits.tasks.tasks = SIZE;
     limits.tasks.project_tasks = SIZE;
@@ -98,6 +98,13 @@ fn chat() -> (Core, Limits) {
 }
 
 pub(in crate::parts) fn changes(project: u32, first: change::State, second: change::State) -> forge::Domain {
+    let mut rows = [change_row(None), change_row(None)];
+    rows[0].change.state = first;
+    rows[1].change.state = second;
+    with_changes(project, rows)
+}
+
+pub(super) fn with_changes(project: u32, rows: [forge::ChangeRow; 2]) -> forge::Domain {
     let limits = temper_engine_step_kit::start::limits().forge;
     let env = Env { now: Time::ZERO, wall: NOW, limits };
     let mut forge = forge::Domain::new(
@@ -114,14 +121,12 @@ pub(in crate::parts) fn changes(project: u32, first: change::State, second: chan
     let mut out = Queue::uncapped();
     forge.restore_begin(env.wall);
     forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Repository(repo.clone()) }, &mut out);
-    for (number, branch, state) in [(FIRST, b"temper/2", first), (SECOND, b"temper/3", second)] {
-        let mut row = change_row(None);
+    for (mut row, (number, branch)) in rows.into_iter().zip([(FIRST, b"temper/2"), (SECOND, b"temper/3")]) {
         row.task = number;
         row.change.task = number;
         row.repository = repo.provider;
         row.branch = branch.as_slice().into();
         row.change.since = NOW;
-        row.change.state = state;
         forge::step(&mut forge, &env, forge::Event::Restore { record: forge::Stored::Change(Box::new(row)) }, &mut out);
         assert!(forge.change(number).is_some(), "restore the change in the requested forge step");
     }
@@ -136,7 +141,7 @@ fn held(cause: change::Cause, since: Wall) -> change::State {
     change::State::Held { hold: change::Hold::new(cause, since), was: Box::new(PRODUCING) }
 }
 
-fn read(core: &Core, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
+pub(super) fn read(core: &Core, forge: &forge::Domain, row: TaskLine) -> w::ChangePart {
     let facts = facts(core, &row);
     read_facts(forge, row, facts)
 }
@@ -158,9 +163,18 @@ pub(in crate::parts) fn read_row_part(forge: &forge::Domain, row: TaskLine, fact
         rows: List::from_boxed(Box::new([row])),
         facts: List::from_boxed(Box::new([facts])),
     };
-    let card_paths = Map::with_capacity(0);
+    let inputs = super::super::Inputs { card_paths: Map::with_capacity(0), recipe_words: Map::with_capacity(0) };
+    read_row_part_with(&mut memory, forge, ask, inputs)
+}
+
+fn read_row_part_with(
+    memory: &mut Memory,
+    forge: &forge::Domain,
+    ask: PartsAsk,
+    inputs: super::super::Inputs,
+) -> MadePart {
     let super::super::Next::Lines { parts, .. } =
-        super::super::ask(&mut memory, forge, CONNECTOR, CONNECTOR, ask, card_paths, super::super::Full::NONE)
+        super::super::ask(memory, forge, CONNECTOR, CONNECTOR, ask, inputs, super::super::Full::NONE)
     else {
         unreachable!("line and record parts do not load")
     };
@@ -168,7 +182,7 @@ pub(in crate::parts) fn read_row_part(forge: &forge::Domain, row: TaskLine, fact
     part.clone()
 }
 
-fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
+pub(super) fn facts(core: &Core, row: &TaskLine) -> TaskFacts {
     use jig_domain_contract::parts::{Descendant, EndedCounts, TaskHold};
     let mut descendants = List::uncapped();
     for number in [FIRST, SECOND, DELEGATE] {
@@ -222,7 +236,7 @@ fn a_change_recipe_joins_only_the_admitted_child_of_its_same_project_requester()
             child: DELEGATE,
             kind: change::Delegate::Gate { number: 1, head: [1; 32] },
             close_at: None,
-            recipe: Some(NAME.into()),
+            recipe: Some(forge::change_way::DelegateRecipe { name: NAME.into(), doing: None }),
         },
         &mut Queue::uncapped(),
     );
@@ -472,7 +486,8 @@ fn a_goals_change_part_does_not_carry_its_failure_or_reds() {
 
 fn kept_goal_part(memory: &mut Memory, forge: &forge::Domain, row: &TaskLine, facts: &TaskFacts) -> w::GoalPart {
     use super::super::{Making, make};
-    let Making::Made(MadePart::Made(bytes)) = make(memory, forge, row, facts, None, wire::GOAL_PART) else {
+    let inputs = super::super::Inputs { card_paths: Map::with_capacity(0), recipe_words: Map::with_capacity(0) };
+    let Making::Made(MadePart::Made(bytes)) = make(memory, forge, row, facts, &inputs, wire::GOAL_PART) else {
         unreachable!("kept notes let the goal part answer from memory")
     };
     wire::decode_goal_part(&bytes, &w::CEILINGS).expect("goal part")

@@ -75,6 +75,7 @@ fn path_rules_agree_with_the_independent_pattern_statement() {
                 let way = ChangeWay {
                     producer: None,
                     producer_recipe: None,
+                    producer_doing: None,
                     way: None,
                     priority: None,
                     share: None,

@@ -485,6 +485,9 @@ fn child_recipe_bytes(children: &[ChildRecipe]) -> Option<u64> {
     let mut total = u64::try_from(size_of_val(children)).ok()?;
     for child in children {
         total = total.checked_add(skein_lib::len_u64(child.name.len()))?;
+        if let Some(word) = &child.doing {
+            total = total.checked_add(skein_lib::len_u64(word.len()))?;
+        }
     }
     Some(total)
 }

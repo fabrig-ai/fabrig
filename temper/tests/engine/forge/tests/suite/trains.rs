@@ -302,6 +302,7 @@ pub(super) fn recorded(way: Option<&[u8]>, share: Option<ChangeShare>) -> Change
     ChangeWay {
         producer: None,
         producer_recipe: None,
+        producer_doing: None,
         landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::new([]) },
         gates: Box::new([]),
         rules: Box::new([]),

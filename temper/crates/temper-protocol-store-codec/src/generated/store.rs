@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x99, 0x9e, 0x5a, 0x7f, 0x5c, 0xeb, 0xc8, 0x08, 0x4c, 0x50, 0xb9, 0x91, 0xe0, 0x19, 0x5e, 0x9a, 0x5f, 0x6c, 0x82,
-    0x33, 0xe0, 0xf5, 0x28, 0xb2, 0x9a, 0xcb, 0x41, 0xf9, 0x40, 0xe5, 0xf3, 0x67,
+    0x4a, 0x3f, 0x23, 0xc0, 0x85, 0xd8, 0x29, 0x9f, 0x44, 0xde, 0x8a, 0xe3, 0x8f, 0x41, 0x54, 0x4a, 0xab, 0x85, 0x29,
+    0xac, 0x41, 0xf0, 0x4e, 0xb3, 0x89, 0x38, 0x0f, 0x4c, 0xe0, 0xef, 0x38, 0x12,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -415,6 +415,7 @@ pub struct Limits {
     pub way_requirements_approvals: u32,
     pub way_gate_name: u32,
     pub way_gate_lens_some: u32,
+    pub way_gate_doing_some: u32,
     pub way_path_rule_patterns: u32,
     pub way_path_rule_patterns_item: u32,
     pub way_path_rule_gates: u32,
@@ -425,6 +426,7 @@ pub struct Limits {
     pub change_way_rules: u32,
     pub change_way_way_some: u32,
     pub change_way_producer_recipe_some: u32,
+    pub change_way_producer_doing_some: u32,
     pub claim_test_id: u32,
     pub change_cold_prepared_source_some: u32,
     pub change_cold_goal_title_some: u32,
@@ -442,6 +444,7 @@ pub struct Limits {
     pub runner_hold_words: u32,
     pub runner_baseline_attempts: u32,
     pub child_recipe_name: u32,
+    pub child_recipe_doing_some: u32,
     pub copy_landing_repair_words: u32,
     pub change_hot_signed: u32,
     pub change_hot_repair_tasks: u32,
@@ -947,6 +950,7 @@ pub const CEILINGS: Limits = Limits {
     way_requirements_approvals: 4,
     way_gate_name: 64,
     way_gate_lens_some: 120,
+    way_gate_doing_some: 14,
     way_path_rule_patterns: 36,
     way_path_rule_patterns_item: 80,
     way_path_rule_gates: 17,
@@ -957,6 +961,7 @@ pub const CEILINGS: Limits = Limits {
     change_way_rules: 8,
     change_way_way_some: 32,
     change_way_producer_recipe_some: 32,
+    change_way_producer_doing_some: 14,
     claim_test_id: 512,
     change_cold_prepared_source_some: 4_096,
     change_cold_goal_title_some: 256,
@@ -974,6 +979,7 @@ pub const CEILINGS: Limits = Limits {
     runner_hold_words: 512,
     runner_baseline_attempts: 1_024,
     child_recipe_name: 32,
+    child_recipe_doing_some: 14,
     copy_landing_repair_words: 16_384,
     change_hot_signed: 8,
     change_hot_repair_tasks: 1_024,
@@ -1479,6 +1485,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "way_requirements_approvals",
     "way_gate_name",
     "way_gate_lens_some",
+    "way_gate_doing_some",
     "way_path_rule_patterns",
     "way_path_rule_patterns_item",
     "way_path_rule_gates",
@@ -1489,6 +1496,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_way_rules",
     "change_way_way_some",
     "change_way_producer_recipe_some",
+    "change_way_producer_doing_some",
     "claim_test_id",
     "change_cold_prepared_source_some",
     "change_cold_goal_title_some",
@@ -1506,6 +1514,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "runner_hold_words",
     "runner_baseline_attempts",
     "child_recipe_name",
+    "child_recipe_doing_some",
     "copy_landing_repair_words",
     "change_hot_signed",
     "change_hot_repair_tasks",
@@ -2015,6 +2024,7 @@ impl Limits {
             self.way_requirements_approvals,
             self.way_gate_name,
             self.way_gate_lens_some,
+            self.way_gate_doing_some,
             self.way_path_rule_patterns,
             self.way_path_rule_patterns_item,
             self.way_path_rule_gates,
@@ -2025,6 +2035,7 @@ impl Limits {
             self.change_way_rules,
             self.change_way_way_some,
             self.change_way_producer_recipe_some,
+            self.change_way_producer_doing_some,
             self.claim_test_id,
             self.change_cold_prepared_source_some,
             self.change_cold_goal_title_some,
@@ -2042,6 +2053,7 @@ impl Limits {
             self.runner_hold_words,
             self.runner_baseline_attempts,
             self.child_recipe_name,
+            self.child_recipe_doing_some,
             self.copy_landing_repair_words,
             self.change_hot_signed,
             self.change_hot_repair_tasks,
@@ -2552,6 +2564,7 @@ impl Limits {
             way_requirements_approvals: self.way_requirements_approvals.min(most),
             way_gate_name: self.way_gate_name.min(most),
             way_gate_lens_some: self.way_gate_lens_some.min(most),
+            way_gate_doing_some: self.way_gate_doing_some.min(most),
             way_path_rule_patterns: self.way_path_rule_patterns.min(most),
             way_path_rule_patterns_item: self.way_path_rule_patterns_item.min(most),
             way_path_rule_gates: self.way_path_rule_gates.min(most),
@@ -2562,6 +2575,7 @@ impl Limits {
             change_way_rules: self.change_way_rules.min(most),
             change_way_way_some: self.change_way_way_some.min(most),
             change_way_producer_recipe_some: self.change_way_producer_recipe_some.min(most),
+            change_way_producer_doing_some: self.change_way_producer_doing_some.min(most),
             claim_test_id: self.claim_test_id.min(most),
             change_cold_prepared_source_some: self.change_cold_prepared_source_some.min(most),
             change_cold_goal_title_some: self.change_cold_goal_title_some.min(most),
@@ -2579,6 +2593,7 @@ impl Limits {
             runner_hold_words: self.runner_hold_words.min(most),
             runner_baseline_attempts: self.runner_baseline_attempts.min(most),
             child_recipe_name: self.child_recipe_name.min(most),
+            child_recipe_doing_some: self.child_recipe_doing_some.min(most),
             copy_landing_repair_words: self.copy_landing_repair_words.min(most),
             change_hot_signed: self.change_hot_signed.min(most),
             change_hot_repair_tasks: self.change_hot_repair_tasks.min(most),
@@ -3097,6 +3112,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::WAY_REQUIREMENTS_APPROVALS,
     paths::WAY_GATE_NAME,
     paths::WAY_GATE_LENS,
+    paths::WAY_GATE_DOING,
     paths::WAY_PATH_RULE_PATTERNS,
     paths::WAY_PATH_RULE_PATTERNS,
     paths::WAY_PATH_RULE_GATES,
@@ -3107,6 +3123,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_WAY_RULES,
     paths::CHANGE_WAY_WAY,
     paths::CHANGE_WAY_PRODUCER_RECIPE,
+    paths::CHANGE_WAY_PRODUCER_DOING,
     paths::CLAIM_TEST_ID,
     paths::CHANGE_COLD_PREPARED_SOURCE,
     paths::CHANGE_COLD_GOAL_TITLE,
@@ -3124,6 +3141,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RUNNER_HOLD_WORDS,
     paths::RUNNER_BASELINE_ATTEMPTS,
     paths::CHILD_RECIPE_NAME,
+    paths::CHILD_RECIPE_DOING,
     paths::COPY_LANDING_REPAIR_WORDS,
     paths::CHANGE_HOT_SIGNED,
     paths::CHANGE_HOT_REPAIR_TASKS,
@@ -5470,6 +5488,7 @@ pub mod paths {
     pub const WAY_GATE_FRESHNESS: Path = Path::new("WayGate.freshness");
     pub const WAY_GATE_LENS: Path = Path::new("WayGate.lens");
     pub const WAY_GATE_MAX_VERDICTS: Path = Path::new("WayGate.max_verdicts");
+    pub const WAY_GATE_DOING: Path = Path::new("WayGate.doing");
     pub const WAY_GATE_TAIL: Path = Path::new("WayGate (tail)");
     pub const WAY_PATH_RULE_PATTERNS: Path = Path::new("WayPathRule.patterns");
     pub const WAY_PATH_RULE_LANDING: Path = Path::new("WayPathRule.landing");
@@ -5489,6 +5508,7 @@ pub mod paths {
     pub const CHANGE_WAY_PRIORITY: Path = Path::new("ChangeWay.priority");
     pub const CHANGE_WAY_SHARE: Path = Path::new("ChangeWay.share");
     pub const CHANGE_WAY_PRODUCER_RECIPE: Path = Path::new("ChangeWay.producer_recipe");
+    pub const CHANGE_WAY_PRODUCER_DOING: Path = Path::new("ChangeWay.producer_doing");
     pub const CHANGE_WAY_TAIL: Path = Path::new("ChangeWay (tail)");
     pub const HANDED_DOCUMENTS_TASK: Path = Path::new("HandedDocuments.task");
     pub const HANDED_DOCUMENTS_COMMIT: Path = Path::new("HandedDocuments.commit");
@@ -5579,6 +5599,7 @@ pub mod paths {
     pub const GOAL_BRANCH_LANDING_TAIL: Path = Path::new("GoalBranchLanding (tail)");
     pub const CHILD_RECIPE_TASK: Path = Path::new("ChildRecipe.task");
     pub const CHILD_RECIPE_NAME: Path = Path::new("ChildRecipe.name");
+    pub const CHILD_RECIPE_DOING: Path = Path::new("ChildRecipe.doing");
     pub const CHILD_RECIPE_TAIL: Path = Path::new("ChildRecipe (tail)");
     pub const COPY_LANDING_REPAIR_HEAD: Path = Path::new("CopyLandingRepair.head");
     pub const COPY_LANDING_REPAIR_HANDED: Path = Path::new("CopyLandingRepair.handed");
@@ -45383,6 +45404,7 @@ pub struct WayGate {
     pub freshness: Freshness,
     pub lens: Option<Box<[u8]>>,
     pub max_verdicts: Option<u32>,
+    pub doing: Option<Box<[u8]>>,
 }
 
 // Record: WayGate.
@@ -45400,11 +45422,13 @@ impl WayGate {
         skein_codec::bounds::Node::Option { item: 8 },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 10 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9, 11] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, way_gate_doing_some) },
+        skein_codec::bounds::Node::Option { item: 12 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 3, 4, 5, 6, 7, 9, 11, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 45;
+    pub const ENCODED_AT_ZERO: u64 = 50;
 }
 
 impl Record for WayGate {
@@ -45438,6 +45462,7 @@ impl Record for WayGate {
         field::write(field::Nested, &self.freshness, limits, out, paths::WAY_GATE_FRESHNESS)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, &self.lens, limits, out, paths::WAY_GATE_LENS)?;
         field::write(field::Optional { item: field::U32 }, &self.max_verdicts, limits, out, paths::WAY_GATE_MAX_VERDICTS)?;
+        field::write(field::Optional { item: field::Text { limit: limits.way_gate_doing_some.min(CEILINGS.way_gate_doing_some) } }, &self.doing, limits, out, paths::WAY_GATE_DOING)?;
         Ok(())
     }
 
@@ -45452,6 +45477,7 @@ impl Record for WayGate {
             freshness: field::read(field::Nested, limits, reader, paths::WAY_GATE_FRESHNESS)?,
             lens: field::read(field::Optional { item: field::Bytes { limit: limits.way_gate_lens_some.min(CEILINGS.way_gate_lens_some) } }, limits, reader, paths::WAY_GATE_LENS)?,
             max_verdicts: field::read(field::Optional { item: field::U32 }, limits, reader, paths::WAY_GATE_MAX_VERDICTS)?,
+            doing: field::read(field::Optional { item: field::Text { limit: limits.way_gate_doing_some.min(CEILINGS.way_gate_doing_some) } }, limits, reader, paths::WAY_GATE_DOING)?,
         })
     }
 }
@@ -45597,6 +45623,7 @@ pub struct ChangeWay {
     pub priority: Option<u32>,
     pub share: Option<ChangeShare>,
     pub producer_recipe: Option<Box<[u8]>>,
+    pub producer_doing: Option<Box<[u8]>>,
 }
 
 // Record: ChangeWay.
@@ -45617,11 +45644,13 @@ impl ChangeWay {
         skein_codec::bounds::Node::Option { item: 11 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_way_producer_recipe_some) },
         skein_codec::bounds::Node::Option { item: 13 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_way_producer_doing_some) },
+        skein_codec::bounds::Node::Option { item: 15 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6, 8, 10, 12, 14, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 51;
+    pub const ENCODED_AT_ZERO: u64 = 56;
 }
 
 impl Record for ChangeWay {
@@ -45648,12 +45677,13 @@ impl Record for ChangeWay {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::Nested }, &self.producer, limits, out, paths::CHANGE_WAY_PRODUCER)?;
         field::write(field::Nested, &self.landing, limits, out, paths::CHANGE_WAY_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
+        field::write(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 17, item: field::Nested }, &self.gates, limits, out, paths::CHANGE_WAY_GATES)?;
         field::write(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, &self.rules, limits, out, paths::CHANGE_WAY_RULES)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, &self.way, limits, out, paths::CHANGE_WAY_WAY)?;
         field::write(field::Optional { item: field::U32 }, &self.priority, limits, out, paths::CHANGE_WAY_PRIORITY)?;
         field::write(field::Optional { item: field::Nested }, &self.share, limits, out, paths::CHANGE_WAY_SHARE)?;
         field::write(field::Optional { item: field::Text { limit: limits.change_way_producer_recipe_some.min(CEILINGS.change_way_producer_recipe_some) } }, &self.producer_recipe, limits, out, paths::CHANGE_WAY_PRODUCER_RECIPE)?;
+        field::write(field::Optional { item: field::Text { limit: limits.change_way_producer_doing_some.min(CEILINGS.change_way_producer_doing_some) } }, &self.producer_doing, limits, out, paths::CHANGE_WAY_PRODUCER_DOING)?;
         Ok(())
     }
 
@@ -45661,12 +45691,13 @@ impl Record for ChangeWay {
         Ok(Self {
             producer: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_PRODUCER)?,
             landing: field::read(field::Nested, limits, reader, paths::CHANGE_WAY_LANDING)?,
-            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 16, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
+            gates: field::read(field::Sequence { limit: limits.change_way_gates.min(CEILINGS.change_way_gates), minimum: 17, item: field::Nested }, limits, reader, paths::CHANGE_WAY_GATES)?,
             rules: field::read(field::Sequence { limit: limits.change_way_rules.min(CEILINGS.change_way_rules), minimum: 15, item: field::Nested }, limits, reader, paths::CHANGE_WAY_RULES)?,
             way: field::read(field::Optional { item: field::Bytes { limit: limits.change_way_way_some.min(CEILINGS.change_way_way_some) } }, limits, reader, paths::CHANGE_WAY_WAY)?,
             priority: field::read(field::Optional { item: field::U32 }, limits, reader, paths::CHANGE_WAY_PRIORITY)?,
             share: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_WAY_SHARE)?,
             producer_recipe: field::read(field::Optional { item: field::Text { limit: limits.change_way_producer_recipe_some.min(CEILINGS.change_way_producer_recipe_some) } }, limits, reader, paths::CHANGE_WAY_PRODUCER_RECIPE)?,
+            producer_doing: field::read(field::Optional { item: field::Text { limit: limits.change_way_producer_doing_some.min(CEILINGS.change_way_producer_doing_some) } }, limits, reader, paths::CHANGE_WAY_PRODUCER_DOING)?,
         })
     }
 }
@@ -45923,7 +45954,7 @@ impl ChangeCold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 401;
+    pub const ENCODED_AT_ZERO: u64 = 406;
 }
 
 impl Record for ChangeCold {
@@ -46953,6 +46984,7 @@ impl Record for GoalBranchLanding {
 pub struct ChildRecipe {
     pub task: u64,
     pub name: Box<[u8]>,
+    pub doing: Option<Box<[u8]>>,
 }
 
 // Record: ChildRecipe.
@@ -46960,11 +46992,13 @@ impl ChildRecipe {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, child_recipe_name) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, child_recipe_doing_some) },
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 17;
 }
 
 impl Record for ChildRecipe {
@@ -46991,6 +47025,7 @@ impl Record for ChildRecipe {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.task, limits, out, paths::CHILD_RECIPE_TASK)?;
         field::write(field::Text { limit: limits.child_recipe_name.min(CEILINGS.child_recipe_name) }, &self.name, limits, out, paths::CHILD_RECIPE_NAME)?;
+        field::write(field::Optional { item: field::Text { limit: limits.child_recipe_doing_some.min(CEILINGS.child_recipe_doing_some) } }, &self.doing, limits, out, paths::CHILD_RECIPE_DOING)?;
         Ok(())
     }
 
@@ -46998,6 +47033,7 @@ impl Record for ChildRecipe {
         Ok(Self {
             task: field::read(field::U64, limits, reader, paths::CHILD_RECIPE_TASK)?,
             name: field::read(field::Text { limit: limits.child_recipe_name.min(CEILINGS.child_recipe_name) }, limits, reader, paths::CHILD_RECIPE_NAME)?,
+            doing: field::read(field::Optional { item: field::Text { limit: limits.child_recipe_doing_some.min(CEILINGS.child_recipe_doing_some) } }, limits, reader, paths::CHILD_RECIPE_DOING)?,
         })
     }
 }
@@ -47315,7 +47351,7 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, &self.owner_words, limits, out, paths::CHANGE_HOT_OWNER_WORDS)?;
         field::write(field::Optional { item: field::Nested }, &self.close_refresh, limits, out, paths::CHANGE_HOT_CLOSE_REFRESH)?;
         field::write(field::Optional { item: field::Nested }, &self.goal_branch_landing, limits, out, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?;
-        field::write(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 12, item: field::Nested }, &self.child_recipes, limits, out, paths::CHANGE_HOT_CHILD_RECIPES)?;
+        field::write(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 13, item: field::Nested }, &self.child_recipes, limits, out, paths::CHANGE_HOT_CHILD_RECIPES)?;
         field::write(field::Optional { item: field::Nested }, &self.copy_landing_repair, limits, out, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?;
         Ok(())
     }
@@ -47376,7 +47412,7 @@ impl Record for ChangeHot {
             owner_words: field::read(field::Optional { item: field::Bytes { limit: limits.change_hot_owner_words_some.min(CEILINGS.change_hot_owner_words_some) } }, limits, reader, paths::CHANGE_HOT_OWNER_WORDS)?,
             close_refresh: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CLOSE_REFRESH)?,
             goal_branch_landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_GOAL_BRANCH_LANDING)?,
-            child_recipes: field::read(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 12, item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHILD_RECIPES)?,
+            child_recipes: field::read(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 13, item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHILD_RECIPES)?,
             copy_landing_repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?,
         })
     }
@@ -56259,6 +56295,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.way_requirements_approvals,
     CEILINGS.way_gate_name,
     CEILINGS.way_gate_lens_some,
+    CEILINGS.way_gate_doing_some,
     CEILINGS.way_path_rule_patterns,
     CEILINGS.way_path_rule_patterns_item,
     CEILINGS.way_path_rule_gates,
@@ -56269,6 +56306,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_way_rules,
     CEILINGS.change_way_way_some,
     CEILINGS.change_way_producer_recipe_some,
+    CEILINGS.change_way_producer_doing_some,
     CEILINGS.claim_test_id,
     CEILINGS.change_cold_prepared_source_some,
     CEILINGS.change_cold_goal_title_some,
@@ -56286,6 +56324,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.runner_hold_words,
     CEILINGS.runner_baseline_attempts,
     CEILINGS.child_recipe_name,
+    CEILINGS.child_recipe_doing_some,
     CEILINGS.copy_landing_repair_words,
     CEILINGS.change_hot_signed,
     CEILINGS.change_hot_repair_tasks,

@@ -106,7 +106,10 @@ fn failure(requests: &[Request]) -> &[u8] {
 
 fn move_to(h: &mut Harness, root: u64, set: Recipes) -> Result<u64, MoveRefusal> {
     let mut out = Queue::uncapped();
-    let result = h.domain.move_recipes(&h.env, root, Box::new(set), &mut out);
+    let result = match h.domain.move_recipes(&h.env, root, Box::new(set), &mut out) {
+        Ok((revision, _)) => Ok(revision),
+        Err(why) => Err(why),
+    };
     if result.is_err() {
         assert!(out.is_empty());
     }
