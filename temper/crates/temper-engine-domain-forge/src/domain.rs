@@ -11689,7 +11689,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Documents { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
+    let own_copy = subscription.topic == (Topic::Copy { holder: task });
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
+    if own_copy {
+        crate::waits::report_copy(d, task, out);
+    }
     if let Some(tasks) = tasks {
         for task in tasks {
             topics::refresh(d, env, task, out);

@@ -157,6 +157,21 @@ fn a_wait_names_the_projects_owner_sign_off() {
 }
 
 #[test]
+fn a_wait_names_the_chats_landing_step_and_offer() {
+    let wait = wait(
+        Kind::Step,
+        Object::Procedure {
+            step: waits::COPY_LANDING,
+            things: List::from_boxed(Box::new([c::Thing { what: waits::THING_OFFER, number: 1, owner: None }])),
+        },
+        Bound::None(Unbounded::Behind(ANSWERER)),
+        None,
+    );
+    let said = f::words().wait(&wait, &mut Times::new(NOW), Some(READER), &[], (false, c::Budgets::On), false);
+    assert_eq!(said.as_ref(), "its offer's landing: offer 1 · waiting 2 h · behind task 812".as_bytes());
+}
+
+#[test]
 fn a_wait_names_formation_refusals_and_the_retry_time() {
     const MAKE: u64 = 40;
     const LANDINGS: u64 = 2;

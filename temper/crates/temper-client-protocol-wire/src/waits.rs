@@ -58,6 +58,8 @@ pub const TIER_PROBING: u32 = 507;
 pub const TIER_POSTING: u32 = 508;
 pub const TIER_CLEANING_UP: u32 = 509;
 
+pub const COPY_LANDING: u32 = 601;
+
 pub const THING_ENTRY: u32 = 1;
 pub const THING_TASK: u32 = 2;
 pub const THING_PULL: u32 = 3;
@@ -80,6 +82,7 @@ pub const THING_FRESH_READS: u32 = 16;
 pub const THING_PERSON: u32 = 17;
 pub const THING_OWNER_SIGN_OFF: u32 = 18;
 pub const THING_GOAL_ACCEPTANCE: u32 = 19;
+pub const THING_OFFER: u32 = 20;
 
 /// The first six bytes of a commit carried in a procedure thing's number.
 #[must_use]
@@ -159,6 +162,7 @@ pub const fn step_name(code: u32) -> Option<&'static [u8]> {
         TIER_PROBING => Some(b"probing"),
         TIER_POSTING => Some(b"posting its verdict"),
         TIER_CLEANING_UP => Some(b"deleting its branch"),
+        COPY_LANDING => Some(b"its offer's landing"),
         _ => None,
     }
 }
@@ -184,6 +188,7 @@ pub const fn thing_name(code: u32) -> Option<&'static [u8]> {
         THING_PERSON => Some(b"person"),
         THING_OWNER_SIGN_OFF => Some(b"the owners' sign-off of project"),
         THING_GOAL_ACCEPTANCE => Some(b"its goal's acceptance at"),
+        THING_OFFER => Some(b"offer"),
         _ => None,
     }
 }

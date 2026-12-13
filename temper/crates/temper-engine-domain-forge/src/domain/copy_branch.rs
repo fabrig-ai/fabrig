@@ -288,6 +288,9 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    if d.copy(task).is_some() {
+        crate::waits::report_copy(d, task, out);
+    }
     super::handed_files::closed(d, task, out);
     super::copy_holdings::closing_chat(d, task, out);
     super::sent_files::close(d, task, out);
@@ -657,6 +660,7 @@ pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, wall: 
         current.state = CopyOfferState::Landed;
     }
     save(row, out);
+    crate::waits::report_copy(d, offer.holder, out);
 }
 
 pub(super) fn finish_change(
@@ -688,6 +692,7 @@ pub(super) fn finish_change(
         row.due = None;
     }
     save(row, out);
+    crate::waits::report_copy(d, holder, out);
     if !d.releases.contains_key(&holder) {
         let class = if change.wake.is_some() { crate::Class::Wakes } else { crate::Class::Kept };
         emit(out, Request::CopyChangeEnded { chat: holder, change: task, offer: change.offer, class, merge });
@@ -1077,6 +1082,7 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, wa
         offer.state = CopyOfferState::Landed;
     }
     save(row, out);
+    crate::waits::report_copy(d, update.holder, out);
 }
 
 fn milestone_key(start: &crate::MilestoneStart) -> Up {
@@ -1088,122 +1094,4 @@ fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{FinishHook, HandedOffer};
-
-    const HOLDER: u64 = 11;
-    const CHANGE: u64 = 12;
-    const HEAD: Commit = [2; 32];
-    const BASE: Commit = [1; 32];
-    const ONTO: Commit = [3; 32];
-
-    fn linked_with(landing: Option<crate::OfferLanding>, wake: bool, accepted: Wall) -> (Domain, Queue<Request>) {
-        let (mut d, _) = crate::tests::fixtures::opening();
-        let mut out = Queue::uncapped();
-        let mut row = CopyRecord::new(HOLDER, 1, BASE);
-        let offer = CopyOffer {
-            wake,
-            landing,
-            kept_at: Wall::EPOCH,
-            goals: Box::default(),
-            documents: None,
-            number: 1,
-            commit: HEAD,
-            base: BASE,
-            finish: FinishHook::Other,
-            title: b"Offer".as_slice().into(),
-            body: Box::new([]),
-            repairs: None,
-            state: CopyOfferState::Standing,
-            way: Some(b"land".as_slice().into()),
-            revision: 0,
-            recipe: Box::new([]),
-            spend: None,
-            prompt: Box::new([]),
-            hook: None,
-            recipe_digest: None,
-        };
-        row.next_offer = 2;
-        row.offer = Some(offer.clone());
-        d.copies.insert(HOLDER, row).unwrap();
-        link(&mut d, &HandedOffer { holder: HOLDER, repository: 1, offer }, CHANGE, accepted, &mut out);
-        (d, out)
-    }
-
-    fn linked() -> (Domain, Queue<Request>) {
-        linked_with(None, false, Wall::EPOCH)
-    }
-
-    #[test]
-    fn a_link_takes_the_accepted_offers_wake_at_the_decision_wall() {
-        let accepted = Wall::from_nanos(42);
-        let preliminary = crate::OfferLanding { way: b"land".as_slice().into(), recipe: Box::default(), spend: None };
-        for (landing, wake) in
-            [(None, true), (None, false), (Some(preliminary.clone()), true), (Some(preliminary), false)]
-        {
-            let (d, _) = linked_with(landing, wake, accepted);
-            let change = d.copy(HOLDER).unwrap().change.unwrap();
-            assert_eq!(change.wake, wake.then_some(accepted));
-        }
-    }
-
-    #[test]
-    fn landing_retires_a_later_offer_and_replays_from_the_accepted_commit() {
-        let (mut d, mut out) = linked();
-        let copy = d.copies.get_mut(&HOLDER).unwrap();
-        let offer = copy.offer.as_mut().unwrap();
-        offer.state = CopyOfferState::Standing;
-        offer.number = 2;
-        offer.commit = [4; 32];
-        copy.next_offer = 3;
-        finish_change(&mut d, Some(HOLDER), CHANGE, Some(ONTO), &mut out);
-        let copy = d.copy(HOLDER).unwrap();
-        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Retired);
-        assert_eq!(
-            copy.change,
-            Some(crate::CopyChange {
-                wake: None,
-                task: CHANGE,
-                offer: 1,
-                commit: Some(HEAD),
-                landed: true,
-                onto: Some(ONTO)
-            })
-        );
-        assert_eq!(copy.due, Some(CopyDue::Replay { from: HEAD, onto: ONTO }));
-        assert_eq!(copy.base, BASE, "only the settled replay moves the base");
-    }
-
-    #[test]
-    fn replacing_one_exits_offers_keeps_number_and_way_for_the_last_256_only() {
-        let (d, _) = linked();
-        let mut row = d.copy(HOLDER).unwrap().clone();
-        let land = row.offer.clone().unwrap();
-        let mut hand = land.clone();
-        hand.way = Some(b"hand-it-over".as_slice().into());
-        hand.recipe_digest = Some([4; 32]);
-        hand.state = CopyOfferState::Standing;
-        for number in 2..=COPY_OFFER_HISTORY + 3 {
-            hand.number = number;
-            keep_offer(&mut row, hand.clone(), 0, None, &[]).unwrap();
-        }
-        assert_eq!(row.offer.as_ref(), Some(&land), "the older landing slot was never replaced");
-        let [standing] = row.offers.as_ref() else { panic!("one whole handover offer") };
-        assert_eq!(standing.offer, hand);
-        assert_eq!(row.older_offers.len(), 255);
-        for (number, old) in (4..hand.number).zip(row.older_offers.iter()) {
-            assert_eq!((old.number, &old.way, old.landing), (number, &hand.way, false));
-        }
-    }
-
-    #[test]
-    fn ending_without_landing_unlinks_without_reopening_the_accepted_offer() {
-        let (mut d, mut out) = linked();
-        assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().state, CopyOfferState::Landed);
-        finish_change(&mut d, Some(HOLDER), CHANGE, None, &mut out);
-        let copy = d.copy(HOLDER).unwrap();
-        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
-        assert!(copy.change.is_none() && copy.due.is_none());
-    }
-}
+mod tests;

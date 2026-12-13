@@ -439,7 +439,7 @@ pub(crate) fn outputs(d: &mut Domain, event: Event) -> Box<[Request]> {
     collected(out)
 }
 
-fn collected(mut out: Queue<Request>) -> Box<[Request]> {
+pub(crate) fn collected(mut out: Queue<Request>) -> Box<[Request]> {
     let mut values = skein_lib::List::with_capacity(out.len());
     for _ in 0..out.len() {
         values.push(out.pop().expect("counted output")).expect("sized from queue");
