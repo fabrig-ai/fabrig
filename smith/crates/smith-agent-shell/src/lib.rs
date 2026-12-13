@@ -30,10 +30,10 @@ pub mod program_child;
 #[cfg(unix)]
 pub mod relay;
 
-pub use agent_shell::{Agent, ProgramResources, Resources, StartupError, command_exit, given_up_line, identity};
+pub use agent_shell::{Agent, ProgramResources, Resources, given_up_line, identity};
 
 #[cfg(unix)]
-pub use agent_shell::{run, run_decoded, run_dumping};
+pub use agent_shell::{StartupError, command_exit, run, run_decoded, run_dumping};
 
 pub use smith_protocol_program::PROGRAM_CHILD_FLAG;
 

@@ -14,9 +14,9 @@ use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::Path};
 use service::profile::{Layer, LimitName, Refusal};
 use skein_io::kernel::{Complete, Exit, Fd, Op, Submit};
 use skein_lib::{List, Queue, Secret, Time, Token, Wall};
+use skein_shell::Host;
 #[cfg(unix)]
-use skein_shell::{Clock, Config as KernelConfig, Kernel, drive};
-use skein_shell::{Host, OpenError};
+use skein_shell::{Clock, Config as KernelConfig, Kernel, OpenError, drive};
 use smith_agent_service as service;
 use smith_protocol_program::backend::RunFiles;
 
@@ -594,6 +594,7 @@ pub(super) fn diagnostic(errors: &mut dyn Write, line: &str) {
 }
 
 /// Why the agent failed before opening its channel.
+#[cfg(unix)]
 #[derive(Debug)]
 pub enum StartupError {
     /// The kernel refused to open for the configured agent.
@@ -602,12 +603,14 @@ pub enum StartupError {
     Other(String),
 }
 
+#[cfg(unix)]
 impl From<String> for StartupError {
     fn from(why: String) -> Self {
         Self::Other(why)
     }
 }
 
+#[cfg(unix)]
 impl std::fmt::Display for StartupError {
     fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -618,11 +621,11 @@ impl std::fmt::Display for StartupError {
 }
 
 /// Map an agent command's settled status or startup refusal to its process exit code.
+#[cfg(unix)]
 #[must_use]
 pub fn command_exit(result: &Result<Exit, StartupError>) -> u8 {
     match result {
         Ok(Exit::Code(code)) => *code,
-        #[cfg(unix)]
         Err(StartupError::Kernel(OpenError::Setup(libc::ENOMEM))) => smith_host_domain::process::NO_ROOM_EXIT,
         Ok(Exit::Signal(_)) | Err(StartupError::Kernel(_) | StartupError::Other(_)) => 1,
     }
