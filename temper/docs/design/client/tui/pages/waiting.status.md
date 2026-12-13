@@ -1,7 +1,8 @@
 # waiting: status
 
-2026-12-06. Where the tree's code lags or departs from [waiting.md](waiting.md).
+2026-12-13. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
+- **Not yet:** 1, *When*, and 3, *Its offer's landing*: a chat waiting on its offer's landing. [in flight: change 40502]
 
 - **Design departs:** 2, *Where it stands*: the request has the list
   stand "above the box as a command's list stands"; a command's list
