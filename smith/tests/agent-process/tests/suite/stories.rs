@@ -143,7 +143,7 @@ fn a_refused_configuration_writes_one_line_and_exits_1_without_a_channel() {
 
 #[test]
 fn an_agent_transport_refusal_is_reported_to_stderr() {
-    use smith_agent_shell::{Agent, command_exit, config};
+    use smith_agent_shell::{Agent, StartupError, command_exit, config};
 
     let scratch = skein_scratch::Scratch::new("plaintext-transport-refusal");
     let path = scratch.path().join("agent.json");
@@ -166,7 +166,7 @@ fn an_agent_transport_refusal_is_reported_to_stderr() {
         panic!("an off-loopback plaintext endpoint must refuse before adopting the channel");
     };
     assert_eq!(refusal, "plaintext endpoint address must be loopback");
-    assert_eq!(command_exit(&Err(refusal)), 1);
+    assert_eq!(command_exit(&Err(StartupError::Other(refusal))), 1);
     assert_eq!(errors.bytes(), b"smith: plaintext endpoint address must be loopback\n");
 }
 
