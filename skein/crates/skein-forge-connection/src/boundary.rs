@@ -64,8 +64,10 @@ pub enum Request {
     /// Takes a forge at runtime (skein/docs/design/forge/connection.md, 3.1).
     /// An existing number or an addition past `Limits::forges` is ignored.
     Add(crate::settings::Forge),
-    /// Appends a resolved log origin (skein/docs/design/forge/connection.md, 3.1).
+    /// Resolves an asked log origin or appends a listed one (skein/docs/design/forge/connection.md, 3.1).
     LogOrigin { forge: u16, origin: crate::settings::LogOrigin },
+    /// Refuses to resolve an asked log origin.
+    Unresolved { forge: u16, origin: skein_forge::github::redirect::Origin },
     /// Drops a forge and ends its calls `Unavailable` (skein/docs/design/forge/connection.md, 3.1).
     Remove { forge: u16 },
     /// Hands or replaces a forge's access (forge/connection.md, 3.5): at most one
@@ -104,6 +106,8 @@ pub enum Event {
     Answered(Answered),
     /// A retained installation's lifecycle, with its current or last known account.
     Installation { forge: u16, installation: u64, account: Option<Account>, change: Change },
+    /// Resolve a log origin named by a redirect within the configured family.
+    Resolve { forge: u16, origin: skein_forge::github::redirect::Origin },
     /// A bounded diagnostic for the owner's log.
     Fact { forge: u16, fact: Fact },
     /// Git's Contents token, handed to the owner once (forge/connection.md, 5.3).

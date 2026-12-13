@@ -13,6 +13,44 @@ pub struct Origin {
     pub port: u16,
 }
 
+/// A family of origins whose hosts differ only in a decimal number (forge/github.md, 10).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Family {
+    pub tls: bool,
+    pub prefix: &'static [u8],
+    pub suffix: &'static [u8],
+    pub port: u16,
+}
+
+/// GitHub Actions' results hosts.
+pub const RESULTS: Family =
+    Family { tls: true, prefix: b"productionresultssa", suffix: b".blob.core.windows.net", port: 443 };
+
+impl Family {
+    /// A matching scheme and port, with the whole host made of prefix,
+    /// one or more ASCII decimal digits, and suffix, ignoring ASCII case.
+    #[must_use]
+    pub fn holds(&self, origin: &Origin) -> bool {
+        origin.tls == self.tls && origin.port == self.port && self.holds_host(&origin.host) == Some(true)
+    }
+
+    fn holds_host(&self, host: &[u8]) -> Option<bool> {
+        let prefix = host.get(..self.prefix.len())?;
+        let suffix_at = host.len().checked_sub(self.suffix.len())?;
+        let suffix = host.get(suffix_at..)?;
+        let digits = host.get(self.prefix.len()..suffix_at)?;
+        if !prefix.eq_ignore_ascii_case(self.prefix) || !suffix.eq_ignore_ascii_case(self.suffix) || digits.is_empty() {
+            return Some(false);
+        }
+        for digit in digits {
+            if !digit.is_ascii_digit() {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+}
+
 /// A location's origin and its path and query, with no fragment.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Redirect {

@@ -40,8 +40,8 @@ The component's own; their values are the owner's.
   installation's too; `key_bytes`, the largest App key; `repositories`
   and `users`, the two tables' rows; `installations`, a GitHub forge's
   installations' rows (`connection-calls.md`, 1.4); `log_origins`, at least 1, a GitHub forge's
-  job log origins, and the most origins not configured it remembers
-  having said (`connection-calls.md`, 1.5).
+  job log origins, listed and learned of its family, and the most
+  origins not configured it remembers having said (`connection-calls.md`, 1.5).
 - **Connections:** `connections`, equal to the owner's `calls`, so no
   call waits for one and the component never says `Busy`; an idle
   connection of one forge closes for a call to another when none is

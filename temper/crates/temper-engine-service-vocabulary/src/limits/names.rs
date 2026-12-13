@@ -1649,14 +1649,14 @@ pub static NAMES: [Name; 215] = [
         name: "forges.log_origins",
         unit: Unit::Count,
         applies: Applies::NextStart,
-        line: "Bounds one forge's job log origins, at most 32.",
+        line: "Bounds a forge kind's listed job-log origins, not counting learned results hosts; at most 32.",
         value: |limits| u64::from(limits.forges.log_origins),
     },
     Name {
         name: "forge_component.log_origins",
         unit: Unit::Count,
         applies: Applies::NextStart,
-        line: "Bounds job log redirect origins and remembered origins per forge.",
+        line: "Bounds a forge's listed and learned job-log origins, forgetting the least recently used learned one first.",
         value: |limits| u64::from(limits.forge_component.log_origins),
     },
     Name {

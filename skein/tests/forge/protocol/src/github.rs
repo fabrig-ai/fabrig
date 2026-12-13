@@ -316,6 +316,7 @@ impl Github {
                 }
                 Event::Connected { .. } => self.connected += 1,
                 Event::Closed => self.closed = true,
+                Event::Resolve { .. } => panic!("no log family configured"),
                 Event::Installation { .. } | Event::GitToken { .. } | Event::Fact { .. } => {}
                 Event::Stopped { why, .. } => panic!("GitHub stopped: {why:?}, seed {}", self.seed),
                 Event::Hint(hint) => self.hints.push(hint),

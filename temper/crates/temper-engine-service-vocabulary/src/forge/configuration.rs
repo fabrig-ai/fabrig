@@ -10,15 +10,15 @@ pub const USER_AGENT: &str = "temper/0.0.0";
 const WORD: &[u8] = b"temper";
 /// A forge's endpoint and TLS transport (protocol/forge/README.md, 2.6).
 /// For GitHub, `address == HELD_ADDRESS` (127.0.0.1:0) means the API host is unresolved.
-/// A log origin's `Addr::Ip(HELD_ADDRESS)` likewise awaits resolution while serving;
-/// the engine replaces these placeholders in order and never hands one to a socket.
 #[derive(Debug)]
 pub struct ForgeRuntime {
     pub number: u16,
     pub address: core::net::SocketAddr,
     pub transport: skein_forge_connection::settings::Transport,
-    /// The kind's default job-log origins, in resolution order.
+    /// The kind's listed job-log origins, already resolved.
     pub log_origins: List<skein_forge_connection::settings::LogOrigin>,
+    /// Other job-log origins the component may ask to resolve.
+    pub log_family: Option<skein_forge::github::redirect::Family>,
 }
 /// Pair the configuration and shell endpoints by forge number.
 pub fn settings(
@@ -62,6 +62,10 @@ pub fn settings(
             }
             transport @ skein_forge_connection::settings::Transport::Tls { .. } => transport,
         };
+        let log_family = match forge.kind {
+            settings::Kind::GitHub if forge.log_origins.is_none() => endpoint.log_family,
+            settings::Kind::GitHub | settings::Kind::Forgejo => None,
+        };
         configured
             .push(skein_forge_connection::settings::Forge {
                 number: forge.number,
@@ -73,6 +77,7 @@ pub fn settings(
                 transport,
                 access: None,
                 log_origins: forge.log_origins.clone().unwrap_or(endpoint.log_origins),
+                log_family,
             })
             .expect("configured forge capacity");
     }
@@ -124,7 +129,7 @@ pub fn stock(forge: &forge::Limits) -> skein_forge_connection::Limits {
         token_bytes: limits::FORGE_TOKEN_BYTES,
         key_bytes: u32::try_from(skein_tls::RS256_KEY_BYTES).expect("RS256 key bound fits u32"),
         installations: limits::FORGE_INSTALLATIONS,
-        log_origins: 20,
+        log_origins: 64,
         log_poll: Duration::from_secs(5),
         log_catch_up: Duration::from_secs(86_400),
         log_pages: 10,
@@ -205,7 +210,7 @@ pub fn problems(unusable: skein_forge_connection::Unusable, found: &mut Problems
             b"io.output",
         ],
         Unusable::Zero | Unusable::Word => &[b"forge_component"],
-        Unusable::Origin { forge, .. } => {
+        Unusable::Origin { forge, .. } | Unusable::LogFamily { forge } => {
             found.push(forge_path(u32::from(forge)).member(b"log_origins"), What::Bound);
             return;
         }
@@ -251,6 +256,7 @@ pub fn indexed(
     | skein_forge_connection::Unusable::PlaintextName { forge }
     | skein_forge_connection::Unusable::Request { forge }
     | skein_forge_connection::Unusable::Origin { forge, .. }
+    | skein_forge_connection::Unusable::LogFamily { forge }
     | skein_forge_connection::Unusable::LogOrigins { forge, .. }
     | skein_forge_connection::Unusable::Address { forge } = &mut unusable
     {

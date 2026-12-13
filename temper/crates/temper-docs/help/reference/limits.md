@@ -247,13 +247,13 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
 | `forges.installations` | count | 8 | next start | Bounds installations accepted by one GitHub forge. |
-| `forges.log_origins` | count | 20 | next start | Bounds one forge's job log origins, at most 32. |
+| `forges.log_origins` | count | 20 | next start | Bounds a forge kind's listed job-log origins, not counting learned results hosts; at most 32. |
 
 ## forge_component
 
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
-| `forge_component.log_origins` | count | 20 | next start | Bounds job log redirect origins and remembered origins per forge. |
+| `forge_component.log_origins` | count | 64 | next start | Bounds a forge's listed and learned job-log origins, forgetting the least recently used learned one first. |
 | `forge_component.log_poll_ms` | milliseconds | 5,000 | next start | Sets the interval between reads of a GitHub App's delivery log. |
 | `forge_component.log_catch_up_ms` | milliseconds | 86,400,000 | next start | Bounds how far back delivery logs are read when a forge restarts within one process, at most a day. |
 | `forge_component.log_pages` | count | 10 | next start | Bounds pages taken by one delivery log read. |

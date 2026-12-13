@@ -1,6 +1,7 @@
 # forge-connection: status
 
-2026-12-12. Where skein's code lags or departs from [connection.md](connection.md).
+2026-12-13. Where skein's code lags or departs from [connection.md](connection.md).
+
 
 
 Unlisted sections have no known gap. Sections 3.5 and 5.2's key checks

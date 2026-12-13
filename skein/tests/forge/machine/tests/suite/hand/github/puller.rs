@@ -282,6 +282,7 @@ fn page_gap_emits_once_and_rereads_installations() {
         | Event::ListenerLost
         | Event::Connected { .. }
         | Event::Stopped { .. }
+        | Event::Resolve { .. }
         | Event::Closed => unreachable!("fact"),
     }
     assert_eq!(requests(&h, b"GET /app/installations?"), 1);
@@ -349,6 +350,7 @@ fn repository_row_reads_whole_and_sends_its_installation_change() {
         }
         Event::Answered(_)
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Hint(_)
         | Event::Listening { .. }
@@ -371,6 +373,7 @@ fn refused_hint_blocks_remaining_deliveries_until_offer_and_admission() {
         Event::Answered(_)
         | Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Listening { .. }
         | Event::ListenerLost
@@ -388,6 +391,7 @@ fn refused_hint_blocks_remaining_deliveries_until_offer_and_admission() {
         Event::Answered(_)
         | Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Listening { .. }
         | Event::ListenerLost
@@ -583,6 +587,7 @@ fn puller_holding_a_hint_stays_under_the_growth_ceiling() {
         Event::Answered(_)
         | Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Listening { .. }
         | Event::ListenerLost

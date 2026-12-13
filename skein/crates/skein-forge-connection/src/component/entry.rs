@@ -1,5 +1,5 @@
 //! One configured forge and its dialect's state (skein/docs/design/forge/connection-machines.md, 1.1).
-use super::{OwnPlan, Start, initial};
+use super::{OwnPlan, Start, github_logs::Origins, initial};
 use crate::{Limits, settings::Forge};
 use alloc::boxed::Box;
 use skein_lib::{Queue, Token};
@@ -14,6 +14,7 @@ pub(crate) struct ForgeEntry {
 #[derive(Debug)]
 pub(crate) struct Base {
     pub(crate) forge: Forge,
+    pub(super) origins: Origins,
     pub(crate) start: Start,
     pub(crate) own: Option<Token>,
 }
@@ -45,7 +46,8 @@ impl Dialect {
 
 impl ForgeEntry {
     /// A forge as it's added: its start from its access, its dialect from its kind.
-    pub(crate) fn new(forge: Forge, limits: &Limits) -> Self {
+    pub(crate) fn new(mut forge: Forge, limits: &Limits) -> Self {
+        let origins = Origins::new(&mut forge, limits.log_origins);
         let dialect = match forge.kind {
             crate::settings::Kind::Forgejo => {
                 Dialect::Forgejo { plan: None, exchange: crate::connection::forgejo::Exchange::new() }
@@ -61,6 +63,6 @@ impl ForgeEntry {
             }
         };
         let start = if forge.access.is_some() { initial(&dialect, limits.start_backoff) } else { Start::Unconnected };
-        Self { base: Base { forge, start, own: None }, dialect }
+        Self { base: Base { forge, origins, start, own: None }, dialect }
     }
 }

@@ -95,6 +95,7 @@ pub fn settings() -> Settings {
             number: FORGE,
             kind: Kind::Forgejo,
             log_origins: List::with_capacity(0),
+            log_family: None,
             address: skein_io::Addr::Ip(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))),
             transport: Transport::Plaintext { name: None },
             access: Some(access(TOKEN, WRITER, None)),

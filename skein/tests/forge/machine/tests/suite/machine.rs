@@ -541,6 +541,7 @@ fn two_idle_forge_one_connections() -> Machine {
             number: OTHER,
             kind: Kind::Forgejo,
             log_origins: skein_lib::List::with_capacity(0),
+            log_family: None,
             address: skein_io::Addr::Ip(([127, 0, 0, 1], 3001).into()),
             transport: Transport::Plaintext { name: None },
             access: Some(fixtures::access(fixtures::TOKEN, fixtures::WRITER, None)),

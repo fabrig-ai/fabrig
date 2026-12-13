@@ -41,6 +41,7 @@ pub(crate) fn begin(engine: &mut Engine, laying: Option<crate::lay_stop::Laying>
         laying,
         unsettled: skein_lib::List::with_capacity(engine.env.limits.forge.entries),
     });
+    crate::forge::github::reject_asks(engine);
     engine.workers.down(engine.env.now, jig_protocol_engine_workers::Event::Stop, &mut engine.worker_inputs);
     engine.receive_workers();
     engine.clients.down(jig_protocol_engine_clients::Event::Stop);

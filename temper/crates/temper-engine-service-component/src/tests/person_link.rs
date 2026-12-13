@@ -75,6 +75,7 @@ impl World {
         .unwrap();
         engine.clients.starting = None;
         engine.setup.resolved(crate::ForgeRuntime {
+            log_family: None,
             number: FORGE,
             address: API_HOST.parse().unwrap(),
             transport: skein_forge_connection::settings::Transport::Plaintext { name: None },

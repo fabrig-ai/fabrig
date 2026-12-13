@@ -73,8 +73,9 @@ take; **returned**, an answer handed back in the domain's drain; an
 **offer**, when the domain has room; a forge **added**, with its values
 (3.1), and a forge **removed**, while the component runs (3.1); a
 forge's **connect**, with its access (3.5); a GitHub forge's
-**installations**, the ones the owner accepted (`connection-calls.md`, 1.4), and one more
-**log origin** (3.1); and the **close**, its last act.
+**installations**, the ones the owner accepted (`connection-calls.md`, 1.4), a **log
+origin** resolved, or **unresolved**, an origin asked of it that it
+could not resolve (3.1); and the **close**, its last act.
 
 Up, to the owner: **answered**, a call's one terminal with its token,
 cost and result; a **hint**, after its delivery's response is queued
@@ -82,7 +83,9 @@ cost and result; a **hint**, after its delivery's response is queued
 listener's bound address (`connection-webhooks.md`, 1.4); **listener lost** (`connection-webhooks.md`, 1.4); **connected**,
 a forge's start done (3.3); **stopped**, a forge's access refused, at
 most once per connect; an **installation**'s change (`connection-calls.md`, 1.4); a
-**git token**, an installation's for git (5.3); a **fact**, a
+**git token**, an installation's for git (5.3); a **resolve**, a
+family's log origin a redirect named, for the owner to resolve
+(`connection-calls.md`, 1.5); a **fact**, a
 diagnostic for the owner's log; and **closed**, the last event (`connection-machines.md`, 2.5).
 
 | Down | Up |
@@ -91,7 +94,8 @@ diagnostic for the owner's log; and **closed**, the last event (`connection-mach
 | `Request::Remove { forge }` | `Event::Stopped { forge, why }` |
 | `Request::Connect { forge, access }` | `Event::Installation { forge, installation, account, change }` |
 | `Request::Installations { forge, accepted }` | `Event::GitToken { forge, installation, account, token, expires }` |
-| | `Event::Fact { forge, fact }` |
+| `Request::LogOrigin { forge, origin }` | `Event::Resolve { forge, origin }` |
+| `Request::Unresolved { forge, origin }` | `Event::Fact { forge, fact }` |
 
 An installation event's `account` is `Some` with its current id and
 login, or its last known value on `Deleted`. `None` occurs only on
@@ -140,7 +144,7 @@ The values of README.md, section 2.2, from no file:
   transport, TLS with a server name and what to trust, or plaintext to
   loopback with the name the forge was configured by, when it was one;
   its access, when the owner has one at start (3.5); and, for GitHub,
-  its job logs' origins (`connection-calls.md`, 1.5);
+  its job logs' origins and their family, if any (`connection-calls.md`, 1.5);
 - **the listener's address,** when webhooks are used;
 - **the word** (README.md, section 5) and **the user agent** of every
   request: temper's are `temper` and `temper/0.0.0`;
@@ -166,9 +170,15 @@ it makes and removes without a restart:
   never offered. Its rows in the tables go as any do, the one used
   longest ago first (`connection-calls.md`, 1.2, 1.3). A number the component does not hold
   is ignored, and a number removed may be added again, as a new forge.
-- **`LogOrigin`** appends a resolved origin to a GitHub forge's list
-  (`connection-calls.md`, 1.5), checked as an `Add`'s; one listed already, past
-  `log_origins` or refused is ignored.
+- **`LogOrigin`** hands a GitHub forge a resolved origin
+  (`connection-calls.md`, 1.5), checked as an `Add`'s: the address of a family's
+  origin the component asked for, which its waiting calls then follow,
+  or one more listed origin, appended. One listed already, past
+  `log_origins` or refused is ignored; an origin asked for that the
+  check refuses is taken as `Unresolved`.
+- **`Unresolved`** answers an origin the component asked for that the
+  owner could not resolve: the component forgets it, and each call
+  waiting for it ends `Refused`. One not asked for is ignored.
 
 The component makes each request's `Host` from the address and the
 transport's name (forgejo.md, section 1.1); the owner hands no `Host`. It
@@ -192,7 +202,8 @@ other than tab, or DEL, which skein-http would refuse in every request's
 head; more than `log_origins` origins, an origin on a Forgejo forge, and
 an origin whose host is not a DNS name or whose address 3.1's rules
 refuse; an `https` origin on a plaintext forge, which has no trust to
-check it with; a listener that is not a loopback IP socket; a word that is not
+check it with; a family on a Forgejo forge, or a family of `tls` on a
+plaintext forge; a listener that is not a loopback IP socket; a word that is not
 1 to 16 bytes of lowercase ASCII letters, digits and `-`; and the limits
 `connection-machines.md`, 1.4 checks. A TLS name is refused by none of them: `Name` holds only a
 DNS name or an IP address, and either makes a `Host`. The check makes
@@ -419,7 +430,7 @@ installation, account and expiry, at each mint.
 
 The owner's protocol layer owes the routing of section 2, **the values**
 of `connection.md`, 3.1, and `connection-machines.md`, 1.3 with limits that pass `connection-machines.md`, 1.4, the log origins' addresses
-resolved, **a decision on `stopped`**, **a decision on `listener lost`**
+resolved, **an answer to each `resolve`**, **a decision on `stopped`**, **a decision on `listener lost`**
 and **the close after its domain's drain** (`connection-machines.md`, 2.5). It owes too:
 
 - **an add** for each forge it makes while the component runs, before
@@ -474,7 +485,11 @@ The owner's domain owes:
   its repository's account, a repository with no row found by trying
   the installations in turn, the puller's catch-up, cursor, gap and
   `304`s, and a job log's redirect followed to its configured origin
-  alone, another origin said once per connect as a fact.
+  alone, another origin said once per connect as a fact; a family's
+  origin asked once while its calls wait, then followed or refused as
+  the owner answers, its lookalikes refused as any other origin, and
+  learned origins held to `log_origins`, the least recently used
+  forgotten first and none a call is using.
 - **By hand.** The machine world's `hand` steers the same component one exchange at a time: a connect completes when the test says, an answer is written when it says, in the literal bytes the test holds, whatever fault they carry. What plays the fake goes through `skein_fake_forge_github::inline` (../testing/fakes/github.md, 1.6); no second HTTP face stands in for it.
 - **The seam.** A machine-world test reads or seeds the component's installation rows, jobs or connections through the public module `seam` alone: its re-exports of the state's types, and its traits, implemented for `Component` and a connection, whose methods are the `test_` accesses. It is built always, since nothing else reaches the state from outside (../../foundation/cli.md, 3); no tracked source outside the crate and `skein/tests/forge/machine/` names `skein_forge_connection::seam`, as `tests/boundary/tests/repository/skein_worlds.rs` holds. The crate's step tests read its `#[cfg(test)]` `fixtures`, and `hand` reads their copy, `skein-forge-connection-fixtures` (../testing/layout.md, 1).
 - **Over TLS, boundary and every-byte sweeps in fuzzy.** Each fault runs

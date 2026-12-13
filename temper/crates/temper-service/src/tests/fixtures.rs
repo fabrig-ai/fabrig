@@ -99,6 +99,7 @@ pub fn forge_runtime() -> skein_lib::List<crate::ForgeRuntime> {
     let mut runtime = skein_lib::List::with_capacity(1);
     runtime
         .push(crate::ForgeRuntime {
+            log_family: None,
             log_origins: skein_lib::List::with_capacity(0),
             number: 1,
             address: core::net::SocketAddr::from(([127, 0, 0, 1], 3000)),
@@ -430,6 +431,7 @@ fn start_configured_worker(
         sources = Box::new([first, second]);
         let first = runtime.into_boxed().into_iter().next().unwrap();
         let second = crate::ForgeRuntime {
+            log_family: None,
             log_origins: skein_lib::List::with_capacity(0),
             number: 2,
             address: ([127, 0, 0, 1], 3001).into(),

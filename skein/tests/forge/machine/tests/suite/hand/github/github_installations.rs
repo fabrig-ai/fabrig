@@ -129,6 +129,7 @@ fn changes(h: &mut Harness) -> Box<[(u64, Option<Account>, Change)]> {
                 out.push((*installation, account.clone(), *change)).expect("measured changes");
             }
             Event::Fact { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Answered(_)
             | Event::Hint(_)

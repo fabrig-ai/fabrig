@@ -973,14 +973,13 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
             format!("{binary} serve: forge {number}: not connected: {why}\n")
         }
 
-        temper_engine_service::Note::GitHubLogOriginUnresolved { host } => {
+        temper_engine_service::Note::GitHubLogOriginUnresolved { origin } => {
+            let scheme = if origin.tls { "https" } else { "http" };
             format!(
-                "{binary} serve: GitHub log origin https://{}:443: unresolved; skipped\n",
-                String::from_utf8_lossy(&host)
+                "{binary} serve: GitHub log origin {scheme}://{}:{}: unresolved; skipped\n",
+                String::from_utf8_lossy(&origin.host),
+                origin.port
             )
-        }
-        temper_engine_service::Note::GitHubLogOriginsUnresolved => {
-            format!("{binary} serve: GitHub log origins: none resolved; no job log will be fetched\n")
         }
         temper_engine_service::Note::ForgeSignIn { number, client, why } => {
             use temper_engine_service::clients::forge_sign_in::Unserved;

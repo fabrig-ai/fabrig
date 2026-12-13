@@ -48,6 +48,7 @@ fn abort_ends_each_call_in_flight_as_its_deadline_would_and_then_says_closed() {
             Event::Answered(answer) => ended.push(answer.call.raw()).expect("two calls"),
             other @ (Event::Installation { .. }
             | Event::Fact { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Hint(_)
             | Event::Listening { .. }
@@ -170,6 +171,7 @@ fn matches_closed(event: Option<Event>) -> bool {
             Event::Answered(_)
             | Event::Installation { .. }
             | Event::Fact { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Hint(_)
             | Event::Listening { .. }

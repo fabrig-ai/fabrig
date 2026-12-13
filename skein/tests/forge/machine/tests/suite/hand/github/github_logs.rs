@@ -1,7 +1,7 @@
-//! Job logs follow only a configured origin, without carrying the forge's access.
+//! Job logs follow listed and learned origins, without carrying the forge's access.
 use skein_forge::{
     api::{self, Answer, Error, Op, Read},
-    github::redirect::Origin,
+    github::redirect::{Family, Origin, RESULTS},
 };
 use skein_forge_connection::seam::Access;
 use skein_forge_connection::{Event, Fact, Request, settings::LogOrigin};
@@ -49,8 +49,8 @@ fn added_harness(origins: List<LogOrigin>) -> Harness {
 }
 fn ready(mut h: Harness) -> Harness {
     let api = *h.endpoints.get(0).expect("API endpoint");
-    // API, first origin and an appended origin's distinct address.
-    h.endpoints = List::with_capacity(3);
+    // The API and the distinct addresses of the origins used by each scenario.
+    h.endpoints = List::with_capacity(5);
     h.endpoints.push(api).expect("API endpoint");
     h.endpoints.push((configured().address, LOG_ENDPOINT)).expect("log endpoint");
     h.component.test_calls_ready(f::app_access(skein_fake_forge_github::keys::KEYS.first().expect("test key"), 7, 9));
@@ -265,6 +265,120 @@ fn api_and_origin_connections_return_to_separate_pools() {
     assert_eq!(h.connections_for(FORGE), 1);
     assert_eq!(h.connections_for(LOG_ENDPOINT), 1);
 }
+const SA1: &[u8] = b"productionresultssa1.blob.core.windows.net";
+const SA2: &[u8] = b"productionresultssa2.blob.core.windows.net";
+const SA3: &[u8] = b"productionresultssa3.blob.core.windows.net";
+const SA1_ENDPOINT: u16 = 3;
+const SA2_ENDPOINT: u16 = 4;
+const SA3_ENDPOINT: u16 = 5;
+
+fn family_harness(listed: bool) -> Harness {
+    let mut settings = settings();
+    let forge = settings.forges.get_mut(0).expect("GitHub fixture");
+    if !listed {
+        forge.log_origins.clear();
+    }
+    forge.log_family = Some(Family { tls: false, port: LOG_PORT, ..RESULTS });
+    // One API connection and room for two origin connections (or three live calls).
+    let mut shared = f::shared();
+    shared.calls = 3;
+    let mut limits = f::limits();
+    limits.connections = shared.calls;
+    limits.kept_bytes = u64::from(shared.calls) * u64::from(shared.answer_bytes);
+    let mut h = ready(Harness::with(limits, shared, settings));
+    for (endpoint, octet) in [(SA1_ENDPOINT, 2), (SA2_ENDPOINT, 3), (SA3_ENDPOINT, 4)] {
+        let address = skein_io::Addr::Ip(([127, 0, 0, octet], LOG_PORT).into());
+        h.endpoints.push((address, endpoint)).expect("family endpoints");
+    }
+    h
+}
+
+fn redirect_job(h: &mut Harness, call: u64, host: &[u8]) {
+    log_read(h, call);
+    h.answer(FORGE, &redirect(host));
+    h.run(Duration::ZERO);
+}
+
+fn resolve_job(h: &mut Harness, endpoint: u16, host: &[u8]) {
+    let (address, _) = h.endpoints.iter().find(|(_, id)| *id == endpoint).expect("origin address");
+    h.send(Request::LogOrigin { forge: FORGE, origin: LogOrigin { origin: origin(host), address: *address } });
+    h.run(Duration::ZERO);
+    h.connected(endpoint);
+}
+
+fn log_answer(h: &mut Harness, call: u64, endpoint: u16) {
+    h.answer(endpoint, &f::ok(b"log"));
+    terminal(h, call, 3, Ok(Answer::Job { attempt: attempt(), step: None, log: Box::from(*b"log"), truncated: false }));
+}
+
+#[test]
+fn learning_evicts_the_origin_least_recently_named_and_closes_its_pool() {
+    let mut h = family_harness(false);
+    for (call, host, endpoint) in [(1, SA1, SA1_ENDPOINT), (2, SA2, SA2_ENDPOINT)] {
+        redirect_job(&mut h, call, host);
+        resolve_job(&mut h, endpoint, host);
+        log_answer(&mut h, call, endpoint);
+    }
+    let opened = h.connections_opened();
+    redirect_job(&mut h, 3, SA1);
+    log_answer(&mut h, 3, SA1_ENDPOINT);
+    assert_eq!(h.connections_opened(), opened);
+
+    redirect_job(&mut h, 4, SA3);
+    assert_eq!(h.connections_for(SA2_ENDPOINT), 0, "evicted origin's idle connection closed");
+    assert_eq!(h.connections_for(SA1_ENDPOINT), 1, "retouched origin's connection kept");
+    resolve_job(&mut h, SA3_ENDPOINT, SA3);
+    log_answer(&mut h, 4, SA3_ENDPOINT);
+
+    redirect_job(&mut h, 5, SA1);
+    log_answer(&mut h, 5, SA1_ENDPOINT);
+    redirect_job(&mut h, 6, SA2);
+    assert!(h.answered(6).is_none());
+    assert_eq!(
+        h.resolves.as_slice(),
+        &[(FORGE, origin(SA1)), (FORGE, origin(SA2)), (FORGE, origin(SA3)), (FORGE, origin(SA2))]
+    );
+    h.send(Request::Unresolved { forge: FORGE, origin: origin(SA2) });
+    terminal(&mut h, 6, 2, Err(Error::Refused));
+    assert!(origins(&h).is_empty());
+}
+
+#[test]
+fn learning_evicts_only_learned_origins_not_listed_ones() {
+    let mut h = family_harness(true);
+    for (call, host, endpoint) in [(1, SA1, SA1_ENDPOINT), (2, SA2, SA2_ENDPOINT)] {
+        redirect_job(&mut h, call, host);
+        resolve_job(&mut h, endpoint, host);
+        log_answer(&mut h, call, endpoint);
+    }
+    assert_eq!(h.connections_for(SA1_ENDPOINT), 0);
+    redirect_job(&mut h, 3, LOG_HOST);
+    h.connected(LOG_ENDPOINT);
+    log_answer(&mut h, 3, LOG_ENDPOINT);
+    redirect_job(&mut h, 4, SA1);
+    assert_eq!(h.resolves.as_slice(), &[(FORGE, origin(SA1)), (FORGE, origin(SA2)), (FORGE, origin(SA1))]);
+    h.send(Request::Unresolved { forge: FORGE, origin: origin(SA1) });
+    terminal(&mut h, 4, 2, Err(Error::Refused));
+    assert!(origins(&h).is_empty());
+}
+
+#[test]
+fn learning_refuses_when_following_and_waiting_calls_hold_all_slots() {
+    let mut h = family_harness(false);
+    redirect_job(&mut h, 1, SA1);
+    resolve_job(&mut h, SA1_ENDPOINT, SA1);
+    redirect_job(&mut h, 2, SA2);
+    assert!(h.answered(1).is_none() && h.answered(2).is_none());
+
+    redirect_job(&mut h, 3, SA3);
+    terminal(&mut h, 3, 2, Err(Error::Refused));
+    assert_eq!(h.resolves.as_slice(), &[(FORGE, origin(SA1)), (FORGE, origin(SA2))]);
+    assert!(origins(&h).is_empty());
+    log_answer(&mut h, 1, SA1_ENDPOINT);
+    resolve_job(&mut h, SA2_ENDPOINT, SA2);
+    log_answer(&mut h, 2, SA2_ENDPOINT);
+}
+
 #[test]
 fn said_origins_forget_the_oldest_first() {
     let mut h = harness(settings());

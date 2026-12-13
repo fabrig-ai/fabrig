@@ -590,7 +590,7 @@ impl Engine {
             || effects && self.setup.work_pending(now)
             || effects && self.setup.lifecycle_ready(self) && self.events.room() >= 4
             || self.store.work_pending(now)
-            || effects && (self.forge.work_pending(now) || self.unresolved_github().is_some())
+            || effects && (self.forge.work_pending(now) || crate::forge::github::pending(self, notes_room))
             || (self.store.opened || self.end.is_some() || stop::closing(self)) && self.workers.host.work_pending(now)
             || !self.workers.notes.is_empty() && notes_room > 0
             || effects
@@ -637,6 +637,7 @@ impl Engine {
             self.setup.close();
         }
         if self.end.is_some() {
+            crate::forge::github::reject_asks(self);
             self.forge.down(skein_forge_connection::Request::Close);
         }
         if let Some(End::Aborted | End::Stopped(_)) = self.end
@@ -1289,6 +1290,9 @@ pub(crate) fn forge_pass(engine: &mut Engine) {
             }
             skein_forge_connection::Event::Fact { forge, fact: skein_forge_connection::Fact::Origin { origin } } => {
                 crate::forge::origins::refused(engine, forge, origin);
+            }
+            skein_forge_connection::Event::Resolve { forge, origin } => {
+                crate::forge::github::ask(engine, forge, origin);
             }
             skein_forge_connection::Event::Fact { fact: skein_forge_connection::Fact::Gap, .. } => {}
             skein_forge_connection::Event::Fact {

@@ -331,9 +331,9 @@
   | `forge_component.hook_secret_bytes` | a Forgejo forge's webhooks' secret; a GitHub forge has none (../credentials.md, section 2) |
   | `records.value_bytes` | a forge's record or a carried value of temper's, the largest of any item; a pasted value past it is refused, named (../credentials.md, 2.1 and 2.2). The client wire's value ceiling is the larger of it and a moved record's bound (jig's `protocol/client/README.md`, section 3; `../../client/ctl/bounds.md`, 1), so a moved record's file reaches the engine and temper's own values stay within this bound |
   | `forges.installations` | the installations a GitHub forge accepts, its `Accepted` record's ids (../credentials.md, 2.1) |
-  | `forges.log_origins` | a forge's job-log origins, its kind's (../forge/README.md, 2.6); default 20, at most 32 |
+  | `forges.log_origins` | a forge's listed job-log origins, its kind's, not counting the results hosts it learns (../forge/README.md, 2.6); default 20, at most 32 |
   | `forge_component.installations` | the installations the component holds tokens for, per forge |
-  | `forge_component.log_origins` | the origins a job log's redirect may reach, per forge (default 20); as many origins said of other redirects are kept per forge (`Fact::Origin`, ../forge/README.md, 2.6) |
+  | `forge_component.log_origins` | the origins a job log's redirect may reach, per forge, those listed and the results hosts learned, the least recently used learned one forgotten first (default 64: GitHub's results hosts run to `productionresultssa31` at least, as of 2026-12-13); as many origins said of other redirects and results hosts asked are kept per forge, and as many unresolved hosts named in all (`Fact::Origin`, ../forge/README.md, 2.6) |
   | `forge_component.token_bytes` | a forge's token: an API token, a git token or a site admin's token (skein's `forge/connection-machines.md`, 1.2) |
   | `forge_component.key_bytes` | a GitHub App's key |
   | `forge_component.renew_before_ms` | `renew_before`: how long before an installation's token expires it is minted again (../credentials.md, section 5) |

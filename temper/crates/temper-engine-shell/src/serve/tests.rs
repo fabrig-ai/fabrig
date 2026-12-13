@@ -9,7 +9,7 @@ fn service_seeds_keep_the_requested_first_link_mode() {
 }
 
 #[test]
-fn github_defaults_are_unresolved_in_resolution_order() {
+fn github_defaults_hand_over_the_results_family_without_listed_origins() {
     let roots = super::trust(None).expect("machine roots");
     let runtime = super::github_runtime(None, &roots).expect("unresolved default");
     assert_eq!(runtime.address, temper_engine_service::forge::HELD_ADDRESS);
@@ -17,17 +17,12 @@ fn github_defaults_are_unresolved_in_resolution_order() {
         panic!("TLS default")
     };
     assert_eq!(server_name, skein_tls::Name::new("api.github.com").unwrap());
-    assert_eq!(runtime.log_origins.len(), 20);
-    for (number, entry) in runtime.log_origins.iter().enumerate() {
-        assert_eq!(entry.origin.host.as_ref(), format!("productionresultssa{number}.blob.core.windows.net").as_bytes());
-        assert!(entry.origin.tls);
-        assert_eq!(entry.origin.port, 443);
-        assert_eq!(entry.address, skein_io::Addr::Ip(temper_engine_service::forge::HELD_ADDRESS));
-    }
+    assert!(runtime.log_origins.is_empty());
+    assert_eq!(runtime.log_family, Some(skein_forge::github::redirect::RESULTS));
 }
 
 #[test]
-fn github_test_names_wait_and_test_sockets_are_used_without_log_origins() {
+fn machine_github_uses_its_own_endpoint_without_a_log_family() {
     let document = jig_protocol_config::document(
         br#"{"github":{"api":{"socket":"127.0.0.1:3001"},"transport":"plaintext","remote":"http://127.0.0.1:3001","web":"http://127.0.0.1:3001","git":"bin/git"}}"#,
         &jig_protocol_config::DocumentLimits { bytes: 4096, tokens: 128, depth: 8 },
@@ -43,6 +38,7 @@ fn github_test_names_wait_and_test_sockets_are_used_without_log_origins() {
     assert!(problems.is_empty());
     let super::Runtimes { github: fake, .. } = super::runtimes(Some(&test_github)).expect("test socket");
     assert!(fake.log_origins.is_empty());
+    assert_eq!(fake.log_family, None);
     assert_eq!(fake.address, ([127, 0, 0, 1], 3001).into());
     assert!(matches!(fake.transport, skein_forge_connection::settings::Transport::Plaintext { .. }));
     test_github.api = jig_protocol_config::Address::Host { name: b"github.example.test".as_slice().into(), port: 8443 };
@@ -50,6 +46,7 @@ fn github_test_names_wait_and_test_sockets_are_used_without_log_origins() {
     let super::Runtimes { github: named, .. } = super::runtimes(Some(&test_github)).expect("test name waits");
     assert_eq!(named.address, temper_engine_service::forge::HELD_ADDRESS);
     assert!(named.log_origins.is_empty());
+    assert_eq!(named.log_family, None);
     let skein_forge_connection::settings::Transport::Tls { server_name, .. } = named.transport else {
         panic!("TLS test peer")
     };

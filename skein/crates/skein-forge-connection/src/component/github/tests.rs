@@ -108,6 +108,7 @@ fn installation_output_preserves_lifecycle_then_rename() {
             assert_eq!((installation, change), (1, Change::Suspended));
         }
         Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Answered(_)
         | Event::Hint(_)
@@ -127,6 +128,7 @@ fn installation_output_preserves_lifecycle_then_rename() {
                 }
                 Event::Connected { .. } => assert_eq!(changes.len(), ROWS),
                 Event::Fact { .. }
+                | Event::Resolve { .. }
                 | Event::GitToken { .. }
                 | Event::Answered(_)
                 | Event::Hint(_)
@@ -170,6 +172,7 @@ fn held_unkept_precedes_the_next_page() {
     match up.pop().expect("held fact") {
         Event::Fact { fact, .. } => assert_eq!(fact, Fact::Unkept { installation: 2 }),
         Event::Installation { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Answered(_)
         | Event::Hint(_)
@@ -195,6 +198,7 @@ fn close_abandons_pending_installation_output() {
         Event::Closed => {}
         Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Answered(_)
         | Event::Hint(_)
@@ -313,6 +317,7 @@ fn failed_later_page_preserves_committed_table() {
     match up.pop().expect("capacity diagnostic survives failure") {
         Event::Fact { fact, .. } => assert_eq!(fact, Fact::Unkept { installation: 2 }),
         Event::Installation { .. }
+        | Event::Resolve { .. }
         | Event::GitToken { .. }
         | Event::Answered(_)
         | Event::Hint(_)

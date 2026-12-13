@@ -23,7 +23,7 @@ pub enum Phase {
 use crate::{
     grow::{Grow, LogTail},
     limits::{self, Limits, Shared},
-    settings::{Forge, Transport},
+    settings::{Forge, LogOrigin, Transport},
 };
 use State::{Closed, Connecting, Handshaking, Idle, Reading, Sending};
 use skein_http::client as http;
@@ -159,6 +159,7 @@ pub struct Connection {
     pub(crate) forge: u16,
     pub(crate) role: Use,
     pub(crate) origin: Option<u32>,
+    log_host: Option<Box<[u8]>>,
     state: State,
     pub(crate) identity: Option<u64>,
     reused: u32,
@@ -182,12 +183,17 @@ impl Connection {
     pub fn new(forge: &Forge, l: &Limits, shared: Shared, deadline: Time) -> Self {
         Self::at_origin(forge, None, l, shared, deadline)
     }
-    #[expect(clippy::manual_map, reason = "the programming model excludes closures")]
     #[must_use]
-    pub fn at_origin(forge: &Forge, origin: Option<u32>, l: &Limits, shared: Shared, deadline: Time) -> Self {
-        let configured = match origin {
-            Some(origin) => Some(forge.log_origins.get(origin).expect("configured log origin")),
-            None => None,
+    pub fn at_origin(
+        forge: &Forge,
+        log: Option<(u32, &LogOrigin)>,
+        l: &Limits,
+        shared: Shared,
+        deadline: Time,
+    ) -> Self {
+        let (origin, configured, log_host) = match log {
+            Some((index, log)) => (Some(index), Some(log), Some(crate::settings::log_host(log))),
+            None => (None, None, None),
         };
         let tls = match (&forge.transport, configured) {
             (Transport::Plaintext { .. } | Transport::Tls { .. }, Some(configured)) if !configured.origin.tls => None,
@@ -210,6 +216,7 @@ impl Connection {
             reused: 0,
             role: Use::Calls,
             origin,
+            log_host,
             state: Connecting { until: Some(deadline) },
             link,
             membership: Membership::Configured,
@@ -262,8 +269,8 @@ impl Connection {
         self.state.exchange_mut().expect("an HTTP event belongs to an exchange")
     }
     pub(crate) fn host(&self, forge: &Forge) -> Box<[u8]> {
-        match self.origin {
-            Some(origin) => crate::settings::log_host(forge.log_origins.get(origin).expect("configured origin")),
+        match &self.log_host {
+            Some(host) => host.clone(),
             None => crate::settings::host(forge).expect("checked forge host"),
         }
     }

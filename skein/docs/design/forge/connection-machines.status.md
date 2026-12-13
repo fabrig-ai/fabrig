@@ -1,6 +1,7 @@
 # connection-machines: status
 
-2026-11-23. Where the tree's code lags or departs from [connection-machines.md](connection-machines.md).
+2026-12-13. Where the tree's code lags or departs from [connection-machines.md](connection-machines.md).
+
 
 - **Not yet:** 1.2: by plan `forge-polls-quiet`: no read but the
   delivery log's first page sends a validator, nothing is kept for a

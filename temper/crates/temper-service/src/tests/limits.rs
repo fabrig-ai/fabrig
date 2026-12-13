@@ -5,7 +5,7 @@ use skein_lib::{Duration, Token};
 #[test]
 fn an_override_sets_the_field_its_dotted_name_names() {
     let mut limits = temper_limits_fixtures::small();
-    assert_eq!((limits.forges.log_origins, limits.forge_component.log_origins), (20, 20));
+    assert_eq!((limits.forges.log_origins, limits.forge_component.log_origins), (20, 64));
     assert_eq!(limits.forge_component.log_poll, Duration::from_secs(5));
     assert_eq!(limits.forge_component.log_catch_up, Duration::from_secs(86_400));
     assert_eq!(limits.forge_component.log_pages, 10);

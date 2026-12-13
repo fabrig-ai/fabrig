@@ -148,20 +148,40 @@ another host, valid for minutes (github.md, section 10). The plan
 answers `Redirect { origin, target }`. Its origin is the scheme, host
 and port of `Location`, and its target is the path and query.
 
-- **Followed once,** and only to an origin the owner configured for the
-  forge, `log_origins`: tls alike, host alike in ASCII case, port alike.
-  Each origin comes with its address, which its owner resolved, since
-  io resolves no name (../runtime/io/README.md, section 3). The configured origins are at most `log_origins`.
-  An empty list, the default, reads no job log:
-  a job's read answers `Refused`.
-- **To another host,** the call fails `Refused` at once, and
-  `Fact::Origin { origin }` names the origin, as `Redirect`'s, so the
-  operator can add it. It is said once for each origin from each
+- **Followed once,** and only to a log origin of the forge's: one the
+  owner listed, `log_origins`, or one of its family, `log_family`.
+  Origins match tls alike, host alike in ASCII case, port alike. A
+  family, `github::Family { tls, prefix, suffix, port }`, holds each
+  origin of its tls and port whose whole host, in ASCII case, is its
+  prefix, one or more ASCII decimal digits, then its suffix, and
+  nothing else; GitHub's results hosts are `github::RESULTS`
+  (github.md, section 10). Each origin is followed at an address its
+  owner resolved, since io resolves no name (../runtime/io/README.md,
+  section 3). With none listed and no family, the default, a job's
+  read answers `Refused` at once, at no cost.
+- **A family's origin is learned** when a redirect first names it. The
+  call waits for it within its deadline, and the component says
+  `Event::Resolve { forge, origin }` once while it waits. The owner
+  answers `LogOrigin` with its address, and each call waiting for it
+  follows; or `Unresolved`, and each ends `Refused`, the origin
+  forgotten, so that a later redirect asks again. A call whose deadline
+  passes first ends as any call's does. No fact names a family's
+  origin: the owner names one it could not resolve.
+- **Bounded:** a forge holds at most `log_origins` origins, listed and
+  learned, one being asked among them. To learn one more when full,
+  the component forgets the learned origin a redirect named longest
+  ago among those no call is following or waiting for, with its
+  connections and what it keeps for them; a listed origin is never
+  forgotten. With none to forget, the call ends `Refused`, as with no
+  origin. Learned origins outlive a connect, and go with the forge.
+- **To another host,** a family's lookalike among them, the call fails
+  `Refused` at once, and `Fact::Origin { origin }` names the origin, as
+  `Redirect`'s, for the owner's log. It is said once for each origin from each
   connect: the component remembers at most `log_origins` origins said,
   the oldest forgotten first when full, and forgets them all at the
   forge's next connect. A fact is a diagnostic: no decision rests on it,
-  and a call fails alike whether its origin was said or not. The origins
-  only grow (`connection.md`, 3.1); the client does not retry.
+  and a call fails alike whether its origin was said or not; the
+  client does not retry.
 - **The request** carries no credential and no `Range`, which that host
   ignores. It runs on a connection of the pool to the origin's address,
   as a call's do, with TLS to the origin's host and the forge's trust,

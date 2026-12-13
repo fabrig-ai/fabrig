@@ -86,6 +86,7 @@ pub fn settings() -> Settings {
             address: skein_io::Addr::Ip(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))),
             transport: Transport::Plaintext { name: None },
             log_origins: List::with_capacity(0),
+            log_family: None,
             access: Some(skein_forge_connection::Access {
                 credential: skein_forge::credential::Credential::Token(Secret::new(Box::from(TOKEN))),
                 user: WRITER,

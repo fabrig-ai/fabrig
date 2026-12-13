@@ -101,7 +101,11 @@ impl Common {
             && call_connections < env.limits.connections
             && self.connections.len() < self.connections.capacity()
         {
-            token = Some(self.open_call_origin(&base.forge, origin, env, io));
+            let configured = match origin {
+                Some(index) => Some((index, base.origins.resolved(index).expect("assign only resolved origins"))),
+                None => None,
+            };
+            token = Some(self.open_call_origin(&base.forge, configured, env, io));
         }
         if token.is_none() {
             if let Some(other) = other {

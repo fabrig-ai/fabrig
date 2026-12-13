@@ -5,28 +5,45 @@ use skein_lib::{Duration, Time, Token};
 use temper_engine_domain as root;
 
 #[test]
-fn github_job_log_origins_reach_startup_and_runtime_endpoints() {
+fn github_job_log_policy_reaches_startup_and_runtime_endpoints() {
+    use crate::settings::Kind;
+    use skein_forge::github::redirect::RESULTS;
     let mut forges = fixtures::forges();
-    forges[0].kind = crate::settings::Kind::GitHub;
-    let default = job_origins(b"productionresultssa1.blob.core.windows.net", 443);
+    let default = job_origins(b"logs.example.test", 443);
     let custom = job_origins(b"logs.test", 9000);
-    for override_origins in [None, Some(custom), Some(skein_lib::List::with_capacity(0))] {
-        forges[0].log_origins = override_origins;
-        let expected = forges[0].log_origins.as_ref().unwrap_or(&default);
+    for (kind, machine_family, listed, own) in [
+        (Kind::GitHub, Some(RESULTS), default.clone(), None),
+        (Kind::GitHub, None, skein_lib::List::with_capacity(0), None),
+        (Kind::GitHub, Some(RESULTS), default.clone(), Some(custom)),
+        (Kind::GitHub, Some(RESULTS), default.clone(), Some(skein_lib::List::with_capacity(0))),
+        (Kind::Forgejo, Some(RESULTS), default, None),
+    ] {
+        forges[0].kind = kind;
+        forges[0].log_origins = own;
+        let github = kind == Kind::GitHub;
+        let family = if github && forges[0].log_origins.is_none() { machine_family } else { None };
+        let expected = if github { forges[0].log_origins.as_ref().unwrap_or(&listed).as_slice() } else { &[] };
         let mut runtime = fixtures::forge_runtime();
-        runtime.get_mut(0).unwrap().log_origins = default.clone();
+        if github {
+            runtime.get_mut(0).unwrap().log_origins = listed.clone();
+        }
+        runtime.get_mut(0).unwrap().log_family = machine_family;
         let mut service = fixtures::started_with_two_forges();
         service.engine.as_mut().unwrap().forge.github = Some(crate::ForgeRuntime {
             number: 0,
             address: ([127, 0, 0, 1], 3000).into(),
             transport: skein_forge_connection::settings::Transport::Plaintext { name: None },
-            log_origins: default.clone(),
+            log_origins: listed.clone(),
+            log_family: machine_family,
         });
         let mut found = jig_protocol_config::Problems::empty();
         let configured = forge::settings(&forges, runtime, None, &mut found).unwrap();
-        assert_eq!(configured.forges.get(0).unwrap().log_origins.as_slice(), expected.as_slice());
-        let endpoint = crate::forges::endpoint(service.engine.as_ref().unwrap(), &forges[0]).unwrap();
-        assert_eq!(endpoint.log_origins.as_slice(), expected.as_slice());
+        let startup = configured.forges.get(0).unwrap();
+        let kept = crate::forges::endpoint(service.engine.as_ref().unwrap(), &forges[0]).unwrap();
+        for endpoint in [startup, &kept] {
+            assert_eq!(endpoint.log_origins.as_slice(), expected);
+            assert_eq!(endpoint.log_family, family);
+        }
     }
 }
 
@@ -434,7 +451,7 @@ fn temper_word_keeps_the_marker_bytes_and_length() {
         forge::settings(&fixtures::forges(), fixtures::forge_runtime(), None, &mut found).expect("fixture settings");
     let defaults = config.limits.forge_component;
     assert!(settings.forges.get(0).unwrap().log_origins.is_empty());
-    assert_eq!((defaults.log_origins, defaults.log_pages, defaults.delivery_bytes), (20, 10, 1_048_576));
+    assert_eq!((defaults.log_origins, defaults.log_pages, defaults.delivery_bytes), (64, 10, 1_048_576));
     assert_eq!(defaults.log_poll, Duration::from_secs(5));
     assert_eq!(defaults.log_catch_up, Duration::from_secs(86_400));
     assert_eq!(settings.word.as_ref(), b"temper");
@@ -626,6 +643,7 @@ fn records_service() -> (crate::Service, skein_lib::Secret) {
         forges.push(forge).unwrap();
         runtime
             .push(crate::ForgeRuntime {
+                log_family: None,
                 log_origins: List::with_capacity(0),
                 number,
                 address: ([127, 0, 0, 1], 2999_u16.checked_add(number).unwrap()).into(),

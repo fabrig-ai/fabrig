@@ -1,6 +1,8 @@
 //! Record-driven forge runtimes (temper/docs/design/protocol/forge/engine.md, 2).
 use super::fixtures;
 use crate::{Service, forge};
+use skein_forge::github::redirect::{Origin, RESULTS};
+use skein_forge_connection::{Event, Request, settings::LogOrigin};
 use skein_lib::{List, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
@@ -40,11 +42,19 @@ fn service(host: &[u8]) -> Service {
     service_record(record(host))
 }
 
-#[expect(clippy::disallowed_methods, reason = "ordinary fixtures parse their supplied host")]
 fn service_record(record: domain::ForgeRecord) -> Service {
+    service_record_with_log_limit(record, None)
+}
+
+#[expect(clippy::disallowed_methods, reason = "ordinary fixtures parse their supplied host")]
+fn service_record_with_log_limit(record: domain::ForgeRecord, log_limit: Option<u32>) -> Service {
     let host = record.place.api.host.as_ref();
     let port = record.place.api.port;
     let mut settings = fixtures::engine();
+    if let Some(log_limit) = log_limit {
+        settings.limits.forge_component.log_origins = log_limit;
+        settings.limits.forges.log_origins = log_limit;
+    }
     fixtures::fill_files(&mut settings);
     let mut service = Service::engine(settings, &fixtures::seeds(), None, List::with_capacity(0)).unwrap();
     let mut store = fixtures::records_store();
@@ -60,9 +70,10 @@ fn service_record(record: domain::ForgeRecord) -> Service {
         domain::Kind::GitHub => skein_forge_connection::settings::Kind::GitHub,
     };
     let origin = forge_records::origin(kind, &api).encode();
+    let user = if record.kind == domain::Kind::GitHub { 9_u64 } else { 42_u64 };
     for (item, bytes) in [
         (Item::Origin, origin),
-        (Item::User, Box::from(42_u64.to_le_bytes())),
+        (Item::User, Box::from(user.to_le_bytes())),
         (Item::ApiToken, Box::from(b"api-credential".as_slice())),
         (Item::GitToken, Box::from(b"git-credential".as_slice())),
     ] {
@@ -74,7 +85,7 @@ fn service_record(record: domain::ForgeRecord) -> Service {
         assert!(
             engine
                 .store
-                .secrets(Token::new(123), fixtures::application_request(records::number(NUMBER, item), value))
+                .secrets(Token::new(123), fixtures::application_request(records::number(record.number, item), value))
                 .is_none()
         );
         assert!(engine.store.host.above.pop().is_some());
@@ -90,7 +101,10 @@ fn service_record(record: domain::ForgeRecord) -> Service {
             assert!(
                 engine
                     .store
-                    .secrets(Token::new(123), fixtures::application_request(records::number(NUMBER, item), value))
+                    .secrets(
+                        Token::new(123),
+                        fixtures::application_request(records::number(record.number, item), value)
+                    )
                     .is_none()
             );
             assert!(engine.store.host.above.pop().is_some());
@@ -335,6 +349,7 @@ fn a_kept_github_uses_the_machine_endpoint_and_the_records_tls_name() {
     let roots = roots();
     service.configure_forge_runtime(
         crate::ForgeRuntime {
+            log_family: None,
             log_origins: List::with_capacity(0),
             number: 0,
             address: ([192, 0, 2, 9], 443).into(),
@@ -365,6 +380,7 @@ fn a_kept_github_uses_the_machine_endpoint_and_the_records_tls_name() {
     let configured = engine.workers.forges.get(NUMBER + 1).unwrap();
     let endpoint = crate::forges::endpoint(engine, configured).unwrap();
     assert_eq!(endpoint.address, skein_io::Addr::Ip(([192, 0, 2, 9], 8443).into()));
+    assert_eq!(endpoint.log_family, None);
     let skein_forge_connection::settings::Transport::Tls { server_name, .. } = endpoint.transport else {
         panic!("TLS endpoint")
     };
@@ -381,30 +397,26 @@ fn github_record(number: u16) -> domain::ForgeRecord {
     record.place.api.tls = Some(Box::from(b"api.github.com".as_slice()));
     record
 }
-#[expect(clippy::disallowed_macros, reason = "the fixture formats the ordered default results hosts")]
-fn results_host(number: u32) -> Box<[u8]> {
-    format!("productionresultssa{number}.blob.core.windows.net").into_bytes().into_boxed_slice()
+#[expect(clippy::disallowed_macros, reason = "the fixture spells different members of the results family")]
+fn results_origin(number: u32) -> Origin {
+    Origin {
+        tls: true,
+        host: format!("productionresultssa{number}.blob.core.windows.net").into_bytes().into_boxed_slice(),
+        port: 443,
+    }
 }
 fn configure_unresolved_github(service: &mut Service) {
     let roots = roots();
-    let mut log_origins = List::with_capacity(20);
-    for number in 0_u32..20 {
-        log_origins
-            .push(skein_forge_connection::settings::LogOrigin {
-                origin: skein_forge::github::redirect::Origin { tls: true, host: results_host(number), port: 443 },
-                address: skein_io::Addr::Ip(forge::HELD_ADDRESS),
-            })
-            .unwrap();
-    }
     service.configure_forge_runtime(
         crate::ForgeRuntime {
+            log_family: Some(RESULTS),
             number: 0,
             address: forge::HELD_ADDRESS,
             transport: skein_forge_connection::settings::Transport::Tls {
                 server_name: skein_tls::Name::new("api.github.com").unwrap(),
                 trust: roots.clone(),
             },
-            log_origins,
+            log_origins: List::with_capacity(0),
         },
         roots,
     );
@@ -503,217 +515,337 @@ fn a_failed_github_api_holds_later_forges_and_never_asks_for_results() {
     assert!(engine.forge.starts.is_empty());
 }
 
+fn asked(engine: &mut crate::engine::Engine, forge: u16, origin: &Origin) {
+    engine.forge.above.push(Event::Resolve { forge, origin: origin.clone() });
+    crate::engine::forge_pass(engine);
+}
+
+fn resolve_api(engine: &mut crate::engine::Engine) {
+    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
+}
+
 #[test]
-fn github_results_resolve_in_order_and_later_forges_take_only_answered_origins() {
-    let mut service = github_service();
+fn results_names_wait_for_a_redirect() {
+    let mut service = service_record(github_record(1));
+    configure_unresolved_github(&mut service);
     load(&mut service);
     let engine = service.engine.as_mut().unwrap();
-    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-    let mut expected = List::with_capacity(20);
-    for number in 0_u32..20 {
-        let name = results_host(number);
-        for _ in 0_u32..2 {
-            assert_eq!(engine.unresolved_github(), Some((name.clone(), 443)));
-        }
-        let address = ([192, 0, 2, 17], 443).into();
-        let answer = if number % 2 == 0 { Some(address) } else { None };
-        engine.resolved_github(&name, answer);
-        assert_eq!(
-            engine.forge.github.as_ref().unwrap().log_origins.get(number).unwrap().address,
-            skein_io::Addr::Ip(answer.unwrap_or(forge::HELD_ADDRESS))
-        );
-        if answer.is_some() {
-            expected
-                .push(skein_forge_connection::settings::LogOrigin {
-                    origin: skein_forge::github::redirect::Origin { tls: true, host: name, port: 443 },
-                    address: skein_io::Addr::Ip(address),
-                })
-                .unwrap();
-        } else {
-            assert_eq!(engine.notes.pop(), Some(crate::Note::GitHubLogOriginUnresolved { host: name.clone() }));
-            engine.resolved_github(&name, None);
-            assert!(engine.notes.is_empty(), "a repeated answer names no failure twice");
-        }
-    }
+    resolve_api(engine);
+    let endpoint = crate::forges::endpoint(engine, engine.workers.forges.get(1).unwrap()).unwrap();
+    assert_eq!(endpoint.log_family, Some(RESULTS));
+    assert!(endpoint.log_origins.is_empty());
     assert!(engine.unresolved_github().is_none());
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
-    let endpoint = crate::forges::endpoint(engine, engine.workers.forges.get(NUMBER + 1).unwrap()).unwrap();
-    assert_eq!(endpoint.log_origins, expected);
-}
+    assert!(engine.forge.log_origins.is_empty());
 
-#[test]
-fn resolved_results_are_handed_once_to_each_kept_default_github() {
-    let mut service = github_service();
-    load(&mut service);
-    let engine = service.engine.as_mut().unwrap();
-    let first = resolved_origin(0);
-    engine.resolved_github(&first.origin.host, first.address.socket());
-    assert!(engine.forge.log_origins.is_empty(), "the API and its forges still wait");
-    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-    engine.resolved_github(&first.origin.host, first.address.socket());
-    assert_eq!(engine.forge.log_origins.as_slice(), &[(NUMBER, first)]);
-
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
-    let second = resolved_origin(1);
-    engine.resolved_github(&second.origin.host, second.address.socket());
-    assert_eq!(
-        engine.forge.log_origins.as_slice().get(1..).unwrap(),
-        &[(NUMBER, second.clone()), (NUMBER + 1, second.clone())]
-    );
-    engine.resolved_github(&second.origin.host, second.address.socket());
-    assert_eq!(engine.forge.log_origins.len(), 3, "an old answer is not handed again");
-    engine.resolved_github(&results_host(2), None);
-    assert_eq!(engine.forge.log_origins.len(), 3, "an unresolved results host sends nothing");
-}
-
-fn resolved_origin(number: u32) -> skein_forge_connection::settings::LogOrigin {
-    skein_forge_connection::settings::LogOrigin {
-        origin: skein_forge::github::redirect::Origin { tls: true, host: results_host(number), port: 443 },
-        address: skein_io::Addr::Ip(([192, 0, 2, 17], 443).into()),
-    }
-}
-
-#[test]
-fn resolved_results_exclude_forgejo_overrides_and_held_forges() {
-    use crate::settings::Kind;
-    for (kind, own_origins, held) in [
-        (Kind::Forgejo, None, false),
-        (Kind::GitHub, Some(List::with_capacity(0)), false),
-        (Kind::GitHub, Some(List::from_boxed(Box::new([resolved_origin(7)]))), false),
-        (Kind::GitHub, None, true),
-    ] {
-        let mut service = github_service();
-        load(&mut service);
-        let engine = service.engine.as_mut().unwrap();
-        engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-        let mut excluded = engine.workers.forges.get(NUMBER).unwrap().clone();
-        excluded.number = NUMBER + 1;
-        excluded.kind = kind;
-        excluded.log_origins = own_origins;
-        excluded.api = if held {
-            jig_protocol_config::Address::Host { name: Box::from(b"unresolved.test".as_slice()), port: 443 }
-        } else {
-            jig_protocol_config::Address::Addr(skein_io::Addr::Ip(([192, 0, 2, 10], 443).into()))
-        };
-        assert!(crate::forges::keep(engine, excluded));
-        assert_eq!(engine.forge.held.contains_key(&(NUMBER + 1)), held);
-        let origin = resolved_origin(0);
-        engine.resolved_github(&origin.origin.host, origin.address.socket());
-        assert_eq!(engine.forge.log_origins.as_slice(), &[(NUMBER, origin)]);
-    }
-}
-
-#[test]
-fn later_and_readded_forges_take_resolved_origins_without_replaying_updates() {
-    let mut service = github_service();
-    load(&mut service);
-    let engine = service.engine.as_mut().unwrap();
-    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-    let first = resolved_origin(0);
-    let second = resolved_origin(1);
-    for origin in [&first, &second] {
-        engine.resolved_github(&origin.origin.host, origin.address.socket());
-    }
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
-    let readded = engine.workers.forges.remove(NUMBER).unwrap();
-    engine.forge.down(skein_forge_connection::Request::Remove { forge: NUMBER });
-    assert!(crate::forges::keep(engine, readded));
-    for number in [NUMBER, NUMBER + 1] {
-        let endpoint = crate::forges::endpoint(engine, engine.workers.forges.get(number).unwrap()).unwrap();
-        assert_eq!(endpoint.log_origins.as_slice(), &[first.clone(), second.clone()]);
-    }
-    assert_eq!(engine.forge.log_origins.as_slice(), &[(NUMBER, first.clone()), (NUMBER, second)]);
-    engine.resolved_github(&first.origin.host, first.address.socket());
-    assert_eq!(engine.forge.log_origins.len(), 2);
-    let third = resolved_origin(2);
-    engine.resolved_github(&third.origin.host, third.address.socket());
-    assert_eq!(engine.forge.log_origins.as_slice().get(2..).unwrap(), &[(NUMBER, third.clone()), (NUMBER + 1, third)]);
-}
-
-#[test]
-fn pending_and_skipped_results_facts_are_neither_kept_nor_logged() {
-    for skipped in [false, true] {
-        let mut service = github_service();
-        load(&mut service);
-        let engine = service.engine.as_mut().unwrap();
-        engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-        if skipped {
-            for number in 0..=3 {
-                let host = results_host(number);
-                engine.resolved_github(&host, None);
-                assert_eq!(engine.notes.pop(), Some(crate::Note::GitHubLogOriginUnresolved { host }));
-            }
-        }
-        assert!(engine.notes.is_empty());
-        for host in [results_host(3), Box::from(b"PRODUCTIONRESULTSSA3.BLOB.CORE.WINDOWS.NET".as_slice())] {
-            engine.forge.above.push(skein_forge_connection::Event::Fact {
-                forge: NUMBER,
-                fact: skein_forge_connection::Fact::Origin {
-                    origin: skein_forge::github::redirect::Origin { tls: true, host, port: 443 },
-                },
-            });
-            crate::engine::forge_pass(engine);
-            assert!(engine.forge.above.is_empty());
-            assert!(engine.notes.is_empty(), "a results host is not another refused origin");
-            let rows = engine.forge.origins.rows(engine.domain.forges());
-            assert_eq!(rows.rows.len(), 1);
-            assert!(rows.rows[0].ended.is_none(), "no refused origin is retained for the row");
-        }
-        for origin in [
-            skein_forge::github::redirect::Origin {
-                tls: true,
-                host: Box::from(b"logs.example.test".as_slice()),
-                port: 443,
-            },
-            skein_forge::github::redirect::Origin { tls: false, host: results_host(3), port: 443 },
-            skein_forge::github::redirect::Origin { tls: true, host: results_host(3), port: 8443 },
-        ] {
-            engine.forge.above.push(skein_forge_connection::Event::Fact {
-                forge: NUMBER,
-                fact: skein_forge_connection::Fact::Origin { origin: origin.clone() },
-            });
-            crate::engine::forge_pass(engine);
-            assert_eq!(engine.notes.pop(), Some(crate::Note::ForgeOrigin { number: NUMBER, origin: origin.clone() }));
-            assert_eq!(
-                engine.forge.origins.rows(engine.domain.forges()).rows[0].ended,
-                Some(forge::origins::text(&origin))
-            );
-        }
-    }
-}
-
-#[test]
-fn twenty_failed_results_name_each_host_and_the_empty_set_once() {
-    let mut service = github_service();
-    load(&mut service);
-    let engine = service.engine.as_mut().unwrap();
-    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
-    for number in 0_u32..20 {
-        let (name, _) = engine.unresolved_github().unwrap();
-        engine.resolved_github(&name, None);
-        assert_eq!(engine.notes.pop(), Some(crate::Note::GitHubLogOriginUnresolved { host: name }));
-        if number == 19 {
-            assert_eq!(engine.notes.pop(), Some(crate::Note::GitHubLogOriginsUnresolved));
-        }
-        assert!(engine.notes.is_empty());
-    }
+    let origin = results_origin(31);
+    asked(engine, 1, &origin);
+    assert_eq!(engine.unresolved_github(), Some((origin.host.clone(), 443)));
+    let address = ([192, 0, 2, 31], 443).into();
+    engine.resolved_github(&origin.host, Some(address));
+    assert_eq!(engine.forge.log_origins.as_slice(), &[(1, LogOrigin { origin, address: skein_io::Addr::Ip(address) })]);
     assert!(engine.unresolved_github().is_none());
-    engine.resolved_github(b"productionresultssa19.blob.core.windows.net", None);
     assert!(engine.notes.is_empty());
 }
 
 #[test]
-fn github_results_are_not_wanted_without_a_default_consumer() {
+fn results_asks_share_a_lookup_in_arrival_order_after_the_api() {
     let mut service = github_service();
     load(&mut service);
     let engine = service.engine.as_mut().unwrap();
-    engine.workers.forges.get_mut(NUMBER).unwrap().log_origins = Some(List::with_capacity(0));
-    engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 443).into()));
+    let mut other = github_record(NUMBER + 1);
+    other.place.api.host = b"192.0.2.10".as_slice().into();
+    crate::route::request(engine, root::Request::ForgeKept(other));
+    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 2)));
+    let first = results_origin(31);
+    let next = results_origin(30);
+    // The IP-configured forge can start asking while another forge's API still waits.
+    asked(engine, NUMBER + 1, &first);
+    asked(engine, NUMBER + 1, &next);
+    assert_eq!(engine.unresolved_github(), Some((b"api.github.com".as_slice().into(), 443)));
+    resolve_api(engine);
+    let also_first = Origin { host: b"PRODUCTIONRESULTSSA31.BLOB.CORE.WINDOWS.NET".as_slice().into(), ..first.clone() };
+    asked(engine, NUMBER, &also_first);
+    assert_eq!(engine.unresolved_github(), Some((first.host.clone(), 443)));
+    let address = ([192, 0, 2, 31], 8443).into();
+    engine.resolved_github(&first.host, Some(address));
+    let address = skein_io::Addr::Ip(([192, 0, 2, 31], 443).into());
+    assert_eq!(
+        engine.forge.log_origins.as_slice(),
+        &[(NUMBER + 1, LogOrigin { origin: first, address }), (NUMBER, LogOrigin { origin: also_first, address })],
+        "only the forges that asked for this name get the address, at the origin's port"
+    );
+    assert_eq!(engine.unresolved_github(), Some((next.host.clone(), 443)));
+    engine.resolved_github(&next.host, Some(([192, 0, 2, 30], 443).into()));
     assert!(engine.unresolved_github().is_none());
-    engine.workers.forges.get_mut(NUMBER).unwrap().log_origins = None;
-    assert!(engine.unresolved_github().is_some());
-    engine.forge.github.as_mut().unwrap().log_origins = List::with_capacity(0);
-    assert!(engine.unresolved_github().is_none(), "a machine GitHub supplies no defaults");
+}
+
+#[test]
+fn removing_and_readding_a_forge_drops_its_pending_ask() {
+    let mut service = github_service();
+    load(&mut service);
+    let engine = service.engine.as_mut().unwrap();
+    resolve_api(engine);
+    let origin = results_origin(31);
+    asked(engine, NUMBER, &origin);
+    let readded = engine.workers.forges.remove(NUMBER).unwrap();
+    engine.forge.down(Request::Remove { forge: NUMBER });
+    assert!(crate::forges::keep(engine, readded));
+    assert!(engine.unresolved_github().is_none());
+    engine.resolved_github(&origin.host, Some(([192, 0, 2, 31], 443).into()));
+    assert!(engine.forge.log_origins.is_empty());
+}
+
+#[test]
+fn unresolved_results_are_answered_to_each_asker_but_named_once() {
+    let mut service = github_service();
+    load(&mut service);
+    let engine = service.engine.as_mut().unwrap();
+    resolve_api(engine);
+    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
+    let origin = results_origin(31);
+    for (forges, noted) in [([NUMBER, NUMBER + 1], true), ([NUMBER + 1, NUMBER], false)] {
+        engine.forge.unresolved_log_origins.clear();
+        for forge in forges {
+            asked(engine, forge, &origin);
+        }
+        assert_eq!(engine.unresolved_github(), Some((origin.host.clone(), 443)), "a later ask retries the lookup");
+        engine.resolved_github(&origin.host, None);
+        assert_eq!(engine.unresolved_github(), None);
+        assert_eq!(
+            engine.forge.unresolved_log_origins.as_slice(),
+            &[(forges[0], origin.clone()), (forges[1], origin.clone())]
+        );
+        assert!(engine.forge.log_origins.is_empty());
+        assert_eq!(
+            engine.notes.pop(),
+            noted.then_some(crate::Note::GitHubLogOriginUnresolved { origin: origin.clone() })
+        );
+        assert!(engine.notes.is_empty());
+    }
+}
+
+fn small_log_limit_service() -> Service {
+    let mut service = service_record_with_log_limit(github_record(NUMBER), Some(2));
+    configure_unresolved_github(&mut service);
+    load(&mut service);
+    resolve_api(service.engine.as_mut().unwrap());
+    service
+}
+
+#[test]
+fn unresolved_results_log_memory_forgets_the_oldest_at_its_bound() {
+    let mut service = small_log_limit_service();
+    let engine = service.engine.as_mut().unwrap();
+    for (host, noted) in [(31, true), (32, true), (31, false), (33, true), (32, false), (31, true)] {
+        let origin = results_origin(host);
+        asked(engine, NUMBER, &origin);
+        assert_eq!(engine.unresolved_github(), Some((origin.host.clone(), 443)));
+        engine.resolved_github(&origin.host, None);
+        assert_eq!(engine.notes.pop(), noted.then_some(crate::Note::GitHubLogOriginUnresolved { origin }));
+        assert!(engine.notes.is_empty());
+    }
+}
+
+#[test]
+fn results_asks_past_the_per_forge_bound_are_refused_at_once() {
+    let mut service = small_log_limit_service();
+    let engine = service.engine.as_mut().unwrap();
+    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
+    let first = results_origin(31);
+    let second = results_origin(32);
+    let excess = results_origin(33);
+    asked(engine, NUMBER, &first);
+    asked(engine, NUMBER, &second);
+    asked(engine, NUMBER + 1, &excess);
+    assert!(engine.forge.unresolved_log_origins.is_empty());
+    asked(engine, NUMBER, &excess);
+    assert_eq!(engine.forge.unresolved_log_origins.as_slice(), &[(NUMBER, excess.clone())]);
+    assert!(engine.notes.is_empty(), "the resolver did not fail");
+    for asked in [first, second, excess] {
+        assert_eq!(engine.unresolved_github(), Some((asked.host.clone(), 443)));
+        engine.resolved_github(&asked.host, Some(([192, 0, 2, 31], 443).into()));
+    }
+    assert_eq!(engine.unresolved_github(), None);
+}
+
+#[test]
+fn results_and_lookalike_facts_are_logged_and_visible_like_other_refused_origins() {
+    let mut service = github_service();
+    load(&mut service);
+    let engine = service.engine.as_mut().unwrap();
+    resolve_api(engine);
+    let results = results_origin(1);
+    for origin in [
+        results.clone(),
+        Origin {
+            host: b"productionresultssa1.blob.core.windows.net.example.test".as_slice().into(),
+            ..results.clone()
+        },
+        Origin { host: b"productionresultssa1x.blob.core.windows.net".as_slice().into(), ..results.clone() },
+        Origin { port: 444, ..results.clone() },
+        Origin { tls: false, ..results },
+    ] {
+        engine
+            .forge
+            .above
+            .push(Event::Fact { forge: NUMBER, fact: skein_forge_connection::Fact::Origin { origin: origin.clone() } });
+        crate::engine::forge_pass(engine);
+        assert_eq!(engine.notes.pop(), Some(crate::Note::ForgeOrigin { number: NUMBER, origin: origin.clone() }));
+        assert_eq!(
+            engine.forge.origins.rows(engine.domain.forges()).rows[0].ended,
+            Some(forge::origins::text(&origin))
+        );
+    }
+    assert_eq!(engine.unresolved_github(), None, "diagnostic facts never trigger a lookup");
+}
+
+const FAKE_API: core::net::SocketAddr =
+    core::net::SocketAddr::V4(core::net::SocketAddrV4::new(core::net::Ipv4Addr::LOCALHOST, 3000));
+const FAKE_REPOSITORY: u32 = 2;
+
+fn serve_github_request(
+    service: &mut Service,
+    face: &mut fixtures::ForgeFace,
+    github: &mut skein_forge_kit::github::Fake,
+    expected: &[u8],
+) {
+    let request = face.take_sent();
+    assert!(request.starts_with(expected), "expected request {:?}, statuses {:?}", expected, github.statuses());
+    face.answer(service, &github.serve(&request, skein_forge_kit::github::WALL_BASE));
+}
+
+fn fake_log_service() -> (Service, fixtures::ForgeFace, skein_forge_kit::github::Fake, Origin) {
+    use skein_forge::api::{Answer, Op, Read, Repository};
+    use skein_forge::github::redirect::Family;
+    use skein_forge_kit::github::{BLOB_ADDRESS, Fake, WALL_BASE};
+
+    let mut record = github_record(1);
+    record.place.api = domain::Address { host: b"127.0.0.1".as_slice().into(), port: FAKE_API.port(), tls: None };
+    let mut service = service_record(record);
+    let engine = service.engine.as_mut().unwrap();
+    let accepted = records::encode(Item::Accepted, &1_u64.to_le_bytes()).unwrap();
+    assert!(
+        engine
+            .store
+            .secrets(
+                Token::new(123),
+                fixtures::application_request(
+                    records::number(1, Item::Accepted),
+                    Secret::new(accepted.into_boxed_slice())
+                ),
+            )
+            .is_none()
+    );
+    assert!(engine.store.host.above.pop().is_some());
+    service.configure_forge_runtime(
+        crate::ForgeRuntime {
+            number: 0,
+            address: FAKE_API,
+            transport: skein_forge_connection::settings::Transport::Plaintext { name: None },
+            log_origins: List::with_capacity(0),
+            log_family: Some(Family { tls: false, port: BLOB_ADDRESS.port(), ..RESULTS }),
+        },
+        roots(),
+    );
+    let origin = Origin { tls: false, port: BLOB_ADDRESS.port(), ..results_origin(31) };
+    let mut github = Fake::job_logs(7, Some(b"http://productionresultssa31.blob.core.windows.net:3001"), None);
+    let mut face = fixtures::ForgeFace::new();
+    face.set_wall(WALL_BASE);
+    face.capture_answers();
+    face.connected(&mut service);
+    for expected in [
+        b"GET /app/installations?per_page=100&page=1 ".as_slice(),
+        b"GET /app/installations?per_page=100&page=2 ",
+        b"POST /app/installations/1/access_tokens ",
+        b"POST /app/installations/1/access_tokens ",
+        b"POST /graphql ",
+    ] {
+        serve_github_request(&mut service, &mut face, &mut github, expected);
+    }
+    assert!(service.engine.as_ref().unwrap().unresolved_github().is_none());
+    service.engine.as_mut().unwrap().forge.down(Request::Call {
+        call: Token::new(1),
+        repository: Repository { forge: 1, repository: 0 },
+        op: Op::Read(Read::Locate { owner: b"acme".as_slice().into(), name: b"widgets".as_slice().into() }),
+    });
+    face.connected(&mut service);
+    serve_github_request(&mut service, &mut face, &mut github, b"GET /repos/acme/widgets ");
+    let answers = face.take_answers();
+    let [located] = answers.as_ref() else { panic!("one locate answer, got {answers:?}") };
+    assert_eq!(located.result, Ok(Answer::Located { repository: FAKE_REPOSITORY }));
+    fixtures::discard_drafter_notes(service.notes());
+    (service, face, github, origin)
+}
+
+fn ask_for_fake_job_log(
+    service: &mut Service,
+    face: &mut fixtures::ForgeFace,
+    github: &mut skein_forge_kit::github::Fake,
+    origin: &Origin,
+    call: Token,
+) {
+    use skein_forge::api::{JobAttempt, LogPart, Op, Read, Repository};
+    let head = skein_fake_forge_forgejo::routes::object(1).bytes;
+    service.engine.as_mut().unwrap().forge.down(Request::Call {
+        call,
+        repository: Repository { forge: 1, repository: FAKE_REPOSITORY },
+        op: Op::Read(Read::Job {
+            part: LogPart::End,
+            attempt: JobAttempt { head, run: 1, job: 1, attempt: 1 },
+            max_bytes: 8,
+        }),
+    });
+    face.connected(service);
+    serve_github_request(service, face, github, b"GET /repos/acme/widgets/actions/jobs/1 ");
+    serve_github_request(service, face, github, b"GET /repos/acme/widgets/actions/jobs/1/logs ");
+    assert!(face.take_answers().is_empty(), "the read waits for the names stage");
+    assert!(github.blob_records().is_empty(), "no blob request before resolution");
+    assert_eq!(service.engine.as_ref().unwrap().unresolved_github(), Some((origin.host.clone(), origin.port)));
+}
+
+#[test]
+fn a_results_redirect_reads_the_fake_blob_after_resolution() {
+    use skein_forge::api::Answer;
+    use skein_forge_kit::github::{BLOB_ADDRESS, WALL_BASE};
+    let (mut service, mut face, mut github, origin) = fake_log_service();
+    let call = Token::new(2);
+    ask_for_fake_job_log(&mut service, &mut face, &mut github, &origin, call);
+    service.engine.as_mut().unwrap().resolved_github(&origin.host, Some(BLOB_ADDRESS));
+    face.select(2); // The fake blob is on 3001, not the API's 3000.
+    face.connected(&mut service);
+    let request = face.take_sent();
+    assert!(request.starts_with(b"GET /logs/2/1/1?"));
+    face.answer(&mut service, &github.blob(&request, WALL_BASE));
+    let answers = face.take_answers();
+    let [answer] = answers.as_ref() else { panic!("one log answer") };
+    assert_eq!(answer.call, call);
+    let Ok(Answer::Job { log, truncated, .. }) = &answer.result else { panic!("job log: {:?}", answer.result) };
+    assert_eq!(log.as_ref(), b" failed\n");
+    assert!(*truncated);
+    assert_eq!(github.blob_records().len(), 1);
+    assert!(service.engine.as_ref().unwrap().unresolved_github().is_none());
+    assert!(service.notes().is_empty());
+}
+
+#[test]
+fn an_unresolved_results_redirect_refuses_the_fake_job_log_and_names_it_once() {
+    use skein_forge::api::Error;
+    let (mut service, mut face, mut github, origin) = fake_log_service();
+    for (call, noted) in [(Token::new(2), true), (Token::new(3), false)] {
+        ask_for_fake_job_log(&mut service, &mut face, &mut github, &origin, call);
+        service.engine.as_mut().unwrap().resolved_github(&origin.host, None);
+        face.turn(&mut service);
+        let answers = face.take_answers();
+        let [answer] = answers.as_ref() else { panic!("one refusal") };
+        assert_eq!((answer.call, &answer.result), (call, &Err(Error::Refused)));
+        assert_eq!(
+            service.notes().pop(),
+            noted.then_some(crate::Note::GitHubLogOriginUnresolved { origin: origin.clone() })
+        );
+        assert!(service.notes().is_empty());
+        assert!(service.engine.as_ref().unwrap().unresolved_github().is_none());
+        assert!(github.blob_records().is_empty());
+    }
 }
 
 #[test]

@@ -635,20 +635,21 @@ fn configure_job_logs(service: &mut temper_service::Service, api: SocketAddr, bl
     )
     .expect("machine roots");
     let roots = skein_tls::Config::from_der(&roots.certificates, &[]).expect("TLS roots").0;
-    let mut log_origins = temper_box_shell::github_logs::defaults();
-    // The fake serves plaintext on loopback; keep the production host policy.
-    for at in 0..log_origins.len() {
-        let entry = log_origins.get_mut(at).expect("default origin");
-        entry.origin.tls = false;
-        entry.origin.port = blob.port();
-        entry.address = skein_io::Addr::Ip(blob);
-    }
+    let log_origins = skein_lib::List::from_boxed(Box::new([skein_forge_connection::settings::LogOrigin {
+        origin: skein_forge::github::redirect::Origin {
+            tls: false,
+            host: crate::world::RESULTS_HOST.as_bytes().into(),
+            port: blob.port(),
+        },
+        address: skein_io::Addr::Ip(blob),
+    }]));
     service.configure_forge_runtime(
         temper_service::ForgeRuntime {
             number: 0,
             address: api,
             transport: skein_forge_connection::settings::Transport::Plaintext { name: None },
             log_origins,
+            log_family: None,
         },
         roots,
     );

@@ -132,6 +132,7 @@ impl Hosted {
                 number: 1,
                 kind: skein_forge_connection::settings::Kind::Forgejo,
                 log_origins: List::with_capacity(0),
+                log_family: None,
                 address: skein_io::Addr::Ip(([127, 0, 0, 1], f.instance.port()).into()),
                 transport: skein_forge_connection::settings::Transport::Plaintext { name: None },
                 access: Some(skein_forge_connection::Access {
@@ -266,7 +267,9 @@ impl Host for Hosted {
         self.sent += queued - queued_requests(&self.below);
         while let Some(e) = self.above.pop() {
             match e {
-                Event::Installation { .. } | Event::Fact { .. } | Event::GitToken { .. } => panic!("Forgejo fixture"),
+                Event::Installation { .. } | Event::Fact { .. } | Event::GitToken { .. } | Event::Resolve { .. } => {
+                    panic!("Forgejo fixture")
+                }
                 Event::Connected { .. } => {}
                 Event::Answered(a) => assert!(self.answer.replace(a).is_none(), "once per call"),
                 Event::Stopped { why, .. } => {

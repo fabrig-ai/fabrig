@@ -1,6 +1,7 @@
 # limits: status
 
-2026-12-11. Where the tree's code lags or departs from [limits.md](limits.md).
+2026-12-13. Where the tree's code lags or departs from [limits.md](limits.md).
+
 
 
 
