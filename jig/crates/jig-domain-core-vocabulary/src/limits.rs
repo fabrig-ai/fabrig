@@ -232,8 +232,9 @@ pub fn task_carrier(limits: &Limits) -> Option<u64> {
 }
 
 fn context_carrier(limits: &Limits) -> Option<u64> {
-    use jig_domain_contract::ops::{WORK_ROOT_TITLE_BYTES, WorkRootContext};
+    use jig_domain_contract::ops::{DelegateLine, WORK_ROOT_TITLE_BYTES, WorkRootContext};
     let task = &limits.tasks;
+    let gathered = task.tree_tasks.min(task.delegates.saturating_mul(task.delegates));
     task_carrier(limits)?
         .checked_add(sizeof(size_of::<tasks::RunContext>())?)?
         .checked_add(bytes(
@@ -246,6 +247,7 @@ fn context_carrier(limits: &Limits) -> Option<u64> {
         .checked_add(u64::from(task.inbox_bytes))?
         .checked_add(u64::from(task.inbox_bytes).checked_mul(sizeof(size_of::<tasks::ResultField>())?)?)?
         .checked_add(bytes(task.delegates, sizeof(size_of::<tasks::DelegateState>())?)?)?
+        .checked_add(bytes(gathered, sizeof(size_of::<DelegateLine>())?)?)?
         .checked_add(bytes(task.saved_resources, sizeof(size_of::<tasks::SavedResource>())?)?)?
         .checked_add(u64::from(task.result_bytes))
 }

@@ -4,6 +4,7 @@
 pub use jig_domain_core_vocabulary::runs::brief_text::*;
 
 use alloc::boxed::Box;
+use jig_domain_contract::ops::{DelegateLine, DelegatePhase};
 use jig_domain_notes as notes;
 use jig_domain_people as people;
 use jig_domain_tasks as tasks;
@@ -517,66 +518,83 @@ fn attempt_read(tries: tasks::Tries, invalid: Option<tasks::InvalidResult>, byte
     }]))
 }
 
-fn delegate_phase(phase: &tasks::Phase) -> &'static [u8] {
+const GATHERING_SUFFIX: &[u8] = b", a gathering: you steer its delegates below as your own, one level down, \
+by message (words, or a deferral until one ends), introduce, amend, release, measure and cancel";
+
+fn delegate_phase(phase: DelegatePhase) -> &'static [u8] {
     match phase {
-        tasks::Phase::Waiting => b"waiting",
-        tasks::Phase::Active(active) => match active {
-            tasks::Active::Idle => b"idle",
-            tasks::Active::Due | tasks::Active::Preparing => b"due",
-            tasks::Active::Claimed { .. } | tasks::Active::Running { .. } => b"running",
-            tasks::Active::BackingOff { .. } => b"backing off",
-        },
-        tasks::Phase::Closing(_) => b"closing",
-        tasks::Phase::Held { .. } => b"held",
-        tasks::Phase::Ended(_) => b"ended",
+        DelegatePhase::Waiting => b"waiting",
+        DelegatePhase::Idle => b"idle",
+        DelegatePhase::Due => b"due",
+        DelegatePhase::Running => b"running",
+        DelegatePhase::BackingOff => b"backing off",
+        DelegatePhase::Closing => b"closing",
+        DelegatePhase::Held => b"held",
+        DelegatePhase::Ended => b"ended",
     }
 }
 
 fn delegates_read(delegates: &[tasks::DelegateState], bytes: u32) -> BriefRead {
-    let mut total = 0_usize;
+    let mut measure = Writer::measure(usize::MAX);
+    write_delegates(&mut measure, delegates);
+    let total = measure.written();
+    let keep = total.min(skein_lib::length::usize_of(bytes));
+    let mut writer = Writer::new(keep);
+    write_delegates(&mut writer, delegates);
+    BriefRead::Got(Box::new([BriefFragment {
+        bytes: writer.finish(),
+        left: len_u64(total.checked_sub(keep).expect("written delegate prefix")),
+    }]))
+}
+
+fn write_delegates(writer: &mut Writer, delegates: &[tasks::DelegateState]) {
     for delegate in delegates {
-        total = total
-            .checked_add(b"delegate ".len())
-            .expect("bounded delegate text")
-            .checked_add(Decimal::of(delegate.task).as_bytes().len())
-            .expect("bounded delegate ID")
-            .checked_add(b": ".len())
-            .expect("bounded delegate text")
-            .checked_add(delegate_phase(&delegate.phase).len())
-            .expect("bounded delegate phase")
-            .checked_add(b", spec revision ".len())
-            .expect("delegate spec label")
-            .checked_add(Decimal::of(delegate.revisions.spec).as_bytes().len())
-            .expect("delegate spec revision")
-            .checked_add(match delegate.phase {
-                tasks::Phase::Held { .. } => b", hold revision "
-                    .len()
-                    .checked_add(Decimal::of(delegate.revisions.hold).as_bytes().len())
-                    .expect("delegate hold revision"),
-                tasks::Phase::Waiting | tasks::Phase::Active(_) | tasks::Phase::Closing(_) | tasks::Phase::Ended(_) => {
-                    0
-                }
-            })
-            .expect("delegate hold revision")
-            .checked_add(1)
-            .expect("delegate newline");
-    }
-    let mut writer = Writer::new(total);
-    for delegate in delegates {
-        writer.put(b"delegate ").expect("measured delegate text");
-        writer.put(Decimal::of(delegate.task).as_bytes()).expect("measured delegate ID");
-        writer.put(b": ").expect("measured delegate text");
-        writer.put(delegate_phase(&delegate.phase)).expect("measured delegate phase");
-        writer.put(b", spec revision ").expect("measured spec label");
-        writer.put(Decimal::of(delegate.revisions.spec).as_bytes()).expect("measured spec revision");
-        if let tasks::Phase::Held { .. } = delegate.phase {
-            writer.put(b", hold revision ").expect("measured hold label");
-            writer.put(Decimal::of(delegate.revisions.hold).as_bytes()).expect("measured hold revision");
+        if writer.room() == 0 {
+            break;
         }
-        writer.put(b"\n").expect("measured delegate newline");
+        let line = DelegateLine::of(delegate.task, &delegate.phase, delegate.revisions);
+        write_delegate_line(writer, line, None, !delegate.gathering_delegates.is_empty());
+        for child in &delegate.gathering_delegates {
+            if writer.room() == 0 {
+                break;
+            }
+            write_delegate_line(writer, *child, Some(delegate.task), false);
+        }
     }
-    let text = writer.finish();
-    BriefRead::Got(Box::new([text_part(&text, b"", b"", b"", bytes)]))
+}
+
+fn write_delegate_line(writer: &mut Writer, line: DelegateLine, gathering: Option<u64>, has_delegates: bool) {
+    let task = Decimal::of(line.task);
+    let parent = Decimal::of(gathering.unwrap_or(0));
+    let (parent_label, parent_number) = match gathering {
+        Some(_) => (b" of ".as_slice(), parent.as_bytes()),
+        None => (b"".as_slice(), b"".as_slice()),
+    };
+    let spec = Decimal::of(line.spec_revision);
+    let hold = Decimal::of(line.hold_revision.unwrap_or(0));
+    let (hold_label, hold_number) = match line.hold_revision {
+        Some(_) => (b", hold revision ".as_slice(), hold.as_bytes()),
+        None => (b"".as_slice(), b"".as_slice()),
+    };
+    let suffix = if has_delegates { GATHERING_SUFFIX } else { b"" };
+    for fragment in [
+        b"delegate ",
+        task.as_bytes(),
+        parent_label,
+        parent_number,
+        b": ",
+        delegate_phase(line.phase),
+        b", spec revision ",
+        spec.as_bytes(),
+        hold_label,
+        hold_number,
+        suffix,
+        b"\n",
+    ] {
+        // Every fragment is ASCII, so a cut may keep any byte prefix.
+        let kept = fragment.get(..fragment.len().min(writer.room())).expect("prefix of delegate fragment");
+        writer.put(kept).expect("delegate prefix fits");
+    }
 }
 
 fn result_label(kind: &tasks::ResultKind) -> &'static [u8] {

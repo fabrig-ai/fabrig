@@ -26,6 +26,7 @@ fn a_stale_idle_delegate_needs_no_context_of_its_own_to_be_cancelled() {
             contract: context.contract.clone(),
             phase: tasks::Phase::Active(tasks::Active::Due),
             revisions: context.revisions,
+            gathering_delegates: Box::new([]),
         };
         context.delegates = Box::new([delegate]);
         domain.forge.keep_procedure_context(context.clone());
