@@ -348,6 +348,11 @@ pub enum FromAgent {
     StartBusy {
         owner: Token,
     },
+    /// Terminal for `Start`, in place of `Gone`: the host could not start the agent for now.
+    StartTransient {
+        owner: Token,
+        why: Box<[u8]>,
+    },
     /// The start carries a wire version the worker cannot read.
     StartVersion {
         owner: Token,
@@ -506,6 +511,7 @@ impl FromAgent {
             | FromAgent::Started { .. }
             | FromAgent::StartRefused { .. }
             | FromAgent::StartBusy { .. }
+            | FromAgent::StartTransient { .. }
             | FromAgent::StartVersion { .. }
             | FromAgent::Refused { .. }
             | FromAgent::Yielded { .. }

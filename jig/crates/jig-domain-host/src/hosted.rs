@@ -833,6 +833,39 @@ pub(crate) fn faulted(
     conclude(domain, id, out);
 }
 
+pub(crate) fn start_transient(
+    domain: &mut Hub,
+    env: &Env<Limits>,
+    owner: Token,
+    why: Box<[u8]>,
+    out: &mut Queue<Request>,
+) {
+    let Hub { hosted, facts, .. } = domain;
+    let id = Id::<Hosted>::from_token(owner);
+    let entry = hosted.get_mut(id).expect("a start lives until its terminal");
+    let detail = tail(why, &env.limits);
+    let state = mem::replace(&mut entry.state, State::Closed);
+    let (workspace, ending) = match state {
+        State::Starting { workspace, held, .. } => {
+            crate::refusals::ending(held, &mut entry.refusals);
+            let failure = Failure::Unprepared(Preparation::Transient);
+            (workspace, RunEnding::Failed { failure, detail, model: None })
+        }
+        State::Unwanted { workspace, reason } => {
+            (workspace, RunEnding::Stopped { failure: Failure::Cancelled(reason), detail })
+        }
+        State::Preparing { .. }
+        | State::Cancelling { .. }
+        | State::Active { .. }
+        | State::Waiting { .. }
+        | State::Stopping { .. }
+        | State::Saving { .. }
+        | State::Closed => unreachable!("only a pending start can fail to start"),
+    };
+    entry.state = release(entry, facts, workspace, ending, None, out);
+    conclude(domain, id, out);
+}
+
 pub(crate) fn gone(domain: &mut Hub, env: &Env<Limits>, owner: Token, detail: Box<[u8]>, out: &mut Queue<Request>) {
     let Hub { hosted, calls, facts, shut, .. } = domain;
     let id = Id::<Hosted>::from_token(owner);

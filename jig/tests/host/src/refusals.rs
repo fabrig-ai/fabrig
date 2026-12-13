@@ -42,6 +42,7 @@ impl Referee {
                 | FromAgent::Finished { .. }
                 | FromAgent::StartRefused { .. }
                 | FromAgent::StartBusy { .. }
+                | FromAgent::StartTransient { .. }
                 | FromAgent::StartVersion { .. }
                 | FromAgent::Yielded { .. }
                 | FromAgent::Faulted { .. }
