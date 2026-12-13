@@ -249,7 +249,7 @@ and no policy. Every type is a plain value.
 | `NothingToMerge` | the pull request would add nothing to its base |
 | `Closed` | the target is closed or merged |
 | `Stale` | the head the call required has moved |
-| `BaseMoved { base }` | an update's pull request is at the head it required, on another base commit than the one it was decided on: `base` the one the forge reported, none where it reported none |
+| `BaseMoved { base }` | an update's pull request is at the head it required, and its base branch's head is another commit than the base it was decided on: `base` that head as the check read it, none where the branch reads missing |
 | `Conflict` | the change conflicts with its base |
 | `Protected` | a protection rule refused the write |
 | `Refused` | the repository's settings, or the forge's policy, refuse the write |
@@ -326,6 +326,11 @@ By name; the code holds the fields.
 - **`Comment`:** a comment, with its id, author, created time, its key,
   its `Provenance`, its `revision` and its body.
 - **`Pull`:** a pull request's head and base branches and commits, its
+  base commit (`base_commit`) as its forge shows it: Forgejo's its
+  base's tip at each read, GitHub's its base's tip when it was opened,
+  retargeted or its head last pushed, left there as its base moves on
+  (forgejo.md, 2; github.md, 13), so it is no read of its base branch
+  and a reader that needs the base's head reads the branch; its
   merge commit, whether it is mergeable, its reviewers, its `Ci`, and
   `queued`, its position in a merge queue when it is in one, and
   `dequeued`, the forge's words for why a queue last ejected it, at most

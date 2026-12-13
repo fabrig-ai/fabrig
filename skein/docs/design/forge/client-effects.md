@@ -127,11 +127,15 @@ judge.
 2. **Check.** Only a write carrying a `Condition` (a merge, an update or
    a review) reads its pull request afresh; any other goes to step 3. A
    closed pull request fails `Closed`; another head fails `Stale`, as a
-   merge's other base does. An update's pull request at its head but on
-   another base commit fails `BaseMoved { base }`, `base` the commit the
-   read reported (none where it reported none), so its owner can tell
-   which moved. An update's check after a lost attempt fails alike
-   (section 1.5).
+   merge's other base does. An update's pull request at its head then
+   has its base branch read afresh (`Read::Branch`, the pull request's
+   base by name): a head other than the base the update was decided on
+   fails `BaseMoved { base }`, `base` that head (none where the branch
+   reads missing), so its owner can tell which moved. The pull request's
+   base commit is never compared: GitHub's stays where its head was last
+   pushed as its base moves on (vocabulary.md, 1.6), so only the branch
+   says where the base is, and on Forgejo the two agree. An update's
+   check after a lost attempt fails alike (section 1.5).
 3. **Make.** In the decision that sends the call the client emits
    `Progress` with the entry's `start` (a `Position`, fixed once) and its
    `attempt`: the send, its monotonic `deadline` and its absolute

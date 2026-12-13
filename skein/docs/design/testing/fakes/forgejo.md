@@ -74,6 +74,14 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   `failure`; a push to a pull request's head or base starts a mergeability
   check. `../../forge/forgejo.md`, section 2 names the fact that records each, or lists
   those not yet.
+- **A pull request's `base.sha` is its base's tip at each read,** as
+  Forgejo answers it: its answer reads the base branch's head as it
+  writes the pull request (Forgejo's `services/convert/pull.go`,
+  `ToAPIPullRequest`), and the conformance fact
+  `base-sha-is-the-base-tip` holds on a pull request whose base moved
+  after it was opened (`../../forge/forgejo.md`, 2). The layer runs its
+  domain with `Config::pull_base_at_push` off, whatever config it is
+  given (`github.md`, section 1.2).
 - **Conditional reads, as Forgejo 17.0.1 answers them** (`../../forge/connection-calls.md`,
   1.6): a raw file's read (`GET R/raw/<path>?ref=<ref>`) answers an `ETag`
   derived from the bytes it serves, the same for the same bytes, and a
