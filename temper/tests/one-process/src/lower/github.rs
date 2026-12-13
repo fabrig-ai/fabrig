@@ -155,6 +155,7 @@ fn peer_options(life: Duration, ci: bool) -> (Rc<RefCell<Forge>>, Peer) {
 fn peer_with_readme(life: Duration, ci: bool, readme: &[u8]) -> (Rc<RefCell<Forge>>, Peer) {
     let wire = protocol();
     let mut config = temper_worker_checkout_world::hosted::config();
+    config.pull_base_at_push = true;
     config.limits.files = 4;
     config.limits.content_bytes = 1024;
     config.limits.calls = wire.calls;

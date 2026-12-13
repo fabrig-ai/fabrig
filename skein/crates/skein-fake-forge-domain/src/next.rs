@@ -128,9 +128,9 @@ pub(crate) fn pull_files(
     let onto = match pull.state {
         State::Closed => match pull.merged {
             Some(merged) => domain.object(merged).expect("a stored merge").parent,
-            None => pull.base_commit,
+            None => pull.base_tip,
         },
-        State::Open => pull.base_commit,
+        State::Open => pull.base_tip,
     }
     .ok_or(Error::Missing(What::Branch))?;
     let files = changed(domain, limits, git::merge_base(domain, onto, pull.commit), pull.commit)?;

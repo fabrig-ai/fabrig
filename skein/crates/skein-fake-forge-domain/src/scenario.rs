@@ -432,9 +432,9 @@ pub fn retarget_pull(
 ) -> Result<(), Error> {
     let id = domain.id(repository);
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
-    if !repository.branches.contains_key(base) {
+    let Some(&base_tip) = repository.branches.get(base) else {
         return Err(Error::Missing(What::Branch));
-    }
+    };
     for entry in &repository.queue {
         if entry.number == number {
             return Err(Error::Refused);
@@ -447,6 +447,7 @@ pub fn retarget_pull(
     }
     if &*pull.base != base {
         let from = core::mem::replace(&mut pull.base, copy_of(base));
+        pull.base_at_push = Some(base_tip);
         // A snapshot of commits on the old pair of branches no longer applies.
         pull.lagging = None;
         repository.touch(number, crate::domain::clock(env).max(domain.floor));

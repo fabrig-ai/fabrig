@@ -358,6 +358,9 @@ fn a_retained_parallel_image_continues_both_jobs_at_once() {
     config.made_checks = setup.checks.clone();
     let mut h = Harness::with(config.clone(), setup);
     h.domain = Domain::from_image(&config, bytes).unwrap();
+    for (_, repository) in &h.domain.repositories {
+        assert!(repository.items.is_empty());
+    }
     let head = h.branch(b"work").unwrap();
     assert_eq!(h.domain.image().unwrap().as_ref(), bytes);
     assert_checks(&h, head, &[Check::Pending; 2]);

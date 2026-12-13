@@ -30,7 +30,6 @@ use skein_lib::{Duration, Id, List, Time, len_u64, usize_of};
 
 use crate::api::{Answer, Error, File, Kind, Order, Permission, Read, State, Summary, What};
 use crate::domain::{self, Config, Domain};
-use crate::limits::Limits;
 use crate::store::{Repository, names, numbers};
 use crate::{pulls, wiki};
 
@@ -90,7 +89,7 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
         }
         Read::Dependencies { number } => Ok(Answer::Dependencies(numbers(&repository.item(*number)?.dependencies))),
         Read::Labels => Ok(Answer::Labels(names(&repository.labels))),
-        Read::Pull { number } => pulls::view(domain, limits, repository, *number),
+        Read::Pull { number } => pulls::view(domain, config, repository, *number),
         Read::PullFiles { number, page, limit } => {
             crate::next::pull_files(domain, limits, repository, *number, *page, *limit)
         }
@@ -111,16 +110,16 @@ pub(crate) fn read(domain: &Domain, config: &Config, id: Id<Repository>, read: &
         Read::Collaborators => Ok(crate::next::collaborators(repository)),
         Read::PullFor { head, base } => {
             match shown_open_pull(repository, domain.now, head, base).or(repository.first_pull(head, base)) {
-                Some(number) => pulls::view(domain, limits, repository, number),
+                Some(number) => pulls::view(domain, config, repository, number),
                 None => Err(Error::Missing(What::Pull)),
             }
         }
         Read::FirstPull { head, base } => match repository.first_pull(head, base) {
-            Some(number) => pulls::view(domain, limits, repository, number),
+            Some(number) => pulls::view(domain, config, repository, number),
             None => Err(Error::Missing(What::Pull)),
         },
         Read::OpenPulls { head, base, page, limit } => {
-            open_pulls(domain, limits, repository, head.as_deref(), base.as_deref(), *page, *limit)
+            open_pulls(domain, config, repository, head.as_deref(), base.as_deref(), *page, *limit)
         }
         Read::Comments { number, since } => {
             let since = match since {
@@ -324,14 +323,14 @@ fn shown_open_pull(repository: &Repository, now: Time, head: &[u8], base: &[u8])
 
 fn open_pulls(
     domain: &Domain,
-    limits: &Limits,
+    config: &Config,
     repository: &Repository,
     head: Option<&[u8]>,
     base: Option<&[u8]>,
     page: u32,
     limit: u32,
 ) -> Result<Answer, Error> {
-    let size = if limit == 0 { limits.page_size } else { limit.min(limits.page_size) };
+    let size = if limit == 0 { config.limits.page_size } else { limit.min(config.limits.page_size) };
     let skip = u64::from(page.saturating_sub(1)).saturating_mul(u64::from(size));
     let mut skipped: u64 = 0;
     let mut answer = List::with_capacity(size);
@@ -357,7 +356,7 @@ fn open_pulls(
         if answer.room() == 0 {
             break;
         }
-        let Answer::Pull(pull) = pulls::view(domain, limits, repository, number)? else { unreachable!("pull view") };
+        let Answer::Pull(pull) = pulls::view(domain, config, repository, number)? else { unreachable!("pull view") };
         answer.push(pull).expect("a pull page");
     }
     Ok(Answer::Pulls(answer.into_boxed()))

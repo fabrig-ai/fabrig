@@ -150,6 +150,7 @@ pub fn domain_config() -> domain::Config {
         hook_min: Duration::from_secs(3600),
         hook_max: Duration::from_secs(3600),
         skew: domain::Skew::None,
+        pull_base_at_push: true,
         ..domain::Config::test()
     }
 }
