@@ -348,6 +348,7 @@ fn the_measured_large_contract_is_admitted_at_the_host_edge_and_refused_one_byte
                     optional: false,
                     name: format!("long_contract_field_{index:02}").into_bytes().into(),
                     max: 32,
+                    line: None,
                 })
                 .collect::<Vec<_>>()
                 .into_boxed_slice(),

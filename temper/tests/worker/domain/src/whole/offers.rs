@@ -1,4 +1,5 @@
 //! Copy delivery through the worker’s link and checkout (temper/docs/design/domain/copies/offers.md, 2).
+//! The wake choice rides the offer's admission (temper/docs/design/domain/copies/wake.md, 2).
 use super::{Event, REMOTE, World, agent, assignment, host, translate, wire};
 use std::fmt::Write as _;
 use temper_fake_checkout::git::Tree;
@@ -15,6 +16,7 @@ struct Asked {
     lease: Option<[u8; 32]>,
     commit: [u8; 32],
     way: Box<[u8]>,
+    wake: bool,
 }
 
 pub(super) struct Copy {
@@ -59,7 +61,7 @@ impl Copy {
             assert_eq!(offer.finish, wire::FinishHook::None);
             assert!(offer.hook.is_none());
             assert_eq!(self.read.take(), Some(Commit::new(commit)), "the offer reads the checked commit's hooks");
-            assert!(self.asked.replace(Asked { lease: expected, commit, way }).is_none());
+            assert!(self.asked.replace(Asked { lease: expected, commit, way, wake: offer.wake }).is_none());
             b"admit offer".as_slice().into()
         } else {
             assert_eq!(branch.as_ref(), COPY);
@@ -101,6 +103,7 @@ fn start(seed: u64, decode: Decode) -> World {
         panic!("copy assignment")
     };
     assignment.assignment.save = false;
+    assignment.assignment.charter = super::protocol::copy_chat_charter();
     let mut items = items.expect("workspace items");
     let repo = &mut items.repositories[0];
     repo.copy = true;
@@ -113,13 +116,16 @@ fn start(seed: u64, decode: Decode) -> World {
     world
 }
 
-fn deliver(world: &mut World, way: &[u8], completion: u32) -> agent::Delivery {
+fn deliver(world: &mut World, way: &[u8], wake: Option<&[u8]>, completion: u32) -> agent::Delivery {
     let agent::Ask::Deliver { fields } = super::protocol::delivery(b"Delivery", b"Worker story") else {
         panic!("delivery ask")
     };
     let mut change = fields.into_value();
     let mut fields = change.fields.into_vec();
     fields.push(smith_domain_run::outcome::Field { name: b"way".as_slice().into(), value: way.into() });
+    if let Some(value) = wake {
+        fields.push(smith_domain_run::outcome::Field { name: b"wake".as_slice().into(), value: value.into() });
+    }
     change.fields = fields.into_boxed_slice();
     let fields = agent::Fields::new(change, u64::MAX).expect("bounded delivery fields");
     world
@@ -159,16 +165,19 @@ pub fn deliveries(seed: u64, exits: [&str; 2], changed: bool, encode: Encode, de
             let copy = world.copy_offers.as_mut().expect("scripted copy");
             copy.reply = encode(index, way.as_bytes(), standing);
             let pushes = world.pushes;
-            let answer = deliver(&mut world, way.as_bytes(), index * 2 - u32::from(!standing));
+            let answer = deliver(&mut world, way.as_bytes(), None, index * 2 - u32::from(!standing));
             let head = world.forge.branch(REMOTE, COPY).expect("copy branch");
             let raw = translate::commit(head).raw();
             let hex = head_text(&raw);
             let moved = change_tree && !standing;
             assert_eq!(head != old, moved, "only the changed copy leaves the previous commit");
             assert_eq!(world.forge.branch(REMOTE, OFFER), Some(head), "the offer is pinned at the copy");
-            let Asked { lease, commit, way: requested } =
+            let Asked { lease, commit, way: requested, wake } =
                 world.copy_offers.as_mut().expect("copy").asked.take().expect("offer admission");
-            assert_eq!((lease, commit, requested.as_ref()), (Some(translate::commit(old).raw()), raw, way.as_bytes()));
+            assert_eq!(
+                (lease, commit, requested.as_ref(), wake),
+                (Some(translate::commit(old).raw()), raw, way.as_bytes(), false)
+            );
             assert_eq!(
                 world.pushes - pushes,
                 u32::from(!standing) + u32::from(moved),
@@ -198,4 +207,18 @@ pub fn deliveries(seed: u64, exits: [&str; 2], changed: bool, encode: Encode, de
     }
     world.park().expect("the conversation parks with no new edits");
     at_base.expect("the first standing offer has a Smith answer")
+}
+
+/// The same chat asks to wake for one offer and not for the next.
+pub fn wake_requests(seed: u64, encode: Encode, decode: Decode) {
+    const WAY: &[u8] = b"land";
+    let mut world = start(seed, decode);
+    for (number, (value, wake)) in (1..).zip([(b"yes".as_slice(), true), (b"no".as_slice(), false)]) {
+        world.copy_offers.as_mut().expect("copy").reply = encode(number, WAY, false);
+        let answer = deliver(&mut world, WAY, Some(value), number);
+        let asked = world.copy_offers.as_mut().expect("copy").asked.take().expect("offer admission");
+        assert_eq!(asked.wake, wake, "offer {number} carries its delivery's wake choice");
+        assert!(matches!(answer, agent::Delivery::Delivered(_)), "new offer: {answer:?}");
+    }
+    world.park().expect("the conversation parks with no new edits");
 }

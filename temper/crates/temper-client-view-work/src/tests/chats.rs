@@ -177,6 +177,24 @@ fn a_chats_line_counts_the_delegates_it_waits_on() {
 }
 
 #[test]
+fn a_chat_row_names_its_first_wait_on_landing() {
+    const STATE: &[u8] = b"waiting on offer 1 to land";
+    let mut line = line();
+    line.wait = Some(temper_fixtures::client_documents::landing_wait(line.chip.task, fixtures::NOW));
+    line.waits_on = WaitsOn::Nothing;
+    let (tree, _) = tree(&line);
+    assert!(fixtures::find(&tree, Role::Status, STATE).is_some());
+
+    let root = fixtures::root_in_project(Some(fixtures::PROJECT));
+    let me = root.pages().me(root.client()).unwrap();
+    assert_eq!(crate::shared::chat_state(&root, &line, me, &fixtures::words()).as_ref(), STATE);
+    assert_eq!(
+        crate::shared::chat_state_with_class(&root, &line, me, &fixtures::words()),
+        (STATE.into(), crate::shared::ChatState::Idle),
+    );
+}
+
+#[test]
 fn a_chats_line_names_a_lone_goal_after_its_watch_answers() {
     use jig_client::{Down, UnlinkedRequest, Watchable};
     use skein_lib::{Env, List, Time};

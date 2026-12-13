@@ -10608,11 +10608,6 @@ fn release_pull(d: &mut Domain, env: &Env<Limits>, row: &mut ReleaseRow, entry: 
     }
 }
 
-/// The panel outlives its task, but never its task's live state (domain/forge/change/gates.md, 1).
-pub(crate) fn link_offer(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
-    copy_branch::link(d, offer, task, out);
-}
-
 fn handed_holder(d: &Domain, row: &ChangeRow) -> Option<u64> {
     let source = row.opened_source.as_ref()?;
     let repository = d.repository(row.repository)?;
@@ -11694,7 +11689,11 @@ fn subscribe(d: &mut Domain, env: &Env<Limits>, subscription: Subscriber, out: &
         | Topic::Documents { .. } => false,
     };
     let tasks = subscription.goal_tasks.clone();
+    let own_copy = subscription.topic == (Topic::Copy { holder: task });
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Subscription(subscription) });
+    if own_copy {
+        crate::waits::report_copy(d, task, out);
+    }
     if let Some(tasks) = tasks {
         for task in tasks {
             topics::refresh(d, env, task, out);

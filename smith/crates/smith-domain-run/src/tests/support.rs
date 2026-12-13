@@ -310,15 +310,15 @@ pub(crate) fn rule(name: &[u8], min: u32, max: u32) -> VerdictRule {
                 crate::outcome::ItemRule {
                     kind: bytes(b"blocking"),
                     fields: Box::new([
-                        FieldRule { optional: false, name: bytes(b"path"), max: 1024 },
-                        FieldRule { optional: false, name: bytes(b"body"), max: 1024 },
+                        FieldRule { optional: false, name: bytes(b"path"), max: 1024, line: None },
+                        FieldRule { optional: false, name: bytes(b"body"), max: 1024, line: None },
                     ]),
                 },
                 crate::outcome::ItemRule {
                     kind: bytes(b"nit"),
                     fields: Box::new([
-                        FieldRule { optional: false, name: bytes(b"path"), max: 1024 },
-                        FieldRule { optional: false, name: bytes(b"body"), max: 1024 },
+                        FieldRule { optional: false, name: bytes(b"path"), max: 1024, line: None },
+                        FieldRule { optional: false, name: bytes(b"body"), max: 1024, line: None },
                     ]),
                 },
             ]),
@@ -534,8 +534,8 @@ pub(crate) fn coding() -> Charter {
             change: Some(ChangeSpec {
                 checks_must_pass: true,
                 fields: Box::new([
-                    FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
-                    FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                    FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024, line: None },
+                    FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
                 ]),
             }),
             verdicts: Box::new([]),
@@ -642,7 +642,7 @@ pub(crate) fn facts(harness: &mut Harness) -> Box<[Fact]> {
 pub(crate) fn text_charter(failure: bool) -> Charter {
     let contract = crate::outcome::TextSpec {
         max: 8,
-        fields: Box::new([FieldRule { optional: false, name: bytes(b"source"), max: 4 }]),
+        fields: Box::new([FieldRule { optional: false, name: bytes(b"source"), max: 4, line: None }]),
     };
     Charter {
         outcome: OutcomeSpec {

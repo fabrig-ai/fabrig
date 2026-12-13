@@ -2348,7 +2348,7 @@ impl<B: Backend> World<B> {
 /// The scripted host's complete charter, supplied to root admission by its world.
 #[must_use]
 pub fn charter(settings: &Settings) -> run::Charter {
-    use run::charter::{Grants, Llm, Tools};
+    use run::charter::Llm;
 
     use run::outcome::{ChangeSpec, FieldRule, OutcomeSpec, TextSpec};
     let change = matches!(settings.job, Job::Coding | Job::Delegating | Job::Wandering | Job::MidChange);
@@ -2368,34 +2368,7 @@ pub fn charter(settings: &Settings) -> run::Charter {
             }]),
         },
 
-        grants: Grants {
-            contract: 1,
-            save: false,
-            wait: true,
-            deliver: if matches!(settings.job, Job::MidReport | Job::MidChange | Job::MarkerReport) {
-                Some(ChangeSpec {
-                    checks_must_pass: true,
-                    fields: Box::new([FieldRule { optional: false, name: b"ticket".as_slice().into(), max: 128 }]),
-                })
-            } else {
-                None
-            },
-            tools: Tools { inspect: true, modify: settings.writable, shell: settings.writable },
-
-            agents: true,
-            host_tools: if settings.job == Job::HostTools {
-                Box::new([run::HostTool {
-                    reserve: false,
-                    name: settings.host_tool_name.into(),
-                    description: b"Opaque host write".as_slice().into(),
-                    schema: br#"{"type":"object"}"#.as_slice().into(),
-                    effect: run::HostEffect::Write,
-                    timeout: settings.host_tool_timeout,
-                }])
-            } else {
-                Box::new([])
-            },
-        },
+        grants: charter_grants(settings),
         outcome: OutcomeSpec {
             change: if change {
                 Some(ChangeSpec {
@@ -2405,11 +2378,13 @@ pub fn charter(settings: &Settings) -> run::Charter {
                             optional: false,
                             name: b"title".as_slice().into(),
                             max: 1024,
+                            line: None,
                         },
                         smith_domain::run::outcome::FieldRule {
                             optional: false,
                             name: b"body".as_slice().into(),
                             max: 1024,
+                            line: None,
                         },
                     ]),
                 })
@@ -2420,7 +2395,12 @@ pub fn charter(settings: &Settings) -> run::Charter {
             report: if !change && !review && settings.job != Job::Failing {
                 Some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule {
+                        optional: false,
+                        name: b"source".as_slice().into(),
+                        max: 128,
+                        line: None,
+                    }]),
                 })
             } else {
                 None
@@ -2428,7 +2408,12 @@ pub fn charter(settings: &Settings) -> run::Charter {
             failure: if settings.job == Job::Failing {
                 Some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { optional: false, name: b"cause".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule {
+                        optional: false,
+                        name: b"cause".as_slice().into(),
+                        max: 128,
+                        line: None,
+                    }]),
                 })
             } else {
                 None
@@ -2446,6 +2431,45 @@ pub fn charter(settings: &Settings) -> run::Charter {
     }
 }
 
+fn charter_grants(settings: &Settings) -> run::charter::Grants {
+    use run::charter::{Grants, Tools};
+    use run::outcome::{ChangeSpec, FieldRule};
+
+    Grants {
+        contract: 1,
+        save: false,
+        wait: true,
+        deliver: if matches!(settings.job, Job::MidReport | Job::MidChange | Job::MarkerReport) {
+            Some(ChangeSpec {
+                checks_must_pass: true,
+                fields: Box::new([FieldRule {
+                    optional: false,
+                    name: b"ticket".as_slice().into(),
+                    max: 128,
+                    line: None,
+                }]),
+            })
+        } else {
+            None
+        },
+        tools: Tools { inspect: true, modify: settings.writable, shell: settings.writable },
+
+        agents: true,
+        host_tools: if settings.job == Job::HostTools {
+            Box::new([run::HostTool {
+                reserve: false,
+                name: settings.host_tool_name.into(),
+                description: b"Opaque host write".as_slice().into(),
+                schema: br#"{"type":"object"}"#.as_slice().into(),
+                effect: run::HostEffect::Write,
+                timeout: settings.host_tool_timeout,
+            }])
+        } else {
+            Box::new([])
+        },
+    }
+}
+
 fn review_rule() -> run::outcome::VerdictRule {
     use run::outcome::{FieldRule, ItemRule, ItemSpec, VerdictRule};
     VerdictRule {
@@ -2458,8 +2482,8 @@ fn review_rule() -> run::outcome::VerdictRule {
             kinds: Box::new([ItemRule {
                 kind: b"blocking".as_slice().into(),
                 fields: Box::new([
-                    FieldRule { optional: false, name: b"path".as_slice().into(), max: 1024 },
-                    FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                    FieldRule { optional: false, name: b"path".as_slice().into(), max: 1024, line: None },
+                    FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
                 ]),
             }]),
         },

@@ -48,6 +48,8 @@ fn measured_limits() -> run::Limits {
             field_first: 157,
             text_field_first: 163,
             field_next: 167,
+            optional_description: 0,
+            required_description: 0,
             required_name: 0,
             required_join: 0,
             escaped: [1; 256],

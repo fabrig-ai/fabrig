@@ -17,6 +17,8 @@ mod chats;
 #[path = "copies/delegate.rs"]
 pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
+#[path = "copies/ending.rs"]
+mod ending;
 #[path = "copies/exits.rs"]
 mod exits;
 #[path = "copies/findings.rs"]
@@ -204,6 +206,7 @@ const DELIVERY_TITLE: &[u8] = b"The chat's edit";
 
 fn offer_facts(finish: wire::FinishHook, way: Option<&[u8]>, hook: Option<&[u8]>) -> wire::OfferFacts {
     wire::OfferFacts {
+        wake: false,
         goals: wire::DeliveryGoals::NotRead,
         way: way.map(Box::from),
         hook: hook.map(Box::from),
@@ -592,6 +595,7 @@ fn accept_refuses_the_changed_recipe_and_reoffers_the_same_checked_commit() {
     let head = world.run_push_edit(&run, &branch, b"chat.txt", b"what we made", 1);
     let mut facts = offer_facts(wire::FinishHook::Same, Some(b"land"), Some(HOOK));
     facts.title = "é".repeat(61).into_bytes().into_boxed_slice();
+    facts.wake = true;
     assert_eq!(
         deliver_as(&mut world, &run, head, facts),
         wire::Landing::Landed(wire::Commit { commit: translate::commit(head) })
@@ -626,12 +630,7 @@ fn accept_refuses_the_changed_recipe_and_reoffers_the_same_checked_commit() {
     let again = copy(&world, task).offer.clone().unwrap();
     assert_eq!(again.number, 2);
     assert_eq!(again.revision, latest.number);
-    assert_ne!(again.recipe, old.recipe);
-    assert_ne!(again.prompt, old.prompt);
-    assert_eq!(
-        (again.commit, again.base, again.finish, again.hook.as_ref()),
-        (old.commit, old.base, old.finish, old.hook.as_ref())
-    );
+    assert_reoffered_recipe(&old, &again);
     assert_eq!(world.fake.branch(REPO_PATH, &offer_branch), Some(head));
     assert_eq!(world.store.rows.get(&writes), before.as_ref(), "re-offering did not admit a write");
     assert!(copy(&world, task).change.is_none());
@@ -667,6 +666,17 @@ fn accept_refuses_the_changed_recipe_and_reoffers_the_same_checked_commit() {
     reply(&mut world, &run, engine::Parts::none());
     cancel_task(&mut world, change);
     world.close();
+}
+
+fn assert_reoffered_recipe(old: &forge_top::CopyOffer, again: &forge_top::CopyOffer) {
+    assert_ne!(again.recipe, old.recipe);
+    assert_ne!(again.prompt, old.prompt);
+    assert!(old.wake && again.wake);
+    assert!(again.prompt.ends_with(b" The chat wakes when it lands, or when it won't."));
+    assert_eq!(
+        (again.commit, again.base, again.finish, again.hook.as_ref()),
+        (old.commit, old.base, old.finish, old.hook.as_ref())
+    );
 }
 
 fn assert_named_offer_view(world: &mut World, task: u64) {
@@ -1414,14 +1424,7 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     assert!(run.run.policy.resume);
     let first = saved(&mut world, &run, &copy_branch, b"first edit");
 
-    let run = say(&mut world, task, 182);
-    assert_eq!(run.workspace.repositories[0].start, engine::ForgeStart::Commit(translate::commit(first)));
-    assert_eq!(
-        deliver_saved(&mut world, &run, first),
-        wire::Landing::Landed(wire::Commit { commit: translate::commit(first) })
-    );
-    assert_eq!(copy(&world, task).offer.as_ref().expect("standing offer").number, 1);
-    assert_eq!(world.fake.branch(REPO_PATH, &offer_branch), Some(first));
+    deliver_first_offer_asking_wake(&mut world, task, first, &offer_branch);
 
     let run = say(&mut world, task, 183);
     let second = saved(&mut world, &run, &copy_branch, b"second edit");
@@ -1435,8 +1438,8 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     );
     let offered = copy(&world, task).offer.clone().expect("standing offer");
     assert_eq!(
-        (offered.number, offered.commit, offered.state),
-        (2, translate::commit(second), forge_top::CopyOfferState::Standing)
+        (offered.number, offered.commit, offered.state, offered.wake),
+        (2, translate::commit(second), forge_top::CopyOfferState::Standing, false)
     );
     assert_eq!(world.fake.branch(REPO_PATH, &copy_branch), Some(second));
     assert_eq!(world.fake.branch(REPO_PATH, &offer_branch), Some(second));
@@ -1466,7 +1469,14 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     let head = translate::commit(second);
     assert_eq!(
         copy(&world, task).change,
-        Some(forge_top::CopyChange { task: change, offer: 2, commit: Some(head), landed: false, onto: None })
+        Some(forge_top::CopyChange {
+            wake: None,
+            task: change,
+            offer: 2,
+            commit: Some(head),
+            landed: false,
+            onto: None
+        })
     );
     assert_eq!(copy(&world, task).offer.as_ref().unwrap().state, forge_top::CopyOfferState::Landed);
     let change_branch = format!("temper/{change}/c{change}").into_bytes();
@@ -1493,6 +1503,23 @@ fn stock_chat_accepts_its_land_offer_and_replays_onto_the_landed_commit() {
     );
     replay_chat(&mut world, task, change, second, base_id, &copy_branch);
     world.close();
+}
+
+fn deliver_first_offer_asking_wake(world: &mut World, task: u64, first: u64, offer_branch: &[u8]) {
+    let run = say(world, task, 182);
+    assert_eq!(run.workspace.repositories[0].start, engine::ForgeStart::Commit(translate::commit(first)));
+    let asks_wake = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(b"land"), None) };
+    assert_eq!(
+        deliver_as(world, &run, first, asks_wake),
+        wire::Landing::Landed(wire::Commit { commit: translate::commit(first) })
+    );
+    let offered = copy(world, task).offer.as_ref().expect("standing offer");
+    assert_eq!((offered.number, offered.wake), (1, true));
+    assert_eq!(
+        offered.prompt.as_ref(),
+        b"It lands after CI, once up to date. The chat wakes when it lands, or when it won't."
+    );
+    assert_eq!(world.fake.branch(REPO_PATH, offer_branch), Some(first));
 }
 
 fn assert_opened_offer(world: &World, task: u64, change: u64, offered: &forge_top::CopyOffer, offer_branch: &[u8]) {
@@ -1568,7 +1595,14 @@ fn replay_chat(
     assert_ne!(onto, base_id);
     assert_eq!(
         copy(world, task).change,
-        Some(forge_top::CopyChange { task: change, offer: 2, commit: Some(head), landed: true, onto: Some(onto) })
+        Some(forge_top::CopyChange {
+            wake: None,
+            task: change,
+            offer: 2,
+            commit: Some(head),
+            landed: true,
+            onto: Some(onto)
+        })
     );
     assert_eq!(copy(world, task).due, Some(forge_top::CopyDue::Replay { from: head, onto }));
     let run = say(world, task, 188);
@@ -2111,7 +2145,8 @@ fn chat_repairs_its_held_change_with_offer_four() {
         engine::ForgeStart::Merge { branch: copy_branch.clone(), base: head }
     );
     let repaired = world.run_push_edit(&run, &copy_branch, b"chat.txt", b"fixed", 1);
-    deliver(&mut world, &run, repaired, wire::FinishHook::Other);
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Other, Some(b"land"), None) };
+    deliver_as(&mut world, &run, repaired, facts);
     let offer = copy(&world, holder).offer.as_ref().expect("standing repair offer");
     assert_eq!(offer.number, 4);
     assert_eq!(offer.repairs, Some(forge_top::CopyRepair { change, head }));
@@ -2120,6 +2155,10 @@ fn chat_repairs_its_held_change_with_offer_four() {
     let answer = ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change });
     assert_eq!(application(&mut world, 188, 188, Application::AcceptOffer(request)), answer);
     assert_eq!(application(&mut world, 188, 189, Application::AcceptOffer(request)), answer);
+    let old = copy(&world, holder).change.unwrap();
+    assert_eq!(old.wake, None, "accepting a repair does not yet change the link");
+    assert!(world.store.change(change).unwrap().copy_update.as_ref().expect("accepted update").wake);
+    let applying = world.env.wall;
     finish_repair(&mut world, red, repaired, true);
     for _ in 0..BOUND {
         if copy(&world, holder).due.is_none() {
@@ -2128,10 +2167,9 @@ fn chat_repairs_its_held_change_with_offer_four() {
         world.tick();
     }
     assert_eq!(copy(&world, holder).due, None);
-    assert_eq!(
-        copy(&world, holder).change.expect("copy repair story fixture").commit,
-        Some(translate::commit(repaired))
-    );
+    let linked = copy(&world, holder).change.expect("copy repair story fixture");
+    assert_eq!((linked.offer, linked.commit), (4, Some(translate::commit(repaired))));
+    assert!((applying..=world.env.wall).contains(&linked.wake.expect("repair took wake at apply")));
     assert_eq!(
         copy(&world, holder).offer.as_ref().expect("standing repair offer").state,
         forge_top::CopyOfferState::Landed
@@ -2291,6 +2329,52 @@ fn releasing_a_copy_hold_wakes_it_and_a_stale_push_supersedes_its_offer() {
             reason: forge_top::LandRefusal::HeadMoved { change }
         })
     );
+    world.close();
+}
+
+#[test]
+fn changing_only_wake_makes_a_new_offer_for_the_same_commit_and_documents() {
+    use super::super::work_documents::{edit, save};
+    let mut world = world();
+    host_stock(&mut world);
+    let (task, _, _) = started(begin_chat(&mut world, 181, chat_request()), b"chat");
+    let run = first_turn(&mut world, task);
+    let documents =
+        save(&mut world, &run, None, b"draft.md", b"Checked draft\n", edit(b"draft.md", wire::DocumentEdit::Added));
+    let branch = run.workspace.repositories[0].push.as_deref().expect("copy ref");
+    let commit = world.run_push_edit(&run, branch, b"chat.txt", b"checked offer", 1);
+    let mut facts = offer_facts(wire::FinishHook::Same, Some(b"land"), None);
+    let first = admit_delivery(&mut world, &run, commit, facts.clone());
+    assert_eq!((first.number, first.standing), (1, false));
+    push_admitted_offer(&mut world, &run, commit, first.number);
+    assert!(!copy(&world, task).offer(1).unwrap().wake);
+
+    let run = say(&mut world, task, 182);
+    facts.wake = true;
+    let second = admit_delivery(&mut world, &run, commit, facts.clone());
+    assert_eq!((second.number, second.standing), (2, false));
+    push_admitted_offer(&mut world, &run, commit, second.number);
+    let row = copy(&world, task);
+    assert!(row.offer(1).is_none());
+    let offered = row.offer(2).unwrap();
+    assert_eq!(
+        (offered.commit, offered.documents, offered.wake),
+        (translate::commit(commit), Some(translate::commit(documents)), true)
+    );
+
+    let run = say(&mut world, task, 183);
+    let same = admit_delivery(&mut world, &run, commit, facts);
+    assert_eq!((same.number, same.standing), (2, true));
+    reply(&mut world, &run, engine::Parts::none());
+    assert_eq!(copy(&world, task).next_offer, 3);
+    let accepting = world.env.wall;
+    let answer = application(&mut world, 184, 184, Application::AcceptOffer(accept_request(task, 2)));
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
+        panic!("land the new offer: {answer:?}");
+    };
+    let linked = copy(&world, task).change.unwrap();
+    assert_eq!((linked.task, linked.offer, linked.commit), (change, 2, Some(translate::commit(commit))));
+    assert!((accepting..=world.env.wall).contains(&linked.wake.expect("the new offer asked to wake")));
     world.close();
 }
 

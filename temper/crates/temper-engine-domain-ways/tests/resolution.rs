@@ -287,7 +287,7 @@ contract = 'change'";
     ] {
         let way = read_way(b"fast", file).unwrap();
         let work = resolve(&room.input(&way.name, &WorkValues::EMPTY), &way).unwrap();
-        let offer = capture_delegate_exit(&way, &work, Box::default(), None, budgets).unwrap();
+        let offer = capture_delegate_exit(&way, &work, Box::default(), None, budgets, false).unwrap();
         assert_eq!((offer.spend, offer.prompt.as_ref()), (spend, prompt));
         assert!(offer.recipe.is_empty() && offer.recipe_digest.is_some());
     }
@@ -308,6 +308,7 @@ fn stock_landing_offer(room: &Room) -> temper_engine_domain_forge_vocabulary::Of
         input.revision,
         input.text_bytes,
         Budgets::On,
+        false,
     )
     .unwrap()
 }
@@ -321,7 +322,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
     let land = stock_landing_offer(&room);
     let hand = stock(b"change");
     let hand_work = resolve(&room.input(&hand.name, &WorkValues::EMPTY), &hand).unwrap();
-    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None, Budgets::On).unwrap();
+    let hand = capture_delegate_exit(&hand, &hand_work, Box::default(), None, Budgets::On, false).unwrap();
     let milestone = stock(b"milestone");
     let milestone_work = resolve(&room.input(&milestone.name, &WorkValues::EMPTY), &milestone).unwrap();
     let goals = Box::new([OfferGoal {
@@ -332,7 +333,7 @@ fn offer_prompts_for_each_kind_open_without_a_question() {
         budget_line: Some(4),
         words: name(b"Reshape the store."),
     }]);
-    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None, Budgets::On).unwrap();
+    let milestone = capture_delegate_exit(&milestone, &milestone_work, goals, None, Budgets::On, false).unwrap();
 
     for (offer, expected) in [
         (land, "It lands after CI, once up to date."),
@@ -396,7 +397,7 @@ fn milestone_prompts_keep_landing_waits_and_only_show_spend_while_on() {
                 words: name(goal),
             })
             .collect();
-        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.cloned(), budgets).unwrap();
+        let offer = capture_delegate_exit(&milestone, &work, goals.clone(), landing.cloned(), budgets, false).unwrap();
         assert_eq!(offer.prompt.as_ref(), format!("{opening}{work_prompt}{spend}").as_bytes());
         assert_eq!(offer.spend, Some(total));
         assert_eq!(offer.landing.as_ref(), landing);
@@ -411,7 +412,7 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
     let way = stock(b"change");
     let mut inputs = room.input(&way.name, &WorkValues::EMPTY);
     let captured = |inputs: &Resolving<'_>| {
-        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None, Budgets::On).unwrap()
+        capture_delegate_exit(&way, &resolve(inputs, &way).unwrap(), Box::default(), None, Budgets::On, false).unwrap()
     };
     let before = captured(&inputs);
     assert!(before.recipe_digest.is_some());
@@ -745,6 +746,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
         origin.revision,
         input.text_bytes,
         Budgets::On,
+        false,
     )
     .expect("stock landing resolves apart from the chat");
     assert_eq!(
@@ -818,6 +820,7 @@ contract = 'verdict'
         input.revision,
         input.text_bytes,
         Budgets::On,
+        false,
     )
     .expect("the exit resolves with its review charter");
     let handed = read_change(&offer.recipe).expect("kept change text reads");

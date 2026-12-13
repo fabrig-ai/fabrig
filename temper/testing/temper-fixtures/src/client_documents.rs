@@ -4,6 +4,27 @@ use jig_client::contract as c;
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::v1::Record;
 
+pub const LANDING_OFFER: u64 = 1;
+pub const LANDING_CHANGE: u64 = 812;
+
+/// The forge's reported wait, as Jig supplies it on a parked chat.
+#[must_use]
+pub fn landing_wait(task: u64, since: Wall) -> c::Wait {
+    use temper_client_protocol_wire::waits::{COPY_LANDING, THING_OFFER};
+    c::Wait {
+        task,
+        kind: c::WaitKind::Step,
+        object: c::WaitObject::Procedure {
+            step: COPY_LANDING,
+            things: List::from_boxed(Box::new([c::Thing { what: THING_OFFER, number: LANDING_OFFER, owner: None }])),
+        },
+        since,
+        bound: c::waits::Bound::None(c::Unbounded::Behind(LANDING_CHANGE)),
+        hears: None,
+        deferral: None,
+    }
+}
+
 /// A `TaskLine`'s retained way, independent of its template and requester.
 pub fn way_root(row: &mut c::TaskLine, name: &[u8]) {
     row.work = row.chip.task;

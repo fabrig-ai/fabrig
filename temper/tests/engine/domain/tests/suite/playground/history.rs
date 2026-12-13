@@ -122,6 +122,7 @@ pub(super) fn milestone_offer(
         d,
         chat,
         w::OfferFacts {
+            wake: false,
             way: Some(b"milestone".as_slice().into()),
             title: b"The offered milestone".as_slice().into(),
             body: b"Two goals".as_slice().into(),

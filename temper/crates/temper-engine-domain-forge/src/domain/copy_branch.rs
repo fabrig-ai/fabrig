@@ -288,6 +288,9 @@ pub(super) fn end_reads(d: &mut Domain, task: u64) {
 }
 
 pub(super) fn released(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    if d.copy(task).is_some() {
+        crate::waits::report_copy(d, task, out);
+    }
     super::handed_files::closed(d, task, out);
     super::copy_holdings::closing_chat(d, task, out);
     super::sent_files::close(d, task, out);
@@ -638,7 +641,7 @@ pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: 
     mark_offers(out);
 }
 
-pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, wall: Wall, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&offer.holder) else { return };
     row.change = Some(crate::CopyChange {
         task,
@@ -646,6 +649,7 @@ pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         landed: false,
         onto: None,
         commit: Some(offer.offer.commit),
+        wake: offer.offer.wake.then_some(wall),
     });
     if offer.offer.landing.is_none()
         && let Some(current) = row.mutable_offer(offer.offer.number)
@@ -656,6 +660,7 @@ pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         current.state = CopyOfferState::Landed;
     }
     save(row, out);
+    crate::waits::report_copy(d, offer.holder, out);
 }
 
 pub(super) fn finish_change(
@@ -687,13 +692,11 @@ pub(super) fn finish_change(
         row.due = None;
     }
     save(row, out);
-    let label = skein_lib::Decimal::of(task);
-    let words = if let Some(onto) = merge {
-        bytes::concat(&[b"Change ", label.as_bytes(), b" landed at ", &crate::commit_text(&onto)])
-    } else {
-        bytes::concat(&[b"Change ", label.as_bytes(), b" ended"])
-    };
-    super::copy_repair::news(d, holder, crate::Class::Kept, &words, out);
+    crate::waits::report_copy(d, holder, out);
+    if !d.releases.contains_key(&holder) {
+        let class = if change.wake.is_some() { crate::Class::Wakes } else { crate::Class::Kept };
+        emit(out, Request::CopyChangeEnded { chat: holder, change: task, offer: change.offer, class, merge });
+    }
 }
 
 pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, files: Option<Box<[u64]>>, out: &mut Queue<Request>) {
@@ -1017,6 +1020,7 @@ pub(super) fn settled(
                     commit,
                     base,
                     finish: facts.finish,
+                    wake: facts.wake,
                     title: facts.title,
                     body: facts.body,
                     repairs,
@@ -1059,7 +1063,7 @@ fn pending_base(row: &CopyRecord, base: Commit) -> bool {
     if let Some(CopyDue::Replay { onto, .. }) = row.due { base == onto } else { false }
 }
 
-pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, out: &mut Queue<Request>) {
+pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, wall: Wall, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&update.holder) else { return };
     let Some(change) = row.change.as_mut() else { return };
     if change.task != task || change.landed {
@@ -1067,6 +1071,7 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     }
     change.commit = Some(update.commit);
     change.offer = update.number;
+    change.wake = update.wake.then_some(wall);
     row.due = None;
     if let Some(offer) = row.mutable_offer(update.number)
         && offer.landing.is_none()
@@ -1077,6 +1082,7 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
         offer.state = CopyOfferState::Landed;
     }
     save(row, out);
+    crate::waits::report_copy(d, update.holder, out);
 }
 
 fn milestone_key(start: &crate::MilestoneStart) -> Up {
@@ -1088,97 +1094,4 @@ fn free_milestone_key(start: &crate::MilestoneStart, out: &mut Queue<Request>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{FinishHook, HandedOffer};
-
-    const HOLDER: u64 = 11;
-    const CHANGE: u64 = 12;
-    const HEAD: Commit = [2; 32];
-    const BASE: Commit = [1; 32];
-    const ONTO: Commit = [3; 32];
-
-    fn linked() -> (Domain, Queue<Request>) {
-        let (mut d, _) = crate::tests::fixtures::opening();
-        let mut out = Queue::uncapped();
-        let mut row = CopyRecord::new(HOLDER, 1, BASE);
-        let offer = CopyOffer {
-            landing: None,
-            kept_at: Wall::EPOCH,
-            goals: Box::default(),
-            documents: None,
-            number: 1,
-            commit: HEAD,
-            base: BASE,
-            finish: FinishHook::Other,
-            title: b"Offer".as_slice().into(),
-            body: Box::new([]),
-            repairs: None,
-            state: CopyOfferState::Standing,
-            way: Some(b"land".as_slice().into()),
-            revision: 0,
-            recipe: Box::new([]),
-            spend: None,
-            prompt: Box::new([]),
-            hook: None,
-            recipe_digest: None,
-        };
-        row.next_offer = 2;
-        row.offer = Some(offer.clone());
-        d.copies.insert(HOLDER, row).unwrap();
-        link(&mut d, &HandedOffer { holder: HOLDER, repository: 1, offer }, CHANGE, &mut out);
-        (d, out)
-    }
-
-    #[test]
-    fn landing_retires_a_later_offer_and_replays_from_the_accepted_commit() {
-        let (mut d, mut out) = linked();
-        let copy = d.copies.get_mut(&HOLDER).unwrap();
-        let offer = copy.offer.as_mut().unwrap();
-        offer.state = CopyOfferState::Standing;
-        offer.number = 2;
-        offer.commit = [4; 32];
-        copy.next_offer = 3;
-        finish_change(&mut d, Some(HOLDER), CHANGE, Some(ONTO), &mut out);
-        let copy = d.copy(HOLDER).unwrap();
-        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Retired);
-        assert_eq!(
-            copy.change,
-            Some(crate::CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: true, onto: Some(ONTO) })
-        );
-        assert_eq!(copy.due, Some(CopyDue::Replay { from: HEAD, onto: ONTO }));
-        assert_eq!(copy.base, BASE, "only the settled replay moves the base");
-    }
-
-    #[test]
-    fn replacing_one_exits_offers_keeps_number_and_way_for_the_last_256_only() {
-        let (d, _) = linked();
-        let mut row = d.copy(HOLDER).unwrap().clone();
-        let land = row.offer.clone().unwrap();
-        let mut hand = land.clone();
-        hand.way = Some(b"hand-it-over".as_slice().into());
-        hand.recipe_digest = Some([4; 32]);
-        hand.state = CopyOfferState::Standing;
-        for number in 2..=COPY_OFFER_HISTORY + 3 {
-            hand.number = number;
-            keep_offer(&mut row, hand.clone(), 0, None, &[]).unwrap();
-        }
-        assert_eq!(row.offer.as_ref(), Some(&land), "the older landing slot was never replaced");
-        let [standing] = row.offers.as_ref() else { panic!("one whole handover offer") };
-        assert_eq!(standing.offer, hand);
-        assert_eq!(row.older_offers.len(), 255);
-        for (number, old) in (4..hand.number).zip(row.older_offers.iter()) {
-            assert_eq!((old.number, &old.way, old.landing), (number, &hand.way, false));
-        }
-    }
-
-    #[test]
-    fn ending_without_landing_unlinks_without_reopening_the_accepted_offer() {
-        let (mut d, mut out) = linked();
-        assert_eq!(d.copy(HOLDER).unwrap().offer.as_ref().unwrap().state, CopyOfferState::Landed);
-        finish_change(&mut d, Some(HOLDER), CHANGE, None, &mut out);
-        let copy = d.copy(HOLDER).unwrap();
-        assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Landed);
-        assert!(copy.change.is_none() && copy.due.is_none());
-    }
-}
+mod tests;

@@ -4,8 +4,8 @@ use jig_client::contract::{
 };
 use skein_lib::{List, Wall};
 use temper_client_protocol_wire::waits::{
-    CHANGE_CHECKING, CHANGE_READY, LANDING_ANCESTRY, THING_ENTRY, THING_LANDING_MAKE, THING_PULL, THING_TASK,
-    THING_TRAIN_RETRY,
+    CHANGE_CHECKING, CHANGE_READY, COPY_LANDING, LANDING_ANCESTRY, THING_ENTRY, THING_LANDING_MAKE, THING_OFFER,
+    THING_PULL, THING_TASK, THING_TRAIN_RETRY,
 };
 
 pub(super) const DESCENDANT_JSON: &[u8] = br#""wait":{"task":44,"kind":"party","object":{"entry":{"kind":"question","number":3,"at":{"person":73}}},"since":1792854120000000000,"bound":{"at":1792882920000000000,"then":"pass_up"},"hears":{"person":73}}"#;
@@ -270,6 +270,33 @@ fn a_procedure_at_ready_names_its_step_and_pull() {
         "waits: 1\n  step at ready: pull request #2 · since 2026-10-24 15:02 UTC · holds at 2026-10-24 19:02 UTC\n",
     );
     assert!(f::has(&text, expected.as_bytes()), "{text:?}");
+}
+
+#[test]
+fn task_show_names_a_chats_landing_wait_and_keeps_its_codes() {
+    const CHANGE: u64 = 812;
+    const SINCE: Wall = Wall::from_nanos(1_797_158_400_000_000_000);
+    let c::Delivery::Task(mut task) = f::parked() else { panic!("parked chat document") };
+    let wait = c::Wait {
+        since: SINCE,
+        ..wait(
+            Kind::Step,
+            Object::Procedure {
+                step: COPY_LANDING,
+                things: list([c::Thing { what: THING_OFFER, number: 1, owner: None }]),
+            },
+            Bound::None(Unbounded::Behind(CHANGE)),
+            Some(Holder::Person(f::PARTY)),
+        )
+    };
+    task.wait = Some(wait.clone());
+    task.waits = list([wait]);
+    task.wait_count = 1;
+    let text = read((*task).clone(), false);
+    assert!(f::has(&text, "\nwaits: 1\n  step at its offer's landing: offer 1 · since 2026-12-13 10:40 UTC · no bound: behind task 812 · hears you\n".as_bytes()), "{text:?}");
+    let json = read(*task, true);
+    let expected = br#""waits":[{"task":41,"kind":"step","object":{"procedure":{"step":601,"things":[{"what":20,"number":1,"owner":null}]}},"since":1797158400000000000,"bound":{"none":{"behind":812}},"hears":{"person":73}}],"wait_count":1"#;
+    assert!(f::has(&json, expected), "{json:?}");
 }
 
 #[test]

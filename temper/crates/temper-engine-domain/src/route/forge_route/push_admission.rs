@@ -251,7 +251,18 @@ fn offer_exit(
     let Some(base) = domain.forge.copy_offer_base(task, asking.attempt.raw()) else {
         return Err(b"the copy isn't ready".as_slice().into());
     };
-    match work::capture_exit(domain, env, decision, project, person, catalogue.origin(), way, goals, commit == base) {
+    match work::capture_exit(
+        domain,
+        env,
+        decision,
+        project,
+        person,
+        catalogue.origin(),
+        way,
+        goals,
+        commit == base,
+        facts.wake,
+    ) {
         Ok(exit) => Ok(exit.offer),
         Err(why) => Err(tool_refusal_words(why)),
     }

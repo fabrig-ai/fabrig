@@ -16,7 +16,8 @@ for its person to accept, by code. Its recipe is `[chat]` in
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
 landing are `offers.md`; the goals file a gathering exit's milestone is
-cut in is `goals-file.md`; following its work is `following.md`; the work its
+cut in is `goals-file.md`; following its work is `following.md`; its
+waking for its offer's end, where it asks, is `wake.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
 and their diff, read for the pane, are `changes.md`; the ways its copy
 holds, judged as they would land and drawn as views, are `ways.md`; the
@@ -176,7 +177,8 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   `modify` in its copy, the read and message host families, and beside
   them control and propose, with which it steers its milestones' goals
   (`../milestones.md`, 5), smith's `deliver`, with
-  its optional `way` (`offers.md`, 2), and `save`, `finish` with a
+  its optional `way` and `wake` (`offers.md`, 2; `wake.md`, 2), and
+  `save`, `finish` with a
   report, and `shell`, enabled in the stock implementer. Chat and
   implementer alike take their project's confinement mode at assignment:
   an unconfined shell has the worker account's access
@@ -196,7 +198,11 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   exit is plain, as a finished small change's; tell your person of an
   offer only as the delivery's answer names it, by its number and way,
   and a `nothing` made none, its words naming the offer that stands
-  (`offers.md`, 2, *Its answer*); your person sees your offers in this
+  (`offers.md`, 2, *Its answer*); where your turn ends with a next step
+  that needs your offer to land, deliver with `wake` `yes`, and say in
+  your closing words that you will carry on once it lands, never asking
+  your person to tell you when it has (`wake.md`, 6); your person sees
+  your offers in this
   chat, under the box in the terminal, and on Needs you once they've
   left it, and accepts one there, so you send them there, never to a
   command; you call an offer an offer, never a proposal, which is

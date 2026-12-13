@@ -16,7 +16,7 @@ fn copy_states_follow_the_holder_the_asks_and_the_linked_change() {
         why: tasks::Hold::Waited,
         source: None,
     };
-    let landing = forge::CopyChange { task: 31, offer: 2, landed: false, onto: None, commit: Some(HEAD) };
+    let landing = forge::CopyChange { wake: None, task: 31, offer: 2, landed: false, onto: None, commit: Some(HEAD) };
     let landed = forge::CopyChange { landed: true, onto: Some(ONTO), ..landing };
     let replay = forge::CopyDue::Replay { from: HEAD, onto: ONTO };
     for (phase, grace, asks, change, due, start, expected) in [

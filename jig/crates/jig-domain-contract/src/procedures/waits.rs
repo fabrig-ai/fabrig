@@ -1,4 +1,4 @@
-//! Procedure wait reports (jig/docs/design/domain/engine/waits.md, 6).
+//! Connector wait reports (jig/docs/design/domain/engine/waits.md, 6).
 
 use crate::ops::{AtBound, Unbounded, WaitKind, WaitObject};
 use skein_lib::Wall;
@@ -17,6 +17,7 @@ pub struct Reported {
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum ReportRefusal {
     NotLive,
+    /// Neither a procedure nor an agent task subscribed to a topic of the reporting connector.
     NotProcedure,
     WrongConnector,
     TooManyWaits,

@@ -83,9 +83,15 @@ impl Room {
 }
 
 fn fixed_bound(codec: &wire::Limits, limits: &core::Limits) -> Option<u64> {
+    let frame = frame_bound(codec, limits.tasks.contract_choices)?;
+    let no_change = wire::VerdictRule::ENCODED_AT_ZERO.checked_add(len_u64(NO_CHANGE.len()))?;
+    frame.checked_add(no_change)?.checked_add(brief_bound(codec, &limits.brief)?)
+}
+
+fn frame_bound(codec: &wire::Limits, contract_choices: u32) -> Option<u64> {
     // The charter frame includes one model. Subtract it before sizing the
     // main and all alternative models together at their offered widths.
-    let frame = wire::Charter::encoded_bound(&wire::Limits {
+    wire::Charter::encoded_bound(&wire::Limits {
         charter_instructions: 0,
         charter_brief: 0,
         charter_models: 0,
@@ -97,12 +103,12 @@ fn fixed_bound(codec: &wire::Limits, limits: &core::Limits) -> Option<u64> {
         verdict_rule_label: codec.verdict_rule_label.min(10),
         verdict_rule_kinds: 0,
         verdict_rule_fields: codec.verdict_rule_fields.min(jig_domain_core_vocabulary::tasks::VERDICT_FIELDS),
-        contract_verdicts: codec.contract_verdicts.min(limits.tasks.contract_choices),
+        contract_verdicts: codec.contract_verdicts.min(contract_choices),
+        // Jig's hosted field rules never carry a line. Keep the option's framing.
+        field_rule_line_some: 0,
         ..*codec
     })?
-    .checked_sub(wire::Llm::encoded_bound(codec)?)?;
-    let no_change = wire::VerdictRule::ENCODED_AT_ZERO.checked_add(len_u64(NO_CHANGE.len()))?;
-    frame.checked_add(no_change)?.checked_add(brief_bound(codec, &limits.brief)?)
+    .checked_sub(wire::Llm::encoded_bound(codec)?)
 }
 
 fn tool_size(name: &[u8], description: &[u8], schema: &[u8]) -> Option<u64> {
@@ -125,4 +131,22 @@ fn brief_bound(codec: &wire::Limits, brief: &jig_domain_core_vocabulary::brief::
     u64::from(brief.brief_bytes)
         .checked_add(sections.checked_mul(entry)?)?
         .checked_add(u64::from(codec.section_title.min(wire::CEILINGS.section_title)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_charter_room_does_not_reserve_field_line_text() {
+        // One field in each of the change and deliver records.
+        const FRAME: u64 =
+            wire::Charter::ENCODED_AT_ZERO - wire::Llm::ENCODED_AT_ZERO + 2 * wire::FieldRule::ENCODED_AT_ZERO;
+        let codec = wire::Limits {
+            change_rule_fields: 1,
+            field_rule_line_some: wire::CEILINGS.field_rule_line_some,
+            ..wire::CEILINGS.at_most(0)
+        };
+        assert_eq!(frame_bound(&codec, 0), Some(FRAME));
+    }
 }

@@ -161,6 +161,7 @@ given keeps its meaning; a new one is added, never renumbered.
 | a closer's step | 301 closing, 302 landing, 303 reporting, 304 making | `closing`, `landing`, `reporting`, `its goal branch's making` |
 | a follow's step (12) | 401 reading, 402 watching, 403 owner | `reading its source`, `watching its source`, `waiting for its owner` |
 | a tier's run's step (11) | 502 branch, 503 dispatching, 504 runner, 505 running, 506 report, 507 probing, 508 posting, 509 cleaning up | `making its branch`, `dispatching`, `waiting for a runner`, `running`, `reading its report`, `probing`, `posting its verdict`, `deleting its branch` |
+| a chat's wait for its offer's end (`../copies/wake.md`, 5) | 601 landing | `its offer's landing` |
 
 501 is given to no step: a tier's baseline is read before its run's
 task is made (11).
@@ -185,6 +186,8 @@ task is made (11).
 | a forge's fresh reads after a start (2, *Waiting on the fresh reads*) | 16 | the forge's number | `forge N's fresh reads` |
 | a person (12, a follow's owner) | 17 | their number | `person N` |
 | the owners' sign-off of `.temper/` (`temper-dir.md`, 5) | 18 | its project's number | `the owners' sign-off of project P's .temper/` |
+| a goal's acceptance at a head (`../finding-acceptance.md`, 6) | 19 | the head's first six bytes | `its goal's acceptance at HEAD`, HEAD 12 hex |
+| an offer of a chat's copy (`../copies/offers.md`, 2) | 20 | its number | `offer K` |
 
 A forge (8) names an outage's forge on a wait behind it (2, *Behind an
 outage*), which the bound's reason says.
@@ -464,8 +467,10 @@ its bound in the top alone, from its last step that advanced, unstored:
   readiness, each a sign-off's *since* (4); whether a change settles in a cohort
   (`../landing-turn.md`, 2); a train's refusal with its *since* and its
   retry (`../landing-forming.md`, 3); a held answer's blocker and its
-  *since*, a change's and a closer's (`change/notices.md`, 2): a start
-  finds the same episode.
+  *since*, a change's and a closer's (`change/notices.md`, 2); a chat's
+  wait for its offer's end, its *since* its copy's change's `wake`
+  (`../copies/wake.md`, 3 and 5), reported again for each such chat as
+  the forge's catching up begins: a start finds the same episode.
 - **Started again at the start:** a change's reads' count, a landing's
   last advance, a closer's, a tier's run's, a follow's, a making's and a release's, and a waiter's
   join and its holders' owners' ends, each of which lives in memory: it

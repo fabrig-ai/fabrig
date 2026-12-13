@@ -1,6 +1,6 @@
 # waiting: status
 
-2026-12-06. Where the tree's code lags or departs from [waiting.md](waiting.md).
+2026-12-13. Where the tree's code lags or departs from [waiting.md](waiting.md).
 
 
 - **Design departs:** 2, *Where it stands*: the request has the list

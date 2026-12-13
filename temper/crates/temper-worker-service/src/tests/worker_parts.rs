@@ -538,6 +538,7 @@ fn a_files_item_reaches_the_workers_assignment() {
         hook_timeout_max_seconds: 3600,
         documents: None,
         read_goals: false,
+        read_offer_wake: false,
         offer_answers: false,
         check_offer_way: false,
         files: Some(files),

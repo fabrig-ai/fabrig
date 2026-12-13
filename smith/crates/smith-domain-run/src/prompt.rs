@@ -878,7 +878,12 @@ fn render_fields(text: &mut Text, fields: &[FieldRule]) {
         }
         text.put(b"nonempty, at most ");
         text.put_decimal(field.max);
-        text.put(b" bytes\n");
+        text.put(b" bytes");
+        if let Some(line) = &field.line {
+            text.put(b". ");
+            text.put(line);
+        }
+        text.put(b"\n");
     }
 }
 
@@ -1038,7 +1043,24 @@ mod tests {
     }
 
     fn fields(name: &[u8], max: u32) -> Box<[FieldRule]> {
-        Box::new([FieldRule { optional: false, name: bytes(name), max }])
+        Box::new([FieldRule { optional: false, name: bytes(name), max, line: None }])
+    }
+
+    #[test]
+    fn the_prompt_appends_a_field_line_after_its_bounds() {
+        let fields = [FieldRule {
+            name: bytes(b"wake"),
+            max: 3,
+            optional: true,
+            line: Some(bytes(b"yes wakes you once this offer's change lands.")),
+        }];
+        let expected =
+            b"- `wake`: optional; if given, nonempty, at most 3 bytes. yes wakes you once this offer's change lands.\n";
+        let mut measured = Text::measuring();
+        super::render_fields(&mut measured, &fields);
+        let mut written = measured.writing();
+        super::render_fields(&mut written, &fields);
+        assert_eq!(written.finish().as_ref(), expected);
     }
 
     #[test]

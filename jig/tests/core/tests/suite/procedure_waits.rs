@@ -198,7 +198,7 @@ fn an_invalid_wait_report_is_refused_whole_and_the_sender_is_told_why() {
         Box::new([Thing { what: 1, number: procedure, owner: None }; 5]),
     );
     for (connector, task, waits, reason) in [
-        (1, agent, vec![room.clone()], "not a procedure"),
+        (1, agent, vec![room.clone()], "neither its procedure nor an agent task holding its topic"),
         (2, procedure, vec![room.clone()], "another connector owns the task"),
         (1, procedure, vec![room.clone(); 5], "more than four waits"),
         (1, procedure, vec![room.clone(), oversized], "more than four things"),

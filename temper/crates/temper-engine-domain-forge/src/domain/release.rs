@@ -301,6 +301,7 @@ fn outputs(
             | Request::BoxRemove { .. }
             | Request::LandingNews { .. }
             | Request::WorkLanded { .. }
+            | Request::CopyChangeEnded { .. }
             | Request::AskDropped { .. }
             | Request::LandingReady { .. }
             | Request::JudgeChange { .. }

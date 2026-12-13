@@ -819,7 +819,7 @@ fn whiteboard_copy_chat_uses_the_plain_task_cue_on_follow_up() {
         vec![
             previous_calls(0, 1),
             receipts_at(0, &["Offer 1, way `land`"]),
-            user("Change 27 landed at e8d7da001b0181d6000000000000001700000000"),
+            user("Your work landed: task 27, `Add Japanese translations`, into main at e8d7da001b01 (offer 1)."),
             user("How did that landing go?"),
         ],
         UNPACED,

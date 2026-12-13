@@ -356,8 +356,14 @@ fn a_branchless_landing_keeps_one_handoff_and_releases_the_member_after_posting(
     let row = d.changes.get_mut(&fixtures::CHANGE).expect("member change");
     row.opened_source = Some(ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: None, finish: None });
     let mut copy = CopyRecord::new(CHAT, tag(REPO.forge, REPO.repository), fixtures::BASE);
-    copy.change =
-        Some(CopyChange { task: fixtures::CHANGE, offer: 1, landed: false, onto: None, commit: Some(fixtures::HEAD) });
+    copy.change = Some(CopyChange {
+        wake: None,
+        task: fixtures::CHANGE,
+        offer: 1,
+        landed: false,
+        onto: None,
+        commit: Some(fixtures::HEAD),
+    });
     outputs(&mut d, Event::Restore { record: Stored::Copy(Box::new(copy)) });
     let mut row = merge_landing_row(true);
     row.landing.phase = policy::Phase::Waiting;

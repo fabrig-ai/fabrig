@@ -280,6 +280,7 @@ fn claim_copy(d: &mut Domain, attempt: u64, start: Option<CopyDue>) {
 
 fn facts() -> OfferFacts {
     OfferFacts {
+        wake: false,
         way: Some(b"land".as_slice().into()),
         hook: None,
         title: b"A proofread copy".as_slice().into(),
@@ -383,6 +384,7 @@ fn only_a_checked_offer_carries_delivery_facts_to_its_ref() {
     assert_eq!(
         row.offer,
         Some(CopyOffer {
+            wake: false,
             landing: None,
             kept_at: env().wall,
             goals: Box::default(),
@@ -471,14 +473,23 @@ fn land_exit(revision: u64) -> OfferExit {
     }
 }
 
-fn admit_land(d: &mut Domain, (expected, commit): (Commit, Commit), out: &mut Queue<Request>) -> OfferAdmission {
+fn admit_land(d: &mut Domain, heads: (Commit, Commit), out: &mut Queue<Request>) -> OfferAdmission {
+    admit_land_with_wake(d, heads, false, out)
+}
+
+fn admit_land_with_wake(
+    d: &mut Domain,
+    (expected, commit): (Commit, Commit),
+    wake: bool,
+    out: &mut Queue<Request>,
+) -> OfferAdmission {
     d.admit_worker_push(
         &env(),
         &name(OFFER),
         Some(expected),
         commit,
         Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
-        CopyPush { offer: Some(facts()), rewind: false, exit: Some(Box::new(land_exit(1))) },
+        CopyPush { offer: Some(OfferFacts { wake, ..facts() }), rewind: false, exit: Some(Box::new(land_exit(1))) },
         out,
     )
     .unwrap()
@@ -491,8 +502,9 @@ fn a_late_offer_write_keeps_its_number_without_superseding_a_newer_reoffer() {
     let mut d = ready_copy(None);
     claim_copy(&mut d, ATTEMPT, None);
     let mut out = Queue::uncapped();
-    assert_eq!(admit_land(&mut d, (TIP, AFTER), &mut out).number, 1);
+    assert_eq!(admit_land_with_wake(&mut d, (TIP, AFTER), true, &mut out).number, 1);
     d.observe(&name(OFFER), Some(AFTER), Actor::Writer, env().wall, &mut out);
+    assert!(d.copy(HOLDER).unwrap().offer(1).unwrap().wake);
     let pending = admit_land(&mut d, (AFTER, NEXT), &mut out);
     assert_eq!((pending.number, pending.standing), (2, false));
     let write = d.nearest_write(&name(OFFER)).unwrap();
@@ -504,7 +516,8 @@ fn a_late_offer_write_keeps_its_number_without_superseding_a_newer_reoffer() {
     d.observe(&name(OFFER), Some(NEXT), Actor::Writer, env().wall, &mut out);
     let row = d.copy(HOLDER).unwrap();
     assert_eq!((row.offer_head, row.next_offer), (NEXT, 4));
-    assert_eq!(row.offer.as_ref().unwrap().number, 3);
+    let replacement = row.offer.as_ref().unwrap();
+    assert_eq!((replacement.number, replacement.wake), (3, true));
     let mut recorded = false;
     for offer in &row.older_offers {
         if offer.number == pending.number {
@@ -892,6 +905,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
         let mut d = ready_copy(None);
         let row = d.copies.get_mut(&HOLDER).unwrap();
         row.offer = Some(CopyOffer {
+            wake: false,
             landing: None,
             kept_at: env().wall,
             goals: Box::default(),

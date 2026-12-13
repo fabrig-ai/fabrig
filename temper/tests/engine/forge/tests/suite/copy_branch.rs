@@ -134,6 +134,7 @@ pub(super) fn offer_admit(
         rewind: false,
         exit: Some(Box::new(exit)),
         offer: Some(top::OfferFacts {
+            wake: false,
             way: Some(way),
             hook: None,
             title: b"Offer".as_slice().into(),
@@ -307,7 +308,8 @@ fn a_restored_copy_hold_releases_to_one_waking_message() {
     let head = translate::commit(world.branch(CHANGE_BRANCH));
     let base = translate::commit(world.branch(b"main"));
     let mut copy = top::CopyRecord::new(HOLDER, top::tag(REPO.forge, REPO.repository), base);
-    copy.change = Some(top::CopyChange { task: CHANGE, offer: 1, commit: Some(head), landed: false, onto: None });
+    copy.change =
+        Some(top::CopyChange { wake: None, task: CHANGE, offer: 1, commit: Some(head), landed: false, onto: None });
     world.event(top::Event::Restore { record: top::Stored::Copy(Box::new(copy)) });
     let mut row = temper_engine_forge_world::changes::change_row();
     row.task = CHANGE;

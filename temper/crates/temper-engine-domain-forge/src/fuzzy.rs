@@ -661,7 +661,8 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
         row.change = c::hold_copy(row.change, HOLDER, HEAD, c::Repair::Ci, b"Checks failed", env.wall).change;
         let tag = crate::tag(row.repository.forge, row.repository.repository);
         let mut copy = CopyRecord::new(HOLDER, tag, HEAD);
-        copy.change = Some(CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: false, onto: None });
+        copy.change =
+            Some(CopyChange { wake: None, task: CHANGE, offer: 1, commit: Some(HEAD), landed: false, onto: None });
         copy.due = Some(CopyDue::Repair { change: CHANGE, head: HEAD });
         d.copies.insert(HOLDER, copy).unwrap();
         d.changes.insert(CHANGE, row).unwrap();
@@ -699,6 +700,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
                     let from = if rng.chance(750) { head } else { [0; 32] };
                     let next = [u8::try_from(step + 64).unwrap(); 32];
                     let offer = CopyOffer {
+                        wake: false,
                         landing: None,
                         kept_at: Wall::EPOCH,
                         goals: Box::default(),

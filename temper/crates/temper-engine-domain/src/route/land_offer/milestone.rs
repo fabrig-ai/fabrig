@@ -350,7 +350,7 @@ pub(crate) fn answered(
         if let people::Outcome::Created { first, .. } = outcome {
             if let Some(link) = landing {
                 let mut out = Queue::uncapped();
-                domain.forge.link_preliminary(&link, *first, &mut out);
+                domain.forge.link_preliminary(&link, *first, env.wall, &mut out);
                 forge_route::outputs(domain, env, decision, &mut out);
                 start.landing = Some(*first);
             } else {

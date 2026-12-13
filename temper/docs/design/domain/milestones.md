@@ -100,8 +100,8 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   started there (jig's `domain/tasks/recipes.md`, 3): its requester and
   maker the chat, its funder the person who accepted, its name the
   offer's title and its words the offer's description. Its goals are
-  those the chat cut in the offer's goals file (`copies/offers.md`,
-  2.1), each made at that accept with its title, words, budget and the
+  those the chat cut in the offer's goals file (`copies/goals-file.md`,
+  1), each made at that accept with its title, words, budget and the
   goals it waits for, and it is whole once they are made (6).
   `milestones::facts`' `maker` is then the chat, a task, and `temper ctl
   milestone show` says `made by task T for person P`. A goal added later

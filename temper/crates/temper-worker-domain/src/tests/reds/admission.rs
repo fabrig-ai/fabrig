@@ -105,11 +105,32 @@ fn a_push_is_refused_on_each_failure_to_obtain_admission() {
 }
 
 #[test]
+fn an_invalid_wake_refuses_a_delivery_without_a_push() {
+    let mut h = prepared_items(copy_items());
+    let rows = landed::ask_delivery(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"wake", b"true")]);
+    let [Request::Process(read), Request::Process(process)] = rows.as_ref() else {
+        panic!("a refusal without Git IO or admission: {rows:?}")
+    };
+    let agent::process::Request::Read { .. } = read.as_ref() else { panic!("a read for the next call: {read:?}") };
+    let agent::process::Request::Send {
+        message: agent::Down::Answer { reply: agent::Reply::Delivery(agent::Delivery::Refused(refusal)), .. },
+        ..
+    } = process.as_ref()
+    else {
+        panic!("a delivery refusal: {process:?}")
+    };
+    assert_eq!(refusal.explanation(), b"deliver: `wake` is `yes` or `no`; leave it out for no");
+}
+
+#[test]
 fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     const OFFERED: Commit = Commit::new([2; 32]);
     const WORDS: &[u8] = b"documents/goals.md:9: `After:` names `pages`, which no goal before this one is";
     let mut h = prepared_items(copy_items());
-    let rows = landed::delivering_fields(&mut h, &[(b"title", b"checked"), (b"body", b""), (b"way", b"milestone")]);
+    let rows = landed::delivering_fields(
+        &mut h,
+        &[(b"title", b"checked"), (b"body", b""), (b"way", b"milestone"), (b"wake", b"yes")],
+    );
     let [Request::AdmitAsk { client, cookie, ask }] = rows.as_ref() else {
         panic!("check the way before any checkout operation: {rows:?}")
     };
@@ -158,6 +179,7 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
             commit: head.raw(),
             rewind: false,
             offer: Some(wire::OfferFacts {
+                wake: true,
                 goals: temper_worker_domain_checkout::goals::Delivery::None,
                 way: Some(b"milestone".as_slice().into()),
                 hook: None,

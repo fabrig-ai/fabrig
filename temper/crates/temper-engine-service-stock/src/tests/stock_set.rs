@@ -120,7 +120,7 @@ fn the_stock_chat_charter_says_where_offers_are_seen_and_how_to_name_them() {
 }
 
 #[test]
-fn the_stock_chat_waits_for_verified_edits_before_delivering() {
+fn the_stock_chat_explains_when_to_deliver_and_request_wake() {
     let engine = engine(&generated());
     let chat = engine.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
     let instructions = core::str::from_utf8(&chat.policy.instructions).expect("chat charter is text");
@@ -132,7 +132,10 @@ fn the_stock_chat_waits_for_verified_edits_before_delivering() {
             "you may offer without asking first. Otherwise, suggest the exit and wait for your person to agree. ",
             "Before offering, wait for the edits and checks the offer depends on to succeed, and verify the intended ",
             "change. Then call `deliver` with a title and description in a separate assistant message, never in the same ",
-            "message as a workspace mutation."
+            "message as a workspace mutation. Where your turn ends with a next step that needs your offer to land, ",
+            "such as offering the milestone once it has landed, deliver with `wake` `yes`. ",
+            "This wakes you when it lands or when it won't. Then say in your closing words that you will carry on once ",
+            "it lands, never asking your person to tell you when it has."
         ))
     );
 }

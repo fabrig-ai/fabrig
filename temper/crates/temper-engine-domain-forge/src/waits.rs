@@ -71,6 +71,21 @@ impl Domain {
         self.wait_reports.catch_up_tasks = Some(tasks);
     }
 
+    /// A copy's landing wait travels only while the chat holds its topic and has not begun to close.
+    #[must_use]
+    pub fn reports_copy_waits(&self, task: u64) -> bool {
+        if self.copy(task).is_none()
+            || self.releases.contains_key(&task)
+            || self.topic_subscriber(task, &crate::Topic::Copy { holder: task }).is_none()
+        {
+            return false;
+        }
+        if let Some(context) = self.holding_context(task) {
+            return !crate::copy_closed(&context.phase, context.in_grace);
+        }
+        true
+    }
+
     /// The first refusal is a fault of this connector, not a procedure event.
     #[must_use]
     pub const fn inspection_wait_refusal(&self) -> Option<(u64, ReportRefusal)> {
@@ -337,6 +352,10 @@ pub(crate) fn begin_catch_up(d: &mut Domain, started: Wall) {
 }
 
 fn catch_up(d: &mut Domain, env: &Env<Limits>, started: Wall, out: &mut Queue<Request>) {
+    // Copy topics are durable too. A chat reports only when it holds its topic.
+    for &task in &d.copy_tasks() {
+        report_copy(d, task, out);
+    }
     if let Some(tasks) = d.wait_reports.catch_up_tasks.take() {
         for task in &tasks {
             room::observe(d, *task, started);
@@ -456,8 +475,39 @@ fn held_answer(step: u32, task: u64, question: u64, dependency: Option<u64>, sin
     Reported { kind: WaitKind::Step, object: WaitObject::Procedure { step, things }, since, bound }
 }
 
+/// Report a chat's own landing wait once its topic belongs to it.
+pub(crate) fn report_copy(d: &mut Domain, task: u64, out: &mut Queue<Request>) {
+    if !d.reports_copy_waits(task) {
+        // Jig drops the report when the chat ends. Do not send one to a closing chat.
+        d.wait_reports.last.remove(&task);
+        return;
+    }
+    let mut waits = List::with_capacity(1);
+    if let Some(copy) = d.copy(task)
+        && let Some(link) = copy.change
+        && !link.landed
+        && let Some(since) = link.wake
+    {
+        let mut things = List::with_capacity(1);
+        things.push(change::thing(code::THING_OFFER, u64::from(link.offer))).expect("one offer");
+        waits
+            .push(Reported {
+                kind: WaitKind::Step,
+                object: WaitObject::Procedure { step: code::COPY_LANDING, things },
+                since,
+                bound: ReportedBound::None(Unbounded::Behind(link.task)),
+            })
+            .expect("one landing wait");
+    }
+    replace_report(&mut d.wait_reports, task, waits, false, out);
+}
+
 /// Compute the task's replacement report, suppressing an unchanged list.
 pub(crate) fn report(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
+    if d.copy(task).is_some() {
+        report_copy(d, task, out);
+        return;
+    }
     room::observe(d, task, env.wall);
     publish(d, env, task, false, out);
 }
@@ -493,15 +543,19 @@ fn publish(d: &mut Domain, env: &Env<Limits>, task: u64, force: bool, out: &mut 
     } else {
         d.wait_reports.forming_due.remove(&task);
     }
-    let same = match d.wait_reports.last.get(&task) {
+    replace_report(&mut d.wait_reports, task, waits, force, out);
+}
+
+fn replace_report(state: &mut State, task: u64, waits: List<Reported>, force: bool, out: &mut Queue<Request>) {
+    let same = match state.last.get(&task) {
         Some(last) => last == &waits,
         None => waits.is_empty(),
     };
     if force || !same {
         if waits.is_empty() {
-            d.wait_reports.last.remove(&task);
+            state.last.remove(&task);
         } else {
-            d.wait_reports.last.insert(task, waits.clone()).expect("one report per task");
+            state.last.insert(task, waits.clone()).expect("one report per task");
         }
         out.push(Request::Waits { task, waits });
     }

@@ -77,20 +77,21 @@ impl OfferResolution<'_> {
         way: Way,
         goals: Box<[forge::OfferGoal]>,
         at_base: bool,
+        wake: bool,
     ) -> Result<CapturedExit, Refusal> {
         let offered_ways = match &origin.ways {
             Some(ways) => ways.offer.clone(),
             None => offers::names(&Catalog::Stock),
         };
         let (mut offer, start) = if exit_kind(&way) == Some(ExitKind::Landing) {
-            let offer = self.capture_handed(&origin, &way)?;
+            let offer = self.capture_handed(&origin, &way, wake)?;
             (offer, CapturedStart::Landing(Box::new(LandingExit { way, origin })))
         } else {
             let mut landing = None;
             if method::lands_first(&way) {
                 let landing_way = landing_exit(&self.catalog()?)?.ok_or(Refusal::Unread)?;
                 if !at_base {
-                    let captured = self.capture_handed(&origin, &landing_way)?;
+                    let captured = self.capture_handed(&origin, &landing_way, false)?;
                     landing =
                         Some(forge::OfferLanding { way: captured.way, recipe: captured.recipe, spend: captured.spend });
                 }
@@ -104,18 +105,24 @@ impl OfferResolution<'_> {
             };
             let resolved = self.resolve(&selection, &WorkValues::EMPTY)?;
             let StartRecipe::Way(way) = selection.start else { unreachable!("a delegate exit is a way") };
-            let offer =
-                match temper_engine_domain_ways::capture_delegate_exit(&way, &resolved, goals, landing, self.budgets) {
-                    Ok(offer) => offer,
-                    Err(why) => return Err(Refusal::Unresolved(why)),
-                };
+            let offer = match temper_engine_domain_ways::capture_delegate_exit(
+                &way,
+                &resolved,
+                goals,
+                landing,
+                self.budgets,
+                wake,
+            ) {
+                Ok(offer) => offer,
+                Err(why) => return Err(Refusal::Unresolved(why)),
+            };
             (offer, CapturedStart::Delegate(Box::new(DelegateExit { resolved, takes: way.takes })))
         };
         offer.offered_ways = offered_ways;
         Ok(CapturedExit { offer, start })
     }
 
-    fn capture_handed(&self, origin: &Origin, way: &Way) -> Result<forge::OfferExit, Refusal> {
+    fn capture_handed(&self, origin: &Origin, way: &Way, wake: bool) -> Result<forge::OfferExit, Refusal> {
         let bindings = charter_bindings(self.settings, self.forge, self.project, origin.revision);
         let input = temper_engine_domain_ways::ChangeResolving {
             ways: origin.ways.as_deref(),
@@ -129,6 +136,7 @@ impl OfferResolution<'_> {
             origin.revision,
             self.text_bytes,
             self.budgets,
+            wake,
         ) {
             Ok(offer) => Ok(offer),
             Err(why) => Err(Refusal::Unresolved(why)),
@@ -147,7 +155,7 @@ impl OfferResolution<'_> {
                 let Ok(selected) = select_exit(&catalog, way) else { return ExitCheck::Unread };
                 let origin = catalog.origin();
                 let revision = origin.revision;
-                let Ok(current) = self.capture(origin, selected, offer.goals.clone(), at_base) else {
+                let Ok(current) = self.capture(origin, selected, offer.goals.clone(), at_base, offer.wake) else {
                     return ExitCheck::Unread;
                 };
                 let same_work = current.offer.recipe == offer.recipe
@@ -183,7 +191,7 @@ impl OfferResolution<'_> {
         };
         let reason = forge::LandRefusal::WayNotExit { way: way.clone(), exits: names.into_boxed(), again: None };
         let replacement = if let Some(current) = current
-            && let Ok(current) = self.capture(catalog.origin(), current, offer.goals.clone(), at_base)
+            && let Ok(current) = self.capture(catalog.origin(), current, offer.goals.clone(), at_base, offer.wake)
         {
             Some(current.offer)
         } else {

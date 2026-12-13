@@ -1627,6 +1627,7 @@ fn a_copy_offer_in_the_previous_layout_defaults_its_exit_hook_and_documents() {
     let new = schema::parse(family.current.as_bytes()).unwrap();
     let new_root = new.root(b"Row", Some(b"copy")).unwrap();
     let mut old_offer = CopyOffer {
+        wake: false,
         landing: None,
         kept_at: skein_lib::Wall::EPOCH,
         goals: Box::default(),
@@ -1687,6 +1688,7 @@ fn a_copy_offer_written_before_preliminary_landing_defaults_to_none() {
         .replace("record OfferLandingRecipe { way: bytes 32 recipe: bytes 232000 spend: option u64 }\n", "")
         .replace(" landing: option OfferLandingRecipe = none", "");
     let mut offer = d::CopyOffer {
+        wake: false,
         landing: Some(d::OfferLanding {
             way: b"land".as_slice().into(),
             recipe: b"handed = true".as_slice().into(),

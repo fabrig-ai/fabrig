@@ -59,7 +59,7 @@ enum Asked {
     Save,
     Relay { tool: Box<[u8]>, writes: bool, input: Box<[u8]> },
     Model { model: Box<[u8]> },
-    Deliver { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
+    Deliver(smith_delivery::Fields),
 }
 
 /// One of the hub's requests to the agent capability.
@@ -345,11 +345,9 @@ fn called(
         }
         smith::Ask::Save => Asked::Save,
         smith::Ask::Deliver { fields } => match smith_delivery::fields(fields, env.limits.checkout.message_bytes) {
-            Some(smith_delivery::Fields { title, body, way }) => Asked::Deliver { title, body, way },
-            None => {
-                let refusal =
-                    smith::DeliveryRefusal::new(None, Box::from(&b"delivery needs bounded title and body"[..]))
-                        .expect("bounded refusal");
+            Ok(fields) => Asked::Deliver(fields),
+            Err(words) => {
+                let refusal = smith::DeliveryRefusal::new(None, Box::from(words)).expect("bounded refusal");
                 let reply = smith::Reply::Delivery(smith::Delivery::Refused(refusal));
                 let answer = smith::parent::Event::Answer { agent, call, reply };
                 return route::agent_step(domain, env, smith::Input::Parent(answer));
@@ -553,7 +551,9 @@ fn named(
             host::Ask::Model { model }
         }
         Asked::Save => host::Ask::Save { deadline },
-        Asked::Deliver { title, body, way } => host::Ask::Deliver { title, body, context: way },
+        Asked::Deliver(smith_delivery::Fields { title, body, way, wake }) => {
+            host::Ask::Deliver { title, body, context: smith_delivery::context(way, wake) }
+        }
     };
     if withdrawn {
         route::host_step(domain, env, host::Event::Agent(host::FromAgent::Called { owner, call: name.clone(), ask }));

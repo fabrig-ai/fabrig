@@ -885,6 +885,7 @@ impl Protocol {
                 | top::Request::ProjectionFailed { .. }
                 | top::Request::LandingNews { .. }
                 | top::Request::WorkLanded { .. }
+                | top::Request::CopyChangeEnded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingDecision { .. }
                 | top::Request::Decided { .. }

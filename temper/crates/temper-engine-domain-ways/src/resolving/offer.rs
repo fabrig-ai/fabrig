@@ -3,7 +3,7 @@ use super::{ChangeResolving, RECIPE_CHANGE, Resolved, Unresolved, landing};
 use alloc::boxed::Box;
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core_vocabulary::spend::SpendAmount;
-use skein_lib::{Decimal, Writer, usize_of};
+use skein_lib::{Decimal, Writer, bytes, usize_of};
 use temper_engine_domain_forge_vocabulary::{OfferExit, OfferGoal, OfferLanding};
 use temper_protocol_temper_dir::{Executor, Into, Recipe, Way, WayChange, read_change, stock_defaults, write_change};
 use temper_protocol_ways::judgement::find;
@@ -18,6 +18,7 @@ pub fn capture_landing_exit(
     revision: u64,
     text_bytes: u32,
     budgets: Budgets,
+    wake: bool,
 ) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("the judged landing exit has its start recipe");
     let (stock, stock_tasks) = stock_defaults();
@@ -27,6 +28,10 @@ pub fn capture_landing_exit(
         return Err(Unresolved::TooLarge);
     }
     let spend = start.budget;
+    let mut prompt = landing_offer_prompt(&change, spend, budgets);
+    if wake {
+        prompt = bytes::concat(&[&prompt, b" The chat wakes when it lands, or when it won't."]);
+    }
     Ok(OfferExit {
         landing: None,
         goals: Box::default(),
@@ -35,7 +40,7 @@ pub fn capture_landing_exit(
         recipe,
         recipe_digest: None,
         spend,
-        prompt: landing_offer_prompt(&change, spend, budgets),
+        prompt,
         offered_ways: Box::default(),
     })
 }
@@ -55,6 +60,7 @@ pub fn capture_delegate_exit(
     goals: Box<[OfferGoal]>,
     landing: Option<OfferLanding>,
     budgets: Budgets,
+    wake: bool,
 ) -> Result<OfferExit, Unresolved> {
     let start = find(&way.tasks, &way.start).expect("a judged way names a start");
     let spend = if !goals.is_empty() {
@@ -69,7 +75,10 @@ pub fn capture_delegate_exit(
     } else {
         None
     };
-    let prompt = delegate_offer_prompt(way, start, work, &goals, spend, first.as_ref(), budgets);
+    let mut prompt = delegate_offer_prompt(way, start, work, &goals, spend, first.as_ref(), budgets);
+    if wake && first.is_some() {
+        prompt = bytes::concat(&[&prompt, b" The chat wakes when what lands first lands, or when it won't."]);
+    }
     let prompt_bound = if goals.is_empty() { 512 } else { 8192 };
     if prompt.len() > prompt_bound {
         return Err(Unresolved::TooLarge);
@@ -287,17 +296,22 @@ mod tests {
             charters: CharterNames { project: &[], composed: &[], deployment: &[] },
         };
         let without_spend = b"It lands after CI, once up to date.".as_slice();
-        for (spend, budgets, expected) in [
-            (None, Budgets::On, without_spend),
-            (Some(BUDGET), Budgets::On, b"It lands after CI, once up to date. It may spend up to 5.00."),
-            (Some(BUDGET), Budgets::Off, without_spend),
+        let with_wake =
+            b"It lands after CI, once up to date. The chat wakes when it lands, or when it won't.".as_slice();
+        for (spend, budgets, wake, expected) in [
+            (None, Budgets::On, false, without_spend),
+            (None, Budgets::On, true, with_wake),
+            (Some(BUDGET), Budgets::On, false, b"It lands after CI, once up to date. It may spend up to 5.00."),
+            (Some(BUDGET), Budgets::On, true, b"It lands after CI, once up to date. It may spend up to 5.00. The chat wakes when it lands, or when it won't."),
+            (Some(BUDGET), Budgets::Off, false, without_spend),
+            (Some(BUDGET), Budgets::Off, true, with_wake),
         ] {
             for task in &mut way.tasks {
                 if task.name == way.start {
                     task.budget = spend;
                 }
             }
-            let exit = capture_landing_exit(&input, &way, 0, 16_384, budgets).unwrap();
+            let exit = capture_landing_exit(&input, &way, 0, 16_384, budgets, wake).unwrap();
             assert_eq!((exit.prompt.as_ref(), exit.spend), (expected, spend));
         }
     }

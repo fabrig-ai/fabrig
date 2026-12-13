@@ -1511,10 +1511,11 @@ fn the_chatbar_and_chats_line_share_non_delegate_status_phrases() {
 const WAIT_MADE: Wall = Wall::from_nanos(1_000_000_000);
 const WAIT_NOW: Wall = Wall::from_nanos(146_000_000_000);
 const WAIT_NEXT: Wall = Wall::from_nanos(181_000_000_000);
+const GOAL_TITLE: &[u8] = b"Get the after-landing test suite green";
 const MILESTONE_TITLE: &[u8] = b"Agents judge; mechanics wait and prove";
 const QUESTION_TITLE: &[u8] = b"Which run should the fix start from?";
 
-fn delegate_wait_root(count: u32, child: Option<c::Task>) -> temper_client_domain::Domain {
+fn wait_root(count: u32, child: Option<c::Task>, landing: bool) -> temper_client_domain::Domain {
     use jig_client::{Down, Up, Watchable};
     use skein_lib::{Env, Queue, Time};
     use temper_client_domain::{self as d, Address, Event, Request};
@@ -1523,8 +1524,20 @@ fn delegate_wait_root(count: u32, child: Option<c::Task>) -> temper_client_domai
     let mut parent = fixtures::chat::messaging_task(true);
     parent.waits_on = if count == 3 { c::WaitsOn::News } else { c::WaitsOn::Delegates };
     parent.chip.details.details.live_delegates = count;
-    parent.delegates =
-        List::from_boxed(Box::new([c::LiveDelegate { chip: fixtures::delegation::change().chip, takeover_budget: 0 }]));
+    if count > 0 {
+        parent.delegates = List::from_boxed(Box::new([c::LiveDelegate {
+            chip: fixtures::delegation::change().chip,
+            takeover_budget: 0,
+        }]));
+    }
+    if landing {
+        let wait = temper_fixtures::client_documents::landing_wait(TASK, WAIT_MADE);
+        parent.wait = Some(wait.clone());
+        parent.waits = List::from_boxed(Box::new([wait]));
+        parent.wait_count = parent.waits.len();
+        parent.waits_on = c::WaitsOn::Nothing;
+        fixtures::task::phase(&mut parent, c::ChipPhase::Active(c::RunStage::Idle));
+    }
     let mut out = Queue::uncapped();
     d::step(
         &mut root,
@@ -1564,11 +1577,6 @@ fn delegate_wait_root(count: u32, child: Option<c::Task>) -> temper_client_domai
 
 #[test]
 fn a_delegate_wait_draws_the_whole_line_in_both_browser_looks() {
-    use crate::{look, words::Times};
-    use temper_client_domain::{
-        Action, Event,
-        pages::{Act, terminal},
-    };
     let mut milestone = fixtures::delegation::change();
     milestone.recipes = Some(c::WorkRecipes {
         name: b"milestone".as_slice().into(),
@@ -1609,41 +1617,69 @@ fn a_delegate_wait_draws_the_whole_line_in_both_browser_looks() {
         ),
         (1, None, b"".as_slice(), "Waiting on 1", None),
     ] {
-        let mut root = delegate_wait_root(count, delegate);
-        for (look, mark) in [(look::STATUS_LINE, "✦".as_bytes()), (look::TERMINAL_RUN, b"".as_slice())] {
-            if look == look::TERMINAL_RUN {
-                fixtures::root_event(
-                    &mut root,
-                    Event::Act { action: Action::Pages(Act::Terminal(terminal::Act::Enter)) },
-                );
-            }
-            let limits = fixtures::tree_limits();
-            let mut b = skein_ui::Builder::new(&limits);
-            let mut times = Times::new(WAIT_NOW);
-            crate::pages::chat::main(
-                &mut b,
-                &root,
-                &fixtures::browser_words(),
-                &mut crate::bindings::Bindings::new(limits.bindings),
-                (LINES, TEXT),
-                &mut times,
-                None,
-            );
-            let tree = b.finish();
-            let at = *timed_style_positions(&tree, look).get(0).expect("status line");
-            let status = &tree.nodes()[at];
-            let printed = skein_lib::bytes::concat(&[mark, said.as_bytes()]);
-            assert_eq!(status.name.as_deref(), Some(said.as_bytes()));
-            assert_eq!(status.key, None);
-            assert_eq!(fixtures::node_text(&tree, at).as_ref(), printed.as_ref());
-            assert_eq!(times.next, next);
-            let titles = timed_style_positions(&tree, look::STATUS_TITLE);
-            let title_at = titles.get(0).copied();
-            if look == look::STATUS_LINE && !title.is_empty() {
-                assert_eq!(fixtures::node_text(&tree, title_at.expect("separate title")).as_ref(), title);
-            } else {
-                assert_eq!(title_at, None);
-            }
+        assert_wait_status(wait_root(count, delegate, false), title, said, next);
+    }
+}
+
+#[test]
+fn a_landing_wait_draws_the_whole_line_in_both_browser_looks() {
+    assert_wait_status(wait_root(0, None, true), b"", "Waiting on offer 1 to land · 2 min", Some(WAIT_NEXT));
+}
+
+#[test]
+fn a_landing_wait_counts_with_the_named_goal() {
+    let mut goal = fixtures::delegation::change();
+    goal.recipes = Some(c::WorkRecipes {
+        name: b"goal".as_slice().into(),
+        source: Box::default(),
+        revision: 1,
+        shown: b"goal".as_slice().into(),
+    });
+    goal.chip.title = fixtures::delegation::document(GOAL_TITLE);
+    assert_wait_status(
+        wait_root(1, Some(goal), true),
+        GOAL_TITLE,
+        "Waiting on 2: a goal, Get the after-landing test suite green, and 1 more",
+        None,
+    );
+}
+
+fn assert_wait_status(mut root: temper_client_domain::Domain, title: &[u8], said: &str, next: Option<Wall>) {
+    use crate::{look, words::Times};
+    use temper_client_domain::{
+        Action, Event,
+        pages::{Act, terminal},
+    };
+    for (look, mark) in [(look::STATUS_LINE, "✦".as_bytes()), (look::TERMINAL_RUN, b"".as_slice())] {
+        if look == look::TERMINAL_RUN {
+            fixtures::root_event(&mut root, Event::Act { action: Action::Pages(Act::Terminal(terminal::Act::Enter)) });
+        }
+        let limits = fixtures::tree_limits();
+        let mut b = skein_ui::Builder::new(&limits);
+        let mut times = Times::new(WAIT_NOW);
+        crate::pages::chat::main(
+            &mut b,
+            &root,
+            &fixtures::browser_words(),
+            &mut crate::bindings::Bindings::new(limits.bindings),
+            (LINES, TEXT),
+            &mut times,
+            None,
+        );
+        let tree = b.finish();
+        let at = *timed_style_positions(&tree, look).get(0).expect("status line");
+        let status = &tree.nodes()[at];
+        let printed = skein_lib::bytes::concat(&[mark, said.as_bytes()]);
+        assert_eq!(status.name.as_deref(), Some(said.as_bytes()));
+        assert_eq!(status.key, None);
+        assert_eq!(fixtures::node_text(&tree, at).as_ref(), printed.as_ref());
+        assert_eq!(times.next, next);
+        let titles = timed_style_positions(&tree, look::STATUS_TITLE);
+        let title_at = titles.get(0).copied();
+        if look == look::STATUS_LINE && !title.is_empty() {
+            assert_eq!(fixtures::node_text(&tree, title_at.expect("separate title")).as_ref(), title);
+        } else {
+            assert_eq!(title_at, None);
         }
     }
 }

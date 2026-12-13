@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0xb2, 0xf8, 0x27, 0x8a, 0x2d, 0xbd, 0xee, 0xb6, 0x7a, 0x41, 0xb5, 0x2b, 0xba, 0x72, 0x69, 0xec, 0x63, 0xe8, 0xdb,
-    0x9f, 0xb6, 0x52, 0x81, 0x5c, 0x88, 0x9f, 0x21, 0xc9, 0x0f, 0xf4, 0x3c, 0xd8,
+    0x91, 0xeb, 0xb8, 0x25, 0xb3, 0x02, 0xb6, 0x52, 0x6f, 0x52, 0xf9, 0x5e, 0x0d, 0x6e, 0xb8, 0x93, 0x7d, 0x3b, 0x9b,
+    0x95, 0x6b, 0x4e, 0xfb, 0x78, 0x08, 0xea, 0xe0, 0x46, 0xac, 0x5f, 0x7c, 0xf5,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -3520,6 +3520,7 @@ pub mod paths {
     pub const COPY_OFFER_GOALS: Path = Path::new("CopyOffer.goals");
     pub const COPY_OFFER_KEPT_AT: Path = Path::new("CopyOffer.kept_at");
     pub const COPY_OFFER_LANDING: Path = Path::new("CopyOffer.landing");
+    pub const COPY_OFFER_WAKE: Path = Path::new("CopyOffer.wake");
     pub const COPY_OFFER_TAIL: Path = Path::new("CopyOffer (tail)");
     pub const COPY_EXIT_OFFER_OFFER: Path = Path::new("CopyExitOffer.offer");
     pub const COPY_EXIT_OFFER_SAVES_AFTER: Path = Path::new("CopyExitOffer.saves_after");
@@ -3534,6 +3535,7 @@ pub mod paths {
     pub const COPY_CHANGE_LANDED: Path = Path::new("CopyChange.landed");
     pub const COPY_CHANGE_ONTO: Path = Path::new("CopyChange.onto");
     pub const COPY_CHANGE_COMMIT: Path = Path::new("CopyChange.commit");
+    pub const COPY_CHANGE_WAKE: Path = Path::new("CopyChange.wake");
     pub const COPY_CHANGE_TAIL: Path = Path::new("CopyChange (tail)");
     pub const COPY_REPLAY_FROM: Path = Path::new("CopyReplay.from");
     pub const COPY_REPLAY_ONTO: Path = Path::new("CopyReplay.onto");
@@ -5649,6 +5651,7 @@ pub mod paths {
     pub const COPY_UPDATE_BASE: Path = Path::new("CopyUpdate.base");
     pub const COPY_UPDATE_HOOK: Path = Path::new("CopyUpdate.hook");
     pub const COPY_UPDATE_READBACK: Path = Path::new("CopyUpdate.readback");
+    pub const COPY_UPDATE_WAKE: Path = Path::new("CopyUpdate.wake");
     pub const COPY_UPDATE_TAIL: Path = Path::new("CopyUpdate (tail)");
     pub const GOAL_BRANCH_LANDING_GOAL: Path = Path::new("GoalBranchLanding.goal");
     pub const GOAL_BRANCH_LANDING_AT: Path = Path::new("GoalBranchLanding.at");
@@ -6076,6 +6079,7 @@ pub mod paths {
     pub const OFFER_FACTS_FINISH: Path = Path::new("OfferFacts.finish");
     pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
     pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
+    pub const OFFER_FACTS_WAKE: Path = Path::new("OfferFacts.wake");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
     pub const OFFER_EXIT_WAY: Path = Path::new("OfferExit.way");
     pub const OFFER_EXIT_REVISION: Path = Path::new("OfferExit.revision");
@@ -9965,6 +9969,7 @@ pub struct CopyOffer {
     pub goals: List<OfferGoal>,
     pub kept_at: u64,
     pub landing: Option<OfferLandingRecipe>,
+    pub wake: bool,
 }
 
 // Record: CopyOffer.
@@ -9997,11 +10002,12 @@ impl CopyOffer {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Named("OfferLandingRecipe"),
         skein_codec::bounds::Node::Option { item: 25 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 19, 21, 23, 24, 26] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 14, 15, 17, 19, 21, 23, 24, 26, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 258;
+    pub const ENCODED_AT_ZERO: u64 = 259;
 }
 
 impl Record for CopyOffer {
@@ -10045,6 +10051,7 @@ impl Record for CopyOffer {
         field::write(field::Sequence { limit: limits.copy_offer_goals.min(CEILINGS.copy_offer_goals), minimum: 25, item: field::Nested }, &self.goals, limits, out, paths::COPY_OFFER_GOALS)?;
         field::write(field::U64, &self.kept_at, limits, out, paths::COPY_OFFER_KEPT_AT)?;
         field::write(field::Optional { item: field::Nested }, &self.landing, limits, out, paths::COPY_OFFER_LANDING)?;
+        field::write(field::Boolean, &self.wake, limits, out, paths::COPY_OFFER_WAKE)?;
         Ok(())
     }
 
@@ -10069,6 +10076,7 @@ impl Record for CopyOffer {
             goals: field::read(field::Sequence { limit: limits.copy_offer_goals.min(CEILINGS.copy_offer_goals), minimum: 25, item: field::Nested }, limits, reader, paths::COPY_OFFER_GOALS)?,
             kept_at: field::read(field::U64, limits, reader, paths::COPY_OFFER_KEPT_AT)?,
             landing: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_OFFER_LANDING)?,
+            wake: field::read(field::Boolean, limits, reader, paths::COPY_OFFER_WAKE)?,
         })
     }
 }
@@ -10089,7 +10097,7 @@ impl CopyExitOffer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 262;
+    pub const ENCODED_AT_ZERO: u64 = 263;
 }
 
 impl Record for CopyExitOffer {
@@ -10199,6 +10207,7 @@ pub struct CopyChange {
     pub landed: bool,
     pub onto: Option<[u8; 32]>,
     pub commit: Option<[u8; 32]>,
+    pub wake: Option<u64>,
 }
 
 // Record: CopyChange.
@@ -10211,11 +10220,13 @@ impl CopyChange {
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 79;
+    pub const ENCODED_AT_ZERO: u64 = 88;
 }
 
 impl Record for CopyChange {
@@ -10245,6 +10256,7 @@ impl Record for CopyChange {
         field::write(field::Boolean, &self.landed, limits, out, paths::COPY_CHANGE_LANDED)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.onto, limits, out, paths::COPY_CHANGE_ONTO)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.commit, limits, out, paths::COPY_CHANGE_COMMIT)?;
+        field::write(field::Optional { item: field::U64 }, &self.wake, limits, out, paths::COPY_CHANGE_WAKE)?;
         Ok(())
     }
 
@@ -10255,6 +10267,7 @@ impl Record for CopyChange {
             landed: field::read(field::Boolean, limits, reader, paths::COPY_CHANGE_LANDED)?,
             onto: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_CHANGE_ONTO)?,
             commit: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::COPY_CHANGE_COMMIT)?,
+            wake: field::read(field::Optional { item: field::U64 }, limits, reader, paths::COPY_CHANGE_WAKE)?,
         })
     }
 }
@@ -10615,7 +10628,7 @@ impl CopyRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 799;
+    pub const ENCODED_AT_ZERO: u64 = 809;
 }
 
 impl Record for CopyRecord {
@@ -10654,7 +10667,7 @@ impl Record for CopyRecord {
         field::write(field::Sequence { limit: limits.copy_record_asks.min(CEILINGS.copy_record_asks), minimum: 8, item: field::U64 }, &self.asks, limits, out, paths::COPY_RECORD_ASKS)?;
         field::write(field::U32, &self.saves_after, limits, out, paths::COPY_RECORD_SAVES_AFTER)?;
         field::write(field::Optional { item: field::Nested }, &self.turn, limits, out, paths::COPY_RECORD_TURN)?;
-        field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 117, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
+        field::write(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 118, item: field::Nested }, &self.offers, limits, out, paths::COPY_RECORD_OFFERS)?;
         field::write(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, &self.older_offers, limits, out, paths::COPY_RECORD_OLDER_OFFERS)?;
         field::write(field::U32, &self.tracked_from, limits, out, paths::COPY_RECORD_TRACKED_FROM)?;
         field::write(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 97, item: field::Nested }, &self.milestones, limits, out, paths::COPY_RECORD_MILESTONES)?;
@@ -10684,7 +10697,7 @@ impl Record for CopyRecord {
             asks: field::read(field::Sequence { limit: limits.copy_record_asks.min(CEILINGS.copy_record_asks), minimum: 8, item: field::U64 }, limits, reader, paths::COPY_RECORD_ASKS)?,
             saves_after: field::read(field::U32, limits, reader, paths::COPY_RECORD_SAVES_AFTER)?,
             turn: field::read(field::Optional { item: field::Nested }, limits, reader, paths::COPY_RECORD_TURN)?,
-            offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 117, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
+            offers: field::read(field::Sequence { limit: limits.copy_record_offers.min(CEILINGS.copy_record_offers), minimum: 118, item: field::Nested }, limits, reader, paths::COPY_RECORD_OFFERS)?,
             older_offers: field::read(field::Sequence { limit: limits.copy_record_older_offers.min(CEILINGS.copy_record_older_offers), minimum: 7, item: field::Nested }, limits, reader, paths::COPY_RECORD_OLDER_OFFERS)?,
             tracked_from: field::read(field::U32, limits, reader, paths::COPY_RECORD_TRACKED_FROM)?,
             milestones: field::read(field::Sequence { limit: limits.copy_record_milestones.min(CEILINGS.copy_record_milestones), minimum: 97, item: field::Nested }, limits, reader, paths::COPY_RECORD_MILESTONES)?,
@@ -47373,6 +47386,7 @@ pub struct CopyUpdate {
     pub base: [u8; 32],
     pub hook: bool,
     pub readback: bool,
+    pub wake: bool,
 }
 
 // Record: CopyUpdate.
@@ -47385,11 +47399,12 @@ impl CopyUpdate {
         skein_codec::bounds::Node::Scalar(32),
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 110;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for CopyUpdate {
@@ -47421,6 +47436,7 @@ impl Record for CopyUpdate {
         field::write(field::Fixed::<32>, &self.base, limits, out, paths::COPY_UPDATE_BASE)?;
         field::write(field::Boolean, &self.hook, limits, out, paths::COPY_UPDATE_HOOK)?;
         field::write(field::Boolean, &self.readback, limits, out, paths::COPY_UPDATE_READBACK)?;
+        field::write(field::Boolean, &self.wake, limits, out, paths::COPY_UPDATE_WAKE)?;
         Ok(())
     }
 
@@ -47433,6 +47449,7 @@ impl Record for CopyUpdate {
             base: field::read(field::Fixed::<32>, limits, reader, paths::COPY_UPDATE_BASE)?,
             hook: field::read(field::Boolean, limits, reader, paths::COPY_UPDATE_HOOK)?,
             readback: field::read(field::Boolean, limits, reader, paths::COPY_UPDATE_READBACK)?,
+            wake: field::read(field::Boolean, limits, reader, paths::COPY_UPDATE_WAKE)?,
         })
     }
 }
@@ -47784,7 +47801,7 @@ impl ChangeHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2355;
+    pub const ENCODED_AT_ZERO: u64 = 2356;
 }
 
 impl Record for ChangeHot {
@@ -53947,6 +53964,7 @@ pub struct OfferFacts {
     pub finish: FinishHook,
     pub way: Option<Box<[u8]>>,
     pub hook: Option<Box<[u8]>>,
+    pub wake: bool,
 }
 
 // Record: OfferFacts.
@@ -53959,11 +53977,12 @@ impl OfferFacts {
         skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 19;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for OfferFacts {
@@ -53993,6 +54012,7 @@ impl Record for OfferFacts {
         field::write(field::Nested, &self.finish, limits, out, paths::OFFER_FACTS_FINISH)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
+        field::write(field::Boolean, &self.wake, limits, out, paths::OFFER_FACTS_WAKE)?;
         Ok(())
     }
 
@@ -54003,6 +54023,7 @@ impl Record for OfferFacts {
             finish: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_FINISH)?,
             way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
             hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
+            wake: field::read(field::Boolean, limits, reader, paths::OFFER_FACTS_WAKE)?,
         })
     }
 }
@@ -54119,7 +54140,7 @@ impl CopyWriteOffer {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 186;
+    pub const ENCODED_AT_ZERO: u64 = 187;
 }
 
 impl Record for CopyWriteOffer {
@@ -54180,7 +54201,7 @@ impl CopyWrite {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 187;
+    pub const ENCODED_AT_ZERO: u64 = 188;
 }
 
 impl Record for CopyWrite {
@@ -54534,7 +54555,7 @@ impl Written {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 320;
+    pub const ENCODED_AT_ZERO: u64 = 321;
 }
 
 impl Record for Written {
@@ -55422,7 +55443,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2356;
+    pub const ENCODED_AT_ZERO: u64 = 2357;
 }
 
 impl Record for Value {
@@ -55605,7 +55626,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2358;
+    pub const ENCODED_AT_ZERO: u64 = 2359;
 }
 
 impl Record for Row {

@@ -178,7 +178,12 @@ fn charter(settings: &Settings, cue: &[u8], rates: &[Rate]) -> run::Charter {
             verdicts: Box::new([]),
             report: Some(TextSpec {
                 max: 1024,
-                fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
+                fields: Box::new([FieldRule {
+                    optional: false,
+                    name: b"source".as_slice().into(),
+                    max: 128,
+                    line: None,
+                }]),
             }),
             failure: None,
         },

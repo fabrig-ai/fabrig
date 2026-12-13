@@ -299,10 +299,11 @@ pub(super) fn capture_exit(
     way: Way,
     goals: Box<[forge::OfferGoal]>,
     at_base: bool,
+    wake: bool,
 ) -> Result<temper_engine_domain_settings::work::offer_exits::CapturedExit, Refusal> {
     let roster = super::findings::roster(domain, env, project);
     forge_route::project_charters::ensure(domain, env, decision, project, origin.revision);
-    offer_resolution(domain, env, project, person, roster.as_ref()).capture(origin, way, goals, at_base)
+    offer_resolution(domain, env, project, person, roster.as_ref()).capture(origin, way, goals, at_base, wake)
 }
 
 pub(super) fn check_exit(

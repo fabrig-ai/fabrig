@@ -1,6 +1,8 @@
 use super::{DELEGATED, EMPTY, f, watches};
 use jig_client::{Client, Down, Event, Told, UnlinkedRequest, Watchable, contract as c};
 use skein_lib::{List, Queue, Time, Wall};
+use temper_client_domain_pages::pages::chat::{NamedWait, OfferLanding};
+use temper_fixtures::client_documents::{LANDING_CHANGE, LANDING_OFFER, landing_wait};
 
 const ONE: u32 = 1; // One listed or independently read delegate.
 const OTHER_CHAT: u64 = 70;
@@ -15,17 +17,29 @@ fn delegate(number: u64) -> c::Task {
 }
 
 fn open(listed: &[c::Task], called: &[u64]) -> f::Fixture {
-    let mut fixture = f::opened();
-    f::activity(&mut fixture, called, f::POSITION);
+    open_parent(parent(listed), called)
+}
+
+fn parent(listed: &[c::Task]) -> c::Task {
     let mut parent = f::task();
     parent.delegates = List::uncapped();
     for child in listed {
         parent.delegates.push(c::LiveDelegate { chip: child.chip.clone(), takeover_budget: 0 }).unwrap();
     }
     parent.chip.details.details.live_delegates = parent.delegates.len();
+    parent
+}
+
+fn open_parent(parent: c::Task, called: &[u64]) -> f::Fixture {
+    let mut fixture = f::opened();
+    f::activity(&mut fixture, called, f::POSITION);
+    deliver_parent(&mut fixture, parent);
+    fixture
+}
+
+fn deliver_parent(fixture: &mut f::Fixture, parent: c::Task) {
     f::deliver(&mut fixture.client, fixture.watch, parent);
     fixture.chat.told(Time::ZERO, &fixture.client, Told::Changed { handle: fixture.chat.document }, &mut fixture.out);
-    fixture
 }
 
 fn deliver(fixture: &mut f::Fixture, documents: &[c::Task]) {
@@ -73,7 +87,8 @@ fn assert_waited(fixture: &f::Fixture, me: Option<u64>, count: u32, named: &[(u6
     let waited = fixture.chat.waited(&fixture.client, me);
     let mut ordered = List::with_capacity(waited.named.len());
     for one in &waited.named {
-        ordered.push((one.task.chip.task, one.you)).unwrap();
+        let NamedWait::Delegate(delegate) = one else { panic!("a delegate wait") };
+        ordered.push((delegate.task.chip.task, delegate.you)).unwrap();
     }
     assert_eq!((waited.count, ordered.as_slice()), (count, named));
     assert_eq!(fixture.chat.waiting_delegates(&fixture.client), count);
@@ -99,6 +114,45 @@ fn waited_reconciles_the_chat_and_delegate_documents_delivered_apart() {
         deliver(&mut fixture, documents);
         assert_waited(&fixture, None, count, named);
     }
+}
+
+fn landing_parent(listed: &[c::Task]) -> c::Task {
+    let mut parent = parent(listed);
+    let wait = landing_wait(f::TASK, LANDING_SINCE);
+    parent.waits = List::from_boxed(Box::new([wait.clone()]));
+    parent.wait_count = ONE;
+    parent.wait = Some(wait);
+    parent.waits_on = c::WaitsOn::Nothing;
+    parent
+}
+
+const LANDING_SINCE: Wall = Wall::from_nanos(10);
+
+#[test]
+fn a_landing_is_counted_and_named_after_live_delegates() {
+    const BOTH: u32 = 2; // The running delegate and the offer's landing.
+    let children = [delegate(DELEGATED)];
+    let mut fixture = open_parent(landing_parent(&children), &[]);
+    deliver(&mut fixture, &children);
+    let waited = fixture.chat.waited(&fixture.client, None);
+    let [NamedWait::Delegate(first), NamedWait::Landing(landing)] = waited.named.as_slice() else {
+        panic!("delegate then landing: {waited:?}");
+    };
+    assert_eq!(first.task.chip.task, DELEGATED);
+    assert_eq!(*landing, OfferLanding { offer: LANDING_OFFER, change: LANDING_CHANGE, since: LANDING_SINCE });
+    assert_eq!(waited.count, BOTH);
+    assert_eq!(fixture.chat.waiting_delegates(&fixture.client), ONE);
+}
+
+#[test]
+fn a_landing_goes_when_the_chats_own_waits_drop_it() {
+    let mut parent = landing_parent(&[]);
+    let mut fixture = open_parent(parent.clone(), &[]);
+    parent.waits.clear();
+    parent.wait_count = EMPTY;
+    // Leave the line's first wait in place: the chat reads the document's own waits.
+    deliver_parent(&mut fixture, parent);
+    assert_waited(&fixture, None, EMPTY, &[]);
 }
 
 const OLDEST: u64 = 30;

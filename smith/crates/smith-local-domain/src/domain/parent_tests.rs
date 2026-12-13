@@ -24,7 +24,12 @@ fn plain_delivery_config() -> Config {
     config.budget.time = Duration::from_secs(120);
     config.contract = Contract::Change(run::outcome::ChangeSpec {
         checks_must_pass: false,
-        fields: Box::from([run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 64 }]),
+        fields: Box::from([run::outcome::FieldRule {
+            optional: false,
+            name: b"title".as_slice().into(),
+            max: 64,
+            line: None,
+        }]),
     });
     config.workspace = Some(run::Workspace {
         directories: Box::from([run::Directory {

@@ -25,6 +25,9 @@ pub struct SchemaCosts {
     /// First report or failure property, including the fields object and its place in the enclosing required list.
     pub text_field_first: u64,
     pub field_next: u64,
+    /// Description property of a field with a line, excluding the digits and line itself.
+    pub optional_description: u64,
+    pub required_description: u64,
     /// Quotes of a required name and the separator between required names.
     pub required_name: u64,
     pub required_join: u64,
@@ -50,6 +53,8 @@ impl SchemaCosts {
         field_first: 0,
         text_field_first: 0,
         field_next: 0,
+        optional_description: 0,
+        required_description: 0,
         required_name: 0,
         required_join: 0,
         escaped: [0; 256],
@@ -121,7 +126,12 @@ impl SchemaCosts {
         for field in fields {
             let base = if first { first_cost } else { self.field_next };
             let name = self.text(&field.name)?;
-            bytes = bytes.checked_add(base)?.checked_add(name)?.checked_add(number(field.max))?;
+            let digits = number(field.max);
+            bytes = bytes.checked_add(base)?.checked_add(name)?.checked_add(digits)?;
+            if let Some(line) = &field.line {
+                let description = if field.optional { self.optional_description } else { self.required_description };
+                bytes = bytes.checked_add(description)?.checked_add(digits)?.checked_add(self.text(line)?)?;
+            }
             if !field.optional {
                 bytes = bytes.checked_add(self.required_name)?.checked_add(name)?;
                 if !first_required {

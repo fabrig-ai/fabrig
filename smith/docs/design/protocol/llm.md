@@ -156,7 +156,7 @@ program backend sends none of these messages, keeping its own history
 | `shell` | `command`; optionally `timeout_seconds`, at most the effective maximum, `output_bytes`, at most the output ceiling, and `yield_seconds`, at most `job_wait` |
 | `job` | `job`, the number of a job its session answered `running`; optionally `wait_seconds`, by default `job_poll` and at most `job_wait`, `output_bytes`, at most the output ceiling, and `stop`, a boolean |
 | `finish` | `outcome`, holding one of the result contract's forms (below) |
-| `deliver` | the change's required fields |
+| `deliver` | the change's fields, its optional ones not required, each described by its bounds and then its line where the charter gives one (`charter.md`, 2.1) |
 | `wait` | nothing |
 | `sub_agent` | `brief` and `tools`, among the workspace's families; optionally `llm`, among the charter's models, `max_turns`, in completions, and `max_seconds` |
 | a host tool | what the charter declared, with `"type": "object"` put at its top when it has none (below) |

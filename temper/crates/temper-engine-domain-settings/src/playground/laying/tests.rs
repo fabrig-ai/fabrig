@@ -346,6 +346,7 @@ fn a_laid_copy_keeps_its_live_landing_and_topic() {
         assert_eq!(
             copy.change,
             Some(forge::CopyChange {
+                wake: None,
                 task: land,
                 offer: entry.offer.number,
                 commit: Some(head),

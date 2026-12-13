@@ -35,30 +35,36 @@ struct Case {
 // Stock paragraph digests and fixed host costs with and without the fixture overlay.
 // The goal's costs include Astra 6.2 as a named alternative with standard speed pinned.
 // The `read_ci` named-tests declaration costs 27 fixed bytes on each wake.
+// The common frame uses the largest Change contract and delivery, even for non-copy charters.
+// Its copy `deliver` declares `wake` with a 207-byte line, taking 589 rendered bytes with its
+// framing (324 in the tool schema, 265 in the prompt). The other five rules each carry a
+// 16-byte line slot and an encoded option tag, even with no line. With `wake`'s 40-byte cell,
+// 4-byte name and line, these account for 331 owned bytes; with `wake`'s 18 bytes of name
+// and framing plus its line, they account for 230 encoded bytes.
 // The overlay adds to the stock text, so both variants count the inherited-red guidance.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
-        room: 234_143,
+        room: 233_554,
         wakes: [
-            (1_261_920_433_007_038_982, 44_980, 43_745),
-            (2_908_373_334_460_012_903, 34_528, 33_293),
-            (7_758_736_050_745_869_949, 37_130, 35_895),
+            (1_261_920_433_007_038_982, 45_311, 43_975),
+            (2_908_373_334_460_012_903, 34_859, 33_523),
+            (7_758_736_050_745_869_949, 37_461, 36_125),
         ],
     },
     Case {
         charter: 5,
         overlay: true,
-        room: 233_733,
+        room: 233_144,
         wakes: [
-            (3_969_120_848_325_434_679, 45_345, 44_110),
-            (4_119_526_956_682_118_771, 34_834, 33_599),
-            (8_158_365_061_738_426_353, 37_481, 36_246),
+            (3_969_120_848_325_434_679, 45_676, 44_340),
+            (4_119_526_956_682_118_771, 35_165, 33_829),
+            (8_158_365_061_738_426_353, 37_812, 36_476),
         ],
     },
-    Case { charter: 2, overlay: false, room: 262_210, wakes: [(979_551_115_119_210_802, 16_753, 16_346); 3] },
-    Case { charter: 2, overlay: true, room: 262_035, wakes: [(5_500_770_930_834_594_199, 16_928, 16_521); 3] },
+    Case { charter: 2, overlay: false, room: 261_621, wakes: [(979_551_115_119_210_802, 17_084, 16_576); 3] },
+    Case { charter: 2, overlay: true, room: 261_446, wakes: [(5_500_770_930_834_594_199, 17_259, 16_751); 3] },
 ];
 
 #[test]

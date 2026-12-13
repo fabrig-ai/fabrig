@@ -214,6 +214,18 @@ judged as a required one's value is. A charter written before fields
 could be optional reads each as required. temper's chat delivers with an
 optional `way` (temper's `temper/docs/design/domain/copies/offers.md`, 2).
 
+A field may carry a **line**, at most 512 bytes of text with no control
+character, none where left out: what the field is for, in the host's
+words. smith never reads it: it prints it after the field's bounds
+wherever it describes the field to the LLM, in the description of the
+field's property in the `deliver` and `finish` tools' schemas and in the
+prompt's list of the contract's fields (llm.md, 3), so that the LLM
+meets the field's purpose where it fills it. A charter written before
+lines reads each field with none, and a worker or an agent whose layout
+has no line is sent the charter without them, its fields described as
+before. temper's chat gives its `wake` a line (temper's
+`temper/docs/design/domain/copies/wake.md`, 6).
+
 ## 3. The result
 
 Written by the agent in its charter's version, and read by the charter's

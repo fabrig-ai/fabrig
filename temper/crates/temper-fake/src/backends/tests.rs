@@ -320,9 +320,10 @@ fn check_copy_call(name: &[u8], arguments: &[u8]) {
             (b"title".as_slice(), 1024, false),
             (b"body".as_slice(), 63_738, false),
             (b"way".as_slice(), 32, true),
+            (b"wake".as_slice(), 3, true),
         ]
         .into_iter()
-        .map(|(name, max, optional)| run::outcome::FieldRule { name: name.into(), max, optional })
+        .map(|(name, max, optional)| run::outcome::FieldRule { name: name.into(), max, optional, line: None })
         .collect(),
     };
     let prompt = llm::Prompt {

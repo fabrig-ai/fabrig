@@ -13,33 +13,64 @@ use crate::{checkout, wire};
 // temper/docs/design/client/forge/repositories.md, 4.
 const WORKFLOWS_REFUSAL: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
 
+#[derive(Debug)]
 pub(crate) struct Fields {
     pub(crate) title: Box<[u8]>,
     pub(crate) body: Box<[u8]>,
     pub(crate) way: Option<Box<[u8]>>,
+    pub(crate) wake: bool,
 }
 
-/// A delivery's commit message and optional exit. The title is nonempty,
-/// the message fits `limit`, and a supplied exit has 1 to 32 bytes.
-pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Option<Fields> {
+const MESSAGE_REFUSAL: &[u8] = b"delivery needs bounded title and body";
+const WAKE_REFUSAL: &[u8] = b"deliver: `wake` is `yes` or `no`; leave it out for no";
+
+/// The message fits `limit`, the exit has 1 to 32 bytes if supplied, and
+/// `wake` takes only `yes` or `no`.
+pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Result<Fields, &'static [u8]> {
     let mut title = None;
     let mut body = None;
     let mut way = None;
+    let mut wake = None;
     for field in fields.into_value().fields {
         match field.name.as_ref() {
             b"title" if title.is_none() => title = Some(field.value),
             b"body" if body.is_none() => body = Some(field.value),
             b"way" if way.is_none() && !field.value.is_empty() && field.value.len() <= 32 => way = Some(field.value),
-            _ => return None,
+            b"wake" => {
+                let value = field.value.as_ref();
+                if wake.is_some() || (value != b"yes" && value != b"no") {
+                    return Err(WAKE_REFUSAL);
+                }
+                wake = Some(value == b"yes");
+            }
+            _ => return Err(MESSAGE_REFUSAL),
         }
     }
-    let title = title?;
-    let body = body?;
-    let bytes = u32::try_from(title.len().checked_add(body.len())?).ok()?;
-    if bytes > limit || title.is_empty() {
-        return None;
+    let title = title.ok_or(MESSAGE_REFUSAL)?;
+    let body = body.ok_or(MESSAGE_REFUSAL)?;
+    let length = title.len().checked_add(body.len()).ok_or(MESSAGE_REFUSAL)?;
+    let length = u32::try_from(length).ok().ok_or(MESSAGE_REFUSAL)?;
+    if length > limit || title.is_empty() {
+        return Err(MESSAGE_REFUSAL);
     }
-    Some(Fields { title, body, way })
+    Ok(Fields { title, body, way, wake: wake.unwrap_or(false) })
+}
+
+/// jig carries the application's delivery context unchanged to the workspace.
+pub(crate) fn context(way: Option<Box<[u8]>>, wake: bool) -> Option<Box<[u8]>> {
+    if let Some(way) = way {
+        Some(bytes::concat(&[&[u8::from(wake)], &way]))
+    } else if wake {
+        Some(Box::new([1]))
+    } else {
+        None
+    }
+}
+
+pub(crate) fn read_context(context: Option<Box<[u8]>>) -> (Option<Box<[u8]>>, bool) {
+    let Some(context) = context else { return (None, false) };
+    let (wake, way) = context.split_first().expect("a delivery context begins with wake");
+    (if way.is_empty() { None } else { Some(Box::from(way)) }, *wake == 1)
 }
 
 #[cfg(test)]

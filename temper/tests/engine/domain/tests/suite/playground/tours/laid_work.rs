@@ -136,6 +136,7 @@ impl Walk {
             &mut self.driver,
             chat,
             worker::OfferFacts {
+                wake: false,
                 way: Some(way.into()),
                 title: title.into(),
                 body: title.into(),

@@ -58,7 +58,8 @@ Ended
   the launchpad or a place not yet started. While the list stands (2)
   the list is drawn in its place.
 - **When:** while the chat's count of live delegates is above zero (3,
-  *Live*), from the chat's document on. With none, no row and no blank
+  *Live*), from the chat's document on, or while it waits on its offer's
+  landing (3, *Its offer's landing*). With neither, no row and no blank
   row: the conversation meets the rule as before. A chat that waits on
   nothing but the person's words draws none either: the box's own words
   say so.
@@ -195,6 +196,23 @@ Ended
     (*Their order*), each with its document, its tag (*Its tag*) and
     whether it is a question the person is to answer (*Its state*). The
     count can pass the named ones while documents arrive.
+- **Its offer's landing:** a wait of the chat's own in its task
+  document's waits, the one the forge reports while the chat waits on
+  its offer's end (`../../../domain/copies/wake.md`, 5): kind `step`, the
+  forge's step 601, its offer K the thing 20, its change's task C the
+  bound's *behind task C* (`../../../domain/forge/waits.md`, 3). It is a
+  fact of the chat page as its live delegates are (`Chat::waited`), one
+  more in their count and named at once, since the document holds it,
+  last in their order, since it needs no one; it goes as the document's
+  waits drop it. Its tag in the row's form is "offer K to land", with no
+  title and no state, its time since the wait's *since*: alone, "Waiting
+  on offer 1 to land · 2 min"; with others, counted and named as they
+  are, "Waiting on 2: a goal, Get the after-landing test suite green,
+  and 1 more". In the list (2) its live row's tag column says "offer",
+  its title "Offer K to land", its state "landing", then its time, and
+  Enter opens its change's task, C. A row's state (*A row's state*)
+  whose chat's line's first wait is it says "waiting on offer K to
+  land". The shared surface words it, as it words a delegate.
 - **The line,** the words both views say of a chat whose count is above
   zero, as parts a view lays out, from the shared surface
   (`temper_client_view_parts::shared`) in the view's phrases

@@ -3,9 +3,10 @@ use crate::{Undecodable, application, keys, records};
 use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary as forge;
 
-// Writes dominates Row at the fixture limits; the row adds its version and variant tag.
-const APPLICATION_ROW_BYTES: u32 = 18_167_579;
-const WRITES_BYTES: u64 = 18_167_576;
+// Writes holds up to 32 entries, each with a one-byte OfferFacts.wake at its bound.
+// Writes dominates Row at the fixture limits; the row adds its two-byte version and one-byte variant tag.
+const APPLICATION_ROW_BYTES: u32 = 18_167_611;
+const WRITES_BYTES: u64 = 18_167_608;
 
 // Both TierRow bounds include 2,101 bytes for the optional whole execution, 55,629 for
 // the optional job reading (each with its tag), and 8,196 for job observations (length + 8,192 bytes).
@@ -21,7 +22,9 @@ fn the_application_sizes_are_the_largest_key_and_row() {
     assert_eq!(crate::v25::Writes::encoded_bound(limits), Some(WRITES_BYTES));
     // The counters add 16 bytes and 64 sent-file entries add up to 12,292 bytes with their list length.
     // The optional turn snapshot adds 1 tag + 4 length + 16 * 8 file numbers = 133 bytes.
-    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_387_883));
+    // CopyChange.wake takes a one-byte option tag and an eight-byte wall. CopyOffer.wake takes
+    // one byte on the current offer and on each of the 16 kept exit offers.
+    assert_eq!(crate::v25::CopyRecord::encoded_bound(limits), Some(15_387_909));
     assert_eq!(crate::v25::MilestoneStart::encoded_bound(limits), Some(78_989));
     assert_eq!(crate::v25::DotTemperRevision::encoded_bound(limits), Some(4_204_147));
     assert_eq!(crate::v25::RepositoryRevision::encoded_bound(limits), Some(4_199_277));

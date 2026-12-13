@@ -3,7 +3,8 @@ use forge::{CopyChange, CopyOfferState as State, LandRefusal as Why};
 use temper_engine_step_kit::goal_hold;
 
 const PIN: [u8; 32] = [0x73; 32];
-const LIVE_CHANGE: CopyChange = CopyChange { task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
+const LIVE_CHANGE: CopyChange =
+    CopyChange { wake: None, task: 88, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
 
 fn pinned_holder() -> tasks::RunContext {
     let mut row = goal_hold::holder(Box::new([]));
@@ -25,6 +26,7 @@ fn an_offer_pin_cannot_substitute_for_a_bound_recipe() {
 
 fn offer(state: State) -> forge::CopyOffer {
     forge::CopyOffer {
+        wake: false,
         landing: None,
         kept_at: skein_lib::Wall::EPOCH,
         goals: Box::default(),
@@ -97,7 +99,7 @@ fn a_preliminary_landing_opens_waits_or_updates_only_in_its_way() {
     let mut offer = offer(State::Standing);
     offer.way = Some(b"goal".as_slice().into());
     offer.recipe_digest = Some(PIN);
-    let live = CopyChange { task: CHANGE, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
+    let live = CopyChange { wake: None, task: CHANGE, offer: 1, commit: Some([3; 32]), landed: false, onto: None };
     let own = CopyChange { offer: offer.number, ..live };
     let cases = [
         (None, None, offer.repairs, Ok(LandingStep::Open)),

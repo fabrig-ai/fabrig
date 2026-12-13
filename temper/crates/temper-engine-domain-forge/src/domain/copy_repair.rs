@@ -231,6 +231,7 @@ pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<Cop
         commit: offer.offer.commit,
         base: offer.offer.base,
         hook: offer.offer.finish == FinishHook::Other,
+        wake: offer.offer.wake,
         readback: false,
     })
 }
@@ -370,7 +371,7 @@ pub(super) fn result(
             // No ordinary push admission advanced the watched baseline.
             super::accept_released_branch(d, env, &mut row, commit, out);
             super::record_change_head(d, env, &row, commit, out);
-            super::copy_branch::repaired(d, task, &update, out);
+            super::copy_branch::repaired(d, task, &update, env.wall, out);
         }
         crate::jobs::Finish::Stale => {
             row.copy_update = Some(Box::new(CopyUpdate { readback: true, ..*update }));

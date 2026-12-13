@@ -375,6 +375,7 @@ fn a_pending_offer_write_keeps_its_number_and_defaults_to_none_in_the_previous_l
             copy: Some(Box::new(d::CopyWrite::Offer {
                 base: [1; 32],
                 facts: d::OfferFacts {
+                    wake: true,
                     title: b"Checked title".as_slice().into(),
                     body: b"Checked body".as_slice().into(),
                     finish: d::FinishHook::Same,
@@ -391,13 +392,15 @@ fn a_pending_offer_write_keeps_its_number_and_defaults_to_none_in_the_previous_l
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
     let previous = fixtures::layouts::BINARY
-        .replace("exit: option OfferExit = none number: option u32 = none", "exit: option OfferExit = none");
+        .replace("exit: option OfferExit = none number: option u32 = none", "exit: option OfferExit = none")
+        .replace(" wake: bool = false", "");
     let mut before = Dev::with_layout(&previous);
     let old = before.row(&stored, "writes");
-    let Some(d::CopyWrite::Offer { number, .. }) = row.entries.first_mut().unwrap().copy.as_deref_mut() else {
+    let Some(d::CopyWrite::Offer { number, facts, .. }) = row.entries.first_mut().unwrap().copy.as_deref_mut() else {
         panic!("the pending offer");
     };
     *number = None;
+    facts.wake = false;
     assert_eq!(before.read(&old, "writes"), d::Stored::Writes(row));
 }
 

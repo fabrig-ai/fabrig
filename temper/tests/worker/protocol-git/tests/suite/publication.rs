@@ -86,6 +86,7 @@ fn through_worker_wire(event: temper_worker_domain::Event) -> temper_worker_doma
             hook_timeout_max_seconds: items.hook_timeout_max_seconds,
             documents: None,
             read_goals: false,
+            read_offer_wake: false,
             offer_answers: false,
             check_offer_way: false,
         }

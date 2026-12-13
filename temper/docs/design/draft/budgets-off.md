@@ -39,7 +39,7 @@ budgets on is refused (6).
 - **The refusal:** a chat delivering for `milestone` is refused at
   admission, ``<documents>/goals.md:4: goal `reads` gives no `Budget:`,
   and way `milestone` sets none for its goals``
-  (`../domain/copies/offers.md`, 2.1, *Checked at admission*). The
+  (`../domain/copies/goals-file.md`, 1, *Checked at admission*). The
   stock `milestone` way and fabrig's both set no budget on their goal
   recipe, so every goal needs a line of its own, whatever the switch.
   The check never reads the switch, and a focused test holds that
@@ -67,7 +67,7 @@ budgets on is refused (6).
 
 - **Admitted:** while budgets are off when a delivery is admitted, a
   goal with no `Budget:` line, where the way's `gathers` recipe sets no
-  budget, is no fault (`../domain/copies/offers.md`, 2.1, *Checked at
+  budget, is no fault (`../domain/copies/goals-file.md`, 1, *Checked at
   admission*). The other faults stand as they are.
 - **Kept with none:** its budget is kept as 0, with no budget line, the
   form a goal kept today already has. A goal with a `Budget:` line, or
@@ -121,7 +121,7 @@ budgets on is refused (6).
   Where the recipe sets one, as off.
 - **The rest is the refusals':** names' form, 16 goals, a title's 120
   bytes and the milestone title's 60 characters stay in the admission's
-  faults (`../domain/copies/offers.md`, 2.1, *Its faults*), which name
+  faults (`../domain/copies/goals-file.md`, 1, *Its faults*), which name
   the line.
 - **Bounds:** the Exits part keeps its byte bound; a project whose
   exits pass it is cut as any part is.

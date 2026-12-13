@@ -13,6 +13,7 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.offer_head = [4; 32];
     let due = forge::CopyDue::Repair { change: 42, head: [5; 32] };
     copy.offer = Some(forge::CopyOffer {
+        wake: true,
         landing: None,
         kept_at: Wall::from_nanos(123_000_000_000),
         goals: Box::default(),
@@ -60,7 +61,14 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     copy.saved = Some(forge::CopySave { at: Wall::from_nanos(64), outcome: forge::CopyLanding::Moved });
     copy.due = Some(due);
     copy.turn = Some(forge::CopyTurn { attempt: 3, start: Some(due) });
-    copy.change = Some(forge::CopyChange { task: 42, offer: 1, landed: false, onto: None, commit: None });
+    copy.change = Some(forge::CopyChange {
+        wake: Some(Wall::from_nanos(124_000_000_000)),
+        task: 42,
+        offer: 1,
+        landed: false,
+        onto: None,
+        commit: None,
+    });
     copy.conflicts = Box::new([b"src/first.rs".as_slice().into()]);
     copy.asks = Box::new([12]);
     copy.saves_after = 3;
@@ -68,9 +76,48 @@ fn a_copy_keeps_its_registered_key_repository_base_and_both_heads() {
     let key = crate::keys::encode(&forge::stored_key(&row), u32::MAX).unwrap();
     assert_eq!(key.as_ref(), &[54, 0, 0, 0, 0, 0, 0, 0, 7]);
     let value = records::encode(&row);
-    assert_eq!(records::row(&key, &value, &bounds), Ok(row));
+    assert_eq!(records::row(&key, &value, &bounds), Ok(row.clone()));
     let wrong = crate::keys::encode(&forge::Key::Copy(HOLDER + 1), u32::MAX).unwrap();
     assert_eq!(records::row(&wrong, &value, &bounds), Err(crate::Undecodable::Malformed));
+
+    let mut before = super::dev_layouts::Dev::with_layout(&before_wake());
+    let old = before.row(&row, "copy");
+    let forge::Stored::Copy(mut copy) = row else { panic!("copy fixture") };
+    copy.offer.as_mut().unwrap().wake = false;
+    copy.offers[0].offer.wake = false;
+    copy.change.as_mut().unwrap().wake = None;
+    assert_eq!(before.read(&old, "copy"), forge::Stored::Copy(copy));
+}
+
+fn before_wake() -> Box<str> {
+    fixtures::layouts::BINARY
+        .replace(" wake: bool = false", "")
+        .replace(" wake: option u64 = none", "")
+        .into_boxed_str()
+}
+
+#[test]
+fn a_copy_update_keeps_wake_and_defaults_off_at_the_previous_layout() {
+    use temper_engine_domain_forge_change::State;
+    let mut row = fixtures::change_row(State::Producing { requested: false });
+    let mut update = forge::CopyUpdate {
+        holder: 14,
+        number: 2,
+        head: [3; 32],
+        commit: [4; 32],
+        base: [3; 32],
+        hook: true,
+        readback: false,
+        wake: true,
+    };
+    row.copy_update = Some(Box::new(update));
+    let stored = fixtures::change_hot(row.clone());
+    new_family_round_trip(&stored);
+    let mut before = super::dev_layouts::Dev::with_layout(&before_wake());
+    let old = before.row(&stored, "change_hot");
+    update.wake = false;
+    row.copy_update = Some(Box::new(update));
+    assert_eq!(before.read(&old, "change_hot"), fixtures::change_hot(row));
 }
 
 const CHAT: u64 = 70;

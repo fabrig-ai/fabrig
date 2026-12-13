@@ -406,6 +406,10 @@ fn handover_waits_for_a_landing_and_is_held_if_it_fails_or_closes() {
 }
 
 pub(super) fn refuse_finish(world: &mut World) {
+    refuse_finish_with(world, b"hook refused");
+}
+
+pub(super) fn refuse_finish_with(world: &mut World, output: &[u8]) {
     let capable = Token::new(8);
     let mut hello = protocol::hello_with(capable, 0, 2, stock_bounds(), Box::new([]));
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello: declared, .. }, .. }) =
@@ -423,7 +427,7 @@ pub(super) fn refuse_finish(world: &mut World) {
         world.tick();
     }
     let [job] = world.jobs.as_slice() else { panic!("one finish job") };
-    let result = wire::FinishAnswer::Refused(wire::Diagnostic { output: b"hook refused".as_slice().into(), cut: 0 })
+    let result = wire::FinishAnswer::Refused(wire::Diagnostic { output: output.into(), cut: 0 })
         .encode(&wire::CEILINGS)
         .expect("finish refusal fits the wire");
     let answer = world.protocol.answer_job(

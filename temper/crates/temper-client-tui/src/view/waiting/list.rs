@@ -12,17 +12,18 @@ use skein_ui::{Builder, Role, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
     pages::{
+        chat::NamedWait,
         delegation::{self, Tag},
         project_ways,
     },
 };
 use temper_client_view_parts::shared::{self, TagForm};
-use temper_client_view_words::words::TimeForm;
+use temper_client_view_words::words::{TimeForm, Word as Shared};
 
 pub(in crate::view) fn first(root: &Domain) -> Option<WaitingPick> {
     let chat = root.pages().chat()?;
     let task = if let Some(first) = chat.waited(root.client(), party(root)).named.get(0) {
-        first.task.chip.task
+        first.task()
     } else {
         chat.ended_delegates(root.client())?.first()?.chip.task
     };
@@ -34,7 +35,7 @@ fn party(root: &Domain) -> Option<u64> {
 }
 
 #[derive(Debug)]
-struct Delegate {
+struct Row {
     task: u64,
     tag: Box<[u8]>,
     tag_ink: Style,
@@ -62,7 +63,7 @@ impl Keys {
 
 #[derive(Debug)]
 pub(crate) struct Panel {
-    delegates: List<Delegate>,
+    delegates: List<Row>,
     live: u32,
     selected: u32,
     conversation: Handle,
@@ -93,20 +94,7 @@ pub(in crate::view) fn read(
     let mut delegates =
         List::with_capacity(live.len().saturating_add(u32::try_from(ended.len()).expect("ended rows fit")));
     for item in &live {
-        let (time, tick) = shared::since(item.task.made, wall, words.view());
-        delegates
-            .push(Delegate {
-                task: item.task.chip.task,
-                tag: shared::tag_words(item.tag, None, TagForm::Bare, words.view()),
-                tag_ink: tag_ink(item.tag, ways),
-                title: one_line(delegation::facts(item.task).title),
-                state: shared::waited_state(item, words.view()),
-                state_ink: state_ink(item.you),
-                result: Box::default(),
-                time,
-                tick,
-            })
-            .expect("one slot per delegate");
+        delegates.push(live_row(item, ways, wall, words)).expect("one slot per named wait");
     }
     for line in ended {
         // The two watches may deliver separately; a task has only one seat.
@@ -120,7 +108,7 @@ pub(in crate::view) fn read(
             None => (Box::default(), None),
         };
         delegates
-            .push(Delegate {
+            .push(Row {
                 task: line.chip.task,
                 tag: shared::tag_words(tag, None, TagForm::Bare, words.view()),
                 tag_ink: tag_ink(tag, ways),
@@ -144,6 +132,39 @@ pub(in crate::view) fn read(
     Some(Panel { delegates, live: live.len(), selected, conversation: pick.conversation, window, columns, widths })
 }
 
+fn live_row(item: &NamedWait<'_>, ways: &[temper_client_protocol_wire::v1::WayRow], wall: Wall, words: &Words) -> Row {
+    match item {
+        NamedWait::Delegate(delegate) => {
+            let (time, tick) = shared::since(delegate.task.made, wall, words.view());
+            Row {
+                task: item.task(),
+                tag: shared::tag_words(delegate.tag, None, TagForm::Bare, words.view()),
+                tag_ink: tag_ink(delegate.tag, ways),
+                title: one_line(delegation::facts(delegate.task).title),
+                state: shared::waited_state(delegate, words.view()),
+                state_ink: state_ink(delegate.you),
+                result: Box::default(),
+                time,
+                tick,
+            }
+        }
+        NamedWait::Landing(landing) => {
+            let (time, tick) = shared::since(landing.since, wall, words.view());
+            Row {
+                task: item.task(),
+                tag: words.view().say(Shared::WaitOffer, &[]),
+                tag_ink: launchpad::tag_paint(0),
+                title: words.view().say(Shared::WaitOfferTitle, &[Hole::Number(landing.offer)]),
+                state: words.view().say(Shared::WaitLanding, &[]),
+                state_ink: look::HINT,
+                result: Box::default(),
+                time,
+                tick,
+            }
+        }
+    }
+}
+
 fn tag_ink(tag: Tag<'_>, ways: &[temper_client_protocol_wire::v1::WayRow]) -> Style {
     let place = match tag {
         Tag::Way(name) => project_ways::place(ways, name),
@@ -152,7 +173,7 @@ fn tag_ink(tag: Tag<'_>, ways: &[temper_client_protocol_wire::v1::WayRow]) -> St
     launchpad::tag_paint(place)
 }
 
-fn line_number(rows: &List<Delegate>, task: u64) -> Option<u32> {
+fn line_number(rows: &List<Row>, task: u64) -> Option<u32> {
     for (index, row) in rows.iter().enumerate() {
         if row.task == task {
             return u32::try_from(index).ok();
@@ -315,7 +336,7 @@ struct Widths {
     gap: usize,
 }
 
-fn widths(rows: &List<Delegate>, columns: usize, words: &Words) -> Widths {
+fn widths(rows: &List<Row>, columns: usize, words: &Words) -> Widths {
     let mut tag = 0;
     let mut state = 0;
     let mut result = 0;
@@ -342,7 +363,7 @@ fn widths(rows: &List<Delegate>, columns: usize, words: &Words) -> Widths {
 }
 
 impl Widths {
-    fn draw(&self, b: &mut Builder, row: &Delegate, words: &Words) {
+    fn draw(&self, b: &mut Builder, row: &Row, words: &Words) {
         column(b, &row.tag, self.tag, self.gap, Some(row.tag_ink), words);
         column(b, &row.title, self.title, self.gap, None, words);
         let state = launchpad::cut(&row.state, self.state, words).0;

@@ -117,14 +117,85 @@ enum CurrentCall {
     Writing(Box<c::CurrentCall>),
 }
 
-/// What a chat waits on: its live delegates (temper/docs/design/client/tui/pages/waiting.md, 3).
+/// What a chat waits on (temper/docs/design/client/tui/pages/waiting.md, 3).
 #[derive(Debug)]
 pub struct Waited<'a> {
-    /// The chip's count, less listed delegates that ended, plus unlisted live delegates.
+    /// Reconciled live delegates, named or not, and the offer's landing if awaited.
     pub count: u32,
-    /// Delegates whose documents have arrived, in the order that most needs the person.
-    pub named: List<WaitedDelegate<'a>>,
+    /// Live delegates in the order that most needs the person, then the offer's landing.
+    pub named: List<NamedWait<'a>>,
 }
+
+#[derive(Clone, Copy, Debug)]
+pub enum NamedWait<'a> {
+    Delegate(WaitedDelegate<'a>),
+    Landing(OfferLanding),
+}
+
+impl NamedWait<'_> {
+    /// The task the wait's list row opens.
+    #[must_use]
+    pub const fn task(&self) -> u64 {
+        match self {
+            Self::Delegate(delegate) => delegate.task.chip.task,
+            Self::Landing(landing) => landing.change,
+        }
+    }
+}
+
+/// The reported landing wait, read from Jig's task document or first wait on a line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OfferLanding {
+    pub offer: u64,
+    pub change: u64,
+    pub since: Wall,
+}
+
+impl OfferLanding {
+    #[must_use]
+    pub fn from_wait(task: u64, wait: &c::Wait) -> Option<Self> {
+        use c::waits::Bound;
+        use temper_client_protocol_wire::waits::{COPY_LANDING, THING_OFFER};
+        if wait.task != task || wait.kind != c::WaitKind::Step {
+            return None;
+        }
+        let things = match &wait.object {
+            c::WaitObject::Procedure { step: COPY_LANDING, things } => things,
+            c::WaitObject::Procedure { .. }
+            | c::WaitObject::Entry { .. }
+            | c::WaitObject::Question { .. }
+            | c::WaitObject::Task(_)
+            | c::WaitObject::Resource { .. }
+            | c::WaitObject::Run(_)
+            | c::WaitObject::News { .. } => return None,
+        };
+        let change = match wait.bound {
+            Bound::None(c::Unbounded::Behind(change)) => change,
+            Bound::At { .. }
+            | Bound::None(
+                c::Unbounded::NoDeadline | c::Unbounded::Standing | c::Unbounded::OperatorHold | c::Unbounded::Outage,
+            ) => return None,
+        };
+        for thing in things {
+            if thing.what == THING_OFFER {
+                return Some(Self { offer: thing.number, change, since: wait.since });
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn in_task(task: &c::Task) -> Option<Self> {
+        for wait in &task.waits {
+            if let Some(landing) = Self::from_wait(task.chip.task, wait) {
+                return Some(landing);
+            }
+        }
+        None
+    }
+}
+
+type OrderedDelegates<'a> = Map<(u8, core::cmp::Reverse<Wall>, u64), WaitedDelegate<'a>>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct WaitedDelegate<'a> {
@@ -1265,13 +1336,32 @@ impl Chat {
     /// Reconcile independently delivered chat and card documents (client/pages/README.md).
     #[must_use]
     pub fn waiting_delegates(&self, client: &Client) -> u32 {
-        self.waited(client, None).count
+        let Some(task) = self.task(client) else { return 0 };
+        self.waited_delegates(client, task, None).0
     }
 
     /// `me` is the signed-in person's party number, absent until `me` answers.
     #[must_use]
     pub fn waited<'a>(&'a self, client: &'a Client, me: Option<u64>) -> Waited<'a> {
         let Some(task) = self.task(client) else { return Waited { count: 0, named: List::with_capacity(0) } };
+        let (delegates, ordered) = self.waited_delegates(client, task, me);
+        let landing = OfferLanding::in_task(task);
+        let mut named = List::with_capacity(ordered.len().saturating_add(u32::from(landing.is_some())));
+        for (_, delegate) in &ordered {
+            named.push(NamedWait::Delegate(*delegate)).expect("one slot per ordered delegate");
+        }
+        if let Some(landing) = landing {
+            named.push(NamedWait::Landing(landing)).expect("one slot for the landing wait");
+        }
+        Waited { count: delegates.saturating_add(u32::from(landing.is_some())), named }
+    }
+
+    fn waited_delegates<'a>(
+        &'a self,
+        client: &'a Client,
+        task: &'a c::Task,
+        me: Option<u64>,
+    ) -> (u32, OrderedDelegates<'a>) {
         let mut ended = 0_u32;
         let mut unlisted = 0_u32;
         let mut ordered = Map::with_capacity(self.delegations.len());
@@ -1321,12 +1411,8 @@ impl Chat {
                 .insert(key, WaitedDelegate { task: document, tag: delegation::tag(document), you })
                 .expect("one slot per watched delegate");
         }
-        let mut named = List::with_capacity(ordered.len());
-        for (_, delegate) in &ordered {
-            named.push(*delegate).expect("one slot per ordered delegate");
-        }
         let count = task.chip.details.details.live_delegates.saturating_sub(ended).saturating_add(unlisted);
-        Waited { count, named }
+        (count, ordered)
     }
     fn heard_result(&self, task: u64) -> bool {
         for line in &self.thread.lines.rows {

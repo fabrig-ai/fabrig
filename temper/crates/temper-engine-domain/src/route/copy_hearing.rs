@@ -1,6 +1,6 @@
 //! News and quiet holdings from a copy's work (temper/docs/design/domain/copies/following.md, 3;
 //! temper/docs/design/domain/copies/holdings.md, 2–5).
-use super::{Domain, Env, Limits, Up, forge, forge_up, tasks};
+use super::{Domain, Env, Limits, Up, forge, forge_up};
 use crate::RedCall;
 use alloc::boxed::Box;
 use jig_domain_contract::topics::{self, HoldingNews};
@@ -43,7 +43,7 @@ pub(super) fn keep(domain: &mut Domain, notice: Notice, out: &mut Queue<forge::R
             task: notice.chat,
             subscription: notice.subscription,
             topic: notice.subscription,
-            class: tasks::NewsClass::Kept,
+            class: notice.class.news_class(),
             each: true,
             words: notice.words,
         }),

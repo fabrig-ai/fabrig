@@ -70,19 +70,16 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, list_available: bo
     let base = concat(&["◷ ".as_bytes(), &line.lead]);
     let columns = u32::from(columns);
     let mut row = Row { spans: List::with_capacity(8), tick: None };
-    let has_detail = !line.before.is_empty();
+    let has_detail = !line.before.is_empty() || line.time.is_some();
     if !has_detail && !list_available {
         row.add(copy_of(working::fits(&base, columns)), Some(look::HINT));
         return Some(row);
     }
-    let one = if has_detail {
-        line.state.is_some()
+    let (short_hint, long_hint) = if line.count == 1 {
+        (Word::WaitShowsIt, Word::WaitUpShowsIt)
     } else {
-        // Only ended rows can be listed here; the hint still follows the live count.
-        domain.pages().chat()?.waiting_delegates(domain.client()) == 1
+        (Word::WaitListsThem, Word::WaitUpListsThem)
     };
-    let (short_hint, long_hint) =
-        if one { (Word::WaitShowsIt, Word::WaitUpShowsIt) } else { (Word::WaitListsThem, Word::WaitUpListsThem) };
     let short_hint = words.say(short_hint, &[]);
     let short_width = width(&short_hint);
     let room = columns.saturating_sub(short_width).saturating_sub(2);
@@ -93,10 +90,10 @@ pub(super) fn read(domain: &Domain, columns: u16, wall: Wall, list_available: bo
         let long_hint = words.say(long_hint, &[]);
         let long_width = width(&long_hint);
         let long_room = columns.saturating_sub(long_width).saturating_sub(2);
-        let levels = if line.state.is_some() { 2_u8 } else { 0 };
+        let levels = u8::from(line.state.is_some()).saturating_add(u8::from(line.time.is_some()));
         for level in (0..=levels).rev() {
             let state = if level > 0 { line.state.as_deref() } else { None };
-            let time = if level > 1 { line.time.as_deref() } else { None };
+            let time = if level == levels { line.time.as_deref() } else { None };
             let mut used = title_width;
             if let Some(state) = state {
                 used = used.saturating_add(width(state)).saturating_add(width(&separator));

@@ -96,6 +96,7 @@ pub(super) fn copy(
             }
         }
         let offer = forge::CopyOffer {
+            wake: false,
             landing: None,
             kept_at: row.last_activity,
             goals: goals.into_boxed(),
@@ -126,6 +127,7 @@ pub(super) fn copy(
         state.next_offer = offer.number.checked_add(1).expect("the first offer has a successor");
         if let Some((task, facts)) = land {
             state.change = Some(forge::CopyChange {
+                wake: None,
                 task,
                 offer: offer.number,
                 commit: Some(commit),

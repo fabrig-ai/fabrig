@@ -204,11 +204,11 @@ fn request_time(root: &Domain, chat: &Chat) -> Option<Wall> {
     Some(task.made)
 }
 
-// Only these waits turn into the shared running line's delegate wait.
-fn delegate_wait(chat: &Chat, root: &Domain) -> bool {
+// The waiting row, not the working row, draws these waits in the native terminal.
+fn own_wait_row(chat: &Chat, root: &Domain) -> bool {
     let client = root.client();
     let Some(task) = chat.task(client) else { return false };
-    (task.waits_on == c::WaitsOn::Delegates || task.waits_on == c::WaitsOn::News) && chat.waiting_delegates(client) > 0
+    shared::chat_waits_take_status(task) && chat.waited(client, None).count > 0
 }
 
 /// Read only after this run began, and never across the opening of a talk.
@@ -304,7 +304,7 @@ pub(super) fn read(seen: &mut Option<FirstSeen>, root: &Domain, show_thinking: b
         }
     } else {
         *seen = None;
-        if !delegate_wait(chat, root)
+        if !own_wait_row(chat, root)
             && let Some(wait) = shared::running(root, words.view(), wall)
         {
             Row::Waiting(wait)

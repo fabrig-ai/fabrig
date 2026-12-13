@@ -723,11 +723,12 @@ pub(crate) fn route_into(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
                 kinds::read(domain, env, decision, reply, sign_in, scope, query);
             }
             Work::Connector(connector, up) => {
-                // The forge can produce its first report while its make is queued.
-                // Check after that make's notices. An ended procedure's row can still appear in panels.
+                // Check after a queued make's notices. An ended procedure's row can still appear
+                // in panels; a chat has no procedure context and reports through its copy topic.
                 if connector.0 == domain.config.forge_connector
                     && let Up::Procedures(procedures::Up::Waits { task, .. }) = &up
                     && domain.forge.procedure_context(*task).is_none()
+                    && !domain.forge.reports_copy_waits(*task)
                 {
                     continue;
                 }

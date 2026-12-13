@@ -260,8 +260,8 @@ fn local_policy(lower: &agent::Config, change: bool, tools: bool) -> (local::Con
             local::Contract::Change(outcome::ChangeSpec {
                 checks_must_pass: tools,
                 fields: Box::new([
-                    outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256 },
-                    outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                    outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256, line: None },
+                    outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
                 ]),
             })
         } else {

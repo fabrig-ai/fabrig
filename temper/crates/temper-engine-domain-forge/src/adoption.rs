@@ -310,8 +310,8 @@ impl Domain {
         Ok(())
     }
 
-    pub fn link_preliminary(&mut self, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
-        super::domain::copy_branch::link(self, offer, task, out);
+    pub fn link_preliminary(&mut self, offer: &crate::HandedOffer, task: u64, wall: Wall, out: &mut Queue<Request>) {
+        super::domain::copy_branch::link(self, offer, task, wall, out);
     }
 
     /// Retain the refusal and tell the chat without replacing its standing offer.
@@ -817,7 +817,7 @@ pub(crate) fn answered(
                 Opening::Offer(offer) => {
                     selected = Some((offer.holder, offer.offer.number));
                     if d.change(first).is_some() {
-                        crate::domain::link_offer(d, &offer, first, out);
+                        crate::domain::copy_branch::link(d, &offer, first, env.wall, out);
                     }
                     ApplicationOutcome::OfferLanding { task: first }
                 }

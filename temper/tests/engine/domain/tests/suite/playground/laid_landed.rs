@@ -743,7 +743,14 @@ fn assert_copy(
     let offer = numbers.offer(COPY).expect("numbered copy offer");
     assert_eq!(
         copy.change,
-        Some(forge::CopyChange { task: land, offer, commit: Some(head), landed: merge.is_some(), onto: merge })
+        Some(forge::CopyChange {
+            wake: None,
+            task: land,
+            offer,
+            commit: Some(head),
+            landed: merge.is_some(),
+            onto: merge
+        })
     );
     assert_eq!(copy.copy_head, head);
     assert_eq!(copy.offer_head, head);

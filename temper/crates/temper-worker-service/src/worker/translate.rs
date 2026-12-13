@@ -397,6 +397,7 @@ mod tests {
             commit: [3; 32],
             rewind: false,
             offer: Some(worker::OfferFacts {
+                wake: false,
                 goals: temper_worker_domain_checkout::goals::Delivery::NotRead,
                 way: Some(b"land".as_slice().into()),
                 hook: Some(Box::from([b'f'; 64])),
@@ -440,6 +441,7 @@ mod tests {
             offer_answers: false,
             check_offer_way: false,
             read_goals: false,
+            read_offer_wake: false,
             documents: None,
             repositories,
             rerun: None,

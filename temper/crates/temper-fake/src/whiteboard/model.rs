@@ -152,10 +152,6 @@ fn expand_chat(source: &Source, chat: &Chat) -> Result<Script, Refusal> {
     } else {
         script.add(b"Your work landed: task ", Turn::say(&offer.landed));
     }
-    if offer.way.as_ref() == b"land" {
-        // A person's handed land speaks through the copy's own topic.
-        script.add(b" landed at ", Turn::say(&offer.landed));
-    }
     let offered = read::joined(&[b", way `", &offer.way, b"`"]);
     script.add(&offered, Turn::spoken(b"Offer {{offer}} is ready to accept here.", wait()).taking(&[OFFER]));
     let delivery = call(

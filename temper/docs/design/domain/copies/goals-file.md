@@ -5,13 +5,13 @@ its **goals file**: its form, its faults, and its reader's tests.
 `<documents>` is the name of the chat's documents directory in the
 run's workspace (`../documents/README.md`, 3). An exit whose start is a
 gathering makes a milestone and its goals from it at the accept, the
-goals as the chat cut them (`offers.md`, 2.1 and 3.3;
-`../../draft/one-door.md`, 5): where it is read, checked and kept is
-`offers.md`, 2.1. One reader of temper's ways crate reads it, wherever
-temper, its fakes or its tests read one, so that a file means the same
-to each.
+goals as the chat cut them (`offers.md`, 3.3; `../../draft/one-door.md`,
+5). One reader of temper's ways crate reads it, wherever temper, its
+fakes or its tests read one, so that a file means the same to each.
 
-## 1. Its form
+## 1. A milestone's goals
+
+### 1.1 Its form
 
 ```
 # Goals
@@ -52,11 +52,37 @@ The reads the pages draw.
   told. The reader knows no Markdown but the heading, so a fenced block
   is no exception, as a `## ` line in one begins a goal.
 
+### 1.2 The offer
+
+- **Read at each delivery** by the worker, from the documents directory
+  as that delivery saves it (`../documents/README.md`, 4), where it
+  holds the goals file: the goals, or the first fault, ride on the offer
+  push's ask beside the finish relation (`offers.md`, 2, *How the host
+  hears it*). The chat's assignment carries what an older worker's
+  layout can't keep, so its run waits for a worker that reads them
+  (`README.md`, 7).
+- **Checked at admission,** for an exit whose start is a gathering
+  alone, after its exit is read (`offers.md`, 2, *Its exit, at
+  admission*): no goals file, ``way `milestone` makes its goals from
+  <documents>/goals.md, which you haven't written``; its fault, as the
+  reader gives it; a goal with no `Budget:` where the way's `gathers`
+  recipe sets no budget, while budgets are on as the delivery is
+  admitted, ``<documents>/goals.md:4: goal `reads` gives no `Budget:`,
+  and way `milestone` sets none for its goals``, such a goal being kept
+  with none while off, budget 0 and no budget line; and a title past 60
+  characters, since it is the milestone's name (`../milestones.md`, 3),
+  ``way `milestone` names its milestone by your title, at most 60
+  characters; yours has 72``. Each is refused, nothing pushed to the
+  offer, the refusal reaching the agent as the delivery's does. For any
+  other exit the goals are not read.
+- **Kept on the offer** whole, each goal's name, title, waits, budget,
+  the line its budget came from (its own or the recipe's), and words.
+
 ## 2. Its faults
 
 The first in line order, each `<documents>/goals.md:LINE: WHY`, the
-offer refused with it (`offers.md`, 2.1, *Checked at admission*), so the
-chat sees the line to fix at its delivery:
+offer refused with it (1.2, *Checked at admission*), so the chat sees
+the line to fix at its delivery:
 
 - **The file's:** ``<documents>/goals.md:1: holds no goal; a goal
   begins with a line `## NAME: TITLE` ``, a file that isn't UTF-8 or
@@ -106,6 +132,7 @@ Focused, in temper's ways crate's own tests, with fuzzy where it says.
 - **A goal's waits drawn** in the offer, `temper ctl milestone show` and
   the terminal, so a person sees the order a milestone will keep before
   and after accepting it: a step of its own.
-- **What a chat may do to its milestone's goals** once made: words to
-  one, a question held until one lands, a dependency amended. The
+- **Further steering of its milestone's goals:** words to one, a
+  question held until one lands, and a dependency amended are part of
+  the chat's steering (`../milestones.md`, 5). Any wider reach is the
   user's to decide.

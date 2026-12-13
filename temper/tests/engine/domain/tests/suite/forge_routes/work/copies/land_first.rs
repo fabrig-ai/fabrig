@@ -11,6 +11,8 @@ use super::{
 };
 use forge_top::{CopyOfferState as State, LandRefusal};
 use jig_domain_contract::{recipes::WorkOrigin, settings::Budgets};
+use jig_domain_core::{Bound, Thing, Unbounded, Wait, WaitKind, WaitObject, documents, reads};
+use temper_client_protocol_wire::waits::{COPY_LANDING, THING_OFFER};
 use temper_protocol_temper_dir::{read_change, write_change};
 
 const GOAL_WAY: &[u8] = b"goal";
@@ -68,8 +70,10 @@ fn a_goal_offer_at_the_copy_base_has_no_preliminary_landing() {
     let mut world = land_first_world();
     let (task, run) = chat(&mut world);
     let base = raw_commit(copy(&world, task).base);
-    deliver_as(&mut world, &run, base, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None) };
+    deliver_as(&mut world, &run, base, facts);
     let offer = copy(&world, task).offer(1).unwrap();
+    assert!(offer.wake);
     assert_eq!(offer.commit, offer.base);
     assert_eq!(offer.landing, None);
     assert_eq!(offer.prompt.as_ref(), WORK_PROMPT);
@@ -194,10 +198,13 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     let (holder, run) = chat(&mut world);
     let copy_ref = run.workspace.repositories[0].push.as_deref().unwrap();
     let offer_ref = &run.workspace.repositories[0].copy.as_ref().unwrap().offer;
-    let raw = deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
+    let raw = world.run_push_edit(&run, copy_ref, b"chat.txt", b"Checked edit", 1);
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None) };
+    deliver_as(&mut world, &run, raw, facts);
     let head = translate::commit(raw);
     let (pool, before) = test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
     let change = world.root.deployment().tasks + 1;
+    let accepting = world.env.wall;
     let answer = accept(&mut world, ACCEPT, goal_call(holder, 1));
     let (goal, goals) = work_started(&answer, Some(change));
     let no_goals: &[u64] = &[];
@@ -210,10 +217,13 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     let copy_row = copy(&world, holder);
     let offer = copy_row.offer(1).unwrap();
     assert_eq!(offer.state, State::Started { task: goal });
+    assert_eq!(offer.prompt.as_ref(), b"First this lands after CI; then the work starts. It lands nothing by itself. The chat wakes when what lands first lands, or when it won't.");
+    let linked = copy_row.change.unwrap();
     assert_eq!(
-        copy_row.change,
-        Some(forge_top::CopyChange { task: change, offer: 1, landed: false, onto: None, commit: Some(head) })
+        (linked.task, linked.offer, linked.landed, linked.onto, linked.commit),
+        (change, 1, false, None, Some(head))
     );
+    assert!((accepting..=world.env.wall).contains(&linked.wake.expect("preliminary landing took wake")));
     let handed = live_task(&world, change);
     assert_eq!(handed.requester, tasks::Party::Person(1));
     assert_eq!(handed.funder, pool);
@@ -277,6 +287,69 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     world.close();
 }
 
+#[test]
+fn a_chats_landing_wait_is_listed_while_parked_until_landing() {
+    const OFFER: u32 = 1;
+    const WORK_AGAIN: u8 = 187;
+    let mut world = goal_world(unadopted_milestone(), land_with_ci().as_bytes());
+    let (holder, run) = chat(&mut world);
+    let copy_ref = run.workspace.repositories[0].push.as_deref().expect("copy ref");
+    let head = world.run_push_edit(&run, copy_ref, b"chat.txt", b"Checked edit", 1);
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(LAND), None) };
+    deliver_as(&mut world, &run, head, facts);
+    let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) =
+        accept(&mut world, ACCEPT, accept_request(holder, OFFER))
+    else {
+        panic!("the offer opens its landing change");
+    };
+    let since = copy(&world, holder).change.expect("linked change").wake.expect("waking offer");
+    let landing_wait = Wait {
+        task: holder,
+        kind: WaitKind::Step,
+        object: WaitObject::Procedure {
+            step: COPY_LANDING,
+            things: skein_lib::List::from_boxed(Box::new([Thing {
+                what: THING_OFFER,
+                number: u64::from(OFFER),
+                owner: None,
+            }])),
+        },
+        since,
+        bound: Bound::None(Unbounded::Behind(change)),
+        hears: Some(tasks::EscalationHolder::Person(jig_test_profile::fixtures::QUERY_REQUESTER)),
+        deferral: None,
+    };
+    assert_chat_landing_wait(&mut world, &landing_wait, true);
+    let next = say(&mut world, holder, WORK_AGAIN);
+    assert_chat_landing_wait(&mut world, &landing_wait, false);
+    reply(&mut world, &next, engine::Parts::none());
+    assert_chat_landing_wait(&mut world, &landing_wait, true);
+    wait_landed(&mut world, CHANNEL, holder, change, head);
+    assert_chat_landing_wait(&mut world, &landing_wait, false);
+    world.close();
+}
+
+fn assert_chat_landing_wait(world: &mut World, wait: &Wait, visible: bool) {
+    let holder = wait.task;
+    let reads::Answer::Document(document) = world.party_read(reads::Read::Task { task: holder }) else {
+        panic!("chat document")
+    };
+    let documents::Document::Task(chat) = *document else { panic!("task document") };
+    if visible {
+        assert_eq!(chat.waits.as_slice().first(), Some(wait));
+        assert_eq!(chat.wait.as_ref(), Some(wait));
+    } else {
+        assert!(!chat.waits.iter().any(|row| row.object == wait.object), "{:?}", chat.waits);
+        assert!(chat.wait.as_ref().is_none_or(|row| row.object != wait.object));
+    }
+    let query = documents::TaskQuery { project: Some(PROJECT), ..jig_test_profile::fixtures::own_tasks() };
+    let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query, live: None, ended: None }) else {
+        panic!("chat's project task lines")
+    };
+    let line = page.live.iter().find(|line| line.chip.number == holder).expect("chat line");
+    assert_eq!(line.wait, chat.wait);
+}
+
 fn assert_origin(world: &World, task: u64, origin: &WorkOrigin) {
     let work = test_access::core(world.root.test_engine()).work(task).expect("live work");
     assert_eq!(work.origin.as_ref(), Some(origin), "start snapshot of work {task}");
@@ -310,6 +383,7 @@ fn a_refused_goal_leaves_its_landing_and_the_next_accept_reuses_it() {
     );
     assert_eq!(world.root.deployment().tasks, change, "only the change was created");
     let linked = forge_top::CopyChange {
+        wake: None,
         task: change,
         offer: 1,
         landed: false,

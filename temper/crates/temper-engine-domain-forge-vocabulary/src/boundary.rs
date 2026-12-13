@@ -4255,6 +4255,14 @@ pub enum Request {
         change: u64,
         merge: skein_forge::api::Commit,
     },
+    /// A chat's linked change ended, with the choice of the offer it took last.
+    CopyChangeEnded {
+        chat: u64,
+        change: u64,
+        offer: u32,
+        class: Class,
+        merge: Option<skein_forge::api::Commit>,
+    },
     AskDropped {
         change: u64,
         words: Box<[u8]>,

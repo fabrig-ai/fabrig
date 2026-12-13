@@ -1,4 +1,4 @@
-//! Procedure wait reports (jig/docs/design/domain/engine/waits.md, 6).
+//! Connector wait reports (jig/docs/design/domain/engine/waits.md, 6).
 use crate::engine::Request;
 use crate::{Bound, Core, Figures, Limits, Output, ReportRefusal, Reported, ReportedBound, Wait, WaitKind, WaitObject};
 use jig_domain_contract as contract;
@@ -41,7 +41,8 @@ pub(crate) fn report(
     }
     core.waits.alarms_mut().changed(task);
     core.touch_task_number(&env.limits, task);
-    tell(core, connector, task, &mut out);
+    let row = core.tasks.task(task).expect("the report names a live task");
+    tell_procedure(core, row, &mut out);
     out
 }
 
@@ -50,17 +51,18 @@ pub(crate) fn report(
 pub(crate) fn task_saved(core: &Core, task: u64, out: &mut Queue<Output>) {
     let Some(report) = core.waits.report(task) else { return };
     let Some(row) = core.tasks.task(task) else { return };
-    let tasks::Executor::Procedure { connector, .. } = row.executor() else { return };
     for wait in report {
         if wait.kind == WaitKind::SignOff {
-            tell(core, connector, task, out);
+            tell_procedure(core, row, out);
             return;
         }
     }
 }
 
-fn tell(core: &Core, connector: u16, task: u64, out: &mut Queue<Output>) {
-    let row = core.tasks.task(task).expect("the report names its live procedure");
+// Only a procedure's owner gets the task's full wait facts. A topic lets a connector report, not read them.
+fn tell_procedure(core: &Core, row: &tasks::TaskRecord, out: &mut Queue<Output>) {
+    let tasks::Executor::Procedure { connector, .. } = row.executor() else { return };
+    let task = row.number;
     let waits = core.inspection_wait_facts(row);
     out.push(Output::Port(Request::Ask(
         contract::Connector(connector),
@@ -73,16 +75,37 @@ fn admit(core: &Core, connector: u16, task: u64, waits: &[Reported]) -> Result<(
     if let tasks::Phase::Ended(_) = row.phase {
         return Err(ReportRefusal::NotLive);
     }
-    let tasks::Executor::Procedure { connector: owner, .. } = row.executor() else {
-        return Err(ReportRefusal::NotProcedure);
-    };
-    if owner != connector {
-        return Err(ReportRefusal::WrongConnector);
+    match row.executor() {
+        tasks::Executor::Procedure { connector: owner, .. } => {
+            if owner != connector {
+                return Err(ReportRefusal::WrongConnector);
+            }
+        }
+        tasks::Executor::Agent { .. } => {
+            if !holds_topic(row, connector) {
+                return Err(ReportRefusal::NotProcedure);
+            }
+        }
+        tasks::Executor::Person(_) | tasks::Executor::Job { .. } => return Err(ReportRefusal::NotProcedure),
     }
     check_report(waits, core.config.wait_limits().waits)
 }
 
-/// Check what a procedure's replacement report may hold, independent of its task.
+fn holds_topic(row: &tasks::TaskRecord, connector: u16) -> bool {
+    for subscription in &row.subscriptions {
+        match subscription.kind {
+            tasks::SubscriptionKind::Topic { connector: owner, .. } => {
+                if owner == connector {
+                    return true;
+                }
+            }
+            tasks::SubscriptionKind::Task { .. } | tasks::SubscriptionKind::Timer { .. } => {}
+        }
+    }
+    false
+}
+
+/// Check what a connector's replacement report may hold, independent of its task.
 pub fn check_report(waits: &[Reported], figures: Figures) -> Result<(), ReportRefusal> {
     if waits.len() > 4 {
         return Err(ReportRefusal::TooManyWaits);

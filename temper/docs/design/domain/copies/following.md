@@ -9,7 +9,9 @@ section 8 draws from. Revised on 2026-12-04 from
 `../../draft/autonomy-dial.md`, 5.2. Revised again on 2026-12-06 from
 `../../draft/answered-where-asked.md`, 4 to 7, so that a question of
 its work is the chat's to answer, as a goal's builders' questions are
-the goal's (4 and 5).
+the goal's (4 and 5); and on 2026-12-13 so that the chat hears its own
+change's end in the same lines, woken by it where its offer asked
+(3; `wake.md`).
 
 ## 1. In one page
 
@@ -60,7 +62,9 @@ hold no copy, start no work by an offer, and run as before.
 Each is news the forge tells the chat (jig's `NewsClass::Kept`): a line in
 its timeline, read at its next turn, never waking it. A chat is woken
 for its work as it is today: by its delegates' results and questions and
-its person's answers to them (jig's `domain/tasks/messages.md`, 3).
+its person's answers to them (jig's `domain/tasks/messages.md`, 3); and
+by its own change's end where the offer it lands asked (*Its own
+change*, below; `wake.md`, 4).
 
 - **Every line read:** each is news of its own (jig's
   `domain/tasks/messages.md`, 2, *each*), an event and not a hint to
@@ -78,6 +82,15 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   own changes into its branch not: ``Your work landed: task T, `TITLE`,
   into BRANCH at COMMIT (offer K).``, T the change's task, TITLE its
   title, COMMIT the merge commit's 12 hex digits.
+- **Its own change:** the change an accept of its offer opened into its
+  base (`offers.md`, 3.1 and 3.4), linked to its copy though no root of
+  its work (2), is heard by lines of the same form: its landing by the
+  landing line above, K the offer its copy's record names; its end
+  without landing by ``Your work won't land: task T, `TITLE`, ENDING
+  (offer K).``, ENDING `failed: WHY`, WHY its ending's words, the finish
+  job's refusal among them (`offers.md`, 3.1, step 5), `was cancelled`,
+  or `ended with nothing to land: WORDS`. Each is a line of its work
+  for hearing, and wakes the chat where its offer asked (`wake.md`, 4).
 - **A red:** recorded or ended by a goal of its work (`../forge/reds.md`,
   3): ``Your work's goal T recorded red KEY at COMMIT (offer K): WHY``,
   and ``Your work's goal T ended red KEY (offer K): WHY``.
@@ -86,8 +99,8 @@ its person's answers to them (jig's `domain/tasks/messages.md`, 3).
   `domain/tasks/gatherings.md`, 4), reach the chat as its delegates'
   questions do, and are the chat's to answer (4 and 5); a question
   deeper in its work goes to its asker's requester, never the chat.
-- **Bounded:** each line within the core's message bound, TITLE and WHY
-  cut at a character's boundary to fit, the rest whole.
+- **Bounded:** each line within the core's message bound, TITLE, WHY and
+  WORDS cut at a character's boundary to fit, the rest whole.
 
 ## 4. Answering its work's questions
 
@@ -425,7 +438,9 @@ words, and answers its asker once it has the reply
 Focused, in the engine's world and the forge's; temper-client-tools' tests.
 
 - **Hearing:** a hand-over's landing, a goal's landing and a milestone's
-  goal's landing each a line, word for word; a goal's change into its
+  goal's landing each a line, word for word; the chat's own change's
+  landing, failure, cancel and end with nothing to land each a line,
+  word for word; a goal's change into its
   branch none; a red recorded and ended; none to a chat of today's
   pages; none after the close. Two lines sent between turns both read
   by the next, in order; past the inbox's room, merged.

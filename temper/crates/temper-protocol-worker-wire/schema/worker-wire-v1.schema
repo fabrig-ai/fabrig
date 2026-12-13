@@ -19,7 +19,7 @@ record DocumentsItem { tag: u64 name: bytes 1024 remote: bytes 1024 git: option 
 record WaitingFile { number: u64 name: bytes 128 size: u32 sha256: fixed 32 }
 record HandBounds { file_bytes: u32 files: u32 bytes: u32 }
 record FilesItem { received: bytes 1024 to_hand: bytes 1024 waiting: list 16 WaitingFile hand: HandBounds }
-versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none confined: bool = false }
+versioned record Items { repositories: list 64 Repository rerun: option u32 = none hook_timeout_max_seconds: u32 = 3600 droppable documents: option DocumentsItem = none read_goals: bool = false offer_answers: bool = false check_offer_way: bool = false files: option FilesItem = none confined: bool = false read_offer_wake: bool = false }
 
 # A job's command path and bounded request file (temper/docs/design/protocol/tooling.md, 2 and 6).
 record JobSpec { command: bytes 4096 request: bytes 1048576 refusal: bool = false droppable result: u32 = 512 droppable outdated: bool = false }
@@ -70,7 +70,7 @@ record Goal { name: bytes 32 title: bytes 120 after: list 16 bytes 32 budget: op
 record Goals { goals: list 16 Goal }
 record GoalsFault { line: u32 why: bytes 16512 }
 enum DeliveryGoals { not_read, none, read: Goals, fault: GoalsFault }
-record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none goals: DeliveryGoals = not_read }
+record OfferFacts { title: bytes 256 body: bytes 16384 finish: FinishHook way: option bytes 32 = none hook: option bytes 64 = none goals: DeliveryGoals = not_read wake: bool = false }
 enum DocumentEdit { added, changed, removed }
 record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
