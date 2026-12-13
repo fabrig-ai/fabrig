@@ -131,9 +131,10 @@ fn temper_roots_round_trip_in_their_carried_directions() {
     use skein_codec::{layout::Mode, schema::parse};
     // One new field in the reach of each root, and a removed field with a
     // default on the way back. The payloads use the real temper encoders.
+    // The Items marker goes after its last field, the wake-reader flag.
     let mut text = wire::TEXT.replace("account: option u64 save:", "dropped account: option u64 = none save:");
     for end in [
-        "confined: bool = false }",
+        "read_offer_wake: bool = false }",
         "replayed: list 64 Replayed = [] }",
         "record Guides { guides: list 64 Guide }",
         "unhanded_more: u32 = 0 }",
