@@ -146,8 +146,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
 - **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
-  `chat`, takes charter 2's models, hosts and tools, its `shell`
-  included, wherever they are read. The stock implementer enables
+  `chat`, takes charter 2's models and tools, its `shell` included,
+  wherever they are read, and keeps host families of its own: jig's
+  capability link from charter 2 to 17 leaves the target's host
+  families its own. The stock implementer enables
   `shell`, so a stock chat can run commands in its copy without a
   settings edit. A deployment can disable it for both with a `shell =
   false` overlay on charter 2, or override it for chat alone on charter
