@@ -2,8 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [repairs.md](repairs.md).
 
-- **Not yet:** 1, *A handed change's repairs are its copy's*: a repair held for its copy keeps no cause, so its panel says CI failed whatever asked for it (`temper-engine-domain-forge/src/panel.rs`, `WaitingCopy`) [in flight: change 40465].
-
 
 
 
