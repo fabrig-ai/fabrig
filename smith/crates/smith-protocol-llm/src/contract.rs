@@ -122,7 +122,8 @@ fn text_branch(json: &mut Encoder, form: &[u8], text_name: &[u8], text: &run::ou
     json.key(b"properties");
     json.object_start();
     const_string(json, b"form", form);
-    bounded_string(json, text_name, text.max, false);
+    string_bounds(json, text_name, text.max, false);
+    json.object_end();
     if !text.fields.is_empty() {
         json.key(b"fields");
         fields_schema(json, &text.fields);
@@ -142,7 +143,8 @@ fn verdict_branch(json: &mut Encoder, verdict: &run::outcome::VerdictRule) {
     json.object_start();
     const_string(json, b"form", b"verdict");
     const_string(json, b"label", &verdict.name);
-    bounded_string(json, b"text", verdict.text_max, false);
+    string_bounds(json, b"text", verdict.text_max, false);
+    json.object_end();
     json.key(b"fields");
     fields_schema(json, &verdict.fields);
     json.key(b"items");
@@ -187,7 +189,7 @@ fn fields_schema(json: &mut Encoder, fields: &[run::outcome::FieldRule]) {
     json.key(b"properties");
     json.object_start();
     for field in fields {
-        bounded_string(json, &field.name, field.max, true);
+        bounded_string(json, field);
     }
     json.object_end();
     json.key(b"required");
@@ -207,7 +209,18 @@ fn object_type(json: &mut Encoder) {
     json.string(b"object");
 }
 
-fn bounded_string(json: &mut Encoder, name: &[u8], maximum: u32, nonempty: bool) {
+fn bounded_string(json: &mut Encoder, field: &run::outcome::FieldRule) {
+    string_bounds(json, &field.name, field.max, true);
+    if let Some(line) = &field.line {
+        let optional = if field.optional { b"optional; if given, ".as_slice() } else { b"" };
+        let max = skein_lib::Decimal::of(u64::from(field.max));
+        json.key(b"description");
+        json.string_parts(&[optional, b"nonempty, at most ", max.as_bytes(), b" bytes. ", line]);
+    }
+    json.object_end();
+}
+
+fn string_bounds(json: &mut Encoder, name: &[u8], maximum: u32, nonempty: bool) {
     json.key(name);
     json.object_start();
     json.key(b"type");
@@ -218,7 +231,6 @@ fn bounded_string(json: &mut Encoder, name: &[u8], maximum: u32, nonempty: bool)
     }
     json.key(b"maxLength");
     json.unsigned(u64::from(maximum));
-    json.object_end();
 }
 
 fn const_string(json: &mut Encoder, name: &[u8], value: &[u8]) {

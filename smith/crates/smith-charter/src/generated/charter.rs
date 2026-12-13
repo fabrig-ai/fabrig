@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 5;
 pub const LAYOUT: [u8; 32] = [
-    0x06, 0xdc, 0x08, 0x7e, 0x83, 0x85, 0x36, 0x75, 0x62, 0xb6, 0x36, 0x9e, 0x00, 0x22, 0x5e, 0xd8, 0x70, 0x6f, 0x65,
-    0x4b, 0xe3, 0xf3, 0xdf, 0x2b, 0x3b, 0x70, 0xba, 0xea, 0x99, 0x25, 0xb5, 0x52,
+    0x3c, 0x02, 0x85, 0x6a, 0x2d, 0x38, 0x9c, 0xa1, 0x17, 0xfa, 0x70, 0xd4, 0xdb, 0xcb, 0xce, 0xa5, 0x82, 0x79, 0xd2,
+    0x61, 0xe1, 0x0d, 0x13, 0xc0, 0xf6, 0xdb, 0xaf, 0x51, 0xc5, 0xef, 0xda, 0x26,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -23,6 +23,7 @@ pub struct Limits {
     pub host_tool_description: u32,
     pub host_tool_input: u32,
     pub field_rule_name: u32,
+    pub field_rule_line_some: u32,
     pub text_rule_fields: u32,
     pub item_kind_kind: u32,
     pub item_kind_fields: u32,
@@ -61,6 +62,7 @@ pub const CEILINGS: Limits = Limits {
     host_tool_description: 8_192,
     host_tool_input: 65_536,
     field_rule_name: 64,
+    field_rule_line_some: 512,
     text_rule_fields: 32,
     item_kind_kind: 64,
     item_kind_fields: 32,
@@ -99,6 +101,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "host_tool_description",
     "host_tool_input",
     "field_rule_name",
+    "field_rule_line_some",
     "text_rule_fields",
     "item_kind_kind",
     "item_kind_fields",
@@ -140,6 +143,7 @@ impl Limits {
             self.host_tool_description,
             self.host_tool_input,
             self.field_rule_name,
+            self.field_rule_line_some,
             self.text_rule_fields,
             self.item_kind_kind,
             self.item_kind_fields,
@@ -182,6 +186,7 @@ impl Limits {
             host_tool_description: self.host_tool_description.min(most),
             host_tool_input: self.host_tool_input.min(most),
             field_rule_name: self.field_rule_name.min(most),
+            field_rule_line_some: self.field_rule_line_some.min(most),
             text_rule_fields: self.text_rule_fields.min(most),
             item_kind_kind: self.item_kind_kind.min(most),
             item_kind_fields: self.item_kind_fields.min(most),
@@ -233,6 +238,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HOST_TOOL_DESCRIPTION,
     paths::HOST_TOOL_INPUT,
     paths::FIELD_RULE_NAME,
+    paths::FIELD_RULE_LINE,
     paths::TEXT_RULE_FIELDS,
     paths::ITEM_KIND_KIND,
     paths::ITEM_KIND_FIELDS,
@@ -296,6 +302,7 @@ pub mod paths {
     pub const FIELD_RULE_NAME: Path = Path::new("FieldRule.name");
     pub const FIELD_RULE_MAX: Path = Path::new("FieldRule.max");
     pub const FIELD_RULE_OPTIONAL: Path = Path::new("FieldRule.optional");
+    pub const FIELD_RULE_LINE: Path = Path::new("FieldRule.line");
     pub const FIELD_RULE_TAIL: Path = Path::new("FieldRule (tail)");
     pub const TEXT_RULE_MAX: Path = Path::new("TextRule.max");
     pub const TEXT_RULE_FIELDS: Path = Path::new("TextRule.fields");
@@ -695,6 +702,7 @@ pub struct FieldRule {
     pub name: Box<[u8]>,
     pub max: u32,
     pub optional: bool,
+    pub line: Option<Box<[u8]>>,
 }
 
 // Record: FieldRule.
@@ -703,11 +711,13 @@ impl FieldRule {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, field_rule_name) },
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, field_rule_line_some) },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 9;
+    pub const ENCODED_AT_ZERO: u64 = 14;
 }
 
 impl Record for FieldRule {
@@ -735,6 +745,7 @@ impl Record for FieldRule {
         field::write(field::Text { limit: limits.field_rule_name.min(CEILINGS.field_rule_name) }, &self.name, limits, out, paths::FIELD_RULE_NAME)?;
         field::write(field::U32, &self.max, limits, out, paths::FIELD_RULE_MAX)?;
         field::write(field::Boolean, &self.optional, limits, out, paths::FIELD_RULE_OPTIONAL)?;
+        field::write(field::Optional { item: field::Text { limit: limits.field_rule_line_some.min(CEILINGS.field_rule_line_some) } }, &self.line, limits, out, paths::FIELD_RULE_LINE)?;
         Ok(())
     }
 
@@ -743,6 +754,7 @@ impl Record for FieldRule {
             name: field::read(field::Text { limit: limits.field_rule_name.min(CEILINGS.field_rule_name) }, limits, reader, paths::FIELD_RULE_NAME)?,
             max: field::read(field::U32, limits, reader, paths::FIELD_RULE_MAX)?,
             optional: field::read(field::Boolean, limits, reader, paths::FIELD_RULE_OPTIONAL)?,
+            line: field::read(field::Optional { item: field::Text { limit: limits.field_rule_line_some.min(CEILINGS.field_rule_line_some) } }, limits, reader, paths::FIELD_RULE_LINE)?,
         })
     }
 }
@@ -790,14 +802,14 @@ impl Record for TextRule {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U32, &self.max, limits, out, paths::TEXT_RULE_MAX)?;
-        field::write(field::Sequence { limit: limits.text_rule_fields.min(CEILINGS.text_rule_fields), minimum: 9, item: field::Nested }, &self.fields, limits, out, paths::TEXT_RULE_FIELDS)?;
+        field::write(field::Sequence { limit: limits.text_rule_fields.min(CEILINGS.text_rule_fields), minimum: 10, item: field::Nested }, &self.fields, limits, out, paths::TEXT_RULE_FIELDS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             max: field::read(field::U32, limits, reader, paths::TEXT_RULE_MAX)?,
-            fields: field::read(field::Sequence { limit: limits.text_rule_fields.min(CEILINGS.text_rule_fields), minimum: 9, item: field::Nested }, limits, reader, paths::TEXT_RULE_FIELDS)?,
+            fields: field::read(field::Sequence { limit: limits.text_rule_fields.min(CEILINGS.text_rule_fields), minimum: 10, item: field::Nested }, limits, reader, paths::TEXT_RULE_FIELDS)?,
         })
     }
 }
@@ -845,14 +857,14 @@ impl Record for ItemKind {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.item_kind_kind.min(CEILINGS.item_kind_kind) }, &self.kind, limits, out, paths::ITEM_KIND_KIND)?;
-        field::write(field::Sequence { limit: limits.item_kind_fields.min(CEILINGS.item_kind_fields), minimum: 9, item: field::Nested }, &self.fields, limits, out, paths::ITEM_KIND_FIELDS)?;
+        field::write(field::Sequence { limit: limits.item_kind_fields.min(CEILINGS.item_kind_fields), minimum: 10, item: field::Nested }, &self.fields, limits, out, paths::ITEM_KIND_FIELDS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             kind: field::read(field::Text { limit: limits.item_kind_kind.min(CEILINGS.item_kind_kind) }, limits, reader, paths::ITEM_KIND_KIND)?,
-            fields: field::read(field::Sequence { limit: limits.item_kind_fields.min(CEILINGS.item_kind_fields), minimum: 9, item: field::Nested }, limits, reader, paths::ITEM_KIND_FIELDS)?,
+            fields: field::read(field::Sequence { limit: limits.item_kind_fields.min(CEILINGS.item_kind_fields), minimum: 10, item: field::Nested }, limits, reader, paths::ITEM_KIND_FIELDS)?,
         })
     }
 }
@@ -910,7 +922,7 @@ impl Record for VerdictRule {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Text { limit: limits.verdict_rule_label.min(CEILINGS.verdict_rule_label) }, &self.label, limits, out, paths::VERDICT_RULE_LABEL)?;
         field::write(field::U32, &self.text_max, limits, out, paths::VERDICT_RULE_TEXT_MAX)?;
-        field::write(field::Sequence { limit: limits.verdict_rule_fields.min(CEILINGS.verdict_rule_fields), minimum: 9, item: field::Nested }, &self.fields, limits, out, paths::VERDICT_RULE_FIELDS)?;
+        field::write(field::Sequence { limit: limits.verdict_rule_fields.min(CEILINGS.verdict_rule_fields), minimum: 10, item: field::Nested }, &self.fields, limits, out, paths::VERDICT_RULE_FIELDS)?;
         field::write(field::U32, &self.least, limits, out, paths::VERDICT_RULE_LEAST)?;
         field::write(field::U32, &self.most, limits, out, paths::VERDICT_RULE_MOST)?;
         field::write(field::Sequence { limit: limits.verdict_rule_kinds.min(CEILINGS.verdict_rule_kinds), minimum: 8, item: field::Nested }, &self.kinds, limits, out, paths::VERDICT_RULE_KINDS)?;
@@ -921,7 +933,7 @@ impl Record for VerdictRule {
         Ok(Self {
             label: field::read(field::Text { limit: limits.verdict_rule_label.min(CEILINGS.verdict_rule_label) }, limits, reader, paths::VERDICT_RULE_LABEL)?,
             text_max: field::read(field::U32, limits, reader, paths::VERDICT_RULE_TEXT_MAX)?,
-            fields: field::read(field::Sequence { limit: limits.verdict_rule_fields.min(CEILINGS.verdict_rule_fields), minimum: 9, item: field::Nested }, limits, reader, paths::VERDICT_RULE_FIELDS)?,
+            fields: field::read(field::Sequence { limit: limits.verdict_rule_fields.min(CEILINGS.verdict_rule_fields), minimum: 10, item: field::Nested }, limits, reader, paths::VERDICT_RULE_FIELDS)?,
             least: field::read(field::U32, limits, reader, paths::VERDICT_RULE_LEAST)?,
             most: field::read(field::U32, limits, reader, paths::VERDICT_RULE_MOST)?,
             kinds: field::read(field::Sequence { limit: limits.verdict_rule_kinds.min(CEILINGS.verdict_rule_kinds), minimum: 8, item: field::Nested }, limits, reader, paths::VERDICT_RULE_KINDS)?,
@@ -972,14 +984,14 @@ impl Record for ChangeRule {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Boolean, &self.checks_must_pass, limits, out, paths::CHANGE_RULE_CHECKS_MUST_PASS)?;
-        field::write(field::Sequence { limit: limits.change_rule_fields.min(CEILINGS.change_rule_fields), minimum: 9, item: field::Nested }, &self.fields, limits, out, paths::CHANGE_RULE_FIELDS)?;
+        field::write(field::Sequence { limit: limits.change_rule_fields.min(CEILINGS.change_rule_fields), minimum: 10, item: field::Nested }, &self.fields, limits, out, paths::CHANGE_RULE_FIELDS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             checks_must_pass: field::read(field::Boolean, limits, reader, paths::CHANGE_RULE_CHECKS_MUST_PASS)?,
-            fields: field::read(field::Sequence { limit: limits.change_rule_fields.min(CEILINGS.change_rule_fields), minimum: 9, item: field::Nested }, limits, reader, paths::CHANGE_RULE_FIELDS)?,
+            fields: field::read(field::Sequence { limit: limits.change_rule_fields.min(CEILINGS.change_rule_fields), minimum: 10, item: field::Nested }, limits, reader, paths::CHANGE_RULE_FIELDS)?,
         })
     }
 }
@@ -1893,6 +1905,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.host_tool_description,
     CEILINGS.host_tool_input,
     CEILINGS.field_rule_name,
+    CEILINGS.field_rule_line_some,
     CEILINGS.text_rule_fields,
     CEILINGS.item_kind_kind,
     CEILINGS.item_kind_fields,

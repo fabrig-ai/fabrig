@@ -319,6 +319,25 @@ mod tests {
     }
 
     #[test]
+    fn a_field_line_round_trips_at_the_wire_bound() {
+        const LINE_BYTES: usize = 512;
+        let endpoints = test_endpoints();
+        let mut charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();
+        let line = "é".repeat(LINE_BYTES / 'é'.len_utf8());
+        charter.grants.deliver = Some(run::outcome::ChangeSpec {
+            checks_must_pass: false,
+            fields: Box::new([run::outcome::FieldRule {
+                name: b"way".as_slice().into(),
+                max: 32,
+                optional: true,
+                line: Some(line.as_bytes().into()),
+            }]),
+        });
+        let bytes = encode_charter(&charter, &wire::CEILINGS, &endpoints).expect("exact field line bound");
+        assert_eq!(crate::decode_charter(&bytes, &wire::CEILINGS, &endpoints), Ok(charter));
+    }
+
+    #[test]
     fn standalone_llm_decodes_like_the_second_model_of_a_charter() {
         let endpoints = test_endpoints();
         let mut charter = crate::decode_charter(&charter_fixture(), &wire::CEILINGS, &endpoints).unwrap();

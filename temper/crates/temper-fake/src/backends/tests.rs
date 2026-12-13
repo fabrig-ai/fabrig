@@ -322,7 +322,7 @@ fn check_copy_call(name: &[u8], arguments: &[u8]) {
             (b"way".as_slice(), 32, true),
         ]
         .into_iter()
-        .map(|(name, max, optional)| run::outcome::FieldRule { name: name.into(), max, optional })
+        .map(|(name, max, optional)| run::outcome::FieldRule { name: name.into(), max, optional, line: None })
         .collect(),
     };
     let prompt = llm::Prompt {

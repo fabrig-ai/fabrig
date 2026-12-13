@@ -143,7 +143,7 @@ fn text_started(failure: bool, cap: u64) -> Referee<Meeting> {
     let mut referee = Referee::new(Meeting::default());
     let rule = TextSpec {
         max: 8,
-        fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 3 }]),
+        fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 3, line: None }]),
     };
     referee.observe(
         Time::ZERO,

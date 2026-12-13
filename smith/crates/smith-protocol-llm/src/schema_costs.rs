@@ -32,7 +32,7 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
     one = empty.clone();
     one.failure = Some(text);
     let failure = difference(difference(length(&finish_schema(&one, u32::MAX)?)?, bare_finish)?, 1)?;
-    let field = FieldRule { optional: true, name: Box::new([]), max: 0 };
+    let field = FieldRule { optional: true, name: Box::new([]), max: 0, line: None };
     one = empty.clone();
     one.report = Some(TextSpec { max: 0, fields: Box::new([field.clone()]) });
     let text_field_first =
@@ -42,14 +42,17 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
     let first_field = length(&deliver_schema(&fields, u32::MAX)?)?;
     fields.fields = Box::new([field.clone(), field.clone()]);
     let next_field = length(&deliver_schema(&fields, u32::MAX)?)?;
-    let required = FieldRule { optional: false, ..field };
+    let required = FieldRule { optional: false, ..field.clone() };
     fields.fields = Box::new([required.clone()]);
-    let required_name = difference(length(&deliver_schema(&fields, u32::MAX)?)?, first_field)?;
-    fields.fields = Box::new([required.clone(), required]);
+    let first_required = length(&deliver_schema(&fields, u32::MAX)?)?;
+    let required_name = difference(first_required, first_field)?;
+    fields.fields = Box::new([required.clone(), required.clone()]);
     let required_join = difference(
         difference(length(&deliver_schema(&fields, u32::MAX)?)?, next_field)?,
         required_name.checked_mul(2).ok_or(Error::Limit)?,
     )?;
+    let optional_description = description_cost(&mut fields, field, first_field)?;
+    let required_description = description_cost(&mut fields, required, first_required)?;
     let verdict = VerdictRule {
         name: Box::new([]),
         text_max: 0,
@@ -82,6 +85,8 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
         field_first: difference(difference(first_field, deliver)?, 1)?,
         text_field_first,
         field_next: difference(difference(next_field, first_field)?, 1)?,
+        optional_description,
+        required_description,
         required_name,
         required_join,
         verdict_first: difference(difference(first_verdict, bare_finish)?, 3)?,
@@ -90,6 +95,12 @@ pub fn schema_costs() -> Result<SchemaCosts, Error> {
         kind_next: next_kind.checked_sub(first_kind).ok_or(Error::Limit)?,
         escaped: escaped()?,
     })
+}
+
+fn description_cost(change: &mut ChangeSpec, field: FieldRule, bare: u64) -> Result<u64, Error> {
+    change.fields = Box::new([FieldRule { line: Some(Box::new([])), ..field }]);
+    // The sample's line is empty and its maximum contributes one digit to the description.
+    difference(difference(length(&deliver_schema(change, u32::MAX)?)?, bare)?, 1)
 }
 
 #[expect(clippy::unnecessary_wraps, reason = "retains the private accounting signature across its callers")]

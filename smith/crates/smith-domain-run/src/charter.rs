@@ -333,6 +333,9 @@ pub(crate) fn check(charter: &Charter, workspace: Option<&crate::Workspace>, lim
         Some(_) | None => return Err(Invalid::TooLarge),
     }
     crate::workspace::check(workspace, limits)?;
+    if !outcome::valid_lines(outcome, grants.deliver.as_ref()) {
+        return Err(Invalid::MalformedCharter);
+    }
     if count(grants.host_tools.len()) > limits.host_tools
         || repeated_host_tool(&grants.host_tools)
         || !valid_host_tools(&grants.host_tools, limits)

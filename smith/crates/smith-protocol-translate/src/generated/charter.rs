@@ -81,21 +81,35 @@ pub fn host_tool_to_domain(record: smith_charter::v5::HostTool) -> smith_domain:
 
 #[must_use]
 pub fn field_rule_to_record(value: &smith_domain::run::outcome::FieldRule) -> smith_charter::v5::FieldRule {
-    let smith_domain::run::outcome::FieldRule { name: field_000000, max: field_000001, optional: field_000002 } = value;
+    let smith_domain::run::outcome::FieldRule { name: field_000000, max: field_000001, optional: field_000002, line: field_000003 } = value;
     smith_charter::v5::FieldRule {
         name: field_000000.clone(),
         max: *field_000001,
-        optional: *field_000002
+        optional: *field_000002,
+        line: match field_000003 {
+            Some(item) => {
+                let converted = item.clone();
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
 #[must_use]
 pub fn field_rule_to_domain(record: smith_charter::v5::FieldRule) -> smith_domain::run::outcome::FieldRule {
-    let smith_charter::v5::FieldRule { name: field_000000, max: field_000001, optional: field_000002 } = record;
+    let smith_charter::v5::FieldRule { name: field_000000, max: field_000001, optional: field_000002, line: field_000003 } = record;
     smith_domain::run::outcome::FieldRule {
         name: field_000000,
         max: field_000001,
-        optional: field_000002
+        optional: field_000002,
+        line: match field_000003 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

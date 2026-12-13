@@ -656,6 +656,8 @@ fn drawn_contract_schema_costs_equal_every_rendered_byte() {
     let costs = crate::schema_costs().expect("startup renderer costs");
     let mut rng = Rng::new(46_106);
     let words = [b"plain".as_slice(), b"\\\"", b"\n\t\x01", "é😀".as_bytes()];
+    let lines = [None, Some(b"".as_slice()), Some(b"Use \\\"quoted\\\" text."), Some("Réponse 😀".as_bytes())];
+    let mut line_rng = Rng::new(46_107);
     for _ in 0_u32..512 {
         let mut fields = || {
             (0..rng.next_u64() % 5)
@@ -663,6 +665,7 @@ fn drawn_contract_schema_costs_equal_every_rendered_byte() {
                     optional: rng.next_u64() % 2 == 0,
                     name: words[usize::try_from(rng.next_u64() % 4).expect("word index")].into(),
                     max: u32::try_from(rng.next_u64() & u64::from(u32::MAX)).expect("u32 cap"),
+                    line: lines[usize::try_from(line_rng.next_u64() % 4).expect("line index")].map(Box::from),
                 })
                 .collect::<Vec<_>>()
                 .into_boxed_slice()
@@ -1265,7 +1268,7 @@ fn every_direct_inventory_serves_only_object_input_schemas() {
     let empty = OutcomeSpec { change: None, verdicts: Box::default(), report: None, failure: None };
     let delivery = ChangeSpec {
         checks_must_pass: true,
-        fields: Box::new([FieldRule { optional: false, name: b"title".as_slice().into(), max: 128 }]),
+        fields: Box::new([FieldRule { optional: false, name: b"title".as_slice().into(), max: 128, line: None }]),
     };
     let contract = OutcomeSpec {
         change: Some(delivery.clone()),

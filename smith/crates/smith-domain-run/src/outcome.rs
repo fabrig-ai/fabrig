@@ -36,6 +36,8 @@ pub struct FieldRule {
     pub max: u32,
     /// Whether the field may be omitted entirely.
     pub optional: bool,
+    /// Host description after the bounds: UTF-8, at most 512 bytes, with no control characters.
+    pub line: Option<Box<[u8]>>,
 }
 
 /// Host field contract for a final Change or separately granted mid-run delivery.
@@ -504,6 +506,52 @@ fn fits(cost: Option<u64>, max: u64) -> bool {
     }
 }
 
+pub(crate) const FIELD_LINE_BYTES: usize = 512;
+
+pub(crate) fn valid_lines(spec: &OutcomeSpec, deliver: Option<&ChangeSpec>) -> bool {
+    for change in [spec.change.as_ref(), deliver].into_iter().flatten() {
+        if !valid_field_lines(&change.fields) {
+            return false;
+        }
+    }
+    for rule in [&spec.report, &spec.failure].into_iter().flatten() {
+        if !valid_field_lines(&rule.fields) {
+            return false;
+        }
+    }
+    for rule in &spec.verdicts {
+        if !valid_field_lines(&rule.fields) {
+            return false;
+        }
+        for kind in &rule.items.kinds {
+            if !valid_field_lines(&kind.fields) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+#[expect(clippy::disallowed_methods, reason = "typed starts also check field lines for UTF-8 and Unicode controls")]
+fn valid_field_lines(fields: &[FieldRule]) -> bool {
+    for field in fields {
+        if let Some(line) = &field.line {
+            if line.len() > FIELD_LINE_BYTES {
+                return false;
+            }
+            let Ok(text) = core::str::from_utf8(line) else {
+                return false;
+            };
+            for character in text.chars() {
+                if character.is_control() {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
 fn valid_fields(rules: &[FieldRule]) -> bool {
     for (at, rule) in rules.iter().enumerate() {
         if rule.name.is_empty() || rule.max == 0 {
@@ -547,7 +595,7 @@ fn min_verdict(rule: &VerdictRule) -> Option<u64> {
     base.checked_add(cost.checked_mul(u64::from(rule.items.min))?)
 }
 
-/// Checked owned rule containers and names beyond the inline charter.
+/// Checked owned rule containers and text beyond the inline charter.
 /// Overflow refuses charter admission rather than truncating its charge.
 pub(crate) fn cost(spec: &OutcomeSpec) -> Option<u64> {
     let mut cost: u64 = 0;
@@ -575,6 +623,9 @@ fn rule_fields_cost(rules: &[FieldRule]) -> Option<u64> {
     let mut cost: u64 = 0;
     for rule in rules {
         cost = cost.checked_add(fixed)?.checked_add(len(&rule.name)?)?;
+        if let Some(line) = &rule.line {
+            cost = cost.checked_add(len(line)?)?;
+        }
     }
     Some(cost)
 }
@@ -635,7 +686,7 @@ mod tests {
     use core::mem::size_of;
 
     fn rules(name: &[u8], max: u32) -> Box<[FieldRule]> {
-        Box::new([FieldRule { optional: false, name: name.into(), max }])
+        Box::new([FieldRule { optional: false, name: name.into(), max, line: None }])
     }
 
     fn fields(name: &[u8], value: &[u8]) -> Box<[Field]> {
@@ -846,7 +897,7 @@ mod tests {
         let mut rules = List::with_capacity(20);
         for index in 1..=20_u8 {
             rules
-                .push(FieldRule { optional: false, name: Box::new([index]), max: 1 })
+                .push(FieldRule { optional: false, name: Box::new([index]), max: 1, line: None })
                 .expect("room for twenty distinct rules");
         }
         let spec = OutcomeSpec {
@@ -903,8 +954,8 @@ mod tests {
         assert!(!is_valid(&spec, &LIMITS));
         let mut spec = specification();
         spec.report.as_mut().unwrap().fields = Box::new([
-            FieldRule { optional: false, name: b"x".as_slice().into(), max: 1 },
-            FieldRule { optional: false, name: b"x".as_slice().into(), max: 2 },
+            FieldRule { optional: false, name: b"x".as_slice().into(), max: 1, line: None },
+            FieldRule { optional: false, name: b"x".as_slice().into(), max: 2, line: None },
         ]);
         assert!(!is_valid(&spec, &LIMITS));
     }

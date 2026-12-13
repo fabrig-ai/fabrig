@@ -479,8 +479,8 @@ impl World {
             Contract::Change(run::outcome::ChangeSpec {
                 checks_must_pass: true,
                 fields: Box::new([
-                    run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256 },
-                    run::outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                    run::outcome::FieldRule { optional: false, name: b"title".as_slice().into(), max: 256, line: None },
+                    run::outcome::FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
                 ]),
             })
         } else {
@@ -528,6 +528,7 @@ impl World {
                         optional: false,
                         name: b"ticket".as_slice().into(),
                         max: 128,
+                        line: None,
                     }]),
                 })
             } else {

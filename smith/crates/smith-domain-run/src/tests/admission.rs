@@ -211,8 +211,8 @@ fn charters_beyond_the_limits_are_refused_as_invalid() {
                 change: Some(ChangeSpec {
                     checks_must_pass: true,
                     fields: Box::new([
-                        FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
-                        FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                        FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024, line: None },
+                        FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
                     ]),
                 }),
                 verdicts: Box::new([]),
@@ -223,6 +223,33 @@ fn charters_beyond_the_limits_are_refused_as_invalid() {
         },
     ));
     assert_eq!(harness.domain.runs(), 1);
+}
+
+fn charter_with_field_line(line: &[u8]) -> Charter {
+    let mut policy = text_charter(false);
+    policy.outcome.report.as_mut().expect("report").fields[0].line = Some(bytes(line));
+    policy
+}
+
+#[test]
+fn a_field_line_at_its_byte_bound_is_admitted() {
+    const LINE: [u8; crate::outcome::FIELD_LINE_BYTES] = [b'x'; crate::outcome::FIELD_LINE_BYTES];
+    let mut harness = Harness::new(LIMITS);
+    let requests = harness.start(1, charter_with_field_line(&LINE));
+    let Some(Request::Admitted { .. }) = requests.first() else { panic!("expected admission: {requests:?}") };
+}
+
+#[test]
+fn malformed_field_lines_are_refused_before_any_run_opens() {
+    const PAST_BOUND: [u8; crate::outcome::FIELD_LINE_BYTES + 1] = [b'x'; crate::outcome::FIELD_LINE_BYTES + 1];
+    for line in [PAST_BOUND.as_slice(), b"next\nline", "control \u{85}".as_bytes(), b"\xff"] {
+        let mut harness = Harness::new(LIMITS);
+        assert_eq!(
+            answered(harness.start(1, charter_with_field_line(line))),
+            (1, Answer::Refused(Refusal::Invalid(Invalid::MalformedCharter)))
+        );
+        assert_eq!(harness.domain.runs(), 0);
+    }
 }
 
 #[test]

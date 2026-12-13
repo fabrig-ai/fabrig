@@ -281,24 +281,19 @@ fn a_model_whose_speed_cannot_be_kept_goes_as_refused() {
     assert_eq!(answer, crate::ModelAnswer::Refused(crate::ModelWords { words: SPEED_REFUSAL.into() }));
 }
 
+const FIELD_LINE: &str = " droppable line: option text 512 = none";
+const OPTIONAL_FIELD: &str = " optional: bool = false";
+
 #[test]
 fn an_old_charter_reads_field_rules_as_required() {
-    let (mut peer, older, current, value) = field_rule_layouts();
-    let bytes = value.encode(&smith_charter::CEILINGS).expect("required field encodes");
-    let mut converted = Buffer::with_capacity(ROOM);
-    peer.down(Nested::Charter, &bytes, &mut converted).expect("the old agent can take required fields");
-    let mut restored = Buffer::with_capacity(ROOM);
-    Shim::new(Mode::Read, &older, &current, "Charter")
-        .convert(converted.as_slice(), &mut restored)
-        .expect("the new agent reads a field without the optional bit");
-    let restored = smith_charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(restored.as_slice()))
-        .expect("converted charter");
+    let (mut peer, older, current, value) = field_rule_layouts(Some(OPTIONAL_FIELD));
+    let restored = round_trip_field_rules(&mut peer, &older, &current, &value);
     assert!(!restored.tools.deliver.unwrap().fields.get(0).unwrap().optional);
 }
 
 #[test]
 fn an_old_agent_cannot_take_a_delivery_with_an_optional_rule() {
-    let (mut peer, _, _, mut value) = field_rule_layouts();
+    let (mut peer, _, _, mut value) = field_rule_layouts(Some(OPTIONAL_FIELD));
     value.tools.deliver.as_mut().unwrap().fields.get_mut(0).unwrap().optional = true;
     let bytes = value.encode(&smith_charter::CEILINGS).expect("optional field encodes");
     let mut converted = Buffer::with_capacity(ROOM);
@@ -310,8 +305,40 @@ fn an_old_agent_cannot_take_a_delivery_with_an_optional_rule() {
     assert_eq!(peer.gaps().get(0).unwrap().site, Site::Charter);
 }
 
-fn field_rule_layouts() -> (Peer, Schema, Schema, smith_charter::Charter) {
-    let older = parse(&replace(smith_charter::SCHEMA, " optional: bool = false", ""));
+#[test]
+fn an_old_worker_takes_a_field_without_its_line() {
+    let (mut peer, older, current, mut value) = field_rule_layouts(None);
+    let field = value.tools.deliver.as_mut().unwrap().fields.get_mut(0).unwrap();
+    field.optional = true;
+    field.line = Some(b"Choose a way to land the change.".as_slice().into());
+    let restored = round_trip_field_rules(&mut peer, &older, &current, &value);
+    value.tools.deliver.as_mut().unwrap().fields.get_mut(0).unwrap().line = None;
+    assert_eq!(restored, value);
+}
+
+fn round_trip_field_rules(
+    peer: &mut Peer,
+    older: &Schema,
+    current: &Schema,
+    value: &smith_charter::Charter,
+) -> smith_charter::Charter {
+    let bytes = value.encode(&smith_charter::CEILINGS).expect("charter encodes");
+    let mut converted = Buffer::with_capacity(ROOM);
+    peer.down(Nested::Charter, &bytes, &mut converted).expect("the older layout takes the charter");
+    let mut restored = Buffer::with_capacity(ROOM);
+    Shim::new(Mode::Read, older, current, "Charter")
+        .convert(converted.as_slice(), &mut restored)
+        .expect("the current layout adds the defaults");
+    smith_charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(restored.as_slice()))
+        .expect("converted charter")
+}
+
+fn field_rule_layouts(also_remove: Option<&str>) -> (Peer, Schema, Schema, smith_charter::Charter) {
+    let mut older = replace(smith_charter::SCHEMA, FIELD_LINE, "");
+    if let Some(field) = also_remove {
+        older = replace(&older, field, "");
+    }
+    let older = parse(&older);
     let current = parse(smith_charter::SCHEMA);
     let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
         .expect("engine texts")
@@ -322,7 +349,9 @@ fn field_rule_layouts() -> (Peer, Schema, Schema, smith_charter::Charter) {
     let mut value =
         smith_charter::Charter::decode(&smith_charter::CEILINGS, &mut Reader::new(bytes.as_slice())).expect("charter");
     let mut rules = List::with_capacity(1);
-    rules.push(smith_charter::FieldRule { name: b"way".as_slice().into(), max: 32, optional: false }).unwrap();
+    rules
+        .push(smith_charter::FieldRule { name: b"way".as_slice().into(), max: 32, optional: false, line: None })
+        .unwrap();
     value.tools.deliver = Some(smith_charter::ChangeRule { checks_must_pass: true, fields: rules });
     (peer, older, current, value)
 }

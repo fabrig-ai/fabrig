@@ -148,11 +148,13 @@ fn charter(held: u64) -> Charter {
                         optional: false,
                         name: b"title".as_slice().into(),
                         max: 1024,
+                        line: None,
                     },
                     smith_domain_run::outcome::FieldRule {
                         optional: false,
                         name: b"body".as_slice().into(),
                         max: 1024,
+                        line: None,
                     },
                 ]),
             }),
@@ -177,6 +179,7 @@ fn charter(held: u64) -> Charter {
                                         optional: false,
                                         name: name.clone(),
                                         max: 1024,
+                                        line: None,
                                     })
                                     .collect(),
                             })

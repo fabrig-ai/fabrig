@@ -521,22 +521,34 @@ impl Host {
                             optional: false,
                             name: b"title".as_slice().into(),
                             max: 1024,
+                            line: None,
                         },
                         smith_domain_run::outcome::FieldRule {
                             optional: false,
                             name: b"body".as_slice().into(),
                             max: 1024,
+                            line: None,
                         },
                     ]),
                 }),
                 verdicts: verdicts.into(),
                 report: report.then_some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule {
+                        optional: false,
+                        name: b"source".as_slice().into(),
+                        max: 128,
+                        line: None,
+                    }]),
                 }),
                 failure: failure.then_some(TextSpec {
                     max: 1024,
-                    fields: Box::new([FieldRule { optional: false, name: b"cause".as_slice().into(), max: 128 }]),
+                    fields: Box::new([FieldRule {
+                        optional: false,
+                        name: b"cause".as_slice().into(),
+                        max: 128,
+                        line: None,
+                    }]),
                 }),
             },
             budget,
@@ -559,8 +571,8 @@ impl Host {
         Some(ChangeSpec {
             checks_must_pass: true,
             fields: Box::new([
-                FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024 },
-                FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024 },
+                FieldRule { optional: false, name: b"title".as_slice().into(), max: 1024, line: None },
+                FieldRule { optional: false, name: b"body".as_slice().into(), max: 1024, line: None },
             ]),
         })
     }
@@ -594,6 +606,7 @@ fn verdicts() -> Vec<VerdictRule> {
                                 optional: false,
                                 name: name.clone(),
                                 max: 1024,
+                                line: None,
                             })
                             .collect(),
                     })

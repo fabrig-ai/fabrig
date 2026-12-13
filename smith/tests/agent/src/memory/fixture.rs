@@ -100,6 +100,7 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
                                 optional: false,
                                 name: name.clone(),
                                 max: 1024,
+                                line: None,
                             })
                             .collect(),
                     })
@@ -147,11 +148,13 @@ pub(super) fn charter(context_bytes: u64) -> Charter {
                         optional: false,
                         name: b"title".as_slice().into(),
                         max: 1024,
+                        line: None,
                     },
                     smith_domain::run::outcome::FieldRule {
                         optional: false,
                         name: b"body".as_slice().into(),
                         max: 1024,
+                        line: None,
                     },
                 ]),
             }),

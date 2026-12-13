@@ -507,6 +507,7 @@ fn every_charter_inventory_serves_only_object_input_schemas() {
                 optional: false,
                 name: b"title".as_slice().into(),
                 max: CONTRACT_VALUE_BYTES,
+                line: None,
             }]),
         }),
         verdicts: Box::new([VerdictRule {

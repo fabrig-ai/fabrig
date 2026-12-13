@@ -8,7 +8,7 @@ use smith_protocol_llm_world::codec::{self as codec};
 use smith_protocol_llm_world::fixture::limits;
 
 fn field(name: &[u8], max: u32) -> run::outcome::FieldRule {
-    run::outcome::FieldRule { optional: false, name: name.into(), max }
+    run::outcome::FieldRule { optional: false, name: name.into(), max, line: None }
 }
 
 fn contract() -> run::outcome::OutcomeSpec {
@@ -210,6 +210,25 @@ fn delivery_schema_advertises_an_optional_field_and_decodes_its_absence() {
         change.fields.as_ref(),
         &[run::outcome::Field { name: b"ticket".as_slice().into(), value: b"abc".as_slice().into() }]
     );
+}
+
+#[test]
+fn deliver_and_finish_describe_a_field_after_its_bounds() {
+    const LINE: &[u8] = b"yes wakes you once this offer's change lands.";
+    const DESCRIPTION: &str =
+        "optional; if given, nonempty, at most 3 bytes. yes wakes you once this offer's change lands.";
+    let wake = run::outcome::FieldRule { optional: true, line: Some(LINE.into()), ..field(b"wake", 3) };
+    let change = run::outcome::ChangeSpec { checks_must_pass: true, fields: Box::new([wake]) };
+    let deliver = codec::deliver_schema(&change, u32::MAX).expect("delivery schema");
+    let outcome =
+        run::outcome::OutcomeSpec { change: Some(change), verdicts: Box::new([]), report: None, failure: None };
+    let finish = codec::finish_schema(&outcome, u32::MAX).expect("finish schema");
+    let deliver: serde_json::Value = serde_json::from_slice(&deliver).expect("delivery JSON");
+    let finish: serde_json::Value = serde_json::from_slice(&finish).expect("finish JSON");
+    for branch in [&deliver, &finish["oneOf"][0]] {
+        let fields = &branch["properties"]["fields"];
+        assert_eq!(fields["properties"]["wake"]["description"], DESCRIPTION);
+    }
 }
 
 #[test]

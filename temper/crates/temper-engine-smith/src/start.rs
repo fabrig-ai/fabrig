@@ -226,7 +226,7 @@ pub(crate) fn offer_way(charter: &mut run::Charter) {
             rules.push(field).expect("bounded delivery fields");
         }
         rules
-            .push(run::outcome::FieldRule { name: bytes::copy_of(b"way"), max: 32, optional: true })
+            .push(run::outcome::FieldRule { name: bytes::copy_of(b"way"), max: 32, optional: true, line: None })
             .expect("room for the way rule");
         deliver.fields = rules.into_boxed();
     }
