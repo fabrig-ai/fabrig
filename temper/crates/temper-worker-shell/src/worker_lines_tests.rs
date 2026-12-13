@@ -571,6 +571,15 @@ fn an_unconfined_run_line_names_its_mode() {
 }
 
 #[test]
+fn startup_memlock_line_has_no_binary_prefix() {
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::Memlock { limit_kib: 1024, agents: 7, slots: 12 }),
+        "memlock: ulimit -l is 1024 KiB: room for 7 agents of this worker's 12 places, on a kernel that charges \
+         io_uring rings to it; raise memlock in /etc/security/limits.conf\n"
+    );
+}
+
+#[test]
 fn startup_readiness_is_not_an_attempt_mode() {
     assert_eq!(worker_note_words(BINARY, worker::Note::FenceReady), "reach: can confine assigned attempts\n");
     let why = skein_io::kernel::Unenforced::Unsupported.to_string();

@@ -338,6 +338,33 @@ fn assert_refusal(stand: &mut WorkerStand, run: u64, workspace: bool, cause: &[u
 }
 
 #[test]
+fn startup_notes_a_small_memlock_budget_once() {
+    let mut stand = fixtures::reach_stand(None);
+    stand.worker.start_memlock(Some(crate::Memlock {
+        limit_bytes: 378_880,
+        own_ring_bytes: 73_728,
+        agent_ring_bytes: 139_264,
+    }));
+    settle(&mut stand);
+    let expected = Note::Memlock { limit_kib: 370, agents: 2, slots: 3 };
+    assert_eq!(stand.worker.notes().iter().filter(|note| **note == expected).count(), 1);
+    assert!(stand.worker.notes().iter().any(|note| *note == Note::FenceReady));
+    stand.worker.notes().clear();
+    settle(&mut stand);
+    assert!(stand.worker.notes().is_empty());
+}
+
+#[test]
+fn startup_without_a_memlock_budget_is_quiet_about_it() {
+    let mut stand = fixtures::reach_stand(None);
+    stand.worker.start_memlock(None);
+    settle(&mut stand);
+    assert_eq!(stand.worker.notes().pop(), Some(Note::FenceReady));
+    assert_eq!(stand.worker.notes().pop(), Some(Note::ReachPath { path: b"/opt/tools".as_slice().into() }));
+    assert!(stand.worker.notes().is_empty());
+}
+
+#[test]
 fn unavailable_stock_fence_refuses_true_before_checkout_and_then_serves_false() {
     for (preparation, probe) in [
         (Some(b"stock machine path overlaps data".as_slice()), None),

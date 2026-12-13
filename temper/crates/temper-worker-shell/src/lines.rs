@@ -81,6 +81,10 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             line.push_str(", outside the reach\n");
             line
         }
+        service::Note::Memlock { limit_kib, agents, slots } => format!(
+            "memlock: ulimit -l is {limit_kib} KiB: room for {agents} agents of this worker's {slots} places, \
+             on a kernel that charges io_uring rings to it; raise memlock in /etc/security/limits.conf\n"
+        ),
         service::Note::FenceRefused { run, attempt, why } => {
             let why = String::from_utf8_lossy(&why);
             format!("{binary} worker: run {run} attempt {attempt} refused: {why}\n")

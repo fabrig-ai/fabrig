@@ -85,6 +85,10 @@ impl Service {
         self.worker.reach_prepared()
     }
 
+    pub fn start_memlock(&mut self, budget: Option<crate::Memlock>) {
+        self.worker.start_memlock(budget);
+    }
+
     pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced) {
         self.worker.restrict_failed(why);
     }

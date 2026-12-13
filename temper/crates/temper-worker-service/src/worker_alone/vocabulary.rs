@@ -21,6 +21,12 @@ pub enum Note {
     ReachPath {
         path: Box<[u8]>,
     },
+    /// A finite locked-memory budget that holds fewer rings than the worker has places.
+    Memlock {
+        limit_kib: u64,
+        agents: u64,
+        slots: u32,
+    },
     FenceRefused {
         run: u64,
         attempt: u64,

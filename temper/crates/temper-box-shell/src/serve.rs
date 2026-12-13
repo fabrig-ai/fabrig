@@ -305,6 +305,9 @@ pub fn prepare_with_limits(
             return Err(String::from_utf8_lossy(&service::startup::lines(&why)).into_owned());
         }
     };
+    if !sizing && let Some(agent) = &agent {
+        service.start_memlock(agent.memlock(service.operations()));
+    }
     service.engine_component().take_limit_store(store, state);
     service.engine_component().build_name(build_name);
     if named.worker.is_some() {
