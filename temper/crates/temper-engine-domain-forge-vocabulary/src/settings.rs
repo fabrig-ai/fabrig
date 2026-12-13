@@ -123,7 +123,7 @@ pub fn stock_project_rule() -> LandingRule {
         enforce: true,
         ci: true,
         up_to_date: true,
-        gates: Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]),
+        gates: Box::default(),
         approvals: Box::default(),
     }
 }
@@ -1044,14 +1044,12 @@ pub struct Held {
     pub scope: u32,
     pub number: u32,
     pub rule: LandingRule,
-    /// No rules were supplied by the project's home; this is stock rule 1.
-    pub implicit: bool,
 }
 
 impl Held {
     #[must_use]
     pub fn stock_project(scope: u32) -> Self {
-        Self { scope, number: 1, rule: stock_project_rule(), implicit: true }
+        Self { scope, number: 1, rule: stock_project_rule() }
     }
 }
 

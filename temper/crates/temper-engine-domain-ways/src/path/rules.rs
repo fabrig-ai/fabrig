@@ -119,12 +119,9 @@ pub(super) fn requirements(inputs: &Inputs, held: &[Held], landings: &[Landing])
     requires
 }
 
-pub(super) fn gates(inputs: &Inputs, held: &[Held], share_implicit: bool) -> List<Gate> {
+pub(super) fn gates(inputs: &Inputs, held: &[Held]) -> List<Gate> {
     let mut gates: List<Gate> = List::uncapped();
     for held in held {
-        if share_implicit && held.implicit {
-            continue;
-        }
         for gate in &held.rule.gates {
             let mut present = false;
             for prior in gates.iter_mut() {
@@ -176,30 +173,11 @@ pub(super) fn gates(inputs: &Inputs, held: &[Held], share_implicit: bool) -> Lis
 pub(super) struct Reviews {
     pub floor: List<Gate>,
     pub uncapped_alias: bool,
-    pub implicit_review: bool,
 }
 
-/// The stock review moves to a compatible capped recipe before gate numbers
-/// coalesce. A segment shows its floor review if any landing still needs it.
+/// The first floor review can also judge an uncapped recipe with the same reviewer.
 pub(super) fn share_reviews(inputs: &Inputs, held: &[Held], landings: &[Landing]) -> Reviews {
-    let mut implicit_review = false;
-    for rule in held {
-        if rule.implicit {
-            for gate in &rule.rule.gates {
-                let check = if let Some(repository) = &inputs.repository {
-                    !repository.ci && repository.checks.contains(&gate.number)
-                } else {
-                    false
-                };
-                implicit_review |= !check;
-            }
-        }
-    }
-    let mut share_implicit = implicit_review && !landings.is_empty();
-    for landing in landings {
-        share_implicit &= landing.capped_alias().is_some();
-    }
-    let mut floor = gates(inputs, held, share_implicit);
+    let mut floor = gates(inputs, held);
     let mut uncapped_alias = false;
     for gate in floor.iter_mut() {
         if gate.check {
@@ -217,5 +195,5 @@ pub(super) fn share_reviews(inputs: &Inputs, held: &[Held], landings: &[Landing]
         uncapped_alias = true;
         break;
     }
-    Reviews { floor, uncapped_alias, implicit_review }
+    Reviews { floor, uncapped_alias }
 }

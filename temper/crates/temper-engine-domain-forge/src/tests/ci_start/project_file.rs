@@ -1,6 +1,8 @@
 //! The home's rules and landing are taken together (temper/docs/design/domain/landing-settings.md, 1.5).
 use super::*;
-use crate::settings::{Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, ProjectLanding, stock_project_rule};
+use crate::settings::{
+    Asked, Flakes, Held, LandingRule, LandingWait, LandingWay, ProjectLanding, RuleGate, stock_project_rule,
+};
 use temper_protocol_temper_dir::LANDING_TOML;
 
 // A rule with a different CI requirement from stock, and a landing at LIMITS.landing_members.
@@ -48,7 +50,15 @@ fn restored_with_home(limits: &Limits, home: Option<Stored>, ci: Option<&[u8]>) 
 }
 
 fn held_rule(ci: bool) -> Held {
-    Held { scope: PROJECT, number: 1, rule: LandingRule { ci, ..stock_project_rule() }, implicit: false }
+    Held {
+        scope: PROJECT,
+        number: 1,
+        rule: LandingRule {
+            ci,
+            gates: Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]),
+            ..stock_project_rule()
+        },
+    }
 }
 
 #[test]

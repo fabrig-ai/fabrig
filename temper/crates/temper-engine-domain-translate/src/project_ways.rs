@@ -115,15 +115,7 @@ fn preview_rules(rules: Box<[forge::settings::Held]>, items: &[ways::Item]) -> B
         let key = (item.scope, item.number);
         if let ways::Edit::Set(forge::settings::Value::Rule(rule)) = &item.edit {
             ordered
-                .insert(
-                    key,
-                    forge::settings::Held {
-                        scope: item.scope,
-                        number: item.number,
-                        rule: rule.clone(),
-                        implicit: false,
-                    },
-                )
+                .insert(key, forge::settings::Held { scope: item.scope, number: item.number, rule: rule.clone() })
                 .expect("bounded proposed rules");
         } else if let ways::Edit::Remove = &item.edit {
             ordered.remove(&key);

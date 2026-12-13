@@ -11,8 +11,8 @@ const FROZEN: &[u8] = include_bytes!("../../formats/landing/1/landing.toml");
 const RULE: &str = "[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'main' }\n\
                    enforce = true\nci = false\nup_to_date = true\n";
 
-fn stock_rule() -> LandingRule {
-    // Kind 2's stock review rule (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+fn review_rule() -> LandingRule {
+    // The explicit every-landing review (temper/docs/design/protocol/landing-file.md, 7).
     LandingRule {
         pattern: GatePattern {
             segments: Box::new([b"branch".as_slice().into()]),
@@ -32,10 +32,9 @@ fn fault(line: u32, why: &str) -> Fault {
 }
 
 #[test]
-fn frozen_format_one_and_omissions_give_the_stock() {
+fn frozen_format_one_asks_for_review_and_omissions_leave_rules_to_the_caller() {
     let file = read_landing_file(FROZEN).expect("the frozen format reads");
-    let stock = stock_rule();
-    assert_eq!(file.rules.as_ref(), [FileRule { line: 4, rule: stock }]);
+    assert_eq!(file.rules.as_ref(), [FileRule { line: 4, rule: review_rule() }]);
     assert_eq!(file.landing, ProjectLanding::default());
     assert!(landing_file_checks(&file, &LANDING_BOUNDS).is_empty());
 

@@ -385,18 +385,13 @@ impl Drawing {
     fn way_gates(&mut self, inputs: &Inputs, landings: &[Landing], reviews: &rules::Reviews) -> bool {
         let mut review = false;
         for landing in landings {
-            let capped = if reviews.implicit_review { landing.capped_alias() } else { None };
             for (index, gate) in landing.change.gates.iter().enumerate() {
                 if reviews.uncapped_alias && gate.max_verdicts.is_none() && landing.shared_gate == Some(index) {
                     continue;
                 }
                 review = true;
                 let (who, line) = review_words(!gate.advisory);
-                let card = if capped == Some(index) {
-                    agent_card(inputs, inputs.reviewer, who, b"the reviewer", line)
-                } else {
-                    way::agent_card(inputs, &gate.charter, gate.llm.as_ref(), who, line)
-                };
+                let card = way::agent_card(inputs, &gate.charter, gate.llm.as_ref(), who, line);
                 let mut drawn = stop(Actor::Agent, Step::Review, b"review", Opens::Recipe(gate.name.clone()), card);
                 if gate.path_only {
                     drawn.over = b"by path".as_slice().into();

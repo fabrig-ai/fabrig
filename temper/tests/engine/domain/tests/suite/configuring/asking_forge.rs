@@ -114,7 +114,7 @@ fn an_asking_chat_reads_the_forge() {
         (
             "settings landing-rule 1 project",
             "landing-rule 1 --project 1, from stock\n",
-            "\"ci\":true",
+            "\"gates\":[]",
             false,
             "settings landing · settings · help landing-rule",
         ),

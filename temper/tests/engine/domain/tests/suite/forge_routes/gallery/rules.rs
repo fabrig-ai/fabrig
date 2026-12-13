@@ -190,19 +190,25 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
         &[],
     );
     assert!(stock.root.forge().file_landing_rules(PROJECT).is_none());
-    let mut rule = stock
+    let rule = stock
         .root
         .forge()
         .landing_rules(PROJECT)
         .into_iter()
         .find(|held| (held.scope, held.number) == (PROJECT, REVIEW_RULE))
-        .expect("stock project review rule")
+        .expect("stock project rule")
         .rule;
-    assert!(rule.ci);
+    assert!(rule.ci && rule.gates.is_empty());
     stock.close();
 
     let mut fast_lane = gallery_world(DOCS_FAST_LANE);
-    rule.ci = false;
-    assert_eq!(project_file_rule(&fast_lane), &rule);
+    let mut gallery_rule = rule;
+    gallery_rule.ci = false;
+    gallery_rule.gates = Box::new([forge_top::settings::RuleGate {
+        number: 1,
+        blocking: true,
+        freshness: forge_top::JudgeFreshness::Clean,
+    }]);
+    assert_eq!(project_file_rule(&fast_lane), &gallery_rule);
     fast_lane.close();
 }

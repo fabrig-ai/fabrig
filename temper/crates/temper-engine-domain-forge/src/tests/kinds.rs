@@ -205,7 +205,7 @@ fn a_change_of_rules_is_judged_kept_and_held() {
     let held = d.landing_rules(0);
     assert_eq!(held.len(), 2);
     assert_eq!(held.first().expect("deployment rule").scope, 0);
-    assert_eq!(&held[1..], &[Held { scope: 0, number: 2, rule: expected, implicit: false }]);
+    assert_eq!(&held[1..], &[Held { scope: 0, number: 2, rule: expected }]);
     assert_eq!(d.charters(), ForgeCharters { change: 2, review: 4 });
     assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
 
@@ -448,15 +448,12 @@ fn only_a_change_of_home_guards_wakes_the_projects_live_changes() {
 }
 
 #[test]
-fn changing_only_the_rule_source_reselects_live_reviews() {
+fn taking_and_removing_a_home_review_rule_reselects_live_reviews() {
     use super::{
         check_temper_dir::take_landing_document,
-        standing::way::{gate_ids, recorded_capped_way},
+        standing::way::{EVERY_LANDING_REVIEW, gate_ids, recorded_capped_way},
     };
-    use crate::{
-        change_way::{delegate_recipe, way_gate_number},
-        settings::stock_project_rule,
-    };
+    use crate::change_way::{delegate_recipe, way_gate_number};
     use temper_engine_domain_forge_change::Delegate;
 
     const CHILD: u64 = 52;
@@ -476,10 +473,9 @@ fn changing_only_the_rule_source_reselects_live_reviews() {
     let row = d.change(CHANGE).unwrap();
     let recipe = delegate_recipe(row, &kind, Touched::UNKNOWN);
     outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None, recipe });
-    let explicit = temper_landing_fixtures::rule_text(&[stock_project_rule()]);
     for (tip, file, expected, wakes) in [
         ([20; 32], NO_RULES, &[named][..], false),
-        ([21; 32], explicit.as_ref(), &[FLOOR, named][..], true),
+        ([21; 32], EVERY_LANDING_REVIEW, &[FLOOR, named][..], true),
         ([22; 32], NO_RULES, &[named][..], true),
     ] {
         d.offered_change(CHANGE);

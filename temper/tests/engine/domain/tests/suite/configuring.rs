@@ -1088,7 +1088,7 @@ fn stock_rule() -> serde_json::Value {
     serde_json::json!({
         "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
         "enforce":true,"ci":true,"up_to_date":true,
-        "gates":[{"number":1,"blocking":true,"freshness":"clean"}],"approvals":[]
+        "gates":[],"approvals":[]
     })
 }
 
@@ -1137,7 +1137,6 @@ fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
     let stock_heading = format!("landing-rule 1 --project {PROJECT}, from stock");
     let mut changed = stock.clone();
     changed["up_to_date"] = json!(false);
-    changed["gates"] = json!([]);
     let mut reset_heading = None;
     for step in 0..4 {
         let (heading, expected) = match step {
@@ -1180,20 +1179,17 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
     assert_stock_rule(&world, other);
     let stock = stock_rule();
-    assert_eq!(stock["gates"], json!([{"number":1,"blocking":true,"freshness":"clean"}]));
     let heading = land_rule_file(&mut world, &[HOME_RULE, b"up_to_date = true\n"].concat());
     // The producer defaults to 2. First replace stock, then check the final edit
     // is a change rather than falling back to stock.
     world.change(1, 21, Box::new([item(3, 0, 1, &Value::Charter(CHAT))]));
     world.change(2, 22, Box::new([item(3, 0, 1, &Value::Charter(2))]));
-    let mut expected = stock.clone();
-    expected["gates"] = json!([]);
     for (restarted, completion) in [(false, 20), (true, 50)] {
         if restarted {
             restart_stock_world(&mut world, &run);
         }
         assert_eq!(world.head().number, 3);
-        assert_eq!(read_home_rule(&mut world, &run, completion), (heading.clone(), expected.clone()));
+        assert_eq!(read_home_rule(&mut world, &run, completion), (heading.clone(), stock.clone()));
         let (text, _) = settings_whole(
             &mut world.driver,
             &run,

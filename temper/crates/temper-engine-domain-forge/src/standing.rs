@@ -88,7 +88,7 @@ impl Domain {
         branch: &[u8],
         touched: Touched,
     ) -> Option<Box<[change::Gate]>> {
-        Self::floor_gates(limits, repository, branch, touched, &self.landing_rules(repository.project), false)
+        Self::floor_gates(limits, repository, branch, touched, &self.landing_rules(repository.project))
     }
 
     fn floor_gates(
@@ -97,7 +97,6 @@ impl Domain {
         branch: &[u8],
         touched: Touched,
         held: &[settings::Held],
-        share_implicit: bool,
     ) -> Option<Box<[change::Gate]>> {
         branch_resource_name(repository, branch)?;
         let capacity = limits.landing_rules.checked_mul(limits.change_policy.gates)?.checked_mul(2)?;
@@ -105,9 +104,7 @@ impl Domain {
         let mut required = List::with_capacity(capacity);
         for held in held {
             let rule = &held.rule;
-            // Its only gate is selected under the named ID. Do not remove any
-            // other occurrence of the floor number before coalescing.
-            if (held.implicit && share_implicit) || !gates::covers(rule, repository, branch, touched) {
+            if !gates::covers(rule, repository, branch, touched) {
                 continue;
             }
             for gate in &rule.gates {
@@ -154,14 +151,7 @@ impl Domain {
         let Some((way, reviewer)) = way else { return self.held_gates(limits, repository, branch, touched) };
         let held = self.landing_rules(repository.project);
         let shared = shared_review(way, reviewer, &held, repository, branch, touched);
-        let mut all = List::from_boxed(Self::floor_gates(
-            limits,
-            repository,
-            branch,
-            touched,
-            &held,
-            if let Some(alias) = shared { alias.implicit } else { false },
-        )?);
+        let mut all = List::from_boxed(Self::floor_gates(limits, repository, branch, touched, &held)?);
         all.raise(limits.change_policy.gates);
         for (index, gate) in way.gates.iter().enumerate() {
             if !way.covers_gate(gate, touched) {
@@ -169,7 +159,6 @@ impl Domain {
             }
             if let Some(alias) = shared
                 && index == alias.index
-                && !alias.implicit
             {
                 for prior in all.iter_mut() {
                     if prior.number != alias.number {
@@ -186,43 +175,10 @@ impl Domain {
                     }
                 }
             } else {
-                let mut selected = way_gate(way_gate_number(index), gate);
-                if let Some(alias) = shared
-                    && index == alias.index
-                    && alias.implicit
-                {
-                    selected.blocking |= alias.floor_blocks;
-                    if alias.floor_exact {
-                        selected.freshness = change::Freshness::Exact;
-                    }
-                }
-                all.push(selected).ok()?;
+                all.push(way_gate(way_gate_number(index), gate)).ok()?;
             }
         }
         Some(all.into_boxed())
-    }
-
-    /// Rule coverage used to describe a newly offered review.
-    #[must_use]
-    pub fn review_coverage(&self, row: &ChangeRow) -> crate::change_words::ReviewCoverage {
-        let touched = self.review_touched(row);
-        let fallback = if let Some(way) = &row.way_policy
-            && let Some(repository) = self.repositories.get(&row.repository)
-            && let Some(shared) = shared_review(
-                way,
-                row.review_charter,
-                &self.landing_rules(repository.project),
-                repository,
-                &row.base,
-                touched,
-            )
-            && shared.implicit
-        {
-            Some(shared.number)
-        } else {
-            None
-        };
-        crate::change_words::ReviewCoverage { touched, fallback }
     }
 
     /// Keep the change's own gates beside the rules selected at this head.
@@ -464,15 +420,7 @@ impl Domain {
             }
             for gate in &rule.gates {
                 if gate.blocking {
-                    let criterion = if held.implicit
-                        && let Some(alias) = shared
-                        && alias.implicit
-                    {
-                        Criterion::WayGate { number: alias.number, freshness: gate.freshness }
-                    } else {
-                        Criterion::Gate { number: gate.number, freshness: gate.freshness }
-                    };
-                    criteria.push(criterion).ok()?;
+                    criteria.push(Criterion::Gate { number: gate.number, freshness: gate.freshness }).ok()?;
                 }
             }
             for approval in &rule.approvals {
@@ -722,13 +670,10 @@ impl Domain {
 struct SharedReview {
     index: usize,
     number: u64,
-    floor_blocks: bool,
     floor_exact: bool,
-    implicit: bool,
 }
 
-// Uncapped reviews alias the first covering floor agent gate. A capped review
-// can absorb only the implicit stock review, keeping the way gate's identity.
+// Only an uncapped review can alias the first covering floor agent gate.
 fn shared_review(
     way: &ChangeWay,
     reviewer: u32,
@@ -739,30 +684,28 @@ fn shared_review(
 ) -> Option<SharedReview> {
     let index = way.shared_gate(reviewer)?;
     let named = way.gates.get(index)?;
-    if !way.covers_gate(named, touched) {
+    if named.max_verdicts.is_some() || !way.covers_gate(named, touched) {
         return None;
     }
-    let implicit = named.max_verdicts.is_some();
     let mut shared: Option<SharedReview> = None;
     for held in held {
-        if (implicit && !held.implicit) || !gates::covers(&held.rule, repository, branch, touched) {
+        if !gates::covers(&held.rule, repository, branch, touched) {
             continue;
         }
         for gate in &held.rule.gates {
             if !repository.ci && repository.checks.contains(&gate.number) {
                 continue;
             }
-            let number = if implicit { way_gate_number(index) } else { u64::from(gate.number) };
+            let number = u64::from(gate.number);
             let blocking = held.rule.enforce && gate.blocking;
             let exact = blocking && gate.freshness == JudgeFreshness::Exact;
             match &mut shared {
                 Some(alias) if alias.number == number => {
-                    alias.floor_blocks |= blocking;
                     alias.floor_exact |= exact;
                 }
                 Some(_) => {}
                 None => {
-                    shared = Some(SharedReview { index, number, floor_blocks: blocking, floor_exact: exact, implicit });
+                    shared = Some(SharedReview { index, number, floor_exact: exact });
                 }
             }
         }

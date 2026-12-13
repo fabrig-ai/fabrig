@@ -522,7 +522,7 @@ fn an_opened_changes_landing_repair_is_judged_against_the_failed_rounds_newer_ba
 }
 
 #[test]
-fn an_opened_change_waits_for_stocks_gate_one_review_then_lands() {
+fn an_opened_turn_change_waits_for_its_configured_review_then_lands() {
     let defaults = goal_branch::stock_defaults();
     let model = stock::box_model();
     let mut world =
