@@ -2213,32 +2213,6 @@ fn waiting_delivery(observed: &Observed, read: Read, from: u64, words: &str, age
         })
 }
 
-fn waiting_head(head: u64) -> String {
-    use std::fmt::Write;
-    let mut hex = String::new();
-    for byte in &skein_fake_forge_forgejo::routes::object(head).bytes[..20] {
-        write!(hex, "{byte:02x}").expect("head hex");
-    }
-    hex
-}
-fn waiting_review(observed: &Observed, read: Read, task: u64, head: u64) -> bool {
-    let review = task_document(observed, read);
-    let cue = format!("Pull request at head {}", waiting_head(head));
-    let requester = format!("[Requested by task {task}]");
-    number(review, "/result/value/owner_verdict/verdict") == Some(1)
-        && text(review, "/result/value/owner_verdict/words/bytes") == super::REVIEWED
-        && observed.told.iter().any(|t| {
-            t.agent == Agent::Review
-                && std::str::from_utf8(&t.system)
-                    .is_ok_and(|s| s.lines().any(|l| l == cue) && s.lines().any(|l| l == requester))
-        })
-        && waiting_tools(observed, read).iter().any(|(_, args, tool, output)| {
-            tool == "finish"
-                && args
-                    == &serde_json::json!({"fields":{},"form":"verdict","items":[],"label":"1","text":super::REVIEWED})
-                && output == "accepted"
-        })
-}
 #[must_use]
 pub fn step_6_6(observed: &Observed) -> Vec<Miss> {
     use super::waiting::{APP, KIT, REPIN, STARTER};
@@ -2584,8 +2558,8 @@ fn qa_landing(observed: &Observed) -> bool {
                 && !p.closed
                 && number(change, "/result/value/change/part/key/number") == Some(**pull)
                 && landing_commit(change) == direction_commit(**commit)
-                && waiting_review(observed, Read::QaReviewerEnded, C, **head)
         })
+        && observed.told.iter().all(|t| skein_lib::bytes::find(&t.system, Agent::Review.cue()).is_none())
 }
 #[must_use]
 pub fn step_6_8(observed: &Observed) -> Vec<Miss> {
@@ -2602,7 +2576,7 @@ pub fn step_6_8(observed: &Observed) -> Vec<Miss> {
         "6.8",
         qa_landing(observed),
         QA_ADD,
-        "c starts after T using its reported test and its sole green, reviewed landing adds that test",
+        "c starts after T using its reported test and its sole green landing adds that test without a review",
     );
     misses
 }

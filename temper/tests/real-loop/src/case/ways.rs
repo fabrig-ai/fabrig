@@ -1,4 +1,5 @@
-//! The reference cases' recipe edges, read from each fixture's home tree.
+//! The reference cases' recipes and explicit review rules live in the fixture's home tree
+//! (temper/docs/design/protocol/landing-file.md, 2).
 use skein_fake_forge_domain::api;
 use std::fmt::Write;
 
@@ -33,6 +34,25 @@ pub(crate) fn put(setup: &mut api::Setup, ways: &[Way<'_>]) {
 
 fn file(tree: &mut Vec<api::File>, path: &str, content: String) {
     tree.push(api::File { path: path.as_bytes().into(), content: content.into_bytes().into_boxed_slice() });
+}
+
+pub(super) fn require_landing_review(setup: &mut api::Setup) {
+    let mut tree = std::mem::take(&mut setup.tree).into_vec();
+    file(
+        &mut tree,
+        ".temper/landing.toml",
+        r#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+"#
+        .into(),
+    );
+    setup.tree = tree.into_boxed_slice();
 }
 
 pub(crate) const BUILD: &[(&str, &str)] = &[

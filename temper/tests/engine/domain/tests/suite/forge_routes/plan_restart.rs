@@ -3,7 +3,7 @@ use super::*;
 use crate::accounts_restart::{connect_plan, plan_provider, plan_sign_in, plan_source};
 use jig_domain_core::{documents, reads};
 use jig_domain_link::{Form, Scheme};
-use temper_engine_domain_forge_change::{Delegate, GateKind, State};
+use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_world::tier_runs::{LANDING_TICKS, restart_cut, task, until, until_with_peer};
 
 const CHANNEL: Token = Token::new(7);
@@ -31,8 +31,8 @@ fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
     .with_personal_plan(plan_provider());
     let mut world = temper_engine_domain_world::starting::adopted(world);
     let source = connect(&mut world);
-    let (chat, change, producer, reviewer) = land(&mut world, source);
-    let reply = reviews::next_assignment(&mut world, 3);
+    let (chat, change, producer) = land(&mut world, source);
+    let reply = reviews::next_assignment(&mut world, 2);
     assert_eq!(reply.task, chat);
     assert_plan_grant(&reply, source);
     assert!(reply.messages.iter().any(|word| word.from == tasks::Party::Task(change)
@@ -43,15 +43,15 @@ fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
     world.oracle_settle();
     assert_eq!(task(&world, chat).phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_replies(&mut world, chat, &[OFFERED, LANDED]);
-    assert_delegates(&mut world, chat, change, producer, reviewer);
+    assert_delegates(&mut world, chat, change, producer);
     let before = world.assigned.len();
     let writes = world.writes.len();
-    assert_eq!(world.assigned.iter().map(|run| run.task).collect::<Vec<_>>(), [chat, producer, reviewer, chat]);
+    assert_eq!(world.assigned.iter().map(|run| run.task).collect::<Vec<_>>(), [chat, producer, chat]);
     assert!(restart_cut(&world));
     world.restart_same();
     world.signed_in = None;
     world.sign_in();
-    assert_delegates(&mut world, chat, change, producer, reviewer);
+    assert_delegates(&mut world, chat, change, producer);
     assert_replies(&mut world, chat, &[OFFERED, LANDED]);
     assert_eq!(world.assigned.len(), before, "idle chat and ended delegates do not rerun");
 
@@ -60,10 +60,10 @@ fn a_landed_chats_reply_is_committed_once_and_nothing_reruns_after_a_restart() {
     close_chat(&mut world, &continued);
     assert_copy_cleanup(&world, &continued, writes);
     assert_replies(&mut world, chat, &[OFFERED, LANDED, REOPENED, CLOSED]);
-    assert_delegates(&mut world, chat, change, producer, reviewer);
+    assert_delegates(&mut world, chat, change, producer);
     assert_eq!(world.assigned.len(), before + 1, "no producer or reviewer assigned after restart");
     assert_eq!(world.merges, 1, "closing the copy did not repeat the landing");
-    assert_closed(&mut world, chat, change, producer, reviewer);
+    assert_closed(&mut world, chat, change, producer);
     world.close();
 }
 
@@ -94,7 +94,7 @@ fn connect(world: &mut World) -> u32 {
     source
 }
 
-fn land(world: &mut World, source: u32) -> (u64, u64, u64, u64) {
+fn land(world: &mut World, source: u32) -> (u64, u64, u64) {
     world.send(protocol::hello_slots(CHANNEL, 2, Box::new([])));
     let (chat, change) = change_tool::accept_change_offer(world, b"Update the file");
     assert_plan_grant(&chat, source);
@@ -105,29 +105,20 @@ fn land(world: &mut World, source: u32) -> (u64, u64, u64, u64) {
     let base = world.main_tip();
     change_tool::deliver_change_from(world, &producer, branch, b"Small fix", base);
     let head = translate::commit(world.fake.branch(b"org/repo", branch).expect("producer pushed"));
-    let verdict =
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved for landing.".as_slice().into() };
-    let mut reviewer = None;
+    let mut queued = false;
     until_with_peer(
         world,
         LANDING_TICKS,
         "change ended with a landing",
         |world| {
-            if reviewer.is_none()
-                && let Some(run) = world.assigned.get(2).cloned()
-            {
-                let row = world.store.change(change).expect("the accepted change");
-                assert_eq!(row.change.state, State::Gating { head, asked: Box::new([1]) });
-                assert_eq!(row.delegate, Some((run.task, Delegate::Gate { number: 1, head })));
-                let [gate] = row.change.gates.as_ref() else { panic!("one stock review: {:?}", row.change.gates) };
-                assert_eq!((gate.number, gate.kind, gate.blocking), (1, GateKind::Agent, true));
-                assert_eq!(run.charter, 4, "the deployment's review charter");
-                let review = task(world, run.task);
-                assert_eq!(review.requester, tasks::Party::Task(change));
-                assert!(matches!(review.contract, tasks::Contract::Verdict { .. }));
-                assert_eq!(world.merges, 0, "the review is required before landing");
-                reviews::finish_review(world, &run, verdict.clone());
-                reviewer = Some(run.task);
+            let row = world.store.change_hot(change).expect("the accepted change");
+            assert!(row.change.gates.is_empty() && row.verdicts.is_empty());
+            assert!(!matches!(row.change.state, State::Gating { .. }));
+            if let State::Queued { head: queued_head, .. } = row.change.state {
+                assert_eq!(queued_head, head);
+                assert!(row.delegate.is_none());
+                assert_eq!(world.merges, 0, "the checked head queues before landing");
+                queued = true;
             }
         },
         |world| {
@@ -137,10 +128,12 @@ fn land(world: &mut World, source: u32) -> (u64, u64, u64, u64) {
             )
         },
     );
-    let reviewer = reviewer.expect("answered the full stock review");
-    assert_eq!(task(world, reviewer).phase, tasks::Phase::Ended(tasks::Ending::Done(verdict)));
+    assert!(queued, "CI sends the change straight to its queue");
+    let row = world.store.change_hot(change).expect("the landed change");
+    assert_eq!(row.ci.map(|ci| (ci.head, ci.status)), Some((head, Status::Passed)));
+    assert!(world.assigned.get(2).is_none_or(|run| run.task == chat.task), "no reviewer before the chat's reply");
     assert_eq!(world.merges, 1);
-    (chat.task, change, producer.task, reviewer)
+    (chat.task, change, producer.task)
 }
 
 fn assert_plan_grant(run: &engine::Assignment, source: u32) {
@@ -247,8 +240,8 @@ fn assert_replies(world: &mut World, chat: u64, expected: &[&[u8]]) {
     }
 }
 
-fn assert_delegates(world: &mut World, chat: u64, change: u64, producer: u64, reviewer: u64) {
-    for (parent, expected) in [(chat, [change].as_slice()), (change, [producer, reviewer].as_slice())] {
+fn assert_delegates(world: &mut World, chat: u64, change: u64, producer: u64) {
+    for (parent, expected) in [(chat, [change]), (change, [producer])] {
         let reads::Answer::Page(page) = world.party_read(reads::Read::EndedDelegates { task: parent, from: None })
         else {
             panic!("ended delegates")
@@ -267,7 +260,7 @@ fn assert_delegates(world: &mut World, chat: u64, change: u64, producer: u64, re
     }
 }
 
-fn assert_closed(world: &mut World, chat: u64, change: u64, producer: u64, reviewer: u64) {
+fn assert_closed(world: &mut World, chat: u64, change: u64, producer: u64) {
     let query = documents::TaskQuery { project: Some(1), requester: None, ..jig_test_profile::fixtures::own_tasks() };
     let reads::Answer::Tasks(page) = world.party_read(reads::Read::Tasks { query, live: None, ended: None }) else {
         panic!("project task query")
@@ -282,9 +275,9 @@ fn assert_closed(world: &mut World, chat: u64, change: u64, producer: u64, revie
         })
         .collect::<Vec<_>>();
     ended.sort_unstable();
-    assert_eq!(ended, [chat, change, producer, reviewer], "exact task tree, no duplicate delegate");
+    assert_eq!(ended, [chat, change, producer], "exact task tree, no duplicate delegate");
     assert!(matches!(
-        world.party_read(reads::Read::Task { task: reviewer + 1 }),
+        world.party_read(reads::Read::Task { task: producer + 1 }),
         reads::Answer::None(reads::Why::Unknown)
     ));
 }

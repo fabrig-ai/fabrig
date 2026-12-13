@@ -135,6 +135,7 @@ impl Agent {
 pub fn kit_tree() -> Box<[api::File]> {
     let mut setup = (forge::fixture().setup)();
     ways::opener(&mut setup);
+    ways::require_landing_review(&mut setup);
     let mut tree = setup.tree.into_vec();
     for (path, words) in [(DRAFT, DRAFT_WORDS), (OWNERS_DOC, OWNERS_WORDS)] {
         tree.push(api::File { path: path.as_bytes().into(), content: words.as_bytes().into() });
@@ -454,6 +455,7 @@ pub fn fixture_5_2() -> forge::Fixture {
         setup: || {
             let mut setup = (landing::fixture().setup)();
             ways::pause(&mut setup);
+            ways::require_landing_review(&mut setup);
             setup.checks.cue =
                 Some(api::Cue::File { path: H1_DOC.as_bytes().into(), green: H1_LINE.as_bytes().into() });
             setup
@@ -530,6 +532,7 @@ pub fn fixture_5_4() -> forge::Fixture {
         setup: || {
             let mut setup = (landing::fixture().setup)();
             ways::direction(&mut setup);
+            ways::require_landing_review(&mut setup);
             let mut tree = setup.tree.into_vec();
             tree.push(api::File { path: B_FILE.as_bytes().into(), content: B_WORDS.as_bytes().into() });
             setup.tree = tree.into();
@@ -788,7 +791,8 @@ pub mod qa {
     pub const T: u64 = 4;
     pub const C: u64 = 5;
     pub const CODER: u64 = 6;
-    pub const REVIEWER: u64 = 7;
+    // Probe the next task number: the gate-free recipe starts no reviewer.
+    pub const UNEXPECTED_REVIEWER: u64 = 7;
     pub const PERSON: &str = "@case_qa_director Delegate A for QA; report when its tester's test lands.";
     pub const OWNER_SPEC: &str = "@case_qa_owner Delegate A1 to land QA's test.";
     pub const SUBOWNER_SPEC: &str = "@case_qa_subowner Delegate a tester then land its test through your change.";
@@ -815,7 +819,8 @@ pub fn fixture_6_8() -> forge::Fixture {
         },
         configure: |value, agent, forge| {
             (fixture().configure)(value, agent, forge);
-            // The coder and reviewer read a result and four ancestors.
+            value["world_settings"]["landing"]["projects"] = json!([]);
+            // The coder reads a result and four ancestors.
             value.temper_over("forge.named_calls", 128);
             value.temper_over("root.journal.deliveries", 1097);
             value.temper_over("root.journal.held", 3291);
@@ -828,7 +833,6 @@ pub fn fixture_6_8() -> forge::Fixture {
                 project["policy"]["period_spend"] = 180.into();
                 project["policy"]["roles"][0]["authority"]["delegation"]["depth"] = 6.into();
             }
-            // Seven tasks, with A adding one ancestor over 6.6's smoke.
             // Keep each batch singleton and serialize each response's calls.
             value.jig_over("documents.lines", 4);
             agent["profile"]["declared"]["calls_per_response"] = 1.into();
