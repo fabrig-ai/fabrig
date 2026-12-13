@@ -371,6 +371,7 @@ pub(super) fn publish_offer(
             expected: Some(expected),
             commit,
             offer: Some(worker::OfferFacts {
+                wake: false,
                 title: title.into(),
                 body: Box::new([]),
                 finish: worker::FinishHook::None,

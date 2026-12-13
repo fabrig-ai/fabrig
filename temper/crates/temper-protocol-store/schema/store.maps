@@ -111,7 +111,7 @@ record OfferGoal = d::OfferGoal { after slice }
 record CopyOffer = d::CopyOffer { goals slice, kept_at via s::wall }
 record CopyExitOffer = d::CopyExitOffer
 record OlderOffer = d::OlderOffer
-record CopyChange = d::CopyChange
+record CopyChange = d::CopyChange { wake via s::wall }
 record CopyReplay
 enum CopyDue = d::CopyDue
 record CopyTurn = d::CopyTurn

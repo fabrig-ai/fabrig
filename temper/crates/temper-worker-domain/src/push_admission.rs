@@ -95,6 +95,7 @@ pub(crate) fn start(
             checkout::Admission::Offer { message, finish, way, hook, goals } => (
                 Some(wire::OfferFacts {
                     goals,
+                    wake: workspace::offer_wake(domain, client),
                     title: message.title,
                     body: message.body,
                     way,

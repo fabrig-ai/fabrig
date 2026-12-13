@@ -143,6 +143,7 @@ pub fn github_assignment(account: Option<u64>) -> jig_protocol_worker_link::Requ
         offer_answers: false,
         check_offer_way: false,
         read_goals: false,
+        read_offer_wake: false,
         documents: None,
         repositories,
         rerun: None,

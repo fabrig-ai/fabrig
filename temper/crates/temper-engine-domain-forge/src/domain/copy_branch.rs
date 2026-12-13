@@ -638,7 +638,7 @@ pub(crate) fn started(d: &mut Domain, holder: u64, number: u32, task: u64, out: 
     mark_offers(out);
 }
 
-pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &mut Queue<Request>) {
+pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, wall: Wall, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&offer.holder) else { return };
     row.change = Some(crate::CopyChange {
         task,
@@ -646,6 +646,7 @@ pub(crate) fn link(d: &mut Domain, offer: &crate::HandedOffer, task: u64, out: &
         landed: false,
         onto: None,
         commit: Some(offer.offer.commit),
+        wake: offer.offer.wake.then_some(wall),
     });
     if offer.offer.landing.is_none()
         && let Some(current) = row.mutable_offer(offer.offer.number)
@@ -1017,6 +1018,7 @@ pub(super) fn settled(
                     commit,
                     base,
                     finish: facts.finish,
+                    wake: facts.wake,
                     title: facts.title,
                     body: facts.body,
                     repairs,
@@ -1059,7 +1061,7 @@ fn pending_base(row: &CopyRecord, base: Commit) -> bool {
     if let Some(CopyDue::Replay { onto, .. }) = row.due { base == onto } else { false }
 }
 
-pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, out: &mut Queue<Request>) {
+pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, wall: Wall, out: &mut Queue<Request>) {
     let Some(row) = d.copies.get_mut(&update.holder) else { return };
     let Some(change) = row.change.as_mut() else { return };
     if change.task != task || change.landed {
@@ -1067,6 +1069,7 @@ pub(super) fn repaired(d: &mut Domain, task: u64, update: &crate::CopyUpdate, ou
     }
     change.commit = Some(update.commit);
     change.offer = update.number;
+    change.wake = update.wake.then_some(wall);
     row.due = None;
     if let Some(offer) = row.mutable_offer(update.number)
         && offer.landing.is_none()
@@ -1098,12 +1101,13 @@ mod tests {
     const BASE: Commit = [1; 32];
     const ONTO: Commit = [3; 32];
 
-    fn linked() -> (Domain, Queue<Request>) {
+    fn linked_with(landing: Option<crate::OfferLanding>, wake: bool, accepted: Wall) -> (Domain, Queue<Request>) {
         let (mut d, _) = crate::tests::fixtures::opening();
         let mut out = Queue::uncapped();
         let mut row = CopyRecord::new(HOLDER, 1, BASE);
         let offer = CopyOffer {
-            landing: None,
+            wake,
+            landing,
             kept_at: Wall::EPOCH,
             goals: Box::default(),
             documents: None,
@@ -1126,8 +1130,25 @@ mod tests {
         row.next_offer = 2;
         row.offer = Some(offer.clone());
         d.copies.insert(HOLDER, row).unwrap();
-        link(&mut d, &HandedOffer { holder: HOLDER, repository: 1, offer }, CHANGE, &mut out);
+        link(&mut d, &HandedOffer { holder: HOLDER, repository: 1, offer }, CHANGE, accepted, &mut out);
         (d, out)
+    }
+
+    fn linked() -> (Domain, Queue<Request>) {
+        linked_with(None, false, Wall::EPOCH)
+    }
+
+    #[test]
+    fn a_link_takes_the_accepted_offers_wake_at_the_decision_wall() {
+        let accepted = Wall::from_nanos(42);
+        let preliminary = crate::OfferLanding { way: b"land".as_slice().into(), recipe: Box::default(), spend: None };
+        for (landing, wake) in
+            [(None, true), (None, false), (Some(preliminary.clone()), true), (Some(preliminary), false)]
+        {
+            let (d, _) = linked_with(landing, wake, accepted);
+            let change = d.copy(HOLDER).unwrap().change.unwrap();
+            assert_eq!(change.wake, wake.then_some(accepted));
+        }
     }
 
     #[test]
@@ -1144,7 +1165,14 @@ mod tests {
         assert_eq!(copy.offer.as_ref().unwrap().state, CopyOfferState::Retired);
         assert_eq!(
             copy.change,
-            Some(crate::CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: true, onto: Some(ONTO) })
+            Some(crate::CopyChange {
+                wake: None,
+                task: CHANGE,
+                offer: 1,
+                commit: Some(HEAD),
+                landed: true,
+                onto: Some(ONTO)
+            })
         );
         assert_eq!(copy.due, Some(CopyDue::Replay { from: HEAD, onto: ONTO }));
         assert_eq!(copy.base, BASE, "only the settled replay moves the base");

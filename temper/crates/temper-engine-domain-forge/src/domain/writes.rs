@@ -342,7 +342,7 @@ impl Domain {
         let operation = Operation::Push { before: expected, after: commit };
         let mut documents = None;
         let mut offer = None;
-        if let (Some(CopyWrite::Offer { exit, number, .. }), Sender::Attempt { task, .. }) =
+        if let (Some(CopyWrite::Offer { facts, exit, number, .. }), Sender::Attempt { task, .. }) =
             (copy.as_deref_mut(), sender)
         {
             if let Some(expected) = expected {
@@ -363,6 +363,7 @@ impl Domain {
                 && standing.state == crate::CopyOfferState::Standing
                 && standing.commit == commit
                 && standing.documents == documents
+                && standing.wake == facts.wake
             {
                 return Ok(Some(OfferAdmission { number: standing.number, way, standing: true }));
             }

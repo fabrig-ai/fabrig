@@ -374,6 +374,7 @@ enum State {
 struct Writing {
     owner: Token,
     unchecked: bool,
+    wake: bool,
 }
 
 /// What a transition asks of the child domains: a record of the checkout's and
@@ -525,7 +526,7 @@ pub(crate) fn finish(domain: &mut Domain, env: &Env<Limits>, owner: Token, works
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Write {
     Unchecked { deadline: Time },
-    Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>> },
+    Push { title: Box<[u8]>, body: Box<[u8]>, way: Option<Box<[u8]>>, wake: bool },
     Job { title: Box<[u8]> },
     Save,
     HandFiles,
@@ -929,13 +930,14 @@ fn abandon(hold: Token, then: &mut Then) -> State {
 
 /// Ready, push or save: asked of the checkout, for the host's `owner`.
 fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut Then) -> State {
-    let unchecked = match &write {
-        Write::Unchecked { .. } => true,
-        Write::Push { .. } | Write::Job { .. } | Write::Save | Write::HandFiles => false,
+    let (unchecked, wake) = match &write {
+        Write::Unchecked { .. } => (true, false),
+        Write::Push { wake, .. } => (false, *wake),
+        Write::Job { .. } | Write::Save | Write::HandFiles => (false, false),
     };
     then.checkout = Some(match write {
         Write::Unchecked { deadline } => checkout::Event::PushUnchecked { hold, deadline },
-        Write::Push { title, body, way } => {
+        Write::Push { title, body, way, .. } => {
             checkout::Event::Push { hold, message: checkout::Message { title, body }, way }
         }
         Write::Job { title } => {
@@ -944,7 +946,7 @@ fn asked(hold: Token, directory: Token, owner: Token, write: Write, then: &mut T
         Write::Save => checkout::Event::Save { hold, message: translate::saved() },
         Write::HandFiles => checkout::Event::HandFiles { hold },
     });
-    State::Ready { hold, directory, asked: Some(Writing { owner, unchecked }) }
+    State::Ready { hold, directory, asked: Some(Writing { owner, unchecked, wake }) }
 }
 
 /// What a push or a save left, for the host.
@@ -1260,6 +1262,13 @@ pub(crate) fn reports_sent(domain: &mut Domain, env: &Env<Limits>, owner: Token)
         write(domain, env, writer, id.token(), request);
     }
 }
+
+/// A checkout's offer admission is part of the workspace's delivery in flight.
+pub(crate) fn offer_wake(domain: &Domain, client: Token) -> bool {
+    let Some(workspace) = domain.workspaces.get(Id::from_token(client)) else { return false };
+    if let State::Ready { asked: Some(writing), .. } = workspace.state { writing.wake } else { false }
+}
+
 pub(crate) fn report_repository(domain: &Domain, client: Token, repository: u32) -> Option<(Token, u64)> {
     let workspace = domain.workspaces.get(Id::from_token(client))?;
     let items = domain.items.get(&workspace.items)?;
@@ -1398,7 +1407,7 @@ mod tests {
         let commit = checkout::git::Commit::new([7; 32]);
         for (write, landing, expected) in [
             (
-                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None, wake: false },
                 checkout::Landing::Landed { commit },
                 true,
             ),
@@ -1409,7 +1418,7 @@ mod tests {
                 false,
             ),
             (
-                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None, wake: false },
                 checkout::Landing::Landed { commit },
                 true,
             ),
@@ -1419,7 +1428,7 @@ mod tests {
                 true,
             ),
             (
-                Write::Push { title: Box::new([]), body: Box::new([]), way: None },
+                Write::Push { title: Box::new([]), body: Box::new([]), way: None, wake: false },
                 checkout::Landing::DesignMerged { commit, tip: commit },
                 true,
             ),

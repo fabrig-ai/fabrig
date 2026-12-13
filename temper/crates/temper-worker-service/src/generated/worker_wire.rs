@@ -479,7 +479,7 @@ pub fn delivery_goals_to_record(value: &temper_worker_domain::wire::goals::Deliv
 }
 
 pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> Result<temper_protocol_worker_wire::v1::OfferFacts, temper_protocol_worker_wire::v1::Problem> {
-    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004, goals: field_000005 } = value;
+    let temper_worker_domain::wire::OfferFacts { title: field_000000, body: field_000001, finish: field_000002, way: field_000003, hook: field_000004, goals: field_000005, wake: field_000006 } = value;
     Ok(temper_protocol_worker_wire::v1::OfferFacts {
         title: crate::translate::offer_title_to_record(field_000000),
         body: crate::translate::offer_body_to_record(field_000001),
@@ -498,7 +498,8 @@ pub fn offer_facts_to_record(value: &temper_worker_domain::wire::OfferFacts) -> 
             }
             None => None,
         },
-        goals: delivery_goals_to_record(field_000005)?
+        goals: delivery_goals_to_record(field_000005)?,
+        wake: *field_000006
     })
 }
 

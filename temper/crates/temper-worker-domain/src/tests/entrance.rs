@@ -477,13 +477,13 @@ fn a_workflow_delivery_failure_keeps_the_advice_and_the_start_of_gits_diagnostic
 #[test]
 fn a_delivery_with_a_field_beyond_its_title_and_body_is_refused() {
     let extra = fields(&[(b"title", b"t"), (b"body", b"b"), (b"tag", b"x")]);
-    assert!(crate::smith_delivery::fields(extra, 512).is_none());
+    assert_eq!(crate::smith_delivery::fields(extra, 512).unwrap_err(), b"delivery needs bounded title and body");
 }
 
 #[test]
 fn a_delivery_with_an_empty_title_is_refused() {
     let empty = fields(&[(b"title", b""), (b"body", b"b")]);
-    assert!(crate::smith_delivery::fields(empty, 512).is_none());
+    assert_eq!(crate::smith_delivery::fields(empty, 512).unwrap_err(), b"delivery needs bounded title and body");
 }
 
 #[test]
@@ -740,11 +740,23 @@ fn delivery_accepts_only_one_bounded_way_beside_the_message() {
     let delivery = crate::smith_delivery::fields(message, 13).expect("a bounded exit does not count as message text");
     assert_eq!(delivery.way.as_deref(), Some(way.as_slice()));
     let message = fields(&[(b"title", b"a title"), (b"body", b"a body")]);
-    assert_eq!(crate::smith_delivery::fields(message, 13).unwrap().way, None);
+    let delivery = crate::smith_delivery::fields(message, 13).unwrap();
+    assert_eq!((delivery.way, delivery.wake), (None, false));
+    for (value, wake) in [(b"yes".as_slice(), true), (b"no", false)] {
+        let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"wake", value)]);
+        assert_eq!(crate::smith_delivery::fields(message, 13).unwrap().wake, wake);
+    }
+    let refusal = b"deliver: `wake` is `yes` or `no`; leave it out for no";
+    for value in [b"true".as_slice(), b"", b"Yes", b"yes ", b"0"] {
+        let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"wake", value)]);
+        assert_eq!(crate::smith_delivery::fields(message, 13).unwrap_err(), refusal);
+    }
+    let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"wake", b"no"), (b"wake", b"yes")]);
+    assert_eq!(crate::smith_delivery::fields(message, 13).unwrap_err(), refusal);
     for way in [b"".as_slice(), &[b'w'; 33]] {
         let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"way", way)]);
-        assert!(crate::smith_delivery::fields(message, 13).is_none());
+        assert_eq!(crate::smith_delivery::fields(message, 13).unwrap_err(), b"delivery needs bounded title and body");
     }
     let message = fields(&[(b"title", b"a title"), (b"body", b"a body"), (b"way", b"land"), (b"way", b"other")]);
-    assert!(crate::smith_delivery::fields(message, 13).is_none());
+    assert_eq!(crate::smith_delivery::fields(message, 13).unwrap_err(), b"delivery needs bounded title and body");
 }

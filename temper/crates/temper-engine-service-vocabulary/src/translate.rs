@@ -88,6 +88,7 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
             let (offer, goals) = match offer {
                 Some(facts) => (
                     Some(forge::OfferFacts {
+                        wake: facts.wake,
                         title: facts.title,
                         body: facts.body,
                         way: facts.way,
@@ -251,6 +252,7 @@ pub(crate) fn workspace_items(
     Ok(Some(v1::Items {
         confined,
         read_goals: has_copy,
+        read_offer_wake: has_copy,
         offer_answers: has_copy,
         check_offer_way: has_copy,
         repositories,
@@ -616,6 +618,7 @@ mod tests {
             expected: Some([2; 32]),
             commit: [3; 32],
             offer: Some(v1::OfferFacts {
+                wake: true,
                 goals: v1::DeliveryGoals::NotRead,
                 title: b"Offer".as_slice().into(),
                 body: b"Checked".as_slice().into(),
@@ -629,6 +632,7 @@ mod tests {
         assert_eq!(
             copy.offer,
             Some(forge::OfferFacts {
+                wake: true,
                 title: b"Offer".as_slice().into(),
                 body: b"Checked".as_slice().into(),
                 finish: forge::FinishHook::Other,
@@ -761,7 +765,7 @@ mod tests {
         let items = v1::Items::decode(&limits, &mut reader).unwrap();
         assert!(reader.is_empty());
         let [repo] = items.repositories.as_slice() else { panic!("one home") };
-        assert!(repo.copy && repo.admit && items.check_offer_way);
+        assert!(repo.copy && repo.admit && items.check_offer_way && items.read_offer_wake);
         assert_eq!(repo.name.as_ref(), b"home");
         assert_eq!(repo.start, v1::Start::Replay(v1::Replay { branch: copy.into(), from: offered, onto }));
         assert_eq!(repo.save.as_deref(), Some(copy));

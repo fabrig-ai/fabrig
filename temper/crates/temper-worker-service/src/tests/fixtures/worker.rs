@@ -167,6 +167,7 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
                 offer_answers: false,
                 check_offer_way: false,
                 read_goals: false,
+                read_offer_wake: false,
                 documents: None,
                 repositories,
                 rerun: None,

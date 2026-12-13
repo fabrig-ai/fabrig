@@ -448,6 +448,21 @@ fn registered_additions_need_defaults() {
     refuses(&mutation(&ADD_SETS));
     assert_eq!(mutation(&DEFAULT_SETS), Vec::<String>::new());
     assert_eq!(mutation(&OPTION_SETS), Vec::<String>::new());
+
+    let current = temper_protocol_store::OWNER_SET.families[0].current;
+    let before = parsed(&current.replace(" wake: bool = false", "").replace(" wake: option u64 = none", ""));
+    let with_defaults = parsed(current);
+    let without_defaults = parsed(&current.replace(" wake: bool = false", " wake: bool"));
+    for variant in [b"copy".as_slice(), b"writes", b"change_hot"] {
+        let source = before.root(b"Row", Some(variant)).unwrap();
+        let target = with_defaults.root(b"Row", Some(variant)).unwrap();
+        Plan::derive(&before, source, &[], &with_defaults, target, &[]).expect("previous records default wake");
+        let target = without_defaults.root(b"Row", Some(variant)).unwrap();
+        let Err(error) = Plan::derive(&before, source, &[], &without_defaults, target, &[]) else {
+            panic!("a required wake must have a default");
+        };
+        assert_eq!(error.why, skein_codec::layout::Why::NoDefault);
+    }
 }
 #[test]
 fn registered_renames_need_was() {

@@ -312,6 +312,7 @@ fn largest_writable_items_count_the_own_delivery_head() {
         offer_answers: false,
         check_offer_way: false,
         read_goals: true,
+        read_offer_wake: false,
         documents: Some(documents),
         repositories,
         rerun: Some(u32::MAX),

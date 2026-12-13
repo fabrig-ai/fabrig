@@ -375,6 +375,7 @@ fn accepted_pair() -> (Tour, u64) {
         &mut tour.driver,
         tour.chat,
         worker::OfferFacts {
+            wake: false,
             way: Some(b"change".as_slice().into()),
             title: b"Snap dragged shapes to the grid".as_slice().into(),
             body: b"Snap to the grid in board units.".as_slice().into(),

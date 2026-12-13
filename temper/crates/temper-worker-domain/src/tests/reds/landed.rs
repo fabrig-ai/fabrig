@@ -34,15 +34,7 @@ pub(super) fn snapshot(rows: &[Request]) -> Token {
 }
 
 pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> Box<[Request]> {
-    let rows = h.step(Event::Process(Box::new(agent::process::Event::Received {
-        owner: h.agent.unwrap(),
-        message: agent::Up::Call {
-            call: Token::new(1),
-            name: agent::CallName { activation: fixtures::ATTEMPT.raw(), completion: 1, position: 0 },
-            deadline: h.env.now.saturating_add(Duration::from_secs(30)),
-            ask: agent::Ask::Deliver { fields: fixtures::fields(fields) },
-        },
-    })));
+    let rows = ask_delivery(h, fields);
     let mut pending = Queue::uncapped();
     for row in rows {
         pending.push(row);
@@ -65,6 +57,18 @@ pub(super) fn delivering_fields(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> B
     }
     panic!("delivery settles")
 }
+pub(super) fn ask_delivery(h: &mut Harness, fields: &[(&[u8], &[u8])]) -> Box<[Request]> {
+    h.step(Event::Process(Box::new(agent::process::Event::Received {
+        owner: h.agent.unwrap(),
+        message: agent::Up::Call {
+            call: Token::new(1),
+            name: agent::CallName { activation: fixtures::ATTEMPT.raw(), completion: 1, position: 0 },
+            deadline: h.env.now.saturating_add(Duration::from_secs(30)),
+            ask: agent::Ask::Deliver { fields: fixtures::fields(fields) },
+        },
+    })))
+}
+
 fn unreachable(h: &mut Harness, hold: Token) -> Box<[Request]> {
     h.step(Event::Done {
         owner: hold,

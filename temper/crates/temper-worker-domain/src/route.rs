@@ -422,7 +422,8 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             );
         }
         host::Request::Deliver { owner, workspace, title, body, context } => {
-            workspace::write(domain, env, owner, workspace, Write::Push { title, body, way: context });
+            let (way, wake) = crate::smith_delivery::read_context(context);
+            workspace::write(domain, env, owner, workspace, Write::Push { title, body, way, wake });
         }
         host::Request::Save { owner, workspace } => workspace::save(domain, env, owner, workspace),
         host::Request::FinishWorkspace { owner, workspace } => workspace::finish(domain, env, owner, workspace),

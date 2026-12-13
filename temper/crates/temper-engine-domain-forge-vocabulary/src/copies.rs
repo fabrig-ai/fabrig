@@ -796,6 +796,7 @@ pub enum FinishHook {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct OfferFacts {
+    pub wake: bool,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
     pub finish: FinishHook,
@@ -807,6 +808,7 @@ pub struct OfferFacts {
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CopyOffer {
+    pub wake: bool,
     pub landing: Option<OfferLanding>,
     pub kept_at: Wall,
     pub goals: Box<[OfferGoal]>,
@@ -897,6 +899,8 @@ pub struct CopyRepair {
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CopyChange {
+    /// When the linked change took the offer, if it asked to wake the chat.
+    pub wake: Option<Wall>,
     pub task: u64,
     pub offer: u32,
     pub landed: bool,
@@ -913,6 +917,7 @@ pub enum CopyDue {
 /// An accepted repair offer, pinned independently of later offers and turns.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct CopyUpdate {
+    pub wake: bool,
     pub holder: u64,
     pub number: u32,
     pub head: Commit,

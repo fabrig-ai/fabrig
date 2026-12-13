@@ -367,8 +367,13 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
 }
 
 #[expect(clippy::disallowed_types, reason = "the fixture derives the previous worker schema text")]
+fn before_offer_wake() -> String {
+    wire::TEXT.replace(" read_offer_wake: bool = false", "").replace(" wake: bool = false", "")
+}
+
+#[expect(clippy::disallowed_types, reason = "the fixture derives the previous worker schema text")]
 fn before_check_offer_way() -> String {
-    wire::TEXT
+    before_offer_wake()
         .replace(" check_offer_way: bool = false", "")
         .replace("record CheckOfferWay { tag: u64 branch: bytes 1024 way: option bytes 32 }\n", "")
         .replace(", check_offer_way: CheckOfferWay", "")
@@ -462,6 +467,20 @@ fn a_chat_waits_for_a_worker_that_reads_goals_but_a_goal_does_not() {
     assert_eq!(refused.cause, Cause::Field);
     assert_eq!(&*refused.kept(), b"the worker's layout cannot keep temper-worker-wire Items.read_goals: field");
     assert_eq!(out.as_slice(), []);
+
+    let before_wake = parse(before_offer_wake().as_bytes()).unwrap();
+    let mut older = peer(&before_wake);
+    older.down(root, &crate::items(&items), &mut out).expect("the previous worker reads goals");
+    out.clear();
+    items.read_offer_wake = true;
+    let refused = older.down(root, &crate::items(&items), &mut out).expect_err("a chat needs a wake reader");
+    assert_eq!(refused.cause, Cause::Field);
+    assert_eq!(&*refused.kept(), b"the worker's layout cannot keep temper-worker-wire Items.read_offer_wake: field");
+    assert_eq!(out.as_slice(), []);
+
+    let mut current = peer(&engine);
+    current.down(root, &crate::items(&items), &mut out).expect("the current layout keeps the chat's items");
+    assert_eq!(v1::Items::decode(&fixtures::limits(), &mut skein_lib::Reader::new(out.as_slice())).unwrap(), items);
 }
 
 #[expect(clippy::disallowed_types, reason = "the layout fixture derives a schema text for the previous worker")]
@@ -522,9 +541,6 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
     let older = before_goals().replace(" way: option bytes 32 = none hook: option bytes 64 = none", "");
-    let worker = parse(older.as_bytes()).unwrap();
-    let mut peer = peer(&worker);
-    let mut out = skein_lib::Buffer::with_capacity(1024);
     let ask = v1::Ask::Admit(v1::Admit {
         documents_parent: None,
         claims: None,
@@ -534,6 +550,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
         expected: Some([2; 32]),
         commit: [3; 32],
         offer: Some(v1::OfferFacts {
+            wake: false,
             goals: v1::DeliveryGoals::NotRead,
             title: b"Offer".as_slice().into(),
             body: b"Checked".as_slice().into(),
@@ -543,18 +560,26 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
         }),
         rewind: false,
     });
-    let bytes = crate::ask(&ask);
-    let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
-    assert_ne!(old, bytes, "the old layout does not carry the two fields");
-    peer.up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the old offer converts");
-    let decoded = v1::Ask::decode(&fixtures::limits(), &mut skein_lib::Reader::new(out.as_slice())).expect("offer ask");
-    assert_eq!(decoded, ask);
+    let previous = before_offer_wake();
+    for layout in [&older, &previous] {
+        let worker = parse(layout.as_bytes()).unwrap();
+        let mut peer = peer(&worker);
+        let mut out = skein_lib::Buffer::with_capacity(1024);
+        let bytes = crate::ask(&ask);
+        let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
+        assert_ne!(old, bytes, "the old layout does not carry wake");
+        peer.up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the old offer converts");
+        let decoded =
+            v1::Ask::decode(&fixtures::limits(), &mut skein_lib::Reader::new(out.as_slice())).expect("offer ask");
+        assert_eq!(decoded, ask);
+    }
 }
 
 #[test]
 fn admission_ask_and_answers_round_trip() {
     let limits = fixtures::limits();
     let facts = v1::OfferFacts {
+        wake: true,
         goals: v1::DeliveryGoals::NotRead,
         way: Some(b"land".as_slice().into()),
         hook: Some(Box::from([b'd'; 40])),

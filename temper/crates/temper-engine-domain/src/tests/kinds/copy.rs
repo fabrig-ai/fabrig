@@ -237,6 +237,7 @@ fn paired_in(
     row.saved = Some(forge::CopySave { at: env.wall, outcome: forge::CopyLanding::Failed });
     row.next_offer = 3;
     row.offer = Some(forge::CopyOffer {
+        wake: false,
         landing: None,
         kept_at: Wall::EPOCH,
         goals: Box::default(),
@@ -257,7 +258,8 @@ fn paired_in(
         hook: None,
         recipe_digest: None,
     });
-    row.change = Some(forge::CopyChange { task: change, offer: 1, landed: false, onto: None, commit: Some(BASE) });
+    row.change =
+        Some(forge::CopyChange { wake: None, task: change, offer: 1, landed: false, onto: None, commit: Some(BASE) });
     row.conflicts = Box::new([b"src/button.rs".as_slice().into()]);
     domain.forge.restore_begin(env.wall);
     let forge_env = crate::translate::environment_forge(&env);

@@ -3,9 +3,11 @@ use super::*;
 use crate::tests::{adopted, domain, env, fixtures, outputs};
 use crate::{CopyChange, CopyHolding, CopyRecord, CopyUpdate, FindingHolding, HoldingState};
 use jig_domain_contract::{Up, topics};
+use skein_lib::Wall;
 
 const CHAT: u64 = 8;
 const HEAD: [u8; 32] = [1; 32];
+const LINKED: Wall = Wall::from_nanos(1);
 const MOVED: [u8; 32] = [2; 32];
 const REPAIR: [u8; 32] = [3; 32];
 const GENERATION: u64 = 2;
@@ -18,7 +20,14 @@ fn waiting() -> (Domain, ChangeRow) {
     row.opened_source = Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: None, finish: None });
     row.change.state = change::State::WaitingCopy { holder: CHAT, head: HEAD, why: change::Repair::Ci };
     let mut copy = CopyRecord::new(CHAT, tag(repository.provider.forge, repository.provider.repository), HEAD);
-    copy.change = Some(CopyChange { task: row.task, offer: 1, landed: false, onto: None, commit: Some(HEAD) });
+    copy.change = Some(CopyChange {
+        wake: Some(LINKED),
+        task: row.task,
+        offer: 1,
+        landed: false,
+        onto: None,
+        commit: Some(HEAD),
+    });
     copy.repair_holding = Some(CopyHolding {
         holding: FindingHolding::started(GENERATION, CHAT, env().wall),
         line: b"please repair this change".as_slice().into(),
@@ -59,7 +68,16 @@ fn holding_the_change_for_the_chat_again_settles_its_repair() {
 }
 
 fn update() -> CopyUpdate {
-    CopyUpdate { holder: CHAT, number: 2, head: HEAD, commit: REPAIR, base: HEAD, hook: true, readback: false }
+    CopyUpdate {
+        wake: false,
+        holder: CHAT,
+        number: 2,
+        head: HEAD,
+        commit: REPAIR,
+        base: HEAD,
+        hook: true,
+        readback: false,
+    }
 }
 
 #[test]
@@ -76,6 +94,7 @@ fn accepting_a_repair_tells_the_chat_and_replaces_the_accept_action_until_applie
     let topic = Topic::Copy { holder: CHAT };
     let copy = domain.copies.get_mut(&CHAT).expect("linked chat");
     copy.offer = Some(CopyOffer {
+        wake: false,
         landing: None,
         kept_at: env().wall,
         goals: Box::default(),
@@ -176,7 +195,9 @@ fn a_refused_finish_settles_the_chats_repair() {
         b"Hook refused",
         &mut out
     ));
-    assert!(matches!(domain.copy(CHAT).expect("chat copy").due, Some(crate::CopyDue::Repair { head: HEAD, .. })));
+    let copy = domain.copy(CHAT).expect("chat copy");
+    assert!(matches!(copy.due, Some(crate::CopyDue::Repair { head: HEAD, .. })));
+    assert_eq!(copy.change.unwrap().wake, Some(LINKED));
     assert_settle(&domain, row.task, &out);
 }
 
@@ -193,7 +214,9 @@ fn a_stale_finish_settles_the_chats_repair_on_readback() {
     let mut pending = queue_turn_tests::pending(row.task);
     pending.branch = Some(MOVED);
     assert!(copy_repair::readback(&mut domain, &env(), &pending, &mut out));
-    assert!(matches!(domain.copy(CHAT).expect("chat copy").due, Some(crate::CopyDue::Repair { head: MOVED, .. })));
+    let copy = domain.copy(CHAT).expect("chat copy");
+    assert!(matches!(copy.due, Some(crate::CopyDue::Repair { head: MOVED, .. })));
+    assert_eq!(copy.change.unwrap().wake, Some(LINKED));
     assert_settle(&domain, row.task, &out);
 }
 
@@ -239,5 +262,8 @@ fn a_landing_repair_that_keeps_its_head_owes_a_new_gate_run() {
     let mut out = Queue::uncapped();
     assert!(copy_repair::result(&mut domain, &env(), row.task, worker, change::Status::Passed, &passed, &mut out));
     assert_eq!(domain.change(row.task).expect("change with repair taken").regate, Some(regate));
-    assert_eq!(domain.copy(CHAT).expect("linked copy").due, None);
+    let copy = domain.copy(CHAT).expect("linked copy");
+    assert_eq!(copy.due, None);
+    let linked = copy.change.unwrap();
+    assert_eq!((linked.offer, linked.commit, linked.wake), (2, Some(HEAD), None));
 }

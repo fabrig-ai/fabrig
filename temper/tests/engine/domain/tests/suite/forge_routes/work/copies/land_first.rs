@@ -68,8 +68,10 @@ fn a_goal_offer_at_the_copy_base_has_no_preliminary_landing() {
     let mut world = land_first_world();
     let (task, run) = chat(&mut world);
     let base = raw_commit(copy(&world, task).base);
-    deliver_as(&mut world, &run, base, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None) };
+    deliver_as(&mut world, &run, base, facts);
     let offer = copy(&world, task).offer(1).unwrap();
+    assert!(offer.wake);
     assert_eq!(offer.commit, offer.base);
     assert_eq!(offer.landing, None);
     assert_eq!(offer.prompt.as_ref(), WORK_PROMPT);
@@ -194,10 +196,13 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     let (holder, run) = chat(&mut world);
     let copy_ref = run.workspace.repositories[0].push.as_deref().unwrap();
     let offer_ref = &run.workspace.repositories[0].copy.as_ref().unwrap().offer;
-    let raw = deliver_exit(&mut world, &run, GOAL_WAY, b"Checked edit");
+    let raw = world.run_push_edit(&run, copy_ref, b"chat.txt", b"Checked edit", 1);
+    let facts = wire::OfferFacts { wake: true, ..offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None) };
+    deliver_as(&mut world, &run, raw, facts);
     let head = translate::commit(raw);
     let (pool, before) = test_access::core(world.root.test_engine()).person_pool(PROJECT, 1);
     let change = world.root.deployment().tasks + 1;
+    let accepting = world.env.wall;
     let answer = accept(&mut world, ACCEPT, goal_call(holder, 1));
     let (goal, goals) = work_started(&answer, Some(change));
     let no_goals: &[u64] = &[];
@@ -210,10 +215,13 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
     let copy_row = copy(&world, holder);
     let offer = copy_row.offer(1).unwrap();
     assert_eq!(offer.state, State::Started { task: goal });
+    assert_eq!(offer.prompt.as_ref(), b"First this lands after CI; then the work starts. It lands nothing by itself. The chat wakes when what lands first lands, or when it won't.");
+    let linked = copy_row.change.unwrap();
     assert_eq!(
-        copy_row.change,
-        Some(forge_top::CopyChange { task: change, offer: 1, landed: false, onto: None, commit: Some(head) })
+        (linked.task, linked.offer, linked.landed, linked.onto, linked.commit),
+        (change, 1, false, None, Some(head))
     );
+    assert!((accepting..=world.env.wall).contains(&linked.wake.expect("preliminary landing took wake")));
     let handed = live_task(&world, change);
     assert_eq!(handed.requester, tasks::Party::Person(1));
     assert_eq!(handed.funder, pool);
@@ -310,6 +318,7 @@ fn a_refused_goal_leaves_its_landing_and_the_next_accept_reuses_it() {
     );
     assert_eq!(world.root.deployment().tasks, change, "only the change was created");
     let linked = forge_top::CopyChange {
+        wake: None,
         task: change,
         offer: 1,
         landed: false,

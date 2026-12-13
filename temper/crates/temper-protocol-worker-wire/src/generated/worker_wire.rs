@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xca, 0x7e, 0x2d, 0x4e, 0xe1, 0xb3, 0xa1, 0xfc, 0x9c, 0xe2, 0x9f, 0x39, 0xfd, 0xe2, 0xc0, 0x76, 0xac, 0xdf, 0x82,
-    0xd3, 0x6b, 0x67, 0x3c, 0x87, 0xe2, 0xc5, 0x44, 0x2f, 0x38, 0x92, 0x63, 0x3a,
+    0x16, 0xa6, 0x63, 0x83, 0x33, 0x5a, 0xfa, 0xdf, 0x56, 0xec, 0xba, 0x7f, 0xc1, 0x95, 0xba, 0xa9, 0x8f, 0xb2, 0x28,
+    0x71, 0xcb, 0xb7, 0x5a, 0x33, 0x56, 0xb1, 0x79, 0x89, 0xb2, 0x0d, 0xda, 0x60,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -710,6 +710,7 @@ pub mod paths {
     pub const ITEMS_CHECK_OFFER_WAY: Path = Path::new("Items.check_offer_way");
     pub const ITEMS_FILES: Path = Path::new("Items.files");
     pub const ITEMS_CONFINED: Path = Path::new("Items.confined");
+    pub const ITEMS_READ_OFFER_WAKE: Path = Path::new("Items.read_offer_wake");
     pub const ITEMS_VERSION: Path = Path::new("Items (version)");
     pub const ITEMS_TAIL: Path = Path::new("Items (tail)");
     pub const JOB_SPEC_COMMAND: Path = Path::new("JobSpec.command");
@@ -823,6 +824,7 @@ pub mod paths {
     pub const OFFER_FACTS_WAY: Path = Path::new("OfferFacts.way");
     pub const OFFER_FACTS_HOOK: Path = Path::new("OfferFacts.hook");
     pub const OFFER_FACTS_GOALS: Path = Path::new("OfferFacts.goals");
+    pub const OFFER_FACTS_WAKE: Path = Path::new("OfferFacts.wake");
     pub const OFFER_FACTS_TAIL: Path = Path::new("OfferFacts (tail)");
     pub const DOCUMENT_EDIT_TAG: Path = Path::new("DocumentEdit (tag)");
     pub const EDITED_DOCUMENT_NAME: Path = Path::new("EditedDocument.name");
@@ -1894,6 +1896,7 @@ pub struct Items {
     pub check_offer_way: bool,
     pub files: Option<FilesItem>,
     pub confined: bool,
+    pub read_offer_wake: bool,
 }
 
 // Record: Items.
@@ -1912,11 +1915,12 @@ impl Items {
         skein_codec::bounds::Node::Named("FilesItem"),
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8, 9, 11, 12] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 4, 6, 7, 8, 9, 11, 12, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 122;
+    pub const ENCODED_AT_ZERO: u64 = 123;
 }
 
 impl Record for Items {
@@ -1951,6 +1955,7 @@ impl Record for Items {
         field::write(field::Boolean, &self.check_offer_way, limits, out, paths::ITEMS_CHECK_OFFER_WAY)?;
         field::write(field::Optional { item: field::Nested }, &self.files, limits, out, paths::ITEMS_FILES)?;
         field::write(field::Boolean, &self.confined, limits, out, paths::ITEMS_CONFINED)?;
+        field::write(field::Boolean, &self.read_offer_wake, limits, out, paths::ITEMS_READ_OFFER_WAKE)?;
         Ok(())
     }
 
@@ -1966,6 +1971,7 @@ impl Record for Items {
             check_offer_way: field::read(field::Boolean, limits, reader, paths::ITEMS_CHECK_OFFER_WAY)?,
             files: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ITEMS_FILES)?,
             confined: field::read(field::Boolean, limits, reader, paths::ITEMS_CONFINED)?,
+            read_offer_wake: field::read(field::Boolean, limits, reader, paths::ITEMS_READ_OFFER_WAKE)?,
         })
     }
 }
@@ -4097,6 +4103,7 @@ pub struct OfferFacts {
     pub way: Option<Box<[u8]>>,
     pub hook: Option<Box<[u8]>>,
     pub goals: DeliveryGoals,
+    pub wake: bool,
 }
 
 // Record: OfferFacts.
@@ -4110,11 +4117,12 @@ impl OfferFacts {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, offer_facts_hook_some) },
         skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Named("DeliveryGoals"),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 4, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 28;
+    pub const ENCODED_AT_ZERO: u64 = 29;
 }
 
 impl Record for OfferFacts {
@@ -4145,6 +4153,7 @@ impl Record for OfferFacts {
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, &self.way, limits, out, paths::OFFER_FACTS_WAY)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, &self.hook, limits, out, paths::OFFER_FACTS_HOOK)?;
         field::write(field::Nested, &self.goals, limits, out, paths::OFFER_FACTS_GOALS)?;
+        field::write(field::Boolean, &self.wake, limits, out, paths::OFFER_FACTS_WAKE)?;
         Ok(())
     }
 
@@ -4156,6 +4165,7 @@ impl Record for OfferFacts {
             way: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_way_some.min(CEILINGS.offer_facts_way_some) } }, limits, reader, paths::OFFER_FACTS_WAY)?,
             hook: field::read(field::Optional { item: field::Bytes { limit: limits.offer_facts_hook_some.min(CEILINGS.offer_facts_hook_some) } }, limits, reader, paths::OFFER_FACTS_HOOK)?,
             goals: field::read(field::Nested, limits, reader, paths::OFFER_FACTS_GOALS)?,
+            wake: field::read(field::Boolean, limits, reader, paths::OFFER_FACTS_WAKE)?,
         })
     }
 }
@@ -4480,7 +4490,7 @@ impl Admit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 166;
+    pub const ENCODED_AT_ZERO: u64 = 167;
 }
 
 impl Record for Admit {
@@ -5037,7 +5047,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 167;
+    pub const ENCODED_AT_ZERO: u64 = 168;
 }
 
 impl Record for Ask {

@@ -95,6 +95,7 @@ pub struct DocumentsEnd {
 
 #[derive(PartialEq, Eq, Debug)]
 pub struct OfferFacts {
+    pub wake: bool,
     pub goals: goals::Delivery,
     pub title: Box<[u8]>,
     pub body: Box<[u8]>,
