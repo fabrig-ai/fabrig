@@ -1,6 +1,6 @@
 # stock-ways: status
 
-2026-11-19. Where the design lags or departs from [stock-ways.md](stock-ways.md).
+2026-12-13. Where the design lags or departs from [stock-ways.md](stock-ways.md).
 
 Section 3 is designed in `../../protocol/configuration/settings-kinds.md`, 1, and `../../protocol/configuration/settings.md`, 3 and `../../protocol/configuration/stock.md` and `../../protocol/configuration/reference.md`
 , with the forge and setup contracts following it; `stock-ways.md`, sections 4 to 6
@@ -34,4 +34,11 @@ by `../../domain/forge/change/branch-path.md`.
   actors' marks, which join with M3b. Decided by the user, 2026-11-16, for
   every document a chat writes to draw what a picture says faster
   (`../../domain/agent/agents.md`, 3, *What a document draws*).
+- **Design departs:** 2, 3.1 and 9: each project's rule 1, the stock's,
+  asks CI and up to date with no gate, where these sections give it
+  gate 1, an agent's review, blocking at a clean head: a review is a
+  way's own gate, the stock's `change`'s, or a project's rule's in its
+  home's `.temper/landing.toml`, so a `land` lands as it is
+  (`../../protocol/configuration/stock-settings.md`, 1). The user
+  decided, 2026-12-13.
 - **Open:** none.

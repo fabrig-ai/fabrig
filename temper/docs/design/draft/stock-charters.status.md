@@ -1,12 +1,13 @@
 # stock-charters: status
 
-2026-11-28. Where the design lags or departs from [stock-charters.md](stock-charters.md).
+2026-12-13. Where the design lags or departs from [stock-charters.md](stock-charters.md).
 
 Already designed: a charter's parts and the runs that read them (jig's `domain/tasks/messages.md`, 6), a goal's design delivered straight to its branch, the tags its closer settles, and the closer itself (`../domain/forge/branches-closer.md`, 1); by the first milestone (`stock-charters.execution.md`), sections 2, 3 and 9 with 8's checks of them: a set of charter files and its assembly (`../domain/agent/charter.md`, 1), the stock's charters 5 and 2 from `temper/crates/temper-engine-service-stock/charters/`, kind 9's words and `root.journal.run_bytes` 65,536 (`../protocol/configuration/stock.md`), and the foreman retired, the reference's with it (`../domain/forge/change/questions.md`, 1; `../protocol/configuration/settings-kinds.md`, 1); and, by the second, `stock-charters.md`, sections 4, 5, 6 and 10 with 8's checks of them: a charter's overlay kept over its default (jig's `domain/engine/overlays.md`), its items, directories, stacking and marks in ctl (`../client/ctl/overlays.md`), the room judged on the charter it makes (`../domain/agent/tools.md`), fabrig's set and its `settings.json` (`../domain/agent/charter.md`, 1), and the reference's overlays (`../protocol/configuration/reference.md`). `stock-charters.md`, section 5's switch on dev.fabrig.ai is the deployment's, after the second milestone's release.
 
 - **Open:**
   - 12. An overlay's parts stand at the default: parts of their own, after the default's (jig's `domain/engine/overlays.md`, 1).
 - **Design departs:**
+  - 3, *The reviewer stays*: charter 4 stays, but the stock's rule 1 asks no agent's review at any branch: CI and up to date alone, a review being a way's own gate, `change`'s, or a project's rule's (`../protocol/configuration/stock-settings.md`, 1). The user decided, 2026-12-13, so that a `land` lands as it is.
   - 12: charter 2 enables shell by default, inherited by charter 17, so a stock copy chat can run builds and tests at its person's request (`../protocol/configuration/stock.md`, 3). The user asked for shell access in stock chats.
   - 3 and 8: How work runs has no Roles section (`surfaces.status.md`, 7).
     The `roles` view still omits the foreman.

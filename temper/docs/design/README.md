@@ -91,8 +91,8 @@ One story:
    the code through the forge and delegates the change whole to a change
    task (`domain/agent/tools-change.md`, 1; `domain/forge/change/README.md`, 1).
 5. Agents do the rest: the change is produced, its pull request opened,
-   checked by CI and by an agent's review (a gate the usual landing rule
-   asks for, `domain/forge/change/gates.md`, 1 and 2), repaired when either
+   checked by CI and by an agent's review (the `change` way's own gate,
+   `domain/ways/README.md`, 7; `domain/forge/change/gates.md`, 1), repaired when either
    fails, and landed. No person acts on it.
 6. The person follows it from the chat: its delegates and their phases
    in words, and, if the change is held, why, with what may be done

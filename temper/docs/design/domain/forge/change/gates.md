@@ -137,7 +137,14 @@
   requires more than `forge.change_policy.gates` is refused, naming
   the limit and the configured and required counts. A gate a changed
   rule drops is no longer waited on, and a review already running for it
-  reports as an advisory one.
+  reports as an advisory one: its verdict starts no repair and holds
+  nothing. This holds for a change of no way as for a way's: a gate
+  only a rule asked for goes with the rule, while the change's own,
+  its parameters, a plan's and a follow's, stay. A new build whose
+  stock asks less is a changed rule too: each live change takes the
+  rules it holds at its first step after the start, so a change waiting
+  on a gate the new build's rules don't ask lands once what they ask
+  holds.
 - **Valid at a head, and carried over clean updates.** A verdict is given
   at a head. Each gate says which later heads it still counts at
   (`freshness`): *exact*, the head itself; *clean*, every head reached
@@ -380,9 +387,15 @@ merge, kind 4, on a pattern of landing branches (jig's
   land, on its diff at the merge. A choice decided inside a path set
   still lands only with the rule's sign-off.
 - **The usual rule** for `main`: CI passed at the head (or the
-  repository's checks, without CI), the head up to date with the branch,
-  and an agent's review as a gate. A project adds what it wants on every
-  landing (a review with a lens, people's approvals) to its rule.
+  repository's checks, without CI) and the head up to date with the
+  branch, with no gate: the stock's rule 1
+  (`../../../protocol/configuration/stock-settings.md`, 1). A review is
+  the way's: `change` names its own `review` gate, `land` lands a branch
+  as it is with none (`../../../draft/ways-only.md`, 4.5). A project
+  adds what it wants on every landing (an agent's review, a review with
+  a lens, people's approvals) to its own rule, in its home's
+  `.temper/landing.toml`, and then it holds every way's change, a
+  `land`'s too.
 - **Enforced, and waited for.** A rule marked `enforce` makes each of its
   criteria a requirement the core checks at the merge, whatever any
   task's authority says: the rule. Every change also waits, on its own,
@@ -450,9 +463,9 @@ while jig keeps their states and sizes and never reads them (jig's
 `domain/connectors.md`, section 17). Kind 2, each project's rules, is
 retired: a project's rules are its home's `.temper/landing.toml`'s, or
 the stock's rule 1 (`../../landing-settings.md`, 1.5;
-`../../../protocol/configuration/settings-kinds.md`, 1). Keep the stock
-fallback distinct from an explicit rule, even of identical words, for
-sharing a capped review and waking live work (`review-rounds.md`, 2).
+`../../../protocol/configuration/settings-kinds.md`, 1). The stock's
+rule 1 asks no gate, so no review is the stock's, and a capped review
+shares none (`review-rounds.md`, 2).
 
 - **It judges them in the change's decision,** from its own state: a
   rule decodes, its pattern is a landing branch's within jig's pattern

@@ -1,10 +1,11 @@
 # project-as-code: status
 
-2026-12-07. Where the design lags or departs from [project-as-code.md](project-as-code.md).
+2026-12-13. Where the design lags or departs from [project-as-code.md](project-as-code.md).
 
 - **Design lags:**
   - 3: `../domain/forge/change/questions.md`, 1 has a change a person requested relay nothing, where the draft has it ask that person (part 10).
 - **Design departs:**
+  - 4.1 and 4.3: the text 4.1 writes out as the stock's, one rule over every branch with CI, up to date and gate 1, an agent's review, is not the stock's rule 1, which asks CI and up to date with no gate: it is how a project has every landing reviewed (`../protocol/landing-file.md`, 2 and 7), and the stock's rule 1 holds no review on any branch, fabrig's or another's (`../protocol/configuration/stock-settings.md`, 1). The user decided, 2026-12-13, so that a `land` lands as it is.
   - 4.3: a stored kind 2 rule keeps decoding as a `LandingRule`, read by no one, where the draft drops each retired record's fields by their tombstones. Kind 2's value is the record kind 1 still holds, in the store's one `rule` variant, so its fields can't go (`../protocol/configuration/settings-kinds.md`, 1). The forge leaves every stored kind 2 item out of each project's rules and refuses a new one, so nothing reads one (the goal's designer, 2026-12-07).
   - 4.3: kind 5's refusal reads ``gates and tiers are in each repository's .temper/ci.toml``, naming no repository, where the draft names `OWNER/NAME`'s: the item the forge judges holds a value emptied by its tombstones, which names none (`../protocol/configuration/settings-kinds.md`, 1; the goal's designer, 2026-12-07).
   - 5: with the sign-off off, a change of `.temper/ci.toml` still waits for an owner on every forge (`../domain/forge/temper-dir.md`, 5), where the draft says the rules in force alone guard `.temper/`. The draft names what it replaces in that section and not this guard, which keeps any landing by an agent alone from removing or loosening a gate or a tier (the goal's designer, under its requester's standing choices, 2026-12-07).

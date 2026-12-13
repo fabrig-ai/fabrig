@@ -385,7 +385,7 @@ Each is intended; what it needs is named with it.
   `temper/crates/temper-docs/reference/project.json` after making the project,
   setting both its ways and its main-only rule 1. The stage-one
   description must ask for that rule as well as the deployment's two;
-  without it the project's stock still asks CI and review on goal
+  without it the project's stock still asks CI and up to date on goal
   branches (`../configuration/reference.status.md`).
 
 - **The TUI's fresh-box terminal check** (`box-supervision.md`, 1, `init.md`, 6): after landing,

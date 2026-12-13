@@ -10,9 +10,9 @@ Stock Change and this repository's Change set `[tasks.review] max_verdicts = 1`.
 
 ## 2. Which rule
 
-Where the home supplies no landing rules, the implicit stock rule 1 may select a review that already shares the named review's judge (`../../ways/README.md`, 7). Run that reviewer under its deployment charter, at the **named** gate's identity. Both requirements then count that gate's completion. Apply the existing compatibility checks (charter, lens and model); a fallback selecting a repository check still requires that check. No explicit project or deployment review shares a capped review, even if its number or words equal the fallback's. Identify each requirement's source before combining equal numbers: a deployment gate alongside the fallback is still due. The fallback's other requirements and uncapped sharing do not change.
+A capped review shares no floor review. The stock's rule 1 asks no gate (`../../../protocol/configuration/stock-settings.md`, 1), so where the home supplies no landing rules a `change` is reviewed by its named gate alone, at that gate's identity, once. No explicit project or deployment review shares a capped review, even if its number or words equal the named gate's: each requirement keeps its source, and a floor gate beside the capped one is due and reviewed apart. Uncapped sharing (`../../ways/README.md`, 7) does not change. Scheduling, review briefs and landing judgement use the same identities.
 
-Switching from fallback to explicit rules or back wakes the project's live changes even for identical rule text. The presence of a home file without rules is not an explicit review. Scheduling, review briefs and landing judgement use the same identities.
+A change's capped progress is kept by the named gate's identity (3), so a live change carries it over a start whatever the rules it held before.
 
 ## 3. Verdicts and the last repair
 

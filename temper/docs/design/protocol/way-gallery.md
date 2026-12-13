@@ -59,8 +59,9 @@ In this order, the stock four first:
     none: it stays uncapped and shares the floor's rule 1 as an uncapped
     review does, where a capped one would be a second review beside
     that explicit rule (`../domain/forge/change/review-rounds.md`, 1
-    and 2); and the floor's part, `.temper/landing.toml` holding one rule, the
-    stock's rule 1 but without CI (`landing-file.md`, 3), since a
+    and 2); and the floor's part, `.temper/landing.toml` holding one rule
+    over every branch, enforced, up to date and gate 1, an agent's review,
+    blocking at a clean head, but no CI (`landing-file.md`, 3), since a
     project's stored rule is retired (`configuration/settings-kinds.md`,
     1) and the forge refuses one.
   - `sensitive-paths`: `.temper/ways.toml`'s `[[defaults.sets]]` `auth`,
