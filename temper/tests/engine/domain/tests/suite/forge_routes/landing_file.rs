@@ -89,8 +89,15 @@ fn edit(world: &mut World, key: u8, words: &[u8], path: &[u8], contents: &[u8], 
     change
 }
 
-const EVERY_LANDING_REVIEW: &[u8] =
-    include_bytes!("../../../../../../crates/temper-protocol-temper-dir/formats/landing/1/landing.toml");
+const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+"#;
 
 fn hand_land(world: &mut World) -> (u64, u64) {
     const SOURCE: &[u8] = b"docs/handed";

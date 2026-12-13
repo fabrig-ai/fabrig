@@ -529,8 +529,15 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
 
 const FLOOR_GATE: u32 = 1;
 pub(super) const NO_RULES: &[u8] = b"[landing]\nwait = 'landed'\n";
-pub(crate) const EVERY_LANDING_REVIEW: &[u8] =
-    include_bytes!("../../../../temper-protocol-temper-dir/formats/landing/1/landing.toml");
+pub(crate) const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+"#;
 const REVIEW_RECIPE: &[u8] = b"review";
 
 pub(crate) fn recorded_capped_way(reviewer: u32) -> ChangeWay {
