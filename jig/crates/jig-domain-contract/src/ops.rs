@@ -8,10 +8,10 @@ pub mod party;
 mod waits;
 
 pub use activation::{
-    Added, AncestorContext, CallKey, Carried, ChatContext, DelegateState, DueReason, Endings, EscalationDecider,
-    EscalationHolder, GoalContext, InvalidResult, LiveRoom, Mode, Payer, PersonOffer, PersonStallNotice, PersonWait,
-    QuestionContext, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope, Tries, WORK_ROOT_TITLE_BYTES,
-    WorkBinding, WorkRootContext,
+    Added, AncestorContext, CallKey, Carried, ChatContext, DelegateLine, DelegatePhase, DelegateState, DueReason,
+    Endings, EscalationDecider, EscalationHolder, GoalContext, InvalidResult, LiveRoom, Mode, Payer, PersonOffer,
+    PersonStallNotice, PersonWait, QuestionContext, REASON_NAMES, Reasons, RetryNotice, Revisions, RunContext, Scope,
+    Tries, WORK_ROOT_TITLE_BYTES, WorkBinding, WorkRootContext,
 };
 pub use acts::{Act, Actor, Amending, Batch, NotePlace, Op, Proposed};
 pub use admission::{

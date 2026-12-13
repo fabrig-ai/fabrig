@@ -282,7 +282,7 @@ pub(crate) fn tools_for(
     offered_tools(timeout, charter, authority, ToolView::Run(work), more)
 }
 
-/// Stock copy chats may name a question with `decided`, without the Control family.
+/// Stock copy chats use `decided` only to answer questions. Message can also grant it.
 pub(crate) fn copy_chat_tools(
     timeout: Duration,
     charter: tasks::Tools,
@@ -357,7 +357,13 @@ fn offered_tools(
         if asking && !full && spec.name == b"propose_settings" {
             continue;
         }
-        let tool = if full || spec.offer.allows(charter, authority, more, start) {
+        let offered = full || spec.offer.allows(charter, authority, more, start);
+        let tool = if copy_chat && spec.name == b"decided" {
+            if !offered && !Offer::Family(FAMILIES.message).allows(charter, authority, more, start) {
+                continue;
+            }
+            copy_chat_decided(spec, timeout)
+        } else if offered {
             let mut tool = declaration(spec, timeout, plan, full);
             if start && tool.name.as_ref() == b"start" {
                 tool.schema = crate::start_schema::declared(work, plan);
@@ -365,11 +371,6 @@ fn offered_tools(
                 tool.description = bytes::copy_of(START_DELEGATE);
             }
             tool
-        } else if copy_chat
-            && spec.name == b"decided"
-            && Offer::Family(FAMILIES.message).allows(charter, authority, more, start)
-        {
-            copy_chat_decided(spec, timeout)
         } else {
             continue;
         };

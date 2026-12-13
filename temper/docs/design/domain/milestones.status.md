@@ -1,6 +1,7 @@
 # milestones: status
 
-2026-12-06. Where the code lags or departs from [milestones.md](milestones.md).
+2026-12-13. Where the code lags or departs from [milestones.md](milestones.md).
+
 
 
 - **Not yet:** 8: a milestone's landings are counted on the forge's

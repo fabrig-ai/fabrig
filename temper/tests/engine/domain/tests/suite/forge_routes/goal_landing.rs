@@ -107,24 +107,54 @@ pub(super) fn await_landed(world: &mut World, change: u64) {
     let mut reviewed = None;
     for _ in 0..STEPS {
         world.tick();
-        if let Some((task, temper_engine_domain_forge_change::Delegate::Gate { .. })) =
-            world.store.change_hot(change).expect("durable change").delegate
-            && reviewed != Some(task)
-            && let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned()
-        {
-            reviewed = Some(task);
-            reviews::finish_review(
-                world,
-                &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
-            );
-        }
+        approve_landing_review(world, change, &mut reviewed);
         if ended(world, change).is_some() {
             break;
         }
     }
     assert!(ended(world, change).is_some(), "change ended: {:?}", row(world, change));
     assert!(matches!(row(world, change).change.state, temper_engine_domain_forge_change::State::Landed { .. }));
+}
+
+fn approve_landing_review(world: &mut World, change: u64, reviewed: &mut Option<u64>) {
+    if let Some((task, temper_engine_domain_forge_change::Delegate::Gate { .. })) =
+        world.store.change_hot(change).and_then(|row| row.delegate.clone())
+        && *reviewed != Some(task)
+        && let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned()
+    {
+        *reviewed = Some(task);
+        reviews::finish_review(
+            world,
+            &run,
+            tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        );
+    }
+}
+
+/// Drive CI and the agent gate for a goal already told to finish, including updates.
+pub(crate) fn wait_reviewed_goal_landing(world: &mut World, first: &engine::Assignment) -> forge_top::ChangeRow {
+    let goal = first.task;
+    let mut finished = first.attempt;
+    let mut change = None;
+    let mut reviewed = None;
+    wait_finished_goal_with(world, goal, |world| {
+        // A finish blocked by an added dependency can wake again when it is met.
+        if let Some(run) = world.assigned.iter().find(|run| run.task == goal && run.attempt > finished).cloned() {
+            finished = run.attempt;
+            report_read_goal(world, &run);
+        }
+        if let Some(landing) = live_task(world, goal)
+            .closer
+            .and_then(|closer| super::goal_closer::closer_row(world, closer))
+            .and_then(|row| row.closer.landing)
+        {
+            change = Some(landing);
+            approve_landing_review(world, landing, &mut reviewed);
+        }
+    });
+    let landed = row(world, change.expect("the goal's closer made a landing"));
+    assert!(matches!(landed.change.state, temper_engine_domain_forge_change::State::Landed { .. }));
+    landed
 }
 
 #[test]
@@ -506,7 +536,7 @@ pub(super) fn pass_landing_ci(world: &mut World, row: &forge_top::ChangeRow, hea
     })));
 }
 
-pub(super) fn ended(world: &World, task: u64) -> Option<&tasks::TaskRecord> {
+pub(crate) fn ended(world: &World, task: u64) -> Option<&tasks::TaskRecord> {
     match world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)))) {
         Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) => Some(row),
         _ => None,
@@ -682,6 +712,34 @@ pub(super) fn finish_run(world: &mut World, run: &engine::Assignment, result: ta
         tasks::End::Finished { result, cancel_delegates: false },
         engine::Parts::none(),
     );
+    world.send(event);
+}
+
+/// Finish a scripted goal that may have heard amendments or a met dependency.
+pub(crate) fn report_read_goal(world: &mut World, run: &engine::Assignment) {
+    world.scripted_read_inbox(run);
+    let turns = live_task(world, run.task).turn();
+    let key = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::RunProof(run.task)));
+    let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) =
+        world.store.rows.get(&key)
+    else {
+        panic!("the goal's run proof");
+    };
+    let read = proof.turn.as_ref().and_then(|turn| turn.read);
+    let end = tasks::End::Finished {
+        result: tasks::TaskResult::Report { words: b"Ready to land".as_slice().into() },
+        cancel_delegates: false,
+    };
+    let mut event = world.protocol.answer(Token::new(7), run.task, run.attempt, 5, end, engine::Parts::none());
+    let engine::Event::Worker(engine::WorkerInput::Link {
+        link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
+        ..
+    }) = &mut event
+    else {
+        panic!("worker answer")
+    };
+    answer.turns = turns;
+    answer.read = read.map(Token::new);
     world.send(event);
 }
 

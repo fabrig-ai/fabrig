@@ -41,6 +41,8 @@ pub(crate) use multiple::seeded_multiple_exits;
 
 #[path = "copies/preparation.rs"]
 mod preparation;
+#[path = "copies/steering.rs"]
+pub(crate) mod steering;
 #[path = "copies/watch.rs"]
 mod watch;
 #[path = "copies/ways.rs"]
@@ -80,7 +82,7 @@ pub(crate) fn offer_for_test(world: &mut World, run: &engine::Assignment, way: &
     number
 }
 
-pub(in crate::forge_routes) fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
+pub(crate) fn first_turn(world: &mut World, task: u64) -> engine::Assignment {
     for _ in 0..BOUND {
         if let Some(run) = world.assigned.iter().find(|run| run.task == task) {
             return run.clone();

@@ -1295,14 +1295,17 @@ fn a_full_list_leaves_the_next_decidable_question_with_the_chat() {
 }
 
 #[test]
-fn the_stock_copy_chats_message_grant_admits_only_the_answers_form() {
+fn the_stock_copy_chats_steering_grant_still_admits_only_the_answers_form() {
     let mut world = world();
     let (_, run) = chat(&mut world);
     assert_eq!(run.charter, 17);
+    assert_eq!(run.run.policy.tools.0, 534);
+    let control = jig_domain_core::ToolFamilies::JIG.control.0;
+    assert_eq!(run.run.authority.tools.0 & control, control);
     let ordinary = world.scripted_call(&run, 200, decided::tool(Kind::Implementation));
     assert!(
         matches!(ordinary, engine::CallAnswer::ToolDenied { .. }),
-        "Message grants only the answers form: {ordinary:?}"
+        "Control authorizes steering, not deciding without a work question: {ordinary:?}"
     );
     let linked = world.scripted_call(&run, 201, decided::question_tool(1));
     decided::assert_feedback(&linked, "answers: question 1 is not open in your inbox", true);

@@ -1,6 +1,7 @@
 # briefs: status
 
-2026-12-03. Where the tree's code lags or departs from [briefs.md](briefs.md).
+2026-12-13. Where the tree's code lags or departs from [briefs.md](briefs.md).
+
 
 - **Design departs:** 1.3, *Not the question's words*: the request
   that answers stay until recorded (draft-3's, approved by the user on

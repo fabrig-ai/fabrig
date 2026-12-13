@@ -26,7 +26,7 @@ fn step_with_answer_cap(world: &mut World, input: core::Event, cap: u32) -> Queu
     out
 }
 
-fn related_text(world: &mut World, input: core::Event, expected: core::CallKey) -> (ReplyTo, Answer) {
+pub(super) fn related_text(world: &mut World, input: core::Event, expected: core::CallKey) -> (ReplyTo, Answer) {
     let mut out = step(world, input);
     let Some(core::Request::Now(Peer::Hosting(Assemble::Read {
         to,

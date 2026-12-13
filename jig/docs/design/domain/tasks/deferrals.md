@@ -96,8 +96,10 @@ questions, is `../engine/waits.md`, 2 and 4.
   exactly one of:
   - `{"answer": Q}`: the answer to Q, an open question this task asked;
   - `{"task": T}`: task T's end, T part of this task's work: the task
-    itself, one of its live delegates, or, deferring a question, a task
-    that question's asker names among its dependencies, its `after`.
+    itself, one of its live delegates, a live delegate of a live
+    gathering that is one of them (`gatherings.md`, 6), or, deferring a
+    question, a task that question's asker names among its
+    dependencies, its `after`.
 
   It sends the asker nothing. No `until` names an instant
   (`../model.md`, 12): an `at` is refused (below). A deferral until an
@@ -138,7 +140,8 @@ questions, is `../engine/waits.md`, 2 and 4.
   attempt; one of jig's own, a proposal or an escalation waiting for
   the task or a message it keeps (`holdings.md`, 2), by the same checks
   too. A holding other than a question has no asker, so its `task` is
-  the holder itself or one of its live delegates.
+  the holder itself, one of its live delegates, or one of its
+  gathering's (`gatherings.md`, 6).
 - **Each `until`'s condition,** checked and installed in the act's own
   commit:
   - *answer:* Q must be a live credit of this task's own. Its credit is
@@ -151,7 +154,8 @@ questions, is `../engine/waits.md`, 2 and 4.
     deferral to its ordinary end. Then a watch of T's end, a task
     subscription asking for its result alone, numbered by the core as
     `subscribe`'s is and admitted by the watch's own rule: a live
-    target, read access by reference or by the tree requester's role,
+    target, read access by reference, through a gathering
+    (`gatherings.md`, 6), or by the tree requester's role,
     room for the subscription and room for its notice (`messages.md`, 4
     and 5). A delegate's result, a
     person task's answer and a change landing are each a task's end.

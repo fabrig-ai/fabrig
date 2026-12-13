@@ -2,7 +2,9 @@
 use super::{CallAnswer, CallKey, Decision, Domain, Env, Limits, ReplyTo, Work, decide_call, forge};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::Parameter;
+use jig_domain_core::authority::{Answer, Finding};
 use jig_domain_core_vocabulary::tasks;
+use temper_engine_domain_room::COPY_CHAT_CHARTER;
 use temper_engine_domain_translate::copy_decisions;
 use temper_protocol_reaches::Classes;
 
@@ -20,6 +22,21 @@ pub(crate) fn call(
     context: &tasks::RunContext,
     answering: Option<&jig_domain_contract::requests::Answering>,
 ) {
+    // Control lets a copy chat steer its work, not decide without a work question.
+    if call.answers.is_none()
+        && context.executor == (tasks::Executor::Agent { charter: COPY_CHAT_CHARTER })
+        && domain.forge.copy(key.task).is_some()
+    {
+        decide_call(
+            domain,
+            env,
+            decision,
+            to,
+            key,
+            CallAnswer::ToolDenied { answer: Answer::Refuse, findings: Box::new([Finding::Tool]) },
+        );
+        return;
+    }
     let mut question = None;
     let mut classes_from = context;
     let mut force = always(&context.spec.words);

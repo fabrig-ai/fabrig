@@ -153,7 +153,11 @@ pub(crate) fn check_until(
                 Some(asker) => record(domain, asker).expect("admitted asker live").dependencies.contains(&task),
                 None => false,
             };
-            if task != number && !holder.delegates.contains(&task) && !dependency {
+            if task != number
+                && !holder.delegates.contains(&task)
+                && !crate::gathering::reaches(domain, number, task)
+                && !dependency
+            {
                 return Err(refusal(number, DeferralRefusal::TaskNotWork { task }));
             }
             SubscriptionKind::Task { target: task, held: false, result: true }

@@ -625,14 +625,10 @@ fn check_members(
                 }
             }
             if !known && let Some(parent) = parent {
-                for delegate in &parent.delegates {
-                    if delegate == dependency && domain.names.contains_key(dependency) {
-                        known = true;
-                    }
-                }
-            }
-            if !known && let Some(parent) = parent {
-                known = contains(&parent.references, *dependency) && domain.names.contains_key(dependency);
+                known = domain.names.contains_key(dependency)
+                    && (contains(&parent.delegates, *dependency)
+                        || contains(&parent.references, *dependency)
+                        || crate::gathering::reaches(domain, parent.number, *dependency));
             }
             if !known
                 && reads_project

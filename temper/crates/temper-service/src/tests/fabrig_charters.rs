@@ -136,6 +136,26 @@ fn report_room(
 }
 
 #[test]
+#[expect(clippy::disallowed_methods, reason = "compare a paragraph in both Markdown charters")]
+fn both_chat_charters_explain_how_to_steer_milestone_goals() {
+    let sentences = [
+        "Your brief's plan lists each milestone you started with its goals under it.",
+        "Steer those goals as your own delegates, one level down: use `message` to send words or defer a question \
+         until a goal ends; use `amend` to change a goal's dependencies on other goals or its budget within the \
+         milestone's; and use `release`, `measure`, `cancel` and `introduce` as needed.",
+        "Steer only to keep the plan your person agreed to.",
+        "Ask your person before changing what a goal builds or cancelling one.",
+        "A goal's landing never wakes you: to act on one, defer a question until that goal ends.",
+    ];
+    let stock = core::str::from_utf8(crate::stock::COPY_CHAT_INSTRUCTIONS).unwrap();
+    let fabrig = fs::read_to_string(paths::workspace().join(DIRECTORY).join("chat.md")).unwrap();
+    for (name, instructions) in [("stock", stock), ("fabrig", fabrig.as_str())] {
+        let paragraph = instructions.split("\n\n").find(|part| part.starts_with(sentences[0])).expect(name);
+        assert_eq!(paragraph.split_whitespace().collect::<Box<[_]>>().join(" "), sentences.join(" "), "{name}");
+    }
+}
+
+#[test]
 #[expect(clippy::disallowed_methods, reason = "the test compares phrases in the project's UTF-8 Markdown")]
 fn fabrig_design_rules_reach_their_wakes() {
     let results = Reasons::FIRST

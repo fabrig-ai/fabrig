@@ -286,7 +286,8 @@ fn encoded(charter: &run::Charter, endpoints: &smith_protocol_translate::Endpoin
 #[test]
 fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
     let endpoints = endpoints();
-    let table = measure_host_part(Some(&measured_limits()), 65_536, &endpoints, &budgets());
+    let limits = measured_limits();
+    let table = measure_host_part(Some(&limits), 65_536, &endpoints, &budgets());
     for mut stock in stock_charters() {
         for model in core::iter::once(&mut stock.policy.model).chain(&mut stock.policy.alternatives) {
             model.endpoint = 2;
@@ -321,9 +322,16 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             // Measure the frame with its optional check bound present.
             measured.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
             let cost = table.on_wake(&stock, reasons);
+            if stock.number == engine::room::COPY_CHAT_CHARTER {
+                // The table bounds both forms of `decided`, so the copy must fit with at least this much room.
+                assert!(cost.rendered >= non_brief(&measured, &limits));
+                assert!(u64::from(run::brief_room(&measured, None, &limits).unwrap()) >= engine::room::BRIEF_ROOM);
+            }
             let owned = measured.owned_bytes().unwrap();
             assert!(cost.owned >= owned, "charter {} {wake:?}", stock.number);
-            let exact = stock.policy.tools.0 & DELEGATE == 0;
+            let exact = stock.policy.tools.0 & DELEGATE == 0
+                && (stock.number != engine::room::COPY_CHAT_CHARTER
+                    || stock.policy.tools.0 & jig_domain_core::ToolFamilies::JIG.control.0 == 0);
             if exact {
                 assert_eq!(cost.owned, owned, "charter {} {wake:?}", stock.number);
             }

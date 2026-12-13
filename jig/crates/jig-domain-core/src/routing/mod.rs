@@ -71,6 +71,20 @@ pub(crate) fn amendment_funder(
     if authority::at_most(&after, &before, &core.authority.rules().implies) { None } else { Some(giver) }
 }
 
+/// A widening through a gathering draws from that gathering, not the maker.
+pub(crate) fn task_amendment_funder(
+    core: &Core,
+    by: u64,
+    target: &tasks::TaskRecord,
+    amendment: &tasks::Amendment,
+) -> Option<tasks::Funder> {
+    let giver = match core.tasks.amendment_gathering(target.number, by) {
+        Some(gathering) => gathering.number,
+        None => by,
+    };
+    amendment_funder(core, &target.authority, amendment, tasks::Funder::Task(giver))
+}
+
 impl Core {
     /// Retain a numbered connector call until its translated answer arrives.
     #[must_use]
@@ -250,14 +264,16 @@ impl Core {
         };
         let family = self.tool_family(&kind);
         let call = match kind {
-            ToolKind::Message { target } => authority::Call::Message { referenced: message_reference(task, target) },
+            ToolKind::Message { target } => {
+                authority::Call::Message { referenced: self.tasks.message_reference(key.task, target) }
+            }
             ToolKind::AnswerQuestion { target, question } => authority::Call::Message {
-                referenced: message_reference(task, target)
+                referenced: self.tasks.message_reference(key.task, target)
                     || self.tasks.question_answer_reference(target, key.task, question),
             },
             ToolKind::DeferHolding => authority::Call::Message { referenced: true },
             ToolKind::DeferQuestion { target, question } => authority::Call::Message {
-                referenced: message_reference(task, target)
+                referenced: self.tasks.message_reference(key.task, target)
                     || self.tasks.question_defer_reference(target, key.task, question),
             },
             ToolKind::Note { scope } => {
@@ -1183,10 +1199,4 @@ pub(crate) fn deletion_work(core: &mut Core, env: &Env<Limits>, first: Work, out
     }
     assert!(work.is_empty(), "deletion sibling routes drained");
     let _previous = core.projects.deletions_mut().route(previous);
-}
-
-fn message_reference(task: &tasks::TaskRecord, target: u64) -> bool {
-    task.requester == tasks::Party::Task(target)
-        || task.delegates.contains(&target)
-        || task.references.contains(&target)
 }

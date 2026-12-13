@@ -103,20 +103,7 @@ impl Core {
         {
             return Err(TaskAmendDenied::Refused { task: target, why });
         }
-        let mut next = target;
-        let mut descendant = false;
-        for _ in 0..=depth {
-            if next == caller {
-                descendant = true;
-                break;
-            }
-            let Some(context) = self.tasks.delegation(next) else { break };
-            match context.requester {
-                tasks::Party::Task(parent) => next = parent,
-                tasks::Party::Person(_) | tasks::Party::Deployment { .. } => break,
-            }
-        }
-        if target == caller || current.project != holder.project || !descendant {
+        if current.project != holder.project || !self.tasks.may_control_task(target, caller, depth.saturating_add(1)) {
             return Err(TaskAmendDenied::Refused { task: target, why: tasks::Refusal::Reference });
         }
         let row = self.tasks.task(target).expect("delegation found target");
@@ -129,7 +116,8 @@ impl Core {
         if let Err(why) = tasks::instruction_admit(limits, row.executor(), &amendment.instructions) {
             return Err(TaskAmendDenied::Refused { task: target, why });
         }
-        if let Err(why) = self.amendment_account(target, amendment, None) {
+        let funder = crate::routing::task_amendment_funder(self, caller, row, amendment);
+        if let Err(why) = self.amendment_account(target, amendment, funder) {
             return Err(TaskAmendDenied::Refused { task: target, why });
         }
         let Some(after) = &amendment.authority else { return Ok(false) };
@@ -146,7 +134,7 @@ impl Core {
                 None => false,
             };
             let answer = if hard {
-                if self.authority.admits(&after, &translate::tasks_authority(&holder.authority)) {
+                if self.task_widening_fits(caller, target, after, &holder.authority) {
                     authority::Answer::Allow
                 } else {
                     authority::Answer::Propose
@@ -159,6 +147,23 @@ impl Core {
             }
         }
         Ok(stop_run)
+    }
+
+    fn task_widening_fits(
+        &self,
+        caller: u64,
+        target: u64,
+        mut after: authority::Authority,
+        holder: &tasks::Authority,
+    ) -> bool {
+        if let Some(gathering) = self.tasks.amendment_gathering(target, caller) {
+            // The tasks child checks the reservation against the gathering's live balance.
+            after.budget.spend = 0;
+            if !self.authority.admits(&after, &translate::tasks_authority(&gathering.authority)) {
+                return false;
+            }
+        }
+        self.authority.admits(&after, &translate::tasks_authority(holder))
     }
 
     /// A priority or name, without other specification fields, compares no spec revision.
