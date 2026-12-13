@@ -13,7 +13,7 @@ fn a_plain_change_starts_in_its_way_without_a_goal() {
         1000,
         Gate::default(),
         None,
-        StoryLimits { scripted_ways: true, goal_files: change_tool::CHANGE_FILES, ..StoryLimits::default() },
+        StoryLimits { scripted_ways: true, ..StoryLimits::default() },
     );
     world.adopt();
     world.send(protocol::hello_slots(Token::new(7), 2, Box::new([])));
@@ -41,18 +41,22 @@ fn a_plain_change_starts_in_its_way_without_a_goal() {
         .expect("the change's branch");
     let base = world.main_tip();
     change_tool::deliver_change_from(&mut world, &producer, &branch, b"Small fix", base);
-    change_tool::wait_for_delivered_change(&mut world, &producer);
-    let mut reviewed = false;
+    let gate = forge_top::change_way::way_gate_number(0);
+    let row = light_rules::change_row(&world, change_task);
+    let [review] = row.change.gates.as_ref() else { panic!("one way gate: {:?}", row.change.gates) };
+    assert_eq!(review.number, gate);
+    assert!(review.blocking);
+    let [cap] = row.change.capped_reviews.as_ref() else { panic!("the stock review is capped") };
+    assert_eq!((cap.number, cap.max_verdicts), (gate, 1));
+    assert_eq!(world.merges, 0, "CI alone does not land a stock change");
+    light_rules::approve_review_gate(&mut world, change_task, gate);
     for _ in 0..200 {
         world.tick();
-        if !reviewed {
-            reviewed = follow_changes::approve_review(&mut world, change_task);
-        }
         if world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(change_task)))) {
             break;
         }
     }
-    assert!(reviewed, "the deployment floor review is answered for the plain change");
+    assert_eq!(world.assigned.len(), 2, "one producer and one reviewer");
     assert_eq!(world.merges, 1, "the plain change lands on the independent fake forge");
     assert!(
         matches!(

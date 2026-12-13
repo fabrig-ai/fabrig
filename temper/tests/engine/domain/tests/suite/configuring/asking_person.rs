@@ -408,6 +408,8 @@ fn an_asking_chat_reads_its_project_as_its_person() {
     let elsewhere = person.elsewhere;
     let mut completion = 1;
     let mut owner_tasks = None;
+    let gate = temper_engine_domain_forge::change_way::way_gate_number(0);
+    let change_checks = format!("CI: waiting\ngate {gate}: waiting\nrepairs: 0 of 3\n");
     // Every address and continuation is read-only against the same durable state.
     let before = person.world.driver.store.rows.clone();
     for (run, line, heading, content, following) in [
@@ -485,7 +487,7 @@ fn an_asking_chat_reads_its_project_as_its_person() {
             &person.owner,
             format!("change {change}"),
             format!("change {change} · org/repo temper/1/c{change} into main · checking"),
-            "gate 1: waiting",
+            change_checks.as_str(),
             Some("task N · task N activity · changes · settings gates OWNER/NAME"),
         ),
         (
