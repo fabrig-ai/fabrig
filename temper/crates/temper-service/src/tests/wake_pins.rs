@@ -35,29 +35,30 @@ struct Case {
 // Stock paragraph digests and fixed host costs with and without the fixture overlay.
 // The goal's costs include Astra 6.2 as a named alternative with standard speed pinned.
 // The `read_ci` named-tests declaration costs 27 fixed bytes on each wake.
+// The overlay adds to the stock text, so both variants count the inherited-red guidance.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
-        room: 234_413,
+        room: 234_143,
         wakes: [
-            (16_907_763_311_109_457_311, 44_710, 43_475),
-            (15_993_860_648_546_553_992, 34_258, 33_023),
-            (1_404_801_606_266_852_530, 36_860, 35_625),
+            (1_261_920_433_007_038_982, 44_980, 43_745),
+            (2_908_373_334_460_012_903, 34_528, 33_293),
+            (7_758_736_050_745_869_949, 37_130, 35_895),
         ],
     },
     Case {
         charter: 5,
         overlay: true,
-        room: 234_003,
+        room: 233_733,
         wakes: [
-            (8_493_955_956_357_351_398, 45_075, 43_840),
-            (11_043_261_525_064_477_010, 34_564, 33_329),
-            (12_053_015_987_405_810_750, 37_211, 35_976),
+            (3_969_120_848_325_434_679, 45_345, 44_110),
+            (4_119_526_956_682_118_771, 34_834, 33_599),
+            (8_158_365_061_738_426_353, 37_481, 36_246),
         ],
     },
-    Case { charter: 2, overlay: false, room: 262_350, wakes: [(14_444_062_314_926_797_724, 16_613, 16_206); 3] },
-    Case { charter: 2, overlay: true, room: 262_175, wakes: [(16_640_175_290_359_084_973, 16_788, 16_381); 3] },
+    Case { charter: 2, overlay: false, room: 262_210, wakes: [(979_551_115_119_210_802, 16_753, 16_346); 3] },
+    Case { charter: 2, overlay: true, room: 262_035, wakes: [(5_500_770_930_834_594_199, 16_928, 16_521); 3] },
 ];
 
 #[test]
