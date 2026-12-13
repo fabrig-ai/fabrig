@@ -1,4 +1,4 @@
-//! A chat's `goals.md` (temper/docs/design/domain/copies/offers.md, 2.1).
+//! A chat's `goals.md` (temper/docs/design/domain/copies/goals-file.md, 3).
 #![cfg(test)]
 #![expect(clippy::disallowed_macros, reason = "the fixtures compose goals files and label their cases")]
 use temper_protocol_ways::goals::{Goal, Goals, GoalsFault, read};
@@ -42,22 +42,61 @@ fn reads_the_examples_goals_in_order_with_heading_lines() {
 }
 
 #[test]
-fn treats_budget_and_after_lines_as_words_after_a_blank() {
-    let bytes = b"# Intro\r\n## shape: Shape\r\n\t\r\nBudget: words\r\n\r\nAfter: words \r\n\t\r\n";
-    assert_eq!(
-        read(bytes),
-        Ok(Goals {
-            goals: Box::new([Goal {
-                name: b"shape".as_slice().into(),
-                title: b"Shape".as_slice().into(),
-                after: Box::new([]),
-                budget: None,
-                budget_line: None,
-                words: b"Budget: words\r\n\r\nAfter: words ".as_slice().into(),
-                line: 2,
-            }]),
-        }),
-    );
+fn reads_a_wait_and_words_apart_by_blank_lines() {
+    let file = b"## shape: Shape\n## reads: Reads\n\nAfter: shape\n\nThe reads.\n";
+    let got = read(file).expect("blank lines leave room for waits");
+    let reads = got.goals.last().expect("the reads goal");
+    assert_eq!(reads.after.as_ref(), [b"shape".as_slice().into()]);
+    assert_eq!(reads.words.as_ref(), b"The reads.");
+    assert_eq!(reads.budget, None);
+}
+
+#[test]
+fn reads_waits_and_budget_separated_by_blank_lines_in_either_order() {
+    let cases: &[(&[u8], u32)] = &[
+        (b"## shape: Shape\r\n## reads: Reads\r\n\t\r\nBudget: 20\r\n \r\nAfter: shape\r\n", 4),
+        (b"## shape: Shape\n## reads: Reads\n\nAfter: shape\n\n\nBudget: 20\n", 7),
+    ];
+    for &(file, budget_line) in cases {
+        let got = read(file).expect("blank lines leave room for both metadata lines");
+        let reads = got.goals.last().expect("the reads goal");
+        assert_eq!(reads.after.as_ref(), [b"shape".as_slice().into()]);
+        assert_eq!((reads.budget, reads.budget_line), (Some(2_000), Some(budget_line)));
+    }
+}
+
+#[test]
+fn reads_every_wait_in_a_milestone_with_spaced_headings() {
+    let file = b"## shape: Shape\n\nThe shape.\n\n\
+        ## reads: Reads\n\nAfter: shape\n\nThe reads.\n\n\
+        ## writes: Writes\n\nAfter: shape\n\nThe writes.\n\n\
+        ## pages: Pages\n\nAfter: reads, writes\n\nThe pages.\n";
+    let got = read(file).expect("the milestone's goals");
+    let expected: &[(&[u8], &[&[u8]])] =
+        &[(b"shape", &[]), (b"reads", &[b"shape"]), (b"writes", &[b"shape"]), (b"pages", &[b"reads", b"writes"])];
+    assert_eq!(got.goals.len(), expected.len());
+    for (goal, &(name, waits)) in got.goals.iter().zip(expected) {
+        assert_eq!(goal.name.as_ref(), name);
+        assert_eq!(goal.after.len(), waits.len(), "{name:?}");
+        for (wait, &expected) in goal.after.iter().zip(waits) {
+            assert_eq!(wait.as_ref(), expected, "{name:?}");
+        }
+    }
+}
+
+#[test]
+fn refuses_metadata_after_the_goal_words_begin() {
+    const AFTER: &[u8] = b"`After:` goes straight under its goal's heading, before its words";
+    const BUDGET: &[u8] = b"`Budget:` goes straight under its goal's heading, before its words";
+    let cases: &[(&[u8], u32, &[u8])] = &[
+        (b"## shape: Shape\nWords\nAfter: shape", 3, AFTER),
+        (b"## shape: Shape\nWords\nBudget: 20", 3, BUDGET),
+        (b"## shape: The store's new shape\nRewrite the store to the shape the draft names.\nBudget: 20", 3, BUDGET),
+        (b"## shape: Shape\nWords\n\nAfter:shape\nBudget: 20\n## No colon", 4, AFTER),
+    ];
+    for &(file, line, why) in cases {
+        assert_fault(file, line, why);
+    }
 }
 
 #[test]
@@ -80,9 +119,9 @@ fn reports_only_the_first_fault_at_its_line() {
         ),
         (b"## shape: Shape\nAfter: shape", 2, b"`After:` names `shape`, which no goal before this one is"),
         (b"## shape: Shape\n## reads: Reads\nAfter: shape, shape", 3, b"`After:` names `shape` twice"),
-        (b"## shape: Shape\n## reads: Reads\nAfter: shape\nAfter: shape", 4, b"`After:` is written twice"),
+        (b"## shape: Shape\n## reads: Reads\nAfter: shape\n\nAfter: shape", 5, b"`After:` is written twice"),
         (b"## shape: Shape\nAfter:", 2, b"`After:` takes 1 to 16 names of earlier goals"),
-        (b"## shape: Shape\nBudget: 0\nBudget: 20", 3, b"`Budget:` is written twice"),
+        (b"## shape: Shape\nBudget: 0\n\nBudget: 20", 4, b"`Budget:` is written twice"),
         (b"## shape: Shape\nBudget: 1.005\n## No colon", 2, BUDGET),
         (b"## shape: Shape\nBudget: 184467440737095516.16", 2, BUDGET),
         (b"## shape: Shape\nBudget: +20", 2, BUDGET),
@@ -227,19 +266,21 @@ mod fuzzy {
             } else {
                 (String::new(), None)
             };
-            let mut metadata_line = line;
+            let mut metadata_line = line.saturating_add(blanks(rng, &mut file));
             let mut source = None;
             for metadata in if rng.below(2) == 0 { [wait_line, budget_line] } else { [budget_line, wait_line] } {
-                if !metadata.is_empty() {
-                    metadata_line = metadata_line.saturating_add(1);
+                if metadata.is_empty() {
+                    continue;
                 }
+                metadata_line = metadata_line.saturating_add(1);
                 if metadata.starts_with("Budget:") {
                     source = Some(metadata_line);
                 }
                 file.push_str(&metadata);
+                metadata_line = metadata_line.saturating_add(blanks(rng, &mut file));
             }
             let words = words(rng);
-            writeln!(file, "\n{words}\n").expect("writing to a string");
+            writeln!(file, "{words}\n").expect("writing to a string");
             goals.push(Goal {
                 name: name.into_bytes().into_boxed_slice(),
                 title: title.into_bytes().into_boxed_slice(),
@@ -251,6 +292,14 @@ mod fuzzy {
             });
         }
         (file, Goals { goals: goals.into_boxed_slice() })
+    }
+
+    fn blanks(rng: &mut Rng, file: &mut String) -> u32 {
+        let count = u32::try_from(rng.below(3)).expect("at most two blank lines");
+        for _ in 0..count {
+            file.push('\n');
+        }
+        count
     }
 
     fn waits(rng: &mut Rng, goals: &[Goal]) -> Vec<Name> {

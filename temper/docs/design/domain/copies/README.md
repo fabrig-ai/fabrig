@@ -15,7 +15,8 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/ways-toml.md`, 1.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`; following its work is `following.md`; the work its
+landing are `offers.md`; the goals file a gathering exit's milestone is
+cut in is `goals-file.md`; following its work is `following.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
 and their diff, read for the pane, are `changes.md`; the ways its copy
 holds, judged as they would land and drawn as views, are `ways.md`; the
@@ -231,14 +232,17 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   way's line describes the way for a person and an agent alike.
 - **A gathering's goals file in its line:** an exit whose start is a
   gathering says where its goals go and their form
-  (`offers.md`, 2.1), after its line and any ``Accepting it lands…``
+  (`goals-file.md`, 1), after its line and any ``Accepting it lands…``
   sentence, before how to deliver for it: ``Write its goals in
-  `<documents>/goals.md` first: a line `## name: Title` for each, then
-  `After: name, name` where it waits for goals above it, then its
-  words.``, `<documents>` the directory's name the brief's Documents
-  section gives. While budgets are on and its `gathers` recipe sets no
-  budget (`../../draft/budgets-off.md`, 5), ``, a line `Budget: AMOUNT` ``
-  follows the `After:` clause, since admission then refuses a goal
+  `<documents>/goals.md` first: a line `## name: Title` for each;
+  straight under it, before its words, `After: name, name` where it
+  waits for goals above it; then its words.``, `<documents>` the
+  directory's name the brief's Documents section gives. It says where
+  the `After:` line goes, since one written after a goal's words is
+  refused (`goals-file.md`, 2). While budgets are on and its `gathers`
+  recipe sets no budget (`../../draft/budgets-off.md`, 5), ``, and
+  `Budget: AMOUNT` `` follows the `After:` clause, before ``; then its
+  words.``, since admission then refuses a goal
   without one; off, or where the recipe sets one, the sentence names no
   budget, so an agent never needs a figure while nothing enforces it.
   Names' form, the 16 goals and the titles' bounds stay in admission's

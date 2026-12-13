@@ -254,37 +254,10 @@ the accept (3.3), the goals as the chat cut them
 file**, `<documents>` the directory's name in the run's workspace, read by one reader of
 temper's ways crate.
 
-```
-# Goals
-
-## shape: The store's new shape
-Budget: 20
-
-Rewrite the store to the shape the draft names.
-
-## reads: Reads of the new shape
-After: shape
-Budget: 20
-
-The reads the pages draw.
-```
-
-- **Its form:** UTF-8, at most 16,384 bytes. Lines before the first
-  goal's heading are its own words, never read. A goal is a heading
-  line `## NAME: TITLE`, NAME a name as a way's tasks' are
-  (`../../protocol/temper-dir.md`, 4), unique in the file, TITLE 1 to
-  120 bytes with no control character; then, on the lines straight
-  after it, in either order and each at most once, `After: NAME, NAME`,
-  1 to 16 names of goals before it in the file, none twice, and `Budget:
-  AMOUNT`, an amount as a start's `--budget` takes it
-  (`../../client/ctl/areas-goals.md`); then its words, every line up to
-  the next goal's heading, blank lines at either end dropped, at most
-  4,096 bytes. 1 to 16 goals.
-- **Its faults,** the first in line order, each `<documents>/goals.md:LINE: WHY`:
-  ``<documents>/goals.md:1: holds no goal; a goal begins with a line `## NAME:
-  TITLE` ``, a heading of another form, a name twice, ``<documents>/goals.md:9:
-  `After:` names `pages`, which no goal before this one is``, a budget
-  that isn't an amount, a seventeenth goal, a bound passed.
+- **Its form and its faults** are the goals file's own
+  (`goals-file.md`): a heading `## NAME: TITLE` for each goal, its
+  `After:` and `Budget:` under it before its words, blank lines between
+  skipped, and the first fault, `<documents>/goals.md:LINE: WHY`.
 - **Read at each delivery** by the worker, from the documents directory
   as that delivery saves it (`../documents/README.md`, 4), where it
   holds the goals file: the goals, or the first fault, ride on the offer
@@ -742,9 +715,8 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   standing offer accepted after a later delivery moved the offer ref;
   each prompt form, the stock `land`'s, `change`'s, `goal`'s and
   `milestone`'s word for word, none opening with a question.
-- **A milestone's goals** (2.1): the reader's form and each fault with
-  its line, fuzzy over any file within the bounds read the same twice;
-  at admission, none written, a fault, a goal with no budget and a
+- **A milestone's goals** (2.1), the reader's own in `goals-file.md`,
+  3: at admission, none written, a fault, a goal with no budget and a
   recipe with none, a title past 60 characters, each refused with
   nothing pushed to the offer, the goal with no budget only while on,
   kept with none while off; a delegate exit whose start isn't a

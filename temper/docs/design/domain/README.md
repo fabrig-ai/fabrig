@@ -144,6 +144,8 @@ all. Then temper's:
       and starts, its bounds, and what a person reads;
     - `offers.md`: a passing delivery as an offer, "Land this", the
       open change's repairs, and the copy's move after landing;
+    - `goals-file.md`: the file a chat cuts a milestone's goals in, its
+      form and its faults;
     - `following.md`: what a chat hears of the work its offers started,
       what it answers for its person, and what its person reads;
     - `holdings.md`: a repair's yes, unsaved documents and a chat's work

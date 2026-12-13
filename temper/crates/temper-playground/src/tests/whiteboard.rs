@@ -212,6 +212,7 @@ fn workload(scripts: &Value, seed: &[api::File]) -> Workload {
                     }
                     work.plan_bytes = work.plan_bytes.max(content.len());
                     work.batches.push(content.lines().filter(|line| line.starts_with("## ")).count());
+                    // The fake validates its goals files, so each `After: ` line lists a goal's waits.
                     for after in content.lines().filter_map(|line| line.strip_prefix("After: ")) {
                         work.fan_in = work.fan_in.max(after.split(", ").count());
                     }
