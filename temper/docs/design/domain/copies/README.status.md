@@ -1,9 +1,8 @@
 # README: status
 
-2026-12-12. Where temper's code lags or departs from [README.md](README.md).
+2026-12-13. Where temper's code lags or departs from [README.md](README.md).
 
-
-
+- **Not yet:** 4, *A gathering's goals file in its line*: the sentence's `After:` and `Budget:` ``straight under it, before its words``.
 - **Departs:** 5, *Closing*: ctl moves the live delegates it read before
   sending the close. A delegate admitted between that read and jig's
   decision is cancelled with the chat. The close is a party's compound
