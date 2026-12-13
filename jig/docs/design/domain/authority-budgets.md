@@ -109,7 +109,10 @@
   does; a task gives from its own numbers. So a party's widening of a
   task funded from an earlier period's pool, their own included, funds
   it anew from the open one, and a task's widening of a delegate another
-  funds makes the amending task its funder. Every amendment names its
+  funds makes the amending task its funder, but for a gathering's
+  delegate its requester task steers, whose widening the gathering
+  gives from what it has left, staying its funder (tasks/gatherings.md,
+  6). Every amendment names its
   giver so: a party's, alone or in a compound request (people/acts.md,
   1), a run's and a procedure step's. What a widening needs from its
   giver is what it reserves: the new budget less the task's budget where

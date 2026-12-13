@@ -151,8 +151,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `shell`, so a stock chat can run commands in its copy without a
   settings edit. A deployment can disable it for both with a `shell =
   false` overlay on charter 2, or override it for chat alone on charter
-  17. Its host families stay charter 2's, 514, read and message; shell
-  access is a workspace grant, not a host family.
+  17. Its host families are 534: charter 2's read and message, and
+  control and propose, so that it steers its milestones' goals
+  (`../../domain/milestones.md`, 5), each declared where its authority
+  holds it, its `decided` keeping its `answers` form
+  (`../../domain/copies/following.md`, 4); shell access is a workspace
+  grant, not a host family.
   Its own are its instructions (`../../domain/copies/README.md`, 4), a
   waiting time of none, so that each reply parks at once, a run of no
   turn or time bound, none in each (the user's request of 2026-12-05:

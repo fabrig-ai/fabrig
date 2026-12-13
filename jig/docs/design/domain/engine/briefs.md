@@ -22,7 +22,8 @@ Its sections come from two places:
 (../tasks/lifecycle-endings.md, 1), what it waited for: each dependency added, when and by
 whom; its delegates, their states, and the
   revisions a decision about them names, each one's spec's and a held
-  one's hold's (`executors-tools.md`, 1), and the results that came since (the plan, for a
+  one's hold's (`executors-tools.md`, 1), a gathering's delegates under
+  it (*The plan's lines*, below), and the results that came since (the plan, for a
   coordinator); its earlier
   attempts and why they failed; the calls its task committed since its
   last turn, when it does not resume; what waits for it, the waiting
@@ -72,6 +73,18 @@ line stays one line. A person with no member name there, or an empty
 one, is `[Requested by person N]`. The name is for the run's words
 alone: a run still addresses its requester by number. Both lines are
 cut as the section's other text is.
+
+**The plan's lines.** The plan section has a line for each live
+delegate, `delegate D: PHASE, spec revision S`, then `, hold revision
+H` for a held one, PHASE its phase in a word. A delegate that is a live
+gathering with live delegates, which the task steers as its own
+(`../tasks/gatherings.md`, 6), adds `, a gathering: you steer its
+delegates below as your own, one level down, by message (words, or a
+deferral until one ends), introduce, amend, release, measure and
+cancel`, and is followed by a line for each of the gathering's live
+delegates, in its record's order, `delegate E of D: PHASE, spec
+revision S`, with a held one's hold revision as above. The section is
+cut from its end, as any head-kept section is.
 
 **Within the deadline.** The brief's one deadline covers its gathering
 and its cuts, and every section that can be cut is cut in time, never

@@ -168,10 +168,12 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
 
 ## 4. What it holds, and starts
 
-- **An implementer's tools, no wider:** the stock `chat` charter, 17,
-  takes charter 2's models, hosts and tools wherever they are read
-  (`../../protocol/configuration/stock.md`, 3): `inspect` and `modify` in
-  its copy, the read and message host families, smith's `deliver`, with
+- **An implementer's tools, and its goals' steering:** the stock `chat`
+  charter, 17, takes charter 2's models, hosts and tools wherever they
+  are read (`../../protocol/configuration/stock.md`, 3): `inspect` and
+  `modify` in its copy, the read and message host families, and beside
+  them control and propose, with which it steers its milestones' goals
+  (`../milestones.md`, 5), smith's `deliver`, with
   its optional `way` (`offers.md`, 2), and `save`, `finish` with a
   report, and `shell`, enabled in the stock implementer. Chat and
   implementer alike take their project's confinement mode at assignment:

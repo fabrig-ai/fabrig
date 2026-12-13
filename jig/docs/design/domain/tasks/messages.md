@@ -511,8 +511,9 @@ application's topic as any other, its route saying so.
 
 - **Along delegation:** a requester and its delegates, both ways.
 - **By reference:** a task may message any task it holds a reference to:
-  its requester, its delegates, and one it was introduced to. A task
-  introduces two tasks it references by giving each a reference to the
+  its requester, its delegates and its gathering's (`gatherings.md`,
+  6), and one it was introduced to. A task
+  introduces two tasks it reaches so by giving each a reference to the
   other, within their limits. References are kept with the task, and end
   with it.
 - **Waits by reading.** A task may also depend on, or watch, any task of
