@@ -1,6 +1,10 @@
 # forge-connection: status
 
-2026-12-12. Where skein's code lags or departs from [connection.md](connection.md).
+2026-12-13. Where skein's code lags or departs from [connection.md](connection.md).
+
+- **Not yet:** 2.1, 3.1, 3.2: a forge's `log_family`, `Event::Resolve`
+  and `Request::Unresolved`, and the start's checks of a family
+  [in flight: change 40434].
 
 
 Unlisted sections have no known gap. Sections 3.5 and 5.2's key checks

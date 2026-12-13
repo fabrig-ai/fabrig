@@ -1,6 +1,9 @@
 # forge-github: status
 
-2026-11-11. Where skein's code lags or departs from [github.md](github.md).
+2026-12-13. Where skein's code lags or departs from [github.md](github.md).
+
+- **Not yet:** 10: `github::Family`, `Family::holds` and `github::RESULTS`
+  [in flight: change 40434].
 
 - **Not yet:** 3: `Items`, an item's comments, `Reviews` and `Remarks`
   sized for their largest row, an item's comments one a page, and a page

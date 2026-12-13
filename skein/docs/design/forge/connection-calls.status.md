@@ -1,6 +1,10 @@
 # connection-calls: status
 
-2026-11-23. Where the tree's code lags or departs from [connection-calls.md](connection-calls.md).
+2026-12-13. Where the tree's code lags or departs from [connection-calls.md](connection-calls.md).
+
+- **Not yet:** 1.5: a family's origins: the component follows only the
+  origins its owner listed, refusing every other, asks for none, and
+  its origins only grow, none forgotten [in flight: change 40434].
 
 - **Not yet:** 1.6: by plan `forge-polls-quiet`: no read but the
   delivery log's first page sends a validator, nothing is kept for a
