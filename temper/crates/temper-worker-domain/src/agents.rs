@@ -17,7 +17,7 @@ use skein_lib::{Env, List, Queue, Time, Token};
 use smith_host_domain as smith;
 
 use crate::boundary::{Encodable, Encoded, Request};
-use crate::hand_out::{Finish, Pending, StartClass, StartRefusal};
+use crate::hand_out::{Finish, Pending, StartRefusal};
 use crate::{Domain, Limits, route, smith_delivery, translate, workspace};
 
 /// An agent smith started for a hosted run, by the run's token.
@@ -573,9 +573,8 @@ fn hand_out_pending(domain: &Domain, owner: Token) -> bool {
     false
 }
 
-/// The agent of the run `owner` has gone, as smith ended it: a start smith
-/// refused before any process ran keeps its refusal class; any other end waits
-/// behind the run's hand-outs.
+/// The agent of the run `owner` has gone. Typed start failures go straight
+/// to the hub; any other end waits behind the run's hand-outs.
 fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, detail: Box<[u8]>) {
     drop(domain.starting_models.remove(&owner));
     let started = domain.agents.contains_key(&owner);
@@ -584,19 +583,13 @@ fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, 
         smith::End::Exited { .. } | smith::End::Settled => false,
     };
     assert!(started || unstarted, "an agent that ran started first");
-    if let Some(why) = translate::unstarted(end) {
+    if let Some(event) = translate::unstarted(owner, end) {
         domain.agents.remove(&owner);
-        let class = match end {
-            smith::End::Busy => StartClass::Busy,
-            smith::End::Invalid(smith::Invalid::Transcript) => StartClass::Invalid(host::StartCause::Transcript),
-            smith::End::Invalid(_)
-            | smith::End::Unspawned
-            | smith::End::NoRoom
-            | smith::End::Exited { .. }
-            | smith::End::Settled => StartClass::Invalid(host::StartCause::Other),
-        };
-        let refused = class.event(owner, Box::from(why));
-        route::host_step(domain, env, host::Event::Agent(refused));
+        if end == smith::End::NoRoom {
+            let hosting = domain.host.hosting(owner).expect("a failed start belongs to a hosted attempt");
+            domain.no_room_starts.insert((hosting.run, hosting.attempt)).expect("one start per hosted slot");
+        }
+        route::host_step(domain, env, host::Event::Agent(event));
     } else if hand_out_pending(domain, owner) {
         let old = domain.gone.insert(owner, detail).expect("room for every agent's end");
         assert!(old.is_none(), "an agent goes once");

@@ -645,6 +645,66 @@ fn an_agent_smith_has_no_room_for_refuses_the_start_as_busy() {
     assert!(h.domain.agents.is_empty());
 }
 
+// The 121-byte task reason in domain/worker/agent-processes.md, section 1.
+const NO_ROOM_REASON: &[u8] = b"the agent could not start: the user's locked-memory limit, ulimit -l, is full; raise memlock in /etc/security/limits.conf";
+const SPAWN_DETAIL: &[u8] = b"agent opening stderr";
+
+#[test]
+fn no_room_translates_to_a_transient_start_with_remediation() {
+    let owner = skein_lib::Token::new(73);
+    assert_eq!(
+        crate::translate::unstarted(owner, agent::End::NoRoom),
+        Some(host::FromAgent::StartTransient { owner, why: NO_ROOM_REASON.into() })
+    );
+}
+
+fn failed_opening(exit: Option<agent::Exit>) -> Box<[Request]> {
+    let mut h = Harness::new();
+    h.env.limits.host.detail_bytes = u32::try_from(NO_ROOM_REASON.len()).expect("fixed reason size");
+    let (owner, start) = h.decode(Box::new([]));
+    let rows = h.step(Event::Decoded {
+        agent: owner,
+        start: Ok(Box::new(super::fixtures::start(RUN, &start))),
+        endpoints: Box::new([]),
+    });
+    for row in rows {
+        if let Request::Process(process) = row
+            && let agent::process::Request::Spawn { owner, .. } = *process
+        {
+            return h.run(Event::Process(Box::new(agent::process::Event::Unspawned {
+                owner,
+                exit,
+                detail: SPAWN_DETAIL.into(),
+            })));
+        }
+    }
+    panic!("the assigned agent is asked to spawn")
+}
+
+#[test]
+fn no_room_ends_through_the_hub_as_transient_preparation() {
+    let rows = failed_opening(Some(agent::Exit::Code(agent::process::NO_ROOM_EXIT)));
+    let ending = host::Ending::Failed {
+        failure: host::Failure::Unprepared(host::Preparation::Transient),
+        detail: NO_ROOM_REASON.into(),
+        work: host::Work { left: None, saved: None },
+        model: None,
+    };
+    assert!(answered(&rows, &ending), "{rows:?}");
+}
+
+#[test]
+fn an_ordinary_spawn_failure_still_ends_as_agent_unstarted() {
+    let rows = failed_opening(None);
+    let ending = host::Ending::Failed {
+        failure: host::Failure::Agent(host::AgentFailure::Unstarted),
+        detail: SPAWN_DETAIL.into(),
+        work: host::Work { left: None, saved: None },
+        model: None,
+    };
+    assert!(answered(&rows, &ending), "{rows:?}");
+}
+
 /// A setup refusal before admission, with no model use.
 fn refused_answer() -> agent::Up {
     start_refused(agent::Refusal::Invalid(agent::RunInvalid::Llm))
