@@ -6,22 +6,32 @@ use alloc::boxed::Box;
 use skein_forge::api::{self, Answer, Change, Error, Op, Read, Write};
 use skein_lib::{Duration, List, Token, Wall};
 
-fn updating(style: api::UpdateStyle) -> writing::Harness {
+fn start_update(style: api::UpdateStyle) -> writing::Harness {
     let mut h = writing::Harness::new();
     h.make(1, Write::Update { number: 9, style }, Condition::Update { head: [1; 32], base: [2; 32] });
     h.clock();
-    check_update(&mut h, writing::pull([1; 32]));
     h
 }
 
-fn check_update(h: &mut writing::Harness, pull: api::Pull) {
+fn updating(style: api::UpdateStyle) -> writing::Harness {
+    let mut h = start_update(style);
+    check_update(&mut h);
+    h
+}
+
+fn check_update(h: &mut writing::Harness) {
+    read_update_pull(h, writing::pull([1; 32]));
+    writing::answer_update_base(h, b"main", Ok([2; 32]));
+}
+
+fn read_update_pull(h: &mut writing::Harness, pull: api::Pull) {
     let check = h.one();
     assert_eq!(check.op, Op::Read(Read::Pull { number: 9, ci: false }));
     h.answer(check, Ok(Answer::Pull(pull)));
 }
 
 fn look_update(h: &mut writing::Harness, head: [u8; 32], found: bool) {
-    check_update(h, writing::pull(head));
+    read_update_pull(h, writing::pull(head));
     let compare = h.one();
     assert_eq!(compare.op, Op::Read(Read::Commits { before: head, after: [2; 32], page: 1 }));
     h.answer(
@@ -62,7 +72,7 @@ fn a_lost_update_not_found_is_checked_and_made_again() {
         let original = h.store.get(&1).expect("first attempt").clone();
         miss_update(&mut h);
         assert!(!h.outcomes.as_slice().contains(&(1, Outcome::Held)));
-        check_update(&mut h, writing::pull([1; 32]));
+        check_update(&mut h);
         lose_update(&mut h, style);
         let remade = h.store.get(&1).expect("second attempt");
         let attempt = remade.attempt.expect("new attempt");
@@ -94,7 +104,7 @@ fn a_lost_update_fails_timeout_after_write_attempts() {
             miss_update(&mut h);
             assert!(!h.outcomes.as_slice().contains(&(1, Outcome::Held)));
             if attempt < LIMITS.write_attempts {
-                check_update(&mut h, writing::pull([1; 32]));
+                check_update(&mut h);
             }
         }
         assert_eq!(h.writes, LIMITS.write_attempts);
@@ -110,7 +120,7 @@ fn an_update_made_again_is_found_by_a_later_look() {
         let mut h = updating(style);
         lose_update(&mut h, style);
         miss_update(&mut h);
-        check_update(&mut h, writing::pull([1; 32]));
+        check_update(&mut h);
         lose_update(&mut h, style);
         look_update(&mut h, [3; 32], true);
         assert_eq!(
@@ -123,29 +133,56 @@ fn an_update_made_again_is_found_by_a_later_look() {
 }
 
 #[test]
+fn an_update_uses_the_named_branch_tip_not_the_pulls_base_commit() {
+    let style = api::UpdateStyle::Merge;
+    for lost in [false, true] {
+        let mut h = update_to_check(style, lost);
+        let mut pull = writing::pull([1; 32]);
+        pull.base = Box::from(&b"release/stable"[..]);
+        pull.base_commit = Some([5; 32]);
+        read_update_pull(&mut h, pull);
+        writing::answer_update_base(&mut h, b"release/stable", Ok([2; 32]));
+        let write = h.one();
+        assert_eq!(write.op, Op::Write(Write::Update { number: 9, style }));
+        h.answer(write, Ok(Answer::Done));
+        look_update(&mut h, [3; 32], true);
+        assert_eq!(
+            h.outcomes.as_slice().last(),
+            Some(&(1, Outcome::Made { made: Made::Updated([3; 32]), found: true }))
+        );
+        assert_eq!(h.writes, 1 + u32::from(lost));
+        assert!(h.store.is_empty());
+        assert!(h.send().is_none());
+    }
+}
+
+fn update_to_check(style: api::UpdateStyle, lost: bool) -> writing::Harness {
+    let mut h = start_update(style);
+    if lost {
+        check_update(&mut h);
+        lose_update(&mut h, style);
+        miss_update(&mut h);
+    }
+    h
+}
+
+#[test]
 fn an_updates_check_names_a_moved_head_apart_from_a_moved_base() {
     for style in [api::UpdateStyle::Merge, api::UpdateStyle::Rebase] {
         for lost in [false, true] {
-            for (head, base, error) in [
-                ([1; 32], Some([4; 32]), Error::BaseMoved { base: Some([4; 32]) }),
-                ([3; 32], Some([2; 32]), Error::Stale),
-                ([3; 32], Some([4; 32]), Error::Stale),
-                ([1; 32], None, Error::BaseMoved { base: None }),
+            for (state, head, branch, error) in [
+                (api::State::Open, [1; 32], Some(Ok([4; 32])), Error::BaseMoved { base: Some([4; 32]) }),
+                (api::State::Open, [1; 32], Some(Err(Error::Missing)), Error::BaseMoved { base: None }),
+                (api::State::Open, [3; 32], None, Error::Stale),
+                (api::State::Closed, [3; 32], None, Error::Closed),
             ] {
-                let mut h = if lost {
-                    let mut h = updating(style);
-                    lose_update(&mut h, style);
-                    miss_update(&mut h);
-                    h
-                } else {
-                    let mut h = writing::Harness::new();
-                    h.make(1, Write::Update { number: 9, style }, Condition::Update { head: [1; 32], base: [2; 32] });
-                    h.clock();
-                    h
-                };
+                let mut h = update_to_check(style, lost);
                 let mut pull = writing::pull(head);
-                pull.base_commit = base;
-                check_update(&mut h, pull);
+                pull.state = state;
+                read_update_pull(&mut h, pull);
+                if let Some(result) = branch {
+                    writing::answer_update_base(&mut h, b"main", result);
+                }
                 assert_eq!(h.outcomes.as_slice().last(), Some(&(1, Outcome::Failed(error))), "{style:?}, lost={lost}");
                 assert_eq!(h.writes, u32::from(lost));
                 assert!(h.store.is_empty());
@@ -176,7 +213,7 @@ fn a_held_update_remade_is_looked_for_first() {
                 assert_eq!(h.domain.next_deadline(), Some(saved.attempt.expect("saved deadline").deadline));
                 h.fire(111);
                 look_update(&mut h, [1; 32], false);
-                check_update(&mut h, writing::pull([1; 32]));
+                check_update(&mut h);
                 lose_update(&mut h, style);
                 assert_eq!(h.writes, 2);
             }
