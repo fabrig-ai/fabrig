@@ -45,7 +45,7 @@ fn id_login_agrees_with_the_effective_users_passwd_entry() {
 #[test]
 #[expect(
     clippy::too_many_lines,
-    reason = "the comparison retains typed limits and the scripted listener for both startup routes"
+    reason = "one fixture checks both sizing paths, full preparation, and removal of a named file"
 )]
 fn the_standalone_operations_check_retains_no_descriptors() {
     use std::{fs, os::unix::fs::PermissionsExt};
@@ -89,26 +89,41 @@ fn the_standalone_operations_check_retains_no_descriptors() {
     configuration::turn_bounds::apply(&mut config, configuration::turn_bounds::turn_body(&composed));
     let document = serde_json::to_vec(&config).expect("deployment document");
     assert_eq!(configuration::flags(&directory).len(), 6);
-    let operations = temper_box_shell::operations_in_with_limits(
-        "temper",
-        &environment,
-        b"/",
-        &configuration::directories(&directory),
-        &document,
-        &temper_service::stock::Given::Stock,
-        &config.jig,
-        &config.limits,
-    )
-    .expect("standalone operations");
-    assert_no_descriptors_in(&directory);
+    let directories = configuration::directories(&directory);
+    let typed_count = |config: &temper_playground::documents::Configuration| {
+        temper_box_shell::operations_in_with_limits(
+            "temper",
+            &environment,
+            b"/",
+            &directories,
+            &document,
+            &temper_service::stock::Given::Stock,
+            &config.jig,
+            &config.limits,
+        )
+    };
+    let document_count = || temper_box_shell::operations_in(&environment, b"/", &directories, &document);
+    let assert_sizing_retains_nothing = || {
+        assert_no_descriptors_in(&directory);
+        assert!(!directory.join("workspaces").exists(), "counting credit must not pin the agent or open roots");
+    };
+    let operations = typed_count(&config).expect("standalone operations");
+    assert_sizing_retains_nothing();
     assert!(operations > 0);
-    assert!(!directory.join("workspaces").exists(), "counting credit must not pin the agent or open roots");
+    let document_operations = document_count().expect("standalone operations from document");
+    assert_sizing_retains_nothing();
+
+    let mut stock_slots = config.clone();
+    stock_slots.jig_over("fleet.slots", temper_service_core::derived::stock().core.fleet.slots);
+    let stock_slots_operations = typed_count(&stock_slots).expect("standalone operations with stock fleet slots");
+    assert_eq!(stock_slots_operations, document_operations);
+
     let mut owned = Vec::new();
     let (mut service, _, _) = serve::prepare_with_limits(
         "temper",
         &environment,
         b"/",
-        &configuration::directories(&directory),
+        &directories,
         &document,
         &mut owned,
         false,
@@ -138,28 +153,22 @@ fn the_standalone_operations_check_retains_no_descriptors() {
             .len(),
         fs::metadata(&binary).expect("running program").len()
     );
-    let prepared = serve::configured_agent(
-        &document,
-        &configuration::directories(&directory),
-        &environment,
-        &temper_config_shell::Programs::default(),
-    )
-    .expect("derived agent")
-    .expect("local agent");
+    let prepared =
+        serve::configured_agent(&document, &directories, &environment, &temper_config_shell::Programs::default())
+            .expect("derived agent")
+            .expect("local agent");
     assert_eq!(
         fs::read(directory.join("workspaces/agent/agent.json")).expect("pinned configuration"),
         prepared.bytes.as_ref()
     );
     fs::remove_file(&named_file).expect("remove named file");
-    assert_eq!(
-        temper_box_shell::operations_in(&environment, b"/", &configuration::directories(&directory), &document)
-            .expect("count without named file"),
-        operations
-    );
+    // The document omits typed limits, so compare each path with its own count.
+    let operations_without_file = typed_count(&config).expect("typed count without named file");
+    assert_eq!(operations_without_file, operations);
+    let document_operations_without_file = document_count().expect("document count without named file");
+    assert_eq!(document_operations_without_file, document_operations);
     write(temper_config_shell::FILE, &file);
-    let why = temper_box_shell::prepare_in(&environment, b"/", &configuration::directories(&directory))
-        .err()
-        .expect("missing file refused");
+    let why = temper_box_shell::prepare_in(&environment, b"/", &directories).err().expect("missing file refused");
     assert!(why.starts_with("temper serve: "), "{why}");
     assert!(why.contains(named_file.to_str().expect("named path")), "{why}");
     fs::remove_dir_all(directory).expect("remove operations scratch");
