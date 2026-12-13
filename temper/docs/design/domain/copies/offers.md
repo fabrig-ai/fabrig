@@ -38,7 +38,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   delegate exit (3.2) it starts the way's work beneath the chat, the
   chat its requester and the person its funder, with what the way takes:
   the offer's words, the chat's documents, a branch at its commit.
-- **A milestone's goals** (2.1, 3.3) are the chat's goals file, `<documents>/goals.md`, kept on
+- **A milestone's goals** (`goals-file.md`, 1, `offers.md`, 3.3) are the chat's goals file, `<documents>/goals.md`, kept on
   its offer and shown in its prompt; accepting makes the milestone, its
   goals and its whole at once.
 - **One change of its own in flight** (3): an offer landing through
@@ -120,7 +120,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   latest good exits before admitting the push. An unknown name:
   ``way `ship` isn't one of this chat's exits; its exits: land``; an
   unread `.temper/` is refused as unread. A gathering's goals are
-  checked there too (2.1). Never select an exit by its executor, what
+  checked there too (`goals-file.md`, 1). Never select an exit by its executor, what
   it takes, or a previous chat record's shape.
 
 - **Pinned, then kept:** the offer ref holds the offer's commit before
@@ -162,7 +162,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   (`../../protocol/way-file.md`, 4.4), its name, its start recipe's
   change text and that recipe's `budget` where it sets one, as that
   exit's own offer keeps them (3.4), none otherwise; its
-  **goals**, for an exit whose start is a gathering (2.1); its
+  **goals**, for an exit whose start is a gathering (`goals-file.md`, 1); its
   **prompt** (below); the change it
   repairs and the head that repair started from, where it was made in a
   repair's turn (5); its words, the title and the description, as the
@@ -217,7 +217,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
   then, while budgets are on as the offer is kept (jig's
   `domain/authority-budgets.md`, 2), where the start recipe sets a
   budget, ` It may spend up to AMOUNT.`, and for a milestone, the sum of
-  its goals' budgets (2.1), AMOUNT printed as `temper ctl` prints a
+  its goals' budgets (`goals-file.md`, 1), AMOUNT printed as `temper ctl` prints a
   budget; off, no exit's prompt names spend, the offer keeping its
   figures all the same (*The host keeps it*). The stock `land`'s:
   `It lands after CI, once up to date.`, and with a start's budget of 5, on,
@@ -247,67 +247,7 @@ procedure (`../forge/change/README.md`), started as a handed change of that way 
 
 ### 2.1 A milestone's goals
 
-An exit whose start is a gathering makes a milestone and its goals at
-the accept (3.3), the goals as the chat cut them
-(`../../draft/one-door.md`, 5): a file of the chat's documents
-(`../documents/README.md`, 3), `<documents>/goals.md`, its **goals
-file**, `<documents>` the directory's name in the run's workspace, read by one reader of
-temper's ways crate.
-
-```
-# Goals
-
-## shape: The store's new shape
-Budget: 20
-
-Rewrite the store to the shape the draft names.
-
-## reads: Reads of the new shape
-After: shape
-Budget: 20
-
-The reads the pages draw.
-```
-
-- **Its form:** UTF-8, at most 16,384 bytes. Lines before the first
-  goal's heading are its own words, never read. A goal is a heading
-  line `## NAME: TITLE`, NAME a name as a way's tasks' are
-  (`../../protocol/temper-dir.md`, 4), unique in the file, TITLE 1 to
-  120 bytes with no control character; then, on the lines straight
-  after it, in either order and each at most once, `After: NAME, NAME`,
-  1 to 16 names of goals before it in the file, none twice, and `Budget:
-  AMOUNT`, an amount as a start's `--budget` takes it
-  (`../../client/ctl/areas-goals.md`); then its words, every line up to
-  the next goal's heading, blank lines at either end dropped, at most
-  4,096 bytes. 1 to 16 goals.
-- **Its faults,** the first in line order, each `<documents>/goals.md:LINE: WHY`:
-  ``<documents>/goals.md:1: holds no goal; a goal begins with a line `## NAME:
-  TITLE` ``, a heading of another form, a name twice, ``<documents>/goals.md:9:
-  `After:` names `pages`, which no goal before this one is``, a budget
-  that isn't an amount, a seventeenth goal, a bound passed.
-- **Read at each delivery** by the worker, from the documents directory
-  as that delivery saves it (`../documents/README.md`, 4), where it
-  holds the goals file: the goals, or the first fault, ride on the offer
-  push's ask beside the finish relation (2, *How the host hears it*).
-  The chat's assignment carries what an older worker's layout can't
-  keep, so its run waits for a worker that reads them
-  (`README.md`, 7).
-- **Checked at admission,** for an exit whose start is a gathering
-  alone, after its exit is read (2, *Its exit, at admission*): no
-  goals file, ``way `milestone` makes its goals from
-  <documents>/goals.md, which you haven't written``; its fault, as the reader gives
-  it; a goal with no `Budget:` where the way's `gathers` recipe sets no
-  budget, while budgets are on as the delivery is admitted,
-  ``<documents>/goals.md:4: goal `reads` gives no `Budget:`, and way
-  `milestone` sets none for its goals``, such a goal being kept with
-  none while off, budget 0 and no budget line; and a title past 60 characters,
-  since it is the milestone's name (`../milestones.md`, 3), ``way
-  `milestone` names its milestone by your title, at most 60 characters;
-  yours has 72``. Each is refused, nothing pushed to the offer, the
-  refusal reaching the agent as the delivery's does. For any other exit
-  the goals are not read.
-- **Kept on the offer** whole, each goal's name, title, waits, budget,
-  the line its budget came from (its own or the recipe's), and words.
+Moved to [`goals-file.md`](goals-file.md), section 1.
 
 ## 3. Accepting an offer
 
@@ -338,7 +278,7 @@ milestone (3.3) and an offer that lands first (3.4).
    changed start recipe, work recipes' digest or spend, or an offer's
    landing (3.4), not a revision bump alone: ``way `land` changed at revision 14 since offer 3 was
    made at revision 12``. Then, for a milestone while budgets are on,
-   its first goal kept with none (2.1) where its `gathers` recipe sets
+   its first goal kept with none (`goals-file.md`, 1) where its `gathers` recipe sets
    no budget: ``offer 6's goal `reads` has no budget: it was offered
    while budgets were off; the chat delivers it again``, the chat told
    (5, *Told*); then a budget below its goals' sum: ``offer 6's goals
@@ -456,15 +396,15 @@ person's that the host makes in order, each a step of its own:
    `--budget`, its name the offer's title and, where its way takes
    `words`, its words the description; a way without `words` gives it
    the title alone (`../milestones.md`, 3).
-2. **Its goals,** each of 2.1 in the file's order, one party's
+2. **Its goals,** each of `goals-file.md`, 1 in the file's order, one party's
    `Delegate` beneath the milestone from its `gathers` recipe, as `goal
    start --milestone` makes one (`../milestones.md`, 4): its words its
-   title, then a blank line and its words; its budget as kept (2.1), 0
+   title, then a blank line and its words; its budget as kept (`goals-file.md`, 1), 0
    for one kept with none, which jig admits while off; its dependencies the goals its `After:` names, as made,
    and the chat's live change where 3.2 found one or 3.4 opened it; its documents
    starting at the offer's documents commit where its way takes
    `documents`, as a goal started by hand where it doesn't. The goals are the goals
-   file's (2.1) whatever `takes` says: it is how the chat cuts them.
+   file's (`goals-file.md`, 1) whatever `takes` says: it is how the chat cuts them.
 3. **Whole,** jig's `Conclude` (`../milestones.md`, 6).
 
 - **Resumed, not repeated:** each act is keyed by the accept's key and
@@ -666,7 +606,7 @@ work's states, and whether it is attended, are `following.md`, 6 and
   form an older worker's layout can't keep, and a delivery's `way` and
   hook's identity ride on the push's ask with defaults, so none of it is
   placed there (`../../protocol/wires.md`, 5 and 8). A delivery's goals
-  (2.1) ride on the push's ask with a default, none read, and a chat's
+  (`goals-file.md`, 1) ride on the push's ask with a default, none read, and a chat's
   assignment of this build carries what a worker of the build before
   can't keep, so a chat's runs wait for a worker that reads the goals file.
   New copy turns require a worker that checks the way before pushes (2).
@@ -742,7 +682,7 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   standing offer accepted after a later delivery moved the offer ref;
   each prompt form, the stock `land`'s, `change`'s, `goal`'s and
   `milestone`'s word for word, none opening with a question.
-- **A milestone's goals** (2.1): the reader's form and each fault with
+- **A milestone's goals** (`goals-file.md`, 1): the reader's form and each fault with
   its line, fuzzy over any file within the bounds read the same twice;
   at admission, none written, a fault, a goal with no budget and a
   recipe with none, a title past 60 characters, each refused with

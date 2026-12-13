@@ -1,4 +1,4 @@
-//! The reader of a chat's `goals.md` (temper/docs/design/domain/copies/offers.md, 2.1).
+//! The reader of a chat's `goals.md` (temper/docs/design/domain/copies/goals-file.md, 1).
 use crate::Name;
 use crate::read_amount;
 use crate::way_toml::{control_free, name_words};

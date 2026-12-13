@@ -15,7 +15,8 @@ for its person to accept, by code. Its recipe is `[chat]` in
 `ways.toml`, or the stock's (`../../protocol/ways-toml.md`, 1.1). This
 document is the chat, its copy, its run, what it holds and its bounds;
 its exits, offers, accepts, its change's repairs and its move after
-landing are `offers.md`; following its work is `following.md`; its
+landing are `offers.md`; a milestone's goals file is `goals-file.md`;
+following its work is `following.md`; its
 waking for its offer's end, where it asks, is `wake.md`; the work its
 copy hands it as jig's holdings is `holdings.md`; and the files it changed
 and their diff, read for the pane, are `changes.md`; the ways its copy
@@ -237,7 +238,7 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   way's line describes the way for a person and an agent alike.
 - **A gathering's goals file in its line:** an exit whose start is a
   gathering says where its goals go and their form
-  (`offers.md`, 2.1), after its line and any ``Accepting it lands…``
+  (`goals-file.md`, 1), after its line and any ``Accepting it lands…``
   sentence, before how to deliver for it: ``Write its goals in
   `<documents>/goals.md` first: a line `## name: Title` for each, then
   `After: name, name` where it waits for goals above it, then its
