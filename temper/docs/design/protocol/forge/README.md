@@ -138,13 +138,14 @@ be read from:
 - **GitHub's names are resolved while the engine serves, never
   before,** and only once a kept forge needs them: GitHub's API host,
   the machine's GitHub place's (../configuration/engine.md) or
-  `api.github.com`, and the job logs' results hosts below. A deployment
+  `api.github.com`, and each results host a job log's redirect names
+  (below). A deployment
   that keeps no forge on GitHub's place, one with Forgejo alone, looks
   none of them up, and no start waits on a lookup of GitHub's. The
   shell hands the engine GitHub's place unresolved: the runtime's API
-  address, and each results origin's, is the placeholder
+  address is the placeholder
   `127.0.0.1:0` a held forge has (../setup/init.md, 6), which the engine
-  replaces as each resolves and never hands to a socket. The binary's
+  replaces once it resolves and never hands to a socket. The binary's
   `names` stage (../service-process.md, 1.1) resolves at most one of them a
   pass, through the machine's resolver and with no network probe, the
   API host before any results host, so a pass holds at most one
@@ -167,33 +168,42 @@ be read from:
   did not resolve (../setup/init.md, 6): its connect is answered
   unreachable, as is each run that waited, naming the host, and a forge
   kept later on that host is held at once.
-- **A job log's redirect** is followed only to an origin its forge's
-  kind names: at most `forges.log_origins` entries,
-  each an origin, `https`, or `http` to a loopback host alone, matched
-  as skein's component matches a redirect's (scheme, host in ASCII
-  case, port; skein's `forge/connection-calls.md`, 1.5). GitHub's names the
-  twenty results hosts `productionresultssa0.blob.core.windows.net`
-  through `productionresultssa19.blob.core.windows.net`, over TLS on
-  port 443, when the machine names no GitHub of its own; a GitHub the
-  machine names (../configuration/engine.md) and a Forgejo name none.
-  They are wanted once GitHub's API host has resolved and a kept forge
-  takes them, a GitHub forge with no origins of its own, and are
-  resolved one a pass, in that order; none is tried when the API host
-  did not resolve. The routing hands each one resolved to every kept
-  forge that takes them (skein's `forge/connection.md`, 3.1, `LogOrigin`),
-  and a forge kept or added again later takes those resolved by then.
-  An unresolved host is skipped and named once in the log,
-  `temper-box serve: GitHub log origin https://HOST:443: unresolved;
-  skipped`, and, the last tried with none resolved, `temper-box serve:
-  GitHub log origins: none resolved; no job log will be fetched` (each
-  under the binary's own name). A job log whose origin is not resolved
-  yet, or was skipped, is not fetched, nor any when none resolves or
-  the kind names none; a check's failure is then shown without its log.
-- **A redirect to any other origin** is answered `Refused`, and the
-  component's `Fact::Origin` names that origin once for each connect
-  (`engine.md`, 4). One of GitHub's results hosts, not resolved yet or
-  skipped, is no other origin: the routing neither keeps nor logs its
-  `Fact::Origin`, the names stage's line naming a skipped one. The
+- **A job log's redirect** is followed only to an origin its forge
+  takes, matched as skein's component matches a redirect's (scheme,
+  host in ASCII case, port; skein's `forge/connection-calls.md`, 1.5). A GitHub
+  forge, when the machine names no GitHub of its own
+  (../configuration/engine.md), takes GitHub's results hosts, skein's
+  family `RESULTS` (skein's `forge/github.md`, section 10): a host of
+  `productionresultssa`, decimal digits and `.blob.core.windows.net`,
+  whole, over TLS on port 443. GitHub picks which of them holds a log,
+  and its numbers grow, so the family is followed, not a list of its
+  hosts. A GitHub the machine names, and a Forgejo, take none. The
+  runtime may also list origins each GitHub forge with no origins of
+  its own takes, resolved, at most `forges.log_origins`, `https` or
+  `http` to a loopback host alone: none in a deployment, a fake's in a
+  test. A job log on a forge that takes none is not fetched.
+- **A results host is resolved when a redirect first names it,** never
+  before. The component holds the job log's call within its deadline
+  and asks the routing (`Event::Resolve`). The routing queues each ask,
+  at most `forge_component.log_origins` a forge, and the `names` stage
+  takes them in order after GitHub's API host, one lookup answering
+  every ask for that host and port. Resolved, the routing hands each
+  forge that asked `LogOrigin`, and the call reads the log; the
+  component keeps the host for that forge, at most
+  `forge_component.log_origins` hosts, forgetting the least recently
+  used first, and a forgotten host is asked again when a redirect next
+  names it.
+  The routing keeps no address: a forge kept later learns its own. Not
+  resolved, the routing answers `Unresolved` and the call ends
+  `Refused`, so a check's failure is shown without its log; the host is
+  named once in the log, `temper-box serve: GitHub log origin
+  https://HOST:443: unresolved; skipped` (under the binary's own name),
+  the routing remembering at most `forge_component.log_origins` hosts
+  named, and a later redirect to it is looked up again.
+- **A redirect to any other origin,** a results lookalike among them
+  (another suffix, label, port or scheme), is answered `Refused`, and
+  the component's `Fact::Origin` names that origin once for each
+  connect (`engine.md`, 4). The
   routing keeps each other origin per forge in memory, at most
   `forge_component.log_origins` of them, and forgets them at the forge's
   next connect. The latest distinct origin appears in that forge's row
@@ -714,19 +724,12 @@ temper's part:
     1).
 - **GitHub's dialect and setup's open questions** are skein's
   (`forge/github.md`; `skein/docs/design/forge/setup/README.md`, GitHub's plans). temper's:
-  - **A job log's origin learned at runtime.** Default: the kind's
-    list; an origin outside it is named by `Fact::Origin`, and its log
-    is not fetched (2.6). A member naming more origins, later. A lookup
-    off the loop waits for skein's DNS client (skein's
-    `runtime/io/README.md`, section 3): until then each of GitHub's
-    names holds its pass in the `names` stage (2.6).
-  - **A job log read before its origin resolves.** Default: not
-    fetched, the check's failure shown without its log (2.6), for the
-    seconds after a GitHub forge is kept while its results hosts resolve.
-    A redirect whose origin is listed but not yet resolved could hold
-    its call for the lookup instead, and only the origins GitHub uses
-    would then be looked up: a skein addition to `skein/docs/design/forge/connection-calls.md`,
-    1.5.
+  - **A job log's origin beyond its kind's.** Default: none; an origin
+    outside them is named by `Fact::Origin`, and its log is not fetched
+    (2.6). A member naming more origins, later. A lookup off the loop
+    waits for skein's DNS client (skein's `runtime/io/README.md`,
+    section 3): until then each of GitHub's names holds its pass in the
+    `names` stage, and a job log's call waits for its host's (2.6).
   - **A Forgejo secret with no listener.** Default: handed none, the
     forge polls alone, named once in the log (section 4).
   - **Rows of a forge with no record.** Default: left as they are,

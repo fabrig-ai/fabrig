@@ -221,8 +221,10 @@ says:
   in memory, at most `forge_component.log_origins` of them, and
   forgotten when the forge next connects. The line names no fix, since
   no setting adds an origin: a job log is read only from the origins
-  its forge's kind names, GitHub's results hosts, none for a Forgejo or
-  a GitHub the machine names, and a check's failure then shows without
+  its forge's kind names, GitHub's results hosts, any
+  `productionresultssa` host of `blob.core.windows.net` over https
+  (`../../protocol/forge/README.md`, 2.6), none for a Forgejo or a
+  GitHub the machine names, and a check's failure then shows without
   its log. The same origin is in the engine's log, once a start.
 - **Catching up,** after a restart, while the row's `catching_up` is
   there (`records.md`): a line under its connection's,

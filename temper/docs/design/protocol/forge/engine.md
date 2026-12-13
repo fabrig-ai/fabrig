@@ -43,7 +43,7 @@ skein-io socket
   is a file: each is a record in jig's secrets' store, which the
   routing, `temper-service`, loads (1). For each forge kept in the
   store (1), a `Forge { number, kind, address, transport, access,
-  log_origins }`, added as its record is kept (2) and dropped as it
+  log_origins, log_family }`, added as its record is kept (2) and dropped as it
   ends (3):
   - the forge's number, and its kind, Forgejo or GitHub, which names the
     dialect;
@@ -53,8 +53,9 @@ skein-io socket
     `application.test.github` names a fake (../setup/place.md, 7);
   - its access, `Some` or `None` (1): the credential, the user it must
     stand for, and a Forgejo forge's webhook secret when it has one;
-  - its `log_origins`, the origins a job log's redirect may reach, its
-    kind's (`README.md`, 2.6).
+  - its `log_origins` and `log_family`, the origins a job log's redirect
+    may reach, its kind's: those the runtime lists, and GitHub's results
+    hosts when the machine names no GitHub (`README.md`, 2.6).
 
   And `application.webhooks`, the listener's address, when configured.
   And temper's two values of its own: the word `temper`, which marks its

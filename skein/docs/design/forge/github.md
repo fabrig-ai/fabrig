@@ -329,7 +329,17 @@ subscribing; the others are `EVENTS`' (`github-app.md`, section 2), and no more.
   ../testing/fakes/github.md, 1.1), with its host and port (443 or 80 when none),
   the target its path and query. Another scheme, or none, is
   `InvalidAnswer`. A plaintext origin is never among temper's defaults.
+- **GitHub picks the host** among its results hosts, and their numbers
+  grow: `productionresultssa0` to `productionresultssa31` were seen by
+  2026-12-13. `github::Family { tls, prefix, suffix, port }` names
+  such a family, and `github::RESULTS` GitHub's: `https`, port 443,
+  `productionresultssa`, one or more ASCII decimal digits, then
+  `.blob.core.windows.net`, the whole host in ASCII case and nothing
+  else. `Family::holds(origin)` says whether an origin is of it; any
+  other suffix, label, port or scheme is not. A world serves a twin
+  of it in plaintext on its fake's port, as it serves `logs.example.test`.
 - **The component follows it** to an origin among its `log_origins`,
+  or of its family, learning the family's as redirects name them,
   sending nothing of the forge's, and an origin it does not know is
   `Refused` and a diagnostic (connection-calls.md, section 1).
 - **The log is read whole** as it streams, within the component's input
