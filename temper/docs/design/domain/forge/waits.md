@@ -186,7 +186,8 @@ task is made (11).
 | a forge's fresh reads after a start (2, *Waiting on the fresh reads*) | 16 | the forge's number | `forge N's fresh reads` |
 | a person (12, a follow's owner) | 17 | their number | `person N` |
 | the owners' sign-off of `.temper/` (`temper-dir.md`, 5) | 18 | its project's number | `the owners' sign-off of project P's .temper/` |
-| an offer of a chat's copy (`../copies/offers.md`, 2) | 19 | its number | `offer K` |
+| a goal's acceptance at a head (`../finding-acceptance.md`, 6) | 19 | the head's first six bytes | `its goal's acceptance at HEAD`, HEAD 12 hex |
+| an offer of a chat's copy (`../copies/offers.md`, 2) | 20 | its number | `offer K` |
 
 A forge (8) names an outage's forge on a wait behind it (2, *Behind an
 outage*), which the bound's reason says.

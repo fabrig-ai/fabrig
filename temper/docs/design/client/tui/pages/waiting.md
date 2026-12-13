@@ -199,7 +199,7 @@ Ended
 - **Its offer's landing:** a wait of the chat's own in its task
   document's waits, the one the forge reports while the chat waits on
   its offer's end (`../../../domain/copies/wake.md`, 5): kind `step`, the
-  forge's step 601, its offer K the thing 19, its change's task C the
+  forge's step 601, its offer K the thing 20, its change's task C the
   bound's *behind task C* (`../../../domain/forge/waits.md`, 3). It is a
   fact of the chat page as its live delegates are (`Chat::waited`), one
   more in their count and named at once, since the document holds it,
