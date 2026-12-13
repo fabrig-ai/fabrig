@@ -169,7 +169,7 @@ pool has left.
   party's pool, and a budget given `AsAllowed` resolves against what
   the task has left, capped by their role's spend. Beyond either, it is
   refused, naming what it lacked, and makes no claim of a proposal:
-  proposing one is later (tasks/gatherings.md, section 7).
+  proposing one is later (tasks/gatherings.md, section 8).
 - **A work started beneath a task** (tasks/recipes.md, section 3), a
   party's `Delegate` whose batch carries recipes, which the
   application's part alone gives, is 1.1's once, with the party as its

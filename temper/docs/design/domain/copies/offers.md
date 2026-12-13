@@ -689,9 +689,9 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   standing offer accepted after a later delivery moved the offer ref;
   each prompt form, the stock `land`'s, `change`'s, `goal`'s and
   `milestone`'s word for word, none opening with a question.
-- **A milestone's goals** (`goals-file.md`, 1): the reader's form and each fault with
-  its line, fuzzy over any file within the bounds read the same twice;
-  at admission, none written, a fault, a goal with no budget and a
+- **A milestone's goals** (`goals-file.md`, 1): the reader's form, each
+  fault with its line, and fuzzy reads are tested in `goals-file.md`, 3.
+  At admission, none written, a fault, a goal with no budget and a
   recipe with none, a title past 60 characters, each refused with
   nothing pushed to the offer, the goal with no budget only while on,
   kept with none while off; a delegate exit whose start isn't a

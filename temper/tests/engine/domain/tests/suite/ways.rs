@@ -287,14 +287,13 @@ fn committed_settings_adoptions_and_roles_mark_the_ways_watch() {
 const VIEW_REPLY: Token = Token::new(800);
 const CHANNEL: Token = Token::new(7);
 const VIEW_MAIN: &[&str] =
-    &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "verify", "main"];
+    &["you ask", "produce", "check", "repair", "check", "conflict", "resolve", "merge", "verify", "main"];
 const VIEW_OTHER: &[&str] =
-    &["you ask", "produce", "check", "review", "repair", "check", "conflict", "resolve", "merge", "other"];
+    &["you ask", "produce", "check", "repair", "check", "conflict", "resolve", "merge", "other"];
 const VIEW_AFTER_OWNER: &[&str] = &[
     "you ask",
     "produce",
     "check",
-    "review",
     "repair",
     "check",
     "you approve",
@@ -308,7 +307,6 @@ const VIEW_AFTER_MEMBER: &[&str] = &[
     "you ask",
     "produce",
     "check",
-    "review",
     "repair",
     "check",
     "an owner approves",
@@ -553,16 +551,23 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
     let mut project_rule = rule();
     project_rule.approvals =
         Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
+    let stock_rule = || Picture::Rule {
+        kind: 2,
+        number: 1,
+        who: "a landing rule · holds a merge until it is met".into(),
+        name: "the project's rule 1".into(),
+        facts: vec![("Covers".into(), "every branch".into()), ("Asks".into(), "CI, up to date".into())],
+    };
     let mut proposal_decided = false;
     let mut home_written = false;
     for (address, session, accept, expected) in [
-        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: Complete the task within its authority.".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into()), ("Reviewer".into(), "For each change: reviews each change at its head, and holds it until it approves".into())])),
+        ("roles".to_owned(), owner, false, Picture::Roles(vec![("Chat".into(), "For each chat: Complete the task within its authority.".into()), ("Coding agent".into(), "For each change: makes each change, repairs it and resolves its conflicts".into())])),
         ("path org/repo".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
         ("path org/repo other".to_owned(), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "other".into(), words: strings(VIEW_OTHER) }),
         ("path org/repo @revision 1".to_owned(), owner, false, Picture::NotDrawn(format!("revision 1 isn't drawn yet; views draw the newest settings, revision {newest}."))),
-        ("charter 4".to_owned(), owner, false, Picture::Charter { number: 4, who: "an agent".into(), name: "the reviewer".into(), facts: vec![("Models".into(), "scripted".into()), ("Can".into(), "read the code and the forge; change and push its branch; run commands; start sub-agents; never merge".into()), ("Wakes".into(), "at once on words, results, failures and questions".into()), ("Asked to".into(), "Complete the task within its authority.".into())] }),
+        ("charter 4".to_owned(), owner, false, Picture::Charter { number: 4, who: "an agent".into(), name: "charter 4".into(), facts: vec![("Models".into(), "scripted".into()), ("Can".into(), "read the code and the forge; change and push its branch; run commands; start sub-agents; never merge".into()), ("Wakes".into(), "at once on words, results, failures and questions".into()), ("Asked to".into(), "Complete the task within its authority.".into())] }),
         (format!("path org/repo @revision {newest}"), owner, false, Picture::Path { repository: Some("org/repo".into()), branch: "main".into(), words: strings(VIEW_MAIN) }),
-        ("rule 2/1".to_owned(), owner, false, Picture::Rule { kind: 2, number: 1, who: "a landing rule · holds a merge until it is met".into(), name: "the project's rule 1".into(), facts: vec![("Covers".into(), "every branch".into()), ("Asks".into(), "CI, up to date".into()), ("Gates".into(), "the reviewer, blocking, at a clean head".into())] }),
+        ("rule 2/1".to_owned(), owner, false, stock_rule()),
         ("rule 1/1".to_owned(), owner, false, Picture::NotDrawn("no rule 1/1.".into())),
         ("rule 3/1".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 3/1; {UNKNOWN_VIEW_ADDRESSES}"))),
         ("rule 2/0".to_owned(), owner, false, Picture::NotDrawn(format!("no view rule 2/0; {UNKNOWN_VIEW_ADDRESSES}"))),
@@ -651,20 +656,7 @@ fn views_draw_stored_ways_paths_charters_and_waiting_proposals() {
     }
     write_view_rule(&mut driver, &[]);
     let restored = drawn(read_view(&mut driver, owner, "rule 2/1").expect("stock rule from cleared file"));
-    assert_eq!(
-        restored,
-        Picture::Rule {
-            kind: 2,
-            number: 1,
-            who: "a landing rule · holds a merge until it is met".into(),
-            name: "the project's rule 1".into(),
-            facts: vec![
-                ("Covers".into(), "every branch".into()),
-                ("Asks".into(), "CI, up to date".into()),
-                ("Gates".into(), "the reviewer, blocking, at a clean head".into())
-            ],
-        }
-    );
+    assert_eq!(restored, stock_rule());
     let owner_view = read_view(&mut driver, owner, "charter 4");
     assert_eq!(read_view(&mut driver, member, "charter 4"), owner_view);
     driver.send(Event::Party(PartyInput::SignedIn {
@@ -855,8 +847,8 @@ fn path_words(path: &ways::Path) -> String {
 #[test]
 fn a_projects_own_path_follows_its_ci_and_tiers() {
     for (ci_and_tiers, expected) in [
-        (true, "you ask, produce, check, review, repair, check, conflict, resolve, merge, verify, main"),
-        (false, "you ask, produce, review, repair, conflict, resolve, merge, main"),
+        (true, "you ask, produce, check, repair, check, conflict, resolve, merge, verify, main"),
+        (false, "you ask, produce, conflict, resolve, merge, main"),
     ] {
         let driver = path_driver(ci_and_tiers);
         let got = documents(&driver);
@@ -880,6 +872,11 @@ fn a_projects_own_path_follows_its_ci_and_tiers() {
         assert!(writing.is_none() && !own_ways);
         assert_eq!(own.repository.as_deref(), Some(b"org/repo".as_slice()));
         assert_eq!(path_words(own), expected);
+        let repair = own.stops.iter().find(|stop| stop.step == ways::Step::Repair);
+        assert_eq!(
+            repair.and_then(|stop| stop.card.line.as_deref()),
+            ci_and_tiers.then_some(b"If CI fails, an agent fixes it, then CI runs again.".as_slice())
+        );
         let names: Vec<_> = offered.iter().map(|row| row.name.as_ref()).collect();
         assert_eq!(names, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
     }

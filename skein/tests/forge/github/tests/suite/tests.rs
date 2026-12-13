@@ -66,7 +66,7 @@ fn github_conformance_holds_every_fact_on_the_fake() {
     }
     assert!(report.requests <= 400);
     // Fake commit creation uses the domain directly. Live creates each recorded
-    // commit with four HTTP calls; four head advances also create a temporary
+    // commit with four HTTP calls; five branch advances also create a temporary
     // branch, patch the head and later delete that temporary branch (six each).
     let journal = out.read_text("made.txt").expect("invented journal");
     let commits = journal
@@ -80,7 +80,7 @@ fn github_conformance_holds_every_fact_on_the_fake() {
     // and merge wait to eleven, both listings to three tries, and the group
     // branch lookup from one read to thirteen.
     let extra_polls = 2 * 2 * 3 + 2 * 7 + 7 + 2 * 2 + 12;
-    let projected_live_requests = report.requests + 4 * commits + 6 * 4 + extra_polls - FAKE_ONLY_REQUESTS;
+    let projected_live_requests = report.requests + 4 * commits + 6 * 5 + extra_polls - FAKE_ONLY_REQUESTS;
     assert!(projected_live_requests <= 400, "live request upper bound: {projected_live_requests}");
     let facts = out.read_text("facts.txt").expect("recorded facts");
     assert!(facts.lines().any(|line| line == "# queue-dequeued-delivered group branch reads 1"));

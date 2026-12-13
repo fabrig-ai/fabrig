@@ -2,7 +2,7 @@
 //! Re-reads follow the client's pace (temper/docs/design/domain/forge/keeping-up.md, 3).
 use super::{Domain, Env, Limits, PendingStep, Request, change, writes};
 use crate::{Actor, BehindRead, ChangeRow, ReadBehind, Seen};
-use skein_forge::api::{Commit, Pull, State};
+use skein_forge::api::{Commit, State};
 use skein_lib::{Queue, Wall};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -210,8 +210,8 @@ pub(super) fn pull(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out
     let number = row.pull.unwrap_or(pull.number);
     let closed = pull.state == State::Closed;
     let read = d.observe_pull_state(&name, number, pull, Some(&target), env.wall, out);
-    // The forge's report of a merge is decisive even if its head or base
-    // commit view has not caught up. Cancellation also settles, never holds.
+    // The forge's report of a merge is decisive even if its head view
+    // has not caught up. Cancellation also settles, never holds.
     if pull.merged.is_some() || pending.heard.cancelled {
         return Judgement::Read;
     }
@@ -227,29 +227,19 @@ pub(super) fn pull(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out
         Seen::Owed => return Judgement::Owed,
         Seen::Current | Seen::Explained { .. } => {}
     }
-    if read.head == Seen::Owed || read.base == Seen::Owed {
-        return Judgement::Owed;
-    }
-    if !closed {
-        return pull_commits(pending, pull, read);
-    }
-    Judgement::Read
-}
-
-fn pull_commits(pending: &PendingStep, pull: &Pull, read: writes::PullSeen) -> Judgement {
     // The branch read is authoritative for BranchMoved. A pull carrying a
     // different commit cannot supply the found head for a drift hold.
+    if read.head == Seen::Owed {
+        return Judgement::Owed;
+    }
+    if closed {
+        return Judgement::Read;
+    }
     if pending.branch.is_some() && pending.branch != Some(pull.commit) {
         return behind(BehindRead::PullHead, pending.branch, Some(pull.commit));
     }
-    // A different base commit can be newer than the branch read. Only the
-    // record can say it is behind; otherwise both remain dependencies.
     match read.head {
-        Seen::Behind { .. } => return behind(BehindRead::PullHead, pending.branch, Some(pull.commit)),
-        Seen::Current | Seen::Explained { .. } | Seen::Drift { .. } | Seen::Owed => {}
-    }
-    match read.base {
-        Seen::Behind { .. } => behind(BehindRead::PullBase, pending.base_read, pull.base_commit),
+        Seen::Behind { .. } => behind(BehindRead::PullHead, pending.branch, Some(pull.commit)),
         Seen::Current | Seen::Explained { .. } | Seen::Drift { .. } | Seen::Owed => Judgement::Read,
     }
 }

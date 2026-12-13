@@ -1,7 +1,8 @@
 # Gatherings
 
 Provisional, 2026-11-16, revised 2026-11-29 for a gathering ended by
-its closer (`temper/docs/design/draft/ways-recipes.md`, 3). A gathering is a task that holds the delegates
+its closer (`temper/docs/design/draft/ways-recipes.md`, 3), and
+2026-12-13 for its requester task steering its delegates (section 6). A gathering is a task that holds the delegates
 parties make beneath it, and ends on its requester's word once they have
 ended: the primitive under an application's set of goals, such as
 temper's milestone (`temper/docs/design/draft/milestones.md`, section
@@ -32,6 +33,9 @@ section 4), and its requester ends it with `Conclude` (section 3).
   temper's landing of a milestone's branch
   (`temper/docs/design/domain/milestones.md`, section 12), done before
   it ends (section 3).
+- **Steered by its requester task.** Where its requester is a task,
+  that task reaches its live delegates as its own, one level down,
+  within its authority and the gathering's (section 6).
 - **Everything else is a task's:** its tree, its budget and spend, a
   placed hold over its subtree, a cancel of its tree, its document and
   its delegates' reads.
@@ -193,7 +197,84 @@ section 4), and its requester ends it with `Conclude` (section 3).
   subtree, and the ended delegates' index (`../../protocol/store/keys.md`,
   1.4).
 
-## 6. Its world
+## 6. Steered by its requester task
+
+A gathering runs nothing, so where its requester is a task, that task
+steers the gathering's delegates as it steers its own, one level down:
+temper's chat steers the goals of the milestone its offer started
+(`temper/docs/design/domain/milestones.md`, section 5). Written from
+the user's request of 2026-12-13, after a chat whose milestone's goals
+had all started at once could neither send them words, introduce them,
+nor defer their questions until one another's ends, and its person
+added their dependencies by hand.
+
+- **Its reach.** A task reaches each live delegate of a live gathering
+  that is its own live delegate as it reaches its own live delegates,
+  for every act the core and the tasks child admit by that reach, each
+  within the task's own authority as on its own delegate:
+  - words, a question and an answer (`messages.md`, 5, *By
+    reference*), and an introduction of two tasks it reaches;
+  - a deferral until its end (`deferrals.md`, 3), the deferral's watch
+    admitted by the same reach;
+  - a dependency on it, in the task's batch (`README.md`, section 4)
+    or its amendment (`changes.md`, 2);
+  - an amendment, a release, a measure and a cancel of it
+    (`changes.md`; `lifecycle-holds.md`, 1).
+
+  Nothing is introduced and no reference is kept, so `tasks.references`
+  counts none of it. The reach is read from the tree as each act is
+  admitted, by the core's check and the tasks child's alike, the same
+  rule in both.
+- **One level.** Through a gathering, a task reaches its delegates and
+  nothing below them: a task below a gathering's delegate is that
+  delegate's to steer, and no act above reaches it from above the
+  gathering, though a task's acts otherwise reach any task below it
+  (`changes.md`, *Who may*). So a chat steers its milestone's goals,
+  never a goal's changes. What the task reads keeps its own rule, any
+  depth below it (`../engine/executors-tools.md`, 1, *Below it*), and
+  so does what its amendment may name as a dependency (`changes.md`, 2,
+  *What may be added*), a wait and no steer.
+- **While it lasts.** Each act is judged as it is admitted: a delegate
+  that has ended, a gathering that has ended, and a gathering no longer
+  the task's delegate, moved to a party (`changes.md`, 6) as temper's
+  closed chat's work is moved to its person
+  (`temper/docs/design/domain/copies/README.md`, 5), are out of its
+  reach, refused as any task it does not reach.
+- **Its authority and the gathering's.** An amendment through a
+  gathering is admitted within the task's own authority and within the
+  gathering's. A delegate's budget is the gathering's to give: a
+  widening of it is judged against what the gathering has left, and
+  the gathering stays its funder, its reservation resized, never the
+  amending task, as a widening of a delegate another funds would make
+  it (`../authority-budgets.md`, 1, *Whoever widens a task funds it*).
+  Every other part of a widening falls within both authorities. One
+  beyond either is refused, naming what it lacked and whether a
+  proposal could be accepted, and proposed where the task asks
+  (`proposals.md`), as any.
+- **Its acts are its own.** Each act names the task as its maker, in the
+  delegate's history and the task's calls, as on its own delegate. A
+  party stays above it: a party's acts on the delegates are as before
+  (`../people/acts.md`, 1), and a hold a party placed is lifted by a
+  party alone, the task's release of it refused naming its owner and
+  proposed where the task asks (`lifecycle-holds.md`, 2).
+- **No wake of its own.** Reaching the delegates changes nothing of what
+  reaches the task: their results reach the gathering (4), their
+  questions pass to the first reader above it (4), and their proposals
+  and escalations to the first task above that decides them
+  (`proposals.md`, 3), as before. A task that wants a delegate's end
+  defers a question until it (`deferrals.md`, 3 and 4).
+- **In its brief:** its plan section shows the gathering's live
+  delegates under it, with the revisions its acts name, and the acts
+  that reach them (`../engine/briefs.md`, 1, *The plan's lines*).
+- **Why.** Without it, nothing but a party steers a gathering's
+  delegates, and the task whose plan they carry can only ask its person
+  to act for it. One level keeps each delegate's own work its own
+  designer's, as a goal's changes are the goal's. Turned down: an
+  introduction per delegate, which counts against `tasks.references`,
+  takes an act for each, and gives words alone; and stepping the
+  gathering, against section 4.
+
+## 7. Its world
 
 Focused stories in the tasks world (`jig/tests/tasks`): a gathering made
 and refused by its shape; concluded with no delegate and ended at once;
@@ -227,9 +308,17 @@ by a party's `Delegate` carrying recipes, funded from their pool, its
 delegates made beneath it and concluded by that party; its delegate's
 question waiting with the conversation for its person, answered by
 them and refused to the conversation; one made by a `Delegate`
-carrying no recipes, or by a run's delegation, refused.
+carrying no recipes, or by a run's delegation, refused. Its requester
+task steering it (section 6): words, a deferral until one delegate's
+end, an introduction of two, a dependency added between two, a budget
+widened within the gathering's and refused past it, a release, a
+measure and a cancel, each on a delegate of its gathering delegate,
+the delegate's history naming the task; each refused on that
+delegate's own delegate, on one whose gathering has ended or was moved
+to a party, and on a delegate of a gathering that is not the task's;
+and its brief's plan lines showing the gathering's live delegates.
 
-## 7. Later
+## 8. Later
 
 - **A task line's `concluded`,** for lists that show it without the
   document: an application's need first.

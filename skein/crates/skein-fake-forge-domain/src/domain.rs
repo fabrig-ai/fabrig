@@ -99,6 +99,8 @@ pub struct Config {
     /// item's. Neither does on Forgejo.
     pub status_updates: bool,
     pub edit_updates: bool,
+    /// Show the base commit captured at the last head movement or retarget, as on GitHub.
+    pub pull_base_at_push: bool,
 }
 
 impl Config {
@@ -149,6 +151,7 @@ impl Config {
             skew: Skew::Ahead(Duration::from_secs(20)),
             status_updates: false,
             edit_updates: false,
+            pull_base_at_push: false,
         }
     }
 }

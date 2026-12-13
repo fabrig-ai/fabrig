@@ -92,6 +92,33 @@ fn github_fake_pull_and_pull_for_drive_complete_plans() {
     assert_eq!(h.hooks, 0);
 }
 #[test]
+fn github_fake_pull_base_sha_stays_until_head_push() {
+    let mut h = r::harness();
+    let (number, head) = r::pull(&mut h);
+    let token = r::token(&mut h);
+    let first = h.first;
+    assert_eq!(number, 1);
+    let target = b"/repos/acme/widgets/pulls/1";
+    for (branch, parent, shown) in [(b"trunk".as_slice(), first, Some(first)), (b"feature", head, None)] {
+        let commit = skein_fake_forge_domain::commit_tree(
+            &mut h.domain,
+            &h.env.limits,
+            Some(parent),
+            None,
+            Box::new([]),
+            b"advance",
+        )
+        .expect("advance commit");
+        r::call(&mut h, a::Op::Git(a::Git::Push { branch: f::boxed(branch), commit, expected: Some(parent) }));
+        let response = h.ask(Method::Get, target, Some(token.expose()), b"");
+        assert_eq!(response.status, 200);
+        let (_, Document::Pull(pull)) = h.decode(Kind::Pull, &response) else { unreachable!("pull document") };
+        let want = shown.unwrap_or(h.domain.branch(b"acme/widgets", b"trunk").expect("base branch"));
+        assert_eq!(pull.base_commit, r::object(want));
+    }
+}
+
+#[test]
 fn github_fake_pull_files_compare_and_raw_drive_complete_plans() {
     let mut h = r::harness();
     let (number, commit) = r::pull(&mut h);

@@ -654,7 +654,7 @@ fn decide_act(
         }
         return crate::routing::party::delete(core, work, Call { to, key }, scope, name, recalled);
     }
-    if let Some(part) = core.authorize_tool(key, op_tool_kind(&op)) {
+    if let Some(part) = core.authorize_tool(key, op_tool_kind(core, key.task, &op)) {
         call_decision(core, &mut out, to, key, part);
         return out;
     }
@@ -1159,7 +1159,7 @@ fn malformed_recording(op: &Op, limit: u32) -> bool {
     messages.len() > skein_lib::usize_of(limit) || messages.contains(&0)
 }
 
-fn op_tool_kind(op: &Op) -> ToolKind {
+fn op_tool_kind(core: &Core, by: u64, op: &Op) -> ToolKind {
     match op {
         Op::Create { .. } => ToolKind::Delegate,
         Op::MarkRead { .. } => ToolKind::MarkRead,
@@ -1169,7 +1169,11 @@ fn op_tool_kind(op: &Op) -> ToolKind {
         Op::Message { task, .. } => ToolKind::Message { target: *task },
         Op::DeferHolding { .. } => ToolKind::DeferHolding,
         Op::Defer { task, question, .. } => ToolKind::DeferQuestion { target: *task, question: *question },
-        Op::Introduce { left, .. } => ToolKind::Message { target: *left },
+        // Authorize both endpoints, reporting the first missing reference.
+        Op::Introduce { left, right } => {
+            let target = if core.tasks.message_reference(by, *left) { *right } else { *left };
+            ToolKind::Message { target }
+        }
         Op::Subscribe { .. } | Op::Unsubscribe { .. } => ToolKind::Subscribe,
         Op::Cancel { .. } | Op::Amend { .. } | Op::Release { .. } | Op::Measure { .. } => ToolKind::Control,
         Op::DecideEscalation { .. } | Op::Withdraw { .. } | Op::DecideProposal { .. } => ToolKind::Decide,
@@ -1340,10 +1344,7 @@ pub(crate) fn named_amend(
         return out;
     };
     let (funder, revised) = match core.tasks.task(target) {
-        Some(current) => (
-            crate::routing::amendment_funder(core, &current.authority, &amendment, tasks::Funder::Task(key.task)),
-            true,
-        ),
+        Some(current) => (crate::routing::task_amendment_funder(core, key.task, current, &amendment), true),
         None => (None, false),
     };
     let token = core.flights.fly_call(token, RoutedCall::Control { key, target, revised });

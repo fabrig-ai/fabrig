@@ -4,8 +4,8 @@ use crate::placed::Owner;
 use crate::{DelegateState, Executor, Party, Phase, Recipes, Request, RunContext, TaskRecord, Was, Word};
 use alloc::boxed::Box;
 use jig_domain_contract::ops::{
-    AncestorContext, ChatContext, GoalContext, QuestionContext, Reasons, WORK_ROOT_TITLE_BYTES, WorkBinding,
-    WorkRootContext,
+    AncestorContext, ChatContext, DelegateLine, GoalContext, QuestionContext, Reasons, WORK_ROOT_TITLE_BYTES,
+    WorkBinding, WorkRootContext,
 };
 use jig_domain_contract::parts::ExecutorKind;
 use jig_domain_contract::procedures::Ask;
@@ -62,9 +62,13 @@ impl Domain {
 
 fn live_task(domain: &Domain, number: u64) -> Option<&TaskRecord> {
     let task = record(domain, number)?;
+    if is_live(task) { Some(task) } else { None }
+}
+
+fn is_live(task: &TaskRecord) -> bool {
     match task.phase {
-        Phase::Ended(_) => None,
-        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Closing(_) => Some(task),
+        Phase::Ended(_) => false,
+        Phase::Waiting | Phase::Active(_) | Phase::Held { .. } | Phase::Closing(_) => true,
     }
 }
 
@@ -388,8 +392,24 @@ fn delegates(domain: &Domain, task: &TaskRecord) -> Box<[DelegateState]> {
                 contract: row.contract.clone(),
                 phase: row.phase.clone(),
                 revisions: row.revisions,
+                gathering_delegates: gathering_delegates(domain, row),
             })
             .expect("counted delegates");
+    }
+    delegates.into_boxed()
+}
+
+fn gathering_delegates(domain: &Domain, row: &TaskRecord) -> Box<[DelegateLine]> {
+    if !crate::gathering::executor(row.executor()) || !is_live(row) {
+        return Box::new([]);
+    }
+    let mut delegates = List::with_capacity(u32::try_from(row.delegates.len()).expect("bounded gathering delegates"));
+    for child in &row.delegates {
+        if let Some(delegate) = live_task(domain, *child) {
+            delegates
+                .push(DelegateLine::of(*child, &delegate.phase, delegate.revisions))
+                .expect("counted gathering delegates");
+        }
     }
     delegates.into_boxed()
 }

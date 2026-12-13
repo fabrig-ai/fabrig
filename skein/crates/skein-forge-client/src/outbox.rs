@@ -51,16 +51,17 @@ struct Lane {
     repository: Repository,
     number: Option<u64>,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Hash, Debug)]
 enum State {
     Due(Phase),
     Busy(Phase),
     Waiting(Phase),
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(PartialEq, Eq, Hash, Debug)]
 enum Phase {
     Clock,
     Check,
+    CheckBase { branch: Box<[u8]> },
     Make,
     Queued,
     Find { page: u32, after: u64, skip: u32 },
@@ -282,16 +283,15 @@ pub(crate) fn settle_done(d: &mut Domain) -> bool {
     true
 }
 pub(crate) fn withdraw(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
-    let Some(writing) = d.outbox.entries.get(&number) else {
+    let Some(writing) = d.outbox.entries.get_mut(&number) else {
         return;
     };
     if writing.entry.queued {
         return;
     }
     if writing.entry.attempt.is_some() {
-        let state = writing.state;
-        d.outbox.entries.get_mut(&number).expect("withdrawn entry remains").withdrawn = true;
-        match state {
+        writing.withdrawn = true;
+        match writing.state {
             State::Due(Phase::Make) | State::Waiting(Phase::Make) => {
                 finish(d, env, number, Outcome::Withdrawn, out);
             }
@@ -308,7 +308,7 @@ pub(crate) fn withdraw(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut
         State::Due(_) | State::Waiting(_) => {}
         State::Busy(_) => {
             if !calls::cancel_entry(&mut d.calls, number) {
-                d.outbox.entries.get_mut(&number).expect("withdrawn entry remains").withdrawn = true;
+                writing.withdrawn = true;
                 return;
             }
         }
@@ -327,32 +327,37 @@ pub(crate) fn pump(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     }
     let mut selected = None;
     for (&number, writing) in &d.outbox.entries {
-        let phase = match writing.state {
-            State::Due(phase) => phase,
+        match writing.state {
+            State::Due(_) => {}
             State::Busy(_) | State::Waiting(_) => continue,
-        };
+        }
         if eligible(&d.outbox, &d.keep, number, writing) && stop::entry(&d.outbox, number) {
-            selected = Some((number, phase));
+            selected = Some(number);
             break;
         }
     }
-    let Some((number, phase)) = selected else {
+    let Some(number) = selected else {
         return false;
     };
-    if phase == Phase::Make && withdrawn(d, number) {
+    let writing = d.outbox.entries.get_mut(&number).expect("selected entry remains");
+    let phase = match core::mem::replace(&mut writing.state, State::Busy(Phase::Clock)) {
+        State::Due(phase) => phase,
+        State::Busy(_) | State::Waiting(_) => unreachable!("eligible entry is due"),
+    };
+    if phase == Phase::Make && writing.withdrawn && !writing.entry.queued {
         finish(d, env, number, Outcome::Withdrawn, out);
         return true;
     }
     match phase {
         Phase::Find { .. } => {
-            let w = d.outbox.entries.get(&number).expect("selected entry remains");
-            if is_set(&w.entry.effect.write) {
+            if is_set(&writing.entry.effect.write) {
                 retry::not_found(d, env, number, out);
                 return true;
             }
         }
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Make
         | Phase::DispatchRuns { .. }
@@ -360,13 +365,13 @@ pub(crate) fn pump(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         | Phase::AfterUpdate
         | Phase::AfterMerge { .. } => {}
     }
-    let writing = d.outbox.entries.get_mut(&number).expect("selected entry remains");
-    let op = operation(writing, phase);
+    let op = operation(writing, &phase);
     let repository = writing.entry.repository;
     let priority = match phase {
         Phase::Make => Priority::Write,
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Find { .. }
         | Phase::DispatchRuns { .. }
@@ -378,18 +383,19 @@ pub(crate) fn pump(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
     calls::queue(&mut d.calls, Owner::Entry(number), repository, op, priority);
     false
 }
-fn operation(w: &mut Writing, phase: Phase) -> Op {
+fn operation(w: &mut Writing, phase: &Phase) -> Op {
     let read = match phase {
         // An empty inclusive listing supplies Date without scanning history.
         Phase::Clock => Read::Items { single: false, since: Time::from_nanos(u64::MAX), page: 1, kind: None },
+        Phase::CheckBase { branch } => Read::Branch { branch: branch.clone() },
         Phase::Make => return Op::Write(w.entry.effect.write.clone()),
         Phase::DispatchRuns { head, page } => {
             let Write::Dispatch { workflow, .. } = &w.entry.effect.write else {
                 unreachable!("dispatch run lookup");
             };
-            Read::Runs { workflow: workflow.clone(), commit: head, page }
+            Read::Runs { workflow: workflow.clone(), commit: *head, page: *page }
         }
-        Phase::Ancestry { head, base } => Read::Commits { before: head, after: base, page: 1 },
+        Phase::Ancestry { head, base } => Read::Commits { before: *head, after: *base, page: 1 },
         Phase::Check | Phase::Queued | Phase::AfterUpdate | Phase::AfterMerge { .. } => {
             Read::Pull { number: w.lane.number.expect("conditional effect names an item"), ci: false }
         }
@@ -403,8 +409,8 @@ fn operation(w: &mut Writing, phase: Phase) -> Op {
                 w.items.expect("issue search has a position").read(Some(api::Kind::Issue))
             }
             Write::OpenPull { head, base, .. } => Read::PullFor { head: head.clone(), base: base.clone() },
-            Write::Post { number, .. } => Read::Item { number: *number, after, since: Time::ZERO },
-            Write::Review { number, .. } => Read::Reviews { number: *number, page, skip },
+            Write::Post { number, .. } => Read::Item { number: *number, after: *after, since: Time::ZERO },
+            Write::Review { number, .. } => Read::Reviews { number: *number, page: *page, skip: *skip },
             Write::Merge { number, .. } | Write::Update { number, .. } => Read::Pull { number: *number, ci: false },
             Write::CreateBranch { branch, .. } | Write::DeleteBranch { branch } => {
                 Read::Branch { branch: branch.clone() }
@@ -425,7 +431,7 @@ pub(crate) fn sent(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Que
     let entry = &d.outbox.entries.get(&number).expect("call belongs to a live entry").entry;
     let position = crate::keep::echo::position(&d.keep, entry);
     let w = d.outbox.entries.get_mut(&number).expect("call belongs to a live entry");
-    let phase = match w.state {
+    let phase = match &w.state {
         State::Busy(phase) => phase,
         State::Due(_) | State::Waiting(_) => unreachable!("queued entry is busy"),
     };
@@ -443,6 +449,7 @@ pub(crate) fn sent(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Que
         }
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Find { .. }
         | Phase::DispatchRuns { .. }
@@ -453,10 +460,10 @@ pub(crate) fn sent(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Que
 }
 pub(crate) fn due(d: &mut Domain, number: u64) {
     let w = d.outbox.entries.get_mut(&number).expect("entry alarm belongs to retained entry");
-    match w.state {
-        State::Waiting(phase) => w.state = State::Due(phase),
+    w.state = match core::mem::replace(&mut w.state, State::Due(Phase::Clock)) {
+        State::Waiting(phase) => State::Due(phase),
         State::Due(_) | State::Busy(_) => unreachable!("entry alarm fires while waiting"),
-    }
+    };
 }
 fn check_phase(entry: &Entry) -> Phase {
     match entry.effect.condition {
@@ -483,10 +490,10 @@ fn next(d: &mut Domain, number: u64, phase: Phase) {
 }
 fn wait(d: &mut Domain, number: u64, phase: Phase, until: Time) {
     let w = d.outbox.entries.get_mut(&number).expect("entry remains");
-    w.state = State::Waiting(phase);
     if phase == Phase::Queued {
         w.look.due(until);
     }
+    w.state = State::Waiting(phase);
     d.alarms.arm(Alarm::Entry(number), until).expect("one alarm per entry fits");
 }
 fn is_set(write: &Write) -> bool {

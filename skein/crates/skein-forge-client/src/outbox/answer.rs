@@ -9,12 +9,12 @@ pub(crate) fn answered(
     result: Result<Answer, Error>,
     out: &mut Queue<Request>,
 ) {
-    let w = d.outbox.entries.get(&number).expect("call owner remains");
+    let w = d.outbox.entries.get_mut(&number).expect("call owner remains");
     if w.withdrawn && w.entry.attempt.is_none() {
         super::finish(d, env, number, Outcome::Withdrawn, out);
         return;
     }
-    let phase = match w.state {
+    let phase = match core::mem::replace(&mut w.state, State::Busy(Phase::Clock)) {
         State::Busy(phase) => phase,
         State::Due(_) | State::Waiting(_) => unreachable!("entry terminal while busy"),
     };
@@ -25,6 +25,7 @@ pub(crate) fn answered(
         }
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Make
         | Phase::Queued
         | Phase::Find { .. }
@@ -53,7 +54,10 @@ pub(crate) fn answered(
         Answer::Commit(commit) => branch_found(d, env, number, commit, out),
         Answer::Created(item) => super::finished(d, env, number, Made::Created(item), false, out),
         Answer::Commented(comment) => super::finished(d, env, number, Made::Commented(comment), false, out),
-        Answer::Reviewed(_) => super::next(d, number, super::find(&w.entry)),
+        Answer::Reviewed(_) => {
+            let phase = super::find(&w.entry);
+            super::next(d, number, phase);
+        }
         Answer::Merged(commit) => {
             d.outbox.entries.get_mut(&number).expect("merge entry remains").uncertain = true;
             super::next(d, number, Phase::AfterMerge { merged: commit });
@@ -95,6 +99,13 @@ fn branch_found(d: &mut Domain, env: &Env<Limits>, number: u64, commit: Commit, 
             }
         }
         Write::Rerun { .. } | Write::DeleteBranch { .. } => super::retry::not_found(d, env, number, out),
+        Write::Update { .. } => {
+            if commit == update_base(&w.entry.effect.condition) {
+                super::next(d, number, Phase::Make);
+            } else {
+                super::finish(d, env, number, Outcome::Failed(Error::BaseMoved { base: Some(commit) }), out);
+            }
+        }
         Write::CreateIssue { .. }
         | Write::OpenPull { .. }
         | Write::Post { .. }
@@ -104,8 +115,7 @@ fn branch_found(d: &mut Domain, env: &Env<Limits>, number: u64, commit: Commit, 
         | Write::Close { .. }
         | Write::Reopen { .. }
         | Write::Merge { .. }
-        | Write::Update { .. }
-        | Write::Status { .. } => unreachable!("branch read for branch effect"),
+        | Write::Status { .. } => unreachable!("branch read for branch effect or update check"),
     }
 }
 fn branch_created(
@@ -173,7 +183,7 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
                 super::finish(d, env, number, Outcome::Failed(Error::Closed), out);
                 return;
             }
-            let refusal = match &w.entry.effect.condition {
+            let checked = match &w.entry.effect.condition {
                 Condition::Merge { base } => {
                     let head = match w.entry.effect.write {
                         Write::Merge { head, .. } => head,
@@ -192,29 +202,24 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
                         | Write::Rerun { .. }
                         | Write::DeleteBranch { .. } => unreachable!("merge condition checked at admission"),
                     };
-                    if pull.base == *base && pull.commit == head { None } else { Some(Error::Stale) }
+                    if pull.base == *base && pull.commit == head { Ok(Phase::Make) } else { Err(Error::Stale) }
                 }
-                Condition::Update { head, base } => {
-                    if pull.commit != *head {
-                        Some(Error::Stale)
-                    } else if pull.base_commit != Some(*base) {
-                        Some(Error::BaseMoved { base: pull.base_commit })
-                    } else {
-                        None
-                    }
+                Condition::Update { head, .. } => {
+                    // The pull names the base branch but need not report its tip.
+                    if pull.commit == *head { Ok(Phase::CheckBase { branch: pull.base }) } else { Err(Error::Stale) }
                 }
                 Condition::Review { head } => {
                     if pull.commit == *head {
-                        None
+                        Ok(Phase::Make)
                     } else {
-                        Some(Error::Stale)
+                        Err(Error::Stale)
                     }
                 }
                 Condition::None => unreachable!("unconditional effects do not check pulls"),
             };
-            match refusal {
-                Some(error) => super::finish(d, env, number, Outcome::Failed(error), out),
-                None => super::next(d, number, Phase::Make),
+            match checked {
+                Ok(next) => super::next(d, number, next),
+                Err(error) => super::finish(d, env, number, Outcome::Failed(error), out),
             }
         }
         Phase::Find { .. } => match &w.entry.effect.write {
@@ -251,12 +256,7 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
                 }
             }
             Write::Update { .. } => {
-                let base = match w.entry.effect.condition {
-                    Condition::Update { base, .. } => base,
-                    Condition::None | Condition::Merge { .. } | Condition::Review { .. } => {
-                        unreachable!("update condition admitted")
-                    }
-                };
+                let base = update_base(&w.entry.effect.condition);
                 super::next(d, number, Phase::Ancestry { head: pull.commit, base });
             }
             Write::CreateIssue { .. }
@@ -275,19 +275,23 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
         Phase::Queued => super::queue::looked(d, env, number, pull, out),
         Phase::AfterMerge { merged } => merge_verified(d, env, number, pull, merged, false, out),
         Phase::AfterUpdate => {
-            let base = match w.entry.effect.condition {
-                Condition::Update { base, .. } => base,
-                Condition::None | Condition::Merge { .. } | Condition::Review { .. } => {
-                    unreachable!("update completion has update condition")
-                }
-            };
+            let base = update_base(&w.entry.effect.condition);
             super::next(d, number, Phase::Ancestry { head: pull.commit, base });
         }
-        Phase::Clock | Phase::Make | Phase::DispatchRuns { .. } | Phase::Ancestry { .. } => {
+        Phase::Clock | Phase::CheckBase { .. } | Phase::Make | Phase::DispatchRuns { .. } | Phase::Ancestry { .. } => {
             unreachable!("pull answers conditional checks and recovery")
         }
     }
 }
+fn update_base(condition: &Condition) -> Commit {
+    match condition {
+        Condition::Update { base, .. } => *base,
+        Condition::None | Condition::Merge { .. } | Condition::Review { .. } => {
+            unreachable!("update condition checked at admission")
+        }
+    }
+}
+
 pub(super) fn merge_verified(
     d: &mut Domain,
     env: &Env<Limits>,

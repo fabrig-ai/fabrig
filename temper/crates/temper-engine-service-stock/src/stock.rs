@@ -492,6 +492,8 @@ const CHAT_TOOLS: authority::Tools = authority::Tools(1 | 2 | 4 | 128 | 256 | 51
 
 const AGENT_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(991);
 const CODING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(514);
+const COPY_CHAT_TOOLS: jig_domain_core::tasks::Tools =
+    jig_domain_core::tasks::Tools(CODING_TOOLS.0 | ToolFamilies::JIG.control.0 | ToolFamilies::JIG.propose.0);
 const ASK_TOOLS: jig_domain_core::tasks::Tools =
     jig_domain_core::tasks::Tools(ToolFamilies::JIG.ask.0 | ToolFamilies::JIG.settings);
 const REVIEWING_TOOLS: jig_domain_core::tasks::Tools = jig_domain_core::tasks::Tools(512);
@@ -868,7 +870,8 @@ fn charter(
             call_timeout: AGENT_CALL_TIMEOUT,
             tools: match number {
                 5 | 13..=16 => AGENT_TOOLS,
-                2 | 17 => CODING_TOOLS,
+                2 => CODING_TOOLS,
+                17 => COPY_CHAT_TOOLS,
                 4 => REVIEWING_TOOLS,
                 9 => STATUS_TOOLS,
                 10 => TRIAL_TOOLS,
@@ -886,8 +889,8 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// The chat inherits the implementer's capabilities at setting reads, not
-// its run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
+// The chat inherits the implementer's models, hosts and run tools at setting reads,
+// keeping its own host families and run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
     let mut value = charter(17, 0, Duration::ZERO, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);

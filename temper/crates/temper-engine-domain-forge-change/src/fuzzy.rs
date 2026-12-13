@@ -116,7 +116,7 @@ impl Forge {
         let gate_kind = if cause == Cause::Rejected { GateKind::Person } else { GateKind::Check };
         let mut forge = Self { facts: facts(), heard: heard(), next_head: 16, gate_kind, pending: Decision::None };
         forge.facts.branch = Some(head);
-        forge.facts.pull = Pull::Open { head, base: BASE };
+        forge.facts.pull = Pull::Open { head };
         forge.facts.contains_head = Status::Failed;
         match phase {
             Phase::Taking | Phase::Producing => {
@@ -172,7 +172,7 @@ impl Forge {
             (_, Cause::BranchMoved) => self.push(self.next_commit()),
             (_, Cause::BranchMissing) => self.facts.branch = None,
             (_, Cause::PullClosed) => self.facts.pull = Pull::Closed,
-            (_, Cause::Retargeted) => self.facts.pull = Pull::Open { head, base: [5; 32] },
+            (_, Cause::Retargeted) => self.facts.pull = Pull::Open { head },
             (Phase::Opening | Phase::Reopening | Phase::Landing, Cause::Failed) => {
                 self.heard.effect = EffectResult::Failed;
             }
@@ -197,8 +197,9 @@ impl Forge {
     fn push(&mut self, head: Commit) {
         self.next_head = self.next_head.saturating_add(1);
         self.facts.branch = Some(head);
-        if let Pull::Open { base, .. } = self.facts.pull {
-            self.facts.pull = Pull::Open { head, base };
+        match self.facts.pull {
+            Pull::Open { .. } => self.facts.pull = Pull::Open { head },
+            Pull::Missing | Pull::Closed | Pull::Merged { .. } => {}
         }
     }
 
@@ -216,7 +217,7 @@ impl Forge {
                 match effect {
                     Effect::CreateBranch { head } => self.push(head),
                     Effect::Open | Effect::Reopen | Effect::Retarget => {
-                        self.facts.pull = Pull::Open { head: head.expect("pull has a branch"), base: BASE };
+                        self.facts.pull = Pull::Open { head: head.expect("pull has a branch") };
                     }
                     Effect::Prepare { .. } | Effect::Update { .. } => self.push(self.next_commit()),
                     Effect::Merge { .. } => self.facts.pull = Pull::Merged { commit: self.next_commit() },

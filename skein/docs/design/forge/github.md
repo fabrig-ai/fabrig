@@ -403,6 +403,12 @@ github.com (../testing/fakes/github.md, section 2).
   REST omits merge_commit_sha, so this answer reads mergeCommit.oid through GQ.
   `merge-repeat-any-sha-200` expects 200 and merged true for a repeat with a
   different sha on a merged pull; an open pull's stale sha remains 409.
+  `base-sha-stays-until-head-push`: a pull's `base.sha` is its base's
+  head as it stood when the pull was opened, retargeted or its head last
+  pushed, and stays there as its base moves on, so it is no read of its
+  base branch (temper's `domain/forge/writes.md`, 4, takes its base from
+  the branch). The fact opens a pull, moves its base, reads the old
+  `base.sha`, pushes its head, and reads the new one.
 - **The log:** `log-lists-failed-deliveries`, `log-cursor-in-link`,
   `log-ids-19-digits`, `log-delivery-whole`,
   `log-installation-events-unscoped`;

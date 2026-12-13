@@ -23,7 +23,8 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   template 2 that may wait on other tasks (section 4).
 - **Its goals ask its maker:** a goal's question to its requester, the
   milestone, reaches the maker's inbox through jig, and `decided` judges
-  for the maker (section 5).
+  for the maker; a chat that made it steers its goals, one level down
+  (section 5).
 - **Whole is jig's `Conclude`;** it ends done once whole and every goal
   in it has ended, complete or ended by its goals' endings, or closed
   when cancelled (section 6).
@@ -162,7 +163,7 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   none unless its maker gave one. A goal beneath a milestone with a
   deadline ends by it.
 
-## 5. Its goals ask its maker
+## 5. Its goals and its maker
 
 - **A question:** a goal whose requester is a milestone is a goal a
   task requested: its brief says `[Requested by task M]`, and it asks
@@ -194,6 +195,47 @@ section 5, is `../client/pages/milestone.md` and the pages it names.
   chat to that person. Once the chat is closed, the milestone is the
   person's own (`copies/README.md`, 5), and its goals ask them as any
   milestone's maker.
+- **Its chat steers its goals** as a goal's designer steers its changes,
+  one level down (jig's `domain/tasks/gatherings.md`, 6), so that the
+  plan its person accepted holds without their hands (the user's request
+  of 2026-12-13, after a chat's eleven goals started at once with their
+  dependencies lost, and its person added them one by one):
+  - *what it does:* words to a goal, `message`'s words form; a question
+    of its work deferred until a goal of the milestone ends, its defer
+    form; `amend` of a goal, its dependencies on other goals and its
+    budget within the milestone's among what any amendment changes;
+    `release`, `measure` and `cancel` of a goal; `introduce` of two
+    goals. Each is the chat's act, in the goal's activity and the
+    chat's, naming the chat. A goal's changes stay the goal's.
+  - *its tools:* charter 17 names the control and propose host families
+    beside read and message (`../protocol/configuration/stock.md`, 3),
+    each declared where its authority holds it. Its authority still
+    starts nothing (`copies/README.md`, 4), and its `decided` keeps its
+    form, `answers` required (`copies/following.md`, 4).
+  - *no wake of its own:* it still wakes for the milestone's result and
+    its goals' questions alone. A goal's landing is a line of news for
+    its next turn (`copies/following.md`, 3); a chat that wants one
+    defers a question until it. A chat is the costliest run of its
+    tree.
+  - *its person above it:* their acts on the goals are a party's, as
+    before; a hold they placed is theirs to lift, and the chat's
+    amendment or release that needs their agreement is proposed to them
+    where its authority holds the propose family, and refused naming
+    what it lacked otherwise. Its goals' escalations and proposals
+    still pass it by.
+  - *told so:* its brief's plan section lists the milestone with its
+    live goals under it, each goal's number, phase and revisions, and
+    the tools that reach them (jig's `domain/engine/briefs.md`, 1, *The
+    plan's lines*); its charter says when to use them.
+  - *its charter's words,* charter 17's and fabrig's
+    `.temper/charters/chat.md`'s: steer your milestone's goals only to
+    keep the plan your person agreed to, such as a goal waiting for
+    another, a word a goal needs, or a question held until the goal it
+    waits on ends; ask your person before changing what a goal builds,
+    or before cancelling one; a landing never wakes you, so to act on
+    one, defer a question until that goal ends.
+  - *once the chat is closed,* the milestone is moved to its person
+    with the rest of its work, and the reach ends with the chat.
 
 ## 6. Its end
 
@@ -356,10 +398,16 @@ Focused stories, each where its owner's are:
 
 - **jig's tasks and core worlds:** a gathering's template checked; a
   delegate's question to it reaching its person's inbox and answered
-  there (jig's `domain/tasks/gatherings.md`, section 6).
+  there (jig's `domain/tasks/gatherings.md`, section 7).
 - **The stock's tests:** template 8's fields and its check.
 - **temper's engine domain world** (`temper/tests/engine/domain`): a
   goal beneath a gathering whose `decided` writes its row for the maker;
+  a chat's milestone of three goals, the chat sending words to one,
+  deferring a goal's question until another ends and adding a
+  dependency between two, each named in the goal's activity, its brief
+  listing them, and a goal's escalation reaching the person past the
+  chat; in its fuzzy module, the same three started with no
+  dependencies, the chat adding them and each goal landing in order;
   its landing setting the milestone's last landing; the milestone's end
   recorded with no issue; `Milestone` answered live and ended; the
   status words naming milestones and a goal by its milestone; the reds

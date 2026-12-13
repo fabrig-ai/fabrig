@@ -98,6 +98,8 @@ pub(crate) struct Pull {
     /// The head commit: where the head branch is, while the pull request is
     /// open and the branch is there.
     pub(crate) commit: u64,
+    /// The base tip captured when this head or base branch was chosen.
+    pub(crate) base_at_push: Option<u64>,
     /// Forge time until which mergeability is being checked.
     pub(crate) checked: Time,
     /// A transient read projection; images retain only the truth.
@@ -116,11 +118,12 @@ pub(crate) struct Pull {
 
 impl Pull {
     /// A pull request with settled mergeability and no reviews or queue admission.
-    pub(crate) fn new(limits: &Limits, head: Box<[u8]>, base: Box<[u8]>, commit: u64) -> Pull {
+    pub(crate) fn new(limits: &Limits, head: Box<[u8]>, base: Box<[u8]>, commit: u64, base_tip: u64) -> Pull {
         Pull {
             head,
             base,
             commit,
+            base_at_push: Some(base_tip),
             checked: Time::ZERO,
             lagging: None,
             merged: None,
@@ -130,6 +133,14 @@ impl Pull {
             queued_by: 0,
             requested: Set::with_capacity(limits.users),
             reviews: List::with_capacity(limits.reviews),
+        }
+    }
+
+    /// Following a different head also captures the tip of the base branch.
+    pub(crate) fn follow(&mut self, head: u64, base_tip: Option<u64>) {
+        if self.commit != head {
+            self.commit = head;
+            self.base_at_push = base_tip;
         }
     }
 }

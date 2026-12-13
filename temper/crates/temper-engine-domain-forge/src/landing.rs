@@ -3498,7 +3498,7 @@ fn judge_turn_pull(
         // An outside close is drift, but it still ends this round unlanded.
         settle_turn_merge(d, &env.limits, row, top, false, out);
         policy::RoundPull::Closed
-    } else if Some(pull.commit) == member.candidate && (pull.base_commit.is_none() || pull.base_commit == member.base) {
+    } else if Some(pull.commit) == member.candidate {
         policy::RoundPull::Open
     } else {
         policy::RoundPull::Changed

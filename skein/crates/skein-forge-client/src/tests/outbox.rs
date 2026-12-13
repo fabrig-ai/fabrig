@@ -1,4 +1,6 @@
-use super::fixtures::outbox::{Harness, comment, pull, recovered_review, recovering_review, summary};
+use super::fixtures::outbox::{
+    Harness, answer_update_base, comment, pull, recovered_review, recovering_review, summary,
+};
 use super::{LIMITS, at};
 use crate::{Condition, Domain, Event, Made, Outcome, Recovery, RecoveryClock, fire, recovery};
 use alloc::boxed::Box;
@@ -353,6 +355,7 @@ fn update_recovery_proves_the_requested_base_is_an_ancestor() {
             h.clock();
             let check = h.one();
             h.answer(check, Ok(Answer::Pull(pull([1; 32]))));
+            answer_update_base(&mut h, b"main", Ok([2; 32]));
             let update = h.one();
             h.answer(update, if lost { Err(Error::Timeout) } else { Ok(Answer::Done) });
             h.fire(111);
@@ -373,6 +376,7 @@ fn update_recovery_proves_the_requested_base_is_an_ancestor() {
                     let check = h.one();
                     assert_eq!(check.op, Op::Read(Read::Pull { number: 9, ci: false }));
                     h.answer(check, Ok(Answer::Pull(pull([1; 32]))));
+                    answer_update_base(&mut h, b"main", Ok([2; 32]));
                     let update = h.one();
                     assert_eq!(update.op, Op::Write(Write::Update { number: 9, style: api::UpdateStyle::Merge }));
                     assert_eq!(h.writes, 2, "unproved update made again");
@@ -440,6 +444,7 @@ fn accepted_update_cannot_be_reported_as_failed_after_read_faults() {
     h.clock();
     let check = h.one();
     h.answer(check, Ok(Answer::Pull(pull([1; 32]))));
+    answer_update_base(&mut h, b"main", Ok([2; 32]));
     let update = h.one();
     h.answer(update, Ok(Answer::Done));
     let verify = h.one();
@@ -514,6 +519,7 @@ fn ancestry_overflow_does_not_prove_an_update_before_its_deadline() {
     h.clock();
     let check = h.one();
     h.answer(check, Ok(Answer::Pull(pull([1; 32]))));
+    answer_update_base(&mut h, b"main", Ok([2; 32]));
     let write = h.one();
     h.answer(write, Err(Error::Timeout));
     let find = h.one();

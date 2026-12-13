@@ -202,13 +202,23 @@ fn land_translations_after_main_moves(checked: bool) {
         worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(within), |d| landed(d, japanese));
     if !checked {
         assert_one_review(&driver, review.expect("cursor's reviewer runs beside the translations"));
+        assert_pull_update(&driver, japanese, moved);
     }
     let merge = checking.assert_landed(&mut driver, japanese);
     let main = file(&mut driver, checking.repository, merge, README);
     assert_eq!(main, file(&mut driver, checking.repository, moved, README), "the landing keeps main's move");
     no_holds(&driver, "translations after main moved");
-    let cleanup = driver.env.now.saturating_add(within);
-    close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], cleanup);
+    if driver.task(cursor).is_some() {
+        let cleanup = driver.env.now.saturating_add(within);
+        close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], cleanup);
+    } else {
+        // The parallel review can finish in time for the cursor to land before cleanup.
+        let cursor = driver.store.change(cursor).expect("settled cursor change");
+        let State::Landed { merge, .. } = cursor.change.state else {
+            panic!("the cursor is gone without landing: {:?}", cursor.change.state);
+        };
+        laid::assert_landing(&driver, checking.repository, laid::MAIN, merge, cursor.task);
+    }
 }
 
 fn assert_one_review(driver: &Driver, review: u64) {

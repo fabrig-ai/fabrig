@@ -1,6 +1,6 @@
 //! The owner's final stop fence (forge/client-effects.md, 1.8).
 use super::fixtures::keep::{Harness as Kept, branch, watch};
-use super::fixtures::outbox::{Harness, comment, pull};
+use super::fixtures::outbox::{Harness, answer_update_base, comment, pull};
 use super::{LIMITS, at, configured};
 use crate::{Condition, Event, Made, Outcome, Request, fire, step};
 use alloc::boxed::Box;
@@ -180,6 +180,7 @@ fn settling_keeps_a_reviews_proving_find_and_an_updates_comparison() {
     update.clock();
     let check = update.one();
     update.answer(check, Ok(Answer::Pull(pull([1; 32]))));
+    answer_update_base(&mut update, b"main", Ok([2; 32]));
     let write = update.one();
     update.step(Event::Settle);
     update.answer(write, Ok(Answer::Done));

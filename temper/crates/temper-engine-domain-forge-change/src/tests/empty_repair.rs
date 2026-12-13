@@ -281,7 +281,7 @@ fn a_release_checks_a_new_head_instead_of_measuring_the_held_red() {
     let fresh = Facts {
         branch: Some(NEW),
         ci: Ci { head: NEW, status: Status::Failed },
-        pull: Pull::Open { head: NEW, base: BASE },
+        pull: Pull::Open { head: NEW },
         measure: true,
         rerun: true,
         ..facts()

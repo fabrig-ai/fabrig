@@ -121,7 +121,8 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     current.charter_capabilities = Some(CharterCapabilities { target: 17, source: 2 });
     let chat = current.made_charter(17, false, &[]).unwrap();
     assert_eq!(chat.name.as_deref(), Some(b"chat".as_slice()));
-    assert_eq!(chat.policy.tools, Tools(514));
+    assert_eq!(chat.policy.tools, Tools(534));
+    assert_eq!(current.made_charter(2, false, &[]).unwrap().policy.tools, Tools(514));
     assert!(chat.policy.shell, "the stock chat inherits shell from the implementer");
     assert_eq!(chat.policy.waiting, skein_lib::Duration::ZERO);
     assert_eq!(chat.policy.turns, 0);
@@ -140,7 +141,8 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     assert_eq!(overlaid_chat.policy.model, implementer.policy.model);
     assert_eq!(overlaid_chat.policy.alternatives, implementer.policy.alternatives);
     assert_eq!(overlaid_chat.hosts, implementer.hosts);
-    assert_eq!(overlaid_chat.policy.tools, implementer.policy.tools);
+    assert_eq!(implementer.policy.tools, Tools(512));
+    assert_eq!(overlaid_chat.policy.tools, Tools(534));
     assert_eq!(overlaid_chat.policy.waiting, chat.policy.waiting);
     assert_eq!(overlaid_chat.policy.turns, chat.policy.turns);
     assert_eq!(overlaid_chat.policy.time, chat.policy.time);
@@ -154,6 +156,10 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
         .insert(item.setting, jig_domain_core::settings::Changed { value: Some(value), revision: 2 })
         .unwrap();
     assert_eq!(current.made_charter(17, false, &[]), Some(overlaid_chat));
+    let mut overlay = Overlay::empty();
+    overlay.tools = Some(Tools(514));
+    let edits = [Item { setting: Setting::Charter(17), edit: Edit::Set(Value::Overlay(Box::new(overlay))) }];
+    assert_eq!(current.made_charter(17, false, &edits).unwrap().policy.tools, Tools(514));
 }
 
 #[test]
@@ -166,7 +172,7 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
     assert_eq!(template.executor, jig_domain_people::TemplateExecutor::Charter(17));
     assert!(template.resources.is_empty());
     let charter = defaults.charters.iter().find(|charter| charter.number == 17).expect("stock chat");
-    assert_eq!(charter.policy.tools, jig_domain_tasks::Tools(514));
+    assert_eq!(charter.policy.tools, jig_domain_tasks::Tools(534));
     let executors = [
         Executor::Charter(2),
         Executor::Charter(4),
@@ -543,7 +549,7 @@ fn stock_agent_values_are_preserved_for_each_charter() {
         (14, 0, true, 800, 28_800, 300, 991),
         (15, 0, true, 800, 28_800, 300, 991),
         (16, 0, true, 800, 28_800, 300, 991),
-        (17, 0, true, 0, 0, 300, 514),
+        (17, 0, true, 0, 0, 300, 534),
     ] {
         let charter = stock.charters.iter().find(|charter| charter.number == number).expect("stock agent");
         assert_eq!(charter.hosts, jig_domain_core::fleet::Kinds::Workers, "charter {number}: hosts");

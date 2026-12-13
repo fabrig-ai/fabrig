@@ -2587,6 +2587,7 @@ pub enum BehindRead {
     Branch,
     Base,
     PullHead,
+    /// Retained for stored waits; a pull's base commit is not judged.
     PullBase,
     PullState,
 }

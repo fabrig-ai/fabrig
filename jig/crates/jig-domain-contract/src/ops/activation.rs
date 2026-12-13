@@ -1,8 +1,8 @@
 //! Task and call facts carried by activation snapshots.
 
 use super::{
-    Authority, Class, Contract, EndedBy, Executor, Flags, LlmChoice, MessageKind, Numbers, Party, PersonAddress, Phase,
-    SavedEffort, Spec, TaskResult, Word,
+    Active, Authority, Class, Contract, EndedBy, Executor, Flags, LlmChoice, MessageKind, Numbers, Party,
+    PersonAddress, Phase, SavedEffort, Spec, TaskResult, Word,
 };
 use crate::parts::ExecutorKind;
 use crate::recipes::{Name, Recipes};
@@ -414,6 +414,50 @@ pub struct DelegateState {
     pub contract: Contract,
     pub phase: Phase,
     pub revisions: Revisions,
+    /// A live gathering's live delegates, in record order, for the plan section alone.
+    pub gathering_delegates: Box<[DelegateLine]>,
+}
+
+/// The facts one plan line names (jig/docs/design/domain/engine/briefs.md, 1).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct DelegateLine {
+    pub task: u64,
+    pub phase: DelegatePhase,
+    pub spec_revision: u64,
+    pub hold_revision: Option<u64>,
+}
+
+/// A plan line's phase, without the lifecycle state the task owns.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DelegatePhase {
+    Waiting,
+    Idle,
+    Due,
+    Running,
+    BackingOff,
+    Closing,
+    Held,
+    Ended,
+}
+
+impl DelegateLine {
+    #[must_use]
+    pub fn of(task: u64, phase: &Phase, revisions: Revisions) -> Self {
+        let phase = match phase {
+            Phase::Waiting => DelegatePhase::Waiting,
+            Phase::Active(active) => match active {
+                Active::Idle => DelegatePhase::Idle,
+                Active::Due | Active::Preparing => DelegatePhase::Due,
+                Active::Claimed { .. } | Active::Running { .. } => DelegatePhase::Running,
+                Active::BackingOff { .. } => DelegatePhase::BackingOff,
+            },
+            Phase::Closing(_) => DelegatePhase::Closing,
+            Phase::Held { .. } => DelegatePhase::Held,
+            Phase::Ended(_) => DelegatePhase::Ended,
+        };
+        let hold_revision = if phase == DelegatePhase::Held { Some(revisions.hold) } else { None };
+        Self { task, phase, spec_revision: revisions.spec, hold_revision }
+    }
 }
 
 /// Revisions of the individual things a party decides, independent of history,

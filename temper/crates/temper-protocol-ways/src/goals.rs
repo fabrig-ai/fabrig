@@ -1,4 +1,4 @@
-//! The reader of a chat's `goals.md` (temper/docs/design/domain/copies/goals-file.md, 1).
+//! The reader of a chat's `goals.md` (temper/docs/design/domain/copies/goals-file.md, 1–2).
 use crate::Name;
 use crate::read_amount;
 use crate::way_toml::{control_free, name_words};
@@ -53,7 +53,6 @@ pub struct GoalsFault {
 
 struct Draft {
     goal: Goal,
-    metadata_open: bool,
     words: Option<(usize, usize)>,
 }
 
@@ -124,33 +123,35 @@ fn heading(body: &str, line: u32, earlier: &List<Goal>) -> Result<Draft, GoalsFa
             words: Box::default(),
             line,
         },
-        metadata_open: true,
         words: None,
     })
 }
 
 impl Draft {
     fn read_line(&mut self, body: &str, line: u32, start: usize, earlier: &[Goal]) -> Result<(), GoalsFault> {
-        if self.metadata_open {
-            if let Some(raw) = body.strip_prefix("After:") {
-                if !self.goal.after.is_empty() {
-                    return Err(fault(line, b"`After:` is written twice"));
-                }
-                self.goal.after = waits(raw.strip_prefix(' ').unwrap_or_default(), line, earlier)?;
-                return Ok(());
+        if let Some(raw) = body.strip_prefix("After:") {
+            if self.words.is_some() {
+                return Err(fault(line, b"`After:` goes straight under its goal's heading, before its words"));
             }
-            if let Some(raw) = body.strip_prefix("Budget:") {
-                if self.goal.budget.is_some() {
-                    return Err(fault(line, b"`Budget:` is written twice"));
-                }
-                let Some(budget) = read_amount(raw.strip_prefix(' ').unwrap_or_default().as_bytes()) else {
-                    return Err(fault(line, b"`Budget:` takes an amount with at most two decimals, as 130 or 1.25"));
-                };
-                self.goal.budget = Some(budget);
-                self.goal.budget_line = Some(line);
-                return Ok(());
+            if !self.goal.after.is_empty() {
+                return Err(fault(line, b"`After:` is written twice"));
             }
-            self.metadata_open = false;
+            self.goal.after = waits(raw.strip_prefix(' ').unwrap_or_default(), line, earlier)?;
+            return Ok(());
+        }
+        if let Some(raw) = body.strip_prefix("Budget:") {
+            if self.words.is_some() {
+                return Err(fault(line, b"`Budget:` goes straight under its goal's heading, before its words"));
+            }
+            if self.goal.budget.is_some() {
+                return Err(fault(line, b"`Budget:` is written twice"));
+            }
+            let Some(budget) = read_amount(raw.strip_prefix(' ').unwrap_or_default().as_bytes()) else {
+                return Err(fault(line, b"`Budget:` takes an amount with at most two decimals, as 130 or 1.25"));
+            };
+            self.goal.budget = Some(budget);
+            self.goal.budget_line = Some(line);
+            return Ok(());
         }
         if !body.trim_ascii().is_empty() {
             let first = if let Some((first, _)) = self.words { first } else { start };

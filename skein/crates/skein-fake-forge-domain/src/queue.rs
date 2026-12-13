@@ -140,7 +140,7 @@ pub(crate) fn enqueue(
     domain::changed(domain, env, id, observation, Hook::queued(number, by, crate::api::QueueHook::Enqueued));
     rebuild(domain, env, id);
     domain.timers.arm(Alarm::Queue(id), env.now).expect("one queue wake per repository");
-    pulls::view(domain, &env.limits.limits, domain.repositories.get(id).expect("queue repository"), number)
+    pulls::view(domain, &env.limits, domain.repositories.get(id).expect("queue repository"), number)
 }
 
 fn make(

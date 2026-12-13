@@ -11,7 +11,9 @@ use crate::store::{Item, Pull, Repository};
 pub(crate) struct Snapshot {
     pub(crate) state: State,
     pub(crate) commit: u64,
-    pub(crate) base_commit: Option<u64>,
+    pub(crate) base_at_push: Option<u64>,
+    /// The base tip used for mergeability and comparisons in this view.
+    pub(crate) base_tip: Option<u64>,
     pub(crate) merged: Option<u64>,
     pub(crate) checking: bool,
     pub(crate) mergeable: bool,
@@ -47,7 +49,7 @@ pub(crate) fn start(
     env: &Env<Config>,
     id: Id<Repository>,
     number: u64,
-    base_commit: Option<u64>,
+    base_tip: Option<u64>,
     commit: u64,
     fault: Fault,
 ) {
@@ -65,7 +67,7 @@ pub(crate) fn start(
     let until = env.now.saturating_add(span);
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     let item = repository.items.get(&number).expect("an affected pull request");
-    let snapshot = crate::pulls::snapshot(domain, &env.limits.limits, item, base_commit);
+    let snapshot = crate::pulls::snapshot(domain, &env.limits.limits, item, base_tip);
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     let pull =
         repository.items.get_mut(&number).expect("an affected pull request").pull.as_mut().expect("a pull request");

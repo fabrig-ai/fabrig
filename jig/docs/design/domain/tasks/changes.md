@@ -1,6 +1,8 @@
 # Amending, cancelling and moving
 
-- **Who may:** a task's requester, and any task above it in the tree; a
+- **Who may:** a task's requester, and any task above it in the tree,
+  save that a task above a gathering reaches the gathering's own
+  delegates and none below them (`gatherings.md`, 6); a
   party in whose tree it is, or whose role in the project allows it
   (../people/acts.md, 1). Nobody else. An escalation's holder decides the
   escalation (`lifecycle-holds.md`, 1; `proposals.md`). A party's request, an agent's tool and a

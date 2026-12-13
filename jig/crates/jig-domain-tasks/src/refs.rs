@@ -10,6 +10,7 @@ pub(crate) fn allows(domain: &Domain, source: u64, target: u64) -> bool {
     task.requester == Party::Task(target)
         || crate::batch::contains(&task.delegates, target)
         || crate::batch::contains(&task.references, target)
+        || crate::gathering::reaches(domain, source, target)
 }
 
 impl Domain {

@@ -89,7 +89,7 @@ fn edit(world: &mut World, key: u8, words: &[u8], path: &[u8], contents: &[u8], 
     change
 }
 
-const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
+pub(super) const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
 
 [[rules]]
 pattern = { segments = ["branch"], last = "open", value = "" }

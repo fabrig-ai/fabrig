@@ -97,7 +97,6 @@ pub enum Read {
     QaTesterEnded,
     QaChangeEnded,
     QaCoderEnded,
-    QaReviewerEnded,
 }
 // Sign-in, adoption, ways read, start, placement barrier and the director's result.
 const OPENER_CALLS: usize = 6;
@@ -487,15 +486,14 @@ pub const READS_6_8: &[(Read, usize)] = &[
     (Read::QaTesterEnded, QA_FINAL + 1),
     (Read::QaChangeEnded, QA_FINAL + 2),
     (Read::QaCoderEnded, QA_FINAL + 3),
-    (Read::QaReviewerEnded, QA_FINAL + 4),
 ];
 
 #[must_use]
 pub fn step_6_8() -> Vec<calls::Step> {
-    use super::qa::{A1, C, CODER, DIRECTOR, PERSON, REVIEWER, T};
+    use super::qa::{A1, C, CODER, DIRECTOR, PERSON, T, UNEXPECTED_REVIEWER};
     let mut steps =
         vec![sign_in(D1), adopt("app", "qa-adopt"), ways_ready(), work("qa", "qa", "1.80", PERSON), ended(DIRECTOR)];
-    for task in [A1, T, C, CODER, REVIEWER] {
+    for task in [A1, T, C, CODER, UNEXPECTED_REVIEWER] {
         steps.push(call(D1, argv!["task", "show", number(task), "--activity", "32", "--json"]));
     }
     steps

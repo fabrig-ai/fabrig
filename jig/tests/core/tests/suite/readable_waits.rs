@@ -397,6 +397,107 @@ fn reading_does_not_grant_a_reference_to_message_or_amend() {
     ));
 }
 
+#[test]
+fn a_run_messages_and_introduces_its_gatherings_delegates_but_only_reads_deeper() {
+    use crate::parties::delegation::{A, steering_world};
+    use core::reads::{Answer, Read, Reader, Standing, TaskTextField};
+    let (mut world, x) = steering_world(12_211);
+    let requester = world.assignments[0];
+    let b = A + 1;
+    let words = |task| ops::Op::Message { task, kind: tasks::MessageKind::Words, words: b"check".as_slice().into() };
+    assert!(matches!(call(&mut world, requester, 1, words(A)), core::CallPart::Sent { passed: None, .. }));
+    assert!(live_row(&world, A).inbox.iter().any(|word| word.from == tasks::Party::Task(requester.0)));
+    assert_eq!(call(&mut world, requester, 2, ops::Op::Introduce { left: A, right: b }), core::CallPart::Introduced);
+    assert_eq!(live_row(&world, A).references.as_ref(), &[b]);
+    assert_eq!(live_row(&world, b).references.as_ref(), &[A]);
+    for (completion, op) in
+        [(3, words(x)), (4, ops::Op::Introduce { left: x, right: b }), (5, ops::Op::Introduce { left: b, right: x })]
+    {
+        let reply = call(&mut world, requester, completion, op);
+        assert!(
+            matches!(&reply, core::CallPart::ToolDenied { answer: authority::Answer::Refuse, findings }
+            if findings.as_ref() == [authority::Finding::Reference]),
+            "{reply:?}"
+        );
+    }
+    assert!(matches!(
+        amend(&mut world, requester, 6, x, b),
+        core::CallPart::ControlRefused(tasks::Problem { why: tasks::Refusal::Reference, .. })
+    ));
+    let tasks::Party::Person(person) = live_row(&world, requester.0).requester else { panic!("a person's task") };
+    world.send(domain_test::drive(domain_test::people_input(people::Event::Roles {
+        project: PROJECT,
+        holdings: Box::new([]),
+    })));
+    assert_eq!(world.domain.core().people.role(person, PROJECT), None);
+    let key = key(requester, 7);
+    let (_, answer) = crate::shared_reads::related_text(
+        &mut world,
+        core::Event::Hosting(core::engine::host::Hosting::Read {
+            reader: Reader::Run { to: ReplyTo::new(Token::new(CALL)), key, standing: Standing::Itself },
+            read: Read::RelatedTaskText { task: x, field: TaskTextField::Specification, from: 0, room: 80 },
+        }),
+        key,
+    );
+    let Answer::RelatedTaskText(text) = answer else { panic!("expected a task read") };
+    assert_eq!(text.expect("deeper task is readable").task, x);
+}
+
+#[test]
+fn a_run_widens_through_a_gathering_with_its_balance_and_both_authorities() {
+    use crate::parties::delegation::{A, G, steering_world};
+    let (mut world, _) = steering_world(12_212);
+    let requester = world.assignments[0];
+    let b = A + 1;
+    let widened = 55;
+    let holder = live_row(&world, requester.0);
+    let numbers = holder.numbers;
+    assert!(widened > numbers.budget);
+    let change = |world: &mut World, completion, authority| {
+        let mut amendment = unchanged(b"widen the budget");
+        amendment.authority = Some(authority);
+        call(
+            world,
+            requester,
+            completion,
+            ops::Op::Amend {
+                task: b,
+                revision: live_row(world, b).revisions.spec,
+                change: ops::Amending::Tasks { amendment: Box::new(amendment), keep_parameters: true },
+            },
+        )
+    };
+    let mut budget = live_row(&world, b).authority.clone();
+    budget.budget.spend = widened;
+    let gathering = live_row(&world, G).numbers;
+    let original = live_row(&world, b).numbers.budget;
+    let reply = change(&mut world, 1, budget.clone());
+    assert!(matches!(reply, core::CallPart::Revised { .. }), "{reply:?}");
+    assert_eq!(live_row(&world, b).funder, tasks::Funder::Task(G));
+    assert_eq!(live_row(&world, b).numbers.budget, widened);
+    assert_eq!(live_row(&world, G).numbers.reserved, gathering.reserved + widened - original);
+    assert_eq!(live_row(&world, requester.0).numbers, numbers);
+
+    let mut excess = budget.clone();
+    excess.budget.spend = gathering.budget - live_row(&world, A).numbers.budget + 1;
+    assert_eq!(
+        change(&mut world, 2, excess),
+        core::CallPart::ControlRefused(tasks::Problem::new(Some(b), tasks::Refusal::Funding))
+    );
+
+    let mut without_holder = budget.clone();
+    without_holder.delegation.tasks = 1;
+    let mut without_gathering = budget;
+    without_gathering.tools = tasks::Tools(core::ToolFamilies::JIG.message.0);
+    assert_ne!(live_row(&world, requester.0).authority.tools.0 & without_gathering.tools.0, 0);
+    for (completion, authority) in [(3, without_holder), (4, without_gathering)] {
+        assert_eq!(
+            change(&mut world, completion, authority),
+            core::CallPart::ControlDenied { answer: authority::Answer::Propose }
+        );
+    }
+}
+
 fn amend(world: &mut World, run: (u64, u64), completion: u32, target: u64, dependency: u64) -> core::CallPart {
     let mut amendment = unchanged(b"a new prerequisite");
     amendment.dependencies = Some(Box::new([dependency]));

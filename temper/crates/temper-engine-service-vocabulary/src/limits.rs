@@ -354,8 +354,9 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         pull: 131_584,
         // A 128-byte attempt preview; complete history stays in the forge.
         attempts: 128,
-        // A 128-byte plan preview; complete plans stay in their document.
-        plan: 128,
+        // Jig's stock Plan allowance: room for a gathering's guidance and live delegate lines
+        // (jig/docs/design/domain/engine/briefs.md, 1).
+        plan: 2048,
         // A 64-byte notes preview; complete notes stay readable by their names.
         notes: 64,
         preferences: 2048,

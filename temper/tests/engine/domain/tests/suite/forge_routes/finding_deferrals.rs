@@ -361,6 +361,7 @@ fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
     let closer = goal_closer::make_closer(&mut world, &goal, 65);
     goal_closer::wait_held(&mut world, closer, goal.task);
     let revision = live_task(&world, closer).revisions.hold;
+    assert_eq!(world.merges, 0, "the routed finding holds the goal's landing");
     let released = super::milestones::ask(
         &mut world,
         66,
@@ -370,8 +371,7 @@ fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
         ),
     );
     assert!(matches!(released, jig_domain_people::Outcome::Released { .. }), "{released:?}");
-    // Releasing the closer's finding check does not stand in for the landing's agent gate.
-    let mut reviewed = None;
+    let mut landing = None;
     let mut stopped = None;
     goal_landing::wait_finished_goal_with(&mut world, goal.task, |world| {
         // If a wake ran the goal again, acknowledge that attempt's stop at the closer's report.
@@ -384,28 +384,21 @@ fn a_goal_lands_after_a_person_releases_its_routed_finding_check() {
             world.send(terminal);
             stopped = Some(attempt);
         }
-        let Some(&(task, temper_engine_domain_forge_change::Delegate::Gate { head, .. })) =
-            goal_closer::closer_row(world, closer)
-                .and_then(|row| row.closer.landing)
-                .and_then(|landing| world.store.change_hot(landing))
-                .and_then(|landing| landing.delegate.as_ref())
-        else {
-            return;
-        };
-        if reviewed == Some(task) {
-            return;
-        }
-        if let Some(run) = world.assigned.iter().find(|run| run.task == task).cloned() {
-            reviews::assert_review_head(world, &run, head);
-            reviews::finish_review(
-                world,
-                &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
-            );
-            reviewed = Some(task);
+        if let Some(task) = goal_closer::closer_row(world, closer).and_then(|row| row.closer.landing) {
+            landing = Some(task);
         }
     });
-    assert!(reviewed.is_some(), "the released landing still needs its own review");
+    let landing = landing.expect("the released closer started its landing");
+    let row = tier_runs::change(&world, landing);
+    assert!(row.change.gates.is_empty() && row.verdicts.is_empty());
+    assert_eq!(
+        row.ci.map(|ci| (ci.head, ci.status)),
+        Some((translate::commit(head), temper_engine_domain_forge_change::Status::Passed))
+    );
+    assert!(
+        world.assigned.iter().all(|run| tier_runs::task(&world, run.task).requester != tasks::Party::Task(landing)),
+        "the goal's close lands without a reviewer"
+    );
 
     let main = goal_branch::branch_tip(&mut world, b"main");
     assert_eq!(

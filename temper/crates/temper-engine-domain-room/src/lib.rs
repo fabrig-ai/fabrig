@@ -71,7 +71,7 @@ pub struct HostPart {
     pub always: Cost,
     /// `ToolFamilies::JIG`'s bit order, delegate first, ask last.
     pub families: [Cost; 12],
-    /// The copy chat's message-family form of `decided`.
+    /// The copy chat's `decided` when Message alone offers it.
     pub copy_answer: Cost,
     /// An asking charter's own declarations.
     pub asking: Cost,

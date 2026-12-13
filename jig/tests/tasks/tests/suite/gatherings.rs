@@ -3,6 +3,9 @@ use jig_domain_tasks::{self as t, Event, Executor, Funder, Party, Phase, TaskRes
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::Wall;
 
+#[path = "gathering_reach.rs"]
+mod reach;
+
 const GATHERING: u64 = 1;
 const PARTY_DELEGATE: u64 = 2;
 const ROOT_DELEGATE: u64 = 10;

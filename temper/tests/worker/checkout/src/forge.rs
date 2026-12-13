@@ -96,6 +96,7 @@ pub fn config() -> Config {
         skew: Skew::None,
         status_updates: false,
         edit_updates: false,
+        pull_base_at_push: false,
     }
 }
 

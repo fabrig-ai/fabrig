@@ -4203,7 +4203,7 @@ fn producer_read() -> super::forge_change::Facts {
         branch: Some(SHA1),
         titled: false,
         expected_base: SHA1,
-        pull: Pull::Open { head: SHA1, base: SHA1 },
+        pull: Pull::Open { head: SHA1 },
         ci: Ci { head: SHA1, status: Status::Passed },
         execution: None,
         execution_outage: Duration::ZERO,

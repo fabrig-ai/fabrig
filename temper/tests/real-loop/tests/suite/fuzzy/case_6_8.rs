@@ -15,7 +15,8 @@ fn a_testers_test_lands_only_through_its_owners_change_without_tester_forge_writ
         case::scripts::step_6_8_rules,
         case::acts::step_6_8,
     );
-    for (at, called) in ran.calls().iter().enumerate() {
+    let (reviewer, calls) = ran.calls().split_last().expect("reviewer probe");
+    for (at, called) in calls.iter().enumerate() {
         assert_eq!(
             called.exit,
             Some(Exit::Code(0)),
@@ -24,6 +25,8 @@ fn a_testers_test_lands_only_through_its_owners_change_without_tester_forge_writ
             String::from_utf8_lossy(&called.stdout)
         );
     }
+    assert_eq!(reviewer.exit, Some(Exit::Code(2)), "the owner's change starts no reviewer");
+    assert_eq!(reviewer.stderr, b"{\"error\":\"unknown\"}");
     let observed = case::oracle::Observed::from_ran(&ran, case::acts::READS_6_8);
     case::oracle::assert_met(&case::oracle::step_6_8(&observed));
     // Calibrate the Add against the successful observation, without a second run.

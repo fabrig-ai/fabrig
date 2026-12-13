@@ -102,12 +102,13 @@ fn goals_file(words: &mut BriefWords, way: &Way, directory: &[u8], budgets: Budg
     append(words, goals::FILE);
     append(
         words,
-        b"` first: a line `## name: Title` for each, then `After: name, name` where it waits for goals above it",
+        b"` first: a line `## name: Title` for each; straight under it, before its words, \
+        `After: name, name` where it waits for goals above it",
     );
     if budgets == Budgets::On && goal.budget.is_none() {
-        append(words, b", a line `Budget: AMOUNT`");
+        append(words, b", and `Budget: AMOUNT`");
     }
-    append(words, b", then its words. ");
+    append(words, b"; then its words. ");
 }
 
 #[cfg(test)]
