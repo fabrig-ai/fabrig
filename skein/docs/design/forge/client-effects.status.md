@@ -7,3 +7,6 @@
   not a `Range`.
 
 - **Not yet:** 1.3: the update conformance gap remains `forgejo.status.md`, 2.
+- **Not yet:** 1.4: an update's check compares its pull request's base
+  commit, not its base branch's head read afresh
+  (`outbox/answer.rs`, `pulled`) [in flight: change 40546].

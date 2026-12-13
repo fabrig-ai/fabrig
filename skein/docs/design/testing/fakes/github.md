@@ -353,8 +353,8 @@ These are small:
   when the pull request was opened, retargeted, reopened at a moved
   head, or its head last moved by any write (a push, a file's write, an
   update); a move of its base alone leaves it. A read shows it as
-  `base_commit` where `Config::pull_base_at_push` is set, which this
-  layer sets whatever config it is given, and shows the base's tip
+  `base_commit` where `Config::pull_base_at_push` is set, which every
+  domain this layer serves runs with, and shows the base's tip
   otherwise, as Forgejo answers (`forgejo.md`, section 1). Mergeability,
   the merge base, the size and the files are counted against the base's
   tip either way, the commit a merge or an update takes. A lagging view

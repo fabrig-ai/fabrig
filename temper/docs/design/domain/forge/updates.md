@@ -56,18 +56,20 @@ instead (`../landing-prepare.md`, section 1).
 - **Refused stale: a replan** (2026-11-16, `../../draft/archive/landing-update-loop.md`).
   An update or a preparation the client's check refuses before any send
   of its own was never made: `Stale`, its pull request at another head,
-  or `BaseMoved`, at another base commit (skein's `forge/client-effects.md`,
+  or `BaseMoved`, its base branch at another commit (skein's `forge/client-effects.md`,
   1.4). The top reports it as its own result, `EffectResult::Stale`, and
-  the change decides again on a fresh read of its head, its base's tip,
-  and its pull request's head and base commit:
+  the change decides again on a fresh read of its head and its base's
+  tip, the base branch's head, never its pull request's base commit
+  (`writes.md`, 4); a base read behind temper's writes waits as any
+  read behind does (`writes.md`, 5):
 
-  | Its head | Holds the pin | The base's tip and the pull request's base commit | It |
+  | Its head | Holds the pin | The base's tip | It |
   |---|---|---|---|
   | moved | yes | any | takes it as its update, as if made |
   | moved | no | any | holds, `BranchMoved` |
   | where it was | yes | any | goes on at that head |
-  | where it was | no | agree, at a commit other than the pin | replans at once: a fresh update, or preparation, against that commit, its new pin |
-  | where it was | no | disagree, or agree at the pin | backs off, then tries the pin again |
+  | where it was | no | a commit other than the pin | replans at once: a fresh update, or preparation, against that commit, its new pin |
+  | where it was | no | the pin | backs off, then tries the pin again |
   | any | not yet known | any | waits, up to `stall` |
 
   It never sends against a pin the forge has refused without backing

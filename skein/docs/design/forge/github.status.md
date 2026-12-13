@@ -15,3 +15,6 @@
 - **Not yet:** 3: `PullFiles` sized for its largest row, a file
   past what is left refused, not cut; and `sides`, every page reading
   both sides.
+- **Not yet:** 13: `base-sha-stays-until-head-push` is no case of the
+  conformance yet (`skein/tests/forge/github/src/cases.rs`)
+  [in flight: change 40545].

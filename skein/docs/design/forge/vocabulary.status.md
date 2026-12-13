@@ -37,3 +37,6 @@
 - **Not yet:** 1.6: `Pull`'s `size` and `Size`, the forge's own counts at the pull request's head [in flight: change 532].
 
 
+- **Not yet:** 1.4: `BaseMoved`'s `base` is the pull request's base
+  commit as the read reported it, not its base branch's head
+  (`skein-forge-client/src/outbox/answer.rs`) [in flight: change 40546].

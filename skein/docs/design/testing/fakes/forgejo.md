@@ -79,9 +79,9 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
   writes the pull request (Forgejo's `services/convert/pull.go`,
   `ToAPIPullRequest`), and the conformance fact
   `base-sha-is-the-base-tip` holds on a pull request whose base moved
-  after it was opened (`../../forge/forgejo.md`, 2). The layer runs its
-  domain with `Config::pull_base_at_push` off, whatever config it is
-  given (`github.md`, section 1.2).
+  after it was opened (`../../forge/forgejo.md`, 2). Every domain the
+  layer serves runs with `Config::pull_base_at_push` off (`github.md`,
+  section 1.2).
 - **Conditional reads, as Forgejo 17.0.1 answers them** (`../../forge/connection-calls.md`,
   1.6): a raw file's read (`GET R/raw/<path>?ref=<ref>`) answers an `ETag`
   derived from the bytes it serves, the same for the same bytes, and a
