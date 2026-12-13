@@ -380,6 +380,7 @@ impl World {
                 }
             }
             Request::ResultsIgnored { .. }
+            | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. } => {}

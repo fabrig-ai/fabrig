@@ -111,6 +111,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             Request::Decode { .. } | Request::Job { .. } | Request::Link(_) => {}
             Request::Paused { .. }
             | Request::AgentSignalled { .. }
+            | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. }

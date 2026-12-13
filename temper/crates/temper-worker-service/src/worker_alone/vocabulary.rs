@@ -76,6 +76,11 @@ pub enum Note {
         signal: &'static str,
         from: Option<u32>,
     },
+    /// The agent could not start within the user's locked-memory limit.
+    AgentNoRoom {
+        run: u64,
+        attempt: u64,
+    },
     /// An agent fault, when reported, once per attempt (domain/worker/hosted-runs.md, 1.3).
     AgentStopped {
         run: u64,

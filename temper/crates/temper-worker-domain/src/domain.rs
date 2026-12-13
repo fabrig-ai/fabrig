@@ -53,6 +53,8 @@ pub struct Domain {
     pub(crate) agents: Map<Token, Bound>,
     /// Decoded call names until smith's process reports Started or Gone.
     pub(crate) starting_models: Map<Token, Box<[crate::hand_out::ModelName]>>,
+    /// No-room starts whose first hub answers have yet to be routed.
+    pub(crate) no_room_starts: Set<(Token, Token)>,
     /// The runs' calls in flight, by their runs' tokens and smith's callbacks.
     pub(crate) calls: Map<(Token, Token), Call>,
     /// The hand-outs out, oldest first.
@@ -261,6 +263,7 @@ impl Domain {
             jobs: Map::with_capacity(slots),
             agents: Map::with_capacity(agents),
             starting_models: Map::with_capacity(slots),
+            no_room_starts: Set::with_capacity(slots),
             calls: Map::with_capacity(agents.checked_mul(limits.agent.calls).expect("valid accepted the calls")),
             pending: Queue::uncapped(),
             gone: Map::with_capacity(agents),

@@ -1031,6 +1031,9 @@ impl Worker {
                     from,
                 });
             }
+            root::Request::AgentNoRoom { run, attempt } => {
+                self.notes.push(crate::worker_alone::Note::AgentNoRoom { run: run.raw(), attempt: attempt.raw() });
+            }
             root::Request::AgentStopped { run, attempt, failure } => {
                 self.note_agent_stopped(run, attempt, failure);
             }

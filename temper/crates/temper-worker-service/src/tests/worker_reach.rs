@@ -490,6 +490,34 @@ fn a_later_reached_spawn_failure_never_falls_back_and_reaps_its_files() {
     assert_no_spawn_note(&mut stand);
 }
 
+#[test]
+fn a_no_room_start_is_noted_once_for_its_attempt() {
+    use fixtures::worker_peers::{AGENT_CHILD, AGENT_ERROR, AGENT_INPUT, AGENT_OUTPUT};
+    use skein_lib::stream;
+    use smith_host_domain::process::NO_ROOM_EXIT;
+
+    const RUN: u64 = 7;
+    const ATTEMPT: u64 = 2; // The chat assignment's attempt.
+    let mut stand = fixtures::reach_stand(None);
+    settle(&mut stand);
+    stand.worker.link(NOW, assignment(RUN, false, false, false));
+    let (owner, _) = fixtures::run_agent_spawn(&mut stand);
+    stand.worker.notes().clear();
+    stand.worker.up(
+        NOW,
+        io::Event::Spawned { owner, child: AGENT_CHILD, pipes: Box::new([AGENT_INPUT, AGENT_OUTPUT, AGENT_ERROR]) },
+    );
+    stand.worker.up(NOW, io::Event::Stream { owner: AGENT_OUTPUT, up: stream::Up::End });
+    stand.worker.up(NOW, io::Event::Exited { owner, exit: io::kernel::Exit::Code(NO_ROOM_EXIT) });
+    for owner in [AGENT_INPUT, AGENT_OUTPUT, AGENT_ERROR, owner] {
+        stand.worker.up(NOW, io::Event::Closed { owner });
+    }
+    stand.worker.io().clear(); // The fake served the pipe and process terminals above.
+    settle(&mut stand);
+    assert_eq!(stand.worker.notes().pop(), Some(Note::AgentNoRoom { run: RUN, attempt: ATTEMPT }));
+    assert!(stand.worker.notes().is_empty(), "the failed start has one journal note");
+}
+
 fn fail_mkdir(stand: &mut WorkerStand, directory: &[u8]) {
     for _ in 0_u16..1000 {
         stand.worker.iterate(NOW, Wall::EPOCH);

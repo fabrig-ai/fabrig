@@ -106,6 +106,15 @@ fn a_cancel_names_the_run_attempt_and_engine() {
 }
 
 #[test]
+fn a_no_room_line_names_the_attempt_and_memlock_remediation() {
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::AgentNoRoom { run: 7, attempt: 2 }),
+        "temper-worker worker: run 7 attempt 2: its agent could not start: the user's locked-memory limit, ulimit -l, \
+         is full; the run tries again. Raise memlock in /etc/security/limits.conf, or LimitMEMLOCK= for a systemd service\n"
+    );
+}
+
+#[test]
 fn opening_refusals_name_the_reason_and_the_engines_text() {
     for (reason, text, expected) in [
         (

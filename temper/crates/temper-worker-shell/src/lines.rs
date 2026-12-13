@@ -133,6 +133,10 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         service::Note::AgentSignalled { run, attempt, signal, from } => {
             signalled_line(binary, run, attempt, signal, from)
         }
+        service::Note::AgentNoRoom { run, attempt } => format!(
+            "{binary} worker: run {run} attempt {attempt}: its agent could not start: the user's locked-memory limit, \
+             ulimit -l, is full; the run tries again. Raise memlock in /etc/security/limits.conf, or LimitMEMLOCK= for a systemd service\n"
+        ),
         service::Note::AgentStopped { run, attempt, failure, no_progress_ms } => {
             let failure = jig_domain_host::Failure::Agent(failure);
             let prefix = format!("{binary} worker: run {run} attempt {attempt} agent stopped {failure:?}");
