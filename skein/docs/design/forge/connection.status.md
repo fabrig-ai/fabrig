@@ -2,10 +2,6 @@
 
 2026-12-12. Where skein's code lags or departs from [connection.md](connection.md).
 
-- **Not yet:** 5.1, 5.3: git's token is minted `Contents` alone; its
-  scope from the installation's Workflows, a changed Workflows minting
-  it at once, and a refused `Workflows` mint's fallback
-  [in flight: change 40358].
 
 Unlisted sections have no known gap. Sections 3.5 and 5.2's key checks
 are present: access admission parses without signing, and a key refused

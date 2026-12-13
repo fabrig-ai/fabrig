@@ -2,8 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [conversation.md](conversation.md).
 
-- **Not yet:** 1: a failed `deliver`'s row shows smith's machine line,
-  not its answer's `tail` [in flight: change 40360].
 
 
 

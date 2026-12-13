@@ -2,8 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [forgejo.md](forgejo.md).
 
-- **Not yet:** 1: the route's `workflows` error, with `"path"`
-  [in flight: change 40359].
 
 - **Not yet:** 1: the Forgejo layer closes or reopens a merged pull
   request as its domain does, `201`, where Forgejo answers `412`

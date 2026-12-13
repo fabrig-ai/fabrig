@@ -2,10 +2,6 @@
 
 2026-12-12. Where temper's code lags or departs from [git.md](git.md).
 
-- **Not yet:** 6: a push's remote rejection: REASON leading the
-  diagnostic, and the fault `Workflows` for GitHub's workflows refusal,
-  which today ends `Broken` with stderr's tail alone
-  [in flight: change 40356].
 
 - **Not yet:** 9: no transcript records a conflicted merge's history comparison (`git-operations.md`, 1.6): the machine world scripts its exit 0 with no output and the fake git answers it so, with no capture to check it against. What `git-operations.md`, 1.6 says of it rests on one run by hand, git 2.47.3, 2026-11-24, and the checkout world's real-git story.
 

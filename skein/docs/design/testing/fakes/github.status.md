@@ -2,11 +2,6 @@
 
 2026-12-12. Where the tree's code lags or departs from [github.md](github.md).
 
-- **Not yet:** 1.1: an installation's own permissions, their approval's
-  delivery, the Workflows mint and the git route's `workflows` refusal
-  [in flight: change 40359].
-- **Not yet:** 1.1: the fake git program words the `workflows` refusal
-  as git shows GitHub's [in flight: change 40364].
 
 
 - **Not yet:** 1.1: an issue's comments ignore `since`, on the Forgejo
