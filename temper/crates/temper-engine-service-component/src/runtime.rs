@@ -357,7 +357,7 @@ impl engine::Engine {
     pub fn unresolved_github(&self) -> Option<(Box<[u8]>, u16)> {
         forge::github::unresolved(self)
     }
-    /// Answer only the GitHub name currently wanted; failures hold its forges for the run.
+    /// Answer the GitHub name currently wanted: the API or a job-log redirect.
     pub fn resolved_github(&mut self, name: &[u8], address: Option<core::net::SocketAddr>) {
         forge::github::resolved(self, name, address);
     }

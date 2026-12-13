@@ -86,7 +86,7 @@ pub fn client_value_bytes(jig: &jig_protocol_config::Limits, own: &Limits) -> u3
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Forges {
     pub installations: u32,
-    /// Maximum configured job-log origins per forge (protocol/configuration/limits.md).
+    /// Maximum listed job-log origins per forge, not counting learned results hosts.
     pub log_origins: u32,
 }
 pub use temper_service_core::limits::{FORGE_INSTALLATIONS, FORGE_TOKEN_BYTES, Refused};

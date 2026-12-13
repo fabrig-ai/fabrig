@@ -1407,6 +1407,7 @@ fn a_managed_forge_elsewhere_is_served_no_listener() {
     let roots = roots();
     service.configure_forge_runtime(
         crate::ForgeRuntime {
+            log_family: None,
             log_origins: List::with_capacity(0),
             number: 0,
             address: ([192, 0, 2, 9], 443).into(),

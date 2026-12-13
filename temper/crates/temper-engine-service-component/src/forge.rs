@@ -66,7 +66,8 @@ pub(crate) struct Layer {
     pub(crate) github: Option<ForgeRuntime>,
     pub(crate) github_api: github::Api,
     pub(crate) github_waiting: Map<u16, github::Waiting>,
-    pub(crate) github_origins_tried: u32,
+    pub(crate) github_asks: Queue<github::Ask>,
+    pub(crate) github_unresolved: Queue<skein_forge::github::redirect::Origin>,
     pub(crate) log_origin_limit: u32,
     pub(crate) roots: Option<skein_tls::Config>,
     pub(crate) webhooks: bool,
@@ -82,6 +83,8 @@ pub(crate) struct Layer {
     pub(crate) accepted: List<(u16, Box<[u64]>)>,
     #[cfg(test)]
     pub(crate) log_origins: List<(u16, skein_forge_connection::settings::LogOrigin)>,
+    #[cfg(test)]
+    pub(crate) unresolved_log_origins: List<(u16, skein_forge::github::redirect::Origin)>,
     #[cfg(test)]
     pub(crate) returned: u32,
 }
@@ -134,7 +137,8 @@ impl Layer {
             github: None,
             github_api: github::Api::Pending,
             github_waiting: Map::with_capacity(limits.forges),
-            github_origins_tried: 0,
+            github_asks: Queue::with_capacity(limits.forges.saturating_mul(limits.log_origins)),
+            github_unresolved: Queue::with_capacity(limits.log_origins),
             log_origin_limit: limits.log_origins,
             roots,
             webhooks: settings.webhooks.is_some(),
@@ -157,6 +161,8 @@ impl Layer {
             accepted: List::with_capacity(limits.forges),
             #[cfg(test)]
             log_origins: List::uncapped(),
+            #[cfg(test)]
+            unresolved_log_origins: List::uncapped(),
             #[cfg(test)]
             returned: 0,
         })
@@ -188,6 +194,12 @@ impl Layer {
         }
         if let skein_forge_connection::Request::Remove { forge } = &request {
             self.origins.forget(*forge);
+            for _ in 0..self.github_asks.len() {
+                let ask = self.github_asks.pop().expect("queued ask");
+                if ask.forge != *forge {
+                    self.github_asks.push(ask);
+                }
+            }
         }
         #[cfg(test)]
         if let skein_forge_connection::Request::Returned(_)
@@ -207,6 +219,10 @@ impl Layer {
         #[cfg(test)]
         if let skein_forge_connection::Request::LogOrigin { forge, origin } = &request {
             self.log_origins.push((*forge, origin.clone())).expect("test log origins");
+        }
+        #[cfg(test)]
+        if let skein_forge_connection::Request::Unresolved { forge, origin } = &request {
+            self.unresolved_log_origins.push((*forge, origin.clone())).expect("test unresolved origins");
         }
         self.component.down(&self.env, request, &mut self.above, &mut self.io);
     }

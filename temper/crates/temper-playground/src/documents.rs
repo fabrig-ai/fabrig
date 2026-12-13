@@ -386,6 +386,7 @@ pub fn forges_at(address: SocketAddr) -> List<temper_service::ForgeRuntime> {
     let mut forges = List::with_capacity(1);
     forges
         .push(temper_service::ForgeRuntime {
+            log_family: None,
             log_origins: skein_lib::List::with_capacity(0),
             number: 1,
             address,

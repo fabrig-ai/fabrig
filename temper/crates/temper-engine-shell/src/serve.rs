@@ -11,7 +11,6 @@ use temper_service_shell::{close, jig_directories, read_files_with_asked};
 use temper_shell::directories::{Directories, EnvironmentEntry, unread};
 mod accounts_runtime;
 pub mod bundle;
-pub mod github_logs;
 mod google_runtime;
 pub mod printed;
 const CONFIG_BYTES: u32 = 1_048_576;
@@ -83,7 +82,7 @@ pub fn accounts(engine: &config::Engine) -> Result<service::AccountsRuntime, Str
     accounts_runtime::resolve(engine, |host, port| (host, port).to_socket_addrs().ok()?.next())
 }
 
-/// Hand GitHub's names to the serving engine unresolved (temper/docs/design/protocol/forge/README.md, 2.6).
+/// Hand GitHub's API and job-log family to the serving engine (temper/docs/design/protocol/forge/README.md, 2.6).
 pub fn github_runtime(
     machine: Option<&temper_forge_setup::machine::GitHubMachine>,
     roots: &skein_tls::Config,
@@ -105,8 +104,8 @@ pub fn github_runtime(
     } else {
         skein_forge_connection::settings::Transport::Plaintext { name: None }
     };
-    let log_origins = if machine.is_none() { github_logs::defaults() } else { List::with_capacity(0) };
-    Ok(service::ForgeRuntime { number: 0, address, transport, log_origins })
+    let log_family = machine.is_none().then_some(skein_forge::github::redirect::RESULTS);
+    Ok(service::ForgeRuntime { number: 0, address, transport, log_origins: List::with_capacity(0), log_family })
 }
 pub(crate) mod limits;
 pub(crate) use limits::held_failure;

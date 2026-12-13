@@ -495,7 +495,7 @@ fn exit_status(exit: Exit) -> u8 {
 fn path(bytes: &[u8]) -> &Path {
     Path::new(std::ffi::OsStr::from_bytes(bytes))
 }
-pub use temper_engine_shell::serve::{bundle, github_logs, printed};
+pub use temper_engine_shell::serve::{bundle, printed};
 pub type Host = temper_service_shell::Host<Service>;
 pub(crate) use temper_service_shell::{close, file_path, held_refusal, listeners_refusal};
 /// Prepare the standalone service from its document, returning descriptor ownership

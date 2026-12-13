@@ -133,14 +133,13 @@ or no pull exists, use `read_forge what=file` for directories at both endpoints,
 selected files with `max_bytes`. Forge-client admission busy still retries
 through the host.
 
-GitHub job logs follow redirects only to permitted origins. The default
-permits its twenty results hosts, `productionresultssa0.blob.core.windows.net`
-through `productionresultssa19.blob.core.windows.net`, using TLS on port 443.
-An unresolved default host is skipped and named in the serve log; when none
-resolves, no job log is fetched. A refused redirect's origin is shown on the
-forge's row and logged without its signed path or query. Add an explicit
-origin and restart if needed; an explicit unresolved host refuses startup,
-and an empty origin list disables job logs.
+GitHub job logs follow redirects only to permitted origins. By default, any
+GitHub results host (`productionresultssa` followed by decimal digits and
+`.blob.core.windows.net`) is permitted over HTTPS on port 443. A results host
+is looked up when a redirect first names it. If the host cannot be resolved,
+it is named once in the serve log and the check is shown without its log. A
+refused redirect's origin is shown on the forge's row and logged without its
+signed path or query.
 
 For another project on an owned Forgejo that is set up, read `forge list`,
 then use `project make NAME --key KEY` and

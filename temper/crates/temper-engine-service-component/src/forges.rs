@@ -148,6 +148,7 @@ pub(crate) fn keep(engine: &mut crate::engine::Engine, forge: Forge) -> bool {
     if let skein_io::Addr::Ip(address) = endpoint.address {
         engine.setup.resolved(crate::ForgeRuntime {
             log_origins: endpoint.log_origins.clone(),
+            log_family: endpoint.log_family,
             number,
             address,
             transport: match &endpoint.transport {
@@ -221,6 +222,20 @@ pub(crate) fn endpoint(
             trust: engine.forge.roots.as_ref()?.clone(),
         },
     };
+    let github = match forge.kind {
+        crate::settings::Kind::GitHub => engine.forge.github.as_ref(),
+        crate::settings::Kind::Forgejo => None,
+    };
+    let (log_origins, log_family) = if let Some(origins) = &forge.log_origins {
+        (origins.clone(), None)
+    } else if let Some(github) = github {
+        (github.log_origins.clone(), github.log_family)
+    } else {
+        (List::with_capacity(0), None)
+    };
+    if log_origins.len() > engine.forge.log_origin_limit {
+        return None;
+    }
     Some(skein_forge_connection::settings::Forge {
         number: forge.number,
         kind: match forge.kind {
@@ -230,37 +245,9 @@ pub(crate) fn endpoint(
         address: skein_io::Addr::Ip(address),
         transport,
         access: None,
-        log_origins: log_origins(engine, forge)?,
-        log_family: None,
+        log_origins,
+        log_family,
     })
-}
-
-fn log_origins(
-    engine: &crate::engine::Engine,
-    forge: &Forge,
-) -> Option<List<skein_forge_connection::settings::LogOrigin>> {
-    let origins = match &forge.log_origins {
-        Some(origins) => origins.clone(),
-        None => match forge.kind {
-            crate::settings::Kind::GitHub => match &engine.forge.github {
-                Some(github) => {
-                    let mut resolved = List::with_capacity(github.log_origins.len());
-                    for entry in &github.log_origins {
-                        if entry.address != skein_io::Addr::Ip(crate::forge::HELD_ADDRESS) {
-                            resolved.push(entry.clone()).expect("default origins capacity");
-                        }
-                    }
-                    resolved
-                }
-                None => List::with_capacity(0),
-            },
-            crate::settings::Kind::Forgejo => List::with_capacity(0),
-        },
-    };
-    if origins.len() > engine.forge.log_origin_limit {
-        return None;
-    }
-    Some(origins)
 }
 
 /// Match the machine's GitHub place exactly as endpoint selection does.

@@ -1,7 +1,8 @@
 //! GitHub names resolved on demand while serving (protocol/forge/README.md, 2.6).
-use super::HELD_ADDRESS;
 use crate::{engine::Engine, forges};
 use alloc::boxed::Box;
+use skein_forge::github::redirect::Origin;
+use skein_forge_connection::{Request, settings::LogOrigin};
 use skein_lib::{Queue, Token};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -27,50 +28,73 @@ impl Waiting {
     }
 }
 
-pub(crate) fn unresolved(engine: &Engine) -> Option<(Box<[u8]>, u16)> {
-    if engine.forge.serving.is_none()
-        || engine.end.is_some()
+pub(crate) struct Ask {
+    pub(crate) forge: u16,
+    pub(crate) origin: Origin,
+}
+
+pub(crate) fn ask(engine: &mut Engine, forge: u16, origin: Origin) {
+    if engine.workers.forges.get(forge).is_none() {
+        return;
+    }
+    let mut count = 0_u32;
+    for waiting in &engine.forge.github_asks {
+        if waiting.forge == forge {
+            count = count.checked_add(1).expect("bounded asks");
+        }
+    }
+    if count >= engine.forge.env.limits.log_origins
+        || engine.forge.github_asks.room() == 0
         || engine.drain.is_some()
-        || engine.forge.github_api == Api::Failed
+        || engine.end.is_some()
     {
+        engine.forge.down(Request::Unresolved { forge, origin });
+    } else {
+        engine.forge.github_asks.push(Ask { forge, origin });
+    }
+}
+
+pub(crate) fn reject_asks(engine: &mut Engine) {
+    for _ in 0..engine.forge.github_asks.len() {
+        let Ask { forge, origin } = engine.forge.github_asks.pop().expect("queued ask");
+        engine.forge.down(Request::Unresolved { forge, origin });
+    }
+}
+
+fn api_name(engine: &Engine) -> Option<(&[u8], u16)> {
+    let (number, _) = engine.forge.github_waiting.iter().next()?;
+    let configured = engine.workers.forges.get(*number).expect("kept waiting forge");
+    match &configured.api {
+        jig_protocol_config::Address::Host { name, port } => Some((name, *port)),
+        jig_protocol_config::Address::Addr(_) => unreachable!("waiting forge names GitHub's host"),
+    }
+}
+
+pub(crate) fn pending(engine: &Engine, notes_room: u32) -> bool {
+    if engine.forge.serving.is_none() || engine.end.is_some() || engine.drain.is_some() {
+        return false;
+    }
+    // Make room for a lookup's failure notes before the shell takes the name.
+    let waiting = engine.forge.github_waiting.len();
+    if waiting > 0 {
+        return notes_room >= waiting;
+    }
+    notes_room > 0 && !engine.forge.github_asks.is_empty()
+}
+
+pub(crate) fn unresolved(engine: &Engine) -> Option<(Box<[u8]>, u16)> {
+    if !pending(engine, engine.notes.room()) {
         return None;
     }
-    if let Some((number, _)) = engine.forge.github_waiting.iter().next() {
-        let configured = engine.workers.forges.get(*number)?;
-        if let jig_protocol_config::Address::Host { name, port } = &configured.api {
-            return Some((name.clone(), *port));
-        }
+    if let Some((name, port)) = api_name(engine) {
+        return Some((Box::from(name), port));
     }
-    let github = engine.forge.github.as_ref()?;
-    if github.address == HELD_ADDRESS {
-        // A previously resolved kept name can supply the API address without another lookup.
-        let mut known = false;
-        for (name, _) in &engine.forge.names {
-            if forges::github_host(engine, name) {
-                known = true;
-                break;
-            }
-        }
-        if !known {
-            return None;
-        }
-    }
-    let mut wanted = false;
-    for forge in engine.workers.forges.iter() {
-        if forge.kind == crate::settings::Kind::GitHub && forge.log_origins.is_none() {
-            wanted = true;
-            break;
-        }
-    }
-    if !wanted {
-        return None;
-    }
-    let entry = github.log_origins.get(origin_index(engine)?)?;
-    Some((entry.origin.host.clone(), entry.origin.port))
+    let first = engine.forge.github_asks.iter().next()?;
+    Some((first.origin.host.clone(), first.origin.port))
 }
 
 pub(crate) fn resolved(engine: &mut Engine, name: &[u8], address: Option<core::net::SocketAddr>) {
-    let Some((wanted, _)) = unresolved(engine) else { return };
+    let Some((wanted, port)) = unresolved(engine) else { return };
     if wanted.as_ref() != name {
         return;
     }
@@ -78,53 +102,39 @@ pub(crate) fn resolved(engine: &mut Engine, name: &[u8], address: Option<core::n
         api(engine, name, address);
         return;
     }
-    let index = origin_index(engine).expect("wanted origin");
-    let github = engine.forge.github.as_mut().expect("wanted GitHub origin");
-    let entry = github.log_origins.get_mut(index).expect("wanted origin");
-    let resolved = if let Some(address) = address {
-        entry.address = skein_io::Addr::Ip(address);
-        Some(entry.clone())
-    } else {
-        engine.notes.push(crate::Note::GitHubLogOriginUnresolved { host: entry.origin.host.clone() });
-        None
-    };
-    engine.forge.github_origins_tried = index.checked_add(1).expect("bounded origins");
-    if engine.forge.github_origins_tried == github.log_origins.len() {
-        let mut any = false;
-        for entry in &github.log_origins {
-            if entry.address != skein_io::Addr::Ip(HELD_ADDRESS) {
-                any = true;
-            }
+    // Share this answer without changing the order of the other hosts.
+    for _ in 0..engine.forge.github_asks.len() {
+        let Ask { forge, origin } = engine.forge.github_asks.pop().expect("queued ask");
+        if !names(&origin, name, port) {
+            engine.forge.github_asks.push(Ask { forge, origin });
+            continue;
         }
-        if !any {
-            engine.notes.push(crate::Note::GitHubLogOriginsUnresolved);
-        }
-    }
-    if let Some(origin) = resolved {
-        for forge in engine.workers.forges.iter() {
-            if forge.kind == crate::settings::Kind::GitHub
-                && forge.log_origins.is_none()
-                && !engine.forge.held.contains_key(&forge.number)
-                && !engine.forge.github_waiting.contains_key(&forge.number)
-                && engine.forge.component.start(forge.number).is_some()
-            {
-                engine
-                    .forge
-                    .down(skein_forge_connection::Request::LogOrigin { forge: forge.number, origin: origin.clone() });
-            }
+        if let Some(address) = address {
+            let address = skein_io::Addr::Ip(core::net::SocketAddr::new(address.ip(), origin.port));
+            engine.forge.down(Request::LogOrigin { forge, origin: LogOrigin { origin, address } });
+        } else {
+            note_unresolved(engine, &origin);
+            engine.forge.down(Request::Unresolved { forge, origin });
         }
     }
 }
 
-#[expect(clippy::manual_find, reason = "step code uses explicit bounded loops, not closures")]
-fn origin_index(engine: &Engine) -> Option<u32> {
-    let github = engine.forge.github.as_ref()?;
-    for index in engine.forge.github_origins_tried..github.log_origins.len() {
-        if github.log_origins.get(index).expect("origin index").address == skein_io::Addr::Ip(HELD_ADDRESS) {
-            return Some(index);
+fn names(origin: &Origin, name: &[u8], port: u16) -> bool {
+    origin.port == port && origin.host.eq_ignore_ascii_case(name)
+}
+
+fn note_unresolved(engine: &mut Engine, origin: &Origin) {
+    let said = &mut engine.forge.github_unresolved;
+    for held in &*said {
+        if names(held, &origin.host, origin.port) {
+            return;
         }
     }
-    None
+    if said.room() == 0 {
+        drop(said.pop());
+    }
+    said.push(origin.clone());
+    engine.notes.push(crate::Note::GitHubLogOriginUnresolved { origin: origin.clone() });
 }
 
 fn api(engine: &mut Engine, name: &[u8], address: Option<core::net::SocketAddr>) {

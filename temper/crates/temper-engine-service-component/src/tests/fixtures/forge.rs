@@ -5,9 +5,11 @@ use skein_lib::{List, Map, Time, Token, Wall};
 pub struct ForgeFace {
     peers: Map<Token, Peer>,
     selected: u16,
+    answering: Option<Token>,
     answers: List<skein_forge_connection::Answered>,
     capture_answers: bool,
     now: Time,
+    wall: Wall,
     worker_owner: Option<Token>,
     hooks: Option<(Token, Token)>,
 }
@@ -21,9 +23,11 @@ impl ForgeFace {
         Self {
             peers: Map::with_capacity(8),
             selected: 1,
+            answering: None,
             answers: List::with_capacity(8),
             capture_answers: false,
             now: Time::from_nanos(1),
+            wall: Wall::EPOCH,
             worker_owner: None,
             hooks: None,
         }
@@ -35,22 +39,50 @@ impl ForgeFace {
                 return;
             }
         }
-        panic!("start request sent");
+        let engine = service.engine.as_ref().unwrap();
+        panic!(
+            "no complete request to fixture peer {} ({} bytes); starts {:?}, notes {:?}, answers {:?}",
+            self.selected,
+            self.sent().len(),
+            engine.forge.starts.len(),
+            engine.notes,
+            self.answers
+        );
     }
     pub fn sent(&self) -> &[u8] {
-        for (_, peer) in &self.peers {
-            if peer.number == self.selected {
-                return &peer.wire.received;
-            }
+        if let Some(owner) = self.request_owner() {
+            return &self.peers.get(&owner).unwrap().wire.received;
         }
         &[]
     }
-    pub fn answer(&mut self, service: &mut crate::Service, bytes: &[u8]) {
-        let mut owner = None;
+    fn request_owner(&self) -> Option<Token> {
         for (token, peer) in &self.peers {
-            if peer.number == self.selected {
-                owner = Some(*token);
-                break;
+            if peer.number == self.selected && !peer.wire.received.is_empty() {
+                return Some(*token);
+            }
+        }
+        None
+    }
+    pub fn take_sent(&mut self) -> Box<[u8]> {
+        let owner = self.request_owner().expect("selected peer sent a request");
+        assert!(self.answering.is_none(), "answer each consumed request");
+        self.answering = Some(owner);
+        let received = &mut self.peers.get_mut(&owner).unwrap().wire.received;
+        let request = Box::from(received.as_slice());
+        received.clear();
+        request
+    }
+    pub fn set_wall(&mut self, wall: Wall) {
+        self.wall = wall;
+    }
+    pub fn answer(&mut self, service: &mut crate::Service, bytes: &[u8]) {
+        let mut owner = self.answering.take();
+        if owner.is_none() {
+            for (token, peer) in &self.peers {
+                if peer.number == self.selected {
+                    owner = Some(*token);
+                    break;
+                }
             }
         }
         self.peers.get_mut(&owner.expect("selected forge connected")).unwrap().wire.write(bytes);
@@ -171,7 +203,7 @@ impl ForgeFace {
                 engine.forge.above.push(event);
             }
         }
-        crate::engine::iterate(engine, self.now, Wall::EPOCH);
+        crate::engine::iterate(engine, self.now, self.wall);
         self.forge_io(engine);
     }
     fn forge_io(&mut self, engine: &mut crate::engine::Engine) {

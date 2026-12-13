@@ -1,6 +1,7 @@
 //! Admission order and cues on one checked real world.
 pub(crate) mod diagnostics;
 mod lifecycle;
+
 use crate::{agent, calls::Caller, fixtures, forge, llm, service::ServiceHost};
 use jig_domain_core::test_access;
 use lifecycle::{Hosts, Lifecycle};
@@ -12,6 +13,8 @@ use skein_world::{
     HostedProgram, Referee,
     real::{CheckedOutcome, Controls, World},
 };
+
+pub(crate) const RESULTS_HOST: &str = "productionresultssa17.blob.core.windows.net";
 
 pub struct Proc {
     pub(crate) kind: Kind,
@@ -951,9 +954,7 @@ fn github_cues(peer: &mut Llm, service: &mut ServiceHost, children: &mut [Proc])
             forge
                 .github_layer_mut()
                 .ok_or("GitHub layer")?
-                .set_blob_origin(
-                    format!("http://productionresultssa17.blob.core.windows.net:{}", blob.port()).into_bytes().into(),
-                )
+                .set_blob_origin(format!("http://{RESULTS_HOST}:{}", blob.port()).into_bytes().into())
                 .map_err(|error| format!("fake log origin: {error:?}"))?;
         }
     }

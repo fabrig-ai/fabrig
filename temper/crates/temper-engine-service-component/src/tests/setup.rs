@@ -61,6 +61,7 @@ fn routing_service_with_store(
     let mut runtime = List::with_capacity(1);
     runtime
         .push(crate::ForgeRuntime {
+            log_family: None,
             log_origins: List::with_capacity(0),
             number: 1,
             address: ([127, 0, 0, 1], 3000).into(),
@@ -565,6 +566,7 @@ fn tls_forges() -> (fixtures::ConfiguredEngine, List<crate::ForgeRuntime>) {
         let (trust, _) = skein_tls::Config::from_der(core::slice::from_ref(&root), &[name.as_bytes()]).unwrap();
         runtime
             .push(crate::ForgeRuntime {
+                log_family: None,
                 log_origins: List::with_capacity(0),
                 number,
                 address: (address, 443).into(),
@@ -2243,6 +2245,7 @@ fn tls_github_service(address: core::net::SocketAddr) -> crate::Service {
     };
     service.configure_forge_runtime(
         crate::ForgeRuntime {
+            log_family: None,
             log_origins: List::with_capacity(0),
             number: 0,
             address,

@@ -98,6 +98,7 @@ pub(crate) fn prepare_stopped(engine: &mut Engine) {
     engine.workers.abort(engine.env.now, &mut engine.worker_inputs);
     engine.receive_workers();
     engine.setup.close();
+    crate::forge::github::reject_asks(engine);
     engine.forge.down(skein_forge_connection::Request::Close);
     crate::engine::forge_pass(engine);
 }
