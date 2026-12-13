@@ -127,29 +127,38 @@ fn configure(reached: Reached<'_>, version: &'static str, commit: &'static str) 
 
 const LIST_WORDS: &str = "temper-agent --list";
 
-/// Run one agent, prefixing failures with `words` (protocol/binaries.md, 3).
+/// Run one agent and report failures, prefixed with `words` (protocol/binaries.md, 3).
+#[must_use]
 pub fn run(
     words: &str,
     configuration: &Path,
     environment: &[EnvironmentEntry],
     working: &Result<PathBuf, String>,
-) -> Result<u8, String> {
-    let decoded = run_read(decoded(configuration), words, &mut std::io::stderr())?;
+) -> u8 {
+    let decoded = match run_read(decoded(configuration), words, &mut std::io::stderr()) {
+        Ok(decoded) => decoded,
+        Err(why) => {
+            eprint!("{why}");
+            return 1;
+        }
+    };
     let directory = dump_directory(environment, working).unwrap_or_else(|why| {
         use std::io::Write;
         drop(writeln!(std::io::stderr(), "{words}: TEMPER_INTERNAL_DUMP_LLM: {why}"));
         None
     });
-    match directory {
+    let result = match directory {
         Some(directory) => smith_agent_shell::run_dumping(
             decoded,
             smith_agent_shell::dump::Dumps::new(directory, DUMP_BOUND),
             Box::new(std::io::stderr()),
         ),
         None => smith_agent_shell::run_decoded(decoded, Box::new(std::io::stderr())),
+    };
+    if let Err(why) = &result {
+        eprint!("{}", prefixed(words, &why.to_string()));
     }
-    .map(exit_code)
-    .map_err(|why| prefixed(words, &why))
+    smith_agent_shell::command_exit(&result)
 }
 
 fn run_read(

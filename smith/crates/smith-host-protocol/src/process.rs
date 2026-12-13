@@ -32,7 +32,7 @@ pub enum ProcessEvent {
     /// The child and its channel completed the opening.
     Spawned { agent: Token, process: Token },
     /// Spawn or opening failed and all owned process resources were released.
-    Unspawned { agent: Token, detail: Box<[u8]> },
+    Unspawned { agent: Token, exit: Option<kernel::Exit>, detail: Box<[u8]> },
     /// The main child process exited; pipe contents may still be unread.
     Exited { agent: Token, exit: Option<kernel::Exit> },
     /// The child, its pipes and its bounded error tail settled.
@@ -573,7 +573,7 @@ impl Process {
         };
         match self.state {
             State::Spawning | State::Opening | State::Failing => {
-                above.push(ProcessEvent::Unspawned { agent: self.agent, detail });
+                above.push(ProcessEvent::Unspawned { agent: self.agent, exit: self.exit, detail });
             }
             State::Ready => above.push(ProcessEvent::Reaped { agent: self.agent, detail }),
             State::Idle | State::Gone => unreachable!("a live launch reaches its terminal once"),

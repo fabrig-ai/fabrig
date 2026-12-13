@@ -73,7 +73,13 @@ pub(super) fn spawned(agent: &mut Agent, owner: Token, process: Token, env: &Env
     };
 }
 
-pub(super) fn unspawned(agent: &mut Agent, detail: &[u8], env: &Env<Limits>, out: &mut Queue<Output>) {
+pub(super) fn unspawned(
+    agent: &mut Agent,
+    exit: Option<Exit>,
+    detail: &[u8],
+    env: &Env<Limits>,
+    out: &mut Queue<Output>,
+) {
     let state = mem::replace(&mut agent.tree, State::Closed);
     agent.tree = match state {
         State::Spawning { .. } => {
@@ -81,7 +87,10 @@ pub(super) fn unspawned(agent: &mut Agent, detail: &[u8], env: &Env<Limits>, out
             agent.supervision = super::State::Closed;
             out.push(Output::Parent(parent::Request::Gone {
                 client: agent.client,
-                end: End::Unspawned,
+                end: match exit {
+                    Some(Exit::Code(process::NO_ROOM_EXIT)) => End::NoRoom,
+                    Some(Exit::Code(_) | Exit::Signal(_)) | None => End::Unspawned,
+                },
                 detail: tail(detail, env.limits.detail_bytes),
             }));
             State::Closed

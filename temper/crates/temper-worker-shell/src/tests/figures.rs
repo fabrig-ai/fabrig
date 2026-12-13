@@ -248,6 +248,40 @@ fn a_boxs_demo_endpoint_keeps_its_name_and_uses_smiths_openai_provider() {
     assert_eq!(written["endpoints"][3]["provider"], "openai");
     let _decoded = agent::decoded_bytes(&bytes).expect("smith reads every box endpoint");
 }
+#[cfg(target_os = "linux")]
+#[test]
+fn pinned_stock_agent_figures_give_the_documented_ring_sizes() {
+    let root = Path::new(ROOT);
+    let program = root.join("temper-agent");
+    let configuration = root.join("agent.json");
+    let programs = root.join("programs");
+    let claude = root.join("claude");
+    let launch = crate::testing::launch(&program, &configuration, &[configuration.as_os_str().as_bytes()]);
+    let figures = stock_figures();
+    let trust = skein_tls_kit::pki::client(&[]);
+    let ring = |figures: &jig_protocol_worker_wire::Figures, claude: Option<&Path>| {
+        let bytes = agent::figures::configuration_in(figures, claude, &programs, &[]).expect("stock agent document");
+        let disk = Disk::new(&[skein_fake_machine::Item::file(b"temper-agent", b"worker agent")]);
+        let pinned = disk.pin(root, &launch, &bytes);
+        let prepared = agent::prepare_bytes_resolving(
+            disk.read(crate::path(&pinned.configuration)).into_boxed_slice(),
+            |_| Ok(()),
+            |decoded| decoded.resolve_with(|_| Ok(([127, 0, 0, 1], 9).into()), Some(&trust), |_| None),
+        )
+        .expect("pinned stock agent");
+        skein_shell::ring_bytes(prepared.kernel_operations.expect("stock agent operations"))
+    };
+    // A fetched launcher is bound even before the launcher exists on disk.
+    assert_eq!(ring(&figures, None), 139_264);
+    assert_eq!(ring(&figures, Some(&claude)), 139_264);
+
+    let mut unbound = figures;
+    for endpoint in unbound.agents.endpoints.iter_mut() {
+        endpoint.program = None;
+    }
+    assert_eq!(ring(&unbound, None), 73_728);
+}
+
 #[test]
 fn figures_write_the_given_programs_directory() {
     let bytes = agent::figures::configuration_in(&stock_figures(), None, Path::new("/lent/logins"), &[])

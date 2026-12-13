@@ -81,6 +81,10 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             line.push_str(", outside the reach\n");
             line
         }
+        service::Note::Memlock { limit_kib, agents, slots } => format!(
+            "memlock: ulimit -l is {limit_kib} KiB: room for {agents} agents of this worker's {slots} places, \
+             on a kernel that charges io_uring rings to it; raise memlock in /etc/security/limits.conf\n"
+        ),
         service::Note::FenceRefused { run, attempt, why } => {
             let why = String::from_utf8_lossy(&why);
             format!("{binary} worker: run {run} attempt {attempt} refused: {why}\n")
@@ -133,6 +137,10 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         service::Note::AgentSignalled { run, attempt, signal, from } => {
             signalled_line(binary, run, attempt, signal, from)
         }
+        service::Note::AgentNoRoom { run, attempt } => format!(
+            "{binary} worker: run {run} attempt {attempt}: its agent could not start: the user's locked-memory limit, \
+             ulimit -l, is full; the run tries again. Raise memlock in /etc/security/limits.conf, or LimitMEMLOCK= for a systemd service\n"
+        ),
         service::Note::AgentStopped { run, attempt, failure, no_progress_ms } => {
             let failure = jig_domain_host::Failure::Agent(failure);
             let prefix = format!("{binary} worker: run {run} attempt {attempt} agent stopped {failure:?}");

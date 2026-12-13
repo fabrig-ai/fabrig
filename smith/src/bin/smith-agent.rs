@@ -28,7 +28,8 @@ fn main() -> ExitCode {
             eprintln!("smith-agent: usage: smith-agent --list CONFIG.json");
             return ExitCode::FAILURE;
         }
-        let result = smith_agent_shell::list::run(Path::new(&path), Box::new(std::io::stderr()));
+        let result = smith_agent_shell::list::run(Path::new(&path), Box::new(std::io::stderr()))
+            .map_err(smith_agent_shell::StartupError::Other);
         return ExitCode::from(smith_agent_shell::command_exit(&result));
     }
     if arguments.next().is_some() {

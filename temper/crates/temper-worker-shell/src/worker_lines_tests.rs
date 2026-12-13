@@ -106,6 +106,15 @@ fn a_cancel_names_the_run_attempt_and_engine() {
 }
 
 #[test]
+fn a_no_room_line_names_the_attempt_and_memlock_remediation() {
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::AgentNoRoom { run: 7, attempt: 2 }),
+        "temper-worker worker: run 7 attempt 2: its agent could not start: the user's locked-memory limit, ulimit -l, \
+         is full; the run tries again. Raise memlock in /etc/security/limits.conf, or LimitMEMLOCK= for a systemd service\n"
+    );
+}
+
+#[test]
 fn opening_refusals_name_the_reason_and_the_engines_text() {
     for (reason, text, expected) in [
         (
@@ -558,6 +567,15 @@ fn an_unconfined_run_line_names_its_mode() {
     assert_eq!(
         worker_note_words(BINARY, worker::Note::AgentReach { run: 1234, attempt: 2, reach }),
         "run 1234 attempt 2: unconfined\n"
+    );
+}
+
+#[test]
+fn startup_memlock_line_has_no_binary_prefix() {
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::Memlock { limit_kib: 1024, agents: 7, slots: 12 }),
+        "memlock: ulimit -l is 1024 KiB: room for 7 agents of this worker's 12 places, on a kernel that charges \
+         io_uring rings to it; raise memlock in /etc/security/limits.conf\n"
     );
 }
 

@@ -16,7 +16,7 @@ use skein_io::kernel::{Complete, Exit, Fd, Op, Submit};
 use skein_lib::{List, Queue, Secret, Time, Token, Wall};
 use skein_shell::Host;
 #[cfg(unix)]
-use skein_shell::{Clock, Config as KernelConfig, Kernel, drive};
+use skein_shell::{Clock, Config as KernelConfig, Kernel, OpenError, drive};
 use smith_agent_service as service;
 use smith_protocol_program::backend::RunFiles;
 
@@ -312,25 +312,6 @@ fn open_root(_path: &[u8], _maximum: u32) -> (Result<Fd, ()>, Box<[u8]>) {
     (Err(()), Box::new([]))
 }
 
-fn extra_operations(
-    configuration: &config::Configuration,
-    resources: &Resources,
-    root_count: usize,
-    has_run_files: bool,
-) -> Option<u32> {
-    u32::try_from(root_count)
-        .ok()?
-        .checked_add(u32::from(resources.error.is_some()))
-        .and_then(|count| count.checked_add(u32::from(has_run_files)))
-        .and_then(|count| {
-            // An unbound program leaves one inherited root for the shell to close.
-            count.checked_add(u32::from(
-                configuration.program_endpoints.is_empty()
-                    && resources.programs.as_ref().and_then(|programs| programs.directory).is_some(),
-            ))
-        })
-}
-
 fn prepare(
     mut configuration: config::Configuration,
     resources: &Resources,
@@ -346,12 +327,19 @@ fn prepare(
         .resolve_link(&configuration.profile, &configuration.service.domain.limits)
         .map_err(config::profile_refusal)?;
     prepare_program(&mut configuration.service, resources.programs.as_ref())?;
-    let root_count = resources.roots.as_ref().map_or(0, |roots| roots.len());
-    if root_count > usize::try_from(configuration.service.limits.domain.run.directories).expect("directory bound") {
-        return Err("inherited agent roots exceed the directory limit".into());
-    }
-    let extra_operations = extra_operations(&configuration, resources, root_count, has_run_files)
-        .ok_or_else(|| derivation_refusal("routes"))?;
+    let directories = configuration.service.limits.domain.run.directories;
+    let root_count = u32::try_from(resources.roots.as_ref().map_or(0, |roots| roots.len()))
+        .ok()
+        .filter(|count| *count <= directories)
+        .ok_or("inherited agent roots exceed the directory limit")?;
+    let extra_operations = config::extra_operations(
+        &configuration,
+        root_count,
+        resources.error.is_some(),
+        has_run_files,
+        resources.programs.as_ref().and_then(|programs| programs.directory).is_some(),
+    )
+    .ok_or_else(|| derivation_refusal("routes"))?;
     let queue =
         configuration.service.limits.queue.checked_add(extra_operations).ok_or_else(|| derivation_refusal("queue"))?;
     let operations = service::program_operations(&configuration.service)
@@ -605,25 +593,54 @@ pub(super) fn diagnostic(errors: &mut dyn Write, line: &str) {
     drop(writeln!(errors, "smith: {line}"));
 }
 
+/// Why the agent failed before opening its channel.
+#[cfg(unix)]
+#[derive(Debug)]
+pub enum StartupError {
+    /// The kernel refused to open for the configured agent.
+    Kernel(OpenError),
+    /// Another startup step failed, with its operator diagnostic.
+    Other(String),
+}
+
+#[cfg(unix)]
+impl From<String> for StartupError {
+    fn from(why: String) -> Self {
+        Self::Other(why)
+    }
+}
+
+#[cfg(unix)]
+impl std::fmt::Display for StartupError {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Kernel(why) => write!(out, "agent kernel cannot open: {why}"),
+            Self::Other(why) => out.write_str(why),
+        }
+    }
+}
+
 /// Map an agent command's settled status or startup refusal to its process exit code.
+#[cfg(unix)]
 #[must_use]
-pub fn command_exit(result: &Result<Exit, String>) -> u8 {
+pub fn command_exit(result: &Result<Exit, StartupError>) -> u8 {
     match result {
         Ok(Exit::Code(code)) => *code,
-        Ok(Exit::Signal(_)) | Err(_) => 1,
+        Err(StartupError::Kernel(OpenError::Setup(libc::ENOMEM))) => smith_host_domain::process::NO_ROOM_EXIT,
+        Ok(Exit::Signal(_)) | Err(StartupError::Kernel(_) | StartupError::Other(_)) => 1,
     }
 }
 
 /// Run the shipped agent command with its kernel, clock and startup resources.
 #[cfg(unix)]
-pub fn run(path: &Path, mut errors: Box<dyn Write>) -> Result<Exit, String> {
+pub fn run(path: &Path, mut errors: Box<dyn Write>) -> Result<Exit, StartupError> {
     let decoded = read_decoded(path, errors.as_mut())?;
     run_decoded(decoded, errors)
 }
 
 /// Run a decoded agent configuration with its kernel, clock and startup resources.
 #[cfg(unix)]
-pub fn run_decoded(decoded: config::Decoded, errors: Box<dyn Write>) -> Result<Exit, String> {
+pub fn run_decoded(decoded: config::Decoded, errors: Box<dyn Write>) -> Result<Exit, StartupError> {
     run_configured(decoded, None, errors)
 }
 
@@ -633,7 +650,7 @@ pub fn run_dumping(
     decoded: config::Decoded,
     dumps: crate::dump::Dumps,
     errors: Box<dyn Write>,
-) -> Result<Exit, String> {
+) -> Result<Exit, StartupError> {
     run_configured(decoded, Some(dumps), errors)
 }
 
@@ -642,7 +659,7 @@ fn run_configured(
     decoded: config::Decoded,
     dumps: Option<crate::dump::Dumps>,
     mut errors: Box<dyn Write>,
-) -> Result<Exit, String> {
+) -> Result<Exit, StartupError> {
     let signals = skein_shell::open_termination_signals()
         .map_err(|errno| format!("termination signals cannot open (errno {errno})"))
         .inspect_err(|why| diagnostic(errors.as_mut(), why))?;
@@ -704,8 +721,8 @@ fn run_configured(
         agent.dump_to(dumps);
     }
     let mut kernel = Kernel::open(KernelConfig { operations: agent.operations() })
-        .map_err(|error| format!("agent kernel cannot open: {error}"))
-        .inspect_err(|why| diagnostic(agent.errors.as_mut(), why))?;
+        .map_err(StartupError::Kernel)
+        .inspect_err(|why| diagnostic(agent.errors.as_mut(), &why.to_string()))?;
     Ok(drive(&mut kernel, &Clock::new(), &mut agent))
 }
 
@@ -788,6 +805,22 @@ pub fn identity() -> smith_events::Agent {
 mod tests {
     use super::given_up_line;
     use smith_protocol_events::{Destination, GivenUp, Why};
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_kernel_setup_without_memory_exits_temporarily() {
+        use super::{OpenError, StartupError, command_exit};
+
+        for (error, code) in
+            [(OpenError::Setup(libc::ENOMEM), 75), (OpenError::Setup(libc::EPERM), 1), (OpenError::NoOperations, 1)]
+        {
+            assert_eq!(command_exit(&Err(StartupError::Kernel(error))), code, "{error}");
+        }
+        let scratch = skein_scratch::Scratch::new("missing-agent-document");
+        let result = super::run(&scratch.path().join("absent.json"), Box::new(std::io::sink()));
+        assert!(matches!(&result, Err(StartupError::Other(why)) if why.contains("file absent")));
+        assert_eq!(command_exit(&result), 1);
+    }
 
     #[test]
     fn operator_stderr_names_a_refused_completion_without_capture() {

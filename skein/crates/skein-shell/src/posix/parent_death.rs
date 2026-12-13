@@ -24,6 +24,18 @@ pub(crate) fn close_bound() -> Result<i32, i32> {
     i32::try_from(limit.rlim_cur.min(65_536)).map_err(|_| libc::EINVAL)
 }
 
+#[cfg(target_os = "linux")]
+#[cfg_attr(
+    any(target_pointer_width = "64", target_env = "musl"),
+    expect(clippy::useless_conversion, reason = "rlim_t can be narrower than u64 on Linux")
+)]
+pub(crate) fn locked_memory_limit() -> Option<u64> {
+    let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
+    // SAFETY: limit is exclusive writable C storage until getrlimit returns.
+    super::status(unsafe { libc::getrlimit(libc::RLIMIT_MEMLOCK, ptr::from_mut(&mut limit)) }).ok()?;
+    (limit.rlim_cur != libc::RLIM_INFINITY).then_some(limit.rlim_cur).map(u64::from)
+}
+
 /// Called by the program to be, including in a pre-exec hook. Only integers
 /// are captured by that hook; the close bound is obtained before spawn.
 pub(crate) fn watch_parent(parent: libc::pid_t, signal: i32, until: i32) -> Result<(), i32> {

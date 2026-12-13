@@ -154,7 +154,7 @@ pub(super) fn end(text: &mut Shown, ended: host::End) {
                 },
             );
         }
-        host::End::Unspawned => append(text, b" (not spawned)"),
+        host::End::Unspawned | host::End::NoRoom => append(text, b" (not spawned)"),
         host::End::Settled => append(text, b" (inline run settled)"),
         host::End::Exited { exit, forced } => {
             match exit {

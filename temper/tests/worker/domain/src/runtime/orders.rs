@@ -141,6 +141,7 @@ impl Driver {
                     | Request::Paused { .. }
                     | Request::Git { .. }
                     | Request::AgentSignalled { .. }
+                    | Request::AgentNoRoom { .. }
                     | Request::AgentStopped { .. }
                     | Request::Unprepared { .. }
                     | Request::FenceRefused { .. }

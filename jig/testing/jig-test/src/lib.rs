@@ -43,7 +43,13 @@ pub fn configure(mut args: impl Iterator<Item = OsString>) -> Result<Command, St
 pub fn run(command: Command) -> Result<u8, String> {
     let exit = match command {
         Command::Serve { configuration } => serve(&configuration)?,
-        Command::Agent { configuration } => smith_agent_shell::run(&configuration, Box::new(std::io::stderr()))?,
+        Command::Agent { configuration } => {
+            let result = smith_agent_shell::run(&configuration, Box::new(std::io::stderr()));
+            if let Err(why) = &result {
+                eprintln!("jig-test: {why}");
+            }
+            return Ok(smith_agent_shell::command_exit(&result));
+        }
     };
     Ok(match exit {
         Exit::Code(code) => code,

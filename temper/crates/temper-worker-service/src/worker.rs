@@ -63,6 +63,25 @@ fn prepare_fence(
     }
 }
 
+/// Ring sizes and the user's soft limit, read by the shell at startup
+/// (temper/docs/design/domain/worker/agent-processes.md, 1).
+#[derive(Debug)]
+pub struct Memlock {
+    pub limit_bytes: u64,
+    pub own_ring_bytes: u64,
+    pub agent_ring_bytes: u64,
+}
+
+fn memlock_note(budget: Option<Memlock>, slots: u32) -> Option<crate::worker_alone::Note> {
+    let budget = budget?;
+    let agents = budget.limit_bytes.saturating_sub(budget.own_ring_bytes).checked_div(budget.agent_ring_bytes)?;
+    if agents >= u64::from(slots) {
+        return None;
+    }
+    let limit_kib = budget.limit_bytes.checked_div(1024).expect("nonzero KiB divisor");
+    Some(crate::worker_alone::Note::Memlock { limit_kib, agents, slots })
+}
+
 /// The filesystem's absolute path envelope, including the worker root.
 pub(crate) const WORKER_PATH_BYTES: usize = 4096;
 /// smith-host-protocol's `Process::new` caps `channel_below` at 16 entries.
@@ -108,6 +127,7 @@ pub struct Worker {
     name: Box<[u8]>,
     connection: Connection,
     notes: Queue<crate::worker_alone::Note>,
+    start_memlock: Option<Memlock>,
     socket: Option<Token>,
     prefix: u64,
     next: u64,
@@ -258,6 +278,7 @@ impl Worker {
                 })),
             },
             notes,
+            start_memlock: None,
             socket: None,
             prefix: prepared.prefix,
             next: 2,
@@ -275,6 +296,12 @@ impl Worker {
             aborted: None,
         })
     }
+    /// Supply the shell's advisory ring budget before admitting work.
+    pub fn start_memlock(&mut self, budget: Option<Memlock>) {
+        assert!(!self.started, "memlock is read only at startup");
+        self.start_memlock = budget;
+    }
+
     /// The shell probes only after the stock paths and roots have been prepared.
     #[must_use]
     pub fn reach_prepared(&self) -> bool {
@@ -1031,6 +1058,9 @@ impl Worker {
                     from,
                 });
             }
+            root::Request::AgentNoRoom { run, attempt } => {
+                self.notes.push(crate::worker_alone::Note::AgentNoRoom { run: run.raw(), attempt: attempt.raw() });
+            }
             root::Request::AgentStopped { run, attempt, failure } => {
                 self.note_agent_stopped(run, attempt, failure);
             }
@@ -1244,7 +1274,7 @@ impl Worker {
     }
 
     fn cannot_spawn(&mut self, agent: Token, detail: &'static [u8]) {
-        self.process_events.push(host::ProcessEvent::Unspawned { agent, detail: detail.into() });
+        self.process_events.push(host::ProcessEvent::Unspawned { agent, exit: None, detail: detail.into() });
     }
 
     fn fence_spawn_failed(&mut self, owner: Token, agent: Token, why: io::kernel::Unenforced) {
@@ -1398,7 +1428,12 @@ impl Worker {
         self.answered(settled);
         let settled = self.source_files.step(now, &mut self.sources, &mut self.io, &mut self.submitted);
         self.answered(settled);
-        self.started = true;
+        if !self.started {
+            self.started = true;
+            if let Some(note) = memlock_note(self.start_memlock.take(), self.env.limits.host.slots) {
+                self.notes.push(note);
+            }
+        }
         if !self.git.started && !self.stopping {
             self.git.started = true;
             self.git.component.start(now, &mut self.git.out);
@@ -1837,6 +1872,21 @@ mod prepared_tests {
     use jig_protocol_worker_wire::Record;
     use skein_channel::{Lower, LowerEvent};
     use skein_lib::{List, Queue, Time, Token, stream};
+
+    #[test]
+    fn memlock_counts_whole_agents_after_the_own_ring() {
+        use super::{Memlock, memlock_note};
+        use crate::worker_alone::Note;
+        let note = |limit_bytes| {
+            memlock_note(Some(Memlock { limit_bytes, own_ring_bytes: 73_728, agent_ring_bytes: 139_264 }), 12)
+        };
+        assert_eq!(note(1_048_576), Some(Note::Memlock { limit_kib: 1024, agents: 7, slots: 12 }));
+        assert_eq!(note(8_388_608), None);
+        assert_eq!(memlock_note(None, 12), None);
+        assert_eq!(note(73_727), Some(Note::Memlock { limit_kib: 71, agents: 0, slots: 12 }));
+        assert_eq!(note(1_744_895), Some(Note::Memlock { limit_kib: 1703, agents: 11, slots: 12 }));
+        assert_eq!(note(1_744_896), None);
+    }
 
     #[expect(clippy::wildcard_enum_match_arm, reason = "the test refuses every unexpected opening request")]
     fn opening(

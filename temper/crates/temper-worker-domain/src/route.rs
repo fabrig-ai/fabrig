@@ -337,7 +337,11 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         }
         host::Request::SourceFault => out.push(Request::SourceFault),
         host::Request::Up(host::LinkUp::Answer { run, attempt, answer }) => {
-            note_unprepared(run, attempt, &answer.ending, out);
+            if domain.no_room_starts.remove(&(run, attempt)) {
+                out.push(Request::AgentNoRoom { run, attempt });
+            } else {
+                note_unprepared(run, attempt, &answer.ending, out);
+            }
             answered(domain, run, attempt, answer, out);
         }
         host::Request::Up(host::LinkUp::JobAnswer { run, attempt, answer }) => {

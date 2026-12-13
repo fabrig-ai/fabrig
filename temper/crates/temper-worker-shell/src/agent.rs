@@ -87,7 +87,21 @@ pub struct Prepared {
     pub agent: Agent,
     pub bytes: Box<[u8]>,
     pub environment: Box<[Box<[u8]>]>,
+    pub(crate) kernel_operations: Option<u32>,
 }
+
+impl Prepared {
+    /// Estimate the budget for the agent from the same configuration that is pinned at startup.
+    #[must_use]
+    pub fn memlock(&self, own_operations: u32) -> Option<service::Memlock> {
+        Some(service::Memlock {
+            limit_bytes: skein_shell::locked_memory_limit()?,
+            own_ring_bytes: skein_shell::ring_bytes(own_operations),
+            agent_ring_bytes: skein_shell::ring_bytes(self.kernel_operations?),
+        })
+    }
+}
+
 pub fn prepare_worker(worker: &service::startup::NamedWorker) -> Result<Prepared, String> {
     prepare(path(&worker.agent)).map_err(|why| format!("workers[0].agent.configuration: {why}"))
 }
@@ -131,7 +145,8 @@ pub fn prepare_bytes_resolving(
         private_directory(&program.directory)?;
     }
     let environment = configuration.service.environment.command_entries();
-    Ok(Prepared { agent: settings(configuration)?, bytes, environment })
+    let kernel_operations = smith_agent_document::config::kernel_operations(&configuration);
+    Ok(Prepared { agent: settings(configuration)?, bytes, environment, kernel_operations })
 }
 #[must_use]
 pub fn program_directory_refusal(why: &smith_agent_document::program::Refusal) -> String {

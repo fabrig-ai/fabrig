@@ -63,10 +63,31 @@ target is a compile error naming the three (`readiness.md`, 5, 6).
 
 - **Open, submit, reap.** `Kernel::open` takes a size, the most operations
   in flight at once (cancels included, as io's operation slab counts
-  them); both rings are sized from it, so the completion queue cannot
-  overflow, and submit takes no record past it. Submit pushes a queue of
-  records and enters the ring once; reap moves completions into a queue,
-  up to its room.
+  them). The completion queue is sized from it, so it cannot overflow,
+  and submit takes no record past it. The submission queue only stages
+  records until the ring is entered, and an operation in flight holds
+  none of its entries, so it holds the smaller of that size and a batch
+  of 64. Submit pushes a queue of records, entering the ring each time
+  the submission queue fills and once at the end, the one enter that may
+  wait; reap moves completions into a queue, up to its room.
+- **The memory a ring pins.** Linux pins a ring's queues in two
+  page-aligned regions, each queue's entries rounded up to a power of
+  two: one holds a 64-byte header, the completion queue's 16-byte
+  entries and the submission queue's 4-byte index; the other the
+  submission queue's 64-byte entries. Kernels newer than 6.12 charge
+  both to the user's locked-memory limit (`RLIMIT_MEMLOCK`, `ulimit -l`),
+  one budget for every process the user runs; 6.12 charges neither. The
+  submission queue's entries were most of it: a ring for 4,942
+  operations, both queues at 8,192 entries, pinned 676 KiB, and with the
+  batch pins 136 KiB; a ring for 64 operations or fewer is unchanged.
+  `ring_bytes(operations)` answers what the ring `Kernel::open` makes for
+  that size pins, from the same sizes, and none where the system has no
+  ring; `locked_memory_limit()` the process's soft limit in bytes, none
+  where it is unlimited or the system has no ring. So a service that
+  starts other processes' rings can say how many its user's budget
+  holds. A ring refused for memory, `OpenError::Setup(ENOMEM)`, says
+  what to look at: its words end `; the user's locked-memory limit,
+  ulimit -l, may be full` (`readiness.md`, 1).
 - **Waiting is the loop's call.** Submit takes how to wait: not at all
   (work is pending above), until a monotonic deadline (the earliest over
   every layer), or until a completion arrives (no deadline armed, which

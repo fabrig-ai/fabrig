@@ -21,6 +21,12 @@ pub enum Note {
     ReachPath {
         path: Box<[u8]>,
     },
+    /// A finite locked-memory budget that holds fewer rings than the worker has places.
+    Memlock {
+        limit_kib: u64,
+        agents: u64,
+        slots: u32,
+    },
     FenceRefused {
         run: u64,
         attempt: u64,
@@ -75,6 +81,11 @@ pub enum Note {
         attempt: u64,
         signal: &'static str,
         from: Option<u32>,
+    },
+    /// The agent could not start within the user's locked-memory limit.
+    AgentNoRoom {
+        run: u64,
+        attempt: u64,
     },
     /// An agent fault, when reported, once per attempt (domain/worker/hosted-runs.md, 1.3).
     AgentStopped {

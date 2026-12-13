@@ -1,6 +1,6 @@
 # shell: status
 
-2026-11-23. Where skein's code lags or departs from [shell.md](shell.md).
+2026-12-13. Where skein's code lags or departs from [shell.md](shell.md).
 
 `shell-startup.md`, section 1 has no known gap in closing a panic report with its thread's
 `panicked at` line and message after one forced backtrace. The fail-stop

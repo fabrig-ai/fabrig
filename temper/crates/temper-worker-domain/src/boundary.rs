@@ -279,6 +279,11 @@ pub enum Request {
         signal: smith_host_domain::parent::Signal,
         from: Option<u32>,
     },
+    /// The agent could not start within the user's locked-memory limit.
+    AgentNoRoom {
+        run: Token,
+        attempt: Token,
+    },
     /// The first agent fault of an attempt, before its answer (domain/worker/hosted-runs.md, 1.3).
     AgentStopped {
         run: Token,

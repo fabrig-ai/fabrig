@@ -141,6 +141,65 @@ process has exited and its tree is empty. temper's choices:
   list that proves no endpoint is a program; a chat whose ordinary
   source is one is refused before it starts, `HostRefused` in its
   status (`../agent/charter.md`, 5).
+- **Its agents' rings and the user's locked memory.** Each agent process
+  opens one io_uring ring, sized from its configuration (smith's
+  `protocol/agent.md`, 6). Kernels newer than 6.12 (Debian 14's 7.2
+  among them) charge every ring's pinned pages to the user's
+  locked-memory limit, `ulimit -l`, commonly 8 MiB: one budget for the
+  worker's own rings, every agent's, and whatever the project's programs
+  open under them (skein's `runtime/shell.md`, 3). With the ring's
+  submissions in batches, the stock agent pins 136 KiB: it always has a
+  program bound, Claude Code found or fetched (4,942 operations, a
+  completion queue of 8,192 entries). A configuration binding no program
+  pins 72 KiB (3,534 operations, 4,096 entries). Before, they pinned 676
+  and 340 KiB. So 8 MiB
+  holds 60 of the first, or 113 of the second, beside nothing else. A
+  box at its 12 default places holds some 1.7 MiB of rings with its own
+  (its serve's 72 KiB, its front's 16 KiB), leaving 6.3 MiB to the
+  project's programs; at `fleet.slots`' 32, some 4.3 MiB, leaving 3.7.
+  The limit is the user's to raise, and temper works within it.
+- **The start says when the budget holds fewer agents than its places.**
+  As it starts, once it has pinned its agent's configuration, a worker
+  on Linux reads its soft locked-memory limit (skein's
+  `locked_memory_limit`). Where it is limited, the agents it holds are
+  the limit less the worker process's own ring, over one agent's (skein's
+  `ring_bytes` of smith's `kernel_operations` for the pinned
+  configuration), rounded down, none below 0. Where that is fewer than
+  its slots, its journal says so once, beside its `reach:` lines (`reach.md`, 9):
+  `memlock: ulimit -l is 1024 KiB: room for 7 agents of this worker's 12
+  places, on a kernel that charges io_uring rings to it; raise memlock
+  in /etc/security/limits.conf`, the limit in KiB as `ulimit -l` shows
+  it. The count leaves out the front's, the TUI's and the project's
+  programs' rings, so it is the most the budget holds; and the worker
+  can't tell a kernel that charges rings from one that doesn't without
+  a probe, so the line says which it is about. Unlimited, or room for
+  every place: no line.
+- **An agent its host had no room for waits, saying why.** An agent whose
+  kernel was refused for want of memory exits 75, and smith's host ends
+  its start `NoRoom` (smith's `protocol/agent.md`, 6; `domain/host.md`,
+  4). The worker tells the hub `StartTransient` with the words `the
+  agent could not start: the user's locked-memory limit, ulimit -l, is
+  full; raise memlock in /etc/security/limits.conf`, 121 bytes, within a
+  task's reason (jig's `domain/hosts/charters.md`, 4). The engine counts
+  an infrastructure failure: it spends none of the task's tries for its
+  agent, backs off from 10 seconds up to 5 minutes, and its retry
+  notice, and past its 12 tries its hold, carry those words (jig's
+  `domain/tasks/lifecycle-holds.md`, 1). Its journal says it at once:
+  `<binary> worker: run <run> attempt <attempt>: its agent could not
+  start: the user's locked-memory limit, ulimit -l, is full; the run
+  tries again. Raise memlock in /etc/security/limits.conf, or
+  LimitMEMLOCK= for a systemd service`.
+  - **Not busy:** a busy refusal keeps the worker out of placement until
+    a slot frees there, which on a worker running nothing never comes
+    when the budget is the user's other programs', and carries no words.
+  - **No cap by the budget:** the worker doesn't hold its agents to the
+    count its start reads. It can't see the budget: any program of the
+    user's, the project's own among them, may hold any of it, and a
+    kernel that charges nothing makes the count wrong the other way,
+    throttling a host with room. Room that comes and goes is met by
+    waiting; a limit too small for the places is said at the start.
+  - **No fallback:** the agent doesn't take the readiness backend for
+    want of memory (skein's `runtime/readiness.md`, 1).
 
 ## 2. Open questions
 
@@ -157,3 +216,17 @@ process has exited and its tree is empty. temper's choices:
   design of keeping them starts from who may read them
   (`../../draft/dogfood-hacks.md`, 2.12 and 2.13). Default: nothing past what an
   agent's document asks its trace to keep.
+
+- **An agent's operations under 4,096.** The stock agent with a program
+  bound counts 4,942 operations, and the kernel rounds its completion
+  queue up to 8,192 entries; under 4,096 it would pin 72 KiB, not 136
+  (section 1). That lowers the profile's bounds, its conversations or
+  calls, which are the agent's capacity, not the ring's. Default: as
+  they stand, while a box's agents fit its user's budget with room to
+  spare.
+
+- **A relay's or a list's kernel refused for memory.** A program's relay
+  and a model list each open a ring of their own, of 8 KiB, and one
+  refused for want of memory fails as any of their failures does, the
+  relay's as its program's, the list's as the list's. Default: as they
+  stand, until one is seen.

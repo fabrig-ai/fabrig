@@ -234,3 +234,18 @@ agent that refuses a start for want of room, as smith does when it is
 busy, says so (`FromAgent::StartBusy`), and the hub answers the start
 refused busy, as at its entrance: no failure, placed again
 (../engine/fleet.md).
+
+An agent its host could not start for now, for a cause that is the
+host's and neither the run's nor the agent's (temper's: its user's
+locked-memory budget full), says so with words naming the cause and
+what to do about it (`FromAgent::StartTransient`), in place of its
+`Gone`. The hub answers the start as a transient preparation failure,
+those words its detail (`hub.md`, 3): an infrastructure failure, whose
+tries are its own and none of the agent's, whose backoff is the
+longer, and whose retry notice and, past its tries, hold carry the
+words (../tasks/lifecycle-holds.md, 1). It is not refused busy: a busy
+refusal keeps the worker out of placement until one of its slots frees
+(../engine/fleet.md, 2), which on a worker running nothing, whose
+user's budget other programs hold, never comes; and a busy refusal
+carries no words. A run cancelled before it keeps its cancellation, as
+with `Gone`.

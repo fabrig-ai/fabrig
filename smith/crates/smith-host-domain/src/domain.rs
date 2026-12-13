@@ -337,7 +337,7 @@ fn from_process(
     let agent = current(domain, token)?;
     match event {
         process::Event::Spawned { process, .. } => tree::spawned(agent, token, process, env, out),
-        process::Event::Unspawned { detail, .. } => tree::unspawned(agent, &detail, env, out),
+        process::Event::Unspawned { exit, detail, .. } => tree::unspawned(agent, exit, &detail, env, out),
         process::Event::Sent { .. } => send_terminal(agent, false, env),
         process::Event::Unsent { .. } => send_terminal(agent, true, env),
         process::Event::Received { message, .. } => {

@@ -41,29 +41,30 @@ struct Case {
 // 16-byte line slot and an encoded option tag, even with no line. With `wake`'s 40-byte cell,
 // 4-byte name and line, these account for 331 owned bytes; with `wake`'s 18 bytes of name
 // and framing plus its line, they account for 230 encoded bytes.
+// The overlay adds to the stock text, so both variants count the inherited-red guidance.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
-        room: 233_824,
+        room: 233_554,
         wakes: [
-            (16_907_763_311_109_457_311, 45_041, 43_705),
-            (15_993_860_648_546_553_992, 34_589, 33_253),
-            (1_404_801_606_266_852_530, 37_191, 35_855),
+            (1_261_920_433_007_038_982, 45_311, 43_975),
+            (2_908_373_334_460_012_903, 34_859, 33_523),
+            (7_758_736_050_745_869_949, 37_461, 36_125),
         ],
     },
     Case {
         charter: 5,
         overlay: true,
-        room: 233_414,
+        room: 233_144,
         wakes: [
-            (8_493_955_956_357_351_398, 45_406, 44_070),
-            (11_043_261_525_064_477_010, 34_895, 33_559),
-            (12_053_015_987_405_810_750, 37_542, 36_206),
+            (3_969_120_848_325_434_679, 45_676, 44_340),
+            (4_119_526_956_682_118_771, 35_165, 33_829),
+            (8_158_365_061_738_426_353, 37_812, 36_476),
         ],
     },
-    Case { charter: 2, overlay: false, room: 261_761, wakes: [(14_444_062_314_926_797_724, 16_944, 16_436); 3] },
-    Case { charter: 2, overlay: true, room: 261_586, wakes: [(16_640_175_290_359_084_973, 17_119, 16_611); 3] },
+    Case { charter: 2, overlay: false, room: 261_621, wakes: [(979_551_115_119_210_802, 17_084, 16_576); 3] },
+    Case { charter: 2, overlay: true, room: 261_446, wakes: [(5_500_770_930_834_594_199, 17_259, 16_751); 3] },
 ];
 
 #[test]

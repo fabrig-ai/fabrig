@@ -401,21 +401,28 @@ const fn exceeded(which: &agent::Limit) -> Option<host::Bound> {
     }
 }
 
-/// What smith refused of a start before any process ran, in words for
-/// operators; nothing for an agent that started.
-pub(crate) const fn unstarted(end: agent::End) -> Option<&'static [u8]> {
+/// Starts that need a typed hub terminal rather than `Gone`
+/// (temper/docs/design/domain/worker/agent-processes.md, 1).
+pub(crate) fn unstarted(owner: Token, end: agent::End) -> Option<host::FromAgent> {
     match end {
-        agent::End::Busy => Some(b"busy"),
-        agent::End::Invalid(invalid) => Some(match invalid {
-            agent::Invalid::Messages => b"messages",
-            agent::Invalid::Activation => b"activation",
-            agent::Invalid::Charter => b"charter",
-            agent::Invalid::Transcript => b"transcript",
-            agent::Invalid::Answered => b"answered calls",
-            agent::Invalid::Directories => b"directories",
-            agent::Invalid::Grants => b"grants",
-            agent::Invalid::Limits => b"limits",
+        agent::End::Busy => Some(host::FromAgent::StartBusy { owner }),
+        agent::End::NoRoom => Some(host::FromAgent::StartTransient {
+            owner,
+            why: Box::from(b"the agent could not start: the user's locked-memory limit, ulimit -l, is full; raise memlock in /etc/security/limits.conf".as_slice()),
         }),
+        agent::End::Invalid(invalid) => {
+            let (cause, why): (host::StartCause, &[u8]) = match invalid {
+                agent::Invalid::Messages => (host::StartCause::Other, b"messages"),
+                agent::Invalid::Activation => (host::StartCause::Other, b"activation"),
+                agent::Invalid::Charter => (host::StartCause::Other, b"charter"),
+                agent::Invalid::Transcript => (host::StartCause::Transcript, b"transcript"),
+                agent::Invalid::Answered => (host::StartCause::Other, b"answered calls"),
+                agent::Invalid::Directories => (host::StartCause::Other, b"directories"),
+                agent::Invalid::Grants => (host::StartCause::Other, b"grants"),
+                agent::Invalid::Limits => (host::StartCause::Other, b"limits"),
+            };
+            Some(host::FromAgent::StartRefused { owner, cause, why: Box::from(why) })
+        }
         agent::End::Unspawned | agent::End::Exited { .. } | agent::End::Settled => None,
     }
 }

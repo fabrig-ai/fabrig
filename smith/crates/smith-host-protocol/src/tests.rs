@@ -277,6 +277,7 @@ fn refused_reach_reports_the_kernel_words_in_unspawned() {
     process.from_io(Time::from_nanos(2), IoEvent::Closed { owner }, &mut above, &mut below);
     assert_eq!(above.pop(), Some(crate::ProcessEvent::Unspawned {
         agent,
+        exit: None,
         detail: b"reach rule 1 failed: ENOENT (2); check its root, path and rights, and let the container's seccomp profile admit Landlock calls".as_slice().into(),
     }));
     assert!(above.is_empty());
@@ -303,8 +304,9 @@ fn refused_spawn_reports_one_unspawned_terminal() {
     );
     process.from_io(Time::from_nanos(2), IoEvent::Closed { owner: io_owner }, &mut above, &mut below);
     match above.pop().expect("one terminal") {
-        crate::ProcessEvent::Unspawned { agent: observed, detail } => {
+        crate::ProcessEvent::Unspawned { agent: observed, exit, detail } => {
             assert_eq!(observed, agent);
+            assert_eq!(exit, None);
             assert!(detail.is_empty());
         }
         other => panic!("unexpected event: {other:?}"),
@@ -411,8 +413,9 @@ fn expired_opening_kills_child_and_keeps_errors_tail() {
         process.from_io(Time::from_nanos(104), IoEvent::Closed { owner }, &mut above, &mut below);
     }
     match above.pop().expect("unspawned") {
-        crate::ProcessEvent::Unspawned { agent: observed, detail } => {
+        crate::ProcessEvent::Unspawned { agent: observed, exit, detail } => {
             assert_eq!(observed, agent);
+            assert_eq!(exit, Some(skein_io::kernel::Exit::Code(1)));
             assert_eq!(&*detail, b"cdef");
         }
         other => panic!("unexpected event: {other:?}"),
@@ -708,7 +711,7 @@ fn a_hosts_standard_error_keeps_its_last_bytes_whatever_its_deliveries() {
             }
             assert_eq!(
                 above.pop(),
-                Some(crate::ProcessEvent::Unspawned { agent: Token::new(7), detail: Box::from(expected) })
+                Some(crate::ProcessEvent::Unspawned { agent: Token::new(7), exit: None, detail: Box::from(expected) })
             );
             assert!(above.is_empty());
         }
