@@ -137,14 +137,10 @@
   requires more than `forge.change_policy.gates` is refused, naming
   the limit and the configured and required counts. A gate a changed
   rule drops is no longer waited on, and a review already running for it
-  reports as an advisory one: its verdict starts no repair and holds
-  nothing. This holds for a change of no way as for a way's: a gate
-  only a rule asked for goes with the rule, while the change's own,
-  its parameters, a plan's and a follow's, stay. A new build whose
-  stock asks less is a changed rule too: each live change takes the
-  rules it holds at its first step after the start, so a change waiting
-  on a gate the new build's rules don't ask lands once what they ask
-  holds.
+  reports as an advisory one. A new build whose stock asks less owes a
+  change made before it nothing: it may go on waiting for what the
+  former stock asked, while a change made after takes only what the new
+  build's rules ask (the user, 2026-12-13).
 - **Valid at a head, and carried over clean updates.** A verdict is given
   at a head. Each gate says which later heads it still counts at
   (`freshness`): *exact*, the head itself; *clean*, every head reached

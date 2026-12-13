@@ -2,7 +2,7 @@
 
 2026-12-13. Where the tree's code lags or departs from [gates.md](gates.md).
 
-- **Not yet:** 1, *Asked for by the change, the project and the plan*: a change of no way keeps a gate only a rule asked for after the rule drops it, so a change a new build restores still waits on it (`temper-engine-domain-forge/src/standing.rs`, `step_gates`) [in flight: change 40463].
+- **Not yet:** 1, *Asked for by the change, the project and the plan*: a change of no way keeps a gate only a rule asked for after the rule drops it, where the rules' gates are taken at each step (`temper-engine-domain-forge/src/standing.rs`, `step_gates`).
 - **Not yet:** 2, *The usual rule*, and 3: the stock's rule 1 still asks gate 1, and the stock fallback is kept apart from an explicit rule for sharing a capped review [in flight: change 40463].
 
 
