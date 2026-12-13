@@ -34,7 +34,7 @@ fn driver(follows: &[(u32, Option<&[u8]>)]) -> (Driver, jig_domain_core::Templat
     limits.tasks.tasks = CHARTERS + 4;
     limits.tasks.project_tasks = CHARTERS + 4;
     limits.tasks.project_goals = CHARTERS + 4;
-    limits.people.requests = 16;
+    limits.people.requests = CHARTERS; // The starts can all be held at once.
     limits.people.inbox_tasks = 2 * limits.tasks.tasks;
     limits.people.inbox_recipients = 256;
     limits.documents.executors = CHARTERS;
@@ -217,10 +217,10 @@ fn roles_append_live_standing_charters_once_and_no_follows() {
     let role = start(&mut driver, session, &template, 50, 13);
     assert_eq!(driver.task(role).expect("live role").label, 3);
     let initial = cards(&mut driver, session);
-    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13]);
-    assert_eq!(initial[3].1, "Status agent");
-    assert_eq!(initial[4].1, "Standing role");
-    assert_eq!(initial[4].2, "For each standing role: owns its work for the project's life and keeps its status");
+    assert_eq!(initial.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 9, 13]);
+    assert_eq!(initial[2].1, "Status agent");
+    assert_eq!(initial[3].1, "Standing role");
+    assert_eq!(initial[3].2, "For each standing role: owns its work for the project's life and keeps its status");
 
     cancel(&mut driver, session, 51, role);
     // Task number order is the opposite of charter order.
@@ -231,11 +231,11 @@ fn roles_append_live_standing_charters_once_and_no_follows() {
     let ended = start(&mut driver, session, &template, 56, 15);
     cancel(&mut driver, session, 57, ended);
     let got = cards(&mut driver, session);
-    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 4, 9, 13, 14]);
-    assert_eq!(got[4], initial[4], "two roles under 13 still give one card");
-    assert_eq!(got[5].1, "Standing role");
+    assert_eq!(got.iter().map(|(number, _, _)| *number).collect::<Vec<_>>(), [1, 2, 9, 13, 14]);
+    assert_eq!(got[3], initial[3], "two roles under 13 still give one card");
+    assert_eq!(got[4].1, "Standing role");
     assert_eq!(
-        got[5].2,
+        got[4].2,
         "For each standing role: Routes what comes in to its area's owner, and triages what fits no area."
     );
 }
@@ -245,7 +245,8 @@ fn roles_have_room_for_every_configured_charter_not_just_sixteen_cards() {
     let (mut driver, template) = driver(&[]);
     let session = driver.session();
     for number in 1..=CHARTERS {
-        if ![1, 2, 4, 9].contains(&number) {
+        // Only chat, coding and status have cards without a standing task in this project.
+        if ![1, 2, 9].contains(&number) {
             start(&mut driver, session, &template, u8::try_from(number).unwrap() + 50, number);
         }
     }
