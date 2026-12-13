@@ -144,8 +144,8 @@ fn a_cancelled_change_wakes_the_chat_that_asked() {
 
 #[test]
 fn a_finish_refusal_wakes_with_the_hooks_tail() {
-    let (mut world, chat, change, _) = opened(adopted(unadopted().with_finish_job()), wire::FinishHook::Other);
     const TAIL: &str = "hook refused\u{2028}lint output";
+    let (mut world, chat, change, _) = opened(adopted(unadopted().with_finish_job()), wire::FinishHook::Other);
     delegate::refuse_finish_with(&mut world, TAIL.as_bytes());
     wait_end(&mut world, change);
     let line = unlanded(change, "failed: hook refused lint output");
@@ -212,7 +212,7 @@ fn a_closing_chat_does_not_hear_its_changes_end() {
     cancel_task_with_key(&mut world, change, CANCEL);
     assert!(live_task(&world, chat).grace.is_some(), "the change ends in the chat's close grace");
     assert_eq!(copy(&world, chat).work_lines, 0);
-    assert!(end_lines(&world, chat).is_empty());
+    assert_eq!(end_lines(&world, chat), []);
     assert_eq!(runs(&world, chat), 2);
     world.close();
 }
@@ -225,7 +225,7 @@ fn red_ci_holds_the_change_without_an_end_line() {
     world.until(Until::Ready);
     let row = world.store.change(change).expect("the held change");
     let change::State::Held { hold, .. } = row.change.state else { panic!("red CI holds the change") };
-    assert!(end_lines(&world, chat).is_empty());
+    assert_eq!(end_lines(&world, chat), []);
     let prefix = format!("Change {change}: ");
     assert!(live_task(&world, chat).inbox.iter().any(|word| {
         word.words.strip_prefix(prefix.as_bytes()) == Some(hold.words.as_ref())
