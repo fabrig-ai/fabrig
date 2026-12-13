@@ -86,13 +86,14 @@ fn advance(change: &Change, facts: &Facts, standing: &Heard, now: Wall, limits: 
     {
         return no_change(next, contained_words(b"its head ", head));
     }
-    if let State::WaitingCopy { holder, head } = next.state {
+    if let State::WaitingCopy { holder, head, ref why } = next.state {
         if facts.copy_holder == Some(holder) {
             if facts.behind.is_none()
                 && let Some(observed) = facts.branch
                 && observed != head
             {
-                return hold_copy(next, holder, observed, b"Change moved", now);
+                let why = why.clone();
+                return hold_copy(next, holder, observed, why, b"Change moved", now);
             }
             return Stepped { took: None, change: next, decision: Decision::Wait { until: None } };
         }
@@ -2259,7 +2260,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             Repair::Owner { .. } => copy_of(b"An owner requested changes in temper"),
             Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
         };
-        return hold_copy(change, holder, head, &words, now);
+        return hold_copy(change, holder, head, why, &words, now);
     }
     if let Repair::Gate(number) = why
         && let Some(review) = capped_review(&change, number)
@@ -2291,10 +2292,10 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
     Stepped { took: None, change, decision: Decision::Delegate(Delegate::Repair(why)) }
 }
 
-/// Retain the repair head behind both the hold and the released wait.
+/// Retain the repair head and reason behind both the hold and the released wait.
 #[must_use]
-pub fn hold_copy(mut change: Change, holder: u64, head: [u8; 32], what: &[u8], now: Wall) -> Stepped {
-    change.state = State::WaitingCopy { holder, head };
+pub fn hold_copy(mut change: Change, holder: u64, head: [u8; 32], why: Repair, what: &[u8], now: Wall) -> Stepped {
+    change.state = State::WaitingCopy { holder, head, why };
     change.last_head = Some(head);
     change.released = None;
     let mut stepped = hold(change, Cause::Copy { holder }, now);

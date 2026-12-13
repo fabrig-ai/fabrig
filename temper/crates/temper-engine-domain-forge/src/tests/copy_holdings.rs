@@ -16,7 +16,7 @@ fn waiting() -> (Domain, ChangeRow) {
     let mut row = fixtures::opening_row();
     row.repository = repository.provider;
     row.opened_source = Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: None, finish: None });
-    row.change.state = change::State::WaitingCopy { holder: CHAT, head: HEAD };
+    row.change.state = change::State::WaitingCopy { holder: CHAT, head: HEAD, why: change::Repair::Ci };
     let mut copy = CopyRecord::new(CHAT, tag(repository.provider.forge, repository.provider.repository), HEAD);
     copy.change = Some(CopyChange { task: row.task, offer: 1, landed: false, onto: None, commit: Some(HEAD) });
     copy.repair_holding = Some(CopyHolding {
@@ -52,7 +52,7 @@ fn assert_settle(domain: &Domain, task: u64, out: &Queue<Request>) {
 #[test]
 fn holding_the_change_for_the_chat_again_settles_its_repair() {
     let (mut domain, mut row) = waiting();
-    row.change = change::hold_copy(row.change, CHAT, MOVED, b"Change moved", env().wall).change;
+    row.change = change::hold_copy(row.change, CHAT, MOVED, change::Repair::Ci, b"Change moved", env().wall).change;
     let mut out = Queue::uncapped();
     copy_repair::held(&mut domain, &row, &mut out);
     assert_settle(&domain, row.task, &out);

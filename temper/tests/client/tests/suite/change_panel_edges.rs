@@ -46,9 +46,11 @@ fn review(world: &mut ClientWorld, client: ClientId) -> u64 {
         tick(world);
         if let Some(panel) = &world.root(client).person().forge().panel()
             && let State::Shown(value) = &panel.state
-            && let Some(task) = &value.runs
+            && value.step == wire::Step::Gating
+            && let Some(task) = value.runs
+            && world.front().hosted_attempt(task).is_some()
         {
-            return *task;
+            return task;
         }
     }
     panic!(
@@ -139,6 +141,18 @@ fn finish_review(world: &mut ClientWorld, task: u64, result: jig_domain_tasks::T
     );
 }
 
+fn reject_review(world: &mut ClientWorld, delegate: u64) {
+    finish_review(
+        world,
+        delegate,
+        jig_domain_tasks::TaskResult::Verdict {
+            code: 2,
+            fields: Box::new([]),
+            words: b"repair the diff".as_slice().into(),
+        },
+    );
+}
+
 // client/forge/served.md, 2 and domain/forge/change/drift.md, 1: a closed pull holds at its current step.
 #[test]
 fn externally_closed_pull_holds_the_panel_at_gating() {
@@ -179,15 +193,7 @@ fn rejected_review_panel_names_the_gate_repair_reason() {
     let client = world.client(fixtures::PARTY, fixtures::task_page(task));
     let delegate = review(&mut world, client);
     let gate = panel(&world, client).gates.as_slice()[0].number;
-    finish_review(
-        &mut world,
-        delegate,
-        jig_domain_tasks::TaskResult::Verdict {
-            code: 2,
-            fields: Box::new([]),
-            words: b"repair the diff".as_slice().into(),
-        },
-    );
+    reject_review(&mut world, delegate);
     for _ in 0..150 {
         tick(&mut world);
     }
@@ -202,6 +208,32 @@ fn rejected_review_panel_names_the_gate_repair_reason() {
     assert_eq!(value.repairs.used, 1);
     assert!(value.runs.is_some(), "the named repair has an admitted delegate: {value:?}");
     assert_eq!(&value.gates.as_slice()[0].verdict, &wire::Verdict::Changes);
+}
+
+// domain/forge/change/repairs.md, 1: a handed change keeps what asked for its repair while held for its copy.
+#[test]
+fn a_copy_held_change_shows_its_gate_repair_on_the_task_page() {
+    use skein_fake_person::{Find, Step};
+
+    let (mut world, task) = change_world_with_producer(false);
+    let client = world.client(fixtures::PARTY, fixtures::task_page(task));
+    let delegate = review(&mut world, client);
+    let gate = panel(&world, client).gates.as_slice()[0].number;
+    reject_review(&mut world, delegate);
+    let line = format!("Repairing: gate {gate} asked for changes.");
+    world.person(
+        client,
+        vec![
+            Step::See { find: Find::text(line.as_bytes()), within: fixtures::WITHIN },
+            Step::See {
+                find: Find::text(b"Held while repairing: its copy is responsible for the repair."),
+                within: fixtures::WITHIN,
+            },
+            Step::Gone { find: Find::text(b"Repairing: CI failed at its head."), within: fixtures::WITHIN },
+        ],
+    );
+    let outcome = world.run(Until::Done);
+    assert!(matches!(outcome.verdict, skein_world::domain::Verdict::Passed), "copy repair: {outcome:?}");
 }
 
 // client/forge/served.md, 2: a cancelled change still has its panel when first opened afterwards.

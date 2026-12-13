@@ -156,7 +156,6 @@ impl Domain {
             (&row.change.state, None)
         };
         let step = match state {
-            change::State::WaitingCopy { .. } => PanelStep::repairing(&change::Repair::Ci),
             change::State::NoChange { .. } | change::State::Ended => PanelStep::Ended,
             change::State::Taking { .. } => PanelStep::Taking,
             change::State::Producing { .. } | change::State::WaitingProducer { .. } => PanelStep::Producing,
@@ -176,8 +175,9 @@ impl Domain {
             change::State::First { .. } => PanelStep::First,
             change::State::Updating { .. } => PanelStep::Updating,
             change::State::Resolving { .. } => PanelStep::Resolving,
-            change::State::Repairing { why: change::Repair::TemperDir { .. }, .. } => PanelStep::Gating,
-            change::State::Repairing { why, .. } => PanelStep::repairing(why),
+            change::State::Repairing { why: change::Repair::TemperDir { .. }, .. }
+            | change::State::WaitingCopy { why: change::Repair::TemperDir { .. }, .. } => PanelStep::Gating,
+            change::State::Repairing { why, .. } | change::State::WaitingCopy { why, .. } => PanelStep::repairing(why),
             change::State::Landing { .. } => PanelStep::Landing,
             change::State::Landed { merge, .. } => match self.verifications.get(&(row.repository, *merge)) {
                 Some(verification) => PanelStep::Verifying { merge: *merge, tiers: self.panel_tiers(verification) },

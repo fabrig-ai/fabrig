@@ -331,7 +331,7 @@ pub enum State {
     /// A repair delegate is outstanding.
     Repairing { requested: bool, why: Repair },
     /// A released copy hold waits here without starting a delegate.
-    WaitingCopy { holder: u64, head: Commit },
+    WaitingCopy { holder: u64, head: Commit, why: Repair },
     /// A merge at the named head is outstanding.
     Landing { head: Commit },
     /// Merged at this commit and verifying; `since` is when the top first saw the merge.

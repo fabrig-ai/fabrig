@@ -297,6 +297,24 @@ fn dev_cold_changes_default_person_goal_title_and_draft() {
     converts("change_cold", change_cold());
 }
 #[test]
+fn a_copy_wait_keeps_its_reason_and_defaults_for_dev() {
+    use temper_engine_domain_forge_change::{Repair, State};
+
+    const HOLDER: u64 = 8;
+    const GATE: u64 = 7;
+    const HEAD: [u8; 32] = [7; 32];
+    let (_, mut hot) =
+        fixtures::change_row(State::WaitingCopy { holder: HOLDER, head: HEAD, why: Repair::Gate(GATE) }).split();
+    let stored = d::Stored::ChangeHot(Box::new(hot.clone()));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(records::decode(&records::encode(&stored), &bounds).unwrap(), stored);
+    let mut dev = Dev::with_layout(DEV_050B8FE3D20E);
+    let row = dev.row(&stored, "change_hot");
+    hot.change.state = State::WaitingCopy { holder: HOLDER, head: HEAD, why: Repair::Ci };
+    assert_eq!(dev.read(&row, "change_hot"), d::Stored::ChangeHot(Box::new(hot)));
+}
+
+#[test]
 fn a_change_hot_round_trips_its_cohort_mark_and_defaults_it_for_dev() {
     let (_, mut hot) =
         fixtures::change_row(temper_engine_domain_forge_change::State::Gating { head: [7; 32], asked: Box::new([]) })

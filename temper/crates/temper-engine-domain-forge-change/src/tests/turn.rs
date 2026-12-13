@@ -630,6 +630,40 @@ fn a_preparations_conflict_uses_the_merge_job_before_a_resolution() {
 }
 
 #[test]
+fn a_copy_keeps_what_requested_its_repair_through_release() {
+    const HOLDER: u64 = 41;
+    const GATE: u64 = 7;
+    let clean = change(State::Checking { head: HEAD });
+    let updated = Change { clean: Box::new([BASE]), ..clean.clone() };
+    let gated = Change {
+        state: State::Gating { head: HEAD, asked: Box::new([GATE]) },
+        gates: Box::new([gate(GATE, Freshness::Exact)]),
+        ..clean.clone()
+    };
+    let green = Facts { copy_holder: Some(HOLDER), ..facts() };
+    let red = Facts { ci: Ci { head: HEAD, status: Status::Failed }, ..green.clone() };
+    let findings = Facts {
+        gates: Box::new([GateReport { revision: 0, number: GATE, head: HEAD, status: Status::Failed }]),
+        ..green.clone()
+    };
+    let reviewed = change(State::Queued { head: HEAD, ready_since: at(0) });
+    let review = Heard { review_request: Some(HEAD), ..heard() };
+    for (change, facts, heard, why) in [
+        (clean, &red, heard(), Repair::Ci),
+        (updated, &red, heard(), Repair::Semantic),
+        (gated, &findings, heard(), Repair::Gate(GATE)),
+        (reviewed, &green, review, Repair::Review { head: HEAD }),
+    ] {
+        let held = decide(&change, facts, &heard);
+        let wait = State::WaitingCopy { holder: HOLDER, head: HEAD, why };
+        assert_eq!(held.decision, Decision::Hold(Cause::Copy { holder: HOLDER }));
+        let State::Held { was, .. } = &held.change.state else { panic!("copy hold") };
+        assert_eq!(**was, wait);
+        assert_eq!(released(&held.change, at(2)).state, wait);
+    }
+}
+
+#[test]
 fn a_pinned_copy_landing_repair_waits_unheld_and_surrenders_only_at_its_head() {
     let candidate = [9; 32];
     let why = Repair::LandingAt { gate: 0, candidate, below: None, settled: None };
@@ -641,7 +675,7 @@ fn a_pinned_copy_landing_repair_waits_unheld_and_surrenders_only_at_its_head() {
         ..facts()
     };
     let copy = decide(&ready(), &f, &heard());
-    assert_eq!(copy.change.state, State::WaitingCopy { holder: 41, head: HEAD });
+    assert_eq!(copy.change.state, State::WaitingCopy { holder: 41, head: HEAD, why: why.clone() });
     assert_eq!(copy.took, Some(Took::Taken(17)));
     assert_eq!(copy.decision, Decision::Wait { until: None });
     assert_eq!(copy.change.repairs, 0);

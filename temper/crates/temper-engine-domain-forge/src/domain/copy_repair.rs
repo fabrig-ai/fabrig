@@ -25,7 +25,7 @@ pub(crate) fn news(d: &Domain, holder: u64, class: Class, words: &[u8], out: &mu
 
 pub(super) fn held(d: &mut Domain, row: &ChangeRow, out: &mut Queue<Request>) {
     let change::State::Held { was, hold } = &row.change.state else { return };
-    let change::State::WaitingCopy { holder, head } = **was else { return };
+    let change::State::WaitingCopy { holder, head, .. } = **was else { return };
     if hold.cause != (change::Cause::Copy { holder }) {
         return;
     }
@@ -55,7 +55,7 @@ pub(crate) fn pin(row: &ChangeRow) -> Option<change::CopyRepairPin> {
 
 /// The waiting state, evidence and waking holding are committed together.
 pub(super) fn landing_wait(d: &mut Domain, since: Wall, row: &ChangeRow, number: u32, out: &mut Queue<Request>) {
-    let change::State::WaitingCopy { holder, head } = row.change.state else { return };
+    let change::State::WaitingCopy { holder, head, .. } = row.change.state else { return };
     let Some(repair) = &row.copy_landing_repair else { return };
     if repair.handed.number != number || repair.head != head || live_holder(d, row) != Some(holder) {
         return;
@@ -150,7 +150,7 @@ impl Domain {
 
     fn waiting_copy_landing(&self, holder: u64, task: u64) -> Option<(Commit, &crate::CopyLandingRepair)> {
         let row = self.change(task)?;
-        let change::State::WaitingCopy { holder: owner, head } = row.change.state else { return None };
+        let change::State::WaitingCopy { holder: owner, head, .. } = row.change.state else { return None };
         let repair = row.copy_landing_repair.as_ref()?;
         if holder != owner || live_holder(self, row) != Some(holder) || repair.head != head || row.copy_update.is_some()
         {
@@ -162,7 +162,7 @@ impl Domain {
 
 pub(super) fn yes(d: &mut Domain, since: Wall, row: &ChangeRow, out: &mut Queue<Request>) {
     let change::State::Held { was, hold } = &row.change.state else { return };
-    let change::State::WaitingCopy { holder, head } = **was else { return };
+    let change::State::WaitingCopy { holder, head, .. } = **was else { return };
     if live_holder(d, row) != Some(holder) || row.copy_update.is_some() || row.change.released.is_some() {
         return;
     }
@@ -215,7 +215,7 @@ pub(crate) fn validate(d: &Domain, offer: &HandedOffer, task: u64) -> Result<Cop
     {
         state = was;
     }
-    let change::State::WaitingCopy { holder, head } = *state else {
+    let change::State::WaitingCopy { holder, head, .. } = *state else {
         return Err(LandRefusal::HeadMoved { change: task });
     };
     if holder != offer.holder || repair.head != head || live_holder(d, row) != Some(holder) {
@@ -408,13 +408,17 @@ fn refuse(
         row.copy_landing_repair = None;
     }
     if live_holder(d, row) == Some(update.holder) {
-        row.change = change::hold_copy(row.change.clone(), update.holder, head, words, env.wall).change;
+        let state = if let change::State::Held { was, .. } = &row.change.state { was } else { &row.change.state };
+        let change::State::WaitingCopy { why, .. } = state else {
+            unreachable!("an admitted copy update discharges a waiting copy repair");
+        };
+        row.change = change::hold_copy(row.change.clone(), update.holder, head, why.clone(), words, env.wall).change;
         held(d, row, out);
     } else if let Some(repair) = pin(row)
         && repair.head == head
     {
         // Surrender gives the failure back to repair policy after a fresh branch read.
-        row.change.state = change::State::WaitingCopy { holder: update.holder, head };
+        row.change.state = change::State::WaitingCopy { holder: update.holder, head, why: repair.why };
     } else {
         row.change = change::take_pushed_head(row.change.clone(), head, env.wall).change;
     }

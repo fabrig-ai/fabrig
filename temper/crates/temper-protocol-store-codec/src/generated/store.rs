@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x39, 0xf5, 0x5f, 0x84, 0x4c, 0x52, 0x5a, 0x48, 0x8d, 0x47, 0xd7, 0x56, 0xfe, 0xad, 0xbf, 0x85, 0x5b, 0xb7, 0x0a,
-    0xf3, 0x97, 0xfa, 0xdd, 0x0e, 0x5d, 0x92, 0x26, 0x3c, 0x12, 0x2c, 0x82, 0x3d,
+    0xb2, 0xf8, 0x27, 0x8a, 0x2d, 0xbd, 0xee, 0xb6, 0x7a, 0x41, 0xb5, 0x2b, 0xba, 0x72, 0x69, 0xec, 0x63, 0xe8, 0xdb,
+    0x9f, 0xb6, 0x52, 0x81, 0x5c, 0x88, 0x9f, 0x21, 0xc9, 0x0f, 0xf4, 0x3c, 0xd8,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4080,6 +4080,7 @@ pub mod paths {
     pub const JUDGING_TAIL: Path = Path::new("Judging (tail)");
     pub const WAITING_COPY_HOLDER: Path = Path::new("WaitingCopy.holder");
     pub const WAITING_COPY_HEAD: Path = Path::new("WaitingCopy.head");
+    pub const WAITING_COPY_WHY: Path = Path::new("WaitingCopy.why");
     pub const WAITING_COPY_TAIL: Path = Path::new("WaitingCopy (tail)");
     pub const CHANGE_LIVE_TAG: Path = Path::new("ChangeLive (tag)");
     pub const CHANGE_JUDGED_HEAD: Path = Path::new("ChangeJudged.head");
@@ -19907,6 +19908,7 @@ impl Record for Judging {
 pub struct WaitingCopy {
     pub holder: u64,
     pub head: [u8; 32],
+    pub why: Repair,
 }
 
 // Record: WaitingCopy.
@@ -19914,11 +19916,12 @@ impl WaitingCopy {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(32),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Named("Repair"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 40;
+    pub const ENCODED_AT_ZERO: u64 = 125;
 }
 
 impl Record for WaitingCopy {
@@ -19945,6 +19948,7 @@ impl Record for WaitingCopy {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::U64, &self.holder, limits, out, paths::WAITING_COPY_HOLDER)?;
         field::write(field::Fixed::<32>, &self.head, limits, out, paths::WAITING_COPY_HEAD)?;
+        field::write(field::Nested, &self.why, limits, out, paths::WAITING_COPY_WHY)?;
         Ok(())
     }
 
@@ -19952,6 +19956,7 @@ impl Record for WaitingCopy {
         Ok(Self {
             holder: field::read(field::U64, limits, reader, paths::WAITING_COPY_HOLDER)?,
             head: field::read(field::Fixed::<32>, limits, reader, paths::WAITING_COPY_HEAD)?,
+            why: field::read(field::Nested, limits, reader, paths::WAITING_COPY_WHY)?,
         })
     }
 }
@@ -20018,7 +20023,7 @@ impl ChangeLive {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 106;
+    pub const ENCODED_AT_ZERO: u64 = 126;
 }
 
 impl Record for ChangeLive {
@@ -20185,7 +20190,7 @@ impl ChangeState {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 165;
+    pub const ENCODED_AT_ZERO: u64 = 185;
 }
 
 impl Record for ChangeState {
@@ -21540,7 +21545,7 @@ impl Change {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 535;
+    pub const ENCODED_AT_ZERO: u64 = 555;
 }
 
 impl Record for Change {
@@ -47779,7 +47784,7 @@ impl ChangeHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2335;
+    pub const ENCODED_AT_ZERO: u64 = 2355;
 }
 
 impl Record for ChangeHot {
@@ -55417,7 +55422,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2336;
+    pub const ENCODED_AT_ZERO: u64 = 2356;
 }
 
 impl Record for Value {
@@ -55600,7 +55605,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2338;
+    pub const ENCODED_AT_ZERO: u64 = 2358;
 }
 
 impl Record for Row {

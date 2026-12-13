@@ -81,8 +81,8 @@ fn encode_live(value: &d::State) -> w::ChangeLive {
         d::State::Reopening { requested, retarget } => {
             w::ChangeLive::Reopening(w::Reopening { requested: *requested, retarget: *retarget })
         }
-        d::State::WaitingCopy { holder, head } => {
-            w::ChangeLive::WaitingCopy(w::WaitingCopy { holder: *holder, head: *head })
+        d::State::WaitingCopy { holder, head, why } => {
+            w::ChangeLive::WaitingCopy(w::WaitingCopy { holder: *holder, head: *head, why: encode_repair(why) })
         }
         d::State::Checking { head } => w::ChangeLive::Checking(w::ChangeHead { head: *head }),
         d::State::CancellingGates { head } => w::ChangeLive::CancellingGates(w::ChangeHead { head: *head }),
@@ -182,7 +182,9 @@ fn decode_live(value: w::ChangeLive) -> d::State {
             let w::Reopening { requested, retarget } = value;
             d::State::Reopening { requested, retarget }
         }
-        w::ChangeLive::WaitingCopy(value) => d::State::WaitingCopy { holder: value.holder, head: value.head },
+        w::ChangeLive::WaitingCopy(value) => {
+            d::State::WaitingCopy { holder: value.holder, head: value.head, why: decode_repair(value.why) }
+        }
         w::ChangeLive::Checking(value) => {
             let w::ChangeHead { head } = value;
             d::State::Checking { head }
