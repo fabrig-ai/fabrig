@@ -6,9 +6,6 @@
 - **Not yet:** 1, *Its build places too, and its bound counts only them*: fabrig's check takes a hold's first line as held, a `waiting` line included, and tells smith of no wait (`tools/tiers/run`, `hold`) [in flight: change 9657].
 - **Not yet:** 1, *Its build places too, and its bound counts only them*: smith counts a check's bound from its start, its waits included (`smith-domain-run/src/land.rs`, `next`) [in flight: change 9658].
 - **Not yet:** 1, *The base's build has a target of its own*: the check's base runs inherit its `CARGO_TARGET_DIR`, or none (`tools/pre-pr/pre_pr.py`, `judge_base`) [in flight: change 9655].
-- **Not yet:** 1, *Its agents' rings and the user's locked memory*: an agent's ring pins 676 KiB with a program bound and 340 without, its submission queue as long as its completion queue (skein's `linux/ring.rs`) [in flight: change 40507].
-- **Not yet:** 1, *The start says when the budget holds fewer agents than its places*: no worker reads its locked-memory limit or says what it holds [in flight: change 40511].
-- **Not yet:** 1, *An agent its host had no room for waits, saying why*: an agent refused memory goes as an unstarted agent, spending the task's tries for its agent, and the journal says nothing (`temper-worker-domain/src/agents.rs`, `ended`) [in flight: change 40510].
 
 `agent-processes.md`, section 1's agent program is the worker's named program: the box's
 `temper-box internal agent AGENT.json` or a deployment's `temper-agent

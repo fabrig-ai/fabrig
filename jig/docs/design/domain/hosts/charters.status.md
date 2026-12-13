@@ -9,7 +9,6 @@
   `message_record`), as `jig_protocol_charter::message` does.
   [in flight: change 30062]
    contained agent trees remain `README.status.md`, 8.
-- **Not yet:** 4: the hub takes no `FromAgent::StartTransient`; an agent its host could not start for now can only go, an agent failure (`jig-domain-host/src/hosted.rs`, `gone`) [in flight: change 40509].
 - **Departs:** the whole document: a run with no `deliver` keeps the shell its policy
   grants, where the section has it inspect alone: `charter`
   (`jig/crates/jig-protocol-charter/src/charter.rs`) narrows `modify`
