@@ -30,8 +30,14 @@ fn idle(kind: Kind, origins: &[LogOrigin], capacity: u32) -> StepFixture {
     }
     StepFixture::new(settings)
 }
-fn held(h: &StepFixture) -> &List<LogOrigin> {
-    &h.component.forges.get(0).expect("forge").base.forge.log_origins
+fn held(h: &StepFixture) -> List<LogOrigin> {
+    let origins = &h.component.forges.get(0).expect("forge").base.origins;
+    let mut listed = List::with_capacity(origins.capacity());
+    for index in 0..origins.len() {
+        let origin = origins.resolved(index).expect("listed origin");
+        listed.push(origin.clone()).expect("listed origin bound");
+    }
+    listed
 }
 fn append(h: &mut StepFixture, origin: LogOrigin) {
     h.send(Request::LogOrigin { forge: fixtures::FORGE, origin });

@@ -129,6 +129,27 @@ fn github_redirect_parse() {
 }
 
 #[test]
+fn github_results_family_matches_the_whole_origin() {
+    for (host, tls, port, expected) in [
+        (b"productionresultssa0.blob.core.windows.net".as_slice(), true, 443, true),
+        (b"productionresultssa31.blob.core.windows.net", true, 443, true),
+        (b"productionresultssa007.blob.core.windows.net", true, 443, true),
+        (b"PRODUCTIONRESULTSSA31.BLOB.CORE.WINDOWS.NET", true, 443, true),
+        (b"productionresultssa1.blob.core.windows.net.example.test", true, 443, false),
+        (b"productionresultssa1x.blob.core.windows.net", true, 443, false),
+        (b"productionresultssa.blob.core.windows.net", true, 443, false),
+        (b"xproductionresultssa1.blob.core.windows.net", true, 443, false),
+        (b"a.productionresultssa1.blob.core.windows.net", true, 443, false),
+        (b"productionresultssa1.blob.core.windows.net", true, 444, false),
+        (b"productionresultssa1.blob.core.windows.net", false, 443, false),
+        (b"productionresultssa1.blob.core.windows.net", false, 80, false),
+    ] {
+        let origin = redirect::Origin { tls, host: Box::from(host), port };
+        assert_eq!(redirect::RESULTS.holds(&origin), expected, "{origin:?}");
+    }
+}
+
+#[test]
 fn github_guid() {
     let text = b"00112233-4455-6677-8899-aabbccddeeff";
     let expected = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff];

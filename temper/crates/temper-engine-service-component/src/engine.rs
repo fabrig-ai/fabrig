@@ -1290,7 +1290,8 @@ pub(crate) fn forge_pass(engine: &mut Engine) {
             skein_forge_connection::Event::Fact { forge, fact: skein_forge_connection::Fact::Origin { origin } } => {
                 crate::forge::origins::refused(engine, forge, origin);
             }
-            skein_forge_connection::Event::Fact { fact: skein_forge_connection::Fact::Gap, .. } => {}
+            skein_forge_connection::Event::Resolve { .. }
+            | skein_forge_connection::Event::Fact { fact: skein_forge_connection::Fact::Gap, .. } => {}
             skein_forge_connection::Event::Fact {
                 forge,
                 fact: skein_forge_connection::Fact::IgnoredPush { repository },

@@ -158,6 +158,14 @@ impl Store {
         }
         self.prune();
     }
+    pub fn forget_origin(&mut self, forge: u16, origin: u32) {
+        for entry in &mut self.entries {
+            if entry.key.forge == forge && entry.key.origin == Some(origin) {
+                entry.current = false;
+            }
+        }
+        self.prune();
+    }
     pub fn drop_key(&mut self, key: &Key) {
         for entry in &mut self.entries {
             if entry.key == *key {

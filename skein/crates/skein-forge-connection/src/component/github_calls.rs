@@ -175,7 +175,8 @@ impl Common {
         let (call, id) = holder;
         let waiting = self.waiting.get_mut(id).expect("call");
         if github.plan.is_none()
-            && base.forge.log_origins.is_empty()
+            && base.origins.is_empty()
+            && base.forge.log_family.is_none()
             && let Some(api::Op::Read(api::Read::Job { .. })) = waiting.op.as_ref()
         {
             self.finish(call, id, Err(api::Error::Refused), up);
@@ -213,7 +214,13 @@ impl Common {
             self.finish(call, id, Ok(answer), up);
             return;
         }
-        match self.assign(call, id, github.origin(), base, env, io) {
+        let origin = github.origin();
+        if let Some(index) = origin
+            && base.origins.resolved(index).is_none()
+        {
+            return;
+        }
+        match self.assign(call, id, origin, base, env, io) {
             calls::Assigned::Waits => return,
             calls::Assigned::Held => {}
             calls::Assigned::New => github.exchange = crate::connection::github::Exchange::new(),

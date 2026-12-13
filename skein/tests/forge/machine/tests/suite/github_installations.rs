@@ -37,6 +37,7 @@ fn changes(world: &Machine) -> Vec<InstallationChange<'_>> {
                 (*installation, account.as_ref().map(|account| (account.id, account.login.as_ref())), *change)
             }
             Event::Fact { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Answered(_)
             | Event::Hint(_)
@@ -122,6 +123,7 @@ fn overflow_keeps_a_later_accepted_installation() {
         | Event::Stopped { .. }
         | Event::Listening { .. }
         | Event::ListenerLost
+        | Event::Resolve { .. }
         | Event::Closed => panic!("fact collection"),
     }
     assert_eq!(world.connected_forges(), &[FORGE]);

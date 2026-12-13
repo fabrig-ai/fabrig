@@ -625,6 +625,7 @@ fn calls_are_not_connected_before_connect_then_wait_until_connected() {
             }
             connection::Event::Installation { .. }
             | connection::Event::Fact { .. }
+            | connection::Event::Resolve { .. }
             | connection::Event::GitToken { .. }
             | connection::Event::Hint(_)
             | connection::Event::ListenerLost

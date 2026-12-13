@@ -44,6 +44,7 @@ fn changes(gh: &mut GitHub) -> List<(u64, Option<Account>, Change)> {
             }
             Some(
                 Event::Fact { .. }
+                | Event::Resolve { .. }
                 | Event::GitToken { .. }
                 | Event::Answered(_)
                 | Event::Hint(_)
@@ -75,6 +76,7 @@ fn fact(gh: &mut GitHub) -> Option<Fact> {
         None => None,
         Some(
             Event::Installation { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Answered(_)
             | Event::Hint(_)

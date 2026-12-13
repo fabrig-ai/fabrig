@@ -1,6 +1,6 @@
 use skein_forge::{
     api::{self, Answer as Value, Error, Op, Read},
-    github::redirect::Origin,
+    github::redirect::{Family, Origin, RESULTS},
 };
 use skein_forge_connection::{
     Access, Event, Fact, Request,
@@ -39,6 +39,14 @@ fn world(third_origin: Option<&[u8]>, blob_redirect: Option<&[u8]>, calls: &[&'s
     world_answers(third_origin, blob_redirect, calls.iter().copied().map(Answer::served).collect())
 }
 fn world_answers(third_origin: Option<&[u8]>, blob_redirect: Option<&[u8]>, answers: Vec<Answer>) -> Machine {
+    world_with_policy(third_origin, blob_redirect, answers, None)
+}
+fn world_with_policy(
+    third_origin: Option<&[u8]>,
+    blob_redirect: Option<&[u8]>,
+    answers: Vec<Answer>,
+    family: Option<Family>,
+) -> Machine {
     let mut settings = fixtures::settings();
     let forge = settings.forges.get_mut(0).expect("GitHub fixture");
     forge.kind = Kind::GitHub;
@@ -47,7 +55,10 @@ fn world_answers(third_origin: Option<&[u8]>, blob_redirect: Option<&[u8]>, answ
         user: 9,
         webhook_secret: None,
     });
-    forge.log_origins = job_log_origins();
+    forge.log_family = family;
+    if family.is_none() {
+        forge.log_origins = job_log_origins();
+    }
     let script = [
         "GET /app/installations?per_page=100&page=1",
         "GET /app/installations?per_page=100&page=2",
@@ -71,6 +82,101 @@ fn world_answers(third_origin: Option<&[u8]>, blob_redirect: Option<&[u8]>, answ
     );
     world.run_for(SECOND);
     world
+}
+
+const FAMILY_HOST: &[u8] = b"productionresultssa31.blob.core.windows.net";
+const BLOB_PORT: u16 = github::BLOB_ADDRESS.port();
+
+fn family_world(host: &[u8], port: u16, calls: &[&'static str]) -> Machine {
+    let location = format!("http://{}:{port}", std::str::from_utf8(host).expect("fixture DNS"));
+    world_with_policy(
+        Some(location.as_bytes()),
+        None,
+        calls.iter().copied().map(Answer::served).collect(),
+        Some(Family { tls: false, port: BLOB_PORT, ..RESULTS }),
+    )
+}
+
+fn resolve_asked(w: &Machine, count: usize) -> Origin {
+    assert_eq!(w.resolves().len(), count);
+    let Some(Event::Resolve { forge, origin: asked }) = w.resolves().last() else {
+        panic!("expected a resolution question");
+    };
+    assert_eq!((*forge, asked), (FORGE, &origin(FAMILY_HOST, BLOB_PORT)));
+    assert!(w.facts().is_empty());
+    asked.clone()
+}
+
+#[test]
+fn github_results_host_is_followed_after_resolution_and_reused() {
+    let mut w = family_world(FAMILY_HOST, BLOB_PORT, &[JOB, LOG, BLOB, JOB, LOG, BLOB]);
+    read(&mut w, 2, TAIL_BYTES);
+    let asked = resolve_asked(&w, 1);
+    assert!(w.answered(2).is_none());
+    assert!(w.blob_records().is_empty());
+    w.action(Request::LogOrigin {
+        forge: FORGE,
+        origin: LogOrigin { origin: asked, address: skein_io::Addr::Ip(github::BLOB_ADDRESS) },
+    });
+    w.run_for(SECOND);
+    let expected = Ok(Value::Job {
+        attempt: attempt(),
+        step: Some(fixture_step()),
+        log: Box::from(*b" failed\n"),
+        truncated: true,
+    });
+    terminal(&w, 2, FOLLOW_COST, &expected);
+    read(&mut w, 3, TAIL_BYTES);
+    terminal(&w, 3, FOLLOW_COST, &expected);
+    assert_eq!(w.resolves().len(), 1);
+    assert!(w.facts().is_empty());
+    assert_eq!(w.blob_records().len(), 2);
+    for blob in w.blob_records() {
+        assert!(!blob.authorization && !blob.range);
+    }
+    finish(&mut w, READY_REQUESTS + 2 * usize::try_from(FOLLOW_COST).unwrap());
+}
+
+#[test]
+fn github_unresolved_results_host_refuses_all_waiters_then_asks_again() {
+    let mut w = family_world(FAMILY_HOST, BLOB_PORT, &[JOB, LOG, JOB, LOG, JOB, LOG]);
+    for call in [2, 3] {
+        read(&mut w, call, TAIL_BYTES);
+        assert!(w.answered(call).is_none());
+    }
+    let asked = resolve_asked(&w, 1);
+    w.action(Request::Unresolved { forge: FORGE, origin: asked });
+    for call in [2, 3] {
+        terminal(&w, call, REFUSED_COST, &Err(Error::Refused));
+    }
+    read(&mut w, 4, TAIL_BYTES);
+    let asked = resolve_asked(&w, 2);
+    assert!(w.answered(4).is_none());
+    w.action(Request::Unresolved { forge: FORGE, origin: asked });
+    terminal(&w, 4, REFUSED_COST, &Err(Error::Refused));
+    assert!(w.blob_records().is_empty());
+    assert!(w.facts().is_empty());
+    finish(&mut w, READY_REQUESTS + 3 * usize::try_from(REFUSED_COST).unwrap());
+}
+
+#[test]
+fn github_results_host_lookalikes_are_refused_and_reported() {
+    for (host, port) in [
+        (b"productionresultssa1x.blob.core.windows.net".as_slice(), BLOB_PORT),
+        (b"productionresultssa1.blob.core.windows.net.example.test", BLOB_PORT),
+        (FAMILY_HOST, BLOB_PORT + 1),
+    ] {
+        let mut w = family_world(host, port, &[JOB, LOG]);
+        read(&mut w, 2, TAIL_BYTES);
+        terminal(&w, 2, REFUSED_COST, &Err(Error::Refused));
+        assert!(w.resolves().is_empty());
+        let [Event::Fact { forge, fact: Fact::Origin { origin: reported } }] = w.facts() else {
+            panic!("expected one fact for the lookalike");
+        };
+        assert_eq!((*forge, reported), (FORGE, &origin(host, port)));
+        assert!(w.blob_records().is_empty());
+        finish(&mut w, READY_REQUESTS + usize::try_from(REFUSED_COST).unwrap());
+    }
 }
 
 const BURIED_DIAGNOSTIC: &[u8] = b"Missing changes/40.md with the line: opened 2026-11-02T14:01:43Z";

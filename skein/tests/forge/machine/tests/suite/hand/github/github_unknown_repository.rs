@@ -479,6 +479,7 @@ fn discovery_waits_for_installation_changes_and_git_tokens() {
         Event::Installation { change, .. } => assert_eq!(change, skein_forge_connection::Change::Renamed),
         Event::GitToken { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::Answered(_)
         | Event::Hint(_)
         | Event::Listening { .. }
@@ -494,6 +495,7 @@ fn discovery_waits_for_installation_changes_and_git_tokens() {
         Event::GitToken { .. } => {}
         Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::Answered(_)
         | Event::Hint(_)
         | Event::Listening { .. }

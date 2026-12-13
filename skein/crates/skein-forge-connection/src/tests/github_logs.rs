@@ -56,6 +56,44 @@ fn start_refusals_name_each_origin_value() {
 }
 
 #[test]
+fn start_and_add_check_the_log_family() {
+    use crate::settings::{Kind, Owner, Transport};
+    use skein_forge::github::redirect::{Family, RESULTS};
+
+    let twin = Family { tls: false, port: LOG_PORT, ..RESULTS };
+    for (kind, tls, family, expected) in [
+        (Kind::Forgejo, false, twin, Err(Unusable::LogFamily { forge: FORGE })),
+        (Kind::GitHub, false, RESULTS, Err(Unusable::LogFamily { forge: FORGE })),
+        (Kind::GitHub, true, RESULTS, Ok(())),
+        (Kind::GitHub, false, twin, Ok(())),
+    ] {
+        let mut settings = settings();
+        let forge = settings.forges.get_mut(0).expect("forge");
+        forge.kind = kind;
+        forge.log_origins.clear();
+        forge.log_family = Some(family);
+        if tls {
+            forge.transport = Transport::Tls {
+                server_name: skein_tls::Name::new("api.example.test").expect("name"),
+                trust: f::trust(),
+            };
+        }
+        assert_eq!(
+            crate::limits::check(&f::limits(), &f::shared(), &settings),
+            expected,
+            "start: {kind:?}, {family:?}"
+        );
+        let owner = Owner { user_agent: settings.user_agent, word: settings.word, webhooks: settings.webhooks };
+        let forge = settings.forges.get(0).expect("forge");
+        assert_eq!(
+            crate::limits::check_added(&f::limits(), &f::shared(), &owner, forge),
+            expected,
+            "add: {kind:?}, {family:?}"
+        );
+    }
+}
+
+#[test]
 fn start_names_the_origin_count_past_its_bound() {
     let mut settings = settings();
     let forge = settings.forges.get_mut(0).expect("forge");

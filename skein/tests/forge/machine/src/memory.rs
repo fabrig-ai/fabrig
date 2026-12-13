@@ -234,6 +234,7 @@ impl World {
                     number: u16::try_from(at + 1).expect("forge"),
                     kind,
                     log_origins: List::with_capacity(0),
+                    log_family: None,
                     address: skein_io::Addr::Ip(([127, 0, 0, 1], 3000 + u16::try_from(at).expect("port")).into()),
                     transport: Transport::Tls { server_name: pki::name(), trust: trust.clone() },
                     access: None,
@@ -401,6 +402,7 @@ impl World {
                     self.seen.installations += 1;
                 }
                 Event::Closed => self.closed = true,
+                Event::Resolve { .. } => panic!("no log family configured"),
                 Event::Stopped { .. } | Event::ListenerLost => panic!("full fixture stopped: {event:?}"),
             }
             outside += span.end().net;

@@ -73,6 +73,7 @@ pub fn settings(
                 transport,
                 access: None,
                 log_origins: forge.log_origins.clone().unwrap_or(endpoint.log_origins),
+                log_family: None,
             })
             .expect("configured forge capacity");
     }
@@ -205,7 +206,7 @@ pub fn problems(unusable: skein_forge_connection::Unusable, found: &mut Problems
             b"io.output",
         ],
         Unusable::Zero | Unusable::Word => &[b"forge_component"],
-        Unusable::Origin { forge, .. } => {
+        Unusable::Origin { forge, .. } | Unusable::LogFamily { forge } => {
             found.push(forge_path(u32::from(forge)).member(b"log_origins"), What::Bound);
             return;
         }
@@ -251,6 +252,7 @@ pub fn indexed(
     | skein_forge_connection::Unusable::PlaintextName { forge }
     | skein_forge_connection::Unusable::Request { forge }
     | skein_forge_connection::Unusable::Origin { forge, .. }
+    | skein_forge_connection::Unusable::LogFamily { forge }
     | skein_forge_connection::Unusable::LogOrigins { forge, .. }
     | skein_forge_connection::Unusable::Address { forge } = &mut unusable
     {

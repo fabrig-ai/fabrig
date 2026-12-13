@@ -28,6 +28,7 @@ pub struct Harness {
     pub git_tokens: Option<List<Event>>,
     pub installation_events: Option<List<Event>>,
     pub facts: Option<List<Event>>,
+    pub resolves: List<(u16, skein_forge::github::redirect::Origin)>,
     pub hints: List<skein_forge_connection::hooks::Hinted>,
     pub component_heap: Option<CallHeap>,
     pub connected_count: u32,
@@ -72,6 +73,7 @@ impl Harness {
             git_tokens: if github { Some(List::with_capacity(32)) } else { None },
             installation_events: if github { Some(List::with_capacity(256)) } else { None },
             facts: if github { Some(List::with_capacity(32)) } else { None },
+            resolves: List::uncapped(),
             hints: List::with_capacity(32),
             component_heap: None,
             connected_count: 0,
@@ -123,6 +125,9 @@ impl Harness {
                 }
                 event @ Event::Fact { .. } => {
                     self.facts.as_mut().expect("GitHub fixture").push(event).expect("fixture facts fit");
+                }
+                Event::Resolve { forge, origin } => {
+                    self.resolves.push((forge, origin)).expect("resolution fixture");
                 }
                 event @ Event::GitToken { .. } => {
                     self.git_tokens.as_mut().expect("GitHub fixture").push(event).expect("fixture tokens fit");

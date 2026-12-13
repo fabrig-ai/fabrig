@@ -139,6 +139,8 @@ pub enum Unusable {
     LogOrigins { forge: u16, origins: u32, limit: u32 },
     /// A refused origin, including its dialect, name, address or missing TLS trust.
     Origin { forge: u16, origin: skein_forge::github::redirect::Origin },
+    /// A log family on a non-GitHub forge, or a TLS family without TLS trust.
+    LogFamily { forge: u16 },
     /// A limit is zero or a derived edge or capacity cannot be represented.
     Zero,
     /// Owner word outside its alphabet or length: terminal before begin.
@@ -470,6 +472,11 @@ fn check_forge(l: &Limits, s: &Shared, listener: bool, user_agent: &[u8], forge:
     Ok(())
 }
 fn check_origins(l: &Limits, s: &Shared, user_agent: &[u8], forge: &Forge, tls: bool) -> Result<(), Unusable> {
+    if let Some(family) = forge.log_family
+        && (forge.kind != Kind::GitHub || (family.tls && !tls))
+    {
+        return Err(Unusable::LogFamily { forge: forge.number });
+    }
     if forge.log_origins.len() > l.log_origins {
         return Err(Unusable::LogOrigins {
             forge: forge.number,

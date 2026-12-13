@@ -231,6 +231,7 @@ pub(crate) fn endpoint(
         transport,
         access: None,
         log_origins: log_origins(engine, forge)?,
+        log_family: None,
     })
 }
 

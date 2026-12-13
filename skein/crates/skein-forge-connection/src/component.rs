@@ -244,6 +244,7 @@ impl Component {
                     | Request::Connect { .. }
                     | Request::Installations { .. }
                     | Request::LogOrigin { .. }
+                    | Request::Unresolved { .. }
                     | Request::RefusedHint(_)
                     | Request::Refused(_)
                     | Request::Returned(_)
@@ -268,7 +269,11 @@ impl Component {
                 self.drive(env, up, io);
             }
             Request::LogOrigin { forge, origin } => {
-                self.log_origin(env, forge, origin);
+                self.log_origin(env, forge, origin, up, io);
+                self.drive(env, up, io);
+            }
+            Request::Unresolved { forge, origin } => {
+                self.unresolved(env, forge, &origin, up, io);
                 self.drive(env, up, io);
             }
             Request::Installations { forge, accepted } => {
@@ -843,7 +848,7 @@ impl Common {
     fn open_call_origin(
         &mut self,
         forge: &Forge,
-        origin: Option<u32>,
+        origin: Option<(u32, &crate::settings::LogOrigin)>,
         env: &Env<Limits>,
         io: &mut Queue<skein_io::Request>,
     ) -> Token {
@@ -856,7 +861,7 @@ impl Common {
         let id = self.connection_slab.insert(connection).expect("free connection slot");
         let _previous = self.connections.insert(owner, id).expect("connection index has room");
         let address = match origin {
-            Some(origin) => forge.log_origins.get(origin).expect("origin").address,
+            Some((_, origin)) => origin.address,
             None => forge.address,
         };
         io.push(skein_io::Request::Connect { owner, addr: address });

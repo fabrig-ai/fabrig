@@ -313,6 +313,7 @@ impl Listener {
                     }
                     Event::Installation { .. }
                     | Event::Fact { .. }
+                    | Event::Resolve { .. }
                     | Event::GitToken { .. }
                     | Event::Connected { .. }
                     | Event::Answered(_)

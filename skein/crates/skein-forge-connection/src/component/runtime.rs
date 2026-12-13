@@ -41,6 +41,7 @@ impl Component {
             let source = match &event {
                 Event::Installation { forge, .. }
                 | Event::Fact { forge, .. }
+                | Event::Resolve { forge, .. }
                 | Event::GitToken { forge, .. }
                 | Event::Connected { forge }
                 | Event::Stopped { forge, .. } => Some(*forge),

@@ -99,6 +99,7 @@ pub struct Machine {
     git_tokens: Vec<Event>,
     installation_events: Vec<Event>,
     facts: Vec<Event>,
+    resolves: Vec<Event>,
     hints: Vec<skein_forge_connection::hooks::Hinted>,
     log_script: VecDeque<String>,
     access_generations: BTreeMap<u16, Option<AccessGeneration>>,
@@ -204,6 +205,7 @@ impl Machine {
             git_tokens: Vec::new(),
             installation_events: Vec::new(),
             facts: Vec::new(),
+            resolves: Vec::new(),
             hints: Vec::new(),
             log_script: VecDeque::new(),
             access_generations,
@@ -272,6 +274,10 @@ impl Machine {
     #[must_use]
     pub fn facts(&self) -> &[Event] {
         &self.facts
+    }
+    #[must_use]
+    pub fn resolves(&self) -> &[Event] {
+        &self.resolves
     }
     /// Scenario access to the fake's installation store.
     pub fn github_installations_mut(&mut self) -> &mut skein_fake_forge_github::installations::Installations {
@@ -584,6 +590,7 @@ impl Machine {
             let name = match &event {
                 Event::Installation { .. } => "installation",
                 Event::Fact { .. } => "fact",
+                Event::Resolve { .. } => "resolve",
                 Event::GitToken { .. } => "git-token",
                 Event::Answered(_) => "answered",
                 Event::Stopped { .. } => "stopped",
@@ -602,6 +609,10 @@ impl Machine {
                 event @ Event::Fact { .. } => {
                     assert!(self.fake.is_some(), "GitHub fixture");
                     self.facts.push(event);
+                }
+                event @ Event::Resolve { .. } => {
+                    assert!(self.fake.is_some(), "GitHub fixture");
+                    self.resolves.push(event);
                 }
                 event @ Event::GitToken { .. } => {
                     assert!(self.fake.is_some(), "GitHub fixture");
@@ -757,7 +768,7 @@ impl Machine {
         }
     }
     fn respond(&mut self, owner: Token, request: Vec<u8>) {
-        let taken = self.installation_events.len() + self.facts.len() + self.git_tokens.len();
+        let taken = self.installation_events.len() + self.facts.len() + self.resolves.len() + self.git_tokens.len();
         self.outputs_before_requests.push(u32::try_from(taken).expect("fixture output count") + self.above.len());
         let log_request;
         let (expected, response) = if let Some(answer) = self.script.pop_front() {

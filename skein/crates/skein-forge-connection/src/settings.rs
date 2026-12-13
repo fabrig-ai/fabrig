@@ -38,6 +38,8 @@ pub struct Forge {
     pub access: Option<Access>,
     /// Resolved job log origins; empty reads no job log (forge/connection-calls.md, 1.5).
     pub log_origins: List<LogOrigin>,
+    /// A GitHub log origin family, whose addresses are asked of the owner on demand.
+    pub log_family: Option<skein_forge::github::redirect::Family>,
 }
 
 /// One permitted job log origin and its address resolved before the loop.

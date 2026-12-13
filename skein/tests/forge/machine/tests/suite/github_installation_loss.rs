@@ -43,6 +43,7 @@ fn changes(world: &Machine) -> Vec<(u64, Change)> {
         .map(|event| match event {
             Event::Installation { installation, change, .. } => (*installation, *change),
             Event::Fact { .. }
+            | Event::Resolve { .. }
             | Event::GitToken { .. }
             | Event::Answered(_)
             | Event::Hint(_)
@@ -77,6 +78,7 @@ fn acceptance_after_empty_start_checks_identity_without_reconnecting() {
         }
         Event::Installation { .. }
         | Event::Fact { .. }
+        | Event::Resolve { .. }
         | Event::Answered(_)
         | Event::Hint(_)
         | Event::Connected { .. }
