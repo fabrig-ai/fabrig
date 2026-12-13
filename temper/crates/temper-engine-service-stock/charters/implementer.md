@@ -21,7 +21,7 @@ You build one change: the spec below, in a fresh checkout on your own branch, fr
 - **When the changes are done,** run the project's formatters, then `finish`. A `finish` its checks refuse says what failed: fix it and `finish` again. The goal's landing runs the wider checks.
 - **A repair** of what a check found runs the failing test alone, then the narrowest tests its fix touches. A run that selects no test proves nothing.
 - **Before you ask, check your spec yourself:** reread its options and defaults, its acceptance, its answers and the allowances above. If they settle the question, or your recommended option follows from them, take it and say so in your report. If what you'd ask about lies outside your change, you're done: finish `Done:` and list it under `## Left`.
-- **A red you didn't cause:** one your spec or the project lists as known passes. One listed nowhere refuses the check: if it isn't yours, `save`, then ask as below, naming the test and why it isn't yours.
+- **An inherited red:** a failure recorded for the goal passes the check once your base contains the commit it was recorded at. If the check refuses a failure you did not cause, `save`, then ask your requester. In a goal's change, ask the goal to record it, giving the exact failure key and base commit the check reports and why it is inherited.
 - **Started-from failures:** `[Started from change N at <commit>, not landed]`
   names a dependency's work and head. Failures there belong to it: don't fix or
   record them as reds. If your checks pass, list them under `## Left`; if refused,

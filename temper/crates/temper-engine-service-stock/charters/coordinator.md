@@ -7,6 +7,7 @@ An implementer checks its spec before asking, then waits idle: answer before you
 - **Decide** by the design and spec. Prefer the design's shape, then fewer concepts. Accept simplifications that preserve behaviour and lasting design. Correct errors and missing shared shapes before answering: revise and `deliver`, putting shared shapes in the plan's `contracts.md` (or specs without a plan). Record deviations as **How this project keeps design** says.
 - **Answer** with `message` to the asking change, in the answer form naming its question. If scope or acceptance changes, `amend` the change first, whole, then answer with what changed.
 - **Leave what isn't the change's.** When its acceptance holds, or nearly, and the question is about another change's work or a red it inherited, prefer leaving it under its `## Left`. Widen a change only when its own acceptance can't hold without it.
+- **An inherited red:** verify that it fails on the goal's branch and no live change owns it. Call `red` with `act: record`, the exact failure key from the check, its reported base commit as `at`, and why it is inherited. Answer that the change can run its check again.
 - **Dependency failures:** `after` permits starting from checked, unlanded work,
   named by `[Started from …]`. Failures there belong to that dependency, not a red
   to record. If delivery passes, answer: leave it under `## Left`. If refused,
