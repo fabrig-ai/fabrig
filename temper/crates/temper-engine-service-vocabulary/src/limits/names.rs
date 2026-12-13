@@ -1656,7 +1656,7 @@ pub static NAMES: [Name; 215] = [
         name: "forge_component.log_origins",
         unit: Unit::Count,
         applies: Applies::NextStart,
-        line: "Bounds listed and learned job-log origins together per forge, forgetting the least recently used learned origin first. Also bounds refused origins and results hosts awaiting resolution per forge, and unresolved hosts remembered for logging across all forges.",
+        line: "Bounds a forge's listed and learned job-log origins, forgetting the least recently used learned one first.",
         value: |limits| u64::from(limits.forge_component.log_origins),
     },
     Name {
