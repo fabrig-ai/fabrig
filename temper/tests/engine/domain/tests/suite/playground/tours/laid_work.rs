@@ -334,7 +334,7 @@ fn drive_until<T>(
         }
         d.advance_to(next);
         sync_forge(d);
-        d.settle();
+        d.settle_before(deadline);
     }
 }
 

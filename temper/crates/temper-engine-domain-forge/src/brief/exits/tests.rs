@@ -7,9 +7,9 @@ const PROJECT: u32 = 5; // The forge tests' adopted home.
 const PARTS: u32 = 1; // Exits is a single part.
 const STOCK_MILESTONE: &[u8] = b"- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. ";
 const BATCH: &[u8] = b"- `batch`, a delegate exit: Batch. ";
-const GOALS: &[u8] =
-    b"` first: a line `## name: Title` for each, then `After: name, name` where it waits for goals above it";
-const BUDGET: &[u8] = b", a line `Budget: AMOUNT`";
+const GOALS: &[u8] = b"` first: a line `## name: Title` for each; straight under it, before its words, \
+    `After: name, name` where it waits for goals above it";
+const BUDGET: &[u8] = b", and `Budget: AMOUNT`";
 const ORDINARY: &[u8] = b"- `land`, a landing exit: Land. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
 - `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n";
 
@@ -76,7 +76,7 @@ fn gathering_line(prefix: &[u8], path: &[u8], budget: &[u8], way: &[u8]) -> Box<
         path,
         GOALS,
         budget,
-        b", then its words. Deliver with way `",
+        b"; then its words. Deliver with way `",
         way,
         b"`.",
     ])
@@ -123,7 +123,7 @@ fn ordinary_exits_keep_their_words_in_both_budget_modes() {
 
 #[test]
 fn stock_exits_fit_and_keep_their_byte_bound() {
-    const STOCK_ON_BYTES: u32 = 702; // Four stock exit lines, with the goals and Budget instructions.
+    const STOCK_ON_BYTES: u32 = 731; // Four stock exit lines, with the goals and Budget instructions.
     const SHORT: u32 = STOCK_ON_BYTES - 1;
     let d = domain();
     for (limit, kept, omitted) in

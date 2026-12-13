@@ -31,7 +31,10 @@ This document holds the landing turn and its trains, split from [`landing.md`](l
   stale nor reading as a merge not made. A tip the record explains by
   another write of temper's, a goal's design delivery among them, is a
   push that moved the branch, stale as above; one no entry explains is
-  drift, stale too, and named so in the round's words.
+  drift, stale too, and named so in the round's words. The round's pull
+  request is judged by its state and its head at the candidate; its base
+  is the train's tip read afresh, never the pull request's base commit,
+  which is no read of the branch (`forge/writes.md`, 4).
 - **Then the branch fast-forwards to the round's proved prefix,** its
   candidate or, after a search, its green prefix, at which this
   section's candidate reads (`landing-search.md`, 5), by the merge of

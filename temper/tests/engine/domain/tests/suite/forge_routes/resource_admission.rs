@@ -650,14 +650,12 @@ fn stock_resources_fit_three_chats_changes_and_a_pending_tier() {
         let bound = world.env.limits.tasks.result_bytes;
         let member = temper_engine_domain_world::forge_routes::scripted_change(&world, &chat, b"Small fix", 20, bound);
         let answer = world.scripted_call(&chat, u64::from(key), engine::Tool::Delegate { batch: Box::new([member]) });
-        let mut reviewed = false;
-        let number =
-            tier_runs::produce_delegated_with_peer(&mut world, answer, b"main", b"file", &[key], |world, change| {
-                if !reviewed {
-                    reviewed = super::follow_changes::approve_review(world, change);
-                }
-            });
-        assert!(reviewed, "the stock review is answered once for each change");
+        let number = tier_runs::produce_delegated(&mut world, answer, b"main", b"file", &[key]);
+        assert_eq!(
+            world.assigned.iter().filter(|run| task(&world, run.task).requester == tasks::Party::Task(number)).count(),
+            1,
+            "each scripted change assigns its producer, not a stock reviewer"
+        );
         changes.push(number);
         assert!(matches!(change(&world, number).change.state, change_step::State::Landed { .. }));
         for number in &changes {

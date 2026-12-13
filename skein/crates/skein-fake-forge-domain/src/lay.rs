@@ -110,7 +110,7 @@ pub fn item(domain: &mut Domain, env: &Env<Config>, repository: &[u8], item: Ite
     let at = past(domain, env, ago);
     let mut item = store::Item::issue(limits, title, body, author, Set::with_capacity(limits.labels), at);
     if let Some(pull) = pull {
-        validate_pull(domain, repository, &pull)?;
+        let base_tip = validate_pull(domain, repository, &pull)?;
         let Pull { head, base, commit, merged } = pull;
         let merged = match merged {
             Some(merged) => {
@@ -121,7 +121,7 @@ pub fn item(domain: &mut Domain, env: &Env<Config>, repository: &[u8], item: Ite
             }
             None => None,
         };
-        let mut pull = store::Pull::new(limits, head, base, commit);
+        let mut pull = store::Pull::new(limits, head, base, commit, base_tip);
         pull.merged = merged;
         item.pull = Some(pull);
     }
@@ -131,7 +131,7 @@ pub fn item(domain: &mut Domain, env: &Env<Config>, repository: &[u8], item: Ite
     Ok(())
 }
 
-fn validate_pull(domain: &Domain, repository: &Repository, pull: &Pull) -> Result<(), Error> {
+fn validate_pull(domain: &Domain, repository: &Repository, pull: &Pull) -> Result<u64, Error> {
     fits(&pull.head, repository.name_limit)?;
     fits(&pull.base, repository.name_limit)?;
     let &base = repository.branches.get(&*pull.base).ok_or(Error::Missing(What::Branch))?;
@@ -157,7 +157,7 @@ fn validate_pull(domain: &Domain, repository: &Repository, pull: &Pull) -> Resul
             }
         }
     }
-    Ok(())
+    Ok(base)
 }
 
 /// A comment on item `number`.

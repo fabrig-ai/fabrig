@@ -144,6 +144,7 @@ impl Joint {
         fake_config.limits.contexts =
             fake_config.limits.contexts.max(u32::try_from(checks.contexts.len()).expect("contexts"));
         if is_github {
+            fake_config.pull_base_at_push = true;
             fake_config.latency_min = Duration::ZERO;
             fake_config.latency_max = Duration::ZERO;
             fake_config.skew = fake::Skew::None;

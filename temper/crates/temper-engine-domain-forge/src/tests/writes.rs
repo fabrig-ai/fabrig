@@ -365,7 +365,7 @@ fn a_late_merge_never_rewinds_a_design_push_and_an_unordered_one_is_compared_onc
 }
 
 #[test]
-fn a_pull_is_judged_against_its_own_transitions_and_both_branch_heads() {
+fn a_pull_is_judged_by_state_target_and_head() {
     let mut d = repo();
     let branch = name(BRANCH);
     let base = name(BASE);
@@ -391,7 +391,8 @@ fn a_pull_is_judged_against_its_own_transitions_and_both_branch_heads() {
     pull.commit = C;
     d.admit(&base, push(T, D), SENDER, &mut out).unwrap();
     d.observe(&base, Some(D), Actor::Writer, env().wall, &mut out);
-    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Behind { order: 1 });
+    pull.base_commit = Some(T);
+    assert_eq!(d.observe_pull(&branch, PULL, &pull, env().wall, &mut out), Seen::Current);
 }
 
 #[test]

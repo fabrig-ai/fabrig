@@ -46,13 +46,21 @@ freed. Otherwise:
   takes the new head as the change's and checks it, gates asked again,
   its pull request opened first where none is open (2, step 2).
 - **A read behind temper's writes** (an older head of temper's, or a
-  pull request whose head or base lags its branches, `../writes.md`, 4)
+  pull request whose head or state lags its branches, `../writes.md`, 4)
   is no drift: the step decides nothing on it and reads again as it next
   steps, until the read catches up, within its forge stall (`stalls.md`,
   1). At the stall's bound it holds, saying it can't tell which: `its
   branch reads 89abcdef0123, an older head of temper's (expected
   0123456789ab): the read may be stale or another's write`. A hint
   naming another actor's push of that commit is drift at once.
+- **Its base is its base branch's head** as the step reads it, on every
+  forge, never its pull request's base commit, which is no read of the
+  branch (`../writes.md`, 4): GitHub's stays where the change's head was
+  last pushed while a sibling lands into the base, and only the change's
+  own update moves it. So a change whose base a sibling's landing moved
+  reads the new head, updates onto it where its rules ask, and lands,
+  and a change released from a hold the previous build made on its pull
+  request's base commit goes on the same way (`../writes.md`, 5).
 - **Its branch deleted** with no delete of temper's: held. A release creates the branch again at
   the head temper last knew, which the forge keeps under the pull
   request, and reopens the pull request.

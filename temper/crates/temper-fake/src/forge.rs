@@ -309,6 +309,7 @@ impl Document {
     fn domain_config(&self, bounds: domain::Limits) -> domain::Config {
         let mut configuration = limits();
         configuration.limits = bounds;
+        configuration.pull_base_at_push = self.github.is_some();
         if !self.workflows.is_empty() {
             configuration.limits.workflows = workflows::WORKFLOWS;
             configuration.limits.workflow_runs = workflows::RUNS;
@@ -737,6 +738,7 @@ pub fn limits() -> domain::Config {
         skew: domain::Skew::None,
         status_updates: false,
         edit_updates: false,
+        pull_base_at_push: false,
     }
 }
 

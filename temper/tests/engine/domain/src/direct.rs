@@ -650,6 +650,19 @@ impl Driver {
         self.checks.step(at, self.iteration).unwrap_or_else(|finding| panic!("{finding}"));
     }
 
+    fn advance_rate_wait(&mut self, due: Option<Time>, within: Time) {
+        let fake_due = self.forge.as_mut().and_then(|forge| forge.laying().0.next_deadline());
+        let next = skein_lib::earliest(skein_lib::earliest(due, fake_due), self.checks.next_bound());
+        if let Some(next) = next.filter(|&next| self.env.now < next && next <= within) {
+            self.advance_to(next);
+            if let Some(forge) = &mut self.forge {
+                let (_, env) = forge.laying();
+                env.now = self.env.now;
+                env.wall = self.env.wall;
+            }
+        }
+    }
+
     fn move_clock(&mut self, at: Time) {
         let elapsed = at.as_nanos().saturating_sub(self.env.now.as_nanos());
         self.env.wall = Wall::from_nanos(self.env.wall.as_nanos().saturating_add(elapsed));
@@ -673,9 +686,20 @@ impl Driver {
         self.settle_with_parts(0);
     }
 
+    /// Settle the world, letting forge requests wait for their rate window within the story's deadline.
+    pub fn settle_before(&mut self, deadline: Time) {
+        self.settle_with_clock(0, Some(deadline));
+    }
+
     /// A quiescent root may still own the story's durable, not yet retired run parts.
     pub fn settle_with_parts(&mut self, part_bytes: u64) {
+        self.settle_with_clock(part_bytes, None);
+    }
+
+    fn settle_with_clock(&mut self, part_bytes: u64, within: Option<Time>) {
         for _ in 0..200 {
+            let collected = self.collected;
+            let applied = self.store.applied;
             self.advance(true);
             let mut deadline = self.root.next_deadline(&self.env);
             if deadline.is_some_and(|due| due <= self.env.now) {
@@ -688,16 +712,29 @@ impl Driver {
                 deadline = self.root.next_deadline(&self.env);
             }
             if deadline.is_none_or(|due| due > self.env.now)
-                && self.root.quiescent()
                 && self.events.is_empty()
                 && self.store.pending.is_empty()
                 && self.forge.as_ref().is_none_or(crate::forge_stand::ForgeStand::quiescent)
             {
-                // A stopped root is never quiescent: Domain::quiescent requires ready(),
-                // false once the journal stops. Bytes it drops uncounted never reach this check.
-                assert_eq!(self.root.held_bytes(), part_bytes, "a quiescent root holds only the named durable parts");
-                self.check_quiet();
-                return;
+                if self.root.quiescent() {
+                    // A stopped root is never quiescent: Domain::quiescent requires ready(),
+                    // false once the journal stops. Bytes it drops uncounted never reach this check.
+                    assert_eq!(
+                        self.root.held_bytes(),
+                        part_bytes,
+                        "a quiescent root holds only the named durable parts"
+                    );
+                    self.check_quiet();
+                    return;
+                }
+                if let Some(within) = within
+                    && collected == self.collected
+                    && applied == self.store.applied
+                    && !self.root.forge_work_ready()
+                    && self.root.forge().inspection_client().is_held(self.env.now)
+                {
+                    self.advance_rate_wait(deadline, within);
+                }
             }
         }
         panic!(

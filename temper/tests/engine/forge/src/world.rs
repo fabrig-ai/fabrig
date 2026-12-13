@@ -3200,6 +3200,7 @@ pub fn fake_config() -> forge::Config {
         skew: forge::Skew::Ahead(Duration::from_secs(20)),
         status_updates: false,
         edit_updates: false,
+        pull_base_at_push: false,
     }
 }
 

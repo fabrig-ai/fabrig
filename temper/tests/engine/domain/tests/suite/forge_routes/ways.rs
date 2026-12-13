@@ -866,11 +866,15 @@ fn milestone(world: &mut World) {
     assert!(child_rule.landing.approvals.is_empty(), "the override applies to base landings only");
     let producer = producer_for(world, child);
     let at = world.assigned.len();
-    produce(world, child, &producer, &[(b"examples/second.md", b"A second clear example.\n")], raw::Check::Passed);
-    let floor = floor_words(world);
-    let review = reviewer(world, child, at, &floor);
-    approve(world, &review);
+    let head =
+        produce(world, child, &producer, &[(b"examples/second.md", b"A second clear example.\n")], raw::Check::Passed);
+    // The milestone's change names no gate, and the explicit deployment gate covers only main.
+    assert!(change_row(world, child).change.gates.is_empty());
     landed(world, child);
+    let row = change_row(world, child);
+    assert!(row.verdicts.is_empty() && row.delegate.is_none());
+    assert_eq!(row.ci.map(|ci| (ci.head, ci.status)), Some((translate::commit(head), Status::Passed)));
+    assert_eq!(world.assigned.len(), at, "the milestone's change lands without assigning a reviewer");
     let tip = goal_branch::branch_tip(world, branch.as_bytes());
     status(world, tip, raw::Check::Passed);
 

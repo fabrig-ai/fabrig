@@ -530,8 +530,8 @@ impl Change {
 pub enum Pull {
     /// No pull request for the branch pair was found.
     Missing,
-    /// The open pull request names this head and base.
-    Open { head: Commit, base: Commit },
+    /// The open pull request names this head.
+    Open { head: Commit },
     /// Someone closed the pull request without merging it.
     Closed,
     /// The pull request merged at this commit.

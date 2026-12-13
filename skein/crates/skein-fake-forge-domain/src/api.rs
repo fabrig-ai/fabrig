@@ -763,7 +763,8 @@ pub struct Pull {
     pub head: Box<[u8]>,
     pub base: Box<[u8]>,
     pub commit: u64,
-    /// Where the base branch is, unless it was deleted.
+    /// The base tip for this read, captured at the last head movement or retarget
+    /// with `Config::pull_base_at_push`, or projected from the branch otherwise.
     pub base_commit: Option<u64>,
     /// The newest commit head and base share.
     pub merge_base: Option<u64>,

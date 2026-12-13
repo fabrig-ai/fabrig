@@ -92,7 +92,7 @@ fn a_rebased_head_containing_main_is_ready_with_its_old_head_clean() {
     let prepared = decide(&ready(), &prepare_facts(), &heard());
     let mut f = facts();
     f.branch = Some(NEW);
-    f.pull = Pull::Open { head: NEW, base: BASE };
+    f.pull = Pull::Open { head: NEW };
     f.ci.status = Status::Failed;
     let mut h = heard();
     h.effect = EffectResult::Made;
@@ -517,12 +517,7 @@ fn a_stale_update_replans_or_takes_its_observed_head_without_spending_updates() 
             }
             assert_eq!(next.change.updates, c.updates);
         }
-        let f = Facts {
-            base_read: NEW,
-            pull: Pull::Open { head: HEAD, base: NEW },
-            contains_base: Status::Failed,
-            ..facts()
-        };
+        let f = Facts { base_read: NEW, pull: Pull::Open { head: HEAD }, contains_base: Status::Failed, ..facts() };
         let next = decide(&c, &f, &h);
         let effect = if preparing {
             Effect::Prepare { head: HEAD, main: NEW }
@@ -605,7 +600,7 @@ fn releasing_a_stale_update_counts_afresh_then_replans_without_another_count() {
             Effect::Update { head: HEAD, base: BASE }
         };
         assert_eq!(resend.decision, Decision::Effect(effect));
-        let moved = Facts { base_read: NEW, pull: Pull::Open { head: HEAD, base: NEW }, ..f };
+        let moved = Facts { base_read: NEW, pull: Pull::Open { head: HEAD }, ..f };
         let replan = step(&resend.change, &moved, &Heard { effect: EffectResult::Stale, ..heard() }, at(42), &LIMITS);
         assert_eq!(replan.change.updates, 1);
         let effect = if preparing {

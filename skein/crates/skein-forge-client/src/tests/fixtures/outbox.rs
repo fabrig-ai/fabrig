@@ -185,6 +185,15 @@ pub(in crate::tests) fn pull(head: [u8; 32]) -> api::Pull {
         reviewers: Box::new([]),
     }
 }
+pub(in crate::tests) fn answer_update_base(h: &mut Harness, name: &[u8], result: Result<api::Commit, Error>) {
+    let branch = h.one();
+    assert_eq!(branch.op, Op::Read(Read::Branch { branch: Box::from(name) }));
+    let answer = match result {
+        Ok(commit) => Ok(Answer::Commit(commit)),
+        Err(error) => Err(error),
+    };
+    h.answer(branch, answer);
+}
 pub(in crate::tests) fn recovering_review() -> Harness {
     let mut h = Harness::new();
     h.make(

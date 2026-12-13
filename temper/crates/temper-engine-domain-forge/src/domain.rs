@@ -8931,7 +8931,7 @@ fn change_facts(
     let pull = match &pending.pull {
         Some(pull) if pull.merged.is_some() => change::Pull::Merged { commit: pull.merged.expect("checked merged") },
         Some(pull) if pull.state == skein_forge::api::State::Closed => change::Pull::Closed,
-        Some(pull) => change::Pull::Open { head: pull.commit, base: pull.base_commit.unwrap_or(base_tip) },
+        Some(pull) => change::Pull::Open { head: pull.commit },
         None => change::Pull::Missing,
     };
     let (writer_taken, requester_branch) = change_writers(d, row, pending);

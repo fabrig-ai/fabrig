@@ -166,6 +166,7 @@ impl Github {
         config.latency_max = Duration::ZERO;
         config.skew = fake::Skew::None;
         config.edit_updates = true;
+        config.pull_base_at_push = true;
         let mut domain = fake::Domain::new(&config, seed);
         fake::repository(
             &mut domain,

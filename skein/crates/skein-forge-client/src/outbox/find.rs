@@ -55,6 +55,7 @@ pub(super) fn listed(
         }
         Phase::Queued
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Make
         | Phase::DispatchRuns { .. }
         | Phase::Ancestry { .. }
@@ -80,6 +81,7 @@ pub(super) fn comments_found(
         Phase::Find { after, .. } => after,
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Make
         | Phase::DispatchRuns { .. }
@@ -151,6 +153,7 @@ pub(super) fn reviews_found(
         Phase::Find { page, skip, .. } => (page, skip),
         Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Make
         | Phase::DispatchRuns { .. }
@@ -193,6 +196,7 @@ pub(super) fn ancestry_answered(
         Phase::DispatchRuns { .. }
         | Phase::Clock
         | Phase::Check
+        | Phase::CheckBase { .. }
         | Phase::Queued
         | Phase::Make
         | Phase::Find { .. }

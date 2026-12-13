@@ -109,5 +109,6 @@ pub fn config() -> skein_fake_forge_domain::Config {
         skew: skein_fake_forge_domain::Skew::None,
         status_updates: false,
         edit_updates: false,
+        pull_base_at_push: false,
     }
 }

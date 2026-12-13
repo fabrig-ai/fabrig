@@ -9,7 +9,6 @@ type Commit = skein_forge::api::Commit;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Settle {
     since: Option<Wall>,
-    base: Option<Commit>,
     read_base: Option<Commit>,
     open: Option<(Wall, Wall)>,
     pub(crate) branch: crate::domain::BranchRead,
@@ -37,7 +36,6 @@ pub(crate) struct HeadContainment {
 impl Settle {
     pub(crate) const NEW: Settle = Settle {
         since: None,
-        base: None,
         read_base: None,
         open: None,
         branch: crate::domain::BranchRead::NEW,
@@ -52,18 +50,12 @@ impl Settle {
         self.read_base
     }
 
-    /// The pull and branch can disagree while the forge settles.
-    pub(crate) fn uses_base(self, head: Commit) -> bool {
-        self.base == Some(head) || self.read_base == Some(head)
-    }
-
     /// First reads open no window: only a prior base read detects a move.
-    pub(crate) fn fold(mut self, now: Wall, own: Wall, settle: Duration, moving: bool, base: Option<Commit>) -> Settle {
-        if self.base.is_some() && self.base != base {
+    fn fold(mut self, now: Wall, own: Wall, settle: Duration, unsettled: bool, base_tip: Commit) -> Settle {
+        if self.read_base.is_some() && self.read_base != Some(base_tip) {
             self.since = Some(now);
         }
-        self.base = base;
-        let unsettled = moving;
+        self.read_base = Some(base_tip);
         if !unsettled {
             self.since = None;
         }
@@ -115,20 +107,17 @@ pub(crate) fn observe(
     pull: Option<&skein_forge::api::Pull>,
     base_tip: Commit,
 ) {
-    let (moving, base) = match pull {
-        Some(pull) => {
-            (pull.state == skein_forge::api::State::Open && pull.merged.is_none() && !pull.mergeable, pull.base_commit)
-        }
-        None => (false, None),
+    let moving = match pull {
+        Some(pull) => pull.state == skein_forge::api::State::Open && pull.merged.is_none() && !pull.mergeable,
+        None => false,
     };
-    let mut settle = d.settling.get(&row.task).copied().unwrap_or(Settle::NEW).fold(
+    let settle = d.settling.get(&row.task).copied().unwrap_or(Settle::NEW).fold(
         env.wall,
         row.change.since,
         env.limits.client.settle,
         moving,
-        base,
+        base_tip,
     );
-    settle.read_base = Some(base_tip);
     d.settling.insert(row.task, settle).expect("one settle row per change");
 }
 

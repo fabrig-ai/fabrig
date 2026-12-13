@@ -204,7 +204,10 @@ impl World {
                     panic!("pull precondition")
                 };
                 if let Write::Update { .. } = write {
-                    client::Condition::Update { head: pull.commit, base: pull.base_commit.expect("base tip") }
+                    let Answer::Commit(base) = self.read(Read::Branch { branch: pull.base }).expect("base tip") else {
+                        panic!("base branch precondition")
+                    };
+                    client::Condition::Update { head: pull.commit, base }
                 } else {
                     client::Condition::Merge { base: pull.base }
                 }

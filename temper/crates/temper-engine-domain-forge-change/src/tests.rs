@@ -91,7 +91,7 @@ pub(super) fn facts() -> Facts {
         branch: Some(HEAD),
         titled: true,
         expected_base: BASE,
-        pull: Pull::Open { head: HEAD, base: BASE },
+        pull: Pull::Open { head: HEAD },
         ci: Ci { head: HEAD, status: Status::Passed },
         execution: None,
         execution_outage: Duration::ZERO,
@@ -252,7 +252,7 @@ fn checking_reruns_releases_and_heads_start_fresh_clocks() {
         c.since = since;
         c.state = State::Checking { head };
         f.branch = Some(head);
-        f.pull = Pull::Open { head, base: BASE };
+        f.pull = Pull::Open { head };
         f.ci.head = head;
         f.execution = Some(Reading { execution: Execution::Running, run, attempt });
         for seconds in [25, 54] {
@@ -676,7 +676,7 @@ fn a_change_is_produced_opened_checked_queued_and_landed() {
     let three = decide(&two.change, &f, &heard());
     assert_eq!(three.decision, Decision::Effect(Effect::Open));
     assert_eq!(decide(&three.change, &f, &heard()).decision, Decision::Wait { until: Some(at(31)) });
-    f.pull = Pull::Open { head: HEAD, base: BASE };
+    f.pull = Pull::Open { head: HEAD };
     let four = decide(&three.change, &f, &heard());
     assert_eq!(four.change.state, State::Checking { head: HEAD });
     let five = decide(&four.change, &f, &heard());
@@ -871,7 +871,7 @@ fn a_released_failed_resolution_decides_from_fresh_facts_despite_the_stale_failu
             held.way = way;
             let fresh = Facts {
                 branch: Some(NEW),
-                pull: Pull::Open { head: NEW, base: MERGE },
+                pull: Pull::Open { head: NEW },
                 base_tip: MERGE,
                 merge_job: true,
                 mergeable,
@@ -1242,7 +1242,7 @@ fn a_clean_update_preserves_the_turn_and_carries_a_review() {
     let mut h = heard();
     h.effect = EffectResult::Made;
     f.branch = Some(NEW);
-    f.pull = Pull::Open { head: NEW, base: BASE };
+    f.pull = Pull::Open { head: NEW };
     f.ci = Ci { head: NEW, status: Status::Pending };
     let two = decide(&one.change, &f, &h);
     assert_eq!(two.change.state, State::Checking { head: NEW });
@@ -1346,7 +1346,7 @@ fn retry_landing_with(f: &Facts) -> Decision {
 #[test]
 fn a_released_failed_merge_updates_to_the_moved_base() {
     let f = Facts {
-        pull: Pull::Open { head: HEAD, base: NEW },
+        pull: Pull::Open { head: HEAD },
         expected_base: NEW,
         base_tip: NEW,
         base_read: NEW,
@@ -1483,7 +1483,7 @@ fn a_released_opening_move_opens_before_checking_the_new_head() {
         let opening = decide(&lifted.change, &f, &heard());
         assert_eq!(opening.decision, Decision::Effect(Effect::Open));
         assert_eq!(opening.change.state, State::Opening { requested: true });
-        f.pull = Pull::Open { head: NEW, base: BASE };
+        f.pull = Pull::Open { head: NEW };
         let opened = decide(&opening.change, &f, &heard());
         let expected = match way {
             crate::Way::Queue => State::Checking { head: NEW },
@@ -1500,7 +1500,7 @@ fn a_released_opening_move_finds_the_pull_already_open() {
         was: Box::new(State::Opening { requested: false }),
         hold: crate::Hold::new(Cause::BranchMoved, Wall::EPOCH),
     });
-    let f = Facts { branch: Some(NEW), pull: Pull::Open { head: NEW, base: BASE }, ..facts() };
+    let f = Facts { branch: Some(NEW), pull: Pull::Open { head: NEW }, ..facts() };
     let next = decide(&c, &f, &Heard { released: true, ..heard() });
     assert_eq!(next.change.last_head, Some(NEW));
     assert_eq!(next.change.state, State::Checking { head: NEW });
@@ -1926,7 +1926,7 @@ fn a_new_head_starts_its_review_failures_at_zero() {
     c.state = State::Checking { head: NEW };
     let mut f = facts();
     f.branch = Some(NEW);
-    f.pull = Pull::Open { head: NEW, base: BASE };
+    f.pull = Pull::Open { head: NEW };
     f.ci.head = NEW;
     let checked = decide(&c, &f, &heard());
     assert!(checked.change.gate_failures.is_empty());

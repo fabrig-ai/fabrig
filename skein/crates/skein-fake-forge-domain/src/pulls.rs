@@ -62,7 +62,7 @@ pub(crate) fn open(
         return Err(Error::Empty);
     }
     repository.room()?;
-    let pull = Pull::new(limits, head, base, commit);
+    let pull = Pull::new(limits, head, base, commit, onto);
     let item = Item {
         title,
         body,
@@ -377,24 +377,24 @@ pub(crate) fn mark_merged(
 }
 
 /// The pull request `number` as a read shows it.
-pub(crate) fn view(domain: &Domain, limits: &Limits, repository: &Repository, number: u64) -> Result<Answer, Error> {
-    Ok(Answer::Pull(pull(domain, limits, repository, number)?))
+pub(crate) fn view(domain: &Domain, config: &Config, repository: &Repository, number: u64) -> Result<Answer, Error> {
+    Ok(Answer::Pull(pull(domain, config, repository, number)?))
 }
 
-pub(crate) fn pull(domain: &Domain, limits: &Limits, repository: &Repository, number: u64) -> Result<PullView, Error> {
+fn pull(domain: &Domain, config: &Config, repository: &Repository, number: u64) -> Result<PullView, Error> {
+    let limits = &config.limits;
     let item = repository.item(number)?;
     let Some(pull) = &item.pull else {
         return Err(Error::Missing(What::Pull));
     };
     let shown = projection(domain, limits, repository, item);
-    let base_commit = shown.base_commit;
     let onto = if shown.state == State::Closed {
         match shown.merged {
             Some(merged) => domain.object(merged).expect("a stored merge").parent,
-            None => base_commit,
+            None => shown.base_tip,
         }
     } else {
-        base_commit
+        shown.base_tip
     };
     let merge_base = match onto {
         Some(onto) => git::merge_base(domain, shown.commit, onto),
@@ -421,8 +421,8 @@ pub(crate) fn pull(domain: &Domain, limits: &Limits, repository: &Repository, nu
         head: copy_of(&pull.head),
         base: copy_of(&pull.base),
         commit: shown.commit,
-        base_commit,
-        merge_base: match base_commit {
+        base_commit: if config.pull_base_at_push { shown.base_at_push } else { shown.base_tip },
+        merge_base: match shown.base_tip {
             Some(onto) => git::merge_base(domain, shown.commit, onto),
             None => None,
         },
@@ -457,16 +457,11 @@ pub(crate) fn projection(
     }
 }
 
-pub(crate) fn snapshot(
-    domain: &Domain,
-    limits: &Limits,
-    item: &Item,
-    base_commit: Option<u64>,
-) -> crate::lag::Snapshot {
+pub(crate) fn snapshot(domain: &Domain, limits: &Limits, item: &Item, base_tip: Option<u64>) -> crate::lag::Snapshot {
     let pull = item.pull.as_ref().expect("a pull request");
     let checking = domain.clock < pull.checked;
     let mergeable = !checking
-        && match base_commit {
+        && match base_tip {
             Some(onto) if item.state == State::Open && !git::is_ancestor(domain, pull.commit, onto) => {
                 merged(domain, limits, pull.commit, onto).is_ok()
             }
@@ -475,7 +470,8 @@ pub(crate) fn snapshot(
     crate::lag::Snapshot {
         state: item.state,
         commit: pull.commit,
-        base_commit,
+        base_at_push: pull.base_at_push,
+        base_tip,
         merged: pull.merged,
         checking,
         mergeable,
