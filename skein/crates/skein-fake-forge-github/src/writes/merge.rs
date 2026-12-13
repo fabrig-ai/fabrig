@@ -148,6 +148,7 @@ fn refused(
         | a::Error::Empty
         | a::Error::Protected
         | a::Error::Unreachable
+        | a::Error::Workflows { .. }
         | a::Error::Refused => answers::refusal(422, b"Validation Failed", limits),
     };
     Outcome::Reply(response)

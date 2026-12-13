@@ -113,7 +113,7 @@ impl Store {
                     ) {
                         return Err(crate::response::failure(
                             limits,
-                            crate::errors::answer(error, crate::Route::Migrate, Time::ZERO),
+                            crate::errors::answer(&error, crate::Route::Migrate, Time::ZERO),
                         ));
                     }
                     if hosted.domain.can_grant(&destination, user) == Ok(true) {
@@ -168,7 +168,7 @@ impl Store {
                 if remove && let Some(id) = id {
                     self.drop_repository(config, id);
                 }
-                return Some(crate::response::failure(limits, crate::errors::for_request(*error, request, now)));
+                return Some(crate::response::failure(limits, crate::errors::for_request(error, request, now)));
             }
             Ok(answer) => answer,
         };

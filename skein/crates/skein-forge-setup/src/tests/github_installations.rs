@@ -12,7 +12,7 @@ use crate::{
 };
 use core::num::NonZeroU64;
 use skein_forge::github::{
-    document::{Account, Document, Installation, Row},
+    document::{Account, Document, Installation, Level, Row},
     pin::PAGE_CAP,
     request::Request,
 };
@@ -42,7 +42,15 @@ fn new(given: &Given, ids: &[u64]) -> Sweep {
     Sweep::new(given, Kept::new(NonZeroU64::new(APP).expect("nonzero App"), secret(KEY)), accepted, NOW)
 }
 fn installation(id: u64, created: Wall, suspended: bool) -> Installation {
-    Installation { id, login: b"acme".as_slice().into(), account: 27, kind: Account::Organization, created, suspended }
+    Installation {
+        id,
+        login: b"acme".as_slice().into(),
+        account: 27,
+        kind: Account::Organization,
+        created,
+        suspended,
+        workflows: Level::None,
+    }
 }
 fn row(id: u64, created: Wall, suspended: bool) -> Row {
     Row::Installation(installation(id, created, suspended))

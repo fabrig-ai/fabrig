@@ -6,8 +6,8 @@ use skein_forge::github::{
 };
 use skein_lib::List;
 
-// forge/setup/github.md, 1.6: nine permissions followed by fourteen events.
-const WANTED: u32 = 23;
+// forge/setup/github.md, 1.6: ten permissions followed by fourteen events.
+const WANTED: u32 = 24;
 
 fn permission(name: &[u8], access: Access) -> Lacking {
     Lacking::Permission { name: name.into(), access }
@@ -21,6 +21,7 @@ fn wanted() -> Box<[Lacking]> {
         permission(b"pull_requests", Access::Write),
         permission(b"issues", Access::Write),
         permission(b"merge_queues", Access::Write),
+        permission(b"workflows", Access::Write),
         permission(b"checks", Access::Read),
         permission(b"statuses", Access::Read),
         permission(b"actions", Access::Read),
@@ -99,6 +100,7 @@ fn write_satisfies_read_but_read_does_not_satisfy_write() {
             permission(b"pull_requests", Access::Write),
             permission(b"issues", Access::Write),
             permission(b"merge_queues", Access::Write),
+            permission(b"workflows", Access::Write),
         ]
     );
 }
@@ -116,7 +118,7 @@ fn unknown_extra_access_does_not_expand_the_wanted_set() {
         permissions.push(row.clone()).expect("first copy");
         permissions.push(row).expect("duplicate copy");
     }
-    for name in [b"workflows".as_slice(), b"unknown_permission"] {
+    for name in [b"environments".as_slice(), b"unknown_permission"] {
         permissions.push(Permission { name: name.into(), access: Access::Admin }).expect("extra grant");
     }
     app.permissions = permissions.into_boxed();

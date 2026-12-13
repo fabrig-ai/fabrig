@@ -160,7 +160,7 @@ fn values() -> setup::Values<'static> {
 #[test]
 fn github_setup_manifest() {
     let limits = writer::Limits { depth: 2, length: 2048 };
-    let expected = br#"{"name":"app","url":"https://service","public":true,"redirect_url":"http://127.0.0.1/redirect","setup_url":"http://127.0.0.1/setup","setup_on_update":true,"hook_attributes":{"url":"https://app.invalid/","active":true},"default_permissions":{"contents":"write","pull_requests":"write","issues":"write","merge_queues":"write","checks":"read","statuses":"read","actions":"read","administration":"read","metadata":"read"},"default_events":["issues","issue_comment","pull_request","pull_request_review","pull_request_review_comment","push","create","delete","check_run","check_suite","status","workflow_job","workflow_run","merge_group"]}"#;
+    let expected = br#"{"name":"app","url":"https://service","public":true,"redirect_url":"http://127.0.0.1/redirect","setup_url":"http://127.0.0.1/setup","setup_on_update":true,"hook_attributes":{"url":"https://app.invalid/","active":true},"default_permissions":{"contents":"write","pull_requests":"write","issues":"write","merge_queues":"write","workflows":"write","checks":"read","statuses":"read","actions":"read","administration":"read","metadata":"read"},"default_events":["issues","issue_comment","pull_request","pull_request_review","pull_request_review_comment","push","create","delete","check_run","check_suite","status","workflow_job","workflow_run","merge_group"]}"#;
     assert_eq!(setup::manifest(&values(), &limits).unwrap().as_ref(), expected);
     assert_eq!(
         setup::PERMISSIONS,
@@ -169,6 +169,7 @@ fn github_setup_manifest() {
             (b"pull_requests", setup::Access::Write),
             (b"issues", setup::Access::Write),
             (b"merge_queues", setup::Access::Write),
+            (b"workflows", setup::Access::Write),
             (b"checks", setup::Access::Read),
             (b"statuses", setup::Access::Read),
             (b"actions", setup::Access::Read),

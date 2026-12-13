@@ -123,7 +123,7 @@ impl Fell {
                 fell.read_subject(read);
                 Called::Read
             }
-            Op::Git(git) => {
+            Op::Git(git) | Op::GitWithoutWorkflows(git) => {
                 fell.commit = match git {
                     Git::Push { commit, .. }
                     | Git::PushWithLease { commit, .. }

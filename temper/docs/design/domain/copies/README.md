@@ -153,7 +153,11 @@ from templates, hold no copy and run as before (`../agent/agents.md`).
   step 9). A save refused (a conflict marker), failed or stale keeps the
   last saved copy: the copy's record keeps the outcome and when, `task
   show` says that the edits since are on that worker alone, and the
-  chat hears it as news kept for its next turn. Starting a chat agrees
+  chat hears it as news kept for its next turn: "Copy save refused",
+  "Copy save stale: its branch moved", or "Copy save failed: " and why,
+  the push's words (`../../client/forge/repositories.md`, 4, for a
+  `workflows` refusal) or else its diagnostic's first line, or its
+  reason's words where the diagnostic is empty. Starting a chat agrees
   to these saves: `chat start`'s answer says so (6). Its documents are
   saved with it, as each turn ends and as it delivers
   (`../documents/README.md`, 4).

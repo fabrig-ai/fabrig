@@ -828,6 +828,21 @@ fn a_missing_base_branch_is_created_from_the_default_branch() {
 }
 
 #[test]
+fn a_workflow_refusal_creating_a_base_is_a_refused_preparation() {
+    let mut h = Harness::new(LIMITS);
+    let base = Repository { start: Start::Base { branch: bytes(b"temper/1") }, ..repository(b"a", true) };
+    let (hold, _) = h.prepare(1, spec(b"w", Box::new([base])));
+    h.next(hold, Done::Succeeded);
+    h.next(hold, Done::Succeeded);
+    h.next(hold, failed(Fault::Missing { missing: Missing::Branch }));
+    assert_eq!(h.next(hold, Done::Fetched { commit: commit(9) }).kind(), Kind::Create);
+    let got = prepared(h.one(Event::Done { owner: hold, done: failed(Fault::Workflows) }));
+    let Prepared::Failed { failure, detail } = got else { panic!("refused preparation: {got:?}") };
+    assert_eq!(failure, Failure::Refused { repository: 0 });
+    assert!(detail.starts_with(b"create base: Workflows "), "{detail:?}");
+}
+
+#[test]
 fn a_base_branch_created_meanwhile_is_fetched_again_and_not_moved() {
     let mut h = Harness::new(LIMITS);
     let base = Repository { start: Start::Base { branch: bytes(b"temper/1") }, ..repository(b"a", true) };
@@ -1890,7 +1905,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
             landing_fetch(op);
             let expected = match fault {
                 Fault::Missing { missing } => Failure::Missing { repository: 0, missing },
-                Fault::Refused => Failure::Refused { repository: 0 },
+                Fault::Refused | Fault::Workflows => Failure::Refused { repository: 0 },
                 Fault::Unreachable | Fault::Broken | Fault::TimedOut | Fault::Cancelled => Failure::Transient,
             };
             assert_eq!(
@@ -2221,7 +2236,7 @@ fn an_operation_that_broke_ran_out_of_time_or_was_cancelled_leaves_the_workspace
         let (_, op) = h.prepare(3, one(b"w"));
         let damaged = match fault {
             Fault::Broken | Fault::TimedOut | Fault::Cancelled => true,
-            Fault::Missing { .. } | Fault::Refused | Fault::Unreachable => false,
+            Fault::Missing { .. } | Fault::Refused | Fault::Workflows | Fault::Unreachable => false,
         };
         let expected = if damaged { Kind::Make } else { Kind::Fetch };
         assert_eq!(op.kind(), expected, "after a fetch that ended {fault:?}");
@@ -2426,6 +2441,24 @@ fn failed_commit_or_refused_push_returns_git_diagnostics() {
         let end = h.one(Event::Done { owner: hold, done: Done::FailedWithOutput { fault, diagnostic } });
         assert_eq!(&*landings(end), &[Landing::Explained { fault, diagnostic }]);
     }
+}
+
+#[test]
+fn a_workflow_refusal_is_tallied_as_refused_without_verifying_the_push() {
+    let mut h = Harness::new(LIMITS);
+    let client = Token::new(1);
+    let hold = h.ready(client.raw(), one(b"w"));
+    h.one(Event::Push { way: None, hold, message: message() });
+    assert_eq!(h.next(hold, Done::Committed { commit: commit(11) }).kind(), Kind::Push);
+    let fault = Fault::Workflows;
+    let diagnostic = crate::git::PushDiagnostic::new(b"refusing to allow a GitHub App to create or update workflow", 0);
+    let end = h.one(Event::Done { owner: hold, done: Done::FailedWithOutput { fault, diagnostic } });
+    assert_eq!(&*landings(end), &[Landing::Explained { fault, diagnostic }]);
+    assert!(h.facts().as_slice().contains(&Fact::Pushed {
+        client,
+        to: Target::Push,
+        tally: Tally { landed: 0, moved: 0, failed: 0, refused: 1, unchanged: 0, aborted: 0 },
+    }));
 }
 
 #[test]
@@ -3553,7 +3586,7 @@ fn a_failed_or_cancelled_store_passes_to_only_the_oldest_waiter() {
                 };
                 assert_eq!(failure, expected);
             }
-            Fault::Refused | Fault::Unreachable | Fault::TimedOut => unreachable!(),
+            Fault::Refused | Fault::Workflows | Fault::Unreachable | Fault::TimedOut => unreachable!(),
         }
         assert_eq!(io(requests.swap_remove(0).expect("successor"), second), store, "same token and aside");
         if fault == (Fault::Missing { missing: Missing::Repository }) {

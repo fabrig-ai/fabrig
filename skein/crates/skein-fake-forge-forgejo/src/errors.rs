@@ -15,7 +15,7 @@ pub fn refusal(why: Refusal) -> Failure {
     Failure { status, message, retry_after: None }
 }
 #[must_use]
-pub fn answer(error: Error, route: Route, now: Time) -> Failure {
+pub fn answer(error: &Error, route: Route, now: Time) -> Failure {
     let mut failure = Failure { status: 422, message: b"", retry_after: None };
     failure.status = match error {
         Error::Missing(What::Branch) if route == Route::DeleteBranch => 500,
@@ -48,19 +48,19 @@ pub fn answer(error: Error, route: Route, now: Time) -> Failure {
         Error::Empty => return refusal(Refusal::Empty),
         Error::Full | Error::TooLarge => 413,
         Error::Unavailable | Error::Unreachable => 503,
-        Error::Timeout => 500,
+        Error::Timeout | Error::Workflows { .. } => 500,
     };
     failure
 }
 
 /// Refusals whose wire form depends on the requested merge or update style.
 #[must_use]
-pub fn for_request(error: Error, request: &skein_forge::forgejo::request::Request, now: Time) -> Failure {
+pub fn for_request(error: &Error, request: &skein_forge::forgejo::request::Request, now: Time) -> Failure {
     use skein_forge::forgejo::{
         document::MergeStyle,
         request::{Request, UpdateStyle},
     };
-    if error == Error::Conflict {
+    if *error == Error::Conflict {
         if let Request::Merge { style: MergeStyle::FastForwardOnly, .. } = request {
             return Failure { status: 500, message: failure::DIVERGING_FAST_FORWARD, retry_after: None };
         }

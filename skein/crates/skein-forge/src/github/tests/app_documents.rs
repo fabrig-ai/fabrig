@@ -1,12 +1,12 @@
 use super::fixtures::{DOCUMENT_BYTES, bytes, decode, limits, wall};
 use crate::github::{
     decode::{self, Malformed, Step},
-    document::{self, Account, Document, Kind, Row},
+    document::{self, Account, Document, Kind, Level, Row},
     request::{self, Accept, Auth, Method, Refusal, Request, Scope},
     server,
 };
 use skein_json::{Token, tokenizer::Event};
-use skein_lib::{Secret, Writer};
+use skein_lib::{Decimal, Secret, Writer};
 
 const INSTALLATION: &[u8] = br#"{"id":18446744073709551615,"account":{"login":"o","id":9007199254740993,"type":"Organization","ignored":[{"a":false}]},"created_at":"2026-10-20T08:00:00Z","suspended_at":null,"permissions":{"contents":"write"}}"#;
 const MINTED: &[u8] =
@@ -20,7 +20,16 @@ struct RequestCase {
     auth: Auth,
     body: Option<&'static [u8]>,
 }
-fn requests() -> [RequestCase; 14] {
+fn mint_request(scope: Scope, body: Option<&'static [u8]>) -> RequestCase {
+    RequestCase {
+        request: Request::Mint { installation: 3, scope },
+        target: b"/app/installations/3/access_tokens",
+        method: Method::Post,
+        auth: Auth::App,
+        body,
+    }
+}
+fn requests() -> [RequestCase; 15] {
     [
         RequestCase {
             request: Request::Installations { page: 2 },
@@ -36,20 +45,9 @@ fn requests() -> [RequestCase; 14] {
             auth: Auth::App,
             body: None,
         },
-        RequestCase {
-            request: Request::Mint { installation: 3, scope: Scope::Full },
-            target: b"/app/installations/3/access_tokens",
-            method: Method::Post,
-            auth: Auth::App,
-            body: None,
-        },
-        RequestCase {
-            request: Request::Mint { installation: 3, scope: Scope::Contents },
-            target: b"/app/installations/3/access_tokens",
-            method: Method::Post,
-            auth: Auth::App,
-            body: Some(br#"{"permissions":{"contents":"write"}}"#),
-        },
+        mint_request(Scope::Full, None),
+        mint_request(Scope::Contents, Some(br#"{"permissions":{"contents":"write"}}"#)),
+        mint_request(Scope::Workflows, Some(br#"{"permissions":{"contents":"write","workflows":"write"}}"#)),
         RequestCase {
             request: Request::Reachable { page: 2, per_page: 20 },
             target: b"/installation/repositories?per_page=20&page=2",
@@ -160,6 +158,7 @@ fn installation() -> document::Installation {
         kind: Account::Organization,
         created: wall(),
         suspended: false,
+        workflows: Level::None,
     }
 }
 fn reachable() -> document::Reachable {
@@ -173,7 +172,7 @@ fn reachable() -> document::Reachable {
 }
 fn minted() -> document::Minted {
     document::Minted {
-        permissions: document::Levels { contents: document::Level::Write, pull_requests: document::Level::None },
+        permissions: document::Levels { contents: Level::Write, pull_requests: Level::None },
         token: Secret::new(Box::from(*b"fixture-mint-sentinel")),
         expires: wall(),
     }
@@ -203,7 +202,7 @@ struct DocumentCase {
 fn documents() -> [DocumentCase; 25] {
     [
         DocumentCase { kind: Kind::Installation, body: INSTALLATION, expected: Document::Installation(installation()), rows: Box::from([]) },
-        DocumentCase { kind: Kind::InstallationRows, body: br#"[{"id":18446744073709551615,"account":{"login":"o","id":9007199254740993,"type":"Organization"},"created_at":"2026-10-20T08:00:00Z"},{"id":2,"account":{"login":"u","id":3,"type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":"2026-10-20T09:00:00Z"},{"id":4,"account":{"login":"v","id":5,"type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null}]"#, expected: Document::Rows, rows: Box::from([Row::Installation(installation()), Row::Installation(document::Installation { id: 2, login: Box::from(*b"u"), account: 3, kind: Account::User, created: wall(), suspended: true }), Row::Installation(document::Installation { id: 4, login: Box::from(*b"v"), account: 5, kind: Account::User, created: wall(), suspended: false })]) },
+        DocumentCase { kind: Kind::InstallationRows, body: br#"[{"id":18446744073709551615,"account":{"login":"o","id":9007199254740993,"type":"Organization"},"created_at":"2026-10-20T08:00:00Z"},{"id":2,"account":{"login":"u","id":3,"type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":"2026-10-20T09:00:00Z"},{"id":4,"account":{"login":"v","id":5,"type":"User"},"created_at":"2026-10-20T08:00:00Z","suspended_at":null}]"#, expected: Document::Rows, rows: Box::from([Row::Installation(installation()), Row::Installation(document::Installation { id: 2, login: Box::from(*b"u"), account: 3, kind: Account::User, created: wall(), suspended: true, workflows: Level::None }), Row::Installation(document::Installation { id: 4, login: Box::from(*b"v"), account: 5, kind: Account::User, created: wall(), suspended: false, workflows: Level::None })]) },
         DocumentCase { kind: Kind::Minted, body: MINTED, expected: Document::Minted(minted()), rows: Box::from([]) },
         DocumentCase { kind: Kind::ReachableRows, body: br#"{"total_count":10,"repository_selection":"selected","repositories":[{"id":18446744073709551615,"owner":{"id":9007199254740993,"login":"o","type":"Organization"},"name":"n","private":true,"ignored":[{"a":[false]}]},{"id":2,"owner":{"id":3,"login":"u"},"name":"public","private":false}]}"#, expected: Document::Rows, rows: Box::from([Row::Reachable(reachable()), Row::Reachable(document::Reachable { id: 2, owner: 3, login: Box::from(*b"u"), name: Box::from(*b"public"), private: false })]) },
         DocumentCase { kind: Kind::Viewer, body: br#"{"data":{"viewer":{"login":"probe[bot]","databaseId":9007199254740993,"id":"ignored"}},"ignored":[null]}"#, expected: Document::Viewer(viewer()), rows: Box::from([]) },
@@ -576,9 +575,16 @@ fn write_answer(case: &DocumentCase, out: &mut Writer) -> Result<(), skein_lib::
 }
 fn server_refusals() {
     let good = limits();
-    for body in
-        [b"{}".as_slice(), br#"{"permissions":{"contents":"read"}}"#, b" ", br#"{"permissions":{"contents":"write"}} "#]
-    {
+    for body in [
+        b"{}".as_slice(),
+        br#"{"permissions":{"contents":"read"}}"#,
+        b" ",
+        br#"{"permissions":{"contents":"write"}} "#,
+        br#"{"permissions":{"workflows":"write","contents":"write"}}"#,
+        br#"{"permissions":{"contents":"write","workflows":"read"}}"#,
+        br#"{"permissions":{"workflows":"write"}}"#,
+        br#"{"permissions":{"contents":"write","workflows":"write"}} "#,
+    ] {
         assert_eq!(server::mint_scope(body), None);
     }
     for body in [
@@ -621,9 +627,71 @@ fn server_refusals() {
     }
 }
 
+const WORKFLOWS_WRITE: &[u8] = br#", "permissions":{"workflows":"write"}"#;
+const INSTALLATION_GRANTS: [(&[u8], Level); 5] = [
+    (WORKFLOWS_WRITE, Level::Write),
+    (br#", "permissions":{"workflows":"read"}"#, Level::Read),
+    (br#", "permissions":{"workflows":"future"}"#, Level::None),
+    (br#", "permissions":{"contents":"write"}"#, Level::None),
+    (b"", Level::None),
+];
+fn installation_with_grants(id: u64, grants: &[u8]) -> Box<[u8]> {
+    const START: &[u8] = br#"{"id":"#;
+    const FIELDS: &[u8] =
+        br#", "account":{"login":"o","id":9007199254740993,"type":"Organization"},"created_at":"2026-10-20T08:00:00Z""#;
+    let digits = Decimal::of(id);
+    let id = digits.as_bytes();
+    let mut out = Writer::new(usize::try_from(DOCUMENT_BYTES).expect("installation document bound"));
+    out.put(START).unwrap();
+    out.put(id).unwrap();
+    out.put(FIELDS).unwrap();
+    out.put(grants).unwrap();
+    out.put(b"}").unwrap();
+    bytes(out)
+}
+const OTHER_INSTALLATION_ID: u64 = 7;
+
+#[test]
+fn one_installation_reads_its_workflows_permission() {
+    let good = limits();
+    for (grants, workflows) in INSTALLATION_GRANTS {
+        let body = installation_with_grants(u64::MAX, grants);
+        let expected = document::Installation { workflows, ..installation() };
+        assert_eq!(decode(Kind::Installation, &body, 1, &good).1, Ok(Document::Installation(expected)));
+    }
+}
+
+#[test]
+fn installation_listing_reads_workflows_for_each_row() {
+    let good = limits();
+    let write = installation_with_grants(OTHER_INSTALLATION_ID, WORKFLOWS_WRITE);
+    for (grants, workflows) in INSTALLATION_GRANTS {
+        let body = installation_with_grants(u64::MAX, grants);
+        let mut listing = Writer::new(write.len() + body.len() + b"[,]".len());
+        listing.put(b"[").unwrap();
+        listing.put(&write).unwrap();
+        listing.put(b",").unwrap();
+        listing.put(&body).unwrap();
+        listing.put(b"]").unwrap();
+        let (rows, done) = decode(Kind::InstallationRows, &bytes(listing), 1, &good);
+        assert_eq!(done, Ok(Document::Rows));
+        assert_eq!(
+            rows.as_slice(),
+            [
+                Row::Installation(document::Installation {
+                    id: OTHER_INSTALLATION_ID,
+                    workflows: Level::Write,
+                    ..installation()
+                }),
+                Row::Installation(document::Installation { workflows, ..installation() }),
+            ]
+        );
+    }
+}
+
 #[test]
 fn mint_permissions_keep_each_level_and_default_to_none() {
-    use document::{Level, Levels};
+    use document::Levels;
     for (suffix, permissions) in [
         (b"".as_slice(), Levels::NONE),
         (br#", "permissions":{}"#, Levels::NONE),

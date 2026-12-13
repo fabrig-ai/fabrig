@@ -333,6 +333,7 @@ pub enum Request {
 pub enum Scope {
     Full,
     Contents,
+    Workflows,
 }
 /// A request ready for the component's HTTP head.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -929,7 +930,7 @@ fn body(request: &Request, limits: &Limits) -> Result<Option<Box<[u8]>>, Refusal
         | Request::OpenPull { .. }
         | Request::CreateBranch { .. }
         | Request::Status { .. }
-        | Request::Mint { scope: Scope::Contents, .. }
+        | Request::Mint { scope: Scope::Contents | Scope::Workflows, .. }
         | Request::Viewer
         | Request::Enqueue { .. }
         | Request::PullGraphql { .. }
@@ -1099,11 +1100,15 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
             json.key(b"state");
             json.string(b"closed");
         }
-        Request::Mint { .. } => {
+        Request::Mint { scope: scope @ (Scope::Contents | Scope::Workflows), .. } => {
             json.key(b"permissions");
             json.object_start();
             json.key(b"contents");
             json.string(b"write");
+            if *scope == Scope::Workflows {
+                json.key(b"workflows");
+                json.string(b"write");
+            }
             json.object_end();
         }
         Request::PullGraphql { owner, name, number } => {
@@ -1127,7 +1132,8 @@ fn body_json(request: &Request, json: &mut skein_json::writer::Encoder) -> Resul
             json.key(b"url");
             json.string(url);
         }
-        Request::LogPage { .. }
+        Request::Mint { scope: Scope::Full, .. }
+        | Request::LogPage { .. }
         | Request::LogDelivery { .. }
         | Request::Installations { .. }
         | Request::Installation { .. }

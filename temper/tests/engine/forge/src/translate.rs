@@ -205,6 +205,10 @@ fn write_op(write: &client::Write) -> forge::Write {
     }
 }
 #[must_use]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the fixture translates an owned forge error, discarding its payload"
+)]
 pub fn error(error: forge::Error, now: Time) -> client::Error {
     match error {
         forge::Error::Unavailable | forge::Error::Unreachable => client::Error::Unavailable,
@@ -227,7 +231,7 @@ pub fn error(error: forge::Error, now: Time) -> client::Error {
         forge::Error::TooLarge => client::Error::TooLarge(skein_forge::api::Excess::unnamed()),
         forge::Error::Full => client::Error::Full,
         forge::Error::Exists => client::Error::Exists,
-        forge::Error::Circular | forge::Error::Refused => client::Error::Refused,
+        forge::Error::Circular | forge::Error::Refused | forge::Error::Workflows { .. } => client::Error::Refused,
         forge::Error::NothingToMerge => client::Error::NothingToMerge,
         forge::Error::Empty => client::Error::Empty,
         forge::Error::Closed => client::Error::Closed,

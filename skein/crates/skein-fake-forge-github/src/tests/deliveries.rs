@@ -335,6 +335,22 @@ fn github_fake_installation_lifecycle_releases_events() {
 }
 
 #[test]
+fn approval_is_logged_as_an_installation_delivery() {
+    let mut h = f::Harness::with_workflows();
+    let installation = 1; // The fixture's organization installation.
+    h.service.withhold_permission(installation, b"workflows");
+    h.service.poll(h.now);
+    h.service.approve_permissions(installation);
+    let visible = wall(1203); // Later than approval by more than the default visibility lag.
+    let page = request(&mut h.service, b"/app/hook/deliveries?per_page=8", None, visible);
+    let listed = rows(&page);
+    let row = listed.as_slice().first().expect("approval delivery");
+    assert_eq!(row.event.as_ref(), b"installation");
+    assert_eq!(row.action.as_deref(), Some(b"new_permissions_accepted".as_slice()));
+    assert_eq!((row.installation_id, row.repository_id), (None, None));
+}
+
+#[test]
 fn github_fake_token_rates_distinguish_limited_crowded_and_free_304() {
     use github::request::Method;
     use skein_fake_forge_domain as domain;

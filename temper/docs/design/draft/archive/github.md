@@ -453,8 +453,6 @@ Each step lands working, and shows what it proved in the real loop
 
 ## 18. Later
 
-- **Workflows:** the `workflows` permission, so temper's changes may
-  touch `.github/workflows/`, with what that lets an agent run.
 - **A public address:** pushed deliveries through a person's proxy, or
   skein's TLS server side; the log stays the backstop.
 - **A fine-grained token** as connected, a machine user's.

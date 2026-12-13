@@ -66,7 +66,10 @@ fn due_installation_renews_without_reconnecting() {
     assert_eq!(world.requests().len(), START_REQUESTS + 2);
     let renewal = &world.requests()[START_REQUESTS..];
     assert!(renewal[0].ends_with(b"\r\n\r\n"), "Full is minted first, without a body");
-    assert!(renewal[1].ends_with(b"{\"permissions\":{\"contents\":\"write\"}}"), "Contents follows Full");
+    assert!(
+        renewal[1].ends_with(br#"{"permissions":{"contents":"write","workflows":"write"}}"#),
+        "git's Workflows scope follows Full"
+    );
     assert!(world.script_done());
     assert!(world.close());
 }

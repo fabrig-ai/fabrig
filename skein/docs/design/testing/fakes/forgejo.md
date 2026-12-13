@@ -209,7 +209,9 @@ and what the two layers share (`github.md`, section 3), and holds no clock of it
     members that error carries: `"what"` for `missing` (`"repository"`,
     `"branch"`, `"commit"`, ...), `"reset"` in nanoseconds for
     `rate_limited`, and `"number"`, `"head"` and `"position"` for
-    `already_queued`, so every domain error crosses whole. A refusal the
+    `already_queued`, so every domain error crosses whole. The GitHub
+    layer adds one of its own, `workflows` with `"path"`, base64, for a
+    push refused for touching `.github/workflows/` (`github.md`, 1.1). A refusal the
     layer makes before the call is decoded (an unknown call `404`, a wrong
     method `405`, a missing or unknown credential `401`, one that may not
     write `403`) has no body, and the client's decoder says whether an

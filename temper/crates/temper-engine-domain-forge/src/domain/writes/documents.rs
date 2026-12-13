@@ -3,8 +3,8 @@
 use super::super::copy_holdings;
 use super::{Domain, Limits, Name, Operation, Request, Sender, Stored, What, WriteState, Written, save};
 use crate::{
-    Class, CopyHoldingKind, CopyLanding, CopyPushReason, CopySave, Documents, DocumentsChange, DocumentsEnding,
-    DocumentsSavePhase, Key, News, PendingDocumentsChange, Topic, commit_text,
+    Class, CopyHoldingKind, CopyLanding, CopySave, Documents, DocumentsChange, DocumentsEnding, DocumentsSavePhase,
+    Key, News, PendingDocumentsChange, Topic, commit_text,
 };
 use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
@@ -332,7 +332,7 @@ impl Domain {
             Decimal::of(task).as_bytes(),
             b" ended: ",
             why,
-            b". ",
+            if why.ends_with(b".") { b" ".as_slice() } else { b". " },
             &stay,
             b"; the edits since weren't kept.",
         ]);
@@ -515,22 +515,7 @@ fn failure_words(outcome: &CopyLanding) -> Option<&[u8]> {
     match outcome {
         CopyLanding::Moved => Some(b"their ref moved outside temper"),
         CopyLanding::Failed => Some(b"the push failed"),
-        CopyLanding::Explained(failure) if !failure.diagnostic.output.is_empty() => Some(&failure.diagnostic.output),
-        CopyLanding::Explained(failure) => Some(match failure.reason {
-            CopyPushReason::MissingRepository => b"the repository is missing",
-            CopyPushReason::MissingBranch => b"the ref is missing",
-            CopyPushReason::MissingCommit => b"the commit is missing",
-            CopyPushReason::Refused => b"the push was refused",
-            CopyPushReason::Unreachable => b"the forge is unreachable",
-            CopyPushReason::Broken => b"the git operation failed",
-            CopyPushReason::TimedOut => b"the push timed out",
-            CopyPushReason::Cancelled => b"the push was cancelled",
-            CopyPushReason::Unavailable => b"the forge is unavailable",
-            CopyPushReason::Busy => b"the forge is busy",
-            CopyPushReason::TooLarge => b"the push is too large",
-            CopyPushReason::Nothing => b"there was nothing to push",
-            CopyPushReason::Unknown => b"the push failed",
-        }),
+        CopyLanding::Explained(failure) => Some(super::copy_branch::push_words(failure)),
         CopyLanding::Refused => Some(b"the save was refused"),
         CopyLanding::Landed { .. } | CopyLanding::Unchanged | CopyLanding::Conflicted { .. } => None,
     }

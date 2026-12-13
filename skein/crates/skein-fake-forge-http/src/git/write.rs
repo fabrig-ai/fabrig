@@ -200,7 +200,7 @@ pub(super) fn answer(json: &mut Encoder, answer: &Answer) -> Result<(), writer::
     json.object_end();
     Ok(())
 }
-pub(super) fn error(json: &mut Encoder, error: api::Error) {
+pub(super) fn error(json: &mut Encoder, error: &api::Error) -> Result<(), writer::Refusal> {
     use api::Error as E;
     let name: &[u8] = match error {
         E::Unavailable => b"unavailable",
@@ -221,11 +221,13 @@ pub(super) fn error(json: &mut Encoder, error: api::Error) {
         E::Protected => b"protected",
         E::Unreachable => b"unreachable",
         E::Refused => b"refused",
+        E::Workflows { .. } => b"workflows",
     };
     json.object_start();
     text(json, b"error", name);
     match error {
-        E::Missing(what) => text(json, b"what", what_name(what)),
+        E::Workflows { path } => content(json, b"path", path)?,
+        E::Missing(what) => text(json, b"what", what_name(*what)),
         E::RateLimited { reset } => number(json, b"reset", reset.as_nanos()),
         E::AlreadyQueued(entry) => {
             number(json, b"number", entry.number);
@@ -249,6 +251,7 @@ pub(super) fn error(json: &mut Encoder, error: api::Error) {
         | E::Refused => {}
     }
     json.object_end();
+    Ok(())
 }
 pub(super) fn what_name(what: api::What) -> &'static [u8] {
     match what {
@@ -265,10 +268,10 @@ pub(super) fn what_name(what: api::What) -> &'static [u8] {
         api::What::Job => b"job",
     }
 }
-pub(super) fn encode_error(error: api::Error, limits: &Limits) -> Result<Box<[u8]>, writer::Refusal> {
+pub(super) fn encode_error(error: &api::Error, limits: &Limits) -> Result<Box<[u8]>, writer::Refusal> {
     let mut measure = Encoder::measure(&limits.documents.writer);
-    self::error(&mut measure, error);
+    self::error(&mut measure, error)?;
     let mut write = finish(measure, limits)?;
-    self::error(&mut write, error);
+    self::error(&mut write, error)?;
     Ok(write.finish())
 }

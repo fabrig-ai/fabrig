@@ -169,6 +169,18 @@ fn github_start_refusals_name_their_paths() {
 }
 
 #[test]
+fn forge_lacking_line_tells_how_to_grant_workflows_write() {
+    let names = b"permission workflows=write; \
+        on the App's page on GitHub, Permissions, Workflows, \"Read and write\", then approve it on each installation";
+    assert_eq!(
+        note_line("temper-box", temper_engine_service::Note::ForgeLacking { number: 7, names: names.as_slice().into() })
+            .as_bytes(),
+        b"temper-box serve: forge 7: App lacks permission workflows=write; \
+          on the App's page on GitHub, Permissions, Workflows, \"Read and write\", then approve it on each installation\n"
+    );
+}
+
+#[test]
 fn records_and_installation_notes_name_the_forge_and_reason() {
     use temper_engine_service::{NotConnected, Note};
     assert_eq!(

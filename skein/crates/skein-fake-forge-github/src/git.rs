@@ -119,23 +119,27 @@ impl Service {
         let Some(call) = decode(name, request.body, &limits) else {
             return refused(400);
         };
+        let workflows = match access {
+            Some(access) if name.writes() => access.workflows(self),
+            Some(_) | None => true,
+        };
         let (repository, op) = match call {
             Call::PushNew { repository, branch, commit } => {
-                (repository, api::Op::Git(api::Git::PushNew { branch, commit }))
+                (repository, push_op(api::Git::PushNew { branch, commit }, workflows))
             }
             Call::Clone { repository } => (repository, api::Op::Git(api::Git::Clone)),
             Call::Fetch { repository, want } => (repository, api::Op::Git(api::Git::Fetch { want })),
             Call::Create { repository, branch, commit } => {
-                (repository, api::Op::Git(api::Git::Create { branch, commit }))
+                (repository, push_op(api::Git::Create { branch, commit }, workflows))
             }
             Call::Push { repository, branch, commit, expected } => {
-                (repository, api::Op::Git(api::Git::Push { branch, commit, expected }))
+                (repository, push_op(api::Git::Push { branch, commit, expected }, workflows))
             }
             Call::PushRef { repository, reference, commit, expected } => {
-                (repository, api::Op::Git(api::Git::PushRef { reference, commit, expected }))
+                (repository, push_op(api::Git::PushRef { reference, commit, expected }, workflows))
             }
             Call::PushWithLease { repository, branch, commit, expected } => {
-                (repository, api::Op::Git(api::Git::PushWithLease { branch, commit, expected }))
+                (repository, push_op(api::Git::PushWithLease { branch, commit, expected }, workflows))
             }
             Call::Branch { repository, branch } => (repository, api::Op::Read(api::Read::Branch { branch })),
             call @ (Call::Objects { .. }
@@ -172,12 +176,15 @@ impl Service {
         if !reached {
             return refused(404);
         }
-        // Both minted scopes grant contents write; the domain checks the bot's rights.
+        // The domain checks the bot's repository rights and the commits the push brings.
         Outcome::Call(
             Continuation { rate: None, kind: PendingKind::Git(Pending { name, minted: pending.minted }) },
             domain::Event::Call { reply_to, user: access.user(), repository, op },
         )
     }
+}
+fn push_op(git: api::Git, workflows: bool) -> api::Op {
+    if workflows { api::Op::Git(git) } else { api::Op::GitWithoutWorkflows(git) }
 }
 fn basic(authorization: &[u8]) -> Option<Box<[u8]>> {
     let value = authorization.strip_prefix(b"Basic ")?;
@@ -246,8 +253,8 @@ pub(crate) fn render(name: Name, result: Result<api::Answer, api::Error>, bounds
     }
 }
 fn error(name: Name, why: api::Error, limits: &git::Limits) -> Response {
-    let status = git::status(why, name);
-    match git::server::error(why, limits) {
+    let status = git::status(&why, name);
+    match git::server::error(&why, limits) {
         Ok(body) => Response { body, content_type: crate::service::ContentType::Json, ..crate::logs::empty(status) },
         Err(_) => crate::logs::empty(413),
     }

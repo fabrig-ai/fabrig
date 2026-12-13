@@ -4,8 +4,8 @@ use crate::items::{Item, Start, branch_bytes};
 use crate::workspace::CopyCheckout;
 use crate::{
     COPY_EXIT_LIMIT, COPY_OFFER_HISTORY, CopyChangeView, CopyDue, CopyExitOffer, CopyLanding, CopyOffer,
-    CopyOfferState, CopyOfferView, CopyPush, CopyRecord, CopyRepair, CopySave, CopyState, CopyTurn, CopyView, CopyWork,
-    CopyWrite, OfferExit, OlderOffer, Sender, What, Writer,
+    CopyOfferState, CopyOfferView, CopyPush, CopyPushFailure, CopyPushReason, CopyRecord, CopyRepair, CopySave,
+    CopyState, CopyTurn, CopyView, CopyWork, CopyWrite, OfferExit, OlderOffer, Sender, What, Writer,
 };
 use alloc::boxed::Box;
 use jig_domain_contract::{Up, requests, resources};
@@ -723,24 +723,14 @@ pub(super) fn answered(
     if turn.attempt != attempt {
         return;
     }
-    let mut saved_news: Option<&[u8]> = None;
+    let mut saved_news = None;
     let mut replay_conflict = false;
     let mut home_reported = false;
     for saved in work.saved {
         if saved.tag != row.repository {
             continue;
         }
-        saved_news = match &saved.outcome {
-            CopyLanding::Conflicted { .. } | CopyLanding::Refused => Some(b"Copy save refused"),
-            CopyLanding::Moved => Some(b"Copy save stale: its branch moved"),
-            CopyLanding::Failed => Some(b"Copy save failed"),
-            CopyLanding::Explained(explanation) => Some(if explanation.reason == crate::CopyPushReason::Refused {
-                b"Copy save refused"
-            } else {
-                b"Copy save failed"
-            }),
-            CopyLanding::Landed { .. } | CopyLanding::Unchanged => None,
-        };
+        saved_news = save_news(&saved.outcome);
         home_reported = true;
         row.saved = Some(CopySave { at: env.wall, outcome: saved.outcome });
         count_saved(row, row.copy_head);
@@ -775,10 +765,52 @@ pub(super) fn answered(
     }
     super::handed_files::news(d, &env.limits, task, work.unhanded, work.unhanded_more, out);
     if let Some(words) = saved_news {
-        super::copy_repair::news(d, task, crate::Class::Kept, words, out);
+        super::copy_repair::news(d, task, crate::Class::Kept, &words, out);
     }
     if replay_conflict {
         super::copy_repair::news(d, task, crate::Class::Kept, b"Copy replay conflicted", out);
+    }
+}
+
+fn save_news(outcome: &CopyLanding) -> Option<Box<[u8]>> {
+    Some(match outcome {
+        CopyLanding::Conflicted { .. } | CopyLanding::Refused => Box::from(b"Copy save refused".as_slice()),
+        CopyLanding::Moved => Box::from(b"Copy save stale: its branch moved".as_slice()),
+        CopyLanding::Failed => Box::from(b"Copy save failed".as_slice()),
+        CopyLanding::Explained(failure) => {
+            let words = push_words(failure);
+            let first_line = match bytes::find(words, b"\n") {
+                Some(end) => words.get(..end).expect("first newline is within the words"),
+                None => words,
+            };
+            bytes::concat(&[b"Copy save failed: ", first_line])
+        }
+        CopyLanding::Landed { .. } | CopyLanding::Unchanged => return None,
+    })
+}
+
+// temper/docs/design/client/forge/repositories.md, 4.
+const WORKFLOWS_REFUSAL: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
+
+pub(super) fn push_words(failure: &CopyPushFailure) -> &[u8] {
+    if failure.reason != CopyPushReason::Workflows && !failure.diagnostic.output.is_empty() {
+        return &failure.diagnostic.output;
+    }
+    match failure.reason {
+        CopyPushReason::MissingRepository => b"the repository is missing",
+        CopyPushReason::MissingBranch => b"the ref is missing",
+        CopyPushReason::MissingCommit => b"the commit is missing",
+        CopyPushReason::Refused => b"the push was refused",
+        CopyPushReason::Unreachable => b"the forge is unreachable",
+        CopyPushReason::Broken => b"the git operation failed",
+        CopyPushReason::TimedOut => b"the push timed out",
+        CopyPushReason::Cancelled => b"the push was cancelled",
+        CopyPushReason::Unavailable => b"the forge is unavailable",
+        CopyPushReason::Busy => b"the forge is busy",
+        CopyPushReason::TooLarge => b"the push is too large",
+        CopyPushReason::Nothing => b"there was nothing to push",
+        CopyPushReason::Unknown => b"the push failed",
+        CopyPushReason::Workflows => WORKFLOWS_REFUSAL,
     }
 }
 

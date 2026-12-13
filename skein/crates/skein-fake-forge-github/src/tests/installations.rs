@@ -143,3 +143,13 @@ fn github_fake_tokens() {
     let debug = alloc::fmt::format(format_args!("{rows:?}"));
     assert!(!debug.contains("ghs_"), "debug does not expose token text");
 }
+
+#[test]
+fn withholding_an_installation_permission_queues_no_delivery() {
+    const INSTALLATION: u64 = 1; // `store` installed its first row.
+    const APP_PERMISSIONS: u32 = 1; // Only Workflows is needed by this store test.
+    let mut rows = store(42);
+    drop(rows.take_event()); // The installation's creation is not part of this change.
+    rows.withhold(INSTALLATION, b"workflows", APP_PERMISSIONS);
+    assert!(rows.take_event().is_none());
+}

@@ -4007,8 +4007,10 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
             fault: Fault::TimedOut | Fault::Broken | Fault::Unreachable | Fault::Cancelled,
             ..
         }) => Err(failure),
-        failure @ (Done::Failed { fault: Fault::Missing { .. } | Fault::Refused }
-        | Done::FailedWithOutput { fault: Fault::Missing { .. } | Fault::Refused, .. }) => Ok(failed_landing(failure)),
+        failure @ (Done::Failed { fault: Fault::Missing { .. } | Fault::Refused | Fault::Workflows }
+        | Done::FailedWithOutput {
+            fault: Fault::Missing { .. } | Fault::Refused | Fault::Workflows, ..
+        }) => Ok(failed_landing(failure)),
         Done::Fetched { .. }
         | Done::Committed { .. }
         | Done::Unchanged
@@ -4215,8 +4217,11 @@ const fn damages(done: &Done) -> bool {
     match done {
         Done::Failed { fault: Fault::Broken | Fault::TimedOut | Fault::Cancelled }
         | Done::FailedWithOutput { fault: Fault::Broken | Fault::TimedOut | Fault::Cancelled, .. } => true,
-        Done::Failed { fault: Fault::Missing { .. } | Fault::Refused | Fault::Unreachable }
-        | Done::FailedWithOutput { fault: Fault::Missing { .. } | Fault::Refused | Fault::Unreachable, .. }
+        Done::Failed { fault: Fault::Missing { .. } | Fault::Refused | Fault::Workflows | Fault::Unreachable }
+        | Done::FailedWithOutput {
+            fault: Fault::Missing { .. } | Fault::Refused | Fault::Workflows | Fault::Unreachable,
+            ..
+        }
         | Done::Succeeded
         | Done::Fetched { .. }
         | Done::Committed { .. }
@@ -4246,7 +4251,7 @@ const fn damages(done: &Done) -> bool {
 const fn failure(repository: u32, fault: Fault) -> Failure {
     match fault {
         Fault::Missing { missing } => Failure::Missing { repository, missing },
-        Fault::Refused => Failure::Refused { repository },
+        Fault::Refused | Fault::Workflows => Failure::Refused { repository },
         Fault::Unreachable | Fault::Broken | Fault::TimedOut | Fault::Cancelled => Failure::Transient,
     }
 }
@@ -4299,7 +4304,7 @@ fn tally(landings: &[Landing]) -> Tally {
             | Landing::Conflicted { .. }
             | Landing::Refused
             | Landing::Unadmitted { .. }
-            | Landing::Explained { fault: Fault::Refused, .. } => &mut tally.refused,
+            | Landing::Explained { fault: Fault::Refused | Fault::Workflows, .. } => &mut tally.refused,
             Landing::Failed | Landing::Explained { .. } => &mut tally.failed,
             Landing::Unchanged | Landing::OfferStanding { .. } => &mut tally.unchanged,
             Landing::Aborted => &mut tally.aborted,

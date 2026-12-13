@@ -118,11 +118,31 @@ impl<T: Heap> Heap for Option<T> {
         self.as_ref().map_or(Some(0), Heap::heap)
     }
 }
-impl<T: Heap, E> Heap for Result<T, E> {
+impl Heap for Result<api::Answer, api::Error> {
     fn heap(&self) -> Option<u64> {
         match self {
             Ok(value) => value.heap(),
-            Err(_) => Some(0),
+            Err(api::Error::Workflows { path }) => path.heap(),
+            Err(
+                api::Error::Unavailable
+                | api::Error::Timeout
+                | api::Error::RateLimited { .. }
+                | api::Error::Forbidden
+                | api::Error::Missing(_)
+                | api::Error::TooLarge
+                | api::Error::Full
+                | api::Error::Exists
+                | api::Error::AlreadyQueued(_)
+                | api::Error::Circular
+                | api::Error::NothingToMerge
+                | api::Error::Empty
+                | api::Error::Closed
+                | api::Error::Stale
+                | api::Error::Conflict
+                | api::Error::Protected
+                | api::Error::Unreachable
+                | api::Error::Refused,
+            ) => Some(0),
         }
     }
 }
@@ -146,7 +166,7 @@ impl Heap for api::Op {
         match self {
             Self::Read(read) => read.heap(),
             Self::Write(write) => write.heap(),
-            Self::Git(git) => git.heap(),
+            Self::Git(git) | Self::GitWithoutWorkflows(git) => git.heap(),
         }
     }
 }

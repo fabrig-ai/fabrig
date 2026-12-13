@@ -1,4 +1,6 @@
+use skein_forge::github::setup::Access;
 use skein_forge_setup::{
+    github::Lacking,
     host::{Need, Plan},
     item::{Item, accepted_item},
     reconcile::{Outcome, Stage, Why},
@@ -8,8 +10,8 @@ use skein_forge_setup_world::{
     fixtures::{
         self,
         github_stories::{
-            FORGE, accept, accepted, closed, configured, connected, done, header, install, mutations, query, reconcile,
-            request, response, writes,
+            FORGE, accept, accepted, closed, configured, connected, done, header, install, legacy_app, mutations,
+            query, reconcile, request, response, writes,
         },
     },
 };
@@ -152,6 +154,21 @@ fn a_lacking_permission_does_not_skip_hook_or_installation_checks() {
         })
     );
     assert!(world.github_requests().iter().any(|row| row.method == "PATCH"));
+    assert_eq!(world.github_installation_ids(), [1, 2]);
+    closed(&mut world);
+}
+
+#[test]
+fn reconcile_names_workflows_write_for_an_older_app() {
+    let mut world = legacy_app();
+    reconcile(&mut world, 1);
+    let Some(Heard::Done { outcome: Outcome::Lacking { lacking, .. }, .. }) = world.heard().last() else {
+        panic!("Lacking");
+    };
+    assert_eq!(
+        lacking.as_ref(),
+        &[Lacking::Permission { name: b"workflows".as_slice().into(), access: Access::Write }]
+    );
     assert_eq!(world.github_installation_ids(), [1, 2]);
     closed(&mut world);
 }

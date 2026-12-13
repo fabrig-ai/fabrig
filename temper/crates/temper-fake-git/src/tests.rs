@@ -72,7 +72,10 @@ fn git_ids_and_counts_share_the_forge_codec() {
 }
 fn spawn(command: &Command) -> k::Spawn {
     let kind = match command {
-        Command::Documents(_) => panic!("documents use the typed fake boundary"),
+        Command::Documents(temper_worker_protocol_git::documents::Step::Push { .. }) => {
+            Some(temper_worker_domain_checkout::git::Kind::Push)
+        }
+        Command::Documents(_) => panic!("no fixture for this documents invocation"),
         Command::CountObjects { .. } | Command::Repack { .. } => Some(temper_worker_domain_checkout::git::Kind::Pack),
         Command::ReadMessage { .. } | Command::History(_) => Some(temper_worker_domain_checkout::git::Kind::Message),
         Command::MergeBases { .. } | Command::BringsList { .. } => {
@@ -116,7 +119,11 @@ fn spawn(command: &Command) -> k::Spawn {
         Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
         Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
-    spawn_with_kind(command, kind)
+    let mut spawn = spawn_with_kind(command, kind);
+    if matches!(command, Command::Documents(_)) {
+        spawn.args = invocation::arguments_at(command, Some(b".git"), None);
+    }
+    spawn
 }
 fn spawn_with_kind(command: &Command, kind: Option<temper_worker_domain_checkout::git::Kind>) -> k::Spawn {
     let identity = Identity {
@@ -548,19 +555,137 @@ fn repository_refusals_keep_whether_the_route_named_the_identity() {
         (
             Response::Raw(401, vec![]),
             128,
+            Vec::new(),
             b"fatal: unable to access 'http://127.0.0.1:3000/acme/app.git': The requested URL returned error: 401\n"
                 .as_slice(),
         ),
         (
             Response::Error(403, api::Error::Protected),
             1,
+            rejection(b"refs/heads/main", "[remote rejected] (pre-receive hook declined)"),
             b"error: failed to push some refs to 'http://127.0.0.1:3000/acme/app.git'\n",
         ),
     ];
-    for (response, exit, stderr) in rows {
+    for (response, exit, stdout, stderr) in rows {
         let (answer, _, _) = run(&create_command(), vec![(create_call(), response)]);
         assert_eq!(answer.exit, exit);
+        assert_eq!(answer.stdout, stdout);
         assert_eq!(answer.stderr, stderr);
+    }
+}
+fn rejection(reference: &[u8], summary: &str) -> Vec<u8> {
+    let source = invocation::hex(commit(TOPIC));
+    [b"To ".as_slice(), REMOTE, b"\n!\t", &source, b":", reference, b"\t", summary.as_bytes(), b"\nDone\n"].concat()
+}
+fn documents_push(reference: &[u8]) -> temper_worker_domain_checkout::git::Op {
+    use temper_worker_domain_checkout::{documents, git as worker};
+
+    worker::Op::Documents {
+        at: documents::Place {
+            workspace: skein_lib::Token::new(1),
+            store: skein_lib::Token::new(1),
+            name: b"documents".as_slice().into(),
+            git: None,
+        },
+        operation: Box::new(documents::Operation::Push {
+            reference: reference.into(),
+            remote: REMOTE.into(),
+            commit: commit(TOPIC),
+            expected: None,
+            identity: 1,
+            account: None,
+        }),
+    }
+}
+#[test]
+fn workflow_refusals_keep_the_path_through_porcelain_and_push_classification() {
+    use temper_worker_domain_checkout::git as worker;
+    use temper_worker_protocol_git::{
+        sequence::{self, Next},
+        testing::fixtures,
+    };
+
+    const PATH: &[u8] = b".github/workflows/ci.yml";
+    const REASON: &str = "refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission";
+    const DOCUMENTS: &[u8] = b"refs/temper/documents";
+    let at = worker::Place { workspace: skein_lib::Token::new(1), repository: b"repo".as_slice().into(), git: None };
+    let push = worker::Op::Push {
+        at: at.clone(),
+        remote: REMOTE.into(),
+        branch: b"main".as_slice().into(),
+        commit: commit(TOPIC),
+        expected: None,
+        rewind: false,
+        lazy_blobs: false,
+        identity: 1,
+        account: None,
+    };
+    let leased = worker::Op::PushLeased {
+        at: at.clone(),
+        remote: REMOTE.into(),
+        branch: b"main".as_slice().into(),
+        commit: commit(TOPIC),
+        expected: commit(BASE),
+        identity: 1,
+        account: None,
+    };
+    let create = worker::Op::Create {
+        at,
+        remote: REMOTE.into(),
+        branch: b"main".as_slice().into(),
+        commit: commit(TOPIC),
+        identity: 1,
+        account: None,
+    };
+    let rows = [
+        (
+            push,
+            Some((branch(), Response::Answer(RemoteAnswer::Commit(BASE)))),
+            Call::Push {
+                repository: b"acme/app".as_slice().into(),
+                branch: b"main".as_slice().into(),
+                commit: TOPIC,
+                expected: None,
+            },
+            b"refs/heads/main".as_slice(),
+        ),
+        (leased, None, push_call(), b"refs/heads/main"),
+        (create, None, create_call(), b"refs/heads/main"),
+        (
+            documents_push(DOCUMENTS),
+            None,
+            Call::PushRef {
+                repository: b"acme/app".as_slice().into(),
+                reference: DOCUMENTS.into(),
+                commit: TOPIC,
+                expected: None,
+            },
+            DOCUMENTS,
+        ),
+    ];
+    let stderr = b"error: failed to push some refs to 'http://127.0.0.1:3000/acme/app.git'\n";
+    let summary = format!("[remote rejected] ({REASON})");
+    let diagnostic = [REASON.as_bytes(), b"\n", stderr].concat();
+    let mut files = files(REMOTE);
+    // The documents command checks for the bare store's HEAD before pushing.
+    files.push((b"repo/.git/HEAD".to_vec(), b"ref: refs/heads/main\n".to_vec()));
+    for (op, read_head, call, reference) in rows {
+        let Next::Run(command) = sequence::first(&op) else { panic!("start a push: {op:?}") };
+        let error = api::Error::Workflows { path: PATH.into() };
+        let status = git::status(&error, call.name());
+        let mut net = Net::new(read_head.into_iter().chain([(call, Response::Error(status, error))]).collect());
+        let answer = Disk::new(&files).run(&spawn(&command), &mut net, b"");
+        assert_eq!(answer.exit, 1, "{command:?}");
+        assert_eq!(answer.stdout, rejection(reference, &summary), "{command:?}");
+        assert_eq!(answer.stderr, stderr, "{command:?}");
+        assert_eq!(
+            sequence::after(&op, &command, answer.exit, &answer.stdout, &answer.stderr, 0, &fixtures::checkout()),
+            Next::End(worker::Done::FailedWithOutput {
+                fault: worker::Fault::Workflows,
+                diagnostic: worker::PushDiagnostic::new(&diagnostic, 0),
+            }),
+            "{command:?}"
+        );
     }
 }
 #[test]

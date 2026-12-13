@@ -5,10 +5,13 @@
 //! section 5) and operator tails as data.
 
 use alloc::boxed::Box;
-use skein_lib::{Decimal, List, Writer};
+use skein_lib::{Decimal, List, Writer, bytes};
 use smith_host_domain as smith;
 
 use crate::{checkout, wire};
+
+// temper/docs/design/client/forge/repositories.md, 4.
+const WORKFLOWS_REFUSAL: &[u8] = b"GitHub refused the push: this change edits `.github/workflows/`, and temper's App on this installation lacks the Workflows permission. Grant it on the App's page on GitHub, or leave the workflow change out.";
 
 pub(crate) struct Fields {
     pub(crate) title: Box<[u8]>,
@@ -144,11 +147,7 @@ pub(crate) fn landings_with_documents(
             checkout::Landing::Failed | checkout::Landing::Aborted => {
                 Some(failed(directory, smith::DeliveryReason::Unknown, &smith::Diagnostic::empty()))
             }
-            checkout::Landing::Explained { fault, diagnostic } => Some(failed(
-                directory,
-                reason(crate::translate::push_reason(*fault)),
-                &smith::Diagnostic::new(diagnostic.output(), diagnostic.cut()),
-            )),
+            checkout::Landing::Explained { fault, diagnostic } => Some(explained(directory, *fault, diagnostic)),
         };
         if first.is_none() {
             first = failure;
@@ -201,11 +200,7 @@ fn document_delivery(
         Landing::Failed | Landing::Aborted => {
             Err(failed(directory, smith::DeliveryReason::Unknown, &smith::Diagnostic::empty()))
         }
-        Landing::Explained { fault, diagnostic } => Err(failed(
-            directory,
-            reason(crate::translate::push_reason(*fault)),
-            &smith::Diagnostic::new(diagnostic.output(), diagnostic.cut()),
-        )),
+        Landing::Explained { fault, diagnostic } => Err(explained(directory, *fault, diagnostic)),
         Landing::Refused
         | Landing::Conflicted { .. }
         | Landing::Prefixes { .. }
@@ -399,12 +394,36 @@ fn failed(directory: u32, reason: smith::DeliveryReason, diagnostic: &smith::Dia
     smith::Delivery::Failed(smith::DeliveryFailure { directory, reason, diagnostic: *diagnostic })
 }
 
+fn explained(
+    directory: u32,
+    fault: checkout::git::Fault,
+    diagnostic: &checkout::git::PushDiagnostic,
+) -> smith::Delivery {
+    let output = diagnostic.output();
+    let cut = diagnostic.cut();
+    let diagnostic = if fault == checkout::git::Fault::Workflows {
+        let room = smith::Diagnostic::CAPACITY
+            .checked_sub(WORKFLOWS_REFUSAL.len())
+            .expect("the workflow refusal fits")
+            .checked_sub(1)
+            .expect("room for the newline");
+        let kept = output.len().min(room);
+        let dropped = output.len().checked_sub(kept).expect("bounded diagnostic prefix");
+        let cut = cut.saturating_add(u64::try_from(dropped).expect("a byte length fits in u64"));
+        let words = bytes::concat(&[WORKFLOWS_REFUSAL, b"\n", output.get(..kept).expect("bounded diagnostic prefix")]);
+        smith::Diagnostic::new(&words, cut)
+    } else {
+        smith::Diagnostic::new(output, cut)
+    };
+    failed(directory, reason(crate::translate::push_reason(fault)), &diagnostic)
+}
+
 fn reason(reason: wire::PushReason) -> smith::DeliveryReason {
     match reason {
         wire::PushReason::MissingRepository | wire::PushReason::MissingBranch | wire::PushReason::MissingCommit => {
             smith::DeliveryReason::Missing
         }
-        wire::PushReason::Refused => smith::DeliveryReason::RefusedByTarget,
+        wire::PushReason::Refused | wire::PushReason::Workflows => smith::DeliveryReason::RefusedByTarget,
         wire::PushReason::Unreachable => smith::DeliveryReason::Unreachable,
         wire::PushReason::Broken => smith::DeliveryReason::Broken,
         wire::PushReason::TimedOut => smith::DeliveryReason::TimedOut,

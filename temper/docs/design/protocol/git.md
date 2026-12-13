@@ -302,6 +302,19 @@ variable of the worker's own process reaches git.
   (`PushDiagnostic::new`). Every fault, including `Broken` when no
   classification matches, keeps those bytes through push verification
   and into the delivery refusal's `tail`, with its `cut` count.
+- **A push's remote rejection.** Where the pushed ref's status line
+  (`git-operations.md`, 1.4 and 1.8) is `!` `[remote rejected]
+  (REASON)`, the forge's REASON leads the diagnostic: its output is
+  REASON, a line feed, then the end of stderr's tail that fits the rest
+  of `PushDiagnostic::CAPACITY`, and `cut` counts what of stderr is left
+  out. A REASON longer than the capacity keeps its first bytes. REASON
+  decides the fault: ending in `declined`, `Refused`; beginning
+  `refusing to allow a GitHub App to create or update workflow`,
+  GitHub's refusal of a push that adds, changes or removes a file under
+  `.github/workflows/` with a token that lacks Workflows
+  (`../draft/github-app.md`, 7, P3), `Workflows`; any other, the fault
+  stderr's tail classifies (step 4 below), REASON kept as above, so no
+  one has to guess what the forge said.
 
 **How an operation ends,** in this order:
 
@@ -336,9 +349,16 @@ variable of the worker's own process reaches git.
   the diagnostic's tail names the object and its command the invocation.
 - **The faults** are the checkout's (`git::Fault`): `Missing` where the
   forge lacks what was asked, `Refused` where it refused the identity or
-  the update, `Unreachable` where it could not be reached or failed,
+  the update, `Workflows` where GitHub refused a push touching
+  `.github/workflows/` for want of the App's Workflows permission,
+  `Unreachable` where it could not be reached or failed,
   `Broken` for the worker's side and anything git said that the table
   does not name, `TimedOut` and `Cancelled` as section 7 says.
+  `Workflows` is read everywhere as `Refused` is (the push didn't land,
+  so it is neither verified nor retried), and differs from it only in
+  its name, `Workflows`, and in the words a person and an agent see
+  (`../client/forge/repositories.md`, 4). It crosses the worker's wire
+  and the store as the push reason `workflows`.
 - **With output or without.** A failure after git ran ends
   `FailedWithOutput { fault, diagnostic }`, the diagnostic from the
   invocation that failed; one before any invocation ran (a missing

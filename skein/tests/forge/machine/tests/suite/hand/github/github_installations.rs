@@ -1,11 +1,25 @@
 //! Installation reconciliation through the component boundary and the landed page plan.
-use skein_forge_connection::{Account, Change, Event, Request, start::Start};
-use skein_forge_machine_world::hand::{self as fixtures, FORGE, Harness};
+use super::{github_installation_loss::public_ready, puller as log};
+use skein_forge::github::request::Scope;
+use skein_forge_connection::{Account, Change, Event, Limits, Request, seam::Access, start::Start};
+use skein_forge_machine_world::hand::{self as fixtures, FORGE, Harness, tokens};
 use skein_lib::{Duration, List, Time};
 use std::boxed::Box;
 
 const SECOND: Duration = Duration::from_secs(1);
 const LIVE: &[u8] = br#"[{"id":1,"account":{"id":22,"login":"acme","type":"Organization"},"created_at":"1970-01-01T00:00:01Z","suspended_at":null}]"#;
+pub(super) const WORKFLOWS: &[u8] = br#"[{"id":1,"account":{"id":22,"login":"acme","type":"Organization"},"created_at":"1970-01-01T00:00:01Z","suspended_at":null,"permissions":{"workflows":"write"}}]"#;
+const WORKFLOWS_READ: &[u8] = br#"[{"id":1,"account":{"id":22,"login":"acme","type":"Organization"},"created_at":"1970-01-01T00:00:01Z","suspended_at":null,"permissions":{"workflows":"read"}}]"#;
+pub(super) const WORKFLOWS_BODY: &[u8] = br#"{"permissions":{"contents":"write","workflows":"write"}}"#;
+pub(super) const CONTENTS_BODY: &[u8] = br#"{"permissions":{"contents":"write"}}"#;
+const INSTALLATION: u64 = 1;
+const INITIAL_GIT_TOKEN: usize = 1;
+const AFTER_GRANT: usize = INITIAL_GIT_TOKEN + 1;
+const LOG_POLL: Duration = Duration::from_secs(60);
+const LOG_BASELINE: u8 = 1;
+const GRANT: u8 = 2;
+const UNCHANGED: u8 = 3;
+const REVOKE: u8 = 4;
 const SUSPENDED: &[u8] = br#"[{"id":1,"account":{"id":22,"login":"acme","type":"Organization"},"created_at":"1970-01-01T00:00:01Z","suspended_at":"1970-01-01T00:00:02Z"}]"#;
 const OTHER: &[u8] = br#"[{"id":2,"account":{"id":23,"login":"other","type":"User"},"created_at":"1970-01-01T00:00:01Z","suspended_at":"1970-01-01T00:00:02Z"}]"#;
 const NEXT_PAGE: &[u8] = b"Link: <https://api.github.test/app/installations?per_page=100&page=2>; rel=\"next\"\r\n";
@@ -17,15 +31,94 @@ fn accepted(h: &mut Harness, ids: &[u64]) {
     h.send(Request::Installations { forge: FORGE, accepted: Box::from(ids) });
 }
 fn harness(cap: u32, ids: &[u64]) -> Harness {
-    let mut h = Harness::with(
-        skein_forge_connection::Limits { installations: cap, ..fixtures::limits() },
-        fixtures::shared(),
-        fixtures::github_settings(),
-    );
+    with_limits(Limits { installations: cap, ..fixtures::limits() }, ids)
+}
+fn with_limits(limits: Limits, ids: &[u64]) -> Harness {
+    let mut h = Harness::with(limits, fixtures::shared(), fixtures::github_settings());
     accepted(&mut h, ids);
     h.connected(FORGE);
     h
 }
+pub(super) fn minting_git(limits: Limits, listed: &[u8], full_expiry: &[u8]) -> Harness {
+    let mut h = with_limits(limits, &[INSTALLATION]);
+    h.answer(FORGE, &fixtures::ok(listed));
+    h.answer(FORGE, &fixtures::mint(fixtures::FULL, full_expiry));
+    h
+}
+pub(super) fn assert_git_mint(h: &Harness, scope: Scope, body: &[u8]) {
+    assert_eq!(h.component.test_github().mint, Some((INSTALLATION, scope)));
+    assert!(h.request_bytes(FORGE).ends_with(body), "mint's permissions body");
+}
+pub(super) fn assert_git_token(h: &Harness, count: usize, value: &[u8]) {
+    assert_eq!(tokens(h).len(), count);
+    let Some(Event::GitToken { forge, installation, account, token, .. }) = tokens(h).last() else {
+        unreachable!("git token");
+    };
+    assert_eq!((*forge, *installation), (FORGE, INSTALLATION));
+    assert_eq!(*account, self::account());
+    assert!(token.expose() == value, "git token value");
+}
+
+#[test]
+fn startup_mints_git_in_the_installations_scope() {
+    skein_rows::check(
+        [
+            ("write", (WORKFLOWS, Scope::Workflows, WORKFLOWS_BODY)),
+            ("read", (WORKFLOWS_READ, Scope::Contents, CONTENTS_BODY)),
+            ("absent", (LIVE, Scope::Contents, CONTENTS_BODY)),
+        ],
+        |(listed, scope, body)| {
+            let mut h = minting_git(fixtures::limits(), listed, fixtures::EXPIRES);
+            assert_git_mint(&h, scope, body);
+            fixtures::contents(&mut h);
+            h.answer(FORGE, &fixtures::ok(fixtures::VIEWER));
+            h.run(Duration::ZERO);
+            assert_git_token(&h, INITIAL_GIT_TOKEN, fixtures::CONTENTS);
+            public_ready(&h);
+        },
+    );
+}
+
+fn reread(h: &mut Harness, current: u8, previous: u8, listed: &[u8]) {
+    h.run(LOG_POLL);
+    h.connected(FORGE);
+    let delivery = log::row_with_action(current, b"installation", br#""new_permissions_accepted""#, false);
+    h.answer(FORGE, &log::page(&[delivery, log::row(previous, b"ping", false)], b""));
+    h.answer(FORGE, &fixtures::ok(listed));
+    h.run(Duration::ZERO);
+}
+
+#[test]
+fn installation_deliveries_mint_only_for_changed_workflows() {
+    let mut h = minting_git(Limits { log_poll: LOG_POLL, ..fixtures::limits() }, LIVE, fixtures::EXPIRES);
+    fixtures::contents(&mut h);
+    h.answer(FORGE, &fixtures::ok(fixtures::VIEWER));
+    h.run(LOG_POLL);
+    h.connected(FORGE);
+    h.answer(FORGE, &log::page(&[log::row(LOG_BASELINE, b"ping", false)], b""));
+    h.run(Duration::ZERO);
+
+    reread(&mut h, GRANT, LOG_BASELINE, WORKFLOWS);
+    assert_git_mint(&h, Scope::Workflows, WORKFLOWS_BODY);
+    h.answer(FORGE, &fixtures::mint(fixtures::NEW_CONTENTS, fixtures::LATER));
+    h.run(Duration::ZERO);
+    assert_git_token(&h, AFTER_GRANT, fixtures::NEW_CONTENTS);
+
+    reread(&mut h, UNCHANGED, GRANT, WORKFLOWS);
+    assert_eq!(h.component.test_github().mint, None, "an unchanged row does not mint");
+    assert_git_token(&h, AFTER_GRANT, fixtures::NEW_CONTENTS);
+
+    reread(&mut h, REVOKE, UNCHANGED, LIVE);
+    assert_git_mint(&h, Scope::Contents, CONTENTS_BODY);
+    fixtures::contents(&mut h);
+    h.run(Duration::ZERO);
+    assert_git_token(&h, AFTER_GRANT + 1, fixtures::CONTENTS);
+    let row = h.component.test_github().rows.get(&INSTALLATION).expect("accepted row");
+    assert_eq!(row.token_revision, 1, "rereads leave the Full mint alone");
+    assert!(row.credential(h.env.now).expect("Full credential").expose() == fixtures::FULL);
+    public_ready(&h);
+}
+
 fn changes(h: &mut Harness) -> Box<[(u64, Option<Account>, Change)]> {
     h.run(Duration::ZERO);
     let events = h.installation_events.as_mut().expect("GitHub fixture");

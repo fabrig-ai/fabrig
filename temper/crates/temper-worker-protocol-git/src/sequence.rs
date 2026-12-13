@@ -2,10 +2,11 @@
 use crate::{
     contents,
     invocation::{self, Command, Source},
-    output::{self, Status},
+    output::{self, ReferenceStatus, Status},
     tree_merge,
 };
 use alloc::boxed::Box;
+use skein_lib::bytes;
 use temper_worker_domain_checkout::{self as checkout, git};
 
 /// Pack bound (temper/docs/design/protocol/git-operations.md, 1.14).
@@ -510,8 +511,11 @@ fn is_rewind(op: &git::Op) -> bool {
     if let git::Op::Push { rewind, expected, .. } = op { *rewind && expected.is_some() } else { false }
 }
 fn pushed(stdout: &[u8], branch: &[u8], create: bool, rewind: bool, tail: &[u8], cut: u64) -> Option<Next> {
-    let status = output::status(stdout, branch)?;
-    let done = match status {
+    let status = output::branch_status(stdout, branch)?;
+    if let Some(next) = remote_rejected(status, stdout, tail, cut) {
+        return Some(next);
+    }
+    let done = match status.kind {
         Status::NewBranch => git::Done::Succeeded,
         Status::UpToDate => {
             if create {
@@ -530,26 +534,39 @@ fn pushed(stdout: &[u8], branch: &[u8], create: bool, rewind: bool, tail: &[u8],
         Status::FastForward if !create => git::Done::Succeeded,
         Status::ForcedUpdate if rewind => git::Done::Succeeded,
         Status::NonFastForward | Status::FetchFirst if !create => git::Done::Rejected,
-        Status::Declined => return Some(failed(git::Fault::Refused, tail, cut)),
-        Status::FastForward | Status::NonFastForward | Status::FetchFirst | Status::ForcedUpdate | Status::Other => {
-            return None;
-        }
+        Status::FastForward
+        | Status::NonFastForward
+        | Status::FetchFirst
+        | Status::ForcedUpdate
+        | Status::Declined
+        | Status::Workflows
+        | Status::Other => return None,
     };
     Some(Next::End(done))
 }
 fn leased(stdout: &[u8], branch: &[u8], same: bool, code: u8, tail: &[u8], cut: u64) -> Next {
-    match output::status(stdout, branch) {
+    let kind = match output::branch_status(stdout, branch) {
+        Some(status) => {
+            if let Some(next) = remote_rejected(status, stdout, tail, cut) {
+                return next;
+            }
+            Some(status.kind)
+        }
+        None => None,
+    };
+    match kind {
         Some(Status::FastForward | Status::ForcedUpdate) if code == 0 => Next::End(git::Done::Succeeded),
         Some(Status::UpToDate) if code == 0 && same => Next::End(git::Done::Succeeded),
         // Git skips checking the lease when the advertised head already equals the pushed commit.
         Some(Status::UpToDate | Status::StaleInfo) => Next::End(git::Done::Rejected),
-        Some(Status::Declined) => failed(git::Fault::Refused, tail, cut),
         Some(
             Status::FastForward
             | Status::ForcedUpdate
             | Status::NewBranch
             | Status::NonFastForward
             | Status::FetchFirst
+            | Status::Declined
+            | Status::Workflows
             | Status::Other,
         )
         | None => {
@@ -573,6 +590,31 @@ fn tracked_paths(staged: &[Box<[u8]>], work: Box<[Box<[u8]>]>, most: u32) -> Box
         }
     }
     files.into_boxed()
+}
+
+// Remote reasons lead the diagnostic; retain the end of stderr in the remaining room.
+pub(crate) fn remote_rejected(status: ReferenceStatus, stdout: &[u8], tail: &[u8], cut: u64) -> Option<Next> {
+    let span = status.rejection?;
+    let reason = stdout.get(span.start..span.end)?;
+    let fault = match status.kind {
+        Status::Workflows => git::Fault::Workflows,
+        Status::Declined => git::Fault::Refused,
+        Status::Other => output::classify(tail, git::Kind::Push),
+        Status::FastForward
+        | Status::ForcedUpdate
+        | Status::NewBranch
+        | Status::UpToDate
+        | Status::NonFastForward
+        | Status::FetchFirst
+        | Status::StaleInfo => unreachable!("only remote rejections carry a reason span"),
+    };
+    let kept = reason.len().min(git::PushDiagnostic::CAPACITY);
+    let room = git::PushDiagnostic::CAPACITY.checked_sub(kept).expect("bounded reason");
+    let separator = if room == 0 { b"".as_slice() } else { b"\n" };
+    let dropped = tail.len().saturating_sub(room.saturating_sub(separator.len()));
+    let output = bytes::concat(&[reason.get(..kept)?, separator, tail.get(dropped..)?]);
+    let cut = cut.saturating_add(u64::try_from(dropped).expect("a byte length fits in u64"));
+    Some(failed(fault, &output, cut))
 }
 
 fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<Next> {

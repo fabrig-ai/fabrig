@@ -24,8 +24,11 @@ impl Encoder {
     pub(crate) fn num(&mut self, value: u64) {
         self.put(&value.to_be_bytes());
     }
+    pub(crate) fn tag(&mut self, value: u8) {
+        self.put(&[value]);
+    }
     pub(crate) fn flag(&mut self, value: bool) {
-        self.put(&[u8::from(value)]);
+        self.tag(u8::from(value));
     }
     pub(crate) fn bytes(&mut self, value: &[u8]) {
         self.num(len_u64(value.len()));

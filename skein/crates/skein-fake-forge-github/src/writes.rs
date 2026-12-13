@@ -469,6 +469,7 @@ fn refused(stage: &Stage, error: a::Error, limits: &Limits, ambiguous: bool) -> 
                 | a::Error::Conflict
                 | a::Error::Protected
                 | a::Error::Unreachable
+                | a::Error::Workflows { .. }
                 | a::Error::Refused => None,
             };
             if let Some(text) = text {
@@ -508,6 +509,7 @@ pub(crate) fn refused_mutation(error: a::Error, limits: &Limits) -> Response {
         | a::Error::Conflict
         | a::Error::Protected
         | a::Error::Unreachable
+        | a::Error::Workflows { .. }
         | a::Error::Refused => answers::refusal(422, b"Validation Failed", limits),
     }
 }

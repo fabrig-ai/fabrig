@@ -1922,7 +1922,14 @@ fn committed<'a>(
                         b.open(Role::Slot);
                         b.style(look::WORK);
                         words.card_text(b, if *failed { P::CallFailed } else { P::CallCompleted }, &[]);
-                        text(b, Role::Paragraph, first_line(summary.bytes()));
+                        // A standalone result has no tool name; smith's delivery envelope identifies it.
+                        let summary = summary.bytes();
+                        let tail = if *failed { super::chat_line::delivery_failure_line(summary) } else { None };
+                        let line = match tail.as_deref() {
+                            Some(line) => line,
+                            None => first_line(summary),
+                        };
+                        text(b, Role::Paragraph, line);
                         b.close();
                         b.close();
                         b.close();

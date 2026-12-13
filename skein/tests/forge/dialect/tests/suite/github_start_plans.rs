@@ -54,6 +54,7 @@ fn installation(id: u64) -> document::Installation {
         kind: document::Account::Organization,
         created: Wall::from_nanos(1_000_000_000),
         suspended: false,
+        workflows: document::Level::None,
     }
 }
 fn repository(id: u64) -> document::Reachable {

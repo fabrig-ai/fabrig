@@ -1,6 +1,7 @@
 # repositories: status
 
-2026-11-10. Where the tree's code lags or departs from [repositories.md](repositories.md).
+2026-12-12. Where the tree's code lags or departs from [repositories.md](repositories.md).
+
 
 - **Departs:** 1: GitHub's installation records carry no repository selection
   mode, so the client cannot tell selected repositories from all repositories.

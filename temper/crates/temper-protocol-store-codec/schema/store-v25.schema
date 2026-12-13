@@ -43,7 +43,7 @@ record Names { task: u64 resources: list 1024 Name }
 enum LimitSet { operation, entries, holds, tasks, changes, steps, subscriptions, watches, heads, repositories, design_writers: Name }
 record CopyFiles { files: list 1024 bytes 4096 }
 record CopyDiagnostic { output: bytes 512 cut: u64 }
-enum CopyPushReason { missing_repository, missing_branch, missing_commit, refused, unreachable, broken, timed_out, cancelled, unavailable, busy, too_large, nothing, unknown }
+enum CopyPushReason { missing_repository, missing_branch, missing_commit, refused, unreachable, broken, timed_out, cancelled, unavailable, busy, too_large, nothing, unknown, workflows }
 record CopyPushFailure { repository: option u32 reason: CopyPushReason diagnostic: CopyDiagnostic }
 record CopySavedCommit { commit: fixed 32 }
 enum CopyLanding { conflicted: CopyFiles, explained: CopyPushFailure, landed: CopySavedCommit, moved, failed, refused, unchanged }

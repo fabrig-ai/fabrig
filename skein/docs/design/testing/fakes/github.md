@@ -72,10 +72,19 @@ faults; the service and the hosted peer each have an allocator binary.
   A repository's `owner.type` is its account's kind, so one an
   organization owns reads `Organization`, and its pulls take the queue
   (../../forge/github-operations.md, 1.1 and 2.1).
+  An installation holds the App's permissions, less any the scenario
+  withholds from it (an owner who hasn't approved them, or removed them):
+  its rows answer them as `permissions` (../../forge/github-app.md,
+  1.3). The scenario's approval gives it what it lacked of the App's and
+  logs an `installation` delivery, action `new_permissions_accepted`;
+  withholding logs none.
   The mint answers a token that expires an hour later on the forge's
-  clock, full, or contents-only when the body asks. The domain sees the
-  bot's user number, and the layer refuses beforehand what the token
-  does not reach:
+  clock, full (the installation's permissions), contents-only, or
+  contents and workflows, as the body asks (../../forge/github-app.md,
+  1.2); a body asking Workflows of an installation that doesn't hold it
+  to write is `422` "The permissions requested are not granted to this
+  installation.". The domain sees the bot's user number, and the layer
+  refuses beforehand what the token does not reach:
   - a repository outside the installation is `404`;
   - issue creation succeeds even for a contents-only token, with `201`
     and `x-accepted-github-permissions: issues=write`; editing its title
@@ -115,8 +124,18 @@ faults; the service and the hosted peer each have an allocator binary.
   unexpired on the forge's clock and not revoked, its installation
   present and not suspended, and the repository its account's and
   within its selection. Clone, fetch and a branch's read need the token
-  alone; a push and a creation need contents write, which both kinds
-  have, and the domain's protection still applies. No credential is
+  alone; a push and a creation need contents write, which every kind
+  has, and the domain's protection still applies. A push or creation
+  whose commits new to the repository add, change or remove a path
+  under `.github/workflows/` also needs workflows write, which a full
+  token has where the installation holds it and a contents and workflows
+  token has; without it the push is refused `403`
+  `{"error":"workflows","path":P}`, P the first such path in path order,
+  base64 as the route's paths, from which the fake git program words
+  GitHub's reason as git shows it, `[remote rejected] (refusing to allow
+  a GitHub App to create or update workflow `P` without `workflows`
+  permission)`. The branch doesn't move. A push that touches no such path goes on as before,
+  whatever the token's kind. No credential is
   `401`; a token that fails one of these, another login, or a person's
   token is `403`, and a repository outside the installation `404`, as
   its REST routes answer. The domain sees the bot's user number. The

@@ -16,7 +16,10 @@ const LOG_REPO: api::Repository = api::Repository { forge: f::FORGE, repository:
 const ISSUE: &[u8] = br#"{"action":"opened","issue":{"number":3,"body":"hello"},"repository":{"id":7}}"#;
 const REPOSITORIES: &[u8] = br#"{"action":"added","installation":{"id":1,"account":{"id":22,"login":"acme"}}}"#;
 
-fn row(id: u8, event: &[u8], redelivery: bool) -> Box<[u8]> {
+pub(super) fn row(id: u8, event: &[u8], redelivery: bool) -> Box<[u8]> {
+    row_with_action(id, event, b"null", redelivery)
+}
+pub(super) fn row_with_action(id: u8, event: &[u8], action: &[u8], redelivery: bool) -> Box<[u8]> {
     let digit = b"0123456789abcdef".get(usize::from(id)).expect("fixture guid digit");
     concat(&[
         b"{\"id\":",
@@ -25,14 +28,16 @@ fn row(id: u8, event: &[u8], redelivery: bool) -> Box<[u8]> {
         &[*digit],
         b"\",\"event\":\"",
         event,
-        b"\",\"action\":null,\"status_code\":200,\"delivered_at\":\"",
+        b"\",\"action\":",
+        action,
+        b",\"status_code\":200,\"delivered_at\":\"",
         DATE,
         b"\",\"redelivery\":",
         if redelivery { b"true" } else { b"false" },
         b"}",
     ])
 }
-fn page(rows: &[Box<[u8]>], fields: &[u8]) -> Box<[u8]> {
+pub(super) fn page(rows: &[Box<[u8]>], fields: &[u8]) -> Box<[u8]> {
     let mut size = 2_usize.checked_add(rows.len().saturating_sub(1)).expect("commas");
     for row in rows {
         size = size.checked_add(row.len()).expect("page bytes");

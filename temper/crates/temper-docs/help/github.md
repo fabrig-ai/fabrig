@@ -68,8 +68,11 @@ key. `connected already` (exit 2): the forge holds a key; `forge
 replace FORGE FILE` replaces it. An App short of a permission or an event
 connects, and `temper-box serve` prints what it lacks on its stderr,
 `temper-box serve: forge FORGE: App lacks ` then each name, which a box writes
-to its `serve` log under `DATA/box/logs/`: grant them in the App's
-settings on GitHub.
+to its `serve` log under `DATA/box/logs/`. For each missing permission, on
+the App's page on GitHub, open Permissions, choose the named permission and
+level, then approve it on each installation. For example: on the App's page
+on GitHub, Permissions, Workflows, "Read and write", then approve it on each
+installation.
 
 ## 3. Accept an installation
 

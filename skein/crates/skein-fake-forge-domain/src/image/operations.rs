@@ -20,12 +20,17 @@ pub(super) fn put(out: &mut Sink, op: &Op) {
             out.u8(1);
             put_git(out, git);
         }
+        Op::GitWithoutWorkflows(git) => {
+            out.u8(2);
+            put_git(out, git);
+        }
     }
 }
 pub(super) fn get(input: &mut Reader<'_>, limits: &Limits) -> Result<Op, Refusal> {
     match codec::u8(input)? {
         0 => Ok(Op::Write(get_write(input, limits)?)),
         1 => Ok(Op::Git(get_git(input, limits)?)),
+        2 => Ok(Op::GitWithoutWorkflows(get_git(input, limits)?)),
         _tag => Err(Refusal::Malformed("landing operation")),
     }
 }

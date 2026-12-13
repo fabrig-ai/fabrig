@@ -36,6 +36,6 @@ pub fn encode(answer: &Answer, limits: &Limits) -> Result<Box<[u8]>, writer::Ref
     write::answer(&mut json, answer)?;
     Ok(json.finish())
 }
-pub fn error(error: api::Error, limits: &Limits) -> Result<Box<[u8]>, writer::Refusal> {
+pub fn error(error: &api::Error, limits: &Limits) -> Result<Box<[u8]>, writer::Refusal> {
     write::encode_error(error, limits)
 }

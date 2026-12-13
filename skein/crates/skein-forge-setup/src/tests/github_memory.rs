@@ -98,6 +98,7 @@ fn rows(page: u32) -> Event {
             kind: document::Account::Organization,
             created: Wall::EPOCH,
             suspended: false,
+            workflows: document::Level::None,
         }))
         .expect("page capacity");
     }
@@ -240,6 +241,7 @@ fn script(phase: u8) -> List<Event> {
                     kind: document::Account::Organization,
                     created: Wall::EPOCH,
                     suspended: false,
+                    workflows: document::Level::None,
                 })),
             );
             add(&mut events, Event::Written);

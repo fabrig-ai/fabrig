@@ -244,7 +244,7 @@ pub(super) fn down(
 }
 pub(super) fn error_reply(server: &mut Server, env: &Env<Limits>, error: api::Error) {
     let route = Route::Git(server.git.expect("git entrance"));
-    let failure = errors::answer(error, route, env.now);
+    let failure = errors::answer(&error, route, env.now);
     let mut headers = skein_lib::List::with_capacity(1);
     if let Some(seconds) = failure.retry_after {
         headers
@@ -254,7 +254,7 @@ pub(super) fn error_reply(server: &mut Server, env: &Env<Limits>, error: api::Er
             })
             .expect("one header");
     }
-    match git::server::error(error, &env.limits.git()) {
+    match git::server::error(&error, &env.limits.git()) {
         Ok(body) => respond(
             server,
             &env.limits,

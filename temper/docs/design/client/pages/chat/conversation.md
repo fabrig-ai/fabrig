@@ -221,7 +221,9 @@
       bound as far as its first member closes; nothing where the input
       can't be read), and, in
       `temper-work-out`, its outcome's first line, a failed call's
-      "failed: LINE" in the signal's colour. Never a result's body: the
+      "failed: LINE" in the signal's colour; a failed `deliver`'s LINE is
+      its answer's `tail`, unquoted, its first line, so the row says why
+      in the host's words (`../../forge/repositories.md`, 4). Never a result's body: the
       TUI alone shows each result whole, on Ctrl-t (`../../tui/pages/every-call.md`,
       1). A row
       is cut at 160 bytes, and a name at 256 at a phrase's end, with "…".

@@ -15,8 +15,24 @@ pub enum Status {
     FetchFirst,
     StaleInfo,
     Declined,
+    Workflows,
     Other,
 }
+
+/// The status and the remote's reason span in the same stdout, if given.
+#[derive(Clone, Copy)]
+pub(crate) struct ReferenceStatus {
+    pub(crate) kind: Status,
+    pub(crate) rejection: Option<ReasonSpan>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ReasonSpan {
+    pub(crate) start: usize,
+    pub(crate) end: usize,
+}
+
+const WORKFLOWS_REFUSAL: &[u8] = b"refusing to allow a GitHub App to create or update workflow";
 
 fn split(input: &[u8], delimiter: u8) -> Option<(&[u8], &[u8])> {
     let at = bytes::find(input, &[delimiter])?;
@@ -82,10 +98,14 @@ pub fn fetched(stdout: &[u8], reference: &[u8]) -> Option<git::Commit> {
 /// The requested branch's unique status line; other refs do not decide it.
 #[must_use]
 pub fn status(stdout: &[u8], branch: &[u8]) -> Option<Status> {
+    Some(branch_status(stdout, branch)?.kind)
+}
+
+pub(crate) fn branch_status(stdout: &[u8], branch: &[u8]) -> Option<ReferenceStatus> {
     reference_status(stdout, &invocation::joined(&[b"refs/heads/", branch]))
 }
 
-pub(crate) fn reference_status(stdout: &[u8], target: &[u8]) -> Option<Status> {
+pub(crate) fn reference_status(stdout: &[u8], target: &[u8]) -> Option<ReferenceStatus> {
     let mut found = None;
     let mut start = 0_usize;
     if !stdout.ends_with(b"\n") {
@@ -112,7 +132,8 @@ pub(crate) fn reference_status(stdout: &[u8], target: &[u8]) -> Option<Status> {
             return None;
         }
         invocation::object(from)?;
-        found = Some(match flag {
+        let mut rejection = None;
+        let kind = match flag {
             b" " if !summary.is_empty() => Status::FastForward,
             b"+" if !summary.is_empty() => Status::ForcedUpdate,
             b"*" if summary == b"[new branch]" || summary == b"[new reference]" => Status::NewBranch,
@@ -121,13 +142,31 @@ pub(crate) fn reference_status(stdout: &[u8], target: &[u8]) -> Option<Status> {
                 b"[rejected] (non-fast-forward)" => Status::NonFastForward,
                 b"[rejected] (fetch first)" => Status::FetchFirst,
                 b"[rejected] (stale info)" => Status::StaleInfo,
-                other if other.starts_with(b"[remote rejected] (") && other.ends_with(b"declined)") => Status::Declined,
-                _ => Status::Other,
+                other => {
+                    if let Some(reason) = remote_reason(other) {
+                        let end = end.checked_sub(1)?;
+                        rejection = Some(ReasonSpan { start: end.checked_sub(reason.len())?, end });
+                        if reason.starts_with(WORKFLOWS_REFUSAL) {
+                            Status::Workflows
+                        } else if reason.ends_with(b"declined") {
+                            Status::Declined
+                        } else {
+                            Status::Other
+                        }
+                    } else {
+                        Status::Other
+                    }
+                }
             },
             _ => Status::Other,
-        });
+        };
+        found = Some(ReferenceStatus { kind, rejection });
     }
     found
+}
+
+fn remote_reason(summary: &[u8]) -> Option<&[u8]> {
+    summary.strip_prefix(b"[remote rejected] (")?.strip_suffix(b")")
 }
 
 /// NUL-terminated paths, admitted before any owned path is allocated.

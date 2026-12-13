@@ -196,6 +196,7 @@ fn write_payload(out: &mut Encoder, payload: &Delivery) {
             out.num(account.id);
             match change {
                 Change::Created => out.num(0),
+                Change::NewPermissionsAccepted => out.num(6),
                 Change::Deleted => out.num(1),
                 Change::Suspended => out.num(2),
                 Change::Unsuspended => out.num(3),
@@ -285,6 +286,7 @@ fn read_payload(input: &mut Reader<'_>, bound: usize) -> Result<Delivery, Refusa
                 3 => Change::Unsuspended,
                 4 => Change::Repositories,
                 5 => Change::Renamed { login: data(input, bound, "renamed login")? },
+                6 => Change::NewPermissionsAccepted,
                 _ => return Err(Refusal::Malformed("delivery change")),
             },
         },

@@ -8,7 +8,7 @@ use crate::{
     keys::KEYS,
 };
 use skein_forge::github::{
-    document::{Document, Kind, Row},
+    document::{Document, Kind, Level, Row},
     request::Method,
 };
 use skein_lib::{Wall, bytes};
@@ -336,7 +336,7 @@ fn github_fake_suspension_preserves_but_refuses_tokens() {
 
 #[test]
 fn github_fake_mint_reports_full_and_narrowed_installation_levels() {
-    use skein_forge::github::document::{Access, Level, Levels, Permission};
+    use skein_forge::github::document::{Access, Levels, Permission};
     let mut config = f::config();
     config.app.permissions = Box::from([
         Permission { name: f::boxed(b"contents"), access: Access::Write },
@@ -347,4 +347,72 @@ fn github_fake_mint_reports_full_and_narrowed_installation_levels() {
     assert_eq!(full.permissions, Levels { contents: Level::Write, pull_requests: Level::Write });
     let contents = h.mint(1, true);
     assert_eq!(contents.permissions, Levels { contents: Level::Write, pull_requests: Level::None });
+}
+
+const OWNER_INSTALLATION: u64 = 1;
+const SELECTED_INSTALLATION: u64 = 2;
+const OWNER_INSTALLATION_ROW: &[u8] = b"/app/installations/1";
+const SELECTED_INSTALLATION_ROW: &[u8] = b"/app/installations/2";
+const WORKFLOWS_MINT: &[u8] = br#"{"permissions":{"contents":"write","workflows":"write"}}"#;
+
+fn installation_level(h: &mut Harness, target: &[u8]) -> Level {
+    let response = h.app(Method::Get, target, b"");
+    let (_, Document::Installation(row)) = h.decode(Kind::Installation, &response) else {
+        panic!("single installation row");
+    };
+    row.workflows
+}
+
+#[test]
+fn installation_reads_show_each_installations_own_workflows_level() {
+    let mut h = Harness::with_workflows();
+    h.service.withhold_permission(SELECTED_INSTALLATION, b"workflows");
+    let reply = h.app(Method::Get, INSTALLATIONS, b"");
+    let (rows, _) = h.decode(Kind::InstallationRows, &reply);
+    let listed = rows.as_slice();
+    let [Row::Installation(owner), Row::Installation(selected)] = listed else {
+        panic!("owner and selected installation rows");
+    };
+    assert_eq!(
+        [(owner.id, owner.workflows), (selected.id, selected.workflows)],
+        [(OWNER_INSTALLATION, Level::Write), (SELECTED_INSTALLATION, Level::None)]
+    );
+    assert_eq!(installation_level(&mut h, OWNER_INSTALLATION_ROW), Level::Write);
+    assert_eq!(installation_level(&mut h, SELECTED_INSTALLATION_ROW), Level::None);
+}
+
+#[test]
+fn approval_restores_workflows_in_the_installation_row() {
+    let mut h = Harness::with_workflows();
+    h.service.withhold_permission(SELECTED_INSTALLATION, b"workflows");
+    h.service.approve_permissions(SELECTED_INSTALLATION);
+    assert_eq!(installation_level(&mut h, SELECTED_INSTALLATION_ROW), Level::Write);
+}
+
+#[test]
+fn workflows_mint_grants_only_contents_workflows_and_metadata() {
+    let mut h = Harness::with_workflows();
+    let response = h.app(Method::Post, b"/app/installations/1/access_tokens", WORKFLOWS_MINT);
+    assert_eq!(response.status, 201);
+    assert!(response.body.ends_with(br#""permissions":{"contents":"write","workflows":"write","metadata":"read"}}"#));
+}
+
+#[test]
+fn workflows_mint_is_refused_when_the_installation_lacks_write() {
+    let mut h = Harness::with_workflows();
+    h.service.withhold_permission(SELECTED_INSTALLATION, b"workflows");
+    let response = h.app(Method::Post, b"/app/installations/2/access_tokens", WORKFLOWS_MINT);
+    refusal(&h, &response, 422, b"The permissions requested are not granted to this installation.");
+}
+
+#[test]
+fn full_mints_leave_out_all_withheld_installation_permissions() {
+    let mut h = Harness::with_workflows();
+    h.service.withhold_permission(OWNER_INSTALLATION, b"workflows");
+    h.service.withhold_permission(OWNER_INSTALLATION, b"pull_requests");
+    let reply = h.mint_response(OWNER_INSTALLATION, skein_forge::github::request::Scope::Full);
+    let (_, Document::Minted(row)) = h.decode(Kind::Minted, &reply) else { panic!("full mint document") };
+    assert_eq!(row.permissions.contents, Level::Write);
+    assert_eq!(row.permissions.pull_requests, Level::None);
+    assert_eq!(bytes::find(&reply.body, b"\"workflows\""), None);
 }

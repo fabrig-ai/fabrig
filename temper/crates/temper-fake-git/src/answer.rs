@@ -90,12 +90,12 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         Command::SnapshotFetch { remote, .. } => {
             let heads = match transport.heads(remote) {
                 Ok(heads) => heads,
-                Err(fault) => return failed(remote, fault),
+                Err(fault) => return failed(remote, &fault),
             };
             checkout.remove(&meta(checkout, at, b"temper-delivery-heads"));
             for head in heads {
                 if let Err(fault) = git::fetch(transport, checkout, remote, at, Want::Commit(head)) {
-                    return failed(remote, fault);
+                    return failed(remote, &fault);
                 }
                 checkout.write(
                     &meta(checkout, at, format!("temper-delivery-heads/{head}").as_bytes()),
@@ -161,7 +161,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         Command::Store { directory, remote } => {
             match git::clone_bare(transport, checkout, remote, &path(&checked.root, directory)) {
                 Ok(()) => Answer::success(Vec::new()),
-                Err(fault) => failed(remote, fault),
+                Err(fault) => failed(remote, &fault),
             }
         }
         Command::Remote { remote, .. } => {
@@ -191,7 +191,7 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
                     fetched(transport, &reference, previous, commit)
                 }
                 Ok(None) => Answer { exit: 128, stdout: Vec::new(), stderr: crate::counts::ABSENT.to_vec() },
-                Err(fault) => failed(remote, fault),
+                Err(fault) => failed(remote, &fault),
             }
         }
         Command::UpdateCounts { commit } => {
@@ -449,20 +449,16 @@ fn merge(checkout: &mut Checkout, at: &[u8], transport: &mut impl Transport, the
     }
 }
 fn pushed(remote: &[u8], branch: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
-    pushed_ref(remote, &[b"refs/heads/", branch].concat(), commit, flag, summary, exit)
+    pushed_ref(remote, &[b"refs/heads/", branch].concat(), commit, flag, summary.as_bytes(), exit)
 }
-fn pushed_ref(remote: &[u8], reference: &[u8], commit: u64, flag: u8, summary: &str, exit: u8) -> Answer {
+fn pushed_ref(remote: &[u8], reference: &[u8], commit: u64, flag: u8, summary: &[u8], exit: u8) -> Answer {
+    let mut stdout =
+        format!("To {}\n{}\t{}:{}\t", text(remote), char::from(flag), text(&id(commit)), text(reference)).into_bytes();
+    stdout.extend_from_slice(summary);
+    stdout.extend_from_slice(b"\nDone\n");
     Answer {
         exit,
-        stdout: format!(
-            "To {}\n{}\t{}:{}\t{}\nDone\n",
-            text(remote),
-            char::from(flag),
-            text(&id(commit)),
-            text(reference),
-            summary
-        )
-        .into_bytes(),
+        stdout,
         stderr: if exit == 0 {
             Vec::new()
         } else {
@@ -470,12 +466,29 @@ fn pushed_ref(remote: &[u8], reference: &[u8], commit: u64, flag: u8, summary: &
         },
     }
 }
-fn failed(remote: &[u8], fault: Fault) -> Answer {
+fn push_failed(remote: &[u8], reference: &[u8], commit: u64, fault: &Fault, authenticated: bool) -> Answer {
+    match fault {
+        Fault::Workflows { path } => {
+            let summary = [
+                b"[remote rejected] (refusing to allow a GitHub App to create or update workflow `".as_slice(),
+                path,
+                b"` without `workflows` permission)",
+            ]
+            .concat();
+            pushed_ref(remote, reference, commit, b'!', &summary, 1)
+        }
+        Fault::Refused if authenticated => {
+            pushed_ref(remote, reference, commit, b'!', b"[remote rejected] (pre-receive hook declined)", 1)
+        }
+        fault => failed(remote, fault),
+    }
+}
+fn failed(remote: &[u8], fault: &Fault) -> Answer {
     let stderr = match fault {
         Fault::Missing(What::Repository) => format!("fatal: repository '{}' not found\n", text(remote)),
         Fault::Missing(What::Branch) => "fatal: couldn't find remote ref missing\n".into(),
         Fault::Missing(What::Commit) => "fatal: remote error: upload-pack: not our ref missing\n".into(),
-        Fault::Refused => {
+        Fault::Refused | Fault::Workflows { .. } => {
             format!("fatal: unable to access '{}': The requested URL returned error: 401\n", text(remote))
         }
         Fault::Unreachable => format!("fatal: unable to access '{}': Failed to connect to forge\n", text(remote)),
@@ -810,7 +823,7 @@ fn fetch(
             checkout.write(&target, &commit.to_le_bytes());
             fetched(transport, reference, previous, commit)
         }
-        Err(fault) => failed(remote, fault),
+        Err(fault) => failed(remote, &fault),
     }
 }
 
@@ -847,10 +860,13 @@ fn create(
         Ok(None) => pushed(remote, branch, commit, b'*', "[new branch]", 0),
         Ok(Some(old)) if old == commit => pushed(remote, branch, commit, b'=', "[up to date]", 0),
         Ok(Some(_)) => pushed(remote, branch, commit, b'!', "[rejected] (stale info)", 1),
-        Err(Fault::Refused) if checked.credential.is_some() && transport.authenticated() => {
-            pushed(remote, branch, commit, b'!', "[remote rejected] (pre-receive hook declined)", 1)
-        }
-        Err(fault) => failed(remote, fault),
+        Err(fault) => push_failed(
+            remote,
+            &[b"refs/heads/", branch].concat(),
+            commit,
+            &fault,
+            checked.credential.is_some() && transport.authenticated(),
+        ),
     }
 }
 
@@ -894,10 +910,9 @@ fn push(
             if expected.is_some() { "[rejected] (stale info)" } else { "[rejected] (non-fast-forward)" },
             1,
         ),
-        Err(Fault::Refused) if transport.authenticated() => {
-            pushed(remote, branch, commit, b'!', "[remote rejected] (pre-receive hook declined)", 1)
+        Err(fault) => {
+            push_failed(remote, &[b"refs/heads/", branch].concat(), commit, &fault, transport.authenticated())
         }
-        Err(fault) => failed(remote, fault),
     }
 }
 

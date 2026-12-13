@@ -42,12 +42,13 @@ pub(super) fn route(method: Method, path: &[u8], page: Option<u32>, size: Option
     }
     None
 }
-/// Reads only the dialect's two mint bodies.
+/// Reads only the dialect's three mint bodies.
 #[must_use]
 pub fn mint_scope(body: &[u8]) -> Option<Scope> {
     match body {
         b"" => Some(Scope::Full),
         br#"{"permissions":{"contents":"write"}}"# => Some(Scope::Contents),
+        br#"{"permissions":{"contents":"write","workflows":"write"}}"# => Some(Scope::Workflows),
         _ => None,
     }
 }
@@ -83,9 +84,17 @@ pub fn hook_url(body: &[u8], limits: &Limits) -> Option<Box<[u8]>> {
 }
 
 #[derive(Debug)]
+pub struct GrantedInstallation {
+    pub row: document::Installation,
+    pub permissions: Box<[document::Permission]>,
+}
+
+#[derive(Debug)]
 enum Answer<'a> {
     Installations(&'a [document::Installation]),
     Installation(&'a document::Installation),
+    GrantedInstallations(&'a [GrantedInstallation]),
+    GrantedInstallation(&'a GrantedInstallation),
     Minted(&'a document::Minted),
     Reachable(&'a [document::Reachable], u64),
     Viewer(&'a document::Viewer),
@@ -116,6 +125,16 @@ pub fn installations(rows: &[document::Installation], out: &mut Writer) -> Resul
 /// Writes one installation's account and state.
 pub fn installation(row: &document::Installation, out: &mut Writer) -> Result<(), Overflow> {
     encode(&Answer::Installation(row), out)
+}
+
+/// Writes an installation page with each installation's own permissions.
+pub fn granted_installations(rows: &[GrantedInstallation], out: &mut Writer) -> Result<(), Overflow> {
+    encode(&Answer::GrantedInstallations(rows), out)
+}
+
+/// Writes one installation, with its own permissions.
+pub fn granted_installation(row: &GrantedInstallation, out: &mut Writer) -> Result<(), Overflow> {
+    encode(&Answer::GrantedInstallation(row), out)
 }
 
 /// Writes an installation token and its expiry.
@@ -169,11 +188,19 @@ fn answer_json(answer: &Answer<'_>, json: &mut Encoder) {
         Answer::Installations(rows) => {
             json.array_start();
             for row in *rows {
-                installation_json(row, json);
+                installation_json(row, None, json);
             }
             json.array_end();
         }
-        Answer::Installation(row) => installation_json(row, json),
+        Answer::Installation(row) => installation_json(row, None, json),
+        Answer::GrantedInstallations(rows) => {
+            json.array_start();
+            for row in *rows {
+                installation_json(&row.row, Some(&row.permissions), json);
+            }
+            json.array_end();
+        }
+        Answer::GrantedInstallation(row) => installation_json(&row.row, Some(&row.permissions), json),
         Answer::Minted(row) => minted_json(row, json),
         Answer::Reachable(rows, total) => {
             json.object_start();
@@ -265,7 +292,7 @@ fn owner_json(login: &[u8], id: u64, json: &mut Encoder) {
     json.unsigned(id);
     json.object_end();
 }
-fn installation_json(row: &document::Installation, json: &mut Encoder) {
+fn installation_json(row: &document::Installation, permissions: Option<&[document::Permission]>, json: &mut Encoder) {
     json.object_start();
     json.key(b"id");
     json.unsigned(row.id);
@@ -288,6 +315,25 @@ fn installation_json(row: &document::Installation, json: &mut Encoder) {
         json.string(&time::write(row.created));
     } else {
         json.null();
+    }
+    if let Some(permissions) = permissions {
+        permissions_json(permissions, json);
+    } else if row.workflows != document::Level::None {
+        json.key(b"permissions");
+        json.object_start();
+        json.key(b"workflows");
+        json.string(row.workflows.text());
+        json.object_end();
+    }
+    json.object_end();
+}
+
+fn permissions_json(permissions: &[document::Permission], json: &mut Encoder) {
+    json.key(b"permissions");
+    json.object_start();
+    for permission in permissions {
+        json.key(&permission.name);
+        json.string(permission.access.text());
     }
     json.object_end();
 }
@@ -313,13 +359,7 @@ fn app_json(row: &document::App, grants: bool, json: &mut Encoder) {
         json.object_end();
     }
     if grants {
-        json.key(b"permissions");
-        json.object_start();
-        for permission in &row.permissions {
-            json.key(&permission.name);
-            json.string(permission.access.text());
-        }
-        json.object_end();
+        permissions_json(&row.permissions, json);
         json.key(b"events");
         json.array_start();
         for event in &row.events {

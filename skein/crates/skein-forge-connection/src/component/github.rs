@@ -74,7 +74,7 @@ impl Common {
         } else {
             false
         };
-        for scope in [Scope::Full, Scope::Contents] {
+        for scope in [Scope::Full, row.git_scope()] {
             let running = active && data.mint == Some((installation, scope));
             let clock = row.clock(scope);
             clock.due = None;
@@ -390,12 +390,12 @@ impl Common {
                             row.state = Tokens::Current;
                             data.recent = Some(id);
                         }
-                        Scope::Contents => {
+                        Scope::Contents | Scope::Workflows => {
                             row.git_expires = minted.expires;
                             row.contents = Clock::minted(minted.expires, next, env);
                             row.state = Tokens::Current;
                             data.held = Some(HeldToken {
-                                selected: data.selected.expect("selected Contents"),
+                                selected: data.selected.expect("selected git mint"),
                                 token: minted.token,
                                 expires: minted.expires,
                             });
@@ -404,8 +404,17 @@ impl Common {
                 }
             }
             Err(_) => {
-                Self::github_error(base, gh, env, up);
-                return false;
+                let data = &mut gh.state;
+                let (id, scope) = data.mint.expect("selected mint");
+                if scope == Scope::Workflows && data.status == Some(422) {
+                    let row = data.rows.get_mut(&id).expect("selected row");
+                    row.workflows = document::Level::None;
+                    row.contents.mark_pending();
+                    row.state = Tokens::Current;
+                } else {
+                    Self::github_error(base, gh, env, up);
+                    return false;
+                }
             }
         }
         true

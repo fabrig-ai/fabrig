@@ -28,7 +28,7 @@ pub fn perform(
                 replace(disk, &dir, &forge.tree(crate::answer::count(start)))
             }
             Ok(_) => missing(),
-            Err(fault) => failed(fault),
+            Err(fault) => failed(&fault),
         },
         Operation::Scan => scan(disk, workspace, &at.name, &dir),
         Operation::Commit { parent, files, title, .. } => {
@@ -46,11 +46,11 @@ pub fn perform(
         ) {
             Ok(Pushed::Pushed) => Done::Succeeded,
             Ok(Pushed::Rejected) => Done::Rejected,
-            Err(fault) => failed(fault),
+            Err(fault) => failed(&fault),
         },
         Operation::Tip { remote, reference, .. } => match forge.fetch_documents(&remote, &reference) {
             Ok(commit) => Done::Fetched { commit: name(commit) },
-            Err(fault) => failed(fault),
+            Err(fault) => failed(&fault),
         },
     }
 }
@@ -126,11 +126,12 @@ fn missing() -> Done {
     Done::Failed { fault: Fault::Missing { missing: Missing::Commit } }
 }
 
-fn failed(fault: git::Fault) -> Done {
+fn failed(fault: &git::Fault) -> Done {
     let fault = match fault {
         git::Fault::Missing(git::What::Repository) => Fault::Missing { missing: Missing::Repository },
         git::Fault::Missing(git::What::Branch | git::What::Commit) => return missing(),
         git::Fault::Refused => Fault::Refused,
+        git::Fault::Workflows { .. } => Fault::Workflows,
         git::Fault::Unreachable => Fault::Unreachable,
     };
     Done::Failed { fault }

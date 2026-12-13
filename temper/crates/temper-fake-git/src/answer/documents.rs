@@ -1,5 +1,5 @@
 //! Bare-store argv and objects (temper/docs/design/testing/fakes.md, section 3).
-use super::{Answer, count_bytes, failed, fetched, meta, object, pushed_ref, text};
+use super::{Answer, count_bytes, failed, fetched, meta, object, push_failed, pushed_ref, text};
 use crate::{
     Transport,
     id::{hex, id},
@@ -186,7 +186,7 @@ fn push(
     } else {
         None
     };
-    let reply = |flag, summary, exit| pushed_ref(remote, reference, commit, flag, summary, exit);
+    let reply = |flag, summary: &str, exit| pushed_ref(remote, reference, commit, flag, summary.as_bytes(), exit);
     match transport.push_documents(remote, reference, commit, expected) {
         Ok(Pushed::Pushed) => match expected {
             None => reply(b'*', "[new reference]", 0),
@@ -194,10 +194,7 @@ fn push(
             Some(old) => reply(b' ', &format!("{:.7}..{:.7}", text(&id(old)), text(&id(commit))), 0),
         },
         Ok(Pushed::Rejected) => reply(b'!', "[rejected] (stale info)", 1),
-        Err(Fault::Refused) if transport.authenticated() => {
-            reply(b'!', "[remote rejected] (pre-receive hook declined)", 1)
-        }
-        Err(fault) => failed(remote, fault),
+        Err(fault) => push_failed(remote, reference, commit, &fault, transport.authenticated()),
     }
 }
 
@@ -218,7 +215,7 @@ fn fetch(
                 stderr: format!("fatal: couldn't find remote ref {}\n", text(reference)).into_bytes(),
             };
         }
-        Err(fault) => return failed(remote, fault),
+        Err(fault) => return failed(remote, &fault),
     };
     let previous = checkout.content(&meta(checkout, at, target)).map_or(0, count_bytes);
     let mut pending = vec![commit];

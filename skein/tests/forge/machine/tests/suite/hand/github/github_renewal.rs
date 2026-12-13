@@ -1,5 +1,9 @@
 //! Renewal uses the reserved connection independently of ordinary GitHub calls.
-use super::github_installation_loss::{public_ready, requests};
+use super::{
+    github_installation_loss::{public_ready, requests},
+    github_installations::{CONTENTS_BODY, WORKFLOWS, WORKFLOWS_BODY, assert_git_mint, assert_git_token, minting_git},
+};
+use skein_forge::github::document::Level;
 use skein_forge::github::request::Scope;
 use skein_forge_connection::seam::Access;
 use skein_forge_connection::{Event, Request, Stopped, seam::Tokens};
@@ -18,6 +22,8 @@ const REPEATED_FIRES: u32 = 3; // one consumed timer must withstand repeated del
 const SHORT_EXPIRY: &[u8] = b"1970-01-01T00:00:30Z";
 const NORMAL_EXPIRY: &[u8] = b"1970-01-01T00:02:00Z";
 const NORMAL_DUE: Duration = Duration::from_secs(60);
+const FALLBACK_DUE: u64 = FULL_DUE + CONTENTS_DUE; // First git due plus the fallback token's life less renew_before.
+const FALLBACK_TOKENS: usize = 2; // The initial token and its Contents replacement.
 const MINT_REQUEST: &[u8] = b"POST /app/installations/1/access_tokens HTTP/1.1\r\n";
 fn usable(h: &Harness, value: &[u8]) {
     let row = h.component.test_github().rows.get(&1).expect("eligible row");
@@ -198,7 +204,7 @@ fn contents_only_renewal_keeps_full_usable() {
 fn scope_renewing(scope: Scope) -> Harness {
     match scope {
         Scope::Full => renewing(),
-        Scope::Contents => contents_renewing(),
+        Scope::Contents | Scope::Workflows => contents_renewing(),
     }
 }
 fn heard_mints(h: &Harness) -> u32 {
@@ -212,7 +218,7 @@ fn scope_clock(h: &Harness, scope: Scope) -> skein_forge_connection::seam::Clock
     let row = h.component.test_github().rows.get(&1).expect("renewing row");
     match scope {
         Scope::Full => row.full,
-        Scope::Contents => row.contents,
+        Scope::Contents | Scope::Workflows => row.contents,
     }
 }
 fn short_mints_at_cap(scope: Scope) -> Harness {
@@ -393,11 +399,61 @@ fn renewal_long_retry_after_wins() {
 }
 #[test]
 fn renewal_terminal_mint_status_stops_token_refused() {
-    let mut h = renewing();
+    skein_rows::check([("full", Scope::Full), ("contents", Scope::Contents)], |scope| {
+        let mut h = scope_renewing(scope);
+        h.answer(FORGE, &fixtures::status(422));
+        h.run(Duration::ZERO);
+        assert_eq!(h.stopped(), Some((FORGE, Stopped::TokenRefused { installation: 1, status: 422 })));
+        assert_eq!(h.connected_count, 1);
+    });
+}
+
+#[test]
+fn workflows_renewal_falls_back_to_contents_until_reread() {
+    let mut h = minting_git(fixtures::limits(), WORKFLOWS, LATER);
+    fixtures::contents(&mut h); // Its life is shorter than Full's, so git alone comes due.
+    h.answer(FORGE, &fixtures::ok(VIEWER));
+    h.run(h.env.limits.idle);
+    advance(&mut h, FULL_DUE);
+    h.connected(FORGE);
+    assert_git_mint(&h, Scope::Workflows, WORKFLOWS_BODY);
+
     h.answer(FORGE, &fixtures::status(422));
     h.run(Duration::ZERO);
-    assert_eq!(h.stopped(), Some((FORGE, Stopped::TokenRefused { installation: 1, status: 422 })));
-    assert_eq!(h.connected_count, 1);
+    assert!(h.stopped().is_none());
+    h.connected(FORGE);
+    assert_git_mint(&h, Scope::Contents, CONTENTS_BODY);
+    h.answer(FORGE, &mint(NEW_CONTENTS, CONTENTS_EXPIRY));
+    h.run(Duration::ZERO);
+    assert_git_token(&h, FALLBACK_TOKENS, NEW_CONTENTS);
+    usable(&h, FULL);
+    public_ready(&h);
+
+    h.run(h.env.limits.idle);
+    advance(&mut h, FALLBACK_DUE);
+    h.connected(FORGE);
+    assert_git_mint(&h, Scope::Contents, CONTENTS_BODY);
+    renewed_contents(&mut h);
+
+    let installation = skein_forge::github::document::Installation { workflows: Level::Write, ..row(1, false) };
+    commit(&mut h, Box::from([installation]));
+    h.run(Duration::ZERO);
+    assert_git_mint(&h, Scope::Workflows, WORKFLOWS_BODY);
+}
+
+#[test]
+fn workflows_refusal_does_not_block_startup() {
+    let mut h = minting_git(fixtures::limits(), WORKFLOWS, EXPIRES);
+    h.answer(FORGE, &fixtures::status(422));
+    h.run(Duration::ZERO);
+    assert!(h.stopped().is_none());
+    h.connected(FORGE);
+    assert_git_mint(&h, Scope::Contents, CONTENTS_BODY);
+    fixtures::contents(&mut h);
+    h.answer(FORGE, &fixtures::ok(VIEWER));
+    h.run(Duration::ZERO);
+    assert_git_token(&h, 1, CONTENTS);
+    public_ready(&h);
 }
 fn refusal_refresh(status: u16, body: &[u8]) {
     let mut h = renewing();

@@ -13,8 +13,8 @@ const STATE: &[u8] = b"0123456789abcdef0123456789abcdef";
 const SECRET: &[u8] = b"hunter2-manifest-secret";
 const NAME_DRAW: [u8; 3] = [0x01, 0xab, 0xef];
 const NAME_BYTES: u32 = 10; // kit-01abef
-// Compact JSON for the given fixture and proposed name.
-const MANIFEST_BYTES: u32 = 665;
+// Compact JSON for the given fixture and proposed name, with all ten grants.
+const MANIFEST_BYTES: u32 = 685;
 
 #[expect(clippy::disallowed_macros, reason = "test checks Debug against secret byte spellings")]
 fn diagnostic(text: &str) {
@@ -147,6 +147,7 @@ fn wanted(given: &Given) -> List<Token> {
         (b"pull_requests", b"write"),
         (b"issues", b"write"),
         (b"merge_queues", b"write"),
+        (b"workflows", b"write"),
         (b"checks", b"read"),
         (b"statuses", b"read"),
         (b"actions", b"read"),

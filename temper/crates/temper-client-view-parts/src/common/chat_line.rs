@@ -209,14 +209,14 @@ impl<'a> Run<'a> {
             calls: calls.into_boxed(),
         })
     }
-    fn failures(&self) -> (u64, Option<&[u8]>) {
+    fn failures(&self) -> (u64, Option<&Call<'a>>) {
         let mut failed = 0_u64;
         let mut failure = None;
         for call in &self.calls {
             if call.failed {
                 failed = failed.checked_add(1).expect("window call count");
                 if failure.is_none() {
-                    failure = Some(call.outcome().unwrap_or(b""));
+                    failure = Some(call);
                 }
             }
         }
@@ -321,11 +321,14 @@ fn bounded_description(
     current: Option<&c::CurrentCall>,
     terminal: bool,
     failed: u64,
-    failure: Option<&[u8]>,
+    failure: Option<&Call<'_>>,
     duration: Option<Box<[u8]>>,
     words: &Words,
 ) -> Option<Box<[u8]>> {
-    let description = if terminal && let Some(error) = failure {
+    let description = if terminal && let Some(call) = failure {
+        let error = call.outcome().unwrap_or(b"");
+        let tail = if call.tool == b"deliver" { delivery_failure_line(error) } else { None };
+        let error = tail.as_deref().unwrap_or(error);
         let end = skein_lib::bytes::find(error, b"\n").unwrap_or(error.len());
         let failure = joined(&[
             &crate::words::terminal::say(words, crate::words::terminal::TerminalWord::Failed),
@@ -923,7 +926,56 @@ fn row_words(tool: &[u8], touched: &Touched, words: &Words) -> (Box<[u8]>, Box<[
     let argument = cut(&argument, 160_usize.saturating_sub(tool.len()).saturating_sub(1));
     (tool, argument)
 }
+/// The first line of smith's quoted delivery diagnostic, if the answer has that form.
+#[must_use]
+pub fn delivery_failure_line(outcome: &[u8]) -> Option<Box<[u8]>> {
+    use skein_lib::bytes::{decimal, find, hex_value};
+
+    let fields = outcome.strip_prefix(b"delivery-failed directory=")?;
+    let mut fields = calls::first_line(fields);
+    for (separator, numeric) in [(b" reason=".as_slice(), true), (b" cut=", false), (b" tail=\"", true)] {
+        let at = find(fields, separator)?;
+        let field = fields.get(..at)?;
+        if numeric {
+            decimal(field)?;
+        } else {
+            if field.is_empty() {
+                return None;
+            }
+            for byte in field {
+                if !byte.is_ascii_lowercase() && *byte != b'-' {
+                    return None;
+                }
+            }
+        }
+        fields = fields.get(at..)?.strip_prefix(separator)?;
+    }
+    let encoded = fields.strip_suffix(b"\"")?;
+    let mut line = List::with_capacity(u32::try_from(encoded.len()).ok()?);
+    let mut rest = encoded;
+    for _ in encoded {
+        let Some((&byte, after)) = rest.split_first() else { break };
+        rest = after;
+        let byte = match byte {
+            b'\\' => {
+                let [b'x', high, low, after @ ..] = rest else { return None };
+                rest = after;
+                (hex_value(*high)? << 4_u8) | hex_value(*low)?
+            }
+            b'"' => return None,
+            0x20..=0x7e => byte,
+            _ => return None,
+        };
+        if byte == b'\n' || byte == b'\r' {
+            break;
+        }
+        line.push(byte).ok()?;
+    }
+    Some(line.into_boxed())
+}
+
 fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, failed: bool, words: &Words) {
+    let failed_deliver = failed && tool == b"deliver";
     let (tool, argument) = row_words(tool, touched, words);
     let used = tool
         .len()
@@ -934,7 +986,11 @@ fn row(b: &mut Builder, tool: &[u8], touched: &Touched, outcome: Option<&[u8]>, 
     let outcome = if failed { Some(outcome.unwrap_or(b"")) } else { outcome };
     let outcome = match outcome {
         Some(outcome) if used < 158 => {
-            let line = calls::first_line(outcome);
+            let tail = if failed_deliver { delivery_failure_line(outcome) } else { None };
+            let line = match tail.as_deref() {
+                Some(line) => line,
+                None => calls::first_line(outcome),
+            };
             let line = if failed {
                 words.say(Word::WorkFailedOut, &[crate::cards::name(&cut(line, 160))])
             } else {

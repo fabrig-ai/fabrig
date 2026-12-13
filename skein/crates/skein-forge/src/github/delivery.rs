@@ -99,6 +99,7 @@ pub enum Change {
     Deleted,
     Suspended,
     Unsuspended,
+    NewPermissionsAccepted,
     Repositories,
     Renamed { login: Box<[u8]> },
 }

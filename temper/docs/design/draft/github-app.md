@@ -39,9 +39,16 @@ This holds GitHub's App integration, split from the [forge connection draft](arc
 - **Its permissions,** asked in the manifest and nothing more: contents,
   pull requests and issues to write; checks, statuses, actions,
   administration and metadata to read (administration reads the rules
-  adoption shows); merge queues to write. Never workflows (`archive/github.md`, section 18),
-  never administration to write. The engine holds the App's key, so the
+  adoption shows); merge queues and workflows to write; never
+  administration to write. The engine holds the App's key, so the
   App's permissions are temper's least power on GitHub.
+- **Workflows** lets temper's changes add, change or remove files under
+  `.github/workflows/`: an agent may write a workflow, and a workflow
+  on temper's branch runs on GitHub's Actions with what the repository
+  grants it, its secrets included. temper asks it by default, with
+  nothing more to confirm (the user, 2026-12-12). An owner who doesn't
+  want that removes the permission from the App on GitHub, and temper
+  keeps working for everything else (section 4, 6.3).
 - **Its events:** push, pull request and its reviews and review
   comments, issue comments, issues, check runs and suites, statuses,
   workflow jobs and runs, branch creation and deletion, merge groups;
@@ -92,7 +99,9 @@ This holds GitHub's App integration, split from the [forge connection draft](arc
 - `hook_attributes`: `url` `https://<slug>.invalid/` (RFC 2606's
   `.invalid` never resolves), `active` true, so deliveries are recorded
   (section 3); or the deployment's public address, when it has one.
-- `default_permissions` and `default_events`, section 1.
+- `default_permissions` and `default_events`, section 1, Workflows
+  among them, so an App made here changes `.github/workflows/` with no
+  further step.
 - **Built by skein's setup plan** for GitHub (skein's `forge/setup/github.md`,
   section 1), a pure function of the given values, and served by
   temper's server on the clients' listener: the page, the redirect and
@@ -202,7 +211,13 @@ token makes an App:
   its expiry; a call needing it meanwhile waits, within its deadline. A
   token may be minted narrower than the App, in permissions and
   repositories, and a write beyond it is refused (section 7, P1): the
-  component mints git's with contents alone. Neither names repositories:
+  component mints git's with contents and workflows where the
+  installation holds Workflows, as its installation document says, and
+  contents alone where it doesn't, so an App made before temper asked
+  Workflows, one pasted without it, or one whose owner removed it or
+  hasn't approved it on an installation keeps every other push, read and
+  landing. A mint asking Workflows that GitHub refuses is made again at
+  once with contents alone. Neither names repositories:
   a token minted for the whole installation reaches a repository granted
   after it at once, where one minted for named repositories does not
   (P12).
@@ -251,7 +266,9 @@ token makes an App:
   or a rule unmet (`405`, P5, P8, P9), an expected head that moved
   (`422` on update, `UNPROCESSABLE` in GraphQL), beyond the token's
   reach (`403` "Resource not accessible by integration"), a push refused
-  by a rule (`GH013`) or for touching workflows (P3, P10).
+  by a rule (`GH013`) or for touching workflows (P3, P10). The last is
+  git's, told apart by the worker as a fault of its own, GitHub's reason
+  kept (6.3).
 - **CI** is check runs and commit statuses, read apart: the combined
   status stays pending with no status at all while Actions' check runs
   end, and other Apps' suites (a Codecov, a Travis) may sit queued
@@ -345,10 +362,16 @@ token makes an App:
     landings wait (`archive/github.md`, section 18);
   - linear history: a merge method that keeps it;
   - temper's prefix reserved to the App: welcome.
-- **Workflows:** the App never changes `.github/workflows/`, and GitHub
-  refuses a push that does (P3). Adoption says so where the repository
-  has workflows; a change whose push touches them is refused, and its
-  panel says why (`archive/github.md`, section 18).
+- **Workflows:** the App asks Workflows (section 1), so temper's changes
+  may touch `.github/workflows/`, and adoption says nothing of them.
+  Where the installation lacks it, GitHub refuses a push that touches
+  them (P3), and every place that shows the failed push says so in
+  plain words: the deliver tool's answer to a chat's or a goal's agent,
+  "GitHub refused the push: this change edits `.github/workflows/`, and
+  temper's App on this installation lacks the Workflows permission.
+  Grant it on the App's page on GitHub, or leave the workflow change
+  out."; a change's activity, on the terminal and on the web; and a
+  chat's "Copy save failed", which names the same reason.
 - **Archived** repositories adopt as context only. **Actions off:** the
   adoption names the checks that stand for CI.
 - **Actions on, no workflow:** when adoption finds no workflow and no

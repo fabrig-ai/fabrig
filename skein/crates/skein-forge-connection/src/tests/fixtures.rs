@@ -556,5 +556,6 @@ pub fn installation() -> skein_forge::github::document::Installation {
         kind: document::Account::Organization,
         created: Wall::from_nanos(1_000_000_000),
         suspended: false,
+        workflows: document::Level::None,
     }
 }

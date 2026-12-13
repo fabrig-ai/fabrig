@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x9c, 0xe4, 0x01, 0x9c, 0xe9, 0x85, 0xf6, 0xb2, 0x15, 0x69, 0xe9, 0x1f, 0xbc, 0x0e, 0x07, 0x83, 0x09, 0x2e, 0x59,
-    0x81, 0x59, 0xff, 0x70, 0xf8, 0xe4, 0xfd, 0x3e, 0x7a, 0xea, 0x3b, 0x50, 0x8b,
+    0xca, 0x7e, 0x2d, 0x4e, 0xe1, 0xb3, 0xa1, 0xfc, 0x9c, 0xe2, 0x9f, 0x39, 0xfd, 0xe2, 0xc0, 0x76, 0xac, 0xdf, 0x82,
+    0xd3, 0x6b, 0x67, 0x3c, 0x87, 0xe2, 0xc5, 0x44, 0x2f, 0x38, 0x92, 0x63, 0x3a,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -2392,6 +2392,7 @@ pub enum PushReason {
     TooLarge,
     Nothing,
     Unknown,
+    Workflows,
 }
 
 // Record: PushReason.
@@ -2410,7 +2411,8 @@ impl PushReason {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -2453,6 +2455,7 @@ impl Record for PushReason {
             Self::TooLarge => field::put(out, &[10], paths::PUSH_REASON_TAG),
             Self::Nothing => field::put(out, &[11], paths::PUSH_REASON_TAG),
             Self::Unknown => field::put(out, &[12], paths::PUSH_REASON_TAG),
+            Self::Workflows => field::put(out, &[13], paths::PUSH_REASON_TAG),
         }
     }
 
@@ -2472,7 +2475,8 @@ impl Record for PushReason {
             10 => Ok(Self::TooLarge),
             11 => Ok(Self::Nothing),
             12 => Ok(Self::Unknown),
-            13..=u8::MAX => Err(Problem { path: paths::PUSH_REASON_TAG, reason: skein_codec::Reason::Tag }),
+            13 => Ok(Self::Workflows),
+            14..=u8::MAX => Err(Problem { path: paths::PUSH_REASON_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

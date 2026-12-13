@@ -33,10 +33,78 @@ fn each_operation_s_next_invocation_is_git_md_s() {
         (b"!\tabababababababababababababababababababab:refs/heads/main\t[rejected] (stale info)\n", git::Done::Exists),
         (
             b"!\tabababababababababababababababababababab:refs/heads/main\t[remote rejected] (hook declined)\n",
-            git::Done::FailedWithOutput { fault: git::Fault::Refused, diagnostic: git::PushDiagnostic::empty() },
+            git::Done::FailedWithOutput {
+                fault: git::Fault::Refused,
+                diagnostic: git::PushDiagnostic::new(b"hook declined\n", 0),
+            },
         ),
     ] {
         assert_eq!(sequence::after(&create, &ran, 1, stdout, b"", 0, &fixtures::checkout()), Next::End(expected));
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture formats the porcelain and its expected diagnostic")]
+fn remote_rejections_classify_the_requested_ref_and_keep_the_reason_first() {
+    const WORKFLOWS: &str = "refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission";
+    const STDERR: &str = "error: failed to push some refs to 'https://forge.example.test/acme/app.git'\n";
+    let remote: Box<[u8]> = Box::from(fixtures::REMOTE);
+    let branch: Box<[u8]> = Box::from(b"main".as_slice());
+    let push = fixtures::push_op(None);
+    let leased = git::Op::PushLeased {
+        at: fixtures::at(),
+        remote: remote.clone(),
+        branch: branch.clone(),
+        commit: fixtures::COMMIT,
+        expected: fixtures::EXPECTED,
+        identity: 1,
+        account: None,
+    };
+    let create =
+        git::Op::Create { at: fixtures::at(), remote, branch, commit: fixtures::COMMIT, identity: 1, account: None };
+    for (reason, tail, fault) in [
+        ("pre-receive hook declined", STDERR, git::Fault::Refused),
+        (WORKFLOWS, STDERR, git::Fault::Workflows),
+        ("push declined due to repository rule violations", STDERR, git::Fault::Broken),
+        ("failed to update ref", STDERR, git::Fault::Broken),
+        ("failed to update ref", "fatal: early EOF\n", git::Fault::Unreachable),
+    ] {
+        let stdout = format!(
+            "To https://forge.example.test/acme/app.git\n!\tabababababababababababababababababababab:refs/heads/another\t[remote rejected] ({WORKFLOWS})\n!\tabababababababababababababababababababab:refs/heads/main\t[remote rejected] ({reason})\nDone\n",
+        );
+        let expected = Next::End(git::Done::FailedWithOutput {
+            fault,
+            diagnostic: git::PushDiagnostic::new(format!("{reason}\n{tail}").as_bytes(), 0),
+        });
+        for op in [&push, &leased, &create] {
+            let Next::Run(ran) = sequence::first(op) else { panic!("start a push: {op:?}") };
+            assert_eq!(
+                sequence::after(op, &ran, 1, stdout.as_bytes(), tail.as_bytes(), 0, &fixtures::checkout()),
+                expected
+            );
+        }
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture formats the porcelain and its expected diagnostic")]
+fn remote_rejection_diagnostics_cut_stderr_first_and_keep_the_start_of_a_long_reason() {
+    const HEAD: &str = "refusing to allow a GitHub App to create or update workflow";
+    const TAIL: &str = "stderr parts\n";
+    const EARLIER_CUT: u64 = 9;
+    let op = fixtures::push_op(None);
+    let Next::Run(ran) = sequence::first(&op) else { panic!("start the push") };
+    let cap = git::PushDiagnostic::CAPACITY;
+    for (reason, wanted, dropped) in [
+        (format!("{HEAD}{}", "x".repeat(cap)), format!("{HEAD}{}", "x".repeat(cap - HEAD.len())), TAIL.len()),
+        ("x".repeat(cap - 4), format!("{}\n{}", "x".repeat(cap - 4), "ts\n"), TAIL.len() - 3),
+    ] {
+        let stdout =
+            format!("!\tabababababababababababababababababababab:refs/heads/main\t[remote rejected] ({reason})\n");
+        let got = sequence::after(&op, &ran, 1, stdout.as_bytes(), TAIL.as_bytes(), EARLIER_CUT, &fixtures::checkout());
+        let Next::End(git::Done::FailedWithOutput { diagnostic, .. }) = got else { panic!("rejection: {got:?}") };
+        assert_eq!(diagnostic.output(), wanted.as_bytes());
+        assert_eq!(diagnostic.cut(), EARLIER_CUT + u64::try_from(dropped).unwrap());
     }
 }
 

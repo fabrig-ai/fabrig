@@ -230,8 +230,8 @@ fn git_status_matches_forgejo_for_every_error_and_call() {
         ] {
             for now in [Time::ZERO, Time::from_nanos(123), Time::from_nanos(456)] {
                 assert_eq!(
-                    git::status(error, name),
-                    crate::errors::answer(error, crate::Route::Git(name), now).status,
+                    git::status(&error, name),
+                    crate::errors::answer(&error, crate::Route::Git(name), now).status,
                     "{error:?}/{name:?}/{now:?}"
                 );
             }
@@ -242,12 +242,12 @@ fn git_status_matches_forgejo_for_every_error_and_call() {
 fn git_errors_round_trip_whole_and_bytewise() {
     let limits = fixtures::limits().git();
     for error in errors() {
-        let body = server::error(error, &limits).expect("error encoding");
+        let body = server::error(&error, &limits).expect("error encoding");
         for status in [404, 403, 401, 422] {
             for piece in [usize::MAX, 1] {
                 assert_eq!(
                     decoded(&body, Name::Fetch, status, &limits, piece),
-                    (client::Step::Decoded(Err(error)), true),
+                    (client::Step::Decoded(Err(error.clone())), true),
                     "{error:?}/{status}/{piece}"
                 );
             }
@@ -1039,7 +1039,7 @@ fn git_client_uses_unnamed_error_status() {
         for body in [b"".as_slice(), b"{}", b"not json", br#"{"message":"Not Found"}"#] {
             assert_eq!(
                 decoded(body, Name::Fetch, status, &fixtures::limits().git(), 1),
-                (client::Step::Decoded(Err(error)), false),
+                (client::Step::Decoded(Err(error.clone())), false),
                 "{status}/{body:?}"
             );
         }

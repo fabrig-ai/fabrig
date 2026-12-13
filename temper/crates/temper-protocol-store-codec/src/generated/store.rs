@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x12, 0x2a, 0x4b, 0x3e, 0x63, 0x3e, 0xdc, 0xd5, 0xe3, 0x18, 0x92, 0x37, 0xb8, 0x8f, 0x63, 0x1d, 0x29, 0x74, 0xb7,
-    0x07, 0x16, 0xbc, 0xb6, 0x4b, 0x50, 0x47, 0x70, 0x22, 0xfd, 0x72, 0x46, 0x88,
+    0x39, 0xf5, 0x5f, 0x84, 0x4c, 0x52, 0x5a, 0x48, 0x8d, 0x47, 0xd7, 0x56, 0xfe, 0xad, 0xbf, 0x85, 0x5b, 0xb7, 0x0a,
+    0xf3, 0x97, 0xfa, 0xdd, 0x0e, 0x5d, 0x92, 0x26, 0x3c, 0x12, 0x2c, 0x82, 0x3d,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -8306,6 +8306,7 @@ pub enum CopyPushReason {
     TooLarge,
     Nothing,
     Unknown,
+    Workflows,
 }
 
 // Record: CopyPushReason.
@@ -8324,7 +8325,8 @@ impl CopyPushReason {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -8367,6 +8369,7 @@ impl Record for CopyPushReason {
             Self::TooLarge => field::put(out, &[10], paths::COPY_PUSH_REASON_TAG),
             Self::Nothing => field::put(out, &[11], paths::COPY_PUSH_REASON_TAG),
             Self::Unknown => field::put(out, &[12], paths::COPY_PUSH_REASON_TAG),
+            Self::Workflows => field::put(out, &[13], paths::COPY_PUSH_REASON_TAG),
         }
     }
 
@@ -8386,7 +8389,8 @@ impl Record for CopyPushReason {
             10 => Ok(Self::TooLarge),
             11 => Ok(Self::Nothing),
             12 => Ok(Self::Unknown),
-            13..=u8::MAX => Err(Problem { path: paths::COPY_PUSH_REASON_TAG, reason: skein_codec::Reason::Tag }),
+            13 => Ok(Self::Workflows),
+            14..=u8::MAX => Err(Problem { path: paths::COPY_PUSH_REASON_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }

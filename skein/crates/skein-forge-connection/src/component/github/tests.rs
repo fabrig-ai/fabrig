@@ -43,6 +43,7 @@ fn pending() -> (Component, Env<Limits>) {
                     refused_revision: None,
                     full: Clock::empty(),
                     contents: Clock::empty(),
+                    workflows: document::Level::None,
                     account: Account { id: 22, login: Box::from(b"acme".as_slice()) },
                     suspended: false,
                     accepted: false,
@@ -69,6 +70,7 @@ fn pending() -> (Component, Env<Limits>) {
                                     id: u64::from(id).saturating_add(21),
                                     login: Box::from(b"renamed".as_slice()),
                                 },
+                                workflows: document::Level::None,
                                 suspended: true,
                                 seen: true,
                             },
@@ -90,6 +92,7 @@ fn installation(id: u64, login: &[u8]) -> document::Installation {
         kind: document::Account::Organization,
         created: Wall::EPOCH,
         suspended: false,
+        workflows: document::Level::None,
     }
 }
 fn queues() -> (Queue<Event>, Queue<skein_io::Request>) {
@@ -276,6 +279,7 @@ fn failed_later_page_preserves_committed_table() {
                     refused_revision: None,
                     full: Clock { expiry: Time::from_nanos(expiry.as_nanos()), ..Clock::empty() },
                     contents: Clock::empty(),
+                    workflows: document::Level::None,
                     account: Account { id: 22, login: Box::from(b"acme".as_slice()) },
                     suspended: false,
                     accepted: true,

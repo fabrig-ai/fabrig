@@ -116,21 +116,35 @@ pub(crate) fn after(op: &git::Op, step: &Step, code: u8, stdout: &[u8], tail: &[
             }
         }
         Step::Push { reference, expected, .. } => {
-            return match output::reference_status(stdout, reference) {
+            let kind = match output::reference_status(stdout, reference) {
+                Some(status) => {
+                    if let Some(next) = sequence::remote_rejected(status, stdout, tail, cut) {
+                        return next;
+                    }
+                    Some(status.kind)
+                }
+                None => None,
+            };
+            return match kind {
                 Some(Status::NewBranch) if code == 0 && expected.is_none() => Next::End(git::Done::Succeeded),
                 Some(Status::FastForward) if code == 0 && expected.is_some() => Next::End(git::Done::Succeeded),
                 // Git doesn't check a lease when the advertised head already equals the source.
                 Some(Status::UpToDate | Status::StaleInfo | Status::FetchFirst | Status::NonFastForward) => {
                     Next::End(git::Done::Rejected)
                 }
-                Some(Status::Declined) => sequence::failed(git::Fault::Refused, tail, cut),
-                Some(Status::FastForward | Status::NewBranch | Status::ForcedUpdate | Status::Other) | None => {
-                    sequence::failed(
-                        if code == 0 { git::Fault::Broken } else { output::classify(tail, git::Kind::Push) },
-                        tail,
-                        cut,
-                    )
-                }
+                Some(
+                    Status::FastForward
+                    | Status::NewBranch
+                    | Status::ForcedUpdate
+                    | Status::Declined
+                    | Status::Workflows
+                    | Status::Other,
+                )
+                | None => sequence::failed(
+                    if code == 0 { git::Fault::Broken } else { output::classify(tail, git::Kind::Push) },
+                    tail,
+                    cut,
+                ),
             };
         }
         Step::Ancestor { .. }

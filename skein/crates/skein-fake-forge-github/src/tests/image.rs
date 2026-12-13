@@ -198,3 +198,52 @@ fn github_image_keeps_payloads_and_future_delivery_and_page_draws() {
     assert!(actual.starts_with(b"HTTP/1.1 201"));
     assert!(actual == expected, "page stream, code and key rotation continue");
 }
+
+#[test]
+fn installation_image_round_trips_all_three_token_scopes() {
+    use skein_forge::github::{
+        document::{Document, Kind as DocumentKind},
+        request::Scope as Requested,
+    };
+    const ORGANIZATION_INSTALLATION: u64 = 1; // The fixture's all-repositories installation.
+    let mut source = f::Harness::with_workflows();
+    let scopes = [
+        (Requested::Full, Scope::Full),
+        (Requested::Contents, Scope::Contents),
+        (Requested::Workflows, Scope::Workflows),
+    ];
+    let mut issued = skein_lib::List::with_capacity(u32::try_from(scopes.len()).unwrap());
+    for (request, scope) in scopes {
+        let response = source.mint_response(ORGANIZATION_INSTALLATION, request);
+        let (_, Document::Minted(row)) = source.decode(DocumentKind::Minted, &response) else { panic!("mint") };
+        issued.push((row.token, scope)).unwrap();
+    }
+    let mut restored = f::Harness::with_workflows();
+    restored.service.restore(&source.service.image()).expect("restore");
+    for (token, scope) in &issued {
+        assert_eq!(
+            restored.service.installations().token(token.expose(), restored.now),
+            Ok(&crate::installations::Grant { installation: ORGANIZATION_INSTALLATION, scope: *scope })
+        );
+    }
+}
+
+#[test]
+fn installation_image_preserves_each_withheld_permission() {
+    use skein_forge::github::{
+        document::{Document, Kind as DocumentKind, Level},
+        request::Method,
+    };
+    const ORGANIZATION_INSTALLATION: u64 = 1; // The fixture's all-repositories installation.
+    let mut source = f::Harness::with_workflows();
+    source.service.withhold_permission(ORGANIZATION_INSTALLATION, b"workflows");
+    source.service.withhold_permission(ORGANIZATION_INSTALLATION, b"pull_requests");
+    let mut restored = f::Harness::with_workflows();
+    restored.service.restore(&source.service.image()).expect("restore");
+    let response = restored.app(Method::Get, b"/app/installations/1", b"");
+    let (_, Document::Installation(row)) = restored.decode(DocumentKind::Installation, &response) else {
+        panic!("restored installation row");
+    };
+    assert_eq!(row.workflows, Level::None);
+    assert_eq!(restored.mint(ORGANIZATION_INSTALLATION, false).permissions.pull_requests, Level::None);
+}
