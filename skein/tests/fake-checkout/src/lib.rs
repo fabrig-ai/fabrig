@@ -72,8 +72,8 @@ impl Store {
         if remote != b"repo" {
             return Err(Fault::Missing(What::Repository));
         }
-        if let Some(fault) = self.fault {
-            return Err(fault);
+        if let Some(fault) = &self.fault {
+            return Err(fault.clone());
         }
         Ok(())
     }

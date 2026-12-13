@@ -244,7 +244,7 @@ impl World {
             Err(raw::Error::Missing(_)) => return Err(Error::Missing),
             Err(raw::Error::Unavailable | raw::Error::Unreachable) => return Err(Error::Unavailable),
             Err(raw::Error::Forbidden) => return Err(Error::Forbidden),
-            Err(raw::Error::Refused) => return Err(Error::Refused),
+            Err(raw::Error::Refused | raw::Error::Workflows { .. }) => return Err(Error::Refused),
             Err(raw::Error::Timeout) => return Err(Error::Timeout),
             Err(
                 error @ (raw::Error::RateLimited { .. }
