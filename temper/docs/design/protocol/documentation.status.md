@@ -2,9 +2,6 @@
 
 2026-12-13. Where temper's code lags or departs from [documentation.md](documentation.md).
 
-- **Not yet:** 2.4: the help pages `landing-rule`, `review-before-landing`, `index`, `change` and `box`, the reference pages and Ask temper's stock instructions still give the stock's rule 1 an agent's review [in flight: change 40467].
-
-
 - **Design departs:** 4, 5 and 7, from the request for a budgets switch of
   2026-12-04, decided by its goal's designer: the request asked that,
   while budgets are off, the help the UI offers list neither `budget` nor
