@@ -57,6 +57,14 @@ impl Hosted {
         });
         let document = forge::Document::decode(document.to_string().as_bytes()).expect("forge document");
         let (peer, shared) = forge::peer(&document, token, SEED).expect("seeded forge");
+        let mut hosted = Self::with_peer(peer, shared);
+        let path = "/api/v1/repos/fake/widget/collaborators/temper-admin";
+        let grant = hosted.request("PUT", path, token, br#"{"permission":"admin"}"#);
+        assert!(grant.starts_with(b"HTTP/1.1 204"), "grant: {}", text(&grant));
+        hosted
+    }
+
+    pub(super) fn with_peer(peer: Peer, shared: Rc<RefCell<Forge>>) -> Self {
         let mut sim = Sim::new(SEED, Config::calm());
         let server = sim.spawn_process();
         let mut machine = Machine::new();
@@ -65,9 +73,6 @@ impl Hosted {
         for _ in 0..TURNS {
             hosted.turn_forge();
             if hosted.peer.address().is_some() {
-                let path = "/api/v1/repos/fake/widget/collaborators/temper-admin";
-                let grant = hosted.request("PUT", path, token, br#"{"permission":"admin"}"#);
-                assert!(grant.starts_with(b"HTTP/1.1 204"), "grant: {}", text(&grant));
                 return hosted;
             }
         }

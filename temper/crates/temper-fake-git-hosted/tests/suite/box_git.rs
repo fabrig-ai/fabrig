@@ -245,6 +245,96 @@ fn environment(kind: Option<Kind>, identity: &Identity, missing: Option<&[u8]>) 
 }
 
 #[test]
+fn hosted_github_workflow_refusal_reaches_the_workers_diagnostic() {
+    use skein_fake_forge_domain::{self as domain, api};
+    use skein_fake_forge_github::installations::Scope;
+    use temper_worker_domain_checkout::git as worker;
+    use temper_worker_protocol_git::{
+        sequence::{self, Next},
+        testing::fixtures,
+    };
+
+    const WORKFLOW: &[u8] = b".github/workflows/ci.yml";
+    const REASON: &str = "refusing to allow a GitHub App to create or update workflow `.github/workflows/ci.yml` without `workflows` permission";
+    const INSTALLATION: u64 = 1;
+    let endpoint = Endpoint::Forge;
+    let document = serde_json::json!({
+        "listen": {"socket": endpoint.address().to_string()},
+        "admin_token": "/forge/admin_token",
+        "owner": "fake",
+        "repositories": [{"name": "widget", "landing": "main", "ci": null}],
+        "github": {
+            "app": {"id": 4242, "slug": "temper-test", "bot": 4243, "key": 0},
+            "accounts": [{"login": "fake", "id": 22, "kind": "organization",
+                          "installation": {"id": INSTALLATION, "repositories": "all"}}]
+        }
+    });
+    let document = forge::Document::decode(document.to_string().as_bytes()).expect("GitHub document");
+    let admin = credential::credential(SEED, credential::ADMIN_TOKEN);
+    let (mut peer, shared) = forge::peer(&document, &admin, SEED).expect("GitHub peer");
+    let (token, _) = peer
+        .github_layer_mut()
+        .expect("GitHub layer")
+        .installations_mut()
+        .mint(INSTALLATION, Scope::Contents, skein_sim::Config::calm().wall)
+        .expect("contents mint");
+    let identity = Identity {
+        token,
+        login: b"x-access-token".as_slice().into(),
+        name: b"QA".as_slice().into(),
+        email: b"qa@temper.invalid".as_slice().into(),
+    };
+    let base = shared.borrow().domain.branch(b"fake/widget", b"main").expect("seed head");
+    let tree = forge::FILES
+        .into_iter()
+        .chain([(WORKFLOW, b"name: CI\n".as_slice())])
+        .map(|(path, content)| api::File { path: path.into(), content: content.into() })
+        .collect();
+    let config = shared.borrow().config.clone();
+    let stored = domain::commit(&mut shared.borrow_mut().domain, &config, base, tree, MESSAGE)
+        .expect("store workflow change")
+        .expect("new commit");
+    let mut hosted = Hosted::with_peer(peer, shared.clone());
+    let remote = endpoint.remote();
+    let run = |hosted: &mut Hosted, command, kind, at| {
+        let arguments = invocation::arguments(command);
+        let env = environment(kind, &identity, None);
+        hosted.run(endpoint, b"", |root| git::invocation(&arguments, b"/bin/git", &env, at, root))
+    };
+    let store = store(remote.as_bytes());
+    let cloned = run(&mut hosted, &store.command, store.kind, store.at);
+    assert_eq!(cloned.exit, 0, "clone the bare store: {}", text(&cloned.stderr));
+    hosted.write(POOL, format!("objects/{stored}").as_bytes(), b"");
+
+    let op = worker::Op::PushLeased {
+        at: worker::Place { workspace: skein_lib::Token::new(1), repository: b"widget".as_slice().into(), git: None },
+        remote: remote.as_bytes().into(),
+        branch: b"main".as_slice().into(),
+        commit: invocation::object(STORED.as_bytes()).expect("workflow commit"),
+        expected: invocation::object(BASE).expect("seed commit"),
+        identity: 1,
+        account: None,
+    };
+    let Next::Run(command) = sequence::first(&op) else { panic!("start the push") };
+    let answer = run(&mut hosted, &command, Some(Kind::Push), POOL);
+    let stdout = format!("To {remote}\n!\t{STORED}:refs/heads/main\t[remote rejected] ({REASON})\nDone\n");
+    let stderr = format!("error: failed to push some refs to '{remote}'\n");
+    assert_eq!(
+        answer,
+        temper_fake_git::Answer { exit: 1, stdout: stdout.into_bytes(), stderr: stderr.clone().into_bytes() }
+    );
+    assert_eq!(
+        sequence::after(&op, &command, answer.exit, &answer.stdout, &answer.stderr, 0, &fixtures::checkout()),
+        Next::End(worker::Done::FailedWithOutput {
+            fault: worker::Fault::Workflows,
+            diagnostic: worker::PushDiagnostic::new(format!("{REASON}\n{stderr}").as_bytes(), 0),
+        }),
+    );
+    assert_eq!(shared.borrow().domain.branch(b"fake/widget", b"main"), Some(base));
+    hosted.finish();
+}
+
+#[test]
 fn documents_save_and_prepare_over_the_box_git_route() {
     let token = credential::credential(SEED, credential::ADMIN_TOKEN);
     let identity = Identity {

@@ -8375,6 +8375,7 @@ dependencies = [
  "serde_json",
  "skein-fake-checkout",
  "skein-fake-forge-domain",
+ "skein-fake-forge-github",
  "skein-fake-machine",
  "skein-fake-peers",
  "skein-io",

@@ -86,7 +86,7 @@ pub trait Remote {
 
 /// Remote implementation’s terminal refusal to a synchronous call. The kit
 /// propagates it without starting checkout changes (testing/fakes/checkout.md, section 4).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Fault {
     /// Remote has no requested repository, branch or commit (testing/fakes/checkout.md, section 4).
     Missing(
@@ -96,6 +96,12 @@ pub enum Fault {
 
     /// Remote refuses the requested operation (testing/fakes/checkout.md, section 4).
     Refused,
+
+    /// Remote refuses an update because the caller cannot write workflows.
+    Workflows {
+        /// The workflow path named by the remote.
+        path: Box<[u8]>,
+    },
 
     /// Remote cannot be reached (testing/fakes/checkout.md, section 4).
     Unreachable,

@@ -1165,7 +1165,9 @@ impl World {
                     }
                     stats.failed += 1;
                 }
-                Landing::Refused | Landing::Unadmitted { .. } | Landing::Explained { fault: Fault::Refused, .. } => {
+                Landing::Refused
+                | Landing::Unadmitted { .. }
+                | Landing::Explained { fault: Fault::Refused | Fault::Workflows, .. } => {
                     stats.push_refused += 1;
                 }
                 Landing::Aborted => stats.landings_aborted += 1,

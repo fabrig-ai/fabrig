@@ -183,7 +183,7 @@ pub(super) fn fetch(
             add_pack(disk, &store_path(store));
             Done::Fetched { commit: commit(fetched) }
         }
-        Err(fault) => failed(fault),
+        Err(fault) => failed(&fault),
     }
 }
 
@@ -219,7 +219,7 @@ pub(super) fn counts(
             disk.remove(&local_ref);
             Done::Succeeded
         }
-        Err(fault) => failed(fault),
+        Err(fault) => failed(&fault),
     }
 }
 

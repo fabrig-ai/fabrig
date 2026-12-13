@@ -270,7 +270,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             if !disk.exists(&store_path(store))
                 && let Err(fault) = git::clone_bare(forge, disk, &remote, &store_path(store))
             {
-                return failed(fault);
+                return failed(&fault);
             }
             Done::Succeeded
         }
@@ -311,7 +311,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             match forge.push_new(&remote, &branch, fake(commit)) {
                 Ok(None) => Done::Succeeded,
                 Ok(Some(_)) => Done::Exists,
-                Err(fault) => failed(fault),
+                Err(fault) => failed(&fault),
             }
         }
         Op::CheckOut { at, commit, .. } => {
@@ -343,7 +343,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 if let Some((first, second)) = parents {
                     let heads = match forge.heads(&snapshot.remote) {
                         Ok(heads) => heads,
-                        Err(fault) => return failed(fault),
+                        Err(fault) => return failed(&fault),
                     };
                     if !heads.iter().any(|head| contains(forge, second, *head)) {
                         return Done::ParentUnreachable { head, merging, parent: commit(second) };
@@ -515,7 +515,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                     fault: Fault::Refused,
                     diagnostic: temper_worker_domain_checkout::git::PushDiagnostic::new(b"remote: push refused", 0),
                 },
-                Err(fault) => failed(fault),
+                Err(fault) => failed(&fault),
             }
         }
     }
@@ -665,12 +665,13 @@ fn goal_path(path: &[u8]) -> bool {
     path == b".goal" || path.starts_with(b".goal/")
 }
 
-fn failed(fault: git::Fault) -> Done {
+fn failed(fault: &git::Fault) -> Done {
     let fault = match fault {
         git::Fault::Missing(What::Repository) => Fault::Missing { missing: Missing::Repository },
         git::Fault::Missing(What::Branch) => Fault::Missing { missing: Missing::Branch },
         git::Fault::Missing(What::Commit) => Fault::Missing { missing: Missing::Commit },
         git::Fault::Refused => Fault::Refused,
+        git::Fault::Workflows { .. } => Fault::Workflows,
         git::Fault::Unreachable => Fault::Unreachable,
     };
     Done::Failed { fault }
