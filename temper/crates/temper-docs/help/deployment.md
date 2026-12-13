@@ -7,8 +7,8 @@ A deployment is one temper: its engine, the workers that run its agents, the for
 ## What it is
 
 - **The engine** keeps state and decides acts. A **worker** checks out
-  repositories and runs agents. `temper-box init` writes one worker in the
-  engine's process, with 4 places.
+  repositories and runs agents. A box has one worker, `local`, in the
+  engine's process, with 12 places by default.
 - **`temper-box serve`** runs the engine and its worker in one process.
   **`temper box`** runs serve and each managed forge's setup processes
   on this machine (temper help box). A **server** runs `temper-engine serve` for its engine alone and

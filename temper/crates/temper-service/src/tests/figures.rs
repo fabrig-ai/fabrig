@@ -16,7 +16,7 @@ fn the_box_keeps_entries_then_its_own_home_and_path() {
         &jig_protocol_config::Directories::working(),
         &crate::stock::Given::Stock,
         &crate::stock::agents(),
-        4,
+        Some(4),
         &own,
     )
     .unwrap()
@@ -50,7 +50,9 @@ fn the_box_builds_at_local_places_not_document_slots() {
     let mut document: serde_json::Value = serde_json::from_slice(&fixtures::stock_document()).unwrap();
     let directories = jig_protocol_config::Directories::working();
     let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
-    for (slots, places) in [(1_u32, 4), (4, 4), (1, 2), (4, 2), (41, 2)] {
+    for (slots, setting, places) in
+        [(1_u32, None, 12), (4, None, 12), (1, Some(2), 2), (4, Some(2), 2), (41, Some(2), 2)]
+    {
         document["workers"][0]["slots"] = slots.into();
         let bytes = serde_json::to_vec(&document).unwrap();
         let part = startup::box_worker(
@@ -58,7 +60,7 @@ fn the_box_builds_at_local_places_not_document_slots() {
             &directories,
             &crate::stock::Given::Stock,
             &crate::stock::agents(),
-            places,
+            setting,
             &[],
         )
         .unwrap()
@@ -90,6 +92,26 @@ fn the_box_builds_at_local_places_not_document_slots() {
 }
 
 #[test]
+fn the_box_default_respects_a_lower_fleet_ceiling() {
+    let mut input = fixtures::stock_document();
+    let fleet_slots = 8;
+    input.jig.core.fleet.slots = fleet_slots;
+    let part = startup::box_worker_with_limits(
+        &input,
+        &jig_protocol_config::Directories::working(),
+        &crate::stock::Given::Stock,
+        &crate::stock::agents(),
+        None,
+        &[],
+        None,
+        (&input.jig, &input.own),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(part.worker.jig.slots, fleet_slots);
+}
+
+#[test]
 fn a_box_takes_payload_from_the_agents_setting_over_the_limit_floor() {
     use jig_domain_core::settings::fleet_needs;
     use jig_domain_fleet::{HostKind, shortfall};
@@ -115,7 +137,7 @@ fn a_box_takes_payload_from_the_agents_setting_over_the_limit_floor() {
         for endpoint in agents.endpoints.iter_mut() {
             endpoint.limits.output = output;
         }
-        let part = startup::box_worker(&document, &directories, &crate::stock::Given::Stock, &agents, 4, &[])
+        let part = startup::box_worker(&document, &directories, &crate::stock::Given::Stock, &agents, Some(4), &[])
             .unwrap()
             .unwrap();
         assert_eq!(part.limits.checkout.message_bytes, payload);
@@ -183,7 +205,7 @@ fn a_box_derives_its_composed_carriers_from_its_agent() {
         &jig_protocol_config::Directories::working(),
         &crate::stock::Given::Stock,
         &agents,
-        4,
+        Some(4),
         &[],
         Some(&declaration),
         (&jig, &own),
@@ -213,7 +235,7 @@ fn an_engine_alone_refuses_application_environment() {
         &jig_protocol_config::Directories::working(),
         &crate::stock::Given::Stock,
         &crate::stock::agents(),
-        4,
+        Some(4),
         &[],
     )
     .unwrap_err();
@@ -231,7 +253,7 @@ fn the_box_worker_takes_live_figures_and_waits_for_its_next_start_for_places() {
     let seeds = fixtures::seeds();
     let given = crate::stock::Given::Stock;
     let agents = crate::stock::agents();
-    let part = startup::box_worker(&document, &directories, &given, &agents, 4, &[]).unwrap().unwrap();
+    let part = startup::box_worker(&document, &directories, &given, &agents, Some(4), &[]).unwrap().unwrap();
     let built = part.figures.clone().unwrap();
     let mut checked = startup::checked_start_with_worker(
         &document,

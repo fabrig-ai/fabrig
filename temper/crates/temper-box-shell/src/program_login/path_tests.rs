@@ -74,7 +74,7 @@ fn run_login(disk: &Disk, text: &[u8], name: &str, expected_programs: &str) -> (
                 executable,
                 || {
                     record(Call::LocalSetting);
-                    4
+                    None
                 },
                 || {
                     record(Call::Adapter);
@@ -86,6 +86,7 @@ fn run_login(disk: &Disk, text: &[u8], name: &str, expected_programs: &str) -> (
                 },
                 |part, programs, name, environment, agent| {
                     assert_eq!(agent, Path::new("/fixture/bin/temper-box"));
+                    assert_eq!(part.worker.jig.slots, 12);
                     from_machine_with(part, programs, name, environment, executable, |programs, program, name| {
                         assert_eq!(programs, Path::new(expected_programs));
                         assert_eq!(program, Path::new(CLAUDE), "PATH supplies Claude without placing a launcher");

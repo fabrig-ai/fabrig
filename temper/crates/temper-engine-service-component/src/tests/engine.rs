@@ -1307,6 +1307,16 @@ fn a_retired_stored_charter_refuses_start_before_switch() {
 }
 
 #[test]
+fn local_defaults_to_twelve_places_with_room_in_the_fleet() {
+    let mut engine = fixtures::engine().jig;
+    engine.limits.core.fleet.slots = 32;
+    let core = crate::system::core_config(&engine, &fixtures::seeds());
+    let [local] = core.defaults.workers.as_ref() else { panic!("one in-process worker") };
+    assert_eq!(local.name.as_ref(), b"local");
+    assert_eq!(local.places, 12);
+}
+
+#[test]
 fn the_box_restores_local_and_an_engine_alone_has_no_default_worker() {
     let mut service = fixtures::ready();
     let workers = service.engine.as_ref().expect("engine").workers.host.component.workers();
@@ -1334,6 +1344,7 @@ fn the_box_restores_local_and_an_engine_alone_has_no_default_worker() {
     };
     let jig_domain_core::settings::Value::Worker(worker) = default.value else { panic!("worker value") };
     assert_eq!(worker.name.as_ref(), b"local");
+    assert_eq!(worker.places, 4);
     let mut alone = fixtures::engine().jig;
     alone.hosts.listener =
         Box::new([jig_protocol_config::Address::Addr(skein_io::Addr::Ip(([127, 0, 0, 1], 0).into()))]);

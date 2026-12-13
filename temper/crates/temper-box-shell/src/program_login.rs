@@ -22,7 +22,7 @@ pub(crate) fn command(
         temper_shell::lookup::is_executable,
         || {
             let copy = crate::path(&directories.data).join("local.setting");
-            crate::serve::local_setting(&copy, &mut std::io::stderr()).as_ref().map_or(4, |local| local.places)
+            crate::serve::local_setting(&copy, &mut std::io::stderr()).map(|local| local.places)
         },
         || crate::fake_backends::configured_claude(directories),
         std::env::current_exe,
@@ -46,7 +46,7 @@ fn command_with(
     environment: impl IntoIterator<Item = (OsString, OsString)>,
     read_configuration: impl FnOnce() -> Result<Read, String>,
     is_executable: impl Fn(&Path) -> bool,
-    places: impl FnOnce() -> u32,
+    places: impl FnOnce() -> Option<u32>,
     configured_claude: impl FnOnce() -> Result<Option<PathBuf>, String>,
     current_exe: impl FnOnce() -> std::io::Result<PathBuf>,
     from_part: impl FnOnce(&WorkerPart, &Path, &str, Vec<(OsString, OsString)>, &Path) -> Result<Command, String>,

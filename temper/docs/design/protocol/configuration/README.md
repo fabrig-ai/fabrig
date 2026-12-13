@@ -529,11 +529,10 @@ for the tests that start from it.
 - Large arguments through a real program: `settings.md`, section 9.
 
 - A chat checking the forge before declaring a repository absent: `stock.md`, section 9.
-- **Four agents' resident memory** (`stock.md`): the slot, workspace and git
-  operation fit checks admit four; they do not establish the memory used
-  by four agent processes and their programs on a laptop. Default: four
-  slots, with the after-landing measurement in `../setup/README.md`, section 9;
-  a person's existing document keeps its configured concurrency.
+- **The box's resident memory at full concurrency** (`stock.md`): the
+  slot, workspace and git operation checks do not measure the memory
+  used by 12 agent processes and their programs on a laptop. See the
+  after-landing measurement in `../setup/init.md`, section 7.
 - A real provider's list: `settings.md`, section 9.
 - The real-browser check of watch sizing: `limits.md`, section 8.
 - A page refused busy: `../../client/pages/README.md`, section 7.

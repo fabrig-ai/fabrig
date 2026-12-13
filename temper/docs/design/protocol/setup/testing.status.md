@@ -24,13 +24,6 @@ The connector's remaining scope gap is in `../../domain/forge/adoption-person.st
 providers, endpoints, sources and endpoint limits, with models supplied
 as binary defaults. Provider discovery remains `README.md`, section 9's later work.
 
-`init.md`, sections 4 and 6 have no known gap in four worker slots and the
-workspace and git-operation limits that rise with them. The bare document
-and owned example agree with the default. The process fixture explicitly
-keeps one slot when lowering its workspace and git-operation limits to
-one; no runtime result for that story is supplied here. The four-agent
-laptop memory check is deferred in `README.md`, section 9.
-
 `box-backends.md`, section 1 has the new-sandbox nine-port override, occupied-port
 refusals and retention of the saved ports when given another valid
 choice. Its running-box restart proof remains after landing (15).

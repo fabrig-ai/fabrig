@@ -230,7 +230,7 @@ fn the_process_workers_figures_follow_the_agents_setting() {
                 &directories,
                 &temper_service::stock::Given::Stock,
                 &agents,
-                4,
+                Some(4),
                 &[],
             )
             .expect("box composition")
@@ -257,7 +257,7 @@ fn the_process_workers_figures_follow_the_agents_setting() {
                 &directories,
                 &temper_service::stock::Given::Stock,
                 &agents,
-                4,
+                Some(4),
                 &[],
                 Some(&agent.declaration()),
                 (&jig, &own),

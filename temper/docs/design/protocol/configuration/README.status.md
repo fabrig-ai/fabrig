@@ -209,12 +209,6 @@ off and way 0. A stored value with drafts off keeps that choice; the
 record's format is unchanged. An Ask temper chat's exception and Goals
 for a project holding a goal are the client's rules (`settings-kinds.md`, 1).
 
-`stock.md` has no known gap in the fresh box's four worker slots,
-`standard`'s four hub and fleet slots without overrides, and the four
-checkout workspaces and git operations. All three supplied box documents
-agree. Agent-process resident memory is deferred in `README.md`, section 9; the
-start's fit checks do not establish laptop memory use.
-
 `stock.md` has no known gap in charter 10: the stock trial has one
 working turn, no tools or resume, and charter 1's model choices. Its
 projectless task and the client's remaining trial gaps are

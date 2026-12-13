@@ -269,8 +269,9 @@ QA's host starts from a copy and `temper box --config COPY` runs it
     carrier (`root.journal.transcript_bytes`, below);
   - the machine's concurrency where `standard` sets another than the box
     had, the fleet's workers and the clients' streams and their carriers
-    (../configuration/stock.md), each at what the box had. `standard`'s
-    `fleet.slots`, 4, holds the worker's `slots` with no override.
+    (../configuration/stock.md), each at what the box had. The stock
+    engine's `fleet.slots` holds the default `local` worker without an
+    override (`../configuration/derived.md`, 5.3).
   `standard` holds the owner's grants (16), their names' segments (8),
   the notes' scopes past them, the watch room and the reference's
   charters and executors, so none of small's overrides for them stays.
@@ -279,12 +280,11 @@ QA's host starts from a copy and `temper box --config COPY` runs it
   (../configuration/limits.md, the worker's check against the agent),
   and no other: `hub.accounts` 4, the agent's accounts; `hub.run_calls`
   48, the agent's calls; and `hub.event_bytes`, the agent's advertised
-  message bytes. `standard`'s `hub.slots`, 4, holds its `slots`, 4, so
-  that two chats and a goal's agents run side by side
-  (../configuration/stock.md).
+  message bytes. The box sizes the worker's `hub.slots` from `local`'s
+  places (`../configuration/figures.md`, section 4).
 - **Its `application.limits`** are temper's `standard` with
-  `checkout.workspaces` and `git_component.operations` 4, the least the
-  worker's slots take (`../../domain/worker/agent-processes.md`, section 1);
+  `checkout.workspaces` and `git_component.operations` sized to the
+  worker's places (`../configuration/figures.md`, section 4);
   `checkout.message_bytes` the agent's payload, so the checkout accepts
   the agent's largest call; `forge.client.op_bytes` the engine's result
   bound, which the root holds it to, and `forge_component.body_bytes`
@@ -586,14 +586,12 @@ holds is a default, a constant or a derivation of the file's reader
 - **Flags of their own** (`--welcome`, `--playground`), when a
   deployment wants some of the box's parts and not others (`init.md`, 5).
 
-- **Four agents on a laptop** (`init.md`, 4, 6): measure their combined resident
-  memory, including any program an agent launches, after landing. The
-  box-and-serve figures in `README.status.md` exclude agent processes and
-  do not size four of them. Each agent declares 2 GiB, carried unenforced;
-  the start checks slots and their related limits, without comparing that
-  declaration with laptop memory. The default is four slots, reversible
-  by the person; workspace disk use depends on the repositories cached
-  in the four workspaces. The process, browser and live checks follow
+- **The box at full concurrency** (`init.md`, 4, 6): measure its resident
+  memory with 12 agents and their programs, after landing. Each agent
+  declares 2 GiB, carried unenforced; the start checks slots and their
+  related limits without comparing that declaration with laptop memory.
+  The person can lower `local`'s places; workspace disk use depends on
+  the cached repositories. The process, browser and live checks follow
   landing (`../../testing/README.md`, section 7).
 
 - **Discovering models per account** (`init.md`, 6): provider-list reads and their

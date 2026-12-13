@@ -57,7 +57,7 @@ ports: a box trusts all loopback listeners. `--fake-backends` refuses a
 plain `temper-box init` configuration (no playground).
 
 Expect: `init: wrote DATA/worker.secret`; box command last. Default
-worker: `local`, 4 places. Workers live in settings; no `worker.digest`.
+worker: `local`, 12 places. Workers live in settings; no `worker.digest`.
 
 **Claude Code:** init adds Anthropic's provider and endpoint beside OpenAI's.
 The worker uses `claude` on its startup `PATH` or fetches its pinned build on
