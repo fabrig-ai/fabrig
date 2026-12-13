@@ -148,10 +148,11 @@ process has exited and its tree is empty. temper's choices:
   locked-memory limit, `ulimit -l`, commonly 8 MiB: one budget for the
   worker's own rings, every agent's, and whatever the project's programs
   open under them (skein's `runtime/shell.md`, 3). With the ring's
-  submissions in batches, the stock agent pins 136 KiB where it has a
-  program bound (a box that found Claude Code: 4,942 operations, a
-  completion queue of 8,192 entries) and 72 KiB where it has none (3,534
-  operations, 4,096 entries), where it pinned 676 and 340 KiB. So 8 MiB
+  submissions in batches, the stock agent pins 136 KiB: it always has a
+  program bound, Claude Code found or fetched (4,942 operations, a
+  completion queue of 8,192 entries). A configuration binding no program
+  pins 72 KiB (3,534 operations, 4,096 entries). Before, they pinned 676
+  and 340 KiB. So 8 MiB
   holds 60 of the first, or 113 of the second, beside nothing else. A
   box at its 12 default places holds some 1.7 MiB of rings with its own
   (its serve's 72 KiB, its front's 16 KiB), leaving 6.3 MiB to the
