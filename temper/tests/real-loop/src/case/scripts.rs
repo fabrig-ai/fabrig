@@ -675,14 +675,6 @@ pub fn step_6_8(_forge: SocketAddr) -> Box<[Script]> {
                 "Land T's regression test.",
             )]),
         },
-        Script {
-            pace: None,
-            cue: Agent::Review.cue().into(),
-            turns: Box::new([call(
-                b"finish",
-                &json!({"form":"verdict","label":"1","text":REVIEWED,"fields":{},"items":[]}),
-            )]),
-        },
     ])
 }
 
@@ -705,7 +697,6 @@ pub fn step_6_8_rules() -> Box<[Box<[Rule]>]> {
             (BEGIN, 0),
             ("", 3),
         ]),
-        Box::new([]),
         Box::new([]),
         Box::new([]),
     ])
