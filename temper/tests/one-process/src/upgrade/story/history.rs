@@ -736,6 +736,8 @@ fn released_tools(charter: u32, tools: u64) -> u64 {
             assert_ne!(tools & families.subscribe.0, 0, "the kept charter had the subscribe family");
             tools & !(families.subscribe.0 | families.settings)
         }
+        // Copy chats steer their milestones' goals (temper/docs/design/protocol/configuration/stock.md, 3).
+        temper_engine_domain::room::COPY_CHAT_CHARTER => tools | families.control.0 | families.propose.0,
         _ => tools,
     }
 }
