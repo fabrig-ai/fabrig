@@ -2,8 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [engine.md](engine.md).
 
-- **Not yet:** 2: a forge's `log_family`, GitHub's results hosts when
-  the machine names no GitHub [in flight: change 40436].
 
 
 

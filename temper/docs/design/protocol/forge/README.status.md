@@ -2,11 +2,6 @@
 
 2026-12-13. Where temper's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 2.6: GitHub's results hosts are the twenty
-  `productionresultssa0` to `productionresultssa19`, resolved at start
-  (`temper-engine-shell/src/serve/github_logs.rs`,
-  `temper-engine-service-component/src/forge/github.rs`), not the family
-  `RESULTS` looked up as a redirect names each [in flight: change 40436].
 
 - **Not yet:** 9: the protocol world's Forgejo change whose Actions CI stays pending ten minutes, with and without deliveries, counted a minute at a time.
 

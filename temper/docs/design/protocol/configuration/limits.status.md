@@ -2,8 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [limits.md](limits.md).
 
-- **Not yet:** `forge_component.log_origins` defaults to 20, where the
-  row has 64, and counts no learned results host [in flight: change 40436].
 
 
 
