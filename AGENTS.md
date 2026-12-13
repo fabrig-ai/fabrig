@@ -45,6 +45,7 @@ Provisional, 2026-10-30. What every agent working here must know, whatever its r
 - Check the count: a run that selected nothing proves nothing (nextest exits 4).
 - Read a failure's log before anything reruns; no unchanged rerun, except once after exit 137.
 - A failure your change can't reach runs once alone: passing, it's a flake, reported with both logs and the machine; failing, it's a question.
+- **An inherited failure on a goal's branch.** Use the exact failure key and base commit from the delivery check. `temper/docs/design/domain/forge/reds.md`, 2, gives the key formats. `tools/pre-pr/design.md`, 6, shows where to find the structured key and base in the delivery failure record.
 - Fix a failure in the lowest tier that shows it: a skein fault seen downstream is reproduced in skein.
 - **While a plan is being built, only the focused and fuzzy suites run.** The browser, process and live tiers run after landing: a new story in one is written and compiled, not run, and a red they raise is repaired then (the user, 2026-11-06). That repair may run the test it repairs, by name, alone.
 - Every tree's tier has the user's CPU budget and a wall hard limit; **starved** is a warning, never red on that account (skein/docs/foundation/testing-strategy.md, 8.1).
