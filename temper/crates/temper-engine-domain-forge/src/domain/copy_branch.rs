@@ -688,13 +688,10 @@ pub(super) fn finish_change(
         row.due = None;
     }
     save(row, out);
-    let label = skein_lib::Decimal::of(task);
-    let words = if let Some(onto) = merge {
-        bytes::concat(&[b"Change ", label.as_bytes(), b" landed at ", &crate::commit_text(&onto)])
-    } else {
-        bytes::concat(&[b"Change ", label.as_bytes(), b" ended"])
-    };
-    super::copy_repair::news(d, holder, crate::Class::Kept, &words, out);
+    if !d.releases.contains_key(&holder) {
+        let class = if change.wake.is_some() { crate::Class::Wakes } else { crate::Class::Kept };
+        emit(out, Request::CopyChangeEnded { chat: holder, change: task, offer: change.offer, class, merge });
+    }
 }
 
 pub(super) fn assigned(d: &mut Domain, task: u64, turn: CopyTurn, files: Option<Box<[u64]>>, out: &mut Queue<Request>) {

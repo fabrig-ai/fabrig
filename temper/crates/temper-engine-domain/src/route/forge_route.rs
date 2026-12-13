@@ -2657,6 +2657,19 @@ fn outputs_judging(
             forge::Request::WorkLanded { change, merge } => {
                 super::copy_hearing::landed(domain, env, change, merge, out);
             }
+            forge::Request::CopyChangeEnded { chat, change, offer, class, merge } => {
+                if let Some(notice) = temper_engine_domain_translate::copy_news::own_change_ended(
+                    &domain.forge,
+                    env.limits.tasks.message_bytes,
+                    chat,
+                    change,
+                    offer,
+                    class,
+                    merge,
+                ) {
+                    super::copy_hearing::keep(domain, notice, out);
+                }
+            }
             forge::Request::AskDropped { change, words } => landing_route::tell_change(domain, env, change, &words),
             forge::Request::FileRedFinding { task, goal, filing } => {
                 // A full findings table never holds the tier's judgement.

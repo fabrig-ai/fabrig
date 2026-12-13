@@ -137,7 +137,10 @@ fn whiteboard_translations_land_and_the_chat_hears() {
     let copy = driver.root.forge().copy(chat).and_then(|row| row.change).expect("the copy keeps its handed change");
     assert_eq!((copy.task, copy.landed, copy.onto), (japanese, true, Some(merge)));
     let commit = super::forge::commit_text(&merge);
-    let notice = format!("Change {japanese} landed at {}", String::from_utf8_lossy(&commit));
+    let notice = format!(
+        "Your work landed: task {japanese}, `Add Japanese translations`, into main at {} (offer 1).",
+        String::from_utf8_lossy(&commit[..12])
+    );
     let kept = driver
         .task(chat)
         .expect("copy chat after landing")
@@ -149,6 +152,7 @@ fn whiteboard_translations_land_and_the_chat_hears() {
         })
         .expect("ordinary kept handed-land notice")
         .number;
+    assert_eq!(driver.task(chat).expect("chat after landing").phase, t::Phase::Active(t::Active::Idle));
     let words = b"How did that landing go?";
     say(&mut driver, chat, words);
     let run = super::arrival::assignment(&driver, |run| run.task == chat);

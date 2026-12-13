@@ -17,6 +17,8 @@ mod chats;
 #[path = "copies/delegate.rs"]
 pub(crate) mod delegate;
 pub(crate) use delegate::hearing::accepted_goal;
+#[path = "copies/ending.rs"]
+mod ending;
 #[path = "copies/exits.rs"]
 mod exits;
 #[path = "copies/findings.rs"]

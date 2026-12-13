@@ -1530,6 +1530,7 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::SetUp { .. }
                 | top::Request::LandingNews { .. }
                 | top::Request::WorkLanded { .. }
+                | top::Request::CopyChangeEnded { .. }
                 | top::Request::AskDropped { .. }
                 | top::Request::LandingReady { .. }
                 | top::Request::JudgeChange { .. }

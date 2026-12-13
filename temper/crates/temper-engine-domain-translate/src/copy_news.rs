@@ -5,11 +5,13 @@ use jig_domain_core_vocabulary::tasks;
 use skein_forge::api::Commit;
 use skein_lib::{Decimal, List, bytes};
 use temper_engine_domain_forge as forge;
+use temper_engine_domain_forge_change::State;
 
 #[derive(Debug)]
 pub struct Notice {
     pub chat: u64,
     pub subscription: u64,
+    pub class: forge::Class,
     pub words: Box<[u8]>,
 }
 
@@ -17,6 +19,7 @@ struct Following {
     chat: u64,
     subscription: u64,
     offer: u32,
+    class: forge::Class,
 }
 
 /// The open chat that follows work on this line.
@@ -25,8 +28,7 @@ pub fn following_chat(forge: &forge::Domain, context: &tasks::RunContext) -> Opt
     let mut task = context.task;
     for parent in &context.lineage {
         if let Some(copy) = forge.copy(parent.task)
-            && let Some(holder) = forge.holding_task_context(parent.task)
-            && !forge::copy_closed(&holder.phase, holder.in_grace)
+            && open(forge, parent.task)
             && started_offer(copy, task).is_some()
         {
             return Some(parent.task);
@@ -41,16 +43,24 @@ fn following(forge: &forge::Domain, context: &tasks::RunContext) -> Option<Follo
     for parent in &context.lineage {
         let chat = parent.task;
         if let Some(copy) = forge.copy(chat)
-            && let Some(holder) = forge.holding_task_context(chat)
-            && !forge::copy_closed(&holder.phase, holder.in_grace)
+            && open(forge, chat)
             && let Some(offer) = started_offer(copy, task)
         {
-            let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
-            return Some(Following { chat, subscription: subscription.number, offer });
+            return listener(forge, chat, offer, forge::Class::Kept);
         }
         task = chat;
     }
     None
+}
+
+fn open(forge: &forge::Domain, chat: u64) -> bool {
+    let Some(holder) = forge.holding_task_context(chat) else { return false };
+    !forge::copy_closed(&holder.phase, holder.in_grace)
+}
+
+fn listener(forge: &forge::Domain, chat: u64, offer: u32, class: forge::Class) -> Option<Following> {
+    let subscription = forge.topic_subscriber(chat, &forge::Topic::Copy { holder: chat })?;
+    Some(Following { chat, subscription: subscription.number, offer, class })
 }
 
 #[must_use]
@@ -72,8 +82,69 @@ pub fn started_offer(copy: &forge::CopyRecord, task: u64) -> Option<u32> {
 pub fn landed(forge: &forge::Domain, bound: u32, change: u64, merge: Commit) -> Option<Notice> {
     let context = forge.procedure_context(change)?;
     let following = following(forge, context)?;
+    landing_line(following, bound, forge.change(change)?, merge)
+}
+
+#[must_use]
+pub fn own_change_ended(
+    forge: &forge::Domain,
+    bound: u32,
+    chat: u64,
+    change: u64,
+    offer: u32,
+    class: forge::Class,
+    merge: Option<Commit>,
+) -> Option<Notice> {
+    if !open(forge, chat) {
+        return None;
+    }
+    let following = listener(forge, chat, offer, class)?;
     let row = forge.change(change)?;
+    if let Some(merge) = merge {
+        return Some(single_line(landing_line(following, bound, row, merge)?));
+    }
+    let (ending, detail) = match row.ending.as_ref()? {
+        forge::Ending::Landed => return None,
+        forge::Ending::Cancelled => (b"`, was cancelled".as_slice(), b"".as_slice()),
+        forge::Ending::Failed { line } => (b"`, failed: ".as_slice(), line.as_ref()),
+        forge::Ending::NoChange => {
+            let State::NoChange { words } = &row.change.state else { return None };
+            (b"`, ended with nothing to land: ".as_slice(), words.as_ref())
+        }
+    };
     let task = Decimal::of(change);
+    let offer = Decimal::of(u64::from(offer));
+    let notice = line(
+        following,
+        bound,
+        &[b"Your work won't land: task ", task.as_bytes(), b", `"],
+        &row.title,
+        (ending, detail),
+        &[b" (offer ", offer.as_bytes(), b")."],
+    )?;
+    Some(single_line(notice))
+}
+
+// A hook's tail can contain line breaks; the same line must fit a quiet holding.
+#[expect(clippy::disallowed_methods, reason = "the formatted line is UTF-8 and Unicode line breaks must be folded")]
+fn single_line(mut notice: Notice) -> Notice {
+    let text = bytes::utf8_replaced(&notice.words);
+    let text = core::str::from_utf8(&text).expect("replaced invalid UTF-8");
+    let mut plain = List::with_capacity(u32::try_from(text.len()).expect("fitted message length"));
+    for character in text.chars() {
+        let character =
+            if character.is_control() || character == '\u{2028}' || character == '\u{2029}' { ' ' } else { character };
+        let mut encoded = [0; 4];
+        for &byte in character.encode_utf8(&mut encoded).as_bytes() {
+            plain.push(byte).expect("replacing controls with spaces cannot lengthen the line");
+        }
+    }
+    notice.words = plain.into_boxed();
+    notice
+}
+
+fn landing_line(following: Following, bound: u32, row: &forge::ChangeRow, merge: Commit) -> Option<Notice> {
+    let task = Decimal::of(row.task);
     let offer = Decimal::of(u64::from(following.offer));
     let commit = forge::commit_text(&merge);
     line(
@@ -81,6 +152,7 @@ pub fn landed(forge: &forge::Domain, bound: u32, change: u64, merge: Commit) -> 
         bound,
         &[b"Your work landed: task ", task.as_bytes(), b", `"],
         &row.title,
+        (b"", b""),
         &[
             b"`, into ",
             &row.base,
@@ -109,6 +181,7 @@ pub fn red(forge: &forge::Domain, bound: u32, goal: u64, call: &RedCall) -> Opti
         bound,
         &[b"Your work's goal ", task.as_bytes(), act, key, at, &commit, b" (offer ", offer.as_bytes(), b"): "],
         why,
+        (b"", b""),
         &[],
     )
 }
@@ -124,14 +197,24 @@ fn head_text(head: &[u8]) -> Box<[u8]> {
     digits.into_boxed()
 }
 
-fn line(following: Following, bound: u32, before: &[&[u8]], text: &[u8], after: &[&[u8]]) -> Option<Notice> {
+fn line(
+    following: Following,
+    bound: u32,
+    before: &[&[u8]],
+    text: &[u8],
+    (between, detail): (&[u8], &[u8]),
+    after: &[&[u8]],
+) -> Option<Notice> {
     let before = bytes::concat(before);
     let after = bytes::concat(after);
-    let room = skein_lib::usize_of(bound).checked_sub(before.len())?.checked_sub(after.len())?;
+    let room =
+        skein_lib::usize_of(bound).checked_sub(before.len())?.checked_sub(between.len())?.checked_sub(after.len())?;
     let text = forge::text::fit(&bytes::utf8_replaced(text), room, b"");
+    let detail = forge::text::fit(&bytes::utf8_replaced(detail), room.checked_sub(text.len())?, b"");
     Some(Notice {
         chat: following.chat,
         subscription: following.subscription,
-        words: bytes::concat(&[&before, &text, &after]),
+        class: following.class,
+        words: bytes::concat(&[&before, &text, between, &detail, &after]),
     })
 }
