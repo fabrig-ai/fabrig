@@ -310,7 +310,7 @@ pub enum Ask {
     },
     /// Notification: the question was made or refused in this decision.
     PersonQuestionMade { request: Token, made: Result<u64, PersonQuestionRefused> },
-    /// The task’s admitted waits after a change to its report or standing.
+    /// The procedure's admitted waits after a change to its report or standing.
     WaitsChanged { task: u64, waits: Box<[crate::parts::Wait]> },
     /// Notification: the waits report was refused independently of the step; no answer.
     WaitsRefused { task: u64, why: ReportRefusal },

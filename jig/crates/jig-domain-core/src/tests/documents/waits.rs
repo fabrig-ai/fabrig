@@ -2,6 +2,8 @@
 use crate::tests::*;
 use fixtures::{make_batch, restore};
 
+mod agent_reports;
+
 fn pair() -> (Core, Limits) {
     let (mut core, limits) = tree_core();
     let parent = new_row(&core, 1, tasks::Funder::Period { project: 1, period: 1 }, None);

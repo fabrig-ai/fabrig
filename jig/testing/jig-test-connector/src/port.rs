@@ -1390,7 +1390,7 @@ fn state_pin(state: u64) -> [u8; 32] {
 const fn wait_refusal(why: procedures::ReportRefusal) -> &'static str {
     match why {
         procedures::ReportRefusal::NotLive => "not a live task",
-        procedures::ReportRefusal::NotProcedure => "not a procedure",
+        procedures::ReportRefusal::NotProcedure => "neither its procedure nor an agent task holding its topic",
         procedures::ReportRefusal::WrongConnector => "another connector owns the task",
         procedures::ReportRefusal::TooManyWaits => "more than four waits",
         procedures::ReportRefusal::TooManyThings => "more than four things",

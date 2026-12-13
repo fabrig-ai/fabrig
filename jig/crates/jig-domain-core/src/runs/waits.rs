@@ -18,7 +18,7 @@ use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Map, Token, Wall};
 
-/// Memory-only procedure reports and bound alarms (`jig/docs/design/domain/engine/state.md`, section 2).
+/// Memory-only connector reports and bound alarms (`jig/docs/design/domain/engine/state.md`, section 2).
 #[derive(Hash, Debug)]
 pub(crate) struct State {
     reported: Map<u64, Box<[Reported]>>,
@@ -78,7 +78,7 @@ impl Core {
     }
 
     /// Keep a kind's first floor and dirty the deployment header for this decision.
-    /// A procedure's report calls this only after admission, using the time the core
+    /// A connector's report calls this only after admission, using the time the core
     /// keeps the report, not the reported wait's since.
     pub fn set_wait_floor(&mut self, kind: WaitKind, at: Wall) {
         if self.counters.deployment.set_wait_floor(kind, at) {
