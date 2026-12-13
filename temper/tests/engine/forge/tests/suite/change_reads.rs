@@ -4,19 +4,14 @@ use skein_forge::api::{self, Commit};
 use skein_lib::{Duration, Wall};
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;
-use temper_engine_forge_world::{LIMITS, REPO, World, changes::change_row, translate};
+use temper_engine_forge_world::{LIMITS, REPO, World, changes, translate};
 
 const BRANCH: &[u8] = b"temper/51";
 const TASK: u64 = 51;
 const PRODUCER: u64 = 412;
-
-fn name() -> top::Name {
-    top::Name {
-        forge: REPO.forge,
-        repository: REPO.repository,
-        what: top::What::Branch(BRANCH.split(|byte| *byte == b'/').map(Box::from).collect()),
-    }
-}
+const BASE: &[u8] = b"main";
+const SIBLING: u64 = 52;
+const SIBLING_BRANCH: &[u8] = b"temper/52";
 
 fn step(world: &mut World, entry: u64) -> (change::Decision, Option<top::ChangeEvidence>) {
     world.take_seen();
@@ -56,9 +51,16 @@ fn step(world: &mut World, entry: u64) -> (change::Decision, Option<top::ChangeE
 }
 
 fn pushed_change(seed: u64, pull_base: &[u8]) -> (World, u64, u64) {
+    let (mut world, row, old) = pushed_row(seed, pull_base, false);
+    let pull = row.pull.expect("fixture pull");
+    world.event(top::Event::Change { row });
+    (world, old, pull)
+}
+
+fn pushed_row(seed: u64, pull_base: &[u8], up_to_date: bool) -> (World, top::ChangeRow, u64) {
     let mut world = World::new(seed);
     world.adopt();
-    world.landing_ci(b"main", true);
+    world.landing_requirements(BASE, true, up_to_date);
     world.produce(BRANCH);
     let old = world.branch(BRANCH);
     let head = translate::commit(old);
@@ -66,7 +68,7 @@ fn pushed_change(seed: u64, pull_base: &[u8]) -> (World, u64, u64) {
     // next lease through the scripted producer as it writes to the forge.
     world.event(top::Event::Restore {
         record: top::Stored::Writes(top::Writes {
-            name: name(),
+            name: changes::branch_name(BRANCH),
             head: Some(head),
             next: 2,
             entries: Box::new([top::Written {
@@ -85,17 +87,16 @@ fn pushed_change(seed: u64, pull_base: &[u8]) -> (World, u64, u64) {
         world.external(raw::Op::Git(raw::Git::Create { branch: pull_base.into(), commit: 1 }), 2);
     }
     let pull = world.open_pull(BRANCH, pull_base);
-    let mut row = change_row();
+    let mut row = changes::change_row();
     row.change.state = change::State::Checking { head };
     row.change.last_head = Some(head);
     row.change.since = world.wall();
     row.pull = Some(pull);
-    world.event(top::Event::Change { row });
-    (world, old, pull)
+    (world, row, old)
 }
 
 fn producer_push(world: &mut World) -> Commit {
-    let head = world.push_attempt(&name(), (PRODUCER, 2), BRANCH, b"second", b"new work");
+    let head = world.push_attempt(&changes::branch_name(BRANCH), (PRODUCER, 2), BRANCH, b"second", b"new work");
     world.status(BRANCH, raw::Check::Pending);
     head
 }
@@ -187,6 +188,107 @@ fn a_reset_to_an_older_write_by_another_actor_is_drift_immediately() {
     assert_eq!(evidence.prior.last_head, Some(head));
     assert_eq!(evidence.head, Some(found));
     assert_eq!(evidence.nearest_write, Some(2));
+}
+
+struct MovedBase {
+    world: World,
+    row: top::ChangeRow,
+    head: Commit,
+    before: Commit,
+    after: Commit,
+}
+
+fn sibling_landed(seed: u64) -> MovedBase {
+    let (mut world, mut row, old) = pushed_row(seed, BASE, true);
+    let head = translate::commit(old);
+    let ready_since = world.wall();
+    row.change.state = change::State::Queued { head, ready_since };
+    row.change.ready_since = Some(ready_since);
+    world.status(BRANCH, raw::Check::Passed);
+    world.produce_file(SIBLING_BRANCH, b"sibling", b"sibling's work");
+    world.status(SIBLING_BRANCH, raw::Check::Passed);
+    let sibling_pull = world.open_pull(SIBLING_BRANCH, BASE);
+
+    // A scripted merge runs at the fake's epoch. Keep the follower's pull
+    // projection behind for two stall intervals after the world's clock now.
+    let stall = LIMITS.change_policy.stall;
+    let span = Duration::from_nanos(world.now().as_nanos()).saturating_add(stall).saturating_add(stall);
+    forge::lag(world.forge_mut(), Lag { chance: 1000, min: span, max: span });
+    let before = translate::commit(world.branch(BASE));
+    let after = world.merge(sibling_pull, SIBLING_BRANCH);
+    world.event(top::Event::Restore {
+        record: top::Stored::Writes(top::Writes {
+            name: changes::branch_name(BASE),
+            head: Some(after),
+            next: 2,
+            entries: Box::new([top::Written {
+                copy: None,
+                order: 1,
+                operation: top::writes::Operation::MergedInto {
+                    pull: sibling_pull,
+                    before: Some(before),
+                    after: Some(after),
+                },
+                sender: top::Sender::Entry { task: SIBLING, entry: 1 },
+                state: top::WriteState::Confirmed,
+            }]),
+        }),
+    });
+    MovedBase { world, row, head, before, after }
+}
+
+#[test]
+fn a_stale_pull_base_does_not_delay_an_update() {
+    let MovedBase { mut world, row, head, before, after } = sibling_landed(412);
+    let pull = row.pull.expect("the waiting change's pull");
+    world.event(top::Event::Change { row });
+    assert_update(&mut world, 10, pull, head, after);
+    // The same update records the lagging provider view, not its pin, as forge_base.
+    let history = world.history(TASK);
+    let update = history.last().expect("the update's history event");
+    assert_eq!(update.what, top::history::What::Update { style: api::UpdateStyle::Merge, forge_base: Some(before) });
+}
+
+#[test]
+fn release_from_a_stored_pull_base_hold_updates() {
+    let MovedBase { mut world, mut row, head, before, after } = sibling_landed(413);
+    let pull = row.pull.expect("the held change's pull");
+    let since = world.wall();
+    let until = Wall::from_nanos(since.as_nanos() + LIMITS.change_policy.stall.as_nanos());
+    let evidence = top::ReadBehind { read: top::BehindRead::PullBase, expected: Some(after), found: Some(before) };
+    row.behind_wait = Some(top::BehindWait { since, until, evidence });
+    // A previous build kept the rendered hold with the row.
+    let words = format!(
+        "its pull request's base reads {}, an older head of temper's (expected {}): the read may be stale or another's write",
+        short_commit(before),
+        short_commit(after),
+    );
+    row.change.state = change::State::Held {
+        was: Box::new(row.change.state),
+        hold: change::Hold { words: words.as_bytes().into(), ..change::Hold::new(change::Cause::Stalled, until) },
+    };
+    world.run_to(until);
+    world.event(top::Event::Restore { record: top::Stored::Change(Box::new(row)) });
+    let change::State::Held { hold, .. } = &world.change(TASK).change.state else { panic!("the stored hold") };
+    assert_eq!(hold.words.as_ref(), words.as_bytes());
+    world.take_calls();
+    world.event(top::Event::ReleaseChange { task: TASK, release: None });
+    let (reentry, _) = step(&mut world, 10);
+    assert_eq!(reentry, change::Decision::Ready);
+    assert!(world.take_calls().contains(&api::Op::Read(api::Read::Branch { branch: BASE.into() })));
+    assert_update(&mut world, 11, pull, head, after);
+}
+
+fn assert_update(world: &mut World, entry: u64, pull: u64, head: Commit, base: Commit) {
+    assert_eq!(step(world, entry).0, change::Decision::Effect(change::Effect::Update { head, base }));
+    // Judge the admitted write before the client tries to send it.
+    let write = world.domain().nearest_write(&changes::branch_name(BRANCH)).expect("the update's write record");
+    assert_eq!(write.operation, top::writes::Operation::Update { pull, before: head, base, after: None });
+}
+
+fn short_commit(commit: Commit) -> String {
+    const HOLD_COMMIT_BYTES: usize = 12; // The hold account shows twelve hexadecimal digits.
+    String::from_utf8_lossy(&top::commit_text(&commit)[..HOLD_COMMIT_BYTES]).into_owned()
 }
 
 #[test]

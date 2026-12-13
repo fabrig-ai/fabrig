@@ -79,7 +79,7 @@ pub(super) fn known_commit(d: &Domain, row: &ChangeRow, head: Commit) -> bool {
         return true;
     }
     if let Some(settle) = d.settling.get(&row.task)
-        && settle.uses_base(head)
+        && settle.read_base() == Some(head)
     {
         return true;
     }
@@ -93,7 +93,7 @@ pub(super) fn known_commit(d: &Domain, row: &ChangeRow, head: Commit) -> bool {
             return true;
         }
         if let Some(pull) = &pending.pull
-            && (pull.commit == head || pull.base_commit == Some(head))
+            && pull.commit == head
         {
             return true;
         }

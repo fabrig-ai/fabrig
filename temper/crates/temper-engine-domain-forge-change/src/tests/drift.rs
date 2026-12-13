@@ -6,14 +6,14 @@ fn a_lagging_pull_waits_with_its_stall_counting_then_takes_the_pushed_head() {
     for way in [crate::Way::Queue, crate::Way::Turn] {
         let mut c = change(State::Opening { requested: true });
         c.way = way;
-        let mut f = Facts { pull: Pull::Open { head: NEW, base: BASE }, behind: Some(at(2)), ..facts() };
+        let mut f = Facts { pull: Pull::Open { head: NEW }, behind: Some(at(2)), ..facts() };
         let waiting = step(&c, &f, &heard(), at(2), &LIMITS);
         assert_eq!(waiting.decision, Decision::Wait { until: Some(at(32)) });
         assert_eq!(waiting.change, c);
         let stalled = step(&waiting.change, &f, &heard(), at(32), &LIMITS);
         assert_eq!(stalled.decision, Decision::Hold(Cause::Stalled));
         assert_eq!(stalled.change.last_head, Some(HEAD));
-        f.pull = Pull::Open { head: HEAD, base: BASE };
+        f.pull = Pull::Open { head: HEAD };
         f.behind = None;
         let caught_up = decide(&waiting.change, &f, &heard());
         let expected = match way {
@@ -28,12 +28,7 @@ fn a_lagging_pull_waits_with_its_stall_counting_then_takes_the_pushed_head() {
 #[test]
 fn opening_drift_keeps_the_expected_head_even_when_the_pull_agrees_with_the_branch() {
     let c = change(State::Opening { requested: true });
-    let f = Facts {
-        branch: Some(NEW),
-        pull: Pull::Open { head: NEW, base: BASE },
-        drift: Some(Cause::BranchMoved),
-        ..facts()
-    };
+    let f = Facts { branch: Some(NEW), pull: Pull::Open { head: NEW }, drift: Some(Cause::BranchMoved), ..facts() };
     let moved = decide(&c, &f, &heard());
     assert_eq!(moved.decision, Decision::Hold(Cause::BranchMoved));
     assert_eq!(moved.change.last_head, Some(HEAD));
@@ -90,7 +85,7 @@ fn a_branch_at_the_steps_head_is_never_moved() {
         State::Preparing { from: HEAD, main: BASE, ready_since: at(0) },
     ] {
         let c = change(state);
-        let f = Facts { pull: Pull::Open { head: NEW, base: BASE }, ..facts() };
+        let f = Facts { pull: Pull::Open { head: NEW }, ..facts() };
         assert_ne!(decide(&c, &f, &heard()).decision, Decision::Hold(Cause::BranchMoved), "{:?}", c.state);
     }
 }

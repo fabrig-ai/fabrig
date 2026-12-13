@@ -1,23 +1,26 @@
 //! A round's own branch, preparation, record and cleanup (domain/landing-prepare.md, 1, and domain/landing-proof.md, 1–2, and domain/landing-turn.md, 1–2, and domain/landing.md, 10–15).
 use skein_fake_forge_domain::{self as fake, api as raw};
 use skein_forge::api;
+use skein_lib::Duration;
 use temper_engine_domain_forge as top;
 use temper_engine_domain_forge_change as change;
 use temper_engine_domain_forge_landing as landing;
 use temper_engine_forge_world::{
-    REPO, World, changes,
+    LIMITS, REPO, World, changes,
     landings::{self, CHANGE, LANDING},
     translate,
 };
 
 const MEMBER: &[u8] = b"temper/51";
 const GOAL: &[u8] = b"temper/1/g99";
+const MAIN: &[u8] = b"main";
+const ROUND_STEP_ENTRIES: std::ops::Range<u64> = 102..140; // After registration, enough steps to prepare and prove.
 fn number(commit: api::Commit) -> u64 {
     fake::commit_count(&commit).expect("fake commit")
 }
 fn start(goal: bool) -> World {
     let mut world = landings::turn_world();
-    let base = if goal { GOAL } else { b"main" };
+    let base = if goal { GOAL } else { MAIN };
     if goal {
         world.external(raw::Op::Git(raw::Git::Create { branch: base.into(), commit: world.branch(b"main") }), 1);
     }
@@ -123,7 +126,7 @@ fn a_catch_up_reads_its_upstream_and_is_merged_under_squash() {
     assert_eq!(world.landing(LANDING).landing.round.combined, Some(landing::Combine::Merge));
 }
 fn until_merge(world: &mut World) {
-    for entry in 102..140 {
+    for entry in ROUND_STEP_ENTRIES {
         if matches!(landings::step_landing_raw(world, LANDING, entry), landing::Decision::Merge { .. }) {
             world.run_for(4);
             return;
@@ -259,6 +262,39 @@ fn a_restart_finds_uncertain_opening_and_record_by_reading_the_forge() {
         );
     }
 }
+fn reach_turn(world: &mut World) -> u64 {
+    for entry in ROUND_STEP_ENTRIES {
+        landings::step_landing_raw(world, LANDING, entry);
+        if matches!(world.landing(LANDING).landing.phase, landing::Phase::Turn { .. }) {
+            return entry + 1;
+        }
+    }
+    panic!("the round did not reach its turn: {:?}", world.landing(LANDING));
+}
+
+#[test]
+fn a_stale_round_pull_base_does_not_prevent_merging() {
+    let mut world = start(false);
+    world.prepare_landing(LANDING, false);
+    let entry = reach_turn(&mut world);
+    let round = &world.landing(LANDING).landing;
+    let member = &round.members[0];
+    let base = number(member.base.expect("round base"));
+    let candidate = number(member.candidate.expect("proved candidate"));
+
+    // Restore the proved base after a push, leaving only the round pull's
+    // projection at the other commit. No landing step saw the temporary tip.
+    world.push_file(MAIN, b"other", b"temporary tip");
+    let other = world.branch(MAIN);
+    let span = Duration::from_nanos(world.now().as_nanos()).saturating_add(LIMITS.change_policy.stall);
+    fake::lag(world.forge_mut(), fake::Lag { chance: 1000, min: span, max: span });
+    world.external(raw::Op::Git(raw::Git::PushWithLease { branch: MAIN.into(), commit: base, expected: other }), 1);
+
+    let decision = landings::step_landing_raw(&mut world, LANDING, entry);
+    assert!(matches!(decision, landing::Decision::Merge { .. }), "{decision:?}");
+    assert_eq!(world.branch(MAIN), candidate);
+}
+
 #[test]
 fn a_head_moved_at_the_turn_closes_the_round_and_returns_to_gating() {
     let mut world = start(false);
@@ -271,13 +307,7 @@ fn a_head_moved_at_the_turn_closes_the_round_and_returns_to_gating() {
     world.event(top::Event::Names { task: 99, resources: Box::new([name.clone()]) });
     world.event(top::Event::Hold { entry: 0, task: 99, resource: name.clone(), from: None });
     world.run_for(1);
-    for entry in 102..140 {
-        landings::step_landing_raw(&mut world, LANDING, entry);
-        if matches!(world.landing(LANDING).landing.phase, landing::Phase::Turn { .. }) {
-            break;
-        }
-    }
-    assert!(matches!(world.landing(LANDING).landing.phase, landing::Phase::Turn { .. }));
+    reach_turn(&mut world);
     let base = world.branch(b"main");
     world.event(top::Event::Claim {
         designs: Box::new([]),
