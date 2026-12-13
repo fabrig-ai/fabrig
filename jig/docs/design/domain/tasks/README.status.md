@@ -2,7 +2,6 @@
 
 2026-12-13. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 4, *Dependencies*: a task's batch naming a live delegate of its live gathering delegate (`gatherings.md`, 6) [in flight: change 40560].
 
 
 

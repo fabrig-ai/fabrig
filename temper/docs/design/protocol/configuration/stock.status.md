@@ -2,7 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [stock.md](stock.md).
 
-- **Not yet:** 3, *Charter 17, the chat's*: its host families 534, control and propose beside read and message [in flight: change 40564].
 
 
 - **Design departs:** 3, *Charter 17, the chat's*: the request asks a

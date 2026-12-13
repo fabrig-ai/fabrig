@@ -2,7 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [changes.md](changes.md).
 
-- **Not yet:** *Who may*: a task above a gathering reaching the gathering's own delegates and none below them (`gatherings.md`, 6) [in flight: change 40560].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [executors-tools.md](executors-tools.md).
 
-- **Not yet:** 1: `message` and `introduce` reaching a gathering's delegates, and `amend`, `release`, `measure` and `cancel` one level past a gathering (`../tasks/gatherings.md`, 6) [in flight: change 40560].
 
 
 
