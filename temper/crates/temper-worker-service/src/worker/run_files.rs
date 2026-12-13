@@ -178,6 +178,7 @@ impl Files {
                     }
                     Ok(_) => ProcessEvent::Unspawned {
                         agent: *agent,
+                        exit: None,
                         detail: b"agent launch cancelled or expired preparing scratch".as_slice().into(),
                     },
                     Err(error) => failed(*agent, error),
@@ -296,6 +297,7 @@ fn end(event: ProcessEvent) -> Outcome {
 fn failed(agent: Token, error: Error) -> ProcessEvent {
     ProcessEvent::Unspawned {
         agent,
+        exit: None,
         detail: alloc::format!("could not prepare agent scratch: {error:?}").into_bytes().into_boxed_slice(),
     }
 }

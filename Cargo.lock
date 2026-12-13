@@ -4852,6 +4852,7 @@ dependencies = [
 name = "smith-agent-shell"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "skein-channel",
@@ -4873,6 +4874,7 @@ dependencies = [
  "smith-charter",
  "smith-domain",
  "smith-events",
+ "smith-host-domain",
  "smith-protocol-events",
  "smith-protocol-llm",
  "smith-protocol-machine",

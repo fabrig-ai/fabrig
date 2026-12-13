@@ -100,7 +100,7 @@ fn failed_process_admission_reports_the_initial_messages_before_gone() {
         text: b"hi".as_slice().into(),
     }]);
     world.spawn(source);
-    world.event(Input::Process(process::Event::Unspawned { owner: world.owner(), detail: Box::default() }));
+    world.event(Input::Process(process::Event::Unspawned { owner: world.owner(), exit: None, detail: Box::default() }));
     assert_eq!(world.seen.unread, Some(vec![Token::new(1)]));
     assert_eq!(world.seen.gone, Some(End::Unspawned));
     world.settled();

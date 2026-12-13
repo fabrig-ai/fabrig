@@ -1244,7 +1244,7 @@ impl Worker {
     }
 
     fn cannot_spawn(&mut self, agent: Token, detail: &'static [u8]) {
-        self.process_events.push(host::ProcessEvent::Unspawned { agent, detail: detail.into() });
+        self.process_events.push(host::ProcessEvent::Unspawned { agent, exit: None, detail: detail.into() });
     }
 
     fn fence_spawn_failed(&mut self, owner: Token, agent: Token, why: io::kernel::Unenforced) {

@@ -31,6 +31,10 @@ smith-transcript.workspace = true
 serde = { workspace = true }
 serde_json.workspace = true
 
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+smith-host-domain.workspace = true
+
 [dev-dependencies]
 skein-codegen.workspace = true
 smith-agent-document-fixtures.workspace = true

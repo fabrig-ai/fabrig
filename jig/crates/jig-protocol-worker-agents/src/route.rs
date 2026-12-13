@@ -359,7 +359,9 @@ pub fn process(event: smith_host_protocol::ProcessEvent) -> Option<Processed> {
     use smith_host_protocol::{ProcessEvent, Received};
     let event = match event {
         ProcessEvent::Spawned { agent, process } => smith::process::Event::Spawned { owner: agent, process },
-        ProcessEvent::Unspawned { agent, detail } => smith::process::Event::Unspawned { owner: agent, detail },
+        ProcessEvent::Unspawned { agent, exit, detail } => {
+            smith::process::Event::Unspawned { owner: agent, exit: exited(exit), detail }
+        }
         ProcessEvent::Exited { agent, exit } => smith::process::Event::Exited { owner: agent, exit: exited(exit) },
         ProcessEvent::Reaped { agent, detail } => smith::process::Event::Reaped { owner: agent, detail },
         ProcessEvent::Channel { agent, event } => match *event {

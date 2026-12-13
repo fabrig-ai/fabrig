@@ -72,8 +72,32 @@ fn buffered_opening_operations_translate_in_fifo_order_before_teardown() {
     for owner in [INPUT, OUTPUT, ERROR, process.io_owner()] {
         process.from_io(Time::from_nanos(100), Event::Closed { owner }, &mut above, &mut below);
     }
-    assert_eq!(above.pop(), Some(ProcessEvent::Unspawned { agent: AGENT, detail: Box::new([]) }));
+    assert_eq!(above.pop(), Some(ProcessEvent::Unspawned { agent: AGENT, exit: None, detail: Box::new([]) }));
     assert!(above.is_empty());
+}
+
+#[test]
+fn opening_failure_keeps_the_exit_in_either_order() {
+    use skein_io::kernel::Exit;
+
+    for (hangup_first, exit) in [(true, Some(Exit::Code(75))), (false, Some(Exit::Code(75))), (true, None)] {
+        let (mut process, mut above, mut below) = opening();
+        let hangup = Event::Stream { owner: OUTPUT, up: stream::Up::End };
+        let owner = process.io_owner();
+        let ended = match exit {
+            Some(exit) => Event::Exited { owner, exit },
+            None => Event::Failed { owner, error: skein_io::Error::Other },
+        };
+        for event in if hangup_first { [hangup, ended] } else { [ended, hangup] } {
+            process.from_io(Time::ZERO, event, &mut above, &mut below);
+            assert!(above.is_empty(), "the failed opening still owns its tree and pipes");
+        }
+        for owner in [INPUT, OUTPUT, ERROR, process.io_owner()] {
+            process.from_io(Time::ZERO, Event::Closed { owner }, &mut above, &mut below);
+        }
+        assert_eq!(above.pop(), Some(ProcessEvent::Unspawned { agent: AGENT, exit, detail: Box::new([]) }));
+        assert!(above.is_empty());
+    }
 }
 
 #[test]

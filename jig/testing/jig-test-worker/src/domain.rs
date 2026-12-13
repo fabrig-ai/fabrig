@@ -734,7 +734,7 @@ fn gone(domain: &mut Domain, env: &Env<Limits>, owner: Token, detail: Box<[u8]>)
 fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, detail: Box<[u8]>) {
     let started = domain.agents.remove(&owner).is_some();
     let unstarted = match end {
-        smith::End::Busy | smith::End::Invalid(_) | smith::End::Unspawned => true,
+        smith::End::Busy | smith::End::Invalid(_) | smith::End::Unspawned | smith::End::NoRoom => true,
         smith::End::Exited { .. } | smith::End::Settled => false,
     };
     assert!(started || unstarted, "a process terminal follows Started");
@@ -744,7 +744,11 @@ fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, 
             smith::End::Invalid(smith::Invalid::Transcript) => {
                 FromAgent::StartRefused { owner, why: Box::from(why), cause: host::StartCause::Transcript }
             }
-            smith::End::Invalid(_) | smith::End::Unspawned | smith::End::Exited { .. } | smith::End::Settled => {
+            smith::End::Invalid(_)
+            | smith::End::Unspawned
+            | smith::End::NoRoom
+            | smith::End::Exited { .. }
+            | smith::End::Settled => {
                 FromAgent::StartRefused { owner, why: Box::from(why), cause: host::StartCause::Other }
             }
         };

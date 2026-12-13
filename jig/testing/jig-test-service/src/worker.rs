@@ -1493,6 +1493,7 @@ mod admission_tests {
         let process = *layer.processes.iter().last().expect("second process").0;
         layer.step(root::Event::Process(Box::new(smith::process::Event::Unspawned {
             owner: process,
+            exit: None,
             detail: Box::default(),
         })));
         peer.pump(layer);

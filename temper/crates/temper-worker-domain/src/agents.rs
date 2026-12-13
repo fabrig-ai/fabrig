@@ -580,7 +580,7 @@ fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, 
     drop(domain.starting_models.remove(&owner));
     let started = domain.agents.contains_key(&owner);
     let unstarted = match end {
-        smith::End::Busy | smith::End::Invalid(_) | smith::End::Unspawned => true,
+        smith::End::Busy | smith::End::Invalid(_) | smith::End::Unspawned | smith::End::NoRoom => true,
         smith::End::Exited { .. } | smith::End::Settled => false,
     };
     assert!(started || unstarted, "an agent that ran started first");
@@ -589,9 +589,11 @@ fn ended(domain: &mut Domain, env: &Env<Limits>, owner: Token, end: smith::End, 
         let class = match end {
             smith::End::Busy => StartClass::Busy,
             smith::End::Invalid(smith::Invalid::Transcript) => StartClass::Invalid(host::StartCause::Transcript),
-            smith::End::Invalid(_) | smith::End::Unspawned | smith::End::Exited { .. } | smith::End::Settled => {
-                StartClass::Invalid(host::StartCause::Other)
-            }
+            smith::End::Invalid(_)
+            | smith::End::Unspawned
+            | smith::End::NoRoom
+            | smith::End::Exited { .. }
+            | smith::End::Settled => StartClass::Invalid(host::StartCause::Other),
         };
         let refused = class.event(owner, Box::from(why));
         route::host_step(domain, env, host::Event::Agent(refused));

@@ -416,7 +416,7 @@ pub(crate) const fn unstarted(end: agent::End) -> Option<&'static [u8]> {
             agent::Invalid::Grants => b"grants",
             agent::Invalid::Limits => b"limits",
         }),
-        agent::End::Unspawned | agent::End::Exited { .. } | agent::End::Settled => None,
+        agent::End::Unspawned | agent::End::NoRoom | agent::End::Exited { .. } | agent::End::Settled => None,
     }
 }
 
