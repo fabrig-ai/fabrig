@@ -37,7 +37,6 @@ pub(super) fn floor() -> Inputs {
             tiers: Box::default(),
         }),
         rules: Box::new([Held {
-            implicit: false,
             scope: PROJECT_NUMBER,
             number: FLOOR_RULE,
             rule: LandingRule {
@@ -100,13 +99,13 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
             b"change".as_slice(),
             Start::Chat,
             &[(Step::Produce, b"change".as_slice()), (Step::Repair, b"change"), (Step::Resolve, b"change")][..],
-            1,
+            Some(opens(b"review")),
         ),
         (
             b"milestone".as_slice(),
             Start::Goal { charter: GOAL, design: false, close_out: false },
             &[(Step::Plan, b"goal".as_slice()), (Step::ProduceMany, b"change")][..],
-            2,
+            None,
         ),
     ] {
         let stock = stock(way);
@@ -115,38 +114,41 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
         inputs.rules = Box::new([Held::stock_project(PROJECT_NUMBER)]);
         let path = drawn(&work, inputs.clone());
         let template = derive(&Inputs { start, ..inputs });
-        assert_eq!(path.stops.len(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
-        for (got, template) in path.stops.iter().zip(&template.stops) {
-            assert_eq!(drawn_stop(got), drawn_stop(template), "{}", str::from_utf8(way).unwrap());
+        let ordinary = path.stops.iter().filter(|stop| stop.step != Step::Review);
+        assert_eq!(ordinary.clone().count(), template.stops.len(), "{}", str::from_utf8(way).unwrap());
+        for (got, template) in ordinary.zip(&template.stops) {
+            let mut expected = drawn_stop(template);
+            if reviews.is_some() && template.step == Step::Repair {
+                expected.4 = b"tests, review";
+            }
+            assert_eq!(drawn_stop(got), expected, "{}", str::from_utf8(way).unwrap());
         }
         for (step, recipe) in agents {
             assert_eq!(stop(&path, step.clone()).opens, opens(recipe));
         }
         let review_opens = path.stops.iter().filter(|stop| stop.step == Step::Review).map(|stop| &stop.opens);
-        let named = opens(b"review");
-        let expected = if way == b"change" { [&named, &FLOOR_REVIEW] } else { [&FLOOR_REVIEW, &FLOOR_REVIEW] };
-        assert_eq!(review_opens.collect::<Box<[_]>>().as_ref(), expected.get(..reviews).unwrap());
+        assert_eq!(review_opens.collect::<Box<[_]>>().as_ref(), reviews.iter().collect::<Box<[_]>>().as_ref());
     }
 }
 
 #[test]
-fn the_preview_counts_the_stock_review_at_the_named_recipe() {
+fn the_preview_shows_the_named_review_and_any_explicit_floor_review() {
     let room = Room::new();
     let recipe = stock(b"change");
     let work = resolve(&room.input(&recipe.name, &WorkValues::EMPTY), &recipe).unwrap();
-    for (implicit, deployment, check, expected) in [
-        (true, false, false, &[opens(b"review")][..]),
-        (false, false, false, &[FLOOR_REVIEW, opens(b"review")][..]),
-        (true, true, false, &[FLOOR_REVIEW, opens(b"review")][..]),
-        (true, false, true, &[opens(b"review")][..]),
+    for (home_review, deployment, check, expected) in [
+        (false, false, false, &[opens(b"review")][..]),
+        (true, false, false, &[FLOOR_REVIEW, opens(b"review")][..]),
+        (false, true, false, &[FLOOR_REVIEW, opens(b"review")][..]),
+        (false, false, true, &[opens(b"review")][..]),
     ] {
         let mut inputs = floor();
-        let home = Held { implicit, ..Held::stock_project(PROJECT_NUMBER) };
-        inputs.rules = if deployment {
-            Box::new([Held { scope: 0, implicit: false, ..home.clone() }, home])
-        } else {
-            Box::new([home])
-        };
+        let home = Held::stock_project(PROJECT_NUMBER);
+        if deployment {
+            inputs.rules = Box::new([Held { scope: 0, ..inputs.rules[0].clone() }, home]);
+        } else if !home_review {
+            inputs.rules = Box::new([home]);
+        }
         if check {
             let repository = inputs.repository.as_mut().unwrap();
             repository.ci = false;

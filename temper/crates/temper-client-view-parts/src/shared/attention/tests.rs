@@ -163,6 +163,10 @@ fn repairs_word_ci_and_name_the_gate() {
     check(&[
         both(
             w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }),
+            b"Repairing: CI failed at its head.",
+        ),
+        both(
+            w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Semantic }),
             b"Repairing: CI failed at its updated head.",
         ),
         both(

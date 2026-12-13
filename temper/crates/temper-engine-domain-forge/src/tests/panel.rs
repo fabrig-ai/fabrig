@@ -99,6 +99,60 @@ fn a_landing_repair_panel_shows_the_gate_without_its_settlement_sample() {
 }
 
 #[test]
+fn a_copy_repair_panel_keeps_its_reason_after_release() {
+    const HOLDER: u64 = 41;
+    const GATE: u64 = 7;
+    const LANDING_GATE: u16 = 13;
+    let head = fixtures::HEAD;
+    let cause = change::Cause::Copy { holder: HOLDER };
+    for (why, reason) in [
+        (change::Repair::Gate(GATE), w::Reason::Gate(w::GateReason { gate: GATE })),
+        (change::Repair::Ci, w::Reason::Ci),
+        (change::Repair::Semantic, w::Reason::Semantic),
+        (change::Repair::Review { head }, w::Reason::Review),
+        (
+            change::Repair::Landing { gate: LANDING_GATE },
+            w::Reason::Landing(w::GateReason { gate: u64::from(LANDING_GATE) }),
+        ),
+    ] {
+        let mut row = fixtures::opening_row();
+        row.change = change::hold_copy(row.change, HOLDER, head, why, b"Needs a repair", env().wall).change;
+        let step = PanelStep::Repairing(reason);
+        let before = panel(&with_row(row.clone()));
+        assert_eq!((before.step, before.hold, before.runs), (step.clone(), Some(cause), None));
+        row.change = change::release(
+            &row.change,
+            change::ReleaseTrigger::Task { owes_readback: false, close: false },
+            None,
+            None,
+            env().wall,
+        )
+        .expect("copy hold releases to a wait")
+        .change;
+        let waiting = panel(&with_row(row));
+        assert_eq!((waiting.step, waiting.hold, waiting.runs), (step, None, None));
+    }
+}
+
+#[test]
+fn a_copy_repair_has_a_hold_then_a_repair_fact() {
+    use crate::parts::ChangeFact;
+
+    const HOLDER: u64 = 41;
+    const GATE: u64 = 7;
+    let mut row = fixtures::opening_row();
+    let since = env().wall;
+    let cause = change::Cause::Copy { holder: HOLDER };
+    row.change =
+        change::hold_copy(row.change, HOLDER, fixtures::HEAD, change::Repair::Gate(GATE), b"Needs a repair", since)
+            .change;
+    let change::State::Held { was, .. } = row.change.state.clone() else { panic!("copy hold") };
+    assert_eq!(change_attention(&row), Some(ChangeFact::Held { since, cause }));
+    row.change.state = *was;
+    assert_eq!(change_attention(&row), Some(ChangeFact::Repairing { since, why: change::Repair::Gate(GATE) }));
+}
+
+#[test]
 fn each_step_and_held_step_comes_from_the_retained_record() {
     let head = fixtures::HEAD;
     let since = env().wall;

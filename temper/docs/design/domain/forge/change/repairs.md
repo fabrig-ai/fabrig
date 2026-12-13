@@ -12,7 +12,11 @@ landing repairs (`../../../client/forge/parts.md`, 4).
 - **A handed change's repairs are its copy's** while its copy's holder
   lives (`../../copies/offers.md`, 5): where a red CI blamed on it or a
   counted review asking for changes would start a repair below, it is
-  held instead, its cause the copy. A landing gate's attributed repair
+  held instead, its cause the copy. It keeps what asked for the repair,
+  CI at its head, at its updated head, gate N or a person on the forge,
+  so its panel's step is repairing for that reason, and its line names
+  it (`../../../client/pages/task.md`, 3), while held and once released,
+  never CI's words for a gate's request. A landing gate's attributed repair
   wakes the chat and waits without holding the change. The holder's
   repair is an offer accepted by its person; its resolutions and other
   holds stay as here. Once the holder ends, it is repaired as here.

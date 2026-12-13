@@ -52,7 +52,7 @@ fn a_change_step_describes_the_saved_state_even_when_held() {
         (queued, None),
         (State::First { head: HEAD, ready_since: since }, None),
         (State::Updating { from: HEAD, base: BASE, ready_since: since }, None),
-        (State::WaitingCopy { holder: 1, head: HEAD }, None),
+        (State::WaitingCopy { holder: 1, head: HEAD, why: change::Repair::Ci }, None),
         (State::Landing { head: HEAD }, None),
         (State::Landed { merge: HEAD, since }, None),
         (State::NoChange { words: b"no change".as_slice().into() }, None),

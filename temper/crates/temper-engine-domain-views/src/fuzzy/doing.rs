@@ -41,7 +41,7 @@ fn a_way_word_never_replaces_a_temper_step() {
             State::WaitingProducer { base },
             State::Resolving { requested, base },
             State::Repairing { requested, why: change::Repair::Ci },
-            State::WaitingCopy { head, holder: 9 },
+            State::WaitingCopy { head, holder: 9, why: change::Repair::Ci },
             State::Landing { head },
             State::Landed { merge: head, since: ready_since },
             State::NoChange { words: Box::new([]) },

@@ -837,15 +837,12 @@ fn release_ninth_dependency(front: &mut Joint, sign_in: u64, ninth: u64) {
 #[test]
 fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
     use temper_engine_domain_forge::change_way::way_gate_number;
-    const STOCK_SHARING: &[u8] =
-        b"Way gate `review` also judges the implicit stock review under the deployment's reviewer.";
     let mut front = Joint::with_stock_change_work(fixtures::SEED, &fixtures::domain_limits());
     let (change, writer) = fixtures::produced_stock_change(&mut front);
     front.engine.settle();
     let floor = fixtures::running_review(&front, change, fixtures::DEPLOYMENT_REVIEW_GATE);
     assert!(
-        skein_lib::bytes::find(&floor.spec.words, b"also judges way gate `").is_none()
-            && skein_lib::bytes::find(&floor.spec.words, b"also judges the implicit stock review").is_none(),
+        skein_lib::bytes::find(&floor.spec.words, b"also judges way gate `").is_none(),
         "the deployment gate does not share the named review"
     );
     let floor = floor.number;
@@ -861,7 +858,7 @@ fn a_stock_change_opens_its_two_ended_recipes_while_the_change_is_live() {
 
     let review = fixtures::running_review(world.front(), change, way_gate_number(0));
     assert!(review.recipe.is_none(), "this is not a Jig recipe edge");
-    assert!(skein_lib::bytes::find(&review.spec.words, STOCK_SHARING).is_some(), "the named review covers stock");
+    assert!(skein_lib::bytes::find(&review.spec.words, b"no floor review judges this gate").is_some());
     let review = review.number;
     super::change_page::finish_review(&mut world, review);
     run(&mut world, person, vec![]);

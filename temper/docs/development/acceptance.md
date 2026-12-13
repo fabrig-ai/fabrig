@@ -142,8 +142,9 @@ login export and stop.
 2. Import the login as section 2 says. Ask each suggested request in its own chat, in temper's
    words, nothing appended. Each is answered in words or by delegating a change. Any change
    delegated for the other two goes on and may land. "Add CSV export to widget" must delegate a
-   change, push it, open its pull request, pass CI on the box's runner and an agent's review,
-   and land on `main`.
+   change in the `change` way, push it, open its pull request, pass CI on the box's runner and
+   the way's agent review, and land on `main`. A stock `land` offer, by contrast, lands the
+   code handed in after CI and an up-to-date check, without agent review.
 3. Follow each through ctl: replies, tree, change panel and waits. Read the forge's pull
    request, files, reviews, CI at its head, `main`'s head and landed `src/main.rs`. Close each chat
    once answered. Export the login and stop as section 4 says.

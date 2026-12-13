@@ -1,6 +1,8 @@
 # gates: status
 
-2026-12-08. Where the tree's code lags or departs from [gates.md](gates.md).
+2026-12-13. Where the tree's code lags or departs from [gates.md](gates.md).
+
+- **Not yet:** 1, *Asked for by the change, the project and the plan*: a change of no way keeps a gate only a rule asked for after the rule drops it, where the rules' gates are taken at each step (`temper-engine-domain-forge/src/standing.rs`, `step_gates`).
 
 
 

@@ -1,7 +1,6 @@
 # documentation: status
 
-2026-12-08. Where temper's code lags or departs from [documentation.md](documentation.md).
-
+2026-12-13. Where temper's code lags or departs from [documentation.md](documentation.md).
 
 - **Design departs:** 4, 5 and 7, from the request for a budgets switch of
   2026-12-04, decided by its goal's designer: the request asked that,

@@ -658,7 +658,7 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
         row.way_policy = Some(Box::new(policy));
         row.opened_source =
             Some(crate::ChangeSource { branch: b"temper/7/o8".as_slice().into(), at: Some(HEAD), finish: None });
-        row.change = c::hold_copy(row.change, HOLDER, HEAD, b"Checks failed", env.wall).change;
+        row.change = c::hold_copy(row.change, HOLDER, HEAD, c::Repair::Ci, b"Checks failed", env.wall).change;
         let tag = crate::tag(row.repository.forge, row.repository.repository);
         let mut copy = CopyRecord::new(HOLDER, tag, HEAD);
         copy.change = Some(CopyChange { task: CHANGE, offer: 1, commit: Some(HEAD), landed: false, onto: None });
@@ -673,8 +673,12 @@ fn copy_repair_interleaving_keeps_one_offer_pinned_to_its_start() {
             let mut out = Queue::uncapped();
             match rng.below(6) {
                 0 | 1 if leased.is_none() => {
-                    let why: &[u8] = if rng.chance(500) { b"Checks failed" } else { b"Review requested changes" };
-                    let refusal = c::hold_copy(row.change.clone(), HOLDER, head, why, env.wall);
+                    let (why, words): (_, &[u8]) = if rng.chance(500) {
+                        (c::Repair::Ci, b"Checks failed")
+                    } else {
+                        (c::Repair::Review { head }, b"Review requested changes")
+                    };
+                    let refusal = c::hold_copy(row.change.clone(), HOLDER, head, why, words, env.wall);
                     assert_eq!(refusal.decision, c::Decision::Hold(c::Cause::Copy { holder: HOLDER }));
                     d.changes.get_mut(&CHANGE).unwrap().change = refusal.change;
                 }

@@ -124,9 +124,7 @@ fn path(
             }
             for (file, number) in landing.rules.into_iter().zip(1_u32..) {
                 // The example does not install these rules. Its stops only read them.
-                rules
-                    .push(forge::settings::Held { scope: 0, number, rule: file.rule, implicit: false })
-                    .expect("bounded example rules");
+                rules.push(forge::settings::Held { scope: 0, number, rule: file.rule }).expect("bounded example rules");
             }
             drawing.rules = rules.into_boxed();
         }

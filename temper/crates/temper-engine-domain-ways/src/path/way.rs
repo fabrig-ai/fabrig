@@ -89,12 +89,6 @@ pub(super) struct Landing {
 }
 
 impl Landing {
-    pub(super) fn capped_alias(&self) -> Option<usize> {
-        let index = self.shared_gate?;
-        self.change.gates.get(index)?.max_verdicts?;
-        Some(index)
-    }
-
     pub fn opens(&self) -> Opens {
         Opens::Recipe(self.name.clone())
     }

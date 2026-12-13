@@ -321,7 +321,7 @@ pub static PAGES: [Page; 86] = [
         name: "review-before-landing",
         kind: Kind::Recipe,
         title: "Review before landing",
-        summary: "Require a person's approval on the forge before a project's changes land, keeping the agent review.",
+        summary: "Require a person's approval on the forge before a project's changes land.",
         text: include_str!("../help/review-before-landing.md"),
     },
     Page {

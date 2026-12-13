@@ -244,7 +244,7 @@ record Preparing { from: fixed 32 main: fixed 32 ready_since: u64 }
 record JudgedPaths { floor: u8 way: u8 }
 record Judgement { rule_paths: option JudgedPaths = none landing: u64 round: u16 pull: u64 branch: bytes 4096 base: bytes 4096 prefix: fixed 32 }
 record Judging { head: fixed 32 ready_since: u64 target: Judgement asked: list 1024 u64 }
-record WaitingCopy { holder: u64 head: fixed 32 }
+record WaitingCopy { holder: u64 head: fixed 32 why: Repair = ci }
 enum ChangeLive { producing: Producing, opening: Producing, recreating: ChangeHead, reopening: Reopening, checking: ChangeHead, gating: Gating, queued: ReadyHead, first: ReadyHead, updating: Updating, resolving: Resolving, repairing: Repairing, landing: ChangeHead, landed: LandedChange, ended, cancelling_gates: ChangeHead, ready: ReadyHead, preparing: Preparing, no_change: NoChange, red: LandedChange, cleared: MergeChange, uncleared: MergeChange, waiting_producer: WaitingProducer, judging: Judging, taking: Producing, waiting_copy: WaitingCopy }
 record ChangeJudged { head: fixed 32 spec: u64 }
 record ChangeState { live: ChangeLive holds: list 8 ChangeHold since: option u64 = none words: option bytes 512 = none judged: option ChangeJudged = none }

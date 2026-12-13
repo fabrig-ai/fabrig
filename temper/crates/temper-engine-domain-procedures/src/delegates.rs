@@ -922,7 +922,7 @@ pub fn change_delegate(
         questions.unwrap_or(&row.questions),
         failure.as_ref(),
         (parameters.as_slice(), env.limits.tasks.spec_bytes),
-        forge.review_coverage(row),
+        forge.review_touched(row),
     )?;
     Some(Delegate {
         wake_mark: false,

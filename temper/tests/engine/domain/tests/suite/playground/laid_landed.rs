@@ -808,7 +808,7 @@ fn releasing_a_laid_copy_landing_asks_its_chat_to_repair() {
     let head = loop {
         let state = &driver.store.change_hot(land).expect("continued land").change.state;
         if let State::Held { was, .. } = state
-            && let State::WaitingCopy { holder, head } = was.as_ref()
+            && let State::WaitingCopy { holder, head, .. } = was.as_ref()
             && *holder == chat
         {
             break *head;

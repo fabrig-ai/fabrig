@@ -528,7 +528,16 @@ fn the_ways_deployment_reviewer_shares_the_floor_review_but_not_a_check() {
 }
 
 const FLOOR_GATE: u32 = 1;
-pub(super) const STOCK_RULE: &[u8] = b"[landing]\nwait = 'landed'\n";
+pub(super) const NO_RULES: &[u8] = b"[landing]\nwait = 'landed'\n";
+pub(crate) const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+"#;
 const REVIEW_RECIPE: &[u8] = b"review";
 
 pub(crate) fn recorded_capped_way(reviewer: u32) -> ChangeWay {
@@ -561,12 +570,11 @@ max_verdicts = 1
 }
 
 #[test]
-fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
+fn a_capped_review_remains_separate_from_configured_floor_gates() {
+    use crate::Criterion;
     use crate::tests::ci_start::project_file::home_file;
-    use crate::{Criterion, settings::stock_project_rule};
     use change::GateKind::{Agent, Check};
 
-    let explicit = temper_landing_fixtures::rule_text(&[stock_project_rule()]);
     let named = way_gate_number(0);
     let (reviewed, head) = tests::change::empty_repair::completed(false);
     let reviewed = reviewed.change(CHANGE).unwrap();
@@ -576,24 +584,20 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
     evidence.gates = reviewed.verdicts.clone();
     assert_eq!(evidence.gates[0].status, change::Status::Failed);
     let judge = |d: &Domain, evidence: &ChangeEvidence| d.judge_landing(5, 5, 0, CHANGE, head, evidence, (&[], None));
-    let fallback = Criterion::WayGate { number: named, freshness: JudgeFreshness::Clean };
     let home = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Clean };
     let deployment = Criterion::Gate { number: FLOOR_GATE, freshness: JudgeFreshness::Exact };
     let own = Criterion::WayGate { number: named, freshness: JudgeFreshness::Exact };
-    for (file, deploy, checks, floor_kind, shared, expected) in [
-        (None, false, false, None, true, &[Criterion::Ci, fallback, own][..]),
-        (Some(STOCK_RULE), false, false, None, true, &[Criterion::Ci, fallback][..]),
-        (Some(explicit.as_ref()), false, false, Some(Agent), false, &[Criterion::Ci, home, own][..]),
-        (None, true, false, Some(Agent), true, &[deployment, Criterion::Ci, fallback, own][..]),
-        (None, false, true, Some(Check), false, &[Criterion::Ci, home, own][..]),
+    for (file, deploy, checks, floor_kind, expected) in [
+        (None, false, false, None, &[Criterion::Ci, own][..]),
+        (Some(NO_RULES), false, false, None, &[Criterion::Ci, own][..]),
+        (Some(EVERY_LANDING_REVIEW), false, false, Some(Agent), &[Criterion::Ci, home, own][..]),
+        (None, true, false, Some(Agent), &[deployment, Criterion::Ci, own][..]),
+        (None, false, true, Some(Check), &[Criterion::Ci, own][..]),
     ] {
         let mut d = domain();
         let mut repo = adopted();
         let mut row = reviewed.clone();
-        let mut way = recorded_capped_way(row.review_charter);
-        if file == Some(STOCK_RULE) {
-            way.gates[0].blocking = false;
-        }
+        let way = recorded_capped_way(row.review_charter);
         row.way_policy = Some(Box::new(way));
         if checks {
             repo.ci = false;
@@ -622,11 +626,10 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
         }
         d.changes.get_mut(&CHANGE).unwrap().change.gates = selected;
         let row = d.change(CHANGE).unwrap();
-        let coverage = d.review_coverage(row);
-        assert_eq!(coverage.fallback, shared.then_some(named));
+        let touched = d.review_touched(row);
         for &(number, _) in wanted {
             let kind = change::Delegate::Gate { number, head: HEAD };
-            let recipe = change_way::delegate_recipe(row, &kind, coverage.touched);
+            let recipe = change_way::delegate_recipe(row, &kind, touched);
             #[expect(clippy::manual_map, reason = "borrow the admitted display name without a closure")]
             let name = match &recipe {
                 Some(recipe) => Some(recipe.name.as_ref()),
@@ -642,8 +645,8 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
                         None,
                     ))
                 );
-                let words = change_words::review_words(row, number, &HEAD, &[], 1024, coverage).unwrap();
-                assert_eq!(skein_lib::bytes::find(&words, b"also judges the implicit stock review").is_some(), shared);
+                let words = change_words::review_words(row, number, &HEAD, &[], 1024, touched).unwrap();
+                assert!(skein_lib::bytes::find(&words, b"no floor review judges this gate").is_some());
             }
         }
         let mut criteria = d.landing_criteria(row, head, &evidence, false).unwrap();
@@ -664,7 +667,7 @@ fn a_capped_review_absorbs_only_the_implicit_stock_gate() {
 }
 
 #[test]
-fn incompatible_capped_reviews_leave_the_fallback_due() {
+fn a_lens_model_or_own_charter_keeps_the_capped_review_distinct() {
     let model = jig_domain_tasks::LlmChoice {
         main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
         subagents: Box::new([]),
@@ -672,7 +675,7 @@ fn incompatible_capped_reviews_leave_the_fallback_due() {
         later: None,
     };
     let (mut d, _) = fixture();
-    keep_home(&mut d, 5, STOCK_RULE);
+    keep_home(&mut d, 5, EVERY_LANDING_REVIEW);
     let row = d.change(CHANGE).unwrap();
     for (charter, lens, llm) in [
         (WayCharter::Deployment(row.review_charter), Some(b"tests".as_slice().into()), None),

@@ -139,7 +139,6 @@ impl Domain {
             Some(rules) => self.held_rules.file_projects.insert(project, rules).expect("one rule list per project"),
             None => self.held_rules.file_projects.remove(&project),
         };
-        // Equal rule text can gain or lose an independent review when its source moves.
         before != self.landing_rules(project)
     }
 
@@ -868,7 +867,7 @@ impl Domain {
                 && let Value::Rule(rule) = &value.value
             {
                 deployment
-                    .push(settings::Held { scope: *scope, number: *number, rule: rule.clone(), implicit: false })
+                    .push(settings::Held { scope: *scope, number: *number, rule: rule.clone() })
                     .expect("bounded deployment rules");
             }
         }

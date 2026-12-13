@@ -82,8 +82,7 @@ pub(crate) fn rules(project: u32, rules: Box<[FileRule]>) -> Box<[settings::Held
     let mut number = 0_u32;
     for file in rules {
         number = number.checked_add(1).expect("bounded file rules");
-        held.push(settings::Held { scope: project, number, rule: file.rule, implicit: false })
-            .expect("one held rule per file rule");
+        held.push(settings::Held { scope: project, number, rule: file.rule }).expect("one held rule per file rule");
     }
     held.into_boxed()
 }

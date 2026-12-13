@@ -450,9 +450,9 @@ as well, every time.
   (`../forge/change/gates.md`, 1; `../forge/change/repairs.md`, 1). Only
   a blocking way's gate adds a criterion to the work's rule.
 - **One review for both:** a way's gate without a lens or model choice
-  may share a floor gate's deployment reviewer. A capped gate shares only
-  the implicit stock review, under the way gate's identity
-  (`../forge/change/review-rounds.md`, 2). **Its judge is the floor's** where
+  may share a floor gate's deployment reviewer. A capped gate shares
+  none (`../forge/change/review-rounds.md`, 2). **Its judge is the
+  floor's** where
   the gate names the deployment's reviewer, or names a project charter
   whose `settings` name the deployment's reviewer and whose instructions
   and parts, in the work's set (5), are byte for byte the deployment
@@ -708,7 +708,8 @@ temper's world.
   and a chat's none.
 - **The rule:** a way's approval holding a change the floor would land;
   a way's gate judged by its charter beside the floor's review; the
-  stock's `change` in a stock project reviewed once; a default rule by path; a goal's
+  stock's `change` in a stock project reviewed once, `land` not at all
+  but where its file's rule asks a review; a default rule by path; a goal's
   branch landing by its recipe.
 - **The rule, as written:** an advisory way's gate holding nothing; a
   `clean` one counted at a clean update's head and an `exact` one asked
@@ -776,7 +777,6 @@ temper's world.
   words; a proposal refused at its acceptance where the project's
   charters moved since it was made; pairing on a person's behalf
   (`../../draft/ways.md`, 7.1).
-- **The stock floor for a new project** (`../../draft/ways.md`, 5.5):
-  stock rule 1 without its review, and a pattern naming a repository's
-  landing branch whatever its name. It waits, since it changes how a
-  project without `ways.toml` lands.
+- **The stock floor's landing branch** (`../../draft/ways.md`, 5.5): a
+  pattern naming a repository's landing branch whatever its name. It
+  waits, since it changes how a project without `ways.toml` lands.

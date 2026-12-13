@@ -248,6 +248,23 @@ fn each_step_draws_its_current_done_slots_and_its_sentence() {
 }
 
 #[test]
+fn a_copy_hold_shows_the_repair_line_before_its_notice() {
+    const GATE: u64 = 7;
+    for (reason, line) in [
+        (w::Reason::Gate(w::GateReason { gate: GATE }), b"Repairing: gate 7 asked for changes.".as_slice()),
+        (w::Reason::Ci, b"Repairing: CI failed at its head."),
+    ] {
+        let mut panel = parts(repair(reason));
+        panel.hold = Some(w::Hold::Copy);
+        let text = f::text(&draw(panel));
+        let notice = b"Held while repairing: its copy is responsible for the repair.";
+        let repair = position(&text, line).expect("repair line names what asked for the repair");
+        let copy = position(&text, notice).expect("copy hold has its own notice");
+        assert!(repair < copy);
+    }
+}
+
+#[test]
 fn a_landing_repair_names_its_gate_at_the_queued_step() {
     let step = repair(w::Reason::Landing(w::GateReason { gate: 7 }));
     let tree = draw(parts(step));

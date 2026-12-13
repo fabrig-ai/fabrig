@@ -506,7 +506,7 @@ for the tests that start from it.
 - **The reference's project rule in stage one** (`reference.md`): its settings
   description must include the project's own rule 1 alongside the
   deployment's rules, so a goal's branches do not inherit the stock's
-  CI and review. Default: apply `project.json` after making the project;
+  CI. Default: apply `project.json` after making the project;
   the golden's missing obligation remains a gap in the status file.
 
 - Ask temper's real-model walk: `stock.md`, section 9.

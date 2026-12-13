@@ -23,12 +23,12 @@ Its agent-review landing rule uses **clean** freshness: disjoint clean merges
 carry their reviews to their prefixes. Charter 1 makes changes and charter 4
 reviews them.
 
-The agent review gate belongs to the **stored project landing rule (kind 2)
-number 1**, whose `gates` member includes
-`{"number":1,"blocking":true,"freshness":"clean"}`. Stock `review_rule()`
-already sets that value. The setup keeps the stock rule, or applies that
-value through settings. It puts no `rules` or review-freshness member in
-the start's document: it refuses project `rules`.
+Stock rule 1 asks CI and an up-to-date head, not an agent review. The
+latch needs reviewers even when the changes are handed in through `land`.
+The QA setup therefore writes an explicit rule in the home's
+`.temper/landing.toml`, with
+`gates = [{ number = 1, blocking = true, freshness = "clean" }]`.
+The engine domain story likewise opts in to a clean review gate.
 
 ## The person's latch
 

@@ -168,9 +168,10 @@ with the part that makes it true of `main`.
 - **Recipes:** "review before landing", "a tester that cannot land", "a
   weekly budget". Each comes with the part that makes it true.
   - `review-before-landing`: a person's review on the forge added to a
-    project's landing rule, as one approval of a project role; the
-    stock rule's agent review stays. The forge merges nothing the rule
-    covers until the approval is met.
+    project's landing rule, as one approval of a project role, beside
+    whatever gates the rule asks and the reviews its ways name (the
+    stock's rule 1 asks none: `configuration/stock-settings.md`, 1).
+    The forge merges nothing the rule covers until the approval is met.
   - `tester-that-cannot-land`: a charter whose tools lack the delegate
     family and a template of that charter with a report contract and no
     goal branch: its runs are offered no `change`, `goal`, `delegate`

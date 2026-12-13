@@ -410,11 +410,19 @@ fn tester_recipe_way_reports_without_a_goal_branch() {
 }
 
 #[test]
-fn review_recipe_changes_only_approvals_in_the_landing_file() {
+fn review_recipe_adds_approval_to_stock_landing_without_a_review_gate() {
     let page = temper_docs::find(b"review-before-landing").expect("review recipe");
     let example = page.text.split("```toml\n").nth(1).expect("landing-file example");
     let example = example.split("```").next().expect("TOML fence");
-    assert_eq!(example.trim(), r#"approvals = [{ role = 1, people = 1, freshness = "exact" }]"#);
+    assert_eq!(
+        example.trim(),
+        concat!(
+            "[[rules]]\n",
+            "pattern = { segments = [\"branch\"], last = \"open\", value = \"\" }\n",
+            "enforce = true\nci = true\nup_to_date = true\n",
+            "approvals = [{ role = 1, people = 1, freshness = \"exact\" }]",
+        ),
+    );
     assert!(page.text.contains("`[[rules]]`"));
     assert!(page.text.contains("`.temper/landing.toml`"));
     assert!(!page.text.contains("settings apply"));
@@ -1079,7 +1087,7 @@ fn box_and_tier_help_explain_shared_capacity_and_existing_boxes() {
     }
 }
 #[test]
-fn box_and_change_help_locate_temper_review_gates_in_change_show() {
+fn box_and_change_help_distinguish_land_from_a_reviewed_change() {
     let box_page = help::answer(&configured(&["help", "box"])).expect("box page");
     let step = box_page
         .split("## 7. Follow the change to its landing\n")
@@ -1091,14 +1099,14 @@ fn box_and_change_help_locate_temper_review_gates_in_change_show() {
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    assert!(!step.contains("diff, reviews"), "{step}");
-    assert!(step.contains("The pull request printed by `change show` has its diff, CI runs and logs;"), "{step}");
-    assert!(step.contains("temper's review gate is read with `change show`."), "{step}");
+    assert!(step.contains("Read the diff, CI runs and logs on the printed pull request."), "{step}");
+    assert!(step.contains("`land` offer needs green CI and an up-to-date head, not review"), "{step}");
 
     let change = help::answer(&configured(&["help", "change"])).expect("change page");
     let change = change.split_whitespace().collect::<Vec<_>>().join(" ");
-    assert!(change.contains("they run in temper; `change show` prints each"), "{change}");
-    assert!(change.contains("Temper posts none as forge reviews or statuses"), "{change}");
+    assert!(change.contains("`change` is reviewed once by its own `review` gate"), "{change}");
+    assert!(change.contains("`change show` prints `gate 1 · review · blocking · approved`"), "{change}");
+    assert!(change.contains("Temper posts no gate verdicts as forge reviews or statuses"), "{change}");
 }
 
 #[test]

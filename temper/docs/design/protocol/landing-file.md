@@ -43,9 +43,19 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 | `rules` | an array of tables, each a rule (3), at least one, in the rules' order | the stock's rule 1 alone |
 | `landing` | a table: how the project lands (4) | each member at its default |
 
-- **The stock, written out:** `../draft/project-as-code.md`, 4.1's text
-  reads to the stock's rule 1 (`configuration/stock-settings.md`, 1)
-  and each member at its default, as an empty file does.
+- **The stock asks no review:** the stock's rule 1 asks CI and up to
+  date on every branch, with no gate (`configuration/stock-settings.md`,
+  1), so a project with no rules of its own reviews only what its ways
+  name: `change`'s review, and none on a `land`.
+- **Every landing reviewed, written out:** a project that wants an
+  agent's review on every landing names a rule with a review gate, and
+  its rules replace the stock's rule 1 whole, so its `land` is reviewed
+  too. `../draft/project-as-code.md`, 4.1's text is that file: one rule,
+  every branch (`branch`, open), enforced, CI, up to date and gate 1,
+  an agent's review, blocking at a clean head, and each member at its
+  default. A way's review without a lens or model of its own shares
+  that gate's review (`../domain/ways/README.md`, 7), so a `change` is
+  still reviewed once.
 - **No rule is no file's:** `rules = []` is a fault,
   ``.temper/landing.toml:3: `rules`: at least one rule; leave it out
   for the stock's rule 1``, since a project holds the stock's rule 1
@@ -167,8 +177,9 @@ tree shows (11).
 - **Frozen fixture:** `temper/crates/temper-protocol-temper-dir/formats/landing/1/`
   holds a `.temper/landing.toml`, 4.1's text of
   `../draft/project-as-code.md` whole, its comments and `format = 1`
-  included. Its reader's test reads it to the stock's rule 1 and each
-  member at its default, pinned.
+  included. Its reader's test reads it to the rule 2 writes out, every
+  landing reviewed, and each member at its default, pinned, a rule
+  apart from the stock's rule 1, which asks no gate.
 
 ## 8. Upgrades
 

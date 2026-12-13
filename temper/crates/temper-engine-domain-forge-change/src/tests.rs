@@ -2742,7 +2742,7 @@ fn temper_dir_is_a_gate_for_both_ways_and_only_the_queue_updates() {
 #[test]
 fn copy_repair_waits_for_the_holder_and_returns_to_the_same_failure() {
     let holder = 41;
-    let state = State::WaitingCopy { holder, head: HEAD };
+    let state = State::WaitingCopy { holder, head: HEAD, why: Repair::Ci };
     let red =
         Facts { copy_holder: Some(holder), failed_checks: 2, ci: Ci { head: HEAD, status: Status::Failed }, ..facts() };
     let red_hold = decide(&change(State::Checking { head: HEAD }), &red, &heard());

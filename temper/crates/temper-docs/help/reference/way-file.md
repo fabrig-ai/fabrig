@@ -739,7 +739,7 @@ If omitted: The stock requires neither CI nor an up-to-date head, with no approv
 Set default reviews for landing into the repository's landing branch.
 
 Form: Up to 8 distinct gate recipe names from `ways.toml`'s `tasks`.
-If omitted: The stock's `review` gate.
+If omitted: The stock `review` gate for ways that use this default; stock rule 1 adds no review.
 
 ### `held`
 

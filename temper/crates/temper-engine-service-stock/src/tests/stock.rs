@@ -2071,11 +2071,7 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
             enforce: true,
             ci: true,
             up_to_date: true,
-            gates: Box::new([settings::RuleGate {
-                number: 1,
-                blocking: true,
-                freshness: forge::JudgeFreshness::Clean
-            }]),
+            gates: Box::default(),
             approvals: Box::default(),
         }
     );

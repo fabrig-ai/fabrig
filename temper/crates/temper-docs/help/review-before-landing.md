@@ -2,18 +2,19 @@
 
 Kind: recipe
 
-Require a person's approval on the forge before a project's changes land, keeping the agent review.
+Require a person's approval on the forge before a project's changes land.
 
 ## Goal
 
-Each change into PROJECT's branches lands only after a person holding role
-ROLE approves it on the forge, with the agent review kept.
+Each covered change in PROJECT needs approval on the forge from a person
+holding role ROLE, in addition to the rule's gates and any reviews its way names.
 
 ## Settings
 
 Edit the applicable `[[rules]]` entry in PROJECT’s home repository’s
-`.temper/landing.toml`. If you are starting from the stock rule, keep its
-coverage and all other members. See temper help landing-rule for rule
+`.temper/landing.toml`. If the project has no rules yet, write one with
+the stock coverage, CI and up-to-date requirements, as below. Keep any
+gates in an existing rule. See temper help landing-rule for rule
 patterns and when to choose `clean` freshness.
 
 The person must first be known on the forge in that project role: follow
@@ -21,9 +22,15 @@ The person must first be known on the forge in that project role: follow
 role, forge, required count and eligible count. A rule covering the
 playground's forge is refused.
 
-Add one approval requiring one person, with ROLE’s number in place of `1`:
+Add the approval below to the applicable rule, with ROLE’s number in
+place of `1`. For a project starting from stock rule 1, the new rule is:
 
 ```toml
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
 approvals = [{ role = 1, people = 1, freshness = "exact" }]
 ```
 
@@ -32,8 +39,8 @@ Submit the file change for landing as a project owner.
 ## Enforced and followed
 
 - **Enforced:** temper merges no change covered by the rule until the
-  approval counts. After CI and its gate pass, the change waits at the
-  queue's front, keeping its turn, with `step: first`.
+  approval counts. The change waits for the approval as well as required
+  CI and any blocking gates.
 - **Followed:** the person reviews the pull request on the forge and
   approves its head.
 - **Not:** a push made on the forge outside temper is not stopped by this rule.

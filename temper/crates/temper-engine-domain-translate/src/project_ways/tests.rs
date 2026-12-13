@@ -49,7 +49,7 @@ fn a_waiting_deployment_rule_previews_only_the_branch_it_covers() {
     let item = ways::Item { kind: 1, scope: 0, number: 2, edit: ways::Edit::Set(Value::Rule(proposed.clone())) };
     project.roles = Box::new([ways::Role { number: 0, name: b"owner".as_slice().into(), holders: 1, yours: true }]);
     project.rules = super::preview_rules(Box::new([held.clone()]), &[item]);
-    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed, implicit: false }, held]);
+    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed }, held]);
     assert!(ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
     project.branch = b"other".as_slice().into();
     assert!(!ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
@@ -373,7 +373,7 @@ fn a_held_gallery_entry_only_lists_what_it_needs() {
 
 #[test]
 #[expect(clippy::disallowed_methods, reason = "the fixture counts the review stops in the whole gallery path")]
-fn a_gallery_home_without_rules_keeps_the_implicit_review() {
+fn a_gallery_home_without_rules_only_previews_the_named_review() {
     use forge::settings::Held;
     use temper_protocol_temper_dir::FloorReviewer;
     use temper_protocol_ways::GalleryFile;
@@ -404,9 +404,8 @@ max_verdicts = 1
         GalleryFile { path: LANDING, text: b"[landing]\nby = 'queue'\n" },
     ];
     let mut inputs = inputs();
-    let home = Held::stock_project(PROJECT);
     // The gallery replaces the entire home file, not just its method.
-    inputs.rules = Box::new([Held { implicit: false, ..home }]);
+    inputs.rules = Box::new([Held::stock_project(PROJECT)]);
     let reviewer = FloorReviewer {
         name: Some(b"reviewer".as_slice().into()),
         instructions: REVIEWER.into(),
@@ -418,5 +417,5 @@ max_verdicts = 1
     let reviews: Box<[_]> = path.stops.iter().filter(|stop| stop.step == ways::Step::Review).collect();
     let [review] = reviews.as_ref() else { panic!("expected one review: {reviews:?}") };
     assert_eq!(review.opens, ways::Opens::Recipe(b"review".as_slice().into()));
-    assert_eq!(review.card.name.as_ref(), b"the reviewer");
+    assert_eq!(review.card.name.as_ref(), b"reviewer");
 }

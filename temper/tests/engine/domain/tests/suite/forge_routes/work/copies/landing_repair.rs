@@ -114,7 +114,11 @@ fn a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_r
     let (mut world, holder, change, red, repair) = red_landing();
     let row = world.store.change(change).expect("handed change");
     let head = translate::commit(red);
-    assert_eq!(row.change.state, change::State::WaitingCopy { holder, head });
+    let change::State::WaitingCopy { holder: owner, head: repair_head, why } = &row.change.state else {
+        panic!("the copy is responsible for repairing the landing gate: {:?}", row.change.state);
+    };
+    assert_eq!((*owner, *repair_head), (holder, head));
+    assert!(matches!(why, change::Repair::LandingAt { gate: 0, .. }));
     assert!(row.delegate.is_none());
     assert!(!matches!(live_task(&world, change).phase, tasks::Phase::Held { .. }));
     let receipt = world

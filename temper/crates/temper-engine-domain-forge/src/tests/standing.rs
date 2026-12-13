@@ -1398,7 +1398,7 @@ fn completed_named_reviews_authorize_queue_merges_at_an_admitted_repair() {
     for approved in [true, false] {
         let (mut d, reviewed) = completed(approved);
         let head = ordinary_ci_repair(&mut d, reviewed);
-        keep_home(&mut d, 5, way::STOCK_RULE);
+        keep_home(&mut d, 5, way::NO_RULES);
         let current = |d: &Domain| domain::first_in_queue(d, d.change(CHANGE).unwrap(), env().wall, &LIMITS);
         assert_eq!(current(&d), Some(CHANGE));
         fixtures::step_change(&mut d);
@@ -1433,7 +1433,7 @@ fn a_stale_capped_queue_owner_cannot_rank_ahead_of_ready_work() {
     const OTHER: u64 = 89;
     let (mut d, reviewed) = completed(false);
     let head = ordinary_ci_repair(&mut d, reviewed);
-    keep_home(&mut d, 5, way::STOCK_RULE);
+    keep_home(&mut d, 5, way::NO_RULES);
     let mut other = opening_row();
     other.task = OTHER;
     other.change.task = OTHER;

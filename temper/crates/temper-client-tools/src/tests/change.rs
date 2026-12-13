@@ -310,6 +310,28 @@ fn landed_and_held_repair_panels_keep_whole_facts() {
     }
 }
 #[test]
+fn change_show_names_a_copy_repair_and_its_hold_separately() {
+    const GATE: u64 = 7;
+    for (reason, line, facts) in [
+        (
+            w::Reason::Gate(w::GateReason { gate: GATE }),
+            b"repair: Repairing: gate 7 asked for changes.\n".as_slice(),
+            br#""repair":"gate","hold":"copy","runs":null"#.as_slice(),
+        ),
+        (w::Reason::Ci, b"repair: Repairing: CI failed at its head.\n", br#""repair":"ci","hold":"copy","runs":null"#),
+    ] {
+        let mut parts = panel(w::Step::Repairing(w::Repairing { reason }));
+        parts.hold = Some(w::Hold::Copy);
+        let mut root = f::signed_in(f::PARTY);
+        let text = read_panel(&mut root, parts.clone(), false);
+        contains(&text.stdout, line);
+        contains(&text.stdout, b"held: its copy is responsible for the repair at repairing\n");
+        let json = read_panel(&mut root, parts, true);
+        contains(&json.stdout, facts);
+    }
+}
+
+#[test]
 fn absent_project_reads_the_task_project_before_opening_the_panel() {
     let mut root = f::signed_in(f::PARTY);
     let call = root.submit(&["change", "show", "2"]);

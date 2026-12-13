@@ -5,7 +5,7 @@ use jig_client::contract::Budgets;
 use skein_lib::{Decimal, Wall, Writer, bytes};
 use skein_ui::phrases::Hole;
 use temper_client_domain::{
-    forge::{change, words::ChangeWord},
+    forge::change,
     pages::attention::{Attention, Waits},
     parts::decode_hold_category,
 };
@@ -67,8 +67,6 @@ fn part_reason(attention: &w::Attention, words: &Words, times: &mut Times, budge
         },
         w::Attention::Repairing(value) => {
             let (word, holes) = change::repair(&value.why);
-            // Row attention uses the updated-head words for CI as well.
-            let word = if value.why == w::Reason::Ci { ChangeWord::RepairUpdatedHead } else { word };
             crate::common::change::say(words, word, &holes)
         }
         w::Attention::CloseRepairing(value) => close_reason(value, words),

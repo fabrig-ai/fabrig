@@ -1094,6 +1094,41 @@ pub(super) fn main_tip(driver: &mut Driver, repository: api::Repository) -> api:
     branch_tip(driver, repository, MAIN)
 }
 
+fn use_stock_landing_rules(world: &mut World) {
+    // The scripted stock world also installs a deployment review on main. This story uses only the stock floor.
+    let rules = forge::settings::Kind::DeploymentRules.number();
+    world.config.kinds_stock = std::mem::take(&mut world.config.kinds_stock)
+        .into_vec()
+        .into_iter()
+        .filter(|item| item.kind != rules)
+        .collect();
+}
+
+fn give_inner_change_a_review(world: &mut World) {
+    use temper_protocol_temper_dir::{read_change, write_change};
+
+    fn change_text<'a>(ways: &'a mut [ways::Resolved], name: &[u8]) -> &'a mut Box<[u8]> {
+        let way = ways.iter_mut().find(|way| way.start.as_ref() == name).expect("stock way");
+        let recipe = way.recipes.recipes.iter_mut().find(|row| row.name.as_ref() == b"change").expect("change recipe");
+        recipe
+            .parameters
+            .iter_mut()
+            .find_map(|parameter| match parameter {
+                t::Parameter::Bytes { name: ways::RECIPE_CHANGE, value } => Some(value),
+                _ => None,
+            })
+            .expect("the change's recorded policy")
+    }
+
+    // The laid goal uses its milestone's recipes. Give only the inner change the stock change way's review.
+    let ways = &mut world.site.ways;
+    let review = read_change(change_text(ways, b"change")).expect("stock change policy").gates;
+    let text = change_text(ways, b"milestone");
+    let mut inner = read_change(text).expect("the delegated change's policy");
+    inner.gates = review;
+    *text = write_change(&inner);
+}
+
 #[test]
 fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     use super::{arrival, history};
@@ -1101,7 +1136,11 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     const PATCH: &[u8] = b"Keep both offline edits and flag conflicts";
     const PATCH_FILE: &[u8] = b"offline-merges"; // Disjoint from cursor's pending edit to board.
     const WORKER_SLOTS: u32 = 4; // Goal, chat, implementer and reviewer.
-    let (mut driver, numbers) = lay_and_open(&small_seed());
+    let seed = small_seed();
+    let mut world = ordinary_world(&seed);
+    use_stock_landing_rules(&mut world);
+    give_inner_change_a_review(&mut world);
+    let (mut driver, numbers) = open(lay(world, &seed));
     driver.keep_work_home(PROJECT);
     let merge = task(&numbers, MERGE);
     let presence = task(&numbers, PRESENCE);
@@ -1146,17 +1185,27 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     assert_waiting(&driver, presence);
 
     // The branch merge has its own check, distinct from the implementer's head.
-    arrival::publish_ci(&mut driver, repository, tip, api::Check::Passed);
-    // The closer and its reviewer read in a fresh forge request window.
+    arrival::publish_ci(&mut driver, repository, tip, api::Check::Pending);
+    // The closer reads in a fresh forge request window.
     let window = driver.env.limits.forge.client.window;
     driver.advance_to(driver.env.now.saturating_add(window));
     report_goal(&mut driver, &run, answer.number, inner);
     let landing = close_change(&driver, merge, &branch);
     assert_waiting(&driver, presence);
-    assert_eq!(main_tip(&mut driver, repository), main, "main still waits for close review");
-    arrival::approve(&mut driver, landing);
+    assert_eq!(main_tip(&mut driver, repository), main, "main waits for the goal branch's CI");
 
-    let head = main_tip(&mut driver, repository);
+    arrival::publish_ci(&mut driver, repository, tip, api::Check::Passed);
+    let latest = driver.env.now.saturating_add(driver.env.limits.forge.client.poll_max);
+    let head = loop {
+        driver.settle();
+        let head = main_tip(&mut driver, repository);
+        if head != main {
+            break head;
+        }
+        let next = driver.root.next_deadline(&driver.env).filter(|next| *next <= latest);
+        driver.advance_to(next.expect("the close lands within one CI poll"));
+    };
+    assert_no_close_reviewer(&driver, landing);
     assert_landing(&driver, repository, MAIN, head, landing);
     let file = driver.forge.as_mut().expect("fake forge").read(
         repository,
@@ -1202,6 +1251,25 @@ fn close_change(driver: &Driver, merge: u64, branch: &[u8]) -> u64 {
     let row = driver.root.forge().change(landing).expect("landing change");
     assert_eq!((row.goal, row.branch.as_ref(), row.base.as_ref()), (Some(merge), branch, MAIN));
     landing
+}
+
+fn assert_no_close_reviewer(driver: &Driver, landing: u64) {
+    let reviewer = driver.root.forge().charters().review;
+    for out in &driver.delivered {
+        if let Delivery::Assigned { assignment, .. } = out
+            && assignment.charter == reviewer
+        {
+            let requester = driver.transactions.iter().flatten().find_map(|write| match write {
+                engine::Write::Save(engine::Record::Core(core::Record::Tasks(t::Stored::Live(row))))
+                    if row.number == assignment.task =>
+                {
+                    Some(row.requester)
+                }
+                _ => None,
+            });
+            assert_ne!(requester.expect("the assigned reviewer had a live row"), t::Party::Task(landing));
+        }
+    }
 }
 
 pub(super) fn assert_dependent_started_after_goal_ended(driver: &Driver, goal: u64, dependent: u64) {

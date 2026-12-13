@@ -373,7 +373,8 @@ fn a_branchless_landing_keeps_one_handoff_and_releases_the_member_after_posting(
     let number = head(change).expect("repair ask").number;
     take(change, change::Took::Taken(number), &mut out);
     change.change.last_head = Some(MOVED);
-    change.change.state = change::State::WaitingCopy { holder: CHAT, head: MOVED };
+    change.change.state =
+        change::State::WaitingCopy { holder: CHAT, head: MOVED, why: change::Repair::Landing { gate: GATE } };
     let mut repeated = Queue::uncapped();
     hand(&mut d, &row, 0, ask, &mut repeated);
     assert!(repeated.is_empty(), "the same hand neither wakes the procedure nor replaces the pin");

@@ -25,16 +25,22 @@ fn with_stock_rule() -> World {
 }
 
 fn with_base(files: &[(&[u8], &[u8])]) -> World {
-    with_base_for_turn(files, false)
+    landing_world(files, false, false)
 }
 
-fn with_base_for_turn(files: &[(&[u8], &[u8])], turn: bool) -> World {
+fn landing_world(files: &[(&[u8], &[u8])], turn: bool, create_branches: bool) -> World {
     let mut world = temper_dir::before_adoption_with(
         &forge_top::user_key(1, OWNER),
         forge_top::Mode::Connected,
         None,
         files,
-        StoryLimits { person_executor: true, prepare_job: turn, party_requests: Some(12), ..StoryLimits::default() },
+        StoryLimits {
+            person_executor: true,
+            create_branches,
+            prepare_job: turn,
+            party_requests: Some(12),
+            ..StoryLimits::default()
+        },
         Way::Queue,
         Some(SIGN_IN_WINDOW),
     );
@@ -81,6 +87,96 @@ fn edit(world: &mut World, key: u8, words: &[u8], path: &[u8], contents: &[u8], 
     produce(world, change, &producer, &[(path, contents)], raw::Check::Passed);
     approve_stock_change(world, change, explicit_floor);
     change
+}
+
+const EVERY_LANDING_REVIEW: &[u8] = br#"format = 1
+
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+"#;
+
+fn hand_land(world: &mut World) -> (u64, u64) {
+    const SOURCE: &[u8] = b"docs/handed";
+    let base = world.main_tip();
+    let head = work::push_source(world, SOURCE, base);
+    goal_landing::status(world, head, raw::Check::Passed);
+    let request = work::source_request(Some(b"land"), SOURCE, None);
+    let answer = work::start_source(world, 100, request);
+    let forge_top::WorkOutcome::Started { task, way, .. } = answer else { panic!("start: {answer:?}") };
+    assert_eq!(way.as_ref(), b"land");
+    (task, head)
+}
+
+#[test]
+fn stock_land_lands_after_ci_without_a_review() {
+    for files in [&[][..], &[(LANDING_TOML, b"[landing]\nby = 'queue'\n".as_slice())][..]] {
+        let mut world = landing_world(files, false, true);
+        let (task, head) = hand_land(&mut world);
+        assert!(change_row(&world, task).change.gates.is_empty());
+        landed(&mut world, task);
+        let row = change_row(&world, task);
+        assert!(row.change.gates.is_empty() && row.verdicts.is_empty() && row.delegate.is_none());
+        assert_eq!(row.ci.map(|ci| (ci.head, ci.status)), Some((translate::commit(head), Status::Passed)));
+        assert!(world.assigned.is_empty(), "no producer or reviewer was assigned");
+        assert_eq!(world.root.deployment().tasks, 1, "only the change task was made");
+        world.close();
+    }
+}
+
+#[test]
+fn stock_change_asks_only_its_named_review() {
+    use temper_engine_domain_forge_change::Delegate;
+    let mut world = with_stock_rule();
+    let (task, producer) = start(&mut world, 100, b"Ordinary change");
+    let gate = way_gate_number(0);
+    let row = change_row(&world, task);
+    assert_eq!(row.change.gates.len(), 1);
+    assert_eq!(row.change.gates[0].number, gate);
+    assert!(row.change.gates[0].blocking);
+    let head = produce(&mut world, task, &producer, &[(EXAMPLE, b"green")], raw::Check::Passed);
+    until(&mut world, "the named review", |world| {
+        change_row(world, task).delegate.and_then(|(child, kind)| match kind {
+            Delegate::Gate { number, head: at } => {
+                assert_eq!((number, at), (gate, translate::commit(head)));
+                Some(child)
+            }
+            _ => None,
+        })
+    });
+    assert_eq!(world.merges, 0);
+    approve_review_gate(&mut world, task, gate);
+    landed(&mut world, task);
+    let row = change_row(&world, task);
+    assert_eq!(row.verdicts.len(), 1);
+    assert_eq!((row.verdicts[0].number, row.verdicts[0].head), (gate, translate::commit(head)));
+    assert_eq!(world.root.deployment().tasks, 3, "change, producer and one reviewer");
+    world.close();
+}
+
+#[test]
+fn a_home_rule_asks_for_review_on_land() {
+    use temper_engine_domain_forge_change::{Delegate, Freshness, Gate, GateKind};
+    let mut world = landing_world(&[(LANDING_TOML, EVERY_LANDING_REVIEW)], false, true);
+    let (task, head) = hand_land(&mut world);
+    assert_eq!(
+        change_row(&world, task).change.gates.as_ref(),
+        &[Gate { number: 1, kind: GateKind::Agent, blocking: true, freshness: Freshness::Clean, eager: false }]
+    );
+    until(&mut world, "the home rule's review", |world| {
+        let (_, kind) = change_row(world, task).delegate?;
+        assert_eq!(kind, Delegate::Gate { number: 1, head: translate::commit(head) });
+        Some(())
+    });
+    settle(&mut world);
+    assert_eq!(world.merges, 0, "CI alone cannot land under this rule");
+    approve_review_gate(&mut world, task, 1);
+    landed(&mut world, task);
+    assert_eq!(world.root.deployment().tasks, 2, "change and one reviewer");
+    world.close();
 }
 
 fn wait_for_file(world: &mut World, body: Option<&[u8]>) {
@@ -214,7 +310,7 @@ fn turning_sign_off_on_holds_a_change_already_waiting_for_its_producer() {
 fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
     use forge_top::settings::{self as s, Value};
 
-    let mut world = with_base_for_turn(&temper_dir::METHOD[1..], true);
+    let mut world = landing_world(&temper_dir::METHOD[1..], true, false);
     let values = [
         (
             2,

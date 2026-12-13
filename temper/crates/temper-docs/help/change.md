@@ -108,7 +108,13 @@ refused, naming what it lacks or the forge's answer.
   A reviewer unable to read fails saying why. `temper-box serve`'s
   unkept stderr names each refusal's task, tool and reason; Claude's
   Read denials are in the task's tool results.
-- **Gates are temper's:** they run in temper; `change show` prints each, `gate 1 · review · blocking · approved`. Temper posts none as forge reviews or statuses; the pull's reviews may be empty.
+- **Reviews come from ways or rules:** with stock rules, `land` has no review and
+  `change` is reviewed once by its own `review` gate. A project can add a review
+  to every landing through its rules (temper help landing-rule).
+- **Gates are temper's:** they run in temper. For a rule's approved blocking
+  review at gate 1, `change show` prints `gate 1 · review · blocking · approved`.
+  Temper posts no gate verdicts as forge reviews or statuses; the pull's
+  reviews may be empty.
 - **The parent hears its result,** and whether tiers cleared it.
 
 ## Acting on it

@@ -185,7 +185,7 @@ pub enum ChangeFact {
 pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
     match &row.state {
         change::State::Held { hold, .. } => Some(ChangeFact::Held { since: hold.since, cause: hold.cause }),
-        change::State::Repairing { why, .. } => {
+        change::State::Repairing { why, .. } | change::State::WaitingCopy { why, .. } => {
             // Attention tracks the repair's identity, not its sampled evidence.
             let why = if let change::Repair::LandingAt { gate, candidate, below, .. } = why {
                 change::Repair::LandingAt { gate: *gate, candidate: *candidate, below: *below, settled: None }
@@ -209,7 +209,6 @@ pub fn change_step(row: &change::Change) -> Option<ChangeFact> {
         | change::State::Updating { .. }
         | change::State::WaitingProducer { .. }
         | change::State::Resolving { .. }
-        | change::State::WaitingCopy { .. }
         | change::State::Landing { .. }
         | change::State::Landed { .. }
         | change::State::NoChange { .. }
