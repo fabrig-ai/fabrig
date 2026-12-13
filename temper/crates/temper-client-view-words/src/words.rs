@@ -3032,6 +3032,10 @@ pub enum Word {
     WaitTagApproval,
     WaitTagJob,
     WaitTagTask,
+    WaitOffer,
+    WaitOfferToLand,
+    WaitOfferTitle,
+    WaitLanding,
     WaitSeparator,
 }
 // Room for temper, jig, account, card and forge phrases.
@@ -3128,7 +3132,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3725;
+const PHRASES: u32 = 3729;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3170,10 +3174,10 @@ const PHRASES: u32 = 3725;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 7011;
+const SEGMENTS: u32 = 7019;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 85032;
-const ALL: [Word; 2926] = [
+const ENGLISH_BYTES: u32 = 85072;
+const ALL: [Word; 2930] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -6099,6 +6103,10 @@ const ALL: [Word; 2926] = [
     Word::WaitTagApproval,
     Word::WaitTagJob,
     Word::WaitTagTask,
+    Word::WaitOffer,
+    Word::WaitOfferToLand,
+    Word::WaitOfferTitle,
+    Word::WaitLanding,
     Word::WaitSeparator,
 ];
 impl Word {
@@ -9075,6 +9083,10 @@ impl Word {
             Self::WaitTagApproval => 11610,
             Self::WaitTagJob => 11611,
             Self::WaitTagTask => 11612,
+            Self::WaitOffer => 11678,
+            Self::WaitOfferToLand => 11679,
+            Self::WaitOfferTitle => 11680,
+            Self::WaitLanding => 11681,
             Self::WaitSeparator => 11613,
         }
     }
@@ -10707,6 +10719,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WaitTagApproval => (&[b"approval"], &[]),
         Word::WaitTagJob => (&[b"job"], &[]),
         Word::WaitTagTask => (&[b"task"], &[]),
+        Word::WaitOffer => (&[b"offer"], &[]),
+        Word::WaitOfferToLand => (&[b"offer ", b" to land"], &[Number]),
+        Word::WaitOfferTitle => (&[b"Offer ", b" to land"], &[Number]),
+        Word::WaitLanding => (&[b"landing"], &[]),
         Word::WaitSeparator => (&[b" \xc2\xb7 "], &[]),
         Word::BannerSetUp => (&[b"Exit playground"], &[]),
         Word::PublicBoardHeld => (&[b"Work that ended before this project went public, or before temper last restarted, isn't shown."], &[]),

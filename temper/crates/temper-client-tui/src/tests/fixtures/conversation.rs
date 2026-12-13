@@ -467,7 +467,9 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
     };
     if !input.working && task.result.is_none() && task.run_wait.is_none() {
         task.chip.details.phase = c::ChipPhase::Active(c::RunStage::Idle);
-        task.waits_on = c::WaitsOn::News;
+        if task.wait.is_none() {
+            task.waits_on = c::WaitsOn::News;
+        }
     }
     if input.session {
         task.chip.executor = c::ChipExecutor::Agent { charter: 12, scope: None, kind: None };

@@ -829,6 +829,7 @@ mod waiting {
         assert_eq!(
             line,
             WaitingLine {
+                count: ONE,
                 lead: b"Waiting on a milestone".as_slice().into(),
                 before: b": ".as_slice().into(),
                 title: b"Agents judge; mechanics wait and prove".as_slice().into(),
@@ -873,6 +874,7 @@ mod waiting {
         assert_eq!(
             shared::waiting_line(&root, &f::browser_words(), MINUTES_NOW),
             Some(WaitingLine {
+                count: ONE,
                 lead: b"Waiting on 1".as_slice().into(),
                 before: Box::default(),
                 title: Box::default(),

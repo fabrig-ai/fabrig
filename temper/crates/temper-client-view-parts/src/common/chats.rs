@@ -4,7 +4,10 @@ use crate::words::{Times, Word, Words};
 use alloc::boxed::Box;
 use jig_client::contract::{self as c, TaskLine};
 use skein_ui::{Builder, phrases::Hole};
-use temper_client_domain::{Domain, pages::chats::ended};
+use temper_client_domain::{
+    Domain,
+    pages::{chat::OfferLanding, chats::ended},
+};
 
 pub fn outcome_text(b: &mut Builder, words: &Words, outcome: &jig_client::Outcome, text_limit: u32) {
     use jig_client::{Answered, Outcome};
@@ -63,7 +66,7 @@ pub(crate) fn row_state(
     line_status(root, line, me, words)
 }
 
-/// The row on Chats keeps the chat bar's words except for delegate waits.
+/// The row on Chats keeps the chat bar's words except for waits on delegates or a landing.
 #[must_use]
 pub fn chats_row_state(root: &Domain, line: &TaskLine, me: &c::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
     if line.ended_at.is_some() || ended(&line.chip) {
@@ -105,6 +108,13 @@ fn waits_on_words(waits_on: &c::WaitsOn, live: u32, requester: c::Requester, wak
 
 fn line_status(root: Option<&Domain>, line: &TaskLine, me: &c::Me, words: &Words) -> (skein_ui::Style, Box<[u8]>) {
     use temper_client_domain::pages::{chat, delegation};
+    if let Some(wait) = &line.wait
+        && let Some(landing) = OfferLanding::from_wait(line.chip.task, wait)
+        && !chat::paused(&line.chip, me)
+    {
+        let tag = words.say(Word::WaitOfferToLand, &[Hole::Number(landing.offer)]);
+        return (crate::look::STATUS_WAITING, words.say(Word::ChatWaitTag, &[Hole::Name(tag)]));
+    }
     let count = line.chip.details.details.live_delegates;
     if let Some(root) = root
         && count > 0
@@ -135,7 +145,15 @@ fn waits_on_delegates(waits_on: &c::WaitsOn) -> bool {
     *waits_on == c::WaitsOn::Delegates || *waits_on == c::WaitsOn::News
 }
 
-/// The chat's delegate wait when it takes the status line, not when another wait takes it.
+/// Whether the compatibility summary lets the chat's own work wait take the status line.
+#[must_use]
+pub fn chat_waits_take_status(task: &c::Task) -> bool {
+    // Jig's summary has no variant for a reported step; the document names it instead.
+    waits_on_delegates(&task.waits_on)
+        || (task.waits_on == c::WaitsOn::Nothing && OfferLanding::in_task(task).is_some())
+}
+
+/// The chat's wait on its delegates or landing, not when another wait takes the status line.
 #[must_use]
 pub fn status_waiting_line(
     root: &Domain,
@@ -147,7 +165,7 @@ pub fn status_waiting_line(
     if task.result.is_some()
         || ended(&task.chip)
         || temper_client_domain::pages::chat::paused(&task.chip, me)
-        || !waits_on_delegates(&task.waits_on)
+        || !chat_waits_take_status(task)
     {
         return None;
     }

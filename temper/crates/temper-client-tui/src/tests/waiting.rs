@@ -10,6 +10,7 @@ use skein_ui_screen::{Focus, Frame, Size, render};
 use temper_client_domain::Domain;
 use temper_client_domain::pages::delegation::{Kind, Tag};
 use temper_client_view_parts::shared::{TagForm, since, tag_words};
+use temper_fixtures::client_documents::landing_wait;
 
 const ME: u64 = 73;
 const SOMEONE_ELSE: u64 = 9;
@@ -113,6 +114,16 @@ fn input(listed: &[c::Task], documents: &[c::Task]) -> Input {
 
 fn chat(documents: &[c::Task]) -> Domain {
     conversation::root(&input(documents, documents))
+}
+
+fn landing_chat(since: Wall) -> Domain {
+    let mut input = input(&[], &[]);
+    let task = input.task.as_mut().expect("chat document");
+    let wait = landing_wait(task.chip.task, since);
+    task.wait = Some(wait.clone());
+    task.waits = List::from_boxed(Box::new([wait]));
+    task.wait_count = task.waits.len();
+    conversation::root(&input)
 }
 
 #[test]
@@ -462,6 +473,23 @@ fn the_chat_waiting_rows_are_their_goldens() {
             want,
         }]);
     }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the golden test embeds its frame")]
+fn a_landing_without_delegates_draws_its_waiting_row() {
+    use super::goldens::{Golden, check};
+    let root = landing_chat(at(3));
+    let view = build(&root, FULL.columns, at(123));
+    check(&[Golden {
+        name: "chat-waiting-landing-80x24-dark",
+        tree: view.tree(),
+        scheme: Scheme::Dark,
+        size: FULL,
+        background: Some(theme::palette(Scheme::Dark)[0].1),
+        focus: focus(),
+        want: include_bytes!("golden/chat-waiting-landing-80x24-dark.txt"),
+    }]);
 }
 
 mod list {
@@ -822,6 +850,31 @@ mod list {
                 .unwrap();
             assert_eq!(crate::event(&view, item.id, skein_ui::Act::Press), Some(Event::Own { command: Own::Waiting }));
         }
+    }
+
+    const LANDING_SINCE_SECONDS: u64 = NOW_SECONDS - 2 * 60;
+
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "the fixture reads frame rows from validated UTF-8")]
+    fn the_landing_wait_is_a_live_list_row() {
+        let root = landing_chat(at(LANDING_SINCE_SECONDS));
+        let (_, view) = standing(&root, FULL, BODY);
+        let printed = shown(&view, FULL);
+        let mut lines =
+            core::str::from_utf8(&printed).unwrap().lines().skip_while(|line| !line.starts_with("Waiting on"));
+        let row = lines.nth(1).expect("landing row after its heading");
+        assert!(
+            row.split_ascii_whitespace().eq(["❯", "offer", "Offer", "1", "to", "land", "landing", "2", "min"]),
+            "{row}"
+        );
+    }
+
+    #[test]
+    fn enter_on_the_landing_opens_its_change_task() {
+        const CHANGE_PAGE: &[u8] = b"http://127.0.0.1:8367/tasks/812";
+        let root = landing_chat(at(LANDING_SINCE_SECONDS));
+        let (_, view) = standing(&root, FULL, BODY);
+        assert_eq!(crate::arrow(&view, Arrow::Open), Some(Event::Open { address: CHANGE_PAGE.into() }));
     }
 
     #[test]

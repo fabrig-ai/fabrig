@@ -9,7 +9,7 @@ use skein_ui::phrases::Hole;
 use temper_client_domain::{
     Domain,
     pages::{
-        chat::WaitedDelegate,
+        chat::{NamedWait, WaitedDelegate},
         delegation::{self, Kind, Tag},
     },
 };
@@ -65,6 +65,7 @@ pub fn tag_words(tag: Tag<'_>, me: Option<u64>, form: TagForm, w: &Words) -> Box
 /// The words and time of a chat's wait. Each view adds its own mark and separators.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WaitingLine {
+    pub count: u32,
     pub lead: Box<[u8]>,
     pub before: Box<[u8]>,
     pub title: Box<[u8]>,
@@ -108,6 +109,7 @@ pub fn waiting_line(root: &Domain, w: &Words, now: Wall) -> Option<WaitingLine> 
         return None;
     }
     let mut line = WaitingLine {
+        count: waited.count,
         lead: Box::default(),
         before: Box::default(),
         title: Box::default(),
@@ -117,20 +119,35 @@ pub fn waiting_line(root: &Domain, w: &Words, now: Wall) -> Option<WaitingLine> 
         time: None,
         next: None,
     };
-    if let Some(first) = waited.named.get(0) {
-        let tag = tag_words(first.tag, me, TagForm::Row, w);
-        line.title = one_line(delegation::facts(first.task).title);
+    let (tag, comma) = match waited.named.get(0) {
+        Some(NamedWait::Delegate(first)) => {
+            line.title = one_line(delegation::facts(first.task).title);
+            if waited.count == 1 {
+                line.before = copy_of(b": ");
+                line.state = Some(waited_state(first, w));
+                line.yours = first.you;
+                let (time, next) = since(first.task.made, now, w);
+                line.time = Some(time);
+                line.next = next;
+            }
+            (Some(tag_words(first.tag, me, TagForm::Row, w)), b", ".as_slice())
+        }
+        Some(NamedWait::Landing(landing)) => {
+            if waited.count == 1 {
+                let (time, next) = since(landing.since, now, w);
+                line.time = Some(time);
+                line.next = next;
+            }
+            (Some(w.say(Word::WaitOfferToLand, &[Hole::Number(landing.offer)])), b"".as_slice())
+        }
+        None => (None, b"".as_slice()),
+    };
+    if let Some(tag) = tag {
         if waited.count == 1 {
             line.lead = w.wait_one(&tag);
-            line.before = copy_of(b": ");
-            line.state = Some(waited_state(first, w));
-            line.yours = first.you;
-            let (time, next) = since(first.task.made, now, w);
-            line.time = Some(time);
-            line.next = next;
             return Some(line);
         }
-        line.before = concat(&[b": ", &tag, b", "]);
+        line.before = concat(&[b": ", &tag, comma]);
         line.after = w.say(Word::WaitMore, &[Hole::Number(u64::from(waited.count.saturating_sub(1)))]);
     }
     line.lead = w.say(Word::WaitMany, &[Hole::Number(u64::from(waited.count))]);
