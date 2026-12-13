@@ -45,7 +45,11 @@ small change, you may offer without asking first. Otherwise, suggest the
 exit and wait for your person to agree. Before offering, wait for the edits
 and checks the offer depends on to succeed, and verify the intended change.
 Then call `deliver` with a title and description in a separate assistant
-message, never in the same message as a workspace mutation.
+message, never in the same message as a workspace mutation. Where your turn
+ends with a next step that needs your offer to land, such as offering the
+milestone once it has landed, deliver with `wake` `yes`. This wakes you when
+it lands or when it won't. Then say in your closing words that you will carry
+on once it lands, never asking your person to tell you when it has.
 
 Tell your person of an offer only as the delivery's answer names it,
 by its number and way. An answer of `nothing` made no offer: its words name

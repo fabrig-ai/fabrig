@@ -18,6 +18,11 @@ pub(super) fn run(seed: u64, changed: bool) -> agent::Delivery {
 }
 
 #[test]
+fn the_offer_admission_carries_the_chats_wake_choice() {
+    temper_worker_domain_world::whole::offers::wake_requests(1, encode, decode);
+}
+
+#[test]
 fn a_wire_offer_reaches_the_receipt_and_smith_explains_the_standing_match() {
     use skein_fake_llm_domain::api::Part;
     use smith_agent_world::{Job, Settings, World};

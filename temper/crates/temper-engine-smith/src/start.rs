@@ -1,5 +1,7 @@
 //! A root assignment as one Smith activation. The caller supplies Smith's
 //! already decoded history and mounts; no encoding or file access occurs here.
+//! Copy deliveries include the offer fields (temper/docs/design/domain/copies/offers.md, 2;
+//! temper/docs/design/domain/copies/wake.md, 6).
 
 use crate::calls::WorkTools;
 use alloc::boxed::Box;
@@ -208,7 +210,7 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     charter.more = if more { Some(bytes::copy_of(MORE_LINE)) } else { None };
     for repository in &assignment.workspace.repositories {
         if repository.copy.is_some() {
-            offer_way(&mut charter);
+            offer_fields(&mut charter);
             break;
         }
     }
@@ -216,18 +218,30 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     charter
 }
 
-/// Add Temper's exit selector to a delivery grant without changing its result contract.
-pub(crate) fn offer_way(charter: &mut run::Charter) {
+/// Add a copy's exit selector and wake request to its delivery grant, not its result contract.
+pub(crate) fn offer_fields(charter: &mut run::Charter) {
     if let Some(deliver) = &mut charter.grants.deliver {
         let fields = core::mem::replace(&mut deliver.fields, Box::new([]));
         let capacity = u32::try_from(fields.len()).expect("bounded delivery fields");
-        let mut rules = List::with_capacity(capacity.checked_add(1).expect("room for the way rule"));
+        let mut rules = List::with_capacity(capacity.checked_add(2).expect("room for the offer rules"));
         for field in fields {
             rules.push(field).expect("bounded delivery fields");
         }
         rules
             .push(run::outcome::FieldRule { name: bytes::copy_of(b"way"), max: 32, optional: true, line: None })
             .expect("room for the way rule");
+        rules
+            .push(run::outcome::FieldRule {
+                name: bytes::copy_of(b"wake"),
+                max: 3,
+                optional: true,
+                line: Some(bytes::copy_of(
+                    b"yes wakes you once this offer's change lands, or ends without landing. \
+                      Give it when your turn ends with a next step that needs the landing, \
+                      and say in your closing words that you will carry on once it lands.",
+                )),
+            })
+            .expect("room for the wake rule");
         deliver.fields = rules.into_boxed();
     }
 }

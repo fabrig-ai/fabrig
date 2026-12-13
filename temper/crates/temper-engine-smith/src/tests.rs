@@ -419,7 +419,7 @@ fn copy_assignment() -> engine::Assignment {
 }
 
 #[test]
-fn only_a_copy_delivery_adds_an_optional_way() {
+fn only_a_copy_delivery_adds_optional_way_and_wake() {
     let copy = crate::charter(&copy_assignment());
     let goal = crate::charter(&delivering_assignment());
     let mut change = delivering_assignment();
@@ -430,7 +430,23 @@ fn only_a_copy_delivery_adds_an_optional_way() {
     assert_eq!(&fields[..2], &*title_and_body);
     assert_eq!(
         fields[2..],
-        [run::outcome::FieldRule { name: b"way".as_slice().into(), max: 32, optional: true, line: None }]
+        [
+            run::outcome::FieldRule { name: b"way".as_slice().into(), max: 32, optional: true, line: None },
+            run::outcome::FieldRule {
+                name: b"wake".as_slice().into(),
+                max: 3,
+                optional: true,
+                line: Some(
+                    concat!(
+                        "yes wakes you once this offer's change lands, or ends without landing. ",
+                        "Give it when your turn ends with a next step that needs the landing, ",
+                        "and say in your closing words that you will carry on once it lands."
+                    )
+                    .as_bytes()
+                    .into()
+                ),
+            },
+        ]
     );
     let change_fields = change.grants.deliver.unwrap().fields;
     assert_eq!(change_fields.len(), 2);

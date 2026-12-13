@@ -42,7 +42,31 @@ pub fn model_decoded(
 /// contract and a model.
 #[must_use]
 pub fn charter() -> Box<[u8]> {
-    use smith_charter::{Budget, CEILINGS, Charter, Contract, Families, Llm, Mode, Prices, Reserve, TextRule, Tools};
+    charter_record().encode(&smith_charter::CEILINGS).expect("bounded charter")
+}
+
+/// The copy chat grants delivery separately from its report.
+pub(super) fn copy_chat_charter() -> Box<[u8]> {
+    use smith_charter::{ChangeRule, FieldRule};
+    let mut charter = charter_record();
+    charter.conversation = true;
+    charter.tools.families.modify = true;
+    let rules = [
+        (b"title".as_slice(), 1024, false),
+        (b"body".as_slice(), 63_738, false),
+        (b"way".as_slice(), 32, true),
+        (b"wake".as_slice(), 3, true),
+    ];
+    let mut fields = List::with_capacity(u32::try_from(rules.len()).expect("bounded rules"));
+    for (name, max, optional) in rules {
+        fields.push(FieldRule { name: name.into(), max, optional, line: None }).expect("room for a delivery rule");
+    }
+    charter.tools.deliver = Some(ChangeRule { checks_must_pass: true, fields });
+    charter.encode(&smith_charter::CEILINGS).expect("bounded copy charter")
+}
+
+fn charter_record() -> smith_charter::Charter {
+    use smith_charter::{Budget, Charter, Contract, Families, Llm, Mode, Prices, Reserve, TextRule, Tools};
     let reserve = Reserve { turns: 0, time: Duration::ZERO };
     let budget = Budget { turns: 1, spend: 2, time: Duration::from_secs(60), reserve };
     let report = TextRule { max: 128, fields: List::with_capacity(0) };
@@ -61,7 +85,7 @@ pub fn charter() -> Box<[u8]> {
     };
     let families = Families { inspect: false, modify: false, shell: false, agents: false };
     let tools = Tools { contract: 1, families, wait: false, deliver: None, save: false, host: List::with_capacity(0) };
-    let record = Charter {
+    Charter {
         check_timeout: None,
         more: None,
         instructions: Box::new([]),
@@ -76,8 +100,7 @@ pub fn charter() -> Box<[u8]> {
         resume: false,
         mode: Mode::Finite,
         conversation: false,
-    };
-    record.encode(&CEILINGS).expect("bounded charter")
+    }
 }
 
 /// A turn of `length` bytes of text, as smith's session settles it: the
