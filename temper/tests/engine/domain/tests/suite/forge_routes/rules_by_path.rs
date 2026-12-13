@@ -2,10 +2,12 @@
 //! (temper/docs/design/domain/forge/change/gates.md, 2; queues.md; change/questions.md, 2).
 //! A turn takes its matching branch rule from the home (temper/docs/design/domain/landing-settings.md, 1.5).
 use super::approval_identity::{approvals_of, forge_with_only_temper, post_approval, post_approval_read, settle};
+use super::landing::task_row;
+use super::landing_file::EVERY_LANDING_REVIEW;
 use super::light_rules::change_row;
 use super::update_first::{finish, status};
 use super::*;
-use temper_engine_domain_forge_change::{Delegate, State, Way};
+use temper_engine_domain_forge_change::{Delegate, State, Status, Way};
 use temper_engine_domain_world::forge_routes::{
     ChangeOwner, change_method_with, host_change_owner, start_change_owner,
 };
@@ -22,19 +24,19 @@ up_to_date = true
 approvals = [{ role = 0, people = 1, freshness = 'clean' }]
 ";
 
+#[derive(Clone, Copy)]
+enum Landing {
+    Stock,
+    Reviewed,
+    Turn,
+}
+
 fn story() -> (World, engine::Assignment) {
-    story_with_people(false)
+    story_options(false, Landing::Stock)
 }
 
-fn story_with_people(part: bool) -> (World, engine::Assignment) {
-    story_options(part, false)
-}
-
-fn story_way(turn: bool) -> (World, engine::Assignment) {
-    story_options(false, turn)
-}
-
-fn story_options(part: bool, turn: bool) -> (World, engine::Assignment) {
+fn story_options(part: bool, landing: Landing) -> (World, engine::Assignment) {
+    let turn = matches!(landing, Landing::Turn);
     let mut world = World::configured_limits(
         true,
         true,
@@ -66,9 +68,12 @@ up_to_date = true
 approvals = [{{ role = {role}, people = {people}, freshness = 'clean' }}]
 "
     );
+    let mut files = vec![(b".temper/ways.toml".as_slice(), ways.as_bytes())];
+    if matches!(landing, Landing::Reviewed) {
+        files.push((temper_protocol_temper_dir::LANDING_TOML, EVERY_LANDING_REVIEW));
+    }
     let bound = world.env.limits.tasks.result_bytes;
-    let mut world =
-        change_method_with(world, ChangeOwner::Untracked, false, bound, &[(b".temper/ways.toml", ways.as_bytes())]);
+    let mut world = change_method_with(world, ChangeOwner::Untracked, false, bound, &files);
     host_change_owner(&mut world);
     let requester = start_change_owner(&mut world, 92, b"Make the fix", tasks::TemplateBudget::AsAllowed { cap: None });
     let change = super::questions::make_change(&mut world, &requester, 93);
@@ -151,15 +156,36 @@ fn publish(world: &mut World, producer: &engine::Assignment, path: Option<&[u8]>
             }
         }
     } else {
-        if change_row(world, change).change.way == Way::Queue {
-            approve_agent_review(world, change, head);
-        }
         settle(world);
     }
+    assert_no_agent_review(world, change);
     head
 }
 
-// The agent's verdict and a person's forge review are separate requirements.
+fn assert_no_agent_review(world: &World, change: u64) {
+    let row = change_row(world, change);
+    assert!(!matches!(row.delegate, Some((_, Delegate::Gate { .. }))), "unexpected gate for change {change}");
+    // Check assignment history too: the delegate slot may have cleared by the time the change lands.
+    assert!(
+        !world.assigned.iter().any(|run| task_row(world, run.task).is_some_and(|task| {
+            task.requester == tasks::Party::Task(change) && matches!(task.contract, tasks::Contract::Verdict { .. })
+        })),
+        "an agent reviewed change {change} without a review rule"
+    );
+}
+
+fn publish_reviewed(world: &mut World, producer: &engine::Assignment, path: &[u8]) -> u64 {
+    let change = change_of(world, producer);
+    let head = begin_publish(world, producer, Some(path), false);
+    approve_agent_review(world, change, head);
+    settle(world);
+    let row = change_row(world, change);
+    let [verdict] = row.verdicts.as_ref() else { panic!("one agent verdict: {:?}", row.verdicts) };
+    assert_eq!((verdict.number, verdict.head, verdict.status), (1, translate::commit(head), Status::Passed));
+    head
+}
+
+// The home rule's agent verdict and the way rule's forge sign-off are separate requirements.
 fn approve_agent_review(world: &mut World, change: u64, head: u64) {
     for _ in 0..200 {
         if let Some((reviewer, Delegate::Gate { number, head: judged })) = change_row(world, change).delegate {
@@ -265,6 +291,7 @@ fn a_protocol_signoff_waits_outside_the_queue_while_docs_land_without_approval()
 
     post_approval(&mut world, protocol, 7);
     assert_landed(&mut world, protocol);
+    assert_no_agent_review(&world, protocol);
     assert_eq!(world.merges, 2);
     assert!(approvals(&mut world).rows.is_empty());
     world.close();
@@ -334,8 +361,8 @@ fn a_new_head_touching_the_header_waits_for_approval() {
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    approve_agent_review(&mut world, change, head);
     settle(&mut world);
+    assert_no_agent_review(&world, change);
     assert_wait(&mut world, change, head);
     assert_eq!(world.merges, 0);
     post_approval(&mut world, change, 7);
@@ -367,8 +394,8 @@ fn taking_mains_protocol_edit_in_an_update_touches_nothing() {
     assert_eq!(world.merges, 1);
     let main = world.fake.branch(b"org/repo", b"main").expect("protocol landing");
     status(&mut world, head, raw::Check::Passed);
-    approve_agent_review(&mut world, empty, head);
     settle(&mut world);
+    assert_no_agent_review(&world, empty);
     assert_landed(&mut world, empty);
     assert_eq!(world.merges, 2, "an update brings main's edit, not a new approval requirement");
     let row = change_row(&world, empty);
@@ -423,7 +450,8 @@ fn untouching_changes_land_with_no_comparisons_but_wait_with_no_trees() {
             assert_eq!(world.merges, 0);
             assert!(matches!(row.change.state, State::Opening { .. }), "unread trees stop opening: {row:?}");
             world.refuse_tree_reads(false);
-            approve_agent_review(&mut world, change, head);
+            settle(&mut world);
+            assert_no_agent_review(&world, change);
             assert_landed(&mut world, change);
             assert!(approvals(&mut world).rows.is_empty());
         }
@@ -461,7 +489,7 @@ pub(super) fn seed_signers(world: &mut World) {
 
 #[test]
 fn a_members_partial_signoff_names_the_signer_and_the_next_member() {
-    let (mut world, producer) = story_with_people(true);
+    let (mut world, producer) = story_options(true, Landing::Stock);
     let change = change_of(&world, &producer);
     publish(&mut world, &producer, Some(b"src/protocol.c"), false);
     post_approval(&mut world, change, 3);
@@ -508,9 +536,9 @@ fn changes_document(world: &mut World) -> forge_top::ChangesView {
 
 #[test]
 fn landed_sign_offs_keep_the_counted_review_and_survive_restart() {
-    let (mut world, producer) = story();
+    let (mut world, producer) = story_options(false, Landing::Reviewed);
     let protocol = change_of(&world, &producer);
-    let head = publish(&mut world, &producer, Some(b"src/protocol.c"), false);
+    let head = publish_reviewed(&mut world, &producer, b"src/protocol.c");
     assert_wait(&mut world, protocol, head);
     post_approval_read(&mut world, protocol, 7);
     let review = pull_of(&mut world, protocol).reviews.into_vec().pop().expect("the person's review");
@@ -536,7 +564,7 @@ fn landed_sign_offs_keep_the_counted_review_and_survive_restart() {
     assert_landed(&mut world, protocol);
     let docs_producer = next_change(&mut world);
     let docs = change_of(&world, &docs_producer);
-    publish(&mut world, &docs_producer, Some(b"docs/a.md"), false);
+    publish_reviewed(&mut world, &docs_producer, b"docs/a.md");
     assert_landed(&mut world, docs);
     for restarted in [false, true] {
         if restarted {
@@ -561,7 +589,7 @@ fn landed_sign_offs_keep_the_counted_review_and_survive_restart() {
 
 #[test]
 fn a_turn_keeps_sign_offs_on_the_member_changes_landed_row() {
-    let (mut world, producer) = story_way(true);
+    let (mut world, producer) = story_options(false, Landing::Turn);
     let change = change_of(&world, &producer);
     let head = publish(&mut world, &producer, Some(b"src/protocol.c"), false);
     let row = change_row(&world, change);
