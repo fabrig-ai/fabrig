@@ -38,6 +38,12 @@ kernel with `io_uring_disabled` set, or macOS (Apple Silicon, from macOS
   `Setup`, `Missing`, `BelowFloor`, `NoOperations`) is returned as it
   is. The readiness backend then opens as `open_on` would, and its own
   refusal, below the floor among them, is the one returned.
+- **Want of memory does not fall back.** `Setup(ENOMEM)` means io_uring
+  is there and the user's locked-memory budget (`shell.md`, 3), or the
+  machine's memory, is full for now. A fallback would keep the process
+  on the weaker backend (7) for its whole life for a moment's want of
+  room, and would hide a machine out of memory; the refusal goes to
+  whoever started the process, who may start it again once room frees.
 - **`Kernel::open_on` forces one,** `Backend::Ring` or
   `Backend::Readiness`, for tests: the ring's own tests and its
   conformance take `Ring`, so that a machine without io_uring fails them,

@@ -361,6 +361,23 @@ spawns one (host.md, section 5.2).
   A startup that fails writes its reason to standard error, a refused
   relationship by name, and exits with failure without opening the
   channel. Its host reports that the agent could not be started.
+
+  A kernel refused for want of memory, skein's `OpenError::Setup(ENOMEM)`
+  (skein's `runtime/shell.md`, 3, and `runtime/readiness.md`, 1), is the
+  host's want of room, not the agent's fault: the user's locked-memory
+  budget, which every ring the user opens is charged to, is full for
+  now. The agent exits 75 for it (`EX_TEMPFAIL`: try again later), and 1
+  for every other startup failure, so that its host can tell a start it
+  had no room for (protocol/host.md, 3) and start it again once room
+  frees.
+
+  Its kernel's size is the configuration's: its routes, those its program
+  reserves (limits.md), and one more for each root, error face, run file
+  and unbound program root its resources hand it. `kernel_operations`
+  answers, for a configuration, the most of these an agent of it opens
+  its kernel with, the resources' most counted in, so that a host can say
+  how many agents' rings its user's budget holds; the agent's own
+  count never passes it.
 - **The service:** `smith-agent-service`'s `iterate` composes `smith-domain`
   with the three components and the event sink (README.md, section 5).
 - **The end is one phase,** matched exhaustively in one place, from which
@@ -407,7 +424,8 @@ spawns one (host.md, section 5.2).
   settled what it aborted. `session.ended` says the teardown aborted.
 - **Exit evidence.** The process exits with success once it has answered,
   whatever the answer, and with failure only when it could not answer:
-  startup, or a broken channel. Its host learns its `exit`, the code or
+  startup, or a broken channel; 75 is a startup its kernel was refused
+  for want of memory (Startup, above), and any other failure 1. Its host learns its `exit`, the code or
   the signal, and `forced`, whether the host had to terminate or kill it
   (domain/host.md, section 4). An agent that keeps this section's
   contract is never forced: a host's exit grace exceeds the agent's
