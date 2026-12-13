@@ -235,37 +235,57 @@ fn the_copy_chats_message_offer_adds_only_decided_with_answers() {
     let timeout = skein_lib::Duration::from_secs(1);
     let ordinary = crate::calls::tools_for(timeout, message, message, crate::calls::WorkTools::None, false);
     let copy = crate::calls::copy_chat_tools(timeout, message, message, crate::calls::WorkTools::None, false);
-    let extra = copy_decided(&copy).expect("copy chat's decided");
+    let extra = super::declaration_named(&copy, b"decided").expect("copy chat's decided");
     assert_eq!(copy.len(), ordinary.len() + 1);
     for tool in &ordinary {
         assert!(copy.contains(tool));
     }
-    let schema = crate::json::parse(&extra.schema).unwrap();
-    let mut requires_answers = false;
-    for member in schema.required(b"required").unwrap().array(b"required").unwrap() {
-        requires_answers |= member.text(b"required").unwrap().as_ref() == b"answers";
-    }
-    assert!(requires_answers);
+    assert!(requires_answers(extra));
     for (charter, authority) in [(message, jig_domain_tasks::Tools(0)), (jig_domain_tasks::Tools(0), message)] {
         assert!(
-            copy_decided(&crate::calls::copy_chat_tools(
-                timeout,
-                charter,
-                authority,
-                crate::calls::WorkTools::None,
-                false
-            ))
+            super::declaration_named(
+                &crate::calls::copy_chat_tools(timeout, charter, authority, crate::calls::WorkTools::None, false),
+                b"decided",
+            )
             .is_none()
         );
     }
 }
 
-#[expect(clippy::manual_find, reason = "the step crate disallows Iterator::find")]
-fn copy_decided(tools: &[smith_domain_run::HostTool]) -> Option<&smith_domain_run::HostTool> {
-    for tool in tools {
-        if tool.name.as_ref() == b"decided" {
-            return Some(tool);
+#[test]
+fn the_stock_copy_chat_offers_steering_without_the_full_decided() {
+    // temper/docs/design/protocol/configuration/stock.md, 3: read, message, control and propose.
+    const CHAT_FAMILIES: u64 = 534;
+    let families = jig_domain_core::ToolFamilies::JIG;
+    let mut assignment = super::copy_assignment();
+    assignment.charter = temper_engine_domain::room::COPY_CHAT_CHARTER;
+    assignment.run.policy.tools = jig_domain_tasks::Tools(CHAT_FAMILIES);
+    for (authority, propose) in [(CHAT_FAMILIES, true), (CHAT_FAMILIES & !families.propose.0, false)] {
+        assignment.run.authority.tools = jig_domain_tasks::Tools(authority);
+        let charter = crate::charter(&assignment);
+        let tools = &charter.grants.host_tools;
+        for name in [b"message".as_slice(), b"introduce", b"amend", b"release", b"measure", b"cancel", b"read_task"] {
+            assert!(super::declaration_named(tools, name).is_some(), "missing {name:?}");
+        }
+        assert_eq!(super::declaration_named(tools, b"propose").is_some(), propose);
+        let mut decision_seen = false;
+        for tool in tools {
+            if tool.name.as_ref() == b"decided" {
+                assert!(!decision_seen, "only one form of decided is offered");
+                assert!(requires_answers(tool), "a copy chat cannot decide without a work question");
+                decision_seen = true;
+            }
+        }
+        assert!(decision_seen, "a copy chat can use decided to answer a work question");
+    }
+}
+
+fn requires_answers(tool: &smith_domain_run::HostTool) -> bool {
+    let schema = crate::json::parse(&tool.schema).unwrap();
+    for member in schema.required(b"required").unwrap().array(b"required").unwrap() {
+        if member.text(b"required").unwrap().as_ref() == b"answers" {
+            return true;
         }
     }
-    None
+    false
 }

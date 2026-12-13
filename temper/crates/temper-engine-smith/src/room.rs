@@ -125,11 +125,20 @@ pub fn host_part(
         };
         // The full start schema bounds both caller-specific projections.
         let mut tool = crate::calls::declaration(spec, Duration::from_secs(1), true, false);
+        let decided = tool.name.as_ref() == b"decided";
         if tool.name.as_ref() == b"delegate" {
             tool.description = crate::calls::START_DELEGATE.into();
         }
         charter.grants.host_tools = Box::new([tool]);
-        let cost = difference(measure(&charter, limits, &endpoints), fixed);
+        let mut cost = difference(measure(&charter, limits, &endpoints), fixed);
+        if decided {
+            // Control offers one form of `decided`, so reserve the larger form, not both.
+            cost = Cost {
+                rendered: cost.rendered.max(table.copy_answer.rendered),
+                owned: cost.owned.max(table.copy_answer.owned),
+                encoded: cost.encoded.max(table.copy_answer.encoded),
+            };
+        }
         match family {
             Some(family) => {
                 let index = usize::try_from(family.trailing_zeros()).expect("JIG family bit index");

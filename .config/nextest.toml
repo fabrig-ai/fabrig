@@ -131,6 +131,7 @@ default-filter = """
       | test(=forge_routes::landing_file::turning_sign_off_off_requires_an_owner_but_the_next_ways_edit_does_not)
       | test(=forge_routes::landing_file::turning_sign_off_on_holds_a_change_already_waiting_for_its_producer)
       | test(/^forge_routes::work::copies::way_views::/)
+      | test(=forge_routes::work::copies::delegate::the_stock_copy_chats_steering_grant_still_admits_only_the_answers_form)
       | test(=forge_routes::work::copies::a_kept_chat_gets_the_stock_shell_on_its_next_run_after_upgrade)
       | test(=forge_routes::work::copies::landing_repair::a_landing_failure_wakes_its_chat_with_both_failures_and_the_accepted_repair_regates)
       | test(=forge_routes::work::copies::preparation::a_copy_waits_for_worker_room_and_both_confirmed_refs)
