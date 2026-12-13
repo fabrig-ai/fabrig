@@ -488,8 +488,14 @@ fn check(
     };
     let spoken = match crate::message_family(&word.kind) {
         MessageFamily::Spoken(spoken) if task.project == project && requester => spoken,
-        MessageFamily::Spoken(_)
-        | MessageFamily::Hint(_)
+        MessageFamily::Spoken(_) => {
+            let why = match word.from {
+                Party::Task(_) => Refusal::Reference,
+                Party::Person(_) | Party::Deployment { .. } => Refusal::State,
+            };
+            return Err(Box::new(crate::Problem::new(Some(number), why)));
+        }
+        MessageFamily::Hint(_)
         | MessageFamily::Slot(_)
         | MessageFamily::Separate(_)
         | MessageFamily::Result

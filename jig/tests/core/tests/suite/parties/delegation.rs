@@ -33,7 +33,7 @@ fn with_initial(
 #[derive(Clone, Copy)]
 enum GatheringPlacement {
     Root,
-    BeneathChat,
+    BeneathChat { depth: u32 },
 }
 
 fn gathering_world(
@@ -56,9 +56,12 @@ fn gathering_world(
             limits.engine.tasks.project_tasks = 16;
             limits.engine.tasks.tree_tasks = 16;
             limits.engine.tasks.delegates = 8;
-            if let GatheringPlacement::BeneathChat = placement {
-                limits.engine.tasks.depth = 2;
+            if let GatheringPlacement::BeneathChat { depth } = placement {
+                limits.engine.tasks.depth = depth;
                 limits.engine.fleet.slots = 2;
+                if depth == 3 {
+                    limits.engine.call_records = 6;
+                }
             }
             if !holder {
                 limits.engine.authority.roles = 2;
@@ -771,6 +774,46 @@ fn only_the_application_starts_a_single_party_funded_work_beneath_a_chat() {
     assert_eq!(live_row(&world, CHAT).delegates.as_ref(), &[G]);
 }
 
+pub(crate) fn steering_world(seed: u64) -> (World, u64) {
+    use super::super::application_delegates::{party_part, party_recipe, party_work};
+    let mut world = gathering_world(
+        seed,
+        None,
+        true,
+        false,
+        Some(chat_with_no_delegation),
+        false,
+        GatheringPlacement::BeneathChat { depth: 3 },
+    );
+    let mut parent = gathering();
+    parent.authority.delegation.depth = 2;
+    let mut first = people_member(b"first delegate", 30);
+    first.recipe = Some(b"join".as_slice().into());
+    let mut second = first.clone();
+    second.words = b"second delegate".as_slice().into();
+    first.authority.delegation =
+        people::Delegation { kinds: Box::new([people::Executor::Charter(CHARTER)]), tasks: 1, depth: 1 };
+    let join = party_recipe(b"join", &first);
+    let check = people_member(b"deeper work", 10);
+    let mut start = party_recipe(b"start", &parent);
+    start.gathers.clone_from(&first.recipe);
+    party_work(&mut parent, b"collect", Box::new([start, join]));
+    assert_eq!(
+        party_part(&mut world, 146, 0, ops::Op::Delegate { task: CHAT, batch: Box::new([parent]) }),
+        people::Outcome::Created { first: G, last: G, given: None },
+    );
+    assert_eq!(
+        party_part(&mut world, 147, 1, ops::Op::Delegate { task: G, batch: Box::new([first, second]) }),
+        people::Outcome::Created { first: A, last: B, given: None },
+    );
+    let x = B + 1;
+    assert_eq!(
+        party_part(&mut world, 148, 2, ops::Op::Delegate { task: A, batch: Box::new([check]) }),
+        people::Outcome::Created { first: x, last: x, given: None },
+    );
+    (world, x)
+}
+
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -780,8 +823,15 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
     use super::super::application_delegates::{party_part, party_recipe, party_work};
     use jig_domain_core::{self as core, documents, reads};
     use skein_lib::{ReplyTo, Token};
-    let mut world =
-        gathering_world(741, None, true, false, Some(chat_with_no_delegation), true, GatheringPlacement::BeneathChat);
+    let mut world = gathering_world(
+        741,
+        None,
+        true,
+        false,
+        Some(chat_with_no_delegation),
+        true,
+        GatheringPlacement::BeneathChat { depth: 2 },
+    );
 
     let mut parent = gathering();
     delegate(&mut world, 145, CHAT, Box::new([parent.clone()]));
@@ -830,8 +880,8 @@ fn a_gathering_beneath_a_chat_passes_its_delegates_questions_proposals_and_holds
         },
         None,
     ));
-    assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::ToolDenied { findings, .. }))
-        if findings.as_ref() == [a::Finding::Reference]));
+    assert!(matches!(world.answers.last(), Some((_, _, core::CallPart::MessageRefused(problem)))
+        if problem.why == tasks::Refusal::PersonAnswers { question }));
     assert_eq!(live_row(&world, A).questions[0].number, question);
     ask_as(
         &mut world,

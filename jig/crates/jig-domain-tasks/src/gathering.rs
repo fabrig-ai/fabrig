@@ -1,4 +1,4 @@
-//! A gathering's concluding word and delegate gate (jig/docs/design/domain/tasks/gatherings.md, 2–4).
+//! A gathering's concluding word, delegate gate and reach (jig/docs/design/domain/tasks/gatherings.md, 2–6).
 use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{
     Closing, Contract, EndedBy, Ending, Executor, Limits, New, Party, Phase, Refusal, Request, Stage, TaskResult,
@@ -18,6 +18,26 @@ pub fn executor(executor: Executor) -> bool {
     match executor {
         Executor::Procedure { connector, code } => connector == u16::MAX && code == 2,
         Executor::Agent { .. } | Executor::Person(_) | Executor::Job { .. } => false,
+    }
+}
+
+/// The live gathering that requested this live task, if any.
+pub(crate) fn requester(domain: &Domain, delegate: u64) -> Option<&crate::TaskRecord> {
+    let delegate = record(domain, delegate)?;
+    match delegate.requester {
+        Party::Task(parent) => {
+            let row = record(domain, parent)?;
+            if executor(row.executor()) { Some(row) } else { None }
+        }
+        Party::Person(_) | Party::Deployment { .. } => None,
+    }
+}
+
+/// The delegation link through one gathering, not an introduced reference.
+pub(crate) fn reaches(domain: &Domain, source: u64, target: u64) -> bool {
+    match requester(domain, target) {
+        Some(row) => row.requester == Party::Task(source),
+        None => false,
     }
 }
 

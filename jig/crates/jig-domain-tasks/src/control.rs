@@ -566,7 +566,7 @@ fn dependency_reached(
         Party::Task(amender) => {
             if let Some(row) = record(domain, dependency) {
                 return reads_project && row.project == project
-                    || below(domain, dependency, amender, env.limits.tasks)
+                    || below(domain, dependency, amender, env.limits.tasks, Reach::Dependency)
                     || match staged.record(domain, amender) {
                         Some(parent) => {
                             crate::batch::contains(&parent.delegates, dependency)
@@ -589,7 +589,7 @@ fn dependency_reached(
             let mut next = dependency;
             for _ in 0..=env.limits.depth {
                 if record(domain, next).is_some() {
-                    return below(domain, next, amender, env.limits.tasks);
+                    return below(domain, next, amender, env.limits.tasks, Reach::Dependency);
                 }
                 let Some(row) = place(places, next) else { return false };
                 if row.project != parent.project || row.root != holder.root || row.depth <= holder.depth {
@@ -1178,33 +1178,47 @@ pub(crate) fn apply_amend(
     crate::closer::take_available(domain, env, number, out);
 }
 
-fn below(domain: &Domain, number: u64, ancestor: u64, bound: u32) -> bool {
-    let mut at = Some(number);
-    for _ in 0..bound {
-        let Some(number) = at else { return false };
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    Control,
+    Dependency,
+}
+
+// A dependency names a wait, not a control target, and keeps the full ancestry walk.
+fn below(domain: &Domain, mut number: u64, ancestor: u64, bound: u32, reach: Reach) -> bool {
+    for distance in 0..bound {
+        let Some(task) = record(domain, number) else { return false };
         if number == ancestor {
             return true;
         }
-        at = match record(domain, number) {
-            Some(task) => match task.requester {
-                Party::Task(parent) => Some(parent),
-                Party::Person(_) | Party::Deployment { .. } => None,
-            },
-            None => None,
-        };
+        if reach == Reach::Control && distance > 1 && crate::gathering::executor(task.executor()) {
+            return false;
+        }
+        match task.requester {
+            Party::Task(parent) => number = parent,
+            Party::Person(_) | Party::Deployment { .. } => return false,
+        }
     }
     false
 }
 
 pub(crate) fn allowed(domain: &Domain, number: u64, by: Party, bound: u32) -> bool {
     match by {
-        Party::Task(task) => task != number && below(domain, number, task, bound),
+        Party::Task(task) => task != number && below(domain, number, task, bound, Reach::Control),
         Party::Person(person) => person != 0,
         Party::Deployment { .. } => false,
     }
 }
 
 impl Domain {
+    /// For an admitted task control target, the gathering whose authority and funds
+    /// a widening through it uses (jig/docs/design/domain/tasks/gatherings.md, 6).
+    #[must_use]
+    pub fn amendment_gathering(&self, task: u64, by: u64) -> Option<&crate::TaskRecord> {
+        let gathering = crate::gathering::requester(self, task)?;
+        if gathering.number == by { None } else { Some(gathering) }
+    }
+
     /// Whether the run's task has control standing over this live task.
     #[must_use]
     pub fn may_control_task(&self, task: u64, by: u64, bound: u32) -> bool {
