@@ -1,6 +1,8 @@
 # briefs: status
 
-2026-12-03. Where the tree's code lags or departs from [briefs.md](briefs.md).
+2026-12-13. Where the tree's code lags or departs from [briefs.md](briefs.md).
+
+- **Not yet:** 1, *The plan's lines*: a gathering delegate's suffix and its live delegates' lines (`../tasks/gatherings.md`, 6) [in flight: change 40562].
 
 - **Design departs:** 1.3, *Not the question's words*: the request
   that answers stay until recorded (draft-3's, approved by the user on

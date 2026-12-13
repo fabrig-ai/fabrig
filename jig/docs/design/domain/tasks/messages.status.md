@@ -1,6 +1,8 @@
 # messages: status
 
-2026-12-06. Where the tree's code lags or departs from [messages.md](messages.md).
+2026-12-13. Where the tree's code lags or departs from [messages.md](messages.md).
+
+- **Not yet:** 5, *By reference*: a gathering's live delegates reached by its requester task, and an introduction of two so reached (`gatherings.md`, 6) [in flight: change 40560].
 
 
 - **Not yet:** 6: a charter whose runs resume holding parts, read by a standing task's sessions, and every message offered to another task under it (`standing.md`, 5.4).

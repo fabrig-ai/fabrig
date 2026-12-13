@@ -1,10 +1,10 @@
 # tools: status
 
-2026-12-07. Where the tree's code lags or departs from [tools.md](tools.md).
+2026-12-13. Where the tree's code lags or departs from [tools.md](tools.md).
 
 
 
-- **Design departs:** 7, *decided*: the stock copy chat inherits a coder’s tools, so it is offered `decided` under Message, in its `answers` form alone, and not under the control family.
+- **Design departs:** 7, *decided*: the stock copy chat is offered `decided` in its `answers` form alone, under the message family as under control, where this section leaves `answers` optional: the questions it judges are its work's (`../copies/following.md`, 4).
 
 
 
