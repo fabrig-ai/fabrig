@@ -30,7 +30,15 @@ pub(super) fn offered(wait: bool) -> Offered {
     offer_in(adopted(unadopted_milestone()), wait)
 }
 
+pub(super) fn offered_goals(file: &[u8], slots: u32, timing: StoryLimits) -> Offered {
+    offer_goals_on_worker(adopted(unadopted_milestone_with(timing)), false, file, slots)
+}
+
 pub(super) fn unadopted_milestone() -> World {
+    unadopted_milestone_with(StoryLimits::default())
+}
+
+fn unadopted_milestone_with(timing: StoryLimits) -> World {
     // Lower the fake LLM prices so a goal with 20 can run.
     let mut model = stock::box_model();
     model.input_price = 1;
@@ -45,7 +53,7 @@ pub(super) fn unadopted_milestone() -> World {
         charter.policy.model = model.clone();
     }
     defaults.rules.minimum_run_spend = 1;
-    let mut world = World::configured_stock_limits(&defaults, &model, &limits);
+    let mut world = World::configured_stock_limits_with(&defaults, &model, &limits, timing);
     world.fake_env.limits.limits.files = 16;
     world.fake_env.limits.limits.content_bytes = 2048;
     world
@@ -55,8 +63,12 @@ fn offer_in(world: World, wait: bool) -> Offered {
     offer_goals(world, wait, GOALS)
 }
 
-fn offer_goals(mut world: World, wait: bool, file: &[u8]) -> Offered {
-    host_stock(&mut world);
+fn offer_goals(world: World, wait: bool, file: &[u8]) -> Offered {
+    offer_goals_on_worker(world, wait, file, 2)
+}
+
+fn offer_goals_on_worker(mut world: World, wait: bool, file: &[u8], slots: u32) -> Offered {
+    world.send(protocol::hello_with(CHANNEL, 0, slots, stock_bounds(), Box::new([])));
     let (chat, _, _) = started(begin_chat(&mut world, 180, chat_request()), b"chat");
     let mut run = first_turn(&mut world, chat);
     if wait {
@@ -94,7 +106,7 @@ fn offered_with_takes(takes: &[u8]) -> Offered {
     offer_in(world, false)
 }
 
-fn accept_milestone(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
+pub(super) fn accept_milestone(world: &mut World, call: forge_top::AcceptOffer) -> (u64, Box<[u64]>) {
     let answer = application(world, ACCEPT, u64::from(ACCEPT), Application::AcceptOffer(call));
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, goals, .. }) = answer else {
         panic!("{answer:?}")
@@ -472,9 +484,7 @@ fn the_copy_counts_milestone_goals_and_hears_its_goals_landing() {
 
 pub(super) fn land_goal(world: &mut World, first: u64) -> (u64, String) {
     let goal = first_turn(world, first);
-    let branch = goal.workspace.repositories[0].push.clone().expect("goal branch");
-    let head = world.run_push_edit(&goal, &branch, b"store.txt", b"Store layout", 1);
-    goal_landing::status(world, head, raw::Check::Passed);
+    push_goal_work(world, &goal, b"store.txt", b"Store layout");
     goal_landing::finish_run(
         world,
         &goal,
@@ -495,6 +505,12 @@ pub(super) fn land_goal(world: &mut World, first: u64) -> (u64, String) {
         world.tick();
     }
     (change, merge)
+}
+
+pub(crate) fn push_goal_work(world: &mut World, goal: &engine::Assignment, path: &[u8], words: &[u8]) {
+    let branch = goal.workspace.repositories[0].push.as_deref().expect("goal branch");
+    let head = world.run_push_edit(goal, branch, path, words, 1);
+    goal_landing::status(world, head, raw::Check::Passed);
 }
 
 #[test]
