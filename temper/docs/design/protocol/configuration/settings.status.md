@@ -2,7 +2,6 @@
 
 2026-12-13. Where the tree's code lags or departs from [settings.md](settings.md).
 
-- **Not yet:** 1 and 3: the stock's rule 1 still asks gate 1's agent review on every branch [in flight: change 40463].
 
 
 
