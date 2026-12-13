@@ -28,7 +28,8 @@ gives every wait its bound and names what happens at it.
   one, else its kind's figure from the `waits` table of the core's
   limits, else one of five reasons for none.
 - **A procedure reports its own** (6): its connector tells the core what
-  its task waits on, in the same record, and the core lists it as its own.
+  its task waits on, in the same record, and the core lists it as its own;
+  so may a connector for an agent task holding one of its topics.
 - **Old work starts its clock at the upgrade** (7): each kind's floor,
   kept once, is the earliest *since* a wait of that kind reads.
 
@@ -154,8 +155,8 @@ A closed set, so that every view, test and tool reads the same names.
     dependency;
   - while it waits in a resource's queue, that resource;
   - while its next run waits, what it waits for (`account` or `host`);
-  - while it is idle, its procedure's waits where its connector has
-    reported any (6), with or without a live delegate;
+  - while it is idle, the waits a connector has reported for it (6), a
+    procedure's or an agent task's, with or without a live delegate;
   - while it isn't working, each live delegate;
   - while it is idle with no live delegate and no report, `news`.
 
@@ -295,10 +296,21 @@ A closed set, so that every view, test and tool reads the same names.
   for each of its live procedure tasks after a start, as its catching up
   begins (`restart.md`). A read again that changes nothing reports
   nothing, so its wait keeps its *since*.
-- **The core keeps** each live procedure task's last report, in memory
+- **An agent task's too:** a connector reports, in the same record, for
+  a live agent task that holds a subscription to one of its topics
+  (`../tasks/messages.md`, 4), what it knows that task waits on: temper's
+  forge reports so a chat's wait for its offer's landing (temper's
+  `temper/docs/design/domain/copies/wake.md`, 5). It is listed while the
+  task is idle, its run parked (4), in place of its `news`, and it is
+  kept, replaced, dropped and reported again after a start as a
+  procedure's is. *Why:* the connector knows what moves such a task next
+  as it knows a procedure's, and one record keeps every view of what a
+  task waits on agreeing.
+- **The core keeps** each live task's last report, in memory
   alone, within its live tasks, and drops it when the task ends. A report
-  naming a task that isn't a live procedure of that connector, or past
-  its bounds, is refused whole, and the connector is told why.
+  naming a task that is neither a live procedure of that connector nor a
+  live agent task holding one of its topics, or past its bounds, is
+  refused whole, and the connector is told why.
 - **It lists them as its own:** the core floors their *since* (7) and
   makes a figure's bound from it, as for jig's kinds.
 - **One rule each, read by a world without a core:** what a report may

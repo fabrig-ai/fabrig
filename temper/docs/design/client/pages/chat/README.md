@@ -52,10 +52,13 @@
   the star faint and still. While the chat works, the status the browser
   draws working dots for (`conversation.md`, 1, *While it works*), "✦ Working",
   the star pulsing with the dots' animation and the line marked working.
-  While it waits on its delegates, the line says what it waits on whole,
+  While it waits on its delegates, or on its offer's landing
+  (`../../tui/pages/waiting.md`, 3, *Its offer's landing*), the line says
+  what it waits on whole,
   as the TUI's waiting row says it (`../../tui/pages/waiting.md`, 3, *The
   line*; the user, 2026-12-06), the star still: "✦ Waiting on a
   milestone: Agents judge; mechanics wait and prove · Running · 2 min",
+  "✦ Waiting on offer 1 to land · 2 min",
   its time ticking as the view's times do (`../../view.md`, 6); where
   its width runs out its title alone is cut, the lead, state and time
   kept, and its name keeps the whole words. It names no key.
