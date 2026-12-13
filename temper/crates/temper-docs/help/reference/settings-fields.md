@@ -480,7 +480,7 @@ Deployment-wide criteria for every covered landing.
 - sets:[6] u8;Legacy path sets; omit or pass []. Write path rules in `.temper/ways.toml`.
 
 ## landing-gate
-Each change needs agent review, or a repository check without CI.
+An agent review, or a repository check without CI, for changes covered by the rule.
 - number:u32;agent review's or repository check's gate number.
 - blocking:bool;Whether this gate must pass before the change lands.
 - freshness:choice;Heads where a verdict counts. `exact`: Given head only. `clean`: Also later heads from cleanly merged updates.

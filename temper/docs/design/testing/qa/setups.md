@@ -19,9 +19,9 @@ and adds to them is `places.md`.
   scripts.
 - **Ctl alone** (section 2): `ctl-hello`, from a fresh box by ctl lines
   alone, Hello on the fake Forgejo and the box's fake model the person's
-  account, its scripts a review's approving verdict, so that a ctl
-  case's change lands by the project's stock rule; it walks in a ctl
-  session.
+  account. Handed changes land by the stock rule without review; the
+  setup keeps an approving script for work that asks for a review. It
+  walks in a ctl session.
 - **A chat's offer landed** (section 2): `chat-landed`, by ctl alone on
   the box's generated scripts, a chat in its own copy writing a file and
   delivering it, and its person's accept landing it.
@@ -76,7 +76,7 @@ and adds to them is `places.md`.
 | `welcome` | none | its check alone | a fresh box's root showing "No project yet" and "Set up temper", nothing connected |
 | `project-landing` | `welcome` | `ctl project make Hello`; `ctl forge connect forgejo-admin {forgejo.admin} --first work/hello --project Hello --api {forgejo.api} --git {forgejo.git} --git-program {git}`, waited until `work/hello` is adopted; `ctl account add-key 1 {model.key} --key qa-model`; `ctl account list --until usable`; its check a `web see` of Hello's home naming `work/hello` | Hello, `work/hello` its home on the box's fake Forgejo, the box's fake model key added through ctl |
 | `chat-draft` | `project-landing` | opens `/chats`, creates a chat, asks for Away mode and presses "+ Draft"; checks the draft's answer and path | Hello's first chat with its first Away mode draft written |
-| `ctl-hello` | none | `project-landing`'s three ctl lines; `ctl account add-key 1 {model.key} --key qa-model`; `ctl account list --until usable`; its check, after `check`, `ctl project show Hello` and `ctl account list --until usable` | Hello, `work/hello` its home on the box's fake Forgejo, the box's fake model the person's account, and any change's review answered approving |
+| `ctl-hello` | none | `project-landing`'s three ctl lines; `ctl account add-key 1 {model.key} --key qa-model`; `ctl account list --until usable`; its check, after `check`, `ctl project show Hello` and `ctl account list --until usable` | Hello, `work/hello` its home on the box's fake Forgejo, the box's fake model the person's account, with an approving script for any review a case asks for |
 
 - **`ctl-hello`, ctl alone:** the catalogue's first recipe whose chain
   holds no `web` and no `tui` line, so that triage with neither surface
@@ -121,11 +121,12 @@ and adds to them is `places.md`.
   turn beyond its review, a goal's or a chat's, gives those scripts in
   a child recipe (`places.md`, 6).
 - **What it serves:** ctl's `change`, `landing`, `repository` and
-  `project` groups on a change that lands by the stock rule, gate 1's
-  review approving: a branch a case's `forge push` makes and
-  `ctl work start --from` hands to the first offered way taking `diff`
-  (`../../draft/ways-only.md`, 4.5), and any
-  change the person funds whose only model turns are its review's.
+  `project` groups on a change that lands by the stock rule: a branch a
+  case's `forge push` makes and `ctl work start --from` hands to the first
+  offered way taking `diff`, stock `land` (`../../draft/ways-only.md`,
+  4.5). It lands after CI and up to date, without calling the model. The
+  script also serves changes the person funds whose only model turns are
+  requested reviews.
 - **`chat-landed`, a chat's offer landed** (QA gaps 65 and 71, the
   request of 2026-11-30): from `hello-made`'s Hello on a fresh box, by
   ctl alone, its chain holding no `scripts.json`, so that the box's
@@ -263,7 +264,7 @@ From `temper/testing/temper-recordings/b0/`, the rung's walk
 |---|---|---|---|
 | `widget` | `project-landing` | `ctl project make widget`; `ctl repository make --project widget --forge 1 playground/widget`, waited until adopted; then `forge commit forgejo playground/widget` of the B0 fixture's `forge.json` tree, `README.md`, `src/main.rs` and `.forgejo/workflows/check.yml`, from its `files/`, each as the tree holds it, then `forge checks forgejo playground/widget`; its check a `web see` of widget's project | the project widget, `playground/widget` its home on the fake Forgejo holding the widget the rungs start from, beside Hello (`../../../development/acceptance.md`, 5) |
 | `b0-plan` | `widget` | the person's request, `person.json`'s `request`, in a chat of widget's project through ctl, waited until the work's question is in the inbox; its check a `web see` of the question's words | the work's plan asked and waiting for its go-ahead, nothing pushed |
-| `b0-landed` | `b0-plan` | the person's answer, `person.json`'s `answer`, through ctl's inbox, waited until the chat's last word; its check a `web see` of `person.json`'s `last_word` | the change landed on `main` with CI green and an agent's review passed, the chat saying so |
+| `b0-landed` | `b0-plan` | the person's answer, `person.json`'s `answer`, through ctl's inbox, waited until the chat's last word; its check a `web see` of `person.json`'s `last_word` | the change landed on `main` with CI green, no agent review in the stock `goal` way, the chat saying so |
 
 - **`widget`'s tree** is the fixture's, committed by the person rather
   than given by `--playground`, which only an owned Forgejo takes; the
@@ -283,7 +284,7 @@ From `temper/testing/temper-recordings/b1/`, the rung's walk
 | Recipe | After | Its lines | Reaches |
 |---|---|---|---|
 | `b1-plan` | `widget` | first the person's gate: `forge commit forgejo playground/widget` (`../../client/drive.md`, 3.5) with the walk's message, "CI: each pull request adds changes/<its number>.md", of three files from its `files/`: the two gate files of the fixture's `forge.json` tree, its workflow `ci.yml` under `.forgejo/workflows/` and its contributing guide, each as the tree holds it, and `.fake-forge/ci`, reading `pull-file changes/{pull}.md`; then `forge checks forgejo playground/widget`; then the person's request, `person.json`'s `request`, in a chat of widget's project through ctl, waited until the work's question is in the inbox; then open the question detail at its address and see the plan's words there. Its restored check waits for the inbox and sees widget on Home | widget gated on `main`, its push's checks settled, and the work's plan asked and waiting for its go-ahead, nothing pushed |
-| `b1-landed` | `b1-plan` | the person's answer, `person.json`'s `answer`, through ctl's inbox, waited until the chat's last word; its check a `web see` of the chat's last word, as the twin's last chat turn gives it | the change landed on `main` after its first CI failed and temper's repair passed on the same pull request, an agent's review passed, the chat saying so |
+| `b1-landed` | `b1-plan` | the person's answer, `person.json`'s `answer`, through ctl's inbox, waited until the chat's last word; its check a `web see` of the chat's last word, as the twin's last chat turn gives it | the change landed on `main` after its first CI failed and temper's repair passed on the same pull request, no agent review in the stock `goal` way, the chat saying so |
 
 - **The gate is the twin's,** not today's text of
   `../../../development/acceptance.md`, 7: the fixture's walk met the
@@ -334,8 +335,10 @@ machinery alone. A root recipe, at a deployment's place
   connected as its admin with its first repository `work/hello`, by the
   same ctl line as `project-landing`'s (section 2), waited until it is
   adopted; then `forge commit forgejo work/hello` of its `files/`
-  `.temper/landing.toml`, whose `[landing]` lands by `turn` at a `batch`
-  of 2 (`../../protocol/landing-file.md`, 4), and `.temper/ci.toml`,
+  `.temper/landing.toml`, with an explicit clean-freshness blocking review
+  rule so the review latch also works with handed changes, and `[landing]`
+  landing by `turn` at a `batch` of 2 (`../../protocol/landing-file.md`, 4),
+  and `.temper/ci.toml`,
   whose gate is `gate`, workflow `gate.yml`, blocking
   (`../../protocol/ci-file.md`, 3), with `.forgejo/workflows/gate.yml`,
   which the file's judgement asks to be in the tree (5 there), one
@@ -416,8 +419,9 @@ tui lines (`../../draft/archive/landed-qa.execution.md`, Q7).
 
 `ctl-hello`'s state (section 2) at a deployment's place: Hello on the
 place's fake Forgejo with `work/hello` its home, the fake model the
-person's own key account, and any change's review answered approving,
-so that a change the person opens lands by Hello's stock rule. A root,
+person's own key account, and an approving script for work that asks for
+review. The stock `land` way lands after CI and up to date, with no review.
+A root,
 so that a place of the deployment's kind serves ctl cases on a change
 that lands by the stock rule, which `turn-landing` does not
 (section 7; the user, 2026-11-16). It and `ctl-hello` are one setup at

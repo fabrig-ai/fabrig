@@ -56,14 +56,14 @@ Stock maps admin to maintainer (1), write to member (2), read to observer (3);
 use the mapped human role in the rule. Owner (0) is reserved for the project
 owner; never map all permissions to owner. Changing policy 1 affects future
 projects; re-adoption does not replace existing project roles. temper's own
-forge writer never counts, even with an existing role. Or leave approvals
-out and use agent review alone.
+forge writer never counts, even with an existing role.
 Membership can change later; only known people with the role at the merge
 count.
 
-When the home file holds no rules, the project uses the stock rule 1: every branch of each of its
-repositories, enforcing CI passed, up to date, and gate 1, an agent's
-review, blocking and fresh at a clean head; no approvals. To change it, land a file with rules of your own.
+When the home file holds no rules, the project uses stock rule 1. It
+requires passing CI and an up-to-date head on every branch of each of
+its repositories, with no gates or approvals. Reviews a way names are
+separate; see temper help change.
 The deployment has no rule of its own until its owners add one; its rules
 add to every project's.
 
@@ -71,8 +71,20 @@ add to every project's.
 
 Use `temper ctl settings apply` to change deployment rules. To change
 a project's rules, land `.temper/landing.toml` in its home repository.
-To require more, such as a person's approval or a second gate, add it
-to a rule.
+To require an agent review on every landing, including `land`, put a
+rule covering every branch in the home's `.temper/landing.toml`:
+
+```toml
+[[rules]]
+pattern = { segments = ["branch"], last = "open", value = "" }
+enforce = true
+ci = true
+up_to_date = true
+gates = [{ number = 1, blocking = true, freshness = "clean" }]
+```
+
+A home file with rules of its own replaces the project's stock rule.
+To also require a person's approval, see temper help review-before-landing.
 
 The deployment's rules contain two standing requirements on the forge's
 merge: requirement 5 checks the landing rules, guarded; requirement 6

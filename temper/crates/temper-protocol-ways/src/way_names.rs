@@ -717,7 +717,7 @@ const GATE_TARGET: &[Row] = &[
     row(
         b"base",
         DEFAULT_GATE_NAMES,
-        b"The stock's `review` gate",
+        b"The stock `review` gate for ways that use this default; stock rule 1 adds no review",
         b"Set default reviews for landing into the repository's landing branch.",
     ),
     row(

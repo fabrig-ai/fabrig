@@ -251,9 +251,8 @@ temper ctl DIR change show CHANGE --until landed --timeout 3600
 temper ctl DIR change show CHANGE
 ```
 
-Starter CI passes.
-The pull request printed by `change show` has its diff, CI runs and
-logs; temper's review gate is read with `change show`.
+Read the diff, CI runs and logs on the printed pull request.
+The stock `land` offer needs green CI and an up-to-date head, not review.
 
 Expect: `change CHANGE · work/hello on forge FORGE · `, branch and `into main`,
 then `met`; `change show` names its step, `landed`, and merge commit.

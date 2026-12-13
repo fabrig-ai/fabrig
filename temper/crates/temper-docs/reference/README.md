@@ -140,8 +140,8 @@ Afterwards, remove `FILE`, `reference-*.json` and `reference-authority.jq`.
 
 Put rule 1 in the case project's home repository, in `.temper/landing.toml`,
 and land it like any change to the home. It applies to `main` alone, in place
-of the stock's rule 1 over every branch, whose CI and review would hold merges
-into goal branches. As in this repository's `.temper/landing.toml`, put this
+of the stock's rule 1 over every branch, whose CI and up-to-date requirements
+would hold merges into goal branches. As in this repository's `.temper/landing.toml`, put this
 first among the `[[rules]]` (use `format = 1` for a new file):
 
 ```toml

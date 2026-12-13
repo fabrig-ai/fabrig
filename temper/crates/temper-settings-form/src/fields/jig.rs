@@ -109,7 +109,7 @@ pub static FORMS: [Form; 90] = [
     },
     Form { shape: Shape::Observed, name: b"observed", choice: Choice::Every, line: b"Requirement judged from facts read before the effect." },
     Form { shape: Shape::LandingRule, name: b"landing-rule", choice: Choice::Every, line: b"Deployment-wide criteria for every covered landing." },
-    Form { shape: Shape::LandingGate, name: b"landing-gate", choice: Choice::Every, line: b"Each change needs agent review, or a repository check without CI." },
+    Form { shape: Shape::LandingGate, name: b"landing-gate", choice: Choice::Every, line: b"An agent review, or a repository check without CI, for changes covered by the rule." },
     Form { shape: Shape::LandingApproval, name: b"landing-approval", choice: Choice::Every, line: b"Distinct project role holders approve by forge reviews." },
     Form { shape: Shape::LandingPattern, name: b"landing-pattern", choice: Choice::Every, line: b"Base segments and final segment/prefix. Project rules may start at `branch` across their repositories." },
     Form { shape: Shape::LandingLast, name: b"landing-last", choice: Choice::One { words: &[] }, line: b"Final resource segment, in hex." },
