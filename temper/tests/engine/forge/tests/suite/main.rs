@@ -15,6 +15,7 @@ mod exclusions;
 mod follow_check;
 mod follows;
 mod goal_branch_restart;
+mod goal_siblings;
 mod green;
 mod history_world;
 mod hooks;
@@ -67,6 +68,7 @@ mod fuzzy {
     mod ci;
     mod copies;
     mod gate_keys;
+    mod goal_siblings;
     mod goal_start;
     mod history;
     mod lagging;

@@ -7,7 +7,7 @@ use skein_world::{
 };
 
 impl World {
-    /// The ordinary connector fixture, with independent fault and scheduling streams.
+    /// The ordinary connector fixture, with independent streams and the supplied fake's pull-base behaviour.
     #[must_use]
     pub fn new_in(streams: &Streams, config: forge::Config) -> World {
         Self::configured_repositories(
@@ -17,7 +17,7 @@ impl World {
             Some(skein_forge_client::Writer { forge: REPO.forge, author: 1 }),
             None,
             false,
-            4,
+            config.limits.branches,
             false,
             None,
             config,
