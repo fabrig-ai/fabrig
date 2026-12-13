@@ -111,6 +111,65 @@ fn an_unbound_program_root_is_closed_by_the_shell() {
 }
 
 #[test]
+fn kernel_operations_count_the_most_resources_prepare_can_adopt() {
+    use skein_io::kernel::Fd;
+    use skein_lib::Secret;
+    use skein_shell::Host;
+    use smith_protocol_program::backend::RunFiles;
+
+    for bound in [false, true] {
+        let mut document = program_document();
+        if bound {
+            document["endpoints"][0]["program"] = "claude_code".into();
+        }
+        let configuration = from_value(document.clone()).expect("configured program");
+        let directories = configuration.service.limits.domain.run.directories;
+        let maximum = crate::config::kernel_operations(&configuration).expect("bounded operations");
+        let program = |directory| crate::ProgramResources {
+            relay: "/fixture/relay".into(),
+            entropy: Secret::new(Box::new([7; 32])),
+            directory,
+        };
+        let agent = crate::Agent::with_host_places(
+            configuration,
+            crate::Resources {
+                roots: Some(
+                    (0..directories)
+                        .map(|root| {
+                            Fd::new(10_i32.checked_add(i32::try_from(root).expect("fixture fd")).expect("fixture fd"))
+                        })
+                        .collect(),
+                ),
+                error: Some(Fd::new(3)),
+                programs: Some(program(Some(Fd::new(4)))),
+                ..super::resources()
+            },
+            false,
+            RunFiles::Host { root: Fd::new(5), path: b"/fixture/run-files".as_slice().into() },
+            Box::new(std::io::sink()),
+        )
+        .expect("agent with every inherited face");
+        assert_eq!(agent.operations(), maximum, "bound program: {bound}");
+
+        let configuration = from_value(document).expect("configured program");
+        let agent = crate::Agent::new(
+            configuration,
+            crate::Resources { programs: Some(program(None)), ..super::resources() },
+            Box::new(std::io::sink()),
+        )
+        .expect("only the program's required relay and entropy");
+        // Bound roots are already charged to program_operations; an unbound root is another extra.
+        assert_eq!(maximum.checked_sub(agent.operations()), directories.checked_add(if bound { 2 } else { 3 }));
+    }
+
+    let configuration = from_value(shaped_document()).expect("native only");
+    let directories = configuration.service.limits.domain.run.directories;
+    let maximum = crate::config::kernel_operations(&configuration).expect("bounded operations");
+    let agent = crate::Agent::new(configuration, super::resources(), Box::new(std::io::sink())).expect("no extras");
+    assert_eq!(maximum.checked_sub(agent.operations()), directories.checked_add(2), "no program root");
+}
+
+#[test]
 fn an_unsafe_program_directory_logs_its_startup_refusal_once() {
     use crate::program::{Refusal, Unsafe};
     use skein_lib::Secret;

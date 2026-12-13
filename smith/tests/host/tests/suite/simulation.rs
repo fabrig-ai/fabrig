@@ -242,6 +242,7 @@ fn a_failed_process_spawn_keeps_the_bounded_operator_tail() {
     world.spawn(start());
     world.event(Input::Process(process::Event::Unspawned {
         owner: world.owner(),
+        exit: None,
         detail: (0..100u8).collect::<Vec<u8>>().into_boxed_slice(),
     }));
     assert_eq!(world.seen.gone, Some(End::Unspawned));

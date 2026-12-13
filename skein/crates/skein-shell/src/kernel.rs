@@ -13,10 +13,40 @@ use crate::{readiness, system};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Config {
     /// The most operations in flight at once, cancels included, as io's
-    /// operation slab counts them (runtime/kernel.md, 5). Both rings are
-    /// sized from it, so the completion queue cannot overflow, and
-    /// [`crate::Kernel::submit`] takes no record past it.
+    /// operation slab counts them (runtime/kernel.md, 5). The ring's
+    /// completion queue holds them all; its submission queue only stages a
+    /// batch of up to 64. [`crate::Kernel::submit`] takes no record past the
+    /// in-flight bound.
     pub operations: u32,
+}
+
+/// Bytes pinned by the Linux ring for this operation bound, using 4096-byte
+/// pages (runtime/shell.md, 3). Returns zero on macOS, which has no ring.
+#[must_use]
+pub fn ring_bytes(operations: u32) -> u64 {
+    #[cfg(target_os = "linux")]
+    {
+        ring::ring_bytes(operations)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = operations;
+        0
+    }
+}
+
+/// The process's soft locked-memory limit in bytes. Returns `None` when
+/// unlimited, unreadable, or on macOS, which has no ring.
+#[must_use]
+pub fn locked_memory_limit() -> Option<u64> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::posix::parent_death::locked_memory_limit()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        None
+    }
 }
 
 /// Whether [`crate::Kernel::submit`] blocks for a completion, and until when.
@@ -57,7 +87,11 @@ impl fmt::Display for OpenError {
         match self {
             OpenError::NoOperations => write!(f, "the kernel is configured for no operations"),
             OpenError::Setup(errno) => {
-                write!(f, "io_uring could not be set up: {}", io::Error::from_raw_os_error(*errno))
+                write!(f, "io_uring could not be set up: {}", io::Error::from_raw_os_error(*errno))?;
+                if *errno == libc::ENOMEM {
+                    f.write_str("; the user's locked-memory limit, ulimit -l, may be full")?;
+                }
+                Ok(())
             }
             OpenError::Missing(name) => write!(f, "the kernel is below 6.12: io_uring has no {name}"),
             OpenError::BelowFloor => {
@@ -272,6 +306,46 @@ mod tests {
     use super::falls_back;
     use super::{Backend, Chosen};
     use crate::OpenError;
+    #[cfg(target_os = "linux")]
+    use crate::{locked_memory_limit, ring_bytes};
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ring_bytes_matches_the_planned_figures() {
+        // Pinned bytes for the two page-aligned regions.
+        for (operations, bytes) in [(4942, 139_264), (3534, 73_728), (512, 16_384), (64, 8192), (22, 8192)] {
+            assert_eq!(ring_bytes(operations), bytes, "ring for {operations} operations");
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn locked_memory_limit_reads_the_soft_process_limit() {
+        let limits = std::fs::read_to_string("/proc/self/limits").expect("read this process's limits");
+        let locked = limits.lines().find_map(|line| line.strip_prefix("Max locked memory")).expect("memlock row");
+        let soft = locked.split_whitespace().next().expect("soft limit column");
+        let expected = if soft == "unlimited" { None } else { Some(soft.parse().expect("soft limit in bytes")) };
+        assert_eq!(locked_memory_limit(), expected, "the process's soft limit, not the hard limit");
+    }
+
+    #[test]
+    fn ring_setup_memory_failure_names_the_locked_memory_limit() {
+        assert_eq!(
+            OpenError::Setup(libc::ENOMEM).to_string(),
+            "io_uring could not be set up: Cannot allocate memory (os error 12); the user's locked-memory limit, ulimit -l, may be full",
+            "only a memory refusal points at the locked-memory limit"
+        );
+    }
+
+    #[test]
+    fn ring_setup_permission_failure_still_names_the_errno() {
+        let errno = std::io::Error::from_raw_os_error(libc::EPERM);
+        assert_eq!(
+            OpenError::Setup(libc::EPERM).to_string(),
+            format!("io_uring could not be set up: {errno}"),
+            "a permission refusal does not point at the locked-memory limit"
+        );
+    }
 
     #[test]
     fn only_setup_refusals_fall_back() {

@@ -50,9 +50,7 @@ fn run(captured: &Capture, version: &'static str, commit: &'static str) -> Resul
             &captured.environment,
         ))),
         Command::Run { configuration } => {
-            crate::run(AGENT.binary, &configuration, &captured.environment, &captured.working)
-                .map(ExitCode::from)
-                .map_err(|why| (1, why))
+            Ok(ExitCode::from(crate::run(AGENT.binary, &configuration, &captured.environment, &captured.working)))
         }
         Command::List { configuration } => {
             crate::list(LIST_WORDS, &configuration).map(ExitCode::from).map_err(|why| (1, why))

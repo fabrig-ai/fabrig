@@ -671,6 +671,7 @@ impl HostIo {
                     self.failed = true;
                     host_events.push(host::Input::Process(host::process::Event::Unspawned {
                         owner,
+                        exit: None,
                         detail: Box::from(&b"invalid channel"[..]),
                     }));
                     return;
@@ -783,8 +784,8 @@ fn to_host_event(event: protocol::ProcessEvent, live: &mut crate::live::Live) ->
         protocol::ProcessEvent::Spawned { agent, process } => {
             host::Input::Process(host::process::Event::Spawned { owner: agent, process })
         }
-        protocol::ProcessEvent::Unspawned { agent, detail } => {
-            host::Input::Process(host::process::Event::Unspawned { owner: agent, detail })
+        protocol::ProcessEvent::Unspawned { agent, exit, detail } => {
+            host::Input::Process(host::process::Event::Unspawned { owner: agent, exit: to_host_exit(exit), detail })
         }
         protocol::ProcessEvent::Exited { agent, exit } => {
             host::Input::Process(host::process::Event::Exited { owner: agent, exit: to_host_exit(exit) })

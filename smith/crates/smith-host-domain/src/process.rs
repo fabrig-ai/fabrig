@@ -7,18 +7,18 @@ use crate::{Down, Exit, Signal, Up};
 use alloc::boxed::Box;
 use skein_lib::{Time, Token};
 
+/// The agent's temporary failure exit code when its startup kernel has no room.
+pub const NO_ROOM_EXIT: u8 = 75;
+
 /// Process and channel terminals sent by the lower adapter.
 #[derive(PartialEq, Eq, Debug)]
-#[cfg_attr(
-    target_pointer_width = "64",
-    expect(clippy::large_enum_variant, reason = "the bounded queue owns the received turn directly")
-)]
 pub enum Event {
     /// Terminal of lower Spawn; process owns its tree.
     Spawned { owner: Token, process: Token },
     /// Terminal of lower Spawn; no process resources remain.
     Unspawned {
         owner: Token,
+        exit: Option<Exit>,
         /// Operator tail kept up to `Limits::detail_bytes`.
         detail: Box<[u8]>,
     },

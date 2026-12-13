@@ -2278,6 +2278,7 @@ impl World {
             worker::Request::Paused { .. }
             | worker::Request::Git { .. }
             | worker::Request::AgentSignalled { .. }
+            | worker::Request::AgentNoRoom { .. }
             | worker::Request::AgentStopped { .. }
             | worker::Request::Unprepared { .. }
             | worker::Request::FenceRefused { .. }

@@ -437,12 +437,12 @@ fn run_with_stdout(
             return box_status(box_command::run(&directories, echo, front, record, environment));
         }
         Command::Agent { configuration } => {
-            return temper_agent_shell::run(
+            return Ok(temper_agent_shell::run(
                 "temper internal agent",
                 &configuration,
                 environment,
                 &Ok(path(working).into()),
-            );
+            ));
         }
         Command::AgentList { configuration } => {
             return temper_agent_shell::list("temper internal agent-list", &configuration);

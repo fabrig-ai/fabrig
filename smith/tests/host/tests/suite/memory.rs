@@ -435,7 +435,7 @@ fn maximum_carried_start_messages_are_owned_and_priced_during_spawn() {
         measured.meter.held() >= u64::from(limits.messages) * (limits.message_bytes - 2),
         "message payloads remain retained until spawn settles"
     );
-    measured.step(Input::Process(process::Event::Unspawned { owner, detail: Box::default() }), false);
+    measured.step(Input::Process(process::Event::Unspawned { owner, exit: None, detail: Box::default() }), false);
     measured.domain.reclaim();
     assert_eq!(measured.domain.agents(), 0);
 }

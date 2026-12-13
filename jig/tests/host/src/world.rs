@@ -1,5 +1,6 @@
 mod jobs;
 use jig_domain_host::FromAgent;
+use jig_domain_host::FromAgent::{Gone, StartTransient};
 use jig_domain_host::ToAgent;
 use jig_domain_host::{LinkDown, LinkUp};
 use jig_domain_link::{Hello, JobBound};
@@ -675,7 +676,7 @@ impl World {
                 };
                 Taken::Called { owner: *owner, call: crate::fixtures::callback(call), delivery }
             }
-            Event::Agent(FromAgent::Gone { owner, detail: _ }) => Taken::Gone { owner: *owner },
+            Event::Agent(Gone { owner, .. } | StartTransient { owner, .. }) => Taken::Gone { owner: *owner },
             Event::Delivered { owner, delivery: _ } => Taken::Delivered { call: *owner },
             Event::Saved { owner, at: _ } => Taken::Saved { owner: *owner },
             Event::Prepared { owner, workspace: _ } => Taken::Prepared { owner: *owner, prepared: true },

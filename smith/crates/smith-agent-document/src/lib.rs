@@ -10,6 +10,7 @@ pub mod program;
 pub mod config;
 pub mod trace;
 
+pub use config::kernel_operations;
 pub use smith_agent_profile::host_limits;
 
 #[cfg(test)]

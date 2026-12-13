@@ -235,6 +235,7 @@ impl World {
             | Request::Paused { .. }
             | Request::ResultsIgnored { .. }
             | Request::AgentSignalled { .. }
+            | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. } => None,

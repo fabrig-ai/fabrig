@@ -86,7 +86,7 @@ pub const fn unstarted(end: smith::End) -> Option<&'static [u8]> {
             smith::Invalid::Grants => b"grants",
             smith::Invalid::Limits => b"limits",
         }),
-        smith::End::Unspawned | smith::End::Exited { .. } | smith::End::Settled => None,
+        smith::End::Unspawned | smith::End::NoRoom | smith::End::Exited { .. } | smith::End::Settled => None,
     }
 }
 

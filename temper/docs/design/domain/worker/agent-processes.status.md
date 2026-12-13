@@ -1,6 +1,6 @@
 # agent-processes: status
 
-2026-12-08. Where the tree's code lags or departs from [agent-processes.md](agent-processes.md).
+2026-12-13. Where the tree's code lags or departs from [agent-processes.md](agent-processes.md).
 
 
 - **Not yet:** 1, *Its build places too, and its bound counts only them*: fabrig's check takes a hold's first line as held, a `waiting` line included, and tells smith of no wait (`tools/tiers/run`, `hold`) [in flight: change 9657].

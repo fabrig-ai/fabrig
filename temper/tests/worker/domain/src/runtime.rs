@@ -307,6 +307,7 @@ impl World {
             Request::Paused { .. }
             | Request::Git { .. }
             | Request::AgentSignalled { .. }
+            | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. } | Request::FenceRefused { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.

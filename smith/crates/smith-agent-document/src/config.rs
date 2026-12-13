@@ -54,6 +54,33 @@ pub struct Configuration {
     pub declarations: service::profile::Configuration,
 }
 
+/// The most kernel operations an agent of this configuration needs, including inherited resources.
+#[must_use]
+pub fn kernel_operations(configuration: &Configuration) -> Option<u32> {
+    service::program_operations(&configuration.service)?.checked_add(extra_operations(
+        configuration,
+        configuration.service.limits.domain.run.directories,
+        true,
+        true,
+        true,
+    )?)
+}
+
+/// Additional operations for the inherited resources the shell closes itself.
+#[must_use]
+pub fn extra_operations(
+    configuration: &Configuration,
+    roots: u32,
+    error: bool,
+    run_files: bool,
+    program_root: bool,
+) -> Option<u32> {
+    let program = configuration.service.program.as_ref();
+    // A bound program's root is included in its reservation. Without a declaration there is no program root.
+    let unbound_root = program_root && program.is_some() && service::programs::bound(program).is_none();
+    roots.checked_add(u32::from(error))?.checked_add(u32::from(run_files))?.checked_add(u32::from(unbound_root))
+}
+
 /// Validated configuration values awaiting endpoint resolution and trust loading.
 /// Decoding retains names and trust sources; it performs no DNS or filesystem effects.
 pub struct Decoded {

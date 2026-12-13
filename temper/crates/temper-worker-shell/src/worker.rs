@@ -130,6 +130,7 @@ fn from_figures_with_programs(
         prepare_reach(&part, &runtime, &prepared, directories, programs, sources.dump.as_deref(), None, owned);
     let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
         .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
+    service.start_memlock(prepared.memlock(service.operations()));
     if sources.reuse {
         service.reuse_workspaces();
     }

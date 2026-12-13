@@ -9,6 +9,12 @@ impl crate::Service {
         }
     }
 
+    pub fn start_memlock(&mut self, budget: Option<temper_worker_service::Memlock>) {
+        if let Some(worker) = &mut self.worker {
+            worker.start_memlock(budget);
+        }
+    }
+
     pub fn restrict_failed(&mut self, why: skein_io::kernel::Unenforced) {
         self.worker.as_mut().expect("only a local worker probes at startup").restrict_failed(why);
     }

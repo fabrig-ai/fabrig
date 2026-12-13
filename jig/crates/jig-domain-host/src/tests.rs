@@ -51,9 +51,13 @@ struct Harness {
 
 impl Harness {
     fn new() -> Self {
+        Self::with_limits(LIMITS)
+    }
+
+    fn with_limits(limits: Limits) -> Self {
         Self {
-            domain: Hub::new(&LIMITS),
-            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: LIMITS },
+            domain: Hub::new(&limits),
+            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
             out: Queue::uncapped(),
         }
     }
@@ -906,28 +910,33 @@ fn a_refused_starts_words_keep_only_the_bounded_detail_tail() {
     );
 }
 
-#[test]
-fn gone_while_starting_still_answers_an_unstarted_agent_failure() {
-    let mut h = Harness::new();
-    let (owner, workspace) = pending_start(&mut h, 1);
-    let requests = h.step(Event::Agent(crate::FromAgent::Gone { owner, detail: b"exit".as_slice().into() }));
+const START_RUN: u64 = 1;
+const START_ATTEMPT: Token = Token::new(1001);
+
+fn assert_start_failure(
+    requests: &[Request],
+    workspace: Token,
+    failure: Failure,
+    detail: &[u8],
+    refused: Box<[Refused]>,
+) {
     assert_eq!(
-        requests.as_ref(),
+        requests,
         &[
             Request::Release { workspace },
             Request::Up(LinkUp::Answer {
-                run: Token::new(1),
-                attempt: Token::new(1001),
+                run: Token::new(START_RUN),
+                attempt: START_ATTEMPT,
                 answer: crate::RunAnswer {
                     bound: None,
                     cut: Box::new([]),
                     turns: 0,
                     spent: 0,
                     read: None,
-                    refused: Box::new([]),
+                    refused,
                     ending: crate::Ending::Failed {
-                        failure: Failure::Agent(crate::AgentFailure::Unstarted),
-                        detail: b"exit".as_slice().into(),
+                        failure,
+                        detail: Box::from(detail),
                         work: Work { left: None, saved: None },
                         model: None,
                     },
@@ -935,6 +944,46 @@ fn gone_while_starting_still_answers_an_unstarted_agent_failure() {
             }),
         ]
     );
+}
+
+#[test]
+fn gone_while_starting_still_answers_an_unstarted_agent_failure() {
+    let mut h = Harness::new();
+    let (owner, workspace) = pending_start(&mut h, START_RUN);
+    let detail = b"exit";
+    let requests = h.step(Event::Agent(crate::FromAgent::Gone { owner, detail: Box::from(detail.as_slice()) }));
+    assert_start_failure(&requests, workspace, Failure::Agent(crate::AgentFailure::Unstarted), detail, Box::new([]));
+}
+
+#[test]
+fn a_transient_start_ends_with_the_bounded_preparation_failure() {
+    const WHY: &[u8] = b"the agent could not start: the user's locked-memory limit, ulimit -l, is full; \
+        raise memlock in /etc/security/limits.conf";
+    let full_detail_bytes = u32::try_from(WHY.len()).expect("the reason fits in a detail bound");
+    for (detail_bytes, detail) in [(full_detail_bytes, WHY), (LIMITS.detail_bytes, b"its.conf")] {
+        let mut h = Harness::with_limits(Limits { detail_bytes, ..LIMITS });
+        let (owner, workspace) = pending_start(&mut h, START_RUN);
+        let name = Token::new(42);
+        h.step(fixtures::inbound(Token::new(START_RUN), START_ATTEMPT, name, Box::from(b"question".as_slice())));
+        let requests = h.step(Event::Agent(crate::FromAgent::StartTransient { owner, why: Box::from(WHY) }));
+        assert_start_failure(
+            &requests,
+            workspace,
+            Failure::Unprepared(Preparation::Transient),
+            detail,
+            Box::new([Refused { name, reason: MessageRefusal::Ending }]),
+        );
+    }
+}
+
+#[test]
+fn a_transient_start_after_cancel_keeps_the_cancellation() {
+    let mut h = Harness::new();
+    let (owner, workspace) = pending_start(&mut h, START_RUN);
+    assert!(h.step(Event::Down(LinkDown::Cancel { run: Token::new(START_RUN), attempt: START_ATTEMPT })).is_empty());
+    let why = b"memlock";
+    let requests = h.step(Event::Agent(crate::FromAgent::StartTransient { owner, why: Box::from(why.as_slice()) }));
+    assert_start_failure(&requests, workspace, Failure::Cancelled(Reason::Engine), why, Box::new([]));
 }
 
 #[test]

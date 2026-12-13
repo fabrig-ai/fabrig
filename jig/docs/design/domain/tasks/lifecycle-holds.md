@@ -9,7 +9,8 @@
     transcript the agent could not use (../engine/executors-transcripts.md, 1);
   - *infrastructure:* a preparation that failed for now because a system
     it needs did: a workspace its host could not prepare for now
-    (../hosts/hub.md, 3), for a run or a job alike, or a brief's required
+    (../hosts/hub.md, 3), for a run or a job alike, or an agent its host
+    could not start for now (../hosts/charters.md, 4), or a brief's required
     section whose system failed for now or that was not gathered by the
     brief's deadline (../engine/briefs.md, 1.1), or a dependency's or
     input's result whose load the store answered busy (the same); or a run whose model's

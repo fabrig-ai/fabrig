@@ -357,9 +357,13 @@ impl HostService {
             protocol::ProcessEvent::Spawned { agent, process } => {
                 self.domain_events.push(host::Input::Process(host::process::Event::Spawned { owner: agent, process }));
             }
-            protocol::ProcessEvent::Unspawned { agent, detail } => {
+            protocol::ProcessEvent::Unspawned { agent, exit, detail } => {
                 self.observations.push(Observation::Unspawned);
-                self.domain_events.push(host::Input::Process(host::process::Event::Unspawned { owner: agent, detail }));
+                self.domain_events.push(host::Input::Process(host::process::Event::Unspawned {
+                    owner: agent,
+                    exit: smith_local_service::to_host_exit(exit),
+                    detail,
+                }));
             }
             protocol::ProcessEvent::Exited { agent, exit } => {
                 self.observations.push(Observation::Exited);

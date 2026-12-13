@@ -149,7 +149,10 @@ layer spawns a contained tree:
 
 The spawn's deadline covers the opening. A tree that does not start, or
 whose channel does not reach ready in time, is reported as an agent that
-could not be started, with standard error's tail as its detail.
+could not be started, with standard error's tail as its detail. Its exit
+goes up with it, where the agent made one before its tree was proved
+empty, so that one that exited 75, its kernel refused for want of memory
+(agent.md, 6), is told from the rest (../domain/host.md, section 4).
 
 The domain's stops become the tree's three steps: the cancel goes down the
 channel first, then the termination signal, then the kill. Gone means the

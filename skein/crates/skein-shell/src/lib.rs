@@ -88,7 +88,7 @@ pub(crate) use linux as system;
 #[cfg(unix)]
 pub use group::unreaped_children;
 #[cfg(unix)]
-pub use kernel::{Backend, Chosen, Config, Kernel, OpenError, Wait};
+pub use kernel::{Backend, Chosen, Config, Kernel, OpenError, Wait, locked_memory_limit, ring_bytes};
 #[cfg(target_os = "linux")]
 pub use linux::open_path_root;
 #[cfg(unix)]

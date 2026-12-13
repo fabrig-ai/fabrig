@@ -7,6 +7,7 @@ mod program_source;
 mod program_usage;
 mod referee;
 mod simulation;
+mod startup_exit;
 
 mod fuzzy {
     mod crashes;

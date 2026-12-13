@@ -606,7 +606,7 @@ fn gone(domain: &mut Domain, end: host::End, detail: Box<[u8]>, out: &mut Queue<
             }
             exit
         }
-        host::End::Busy | host::End::Invalid(_) | host::End::Unspawned | host::End::Settled => None,
+        host::End::Busy | host::End::Invalid(_) | host::End::Unspawned | host::End::NoRoom | host::End::Settled => None,
     };
     domain.child.gone();
 
@@ -623,15 +623,17 @@ fn gone(domain: &mut Domain, end: host::End, detail: Box<[u8]>, out: &mut Queue<
         crate::person::show_dropped(&mut domain.lines, out);
         let failure = match end {
             host::End::Busy | host::End::Invalid(_) => Failure::Unstarted(end),
-            host::End::Unspawned | host::End::Exited { .. } | host::End::Settled => Failure::Agent {
-                failure: domain.child.failure().unwrap_or(match end {
-                    host::End::Unspawned => AgentFailure::NotStarted,
-                    host::End::Exited { .. } | host::End::Settled => AgentFailure::Fault(host::Fault::Exited),
-                    host::End::Busy | host::End::Invalid(_) => unreachable!("entrance refusal has no process"),
-                }),
-                end,
-                detail,
-            },
+            host::End::Unspawned | host::End::NoRoom | host::End::Exited { .. } | host::End::Settled => {
+                Failure::Agent {
+                    failure: domain.child.failure().unwrap_or(match end {
+                        host::End::Unspawned | host::End::NoRoom => AgentFailure::NotStarted,
+                        host::End::Exited { .. } | host::End::Settled => AgentFailure::Fault(host::Fault::Exited),
+                        host::End::Busy | host::End::Invalid(_) => unreachable!("entrance refusal has no process"),
+                    }),
+                    end,
+                    detail,
+                }
+            }
         };
         domain.child.faulted(AgentFailure::Fault(host::Fault::Exited));
         match domain.ending.cause() {

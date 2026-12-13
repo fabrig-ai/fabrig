@@ -188,7 +188,11 @@ policy.
   as grants on the channel. A run on a program source has that source's
   configuration directory in its view, and no other login
   (protocol/programs.md, 4.2). A run whose agent could not be started
-  fails as such.
+  fails as such. One whose agent exited 75 before its channel opened, its
+  kernel refused for want of its host's memory (protocol/agent.md,
+  section 6), ends `NoRoom` instead, with the same tail as its detail: no
+  resources remain, and whether a later start finds room is the host's
+  to decide.
 - **With its host's reach and environment, where it gives them.** A
   host's launch may carry a reach, which the spawn takes whole to io, so
   the kernel holds the agent's tree to it, and an environment, which is

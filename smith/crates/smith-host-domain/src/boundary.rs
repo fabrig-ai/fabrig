@@ -106,6 +106,8 @@ pub enum End {
     ),
     /// Lower could not spawn; no resources remain.
     Unspawned,
+    /// The agent's kernel had no room before the channel opened; no resources remain.
+    NoRoom,
     /// Process exited, tree empty, EOF and all rights settled.
     Exited { exit: Option<Exit>, forced: Forced },
     /// An inline run and everything below it settled (domain/host.md, section 9.3).

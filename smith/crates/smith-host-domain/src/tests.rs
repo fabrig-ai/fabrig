@@ -170,11 +170,47 @@ fn a_spawn_beyond_the_slots_is_refused_as_busy_without_displacing_the_active_own
     crate::step(
         &mut domain,
         &env,
-        Input::Process(process::Event::Unspawned { owner: first, detail: Box::new([]) }),
+        Input::Process(process::Event::Unspawned { owner: first, exit: None, detail: Box::new([]) }),
         &mut out,
     );
     domain.reclaim();
     assert_eq!(domain.agents(), 0);
+}
+
+#[test]
+fn only_code_75_before_opening_is_no_room() {
+    let limits = limits();
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let client = Token::new(1);
+    let tail = b"agent kernel cannot open\n";
+    for (exit, expected) in [
+        (Some(crate::Exit::Code(75)), End::NoRoom),
+        (Some(crate::Exit::Code(1)), End::Unspawned),
+        (Some(crate::Exit::Signal(9)), End::Unspawned),
+        (None, End::Unspawned),
+    ] {
+        let mut domain = Domain::new(&limits);
+        let mut out = Queue::uncapped();
+        crate::step(&mut domain, &env, Input::Parent(parent::Event::Spawn { client, start: start() }), &mut out);
+        let Some(Output::Process(process::Request::Spawn { owner, .. })) = out.pop() else {
+            panic!("one lower spawn");
+        };
+        crate::step(
+            &mut domain,
+            &env,
+            Input::Process(process::Event::Unspawned { owner, exit, detail: tail.as_slice().into() }),
+            &mut out,
+        );
+        assert_eq!(out.pop(), Some(Output::Parent(parent::Request::Unread { client, names: Box::new([]) })));
+        assert_eq!(
+            out.pop(),
+            Some(Output::Parent(parent::Request::Gone { client, end: expected, detail: tail.as_slice().into() })),
+            "exit: {exit:?}"
+        );
+        assert!(out.is_empty());
+        domain.reclaim();
+        assert_eq!(domain.agents(), 0);
+    }
 }
 
 fn mount(name: &[u8], writable: bool, git: bool, conflicts: &[&[u8]]) -> crate::Directory {

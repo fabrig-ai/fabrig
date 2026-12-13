@@ -1,8 +1,10 @@
 //! The ring adapter (runtime/shell.md, 3): io's kernel records
 //! (`skein_io::kernel`, whose module documentation is the contract kept
-//! here) on io_uring. It maps each record onto one submission entry, keeps
-//! the record in its in-flight table, and when the entry completes decodes
-//! the result and hands the record back. It makes no decisions.
+//! here) on io_uring. It maps ring operations onto submission entries and
+//! keeps their records in the in-flight table. When an entry completes it
+//! decodes the result and hands the record back. The submission queue only
+//! stages a batch of up to 64 entries: submit enters when it fills and once
+//! at the end, and only the last enter may wait.
 //!
 //! # The in-flight table
 //!
@@ -85,6 +87,9 @@ pub(crate) struct Ring {
         reason = "the ring adapter keeps its io_uring field named for the ring it owns"
     )]
     ring: IoUring,
+    /// Entries to push at the next opportunity: retries from reap and any
+    /// entries that did not fit after a nonblocking enter failed to make room.
+    staged: VecDeque<squeue::Entry>,
     table: Table,
     /// Neither `Send` nor `Sync`: `SINGLE_ISSUER` and `DEFER_TASKRUN` bind
     /// the ring to the thread that opened it.
@@ -209,6 +214,27 @@ fn open(how: OpenHow) -> types::OpenHow {
     types::OpenHow::new().flags(flags).mode(mode).resolve(resolve)
 }
 
+const SUBMISSION_BATCH: u32 = 64;
+
+struct QueueSizes {
+    sq: u32,
+    cq: u64,
+}
+
+fn queue_sizes(operations: u32) -> QueueSizes {
+    let cq = u64::from(operations).next_power_of_two();
+    let sq = u32::try_from(cq.min(u64::from(SUBMISSION_BATCH))).expect("a batch fits u32");
+    QueueSizes { sq, cq }
+}
+
+#[expect(clippy::arithmetic_side_effects, reason = "at most 2^32 entries, so both regions fit in u64")]
+pub(crate) fn ring_bytes(operations: u32) -> u64 {
+    const PAGE: u64 = 4096;
+    let QueueSizes { sq, cq } = queue_sizes(operations);
+    let sq = u64::from(sq);
+    (64 + 16 * cq + 4 * sq).next_multiple_of(PAGE) + (64 * sq).next_multiple_of(PAGE)
+}
+
 impl Ring {
     /// Sets up the ring for this thread alone: one issuer, and completions
     /// processed only when the loop enters the ring (runtime/shell.md, 3).
@@ -219,12 +245,14 @@ impl Ring {
         if operations == 0 {
             return Err(OpenError::NoOperations);
         }
+        let QueueSizes { sq, cq } = queue_sizes(operations);
+        let cq = u32::try_from(cq).map_err(|_| OpenError::Setup(libc::EINVAL))?;
         let built = IoUring::builder()
             .setup_single_issuer()
             .setup_defer_taskrun()
             .setup_submit_all()
-            .setup_cqsize(operations)
-            .build(operations);
+            .setup_cqsize(cq)
+            .build(sq);
         let ring: IoUring = match built {
             Ok(ring) => ring,
             Err(error) => return Err(OpenError::Setup(errno_of(&error))),
@@ -242,13 +270,19 @@ impl Ring {
             return Err(OpenError::Missing("absolute wait timeouts"));
         }
         assert!(
-            ring.params().sq_entries() >= operations && ring.params().cq_entries() >= operations,
-            "the kernel sizes each ring at least as asked"
+            ring.params().sq_entries() == sq && ring.params().cq_entries() == cq,
+            "the kernel uses the requested power-of-two queue sizes"
         );
         if let Err(errno) = process::block_sigpipe() {
             return Err(OpenError::Setup(errno));
         }
-        Ok(Ring { ring, table: Table::new(operations), thread: PhantomData, helper: crate::helper::Launcher::new() })
+        Ok(Ring {
+            ring,
+            staged: VecDeque::new(),
+            table: Table::new(operations),
+            thread: PhantomData,
+            helper: crate::helper::Launcher::new(),
+        })
     }
 
     /// How many operations are in flight, those completed but not yet reaped
@@ -266,21 +300,36 @@ impl Ring {
 
     /// Takes records from the front of `records` while a slot is free, maps
     /// each onto one submission entry (or completes it itself, at the next
-    /// reap, when it is not a ring operation), submits them, and waits as
-    /// `wait` says. A record that finds no free slot stays in `records`.
+    /// reap, when it is not a ring operation), and submits entries in
+    /// batches. Only the final enter waits as `wait` says, and never while
+    /// entries still need staging. A record that finds no free slot stays
+    /// in `records`.
     ///
     /// Panics on the contract's broken invariants that the ring checks: a
     /// record that is not [`Op::is_valid`], and a token already in flight;
     /// and on [`Wait::Forever`] with nothing in flight or ready, which would
     /// never return.
     pub fn submit(&mut self, records: &mut Queue<Submit>, wait: Wait) {
+        let mut room = self.submission_room();
+        while room {
+            let Some(entry) = self.staged.pop_front() else {
+                break;
+            };
+            room = self.push(&entry);
+        }
         while !self.table.free.is_empty() {
             let Some(record) = records.pop() else {
                 break;
             };
-            self.start(record);
+            if let Some(entry) = self.start(record) {
+                if room {
+                    room = self.push(&entry);
+                } else {
+                    self.staged.push_back(entry);
+                }
+            }
         }
-        self.enter(wait);
+        self.enter(if self.staged.is_empty() { wait } else { Wait::No });
     }
 
     /// Moves completions into `out` while it has room, each with its record
@@ -295,7 +344,6 @@ impl Ring {
             let result = flight.ready.expect("a ready slot holds its result");
             out.push(Complete { op: flight.op, kind: flight.kind, result });
         }
-        let mut again = Vec::new();
         let mut completions = self.ring.completion();
         while out.room() > 0 {
             let Some(entry) = completions.next() else {
@@ -303,12 +351,11 @@ impl Ring {
             };
             match self.table.complete(entry.user_data(), entry.result()) {
                 Reaped::Complete(complete) => out.push(complete),
-                Reaped::Again(index) => again.push(index),
+                Reaped::Again(index) => {
+                    let retry = self.table.resubmission(index);
+                    self.staged.push_back(retry);
+                }
             }
-        }
-        drop(completions);
-        for index in again {
-            self.resubmit(index);
         }
     }
 
@@ -319,19 +366,33 @@ impl Ring {
         self.table.resubmitted
     }
 
-    /// Pushes an operation that needs a retry again, in its slot under the
-    /// same `user_data`; the next enter submits it.
-    fn resubmit(&mut self, index: u32) {
-        let entry = self.table.resubmission(index);
-        // SAFETY: as at the first push (`start`): the entry's pointers name
-        // this slot's structures or its record's buffers, which stay in
-        // place, untouched by Rust code, until the new completion is reaped;
-        // the kernel had done with them, having posted the first.
-        let pushed = unsafe { self.ring.submission().push(&entry) };
-        pushed.expect("the submission queue has an entry for every slot");
+    /// Makes room in a full submission queue without waiting. An enter can
+    /// leave entries queued; if it makes no room, leave staging to the next turn.
+    fn submission_room(&mut self) -> bool {
+        !self.ring.submission().is_full() || self.enter_full_batch()
     }
 
-    fn start(&mut self, record: Submit) {
+    fn enter_full_batch(&mut self) -> bool {
+        self.enter(Wait::No);
+        !self.ring.submission().is_full()
+    }
+
+    /// Pushes into a queue with room, then enters if the batch is full.
+    fn push(&mut self, entry: &squeue::Entry) -> bool {
+        let full = {
+            let mut queue = self.ring.submission();
+            // SAFETY: the entry's pointers name the slot's structures, owned
+            // paths or record buffers. The slot stays in place and Rust leaves
+            // the referenced memory untouched until this entry completes. For
+            // a retry the kernel has finished with the first entry's pointers.
+            let pushed = unsafe { queue.push(entry) };
+            pushed.expect("a batch is pushed only while the submission queue has room");
+            queue.is_full()
+        };
+        !full || self.enter_full_batch()
+    }
+
+    fn start(&mut self, record: Submit) -> Option<squeue::Entry> {
         check_record(&record);
         let Submit { op, kind } = record;
         check_path_access(&kind);
@@ -351,33 +412,23 @@ impl Ring {
         } else {
             prepare(flight, tokens, cancelled, listing)
         };
+        let previous = tokens.insert(op, user_data);
+        assert!(previous.is_none(), "the token was checked not in flight");
         match prepared {
-            Prepared::Entry(entry) => {
-                let entry = entry.user_data(user_data);
-                // SAFETY: every pointer in the entry points into this slot's
-                // flight (its address and length, its `open_how`, its
-                // `statx`), into the paths it owns, or into its record's
-                // `Box` buffers. The slot's table is never resized, and the
-                // flight stays in place, untouched by Rust code, until
-                // `complete` takes it after the kernel posts this entry's
-                // completion.
-                let pushed = unsafe { self.ring.submission().push(&entry) };
-                pushed.expect("the submission queue has an entry for every slot");
-            }
+            Prepared::Entry(entry) => Some(entry.user_data(user_data)),
             Prepared::Done(result) => {
                 flight.ready = Some(result);
                 ready.push_back(index);
+                None
             }
         }
-        let previous = tokens.insert(op, user_data);
-        assert!(previous.is_none(), "the token was checked not in flight");
     }
 
     /// Submits what was pushed, and runs the completions the kernel deferred
     /// until now (`GETEVENTS`, always), waiting as `wait` says. A completion
     /// the adapter reached itself is already waiting, so it never blocks.
     fn enter(&mut self, wait: Wait) {
-        let pending = u32::try_from(self.ring.submission().len()).expect("no more entries than the config's u32");
+        let pending = u32::try_from(self.ring.submission().len()).expect("no more entries than a batch");
         let blocks = self.table.ready.is_empty();
         let flags = types::SubmitArgs::new();
         let entered = match wait {
@@ -849,6 +900,7 @@ mod tests {
         );
     }
 
+    mod batches;
     mod guards;
     mod open_retries;
     mod write_retries;

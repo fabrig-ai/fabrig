@@ -459,6 +459,9 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
         Event::Agent(crate::FromAgent::Decoded { owner, contract }) => hosted::decoded(domain, owner, contract),
         Event::Agent(crate::FromAgent::Started { owner, agent }) => hosted::started(domain, env, owner, agent, out),
         Event::Agent(crate::FromAgent::StartBusy { owner }) => hosted::start_busy(domain, env, owner, out),
+        Event::Agent(crate::FromAgent::StartTransient { owner, why }) => {
+            hosted::start_transient(domain, env, owner, why, out);
+        }
         Event::Agent(crate::FromAgent::StartVersion { owner, mismatch }) => {
             hosted::start_version(domain, env, owner, mismatch, out);
         }

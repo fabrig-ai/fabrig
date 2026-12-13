@@ -19,7 +19,11 @@ fn random_worlds_settle_and_reach_every_ending() {
         let mut world = World::new(seed, bounds);
         world.spawn(start());
         if fate == 0 {
-            world.event(Input::Process(process::Event::Unspawned { owner: world.owner(), detail: Box::new([]) }));
+            world.event(Input::Process(process::Event::Unspawned {
+                owner: world.owner(),
+                exit: None,
+                detail: Box::new([]),
+            }));
         } else {
             world.spawned();
             world.sent();
