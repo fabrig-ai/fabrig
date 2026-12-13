@@ -530,7 +530,10 @@ impl Peer {
         let mut forge = shared.borrow_mut();
         forge.now = now;
         self.take_endpoint(&mut forge);
-        let domain_env = Env { now, wall, limits: forge.config.clone() };
+        let mut config = forge.config.clone();
+        // Two protocol peers can serve the same domain; the caller's dialect selects the read view.
+        config.pull_base_at_push = self.service.is_github();
+        let domain_env = Env { now, wall, limits: config };
         for index in 0..self.connections.len() {
             if self.face.requests.room() < 32 {
                 break;

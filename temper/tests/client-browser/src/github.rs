@@ -276,5 +276,6 @@ fn domain_config() -> domain::Config {
         skew: domain::Skew::None,
         status_updates: false,
         edit_updates: false,
+        pull_base_at_push: true,
     }
 }

@@ -5,6 +5,7 @@ use super::{
     fields,
 };
 use crate::{Limits, actions, store};
+use core::ops::Bound::{Excluded, Unbounded};
 use skein_lib::{List, Map, Reader, Set};
 
 pub(super) fn put(out: &mut Sink, r: &store::Repository) {
@@ -127,6 +128,7 @@ pub(super) fn get(input: &mut Reader<'_>, limits: &Limits) -> Result<store::Repo
         let commit = u64(input)?;
         require(r.branches.insert(name, commit).expect("bounded branches").is_none(), "duplicate branch")?;
     }
+    seed_pull_bases(&mut r);
     for _ in 0..count(input, limits.commits, "repository commits")? {
         require(r.has.insert(u64(input)?).expect("bounded commits"), "duplicate repository commit")?;
     }
@@ -181,6 +183,18 @@ pub(super) fn get(input: &mut Reader<'_>, limits: &Limits) -> Result<store::Repo
     r.reachable = flag(input)?;
     r.refusing = flag(input)?;
     Ok(r)
+}
+fn seed_pull_bases(r: &mut store::Repository) {
+    // Older images know only the base's tip. Capture it now, not on the first read.
+    let mut previous = 0;
+    for _ in 0..r.items.len() {
+        let (&number, _) = r.items.range((Excluded(previous), Unbounded)).next().expect("retained item");
+        previous = number;
+        let item = r.items.get_mut(&number).expect("retained item");
+        if let Some(pull) = &mut item.pull {
+            pull.base_at_push = r.branches.get(&*pull.base).copied();
+        }
+    }
 }
 fn put_item(out: &mut Sink, item: &store::Item) {
     out.bytes(&item.title);
@@ -275,6 +289,7 @@ fn get_pull(input: &mut Reader<'_>, limits: &Limits) -> Result<store::Pull, Refu
         head,
         base,
         commit,
+        base_at_push: None,
         checked,
         lagging: None,
         merged,

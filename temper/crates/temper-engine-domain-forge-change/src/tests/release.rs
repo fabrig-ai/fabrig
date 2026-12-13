@@ -24,7 +24,7 @@ fn pending_gate(head: [u8; 32]) -> Box<[GateReport]> {
 }
 
 fn moved_head() -> Facts {
-    Facts { pull: Pull::Open { head: NEW, base: BASE }, ..moved_branch(false) }
+    Facts { pull: Pull::Open { head: NEW }, ..moved_branch(false) }
 }
 
 #[test]

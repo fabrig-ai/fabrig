@@ -411,7 +411,7 @@ pub(crate) fn reopen(
     if item.state == State::Open {
         return Ok(Answer::Done);
     }
-    let head = match &item.pull {
+    let (head, base_tip) = match &item.pull {
         Some(pull) => {
             if pull.merged.is_some() {
                 return Err(Error::Closed);
@@ -422,16 +422,16 @@ pub(crate) fn reopen(
             if repository.open_pull(&pull.head, &pull.base).is_some() {
                 return Err(Error::Exists);
             }
-            Some(head)
+            (Some(head), repository.branches.get(&*pull.base).copied())
         }
-        None => None,
+        None => (None, None),
     };
     let item = repository.item_mut(number)?;
     item.state = State::Open;
     if let Some(pull) = &mut item.pull
         && let Some(head) = head
     {
-        pull.commit = head;
+        pull.follow(head, base_tip);
     }
     let change = change(item.kind());
     repository.touch(number, domain::clock(env).max(domain.floor));

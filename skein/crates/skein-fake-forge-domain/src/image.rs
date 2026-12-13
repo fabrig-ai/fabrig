@@ -9,6 +9,7 @@ mod codec;
 mod fields;
 mod job_state;
 mod operations;
+mod pull_bases;
 mod refs;
 mod repositories;
 mod sequences;
@@ -121,6 +122,12 @@ impl Domain {
             }
             extension = if input.is_empty() { None } else { input.bytes(8) };
         }
+        // This optional section precedes the required job table, so truncation
+        // cannot turn an image with captured bases into a valid legacy image.
+        if commit_cancellations && extension == Some(pull_bases::SECTION.as_slice()) {
+            pull_bases::get(&mut input, &mut domain, limits)?;
+            extension = input.bytes(8);
+        }
         if job_state || extension.is_some() {
             require(extension == Some(b"JOBST001".as_slice()), "trailing bytes")?;
             job_state::get(&mut input, &mut domain, limits)?;
@@ -219,6 +226,7 @@ fn put(out: &mut Sink, domain: &Domain) {
             out.flag(repository.manual_merges.autodetect_manual_merge);
         }
     }
+    pull_bases::put(out, domain);
     job_state::put(out, domain);
     out.put(b"CANCEL01");
     out.u32(domain.repositories.len());

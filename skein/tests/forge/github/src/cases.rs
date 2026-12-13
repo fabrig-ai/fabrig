@@ -36,6 +36,7 @@ pub const NAMES: &[&str] = &[
     "jwt-iss-string",
     "app-owner-id-login-type",
     "mergeable-null-then-settles",
+    "base-sha-stays-until-head-push",
     "combined-pending-with-no-status",
     "job-log-302-blob",
     "job-log-range-honoured",
@@ -502,14 +503,36 @@ fn pulls(r: &mut Runner) -> Result<()> {
             && pull.json()?.root().get("head").get("sha").str().is_some_and(|new| new != sha)
             && !head.is_empty())
     })?;
-    case(r, "update-conflict-422", |r| {
-        let (base, _head, sha, n) = scenario(r, 0, "one")?;
-        let initial = r.base(0)?;
-        r.advance(0, &initial, &base, "different", files("probe.txt", "different"))?;
-        Ok(update(r, n, &sha)?.is(422, "merge conflict between base and head"))
-    })?;
+    let (n, head) = base_sha_stays_until_head_push(r)?;
+    case(r, "update-conflict-422", |r| Ok(update(r, n, &head)?.is(422, "merge conflict between base and head")))?;
     let _ = base;
     Ok(())
+}
+
+/// The same divergent pull also lets the update case ask for a conflicting merge.
+fn base_sha_stays_until_head_push(r: &mut Runner) -> Result<(u64, String)> {
+    const FACT: &str = "base-sha-stays-until-head-push";
+    r.next(FACT)?;
+    let initial = r.base(0)?;
+    let base = r.copy_branch(0, &initial)?;
+    let (head, sha) = r.branch(0, &initial, "one", files("probe.txt", "one"))?;
+    let n = r.pull(0, &head, &base, false)?;
+    let next_base = r.advance(0, &initial, &base, "different", files("probe.txt", "different"))?;
+    let stale = pull_doc(r, 0, n)?;
+    let next_head = r.advance(0, &sha, &head, "head moves", files("probe.txt", "next"))?;
+    r.wait(4);
+    let refreshed = pull_doc(r, 0, n)?;
+    let pull = refreshed.json()?;
+    r.fact(
+        FACT,
+        stale.status == 200
+            && stale.json()?.root().get("base").get("sha").is(&initial)
+            && refreshed.status == 200
+            && pull.root().get("head").get("sha").is(&next_head)
+            && pull.root().get("base").get("sha").is(&next_base),
+        "base.sha did not stay at the opening base tip until the head moved, then show the new tip",
+    );
+    Ok((n, next_head))
 }
 fn failing_job(r: &mut Runner, index: usize, sha: &str) -> Result<api::JobAttempt> {
     let answer =

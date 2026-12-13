@@ -189,6 +189,7 @@ pub fn bearer(key: &[u8], app: u64, issued: Wall, expires: Wall) -> Vec<u8> {
 
 fn fixture_domain(seed: u64, logs: bool) -> (fake::Domain, fake::Config) {
     let mut config = crate::fixtures::fake_config();
+    config.pull_base_at_push = true;
     config.limits.repositories = 3;
     config.latency_min = Duration::ZERO;
     config.latency_max = Duration::ZERO;

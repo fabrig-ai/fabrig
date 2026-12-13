@@ -83,6 +83,7 @@ fn config() -> domain::Config {
         rate_window: Duration::from_secs(3600),
         ci: 33,
         skew: domain::Skew::None,
+        pull_base_at_push: true,
         ..domain::Config::test()
     }
 }

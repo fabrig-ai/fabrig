@@ -619,7 +619,7 @@ pub(crate) fn moved(
     for &number in &following {
         let item = repository.items.get_mut(&number).expect("a pull request that follows the branch");
         let pull = item.pull.as_mut().expect("a pull request");
-        pull.commit = to;
+        pull.follow(to, repository.branches.get(&*pull.base).copied());
         repository.touch(number, domain::clock(env).max(domain.floor));
     }
     for &number in &affected {

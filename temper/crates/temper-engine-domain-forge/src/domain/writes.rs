@@ -638,12 +638,11 @@ fn matches_pull(op: &Operation, pull: &Pull) -> bool {
     }
 }
 
-/// Keep the pull's structural verdict separate from its commits. A pull
+/// Keep the pull's structural verdict separate from its head. A pull
 /// commit cannot be the found head of a change's branch drift.
 pub(super) struct PullSeen {
     pub(super) state: Seen,
     pub(super) head: Seen,
-    pub(super) base: Seen,
     seen: Seen,
 }
 
@@ -744,7 +743,7 @@ impl Domain {
         }
     }
 
-    /// Judge the pull's own state and base, and the two commits in its view.
+    /// Judge the pull's state, target and head, not its view of the base's commit.
     pub fn observe_pull(
         &mut self,
         head_branch: &Name,
@@ -767,27 +766,9 @@ impl Domain {
     ) -> PullSeen {
         if read.number != number || !crate::items::branch_matches(head_branch, &read.head) {
             let drift = self.pull_drift(head_branch);
-            return PullSeen { state: drift, head: Seen::Current, base: Seen::Current, seen: drift };
+            return PullSeen { state: drift, head: Seen::Current, seen: drift };
         }
         let head = self.observe(head_branch, Some(read.commit), Actor::Unknown, wall, out);
-        // The provider's names have already passed the read bound. Use the
-        // tracked Name itself, rather than making an untracked base record.
-        let mut base = None;
-        if read.base_commit.is_some() {
-            for (name, _) in &self.writes {
-                if name.forge == head_branch.forge
-                    && name.repository == head_branch.repository
-                    && crate::items::branch_matches(name, &read.base)
-                {
-                    base = Some(name.clone());
-                    break;
-                }
-            }
-        }
-        let base = match base {
-            Some(base) => self.observe(&base, read.base_commit, Actor::Unknown, wall, out),
-            None => Seen::Current,
-        };
         let state = match self.writes.get(head_branch) {
             Some(row) => pull::judge(row, read, target),
             None if read.state == State::Closed || read.merged.is_some() || pull::target_changed(read, target) => {
@@ -795,13 +776,13 @@ impl Domain {
             }
             None => Seen::Current,
         };
-        let seen = pull::combined(pull::combined(head, base), state);
+        let seen = pull::combined(head, state);
         if let Seen::Explained { order } = state
             && let Seen::Current | Seen::Explained { .. } = seen
         {
             readback::settle(self, head_branch, order, WriteState::Confirmed, None, Some(number), wall, out);
         }
-        PullSeen { state, head, base, seen }
+        PullSeen { state, head, seen }
     }
 
     fn pull_drift(&self, name: &Name) -> Seen {

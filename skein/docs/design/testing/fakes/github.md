@@ -347,6 +347,22 @@ faults; the service and the hosted peer each have an allocator binary.
 
 These are small:
 
+- **A pull request's base commit as GitHub keeps it**
+  (`base-sha-stays-until-head-push`, ../../forge/github.md, section 13):
+  the domain keeps, on every pull request, its base's tip as it stood
+  when the pull request was opened, retargeted, reopened at a moved
+  head, or its head last moved by any write (a push, a file's write, an
+  update); a move of its base alone leaves it. A read shows it as
+  `base_commit` where `Config::pull_base_at_push` is set, which every
+  domain this layer serves runs with, and shows the base's tip
+  otherwise, as Forgejo answers (`forgejo.md`, section 1). Mergeability,
+  the merge base, the size and the files are counted against the base's
+  tip either way, the commit a merge or an update takes. A lagging view
+  (`forge.md`, section 2.3) shows the base commit a read showed before
+  its write. The image keeps it (`forge.md`, section 2.7), and an image
+  written before it reads with each pull request's at its base's tip,
+  as a push to its head would set it, since temper's box keeps its
+  forge's state across an upgrade.
 - **Protection** gains `queue`, `linear`, `code_owners` and a list of
   bypassing users. A bypassing user's merge skips the checks and the
   approvals. The domain does not sign, so it keeps no signatures rule:
