@@ -1,6 +1,6 @@
 # charters: status
 
-2026-12-06. Where the tree's code lags or departs from [charters.md](charters.md).
+2026-12-13. Where the tree's code lags or departs from [charters.md](charters.md).
 
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.
@@ -9,6 +9,7 @@
   `message_record`), as `jig_protocol_charter::message` does.
   [in flight: change 30062]
    contained agent trees remain `README.status.md`, 8.
+- **Not yet:** 4: the hub takes no `FromAgent::StartTransient`; an agent its host could not start for now can only go, an agent failure (`jig-domain-host/src/hosted.rs`, `gone`) [in flight: change 40509].
 - **Departs:** the whole document: a run with no `deliver` keeps the shell its policy
   grants, where the section has it inspect alone: `charter`
   (`jig/crates/jig-protocol-charter/src/charter.rs`) narrows `modify`

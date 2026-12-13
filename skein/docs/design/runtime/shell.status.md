@@ -1,6 +1,6 @@
 # shell: status
 
-2026-11-23. Where skein's code lags or departs from [shell.md](shell.md).
+2026-12-13. Where skein's code lags or departs from [shell.md](shell.md).
 
 `shell-startup.md`, section 1 has no known gap in closing a panic report with its thread's
 `panicked at` line and message after one forced backtrace. The fail-stop
@@ -44,3 +44,4 @@ are milestones C3 and C5 of `temper/docs/design/draft/cli.execution.md`.
   gate step runs it. Darwin's adapters, among them startup's file reads
   and `make_root`'s walk over the shared decisions, are first compiled
   on the macOS runner.
+- **Not yet:** 3, *Open, submit, reap* and *The memory a ring pins*: the ring sizes both queues to its operations (`linux/ring.rs`, `Ring::open`), with no `ring_bytes` or `locked_memory_limit`, and `Setup(ENOMEM)`'s words name no limit [in flight: change 40507].
