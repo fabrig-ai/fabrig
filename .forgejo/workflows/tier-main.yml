@@ -11,9 +11,13 @@ on:
         default: ""
 jobs:
   tier:
-    runs-on: dogfood
+    if: >-
+      forgejo.actor == 'temper' &&
+      startsWith(forgejo.ref, 'refs/heads/temper/tier/after.') &&
+      forgejo.sha == forgejo.event.inputs.temper_commit
+    runs-on: fabrig-after
     steps:
-      - run: '"$CI_TIER" "${{ inputs.temper_commit }}"'
+      - run: '"$CI_TIER" "$GITHUB_SHA"'
         env:
           CI_TIER_TESTS: ${{ inputs.temper_tests }}
           CI_TIER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
