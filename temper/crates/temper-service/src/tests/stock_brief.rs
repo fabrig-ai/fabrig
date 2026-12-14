@@ -12,10 +12,11 @@ use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};
 use skein_world::domain::heap::Meter;
 use smith_domain_run as run;
 
-// Charter 5's measured host room counts the `read_ci` named-tests declaration
-// and the coordinator's inherited-red guidance. The stock brief reserves
+// Charter 5's measured host room counts the `read_ci` named-tests declaration,
+// the coordinator's inherited-red guidance and the designer's shares and
+// standing-rules bullets. The stock brief reserves
 // framing for 64 section titles and keeps at least 66 bytes to spare.
-const CHARTER_5_HOST_ROOM: u32 = 239_588;
+const CHARTER_5_HOST_ROOM: u32 = 239_295;
 const STOCK_BRIEF_BYTES: u32 = 235_978;
 const FRAMING: u32 = 64 * (16 + 7);
 const MARGIN: u32 = 66;
@@ -237,9 +238,10 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // The boxed alternatives own a cell for each optional speed
             // and display reference. Main's inline LLM isn't charged here.
             // The configured hooks path owns another 13 bytes. The `read_ci`
-            // named-tests declaration owns 27 bytes and the coordinator's
-            // inherited-red guidance owns 270.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_445;
+            // named-tests declaration owns 27 bytes, the coordinator's
+            // inherited-red guidance owns 270, and the designer's shares and
+            // standing-rules bullets own 293.
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_738;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             // The `read_ci` named-tests declaration costs charter bytes, not receiving room.
