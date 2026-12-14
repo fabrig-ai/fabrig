@@ -364,8 +364,8 @@ const BRIEF: engine::BriefLimits = engine::BriefLimits {
         holdings: jig_domain_core::CoreBriefBudgets::HOLDINGS_BYTES,
     },
     // Three 131,584-byte task, pull and review sections, cut within charter 5’s
-    // 237,516-byte stock host room after 64 titles and framing, with 66 bytes spare.
-    brief_bytes: 237_516 - 64 * (16 + 7) - 66,
+    // 237,567-byte stock host room after 64 titles and framing, with 66 bytes spare.
+    brief_bytes: 237_567 - 64 * (16 + 7) - 66,
     // Fabrig’s development of 2026-11-16: 300 seconds to gather sequential forge reads.
     gather: Duration::from_secs(300),
 };

@@ -117,9 +117,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   together, by as many bytes, the bound the other way, and so do the
   endpoints' output and the bound, a byte of bound for each token of
   output, since the room keeps two outputs and the host takes half of
-  what is left. From 48,000 to 128,000 the bound loses 80,000 bytes,
-  315,505 to about 235,505, measured by those tests; the largest brief
-  fabrig's development has had, 200 kB (section 7), still fits whole.
+  what is left. From 48,000 to 128,000 the bound loses 80,000 bytes.
+  At 128,000 it is 236,029 bytes; the largest brief fabrig's development
+  has had, 200 kB (section 7), still fits whole.
   `root.journal.result_bytes` stays equal to it. The stock brief
   fits whole; cutting from its last section is the fallback.
   Each charter leaves at least 2,048 bytes

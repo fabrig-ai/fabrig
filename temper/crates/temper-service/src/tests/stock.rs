@@ -12,7 +12,7 @@ use jig_protocol_config as config;
 // The coding instructions and the goal's coordinator part both include inherited-red guidance;
 // the goal's designer part, its shares and standing-rules bullets.
 const CODING_CHARTER_BYTES: u64 = 13_884;
-const GOAL_CHARTER_BYTES: u64 = 30_858;
+const GOAL_CHARTER_BYTES: u64 = 30_807;
 
 /// Replace one engine override, keeping every other generated entry.
 pub(super) fn limited(document: &(impl fixtures::Input + ?Sized), name: &[u8], value: u64) -> fixtures::Start {

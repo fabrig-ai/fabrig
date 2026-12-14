@@ -1083,7 +1083,8 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
         .split("\n\n")
         .find(|paragraph| paragraph.starts_with("**Asking your requester.**"))
         .expect("goal's asking paragraph");
-    assert!(asking.contains("(a way's `[[reaches.narrow]]` or `[defaults.reaches]` in `.temper/ways.toml`). Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
+    assert!(asking.contains("Write its question in one sentence, the situation as a person reads it, and each option in one line; commits, figures and task or pull numbers go in its why. On Decided, carry on with it and ask no one; on Ask, ask as the answer says."));
+    assert!(!asking.contains(".temper/ways.toml"));
     assert!(asking.contains(
         "Where you ask your requester about a question your work asked you, defer that question with `message` \
          until their answer, or their person task's end."
@@ -1092,7 +1093,7 @@ fn a_goal_is_told_to_call_decided_before_it_asks() {
     for words in [
         "Before you ask anything, call `decided`",
         "the question, its options, the one you'd take, why, its kind, the paths",
-        "where an item with words of your work's classes covers it",
+        "`under` where an item your brief lists under \"What may be decided for your person\" covers it",
         "other for what fits none of the eleven",
         "On Decided, carry on with it and ask no one; on Ask, ask as the answer says.",
         "If you're told a decision was overturned, ask it with `message`",

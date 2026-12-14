@@ -149,6 +149,10 @@ fn the_stock_chat_charter_answers_its_works_questions() {
         .expect("a paragraph on questions from the chat's work");
     let words = paragraph.split_whitespace().collect::<Box<[_]>>().join(" ");
     assert!(words.starts_with("A question from your work is yours to answer."));
+    assert!(words.contains(
+        "`under` where an item listed for that question under “What may be decided for your person” in your brief covers it"
+    ));
+    assert!(!words.contains(".temper/ways.toml"));
     assert!(words.ends_with("If your person overturns your answer, tell the asker in your own words."));
     let words = instructions.split_whitespace().collect::<Box<[_]>>().join(" ");
     assert!(!words.contains("never answer it by `message`"));

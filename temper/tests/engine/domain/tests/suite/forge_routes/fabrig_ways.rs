@@ -1,6 +1,7 @@
 //! Fabrig's own home method (temper/docs/design/domain/ways/README.md, 2).
 use super::{World, forge_top, live_task, request_cancel, tasks, ways, work};
 use temper_client_protocol_wire::v1 as w;
+use temper_protocol_reaches::{Act, Class, Classes, Item, PathSet, Subject};
 
 const HOME_PATHS: [&str; 9] = [
     ".temper/ways.toml",
@@ -23,11 +24,9 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected_way: &[u8])
     task
 }
 
-#[test]
-fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
-    const HOME_FILE_BYTES: u32 = 64 * 1024;
+fn home_files() -> [(&'static [u8], Vec<u8>); HOME_PATHS.len()] {
     let root = skein_scratch::paths::workspace();
-    let home = HOME_PATHS.map(|path| {
+    HOME_PATHS.map(|path| {
         let bytes = std::fs::read(root.join(path)).unwrap_or_else(|why| panic!("read {path}: {why}"));
         if path.starts_with(".temper/charters/") {
             // temper/docs/design/draft/waits-and-proofs.md, 11.
@@ -37,14 +36,58 @@ fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
             }
         }
         (path.as_bytes(), bytes)
-    });
+    })
+}
+
+fn adopt_home(home: &[(&[u8], Vec<u8>); HOME_PATHS.len()]) -> World {
+    const HOME_FILE_BYTES: u32 = 64 * 1024;
     let files = home.each_ref().map(|(path, bytes)| (*path, bytes.as_slice()));
     let mut world = work::unadopted();
     world.fake_env.limits.limits.content_bytes = HOME_FILE_BYTES;
-    let mut world = work::method_world(world, &files);
+    let world = work::method_world(world, &files);
     let home = world.root.project_temper_revision(PROJECT).expect("fabrig's home revision");
     assert!(home.method && home.refused.is_none(), "fabrig's method was not accepted: {:?}", home.refused);
+    world
+}
 
+#[test]
+fn fabrigs_home_without_written_reaches_keeps_the_stock_items_and_budgets_set() {
+    let mut home = home_files();
+    let (_, ways) = home.iter_mut().find(|(path, _)| *path == b".temper/ways.toml").expect("fabrig's ways.toml");
+    let mut in_reaches = false;
+    *ways = std::str::from_utf8(ways)
+        .expect("fabrig's ways.toml is UTF-8")
+        .split_inclusive('\n')
+        .filter(|line| {
+            let heading = line.trim_start();
+            if heading.starts_with('[') {
+                in_reaches = matches!(heading.trim_end(), "[defaults.reaches]" | "[[defaults.reaches.narrow]]");
+            }
+            !in_reaches
+        })
+        .collect::<String>()
+        .into_bytes();
+    let mut world = adopt_home(&home);
+    let classes = world.root.forge().project_classes(PROJECT);
+    let [kinds @ .., budgets] = classes.items.as_ref() else { panic!("the table includes a budgets set") };
+    assert_eq!(kinds, Classes::stock().items.as_ref(), "items 1 to 10 come from stock");
+    assert_eq!(kinds.len(), 10);
+    assert_eq!(classes.acting(Act::Repair), 8);
+    assert_eq!(*budgets, Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None });
+    assert_eq!(
+        classes.sets.as_ref(),
+        &[PathSet {
+            number: 1,
+            name: b"budgets".as_slice().into(),
+            patterns: Box::new([b"tools/tiers/budgets.toml".as_slice().into()]),
+        }]
+    );
+    world.close();
+}
+
+#[test]
+fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
+    let mut world = adopt_home(&home_files());
     let goal = start(&mut world, 151, ways::start_request(BUDGET, b"Plan the examples"), b"goal");
     let row = live_task(&world, goal);
     assert_eq!((row.work, row.recipe.as_deref()), (goal, Some(b"goal".as_slice())));
