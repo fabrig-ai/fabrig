@@ -357,9 +357,14 @@ fn offered_tools(
         if asking && !full && spec.name == b"propose_settings" {
             continue;
         }
-        let offered = full || spec.offer.allows(charter, authority, more, start);
+        let offered = full
+            || if spec.name == b"decided" {
+                engine::room::offers_decided(charter, authority, copy_chat)
+            } else {
+                spec.offer.allows(charter, authority, more, start)
+            };
         let tool = if copy_chat && spec.name == b"decided" {
-            if !offered && !Offer::Family(FAMILIES.message).allows(charter, authority, more, start) {
+            if !offered {
                 continue;
             }
             copy_chat_decided(spec, timeout)

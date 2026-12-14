@@ -9,6 +9,7 @@ use jig_domain_core::engine::{
     party,
 };
 use temper_engine_domain_procedures::workspace::preparation;
+use temper_engine_domain_reporting::briefs::planning::AgentSections;
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
     if preparation::waiting_for_goal_workspace(&domain.forge, &context) {
@@ -31,20 +32,39 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
         }
         None => (parts::Workspace::Unprepared, None),
     };
-    let start = start_brief(domain, env, &context);
-    finish_brief_plan(domain, env, &context, workspace, design, documents, start);
+    let agent = agent_briefs(domain, env, &context);
+    finish_brief_plan(domain, env, &context, workspace, design, documents, agent);
 }
 
-fn start_brief(domain: &mut Domain, env: &Env<Limits>, plan: &parts::Preparation) -> Option<forge::BriefSource> {
-    let policy = plan.workspace_policy?;
-    if policy.tools.0 & jig_domain_core::ToolFamilies::JIG.delegate.0 == 0 {
-        return None;
+fn agent_briefs(domain: &mut Domain, env: &Env<Limits>, plan: &parts::Preparation) -> AgentSections {
+    let empty = AgentSections { start: None, decided: None };
+    let Some(policy) = plan.workspace_policy else { return empty };
+    let jig_domain_core::tasks::Executor::Agent { charter } = plan.executor else { return empty };
+    let families = jig_domain_core::ToolFamilies::JIG;
+    let start = policy.tools.0 & families.delegate.0 != 0;
+    let decided = charter != forge_route::STATUS_CHARTER
+        && plan.slots != 0
+        && plan.budget != 0
+        && domain.forge.copy(plan.task).is_none();
+    if !start && (!decided || !crate::room::offers_decided(policy.tools, policy.tools, false)) {
+        return empty;
     }
     let Facts::TaskContext(Some(task)) = super::application::facts(domain, env, Read::TaskContext { task: plan.task })
     else {
-        return None;
+        return empty;
     };
-    temper_engine_domain_procedures::work_tools::start_brief(&task, policy.tools, domain.config.forge_connector)
+    let start = if start {
+        temper_engine_domain_procedures::work_tools::start_brief(&task, policy.tools, domain.config.forge_connector)
+    } else {
+        None
+    };
+    let decided = if decided && crate::room::offers_decided(policy.tools, task.authority.tools, false) {
+        let work = super::decided::work_classes(&task).unwrap_or_default();
+        forge::Domain::decided_brief(&domain.forge.decision_classes(task.project, work))
+    } else {
+        None
+    };
+    AgentSections { start, decided }
 }
 
 fn keep_workspace(

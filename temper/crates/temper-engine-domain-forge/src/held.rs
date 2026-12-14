@@ -218,10 +218,36 @@ fn render_cut(held: &Held, bytes: u32) -> Result<Box<[u8]>, crate::BriefUnread> 
     if let Some(ci) = &held.ci {
         return ci.render(bytes).ok_or(checks());
     }
-    let BriefSource::Findings { lines, count } = &held.source else {
-        return render_edge(held.words.clone(), 0, bytes, false).ok_or(bounds());
-    };
-    crate::brief_findings::render(lines, *count, bytes)
+    if let BriefSource::Findings { lines, count } = &held.source {
+        return crate::brief_findings::render(lines, *count, bytes);
+    }
+    if let BriefSource::DecidedItems { lines } = &held.source {
+        return crate::brief_decided::render(lines, bytes);
+    }
+    render_edge(held.words.clone(), 0, bytes, false).ok_or(bounds())
+}
+
+pub(crate) fn render_whole_lines(text: &[u8], header: usize, room: usize) -> Result<Box<[u8]>, crate::BriefUnread> {
+    if text.len() <= room {
+        return Ok(text.into());
+    }
+    let mut end = None;
+    for (index, &byte) in text.iter().take(room).enumerate() {
+        let after = index.saturating_add(1);
+        let lost = skein_lib::len_u64(text.len().saturating_sub(after));
+        if byte == b'\n' && after > header && after.saturating_add(marker(lost, false)) <= room {
+            end = Some(after);
+        }
+    }
+    let Some(end) = end else { return Err(bounds()) };
+    let lost = skein_lib::len_u64(text.len().saturating_sub(end));
+    let digits = Decimal::of(lost);
+    let mut writer = Writer::new(end.saturating_add(marker(lost, false)));
+    writer.put(text.get(..end).expect("selected whole lines")).expect("measured section");
+    writer.put(b"[").expect("measured marker");
+    writer.put(digits.as_bytes()).expect("measured count");
+    writer.put(b" bytes cut]\n").expect("measured marker");
+    Ok(writer.finish())
 }
 
 pub(crate) fn take(domain: &mut Domain, section: Token, out: &mut Queue<Request>) {
@@ -319,7 +345,8 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
             | BriefSource::Exits { .. }
             | BriefSource::Ways { .. }
             | BriefSource::Recipes { .. }
-            | BriefSource::Findings { .. } => false,
+            | BriefSource::Findings { .. }
+            | BriefSource::DecidedItems { .. } => false,
         };
     let readable = match domain.brief_pending.get(&partner) {
         Some(pending) => {
@@ -345,7 +372,8 @@ fn source_repository(d: &Domain, source: &BriefSource, repository: skein_forge::
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
         | BriefSource::Recipes { .. }
-        | BriefSource::Findings { .. } => false,
+        | BriefSource::Findings { .. }
+        | BriefSource::DecidedItems { .. } => false,
         BriefSource::Home { repository: owner, .. } => owner == repository,
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }

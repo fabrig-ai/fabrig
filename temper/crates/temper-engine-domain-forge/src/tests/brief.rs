@@ -5,6 +5,25 @@ use temper_engine_domain_forge_change as change;
 #[path = "brief/landing_pin.rs"]
 mod landing_pin;
 
+#[test]
+fn decided_brief_lists_stock_numbers_and_cuts_whole_lines() {
+    let classes = temper_protocol_reaches::Classes::stock();
+    let lines = brief_decided::lines(&classes).expect("stock worded items");
+    let start = skein_lib::bytes::line_end(&lines).unwrap().saturating_add(1);
+    assert_eq!(
+        lines.get(start..).unwrap(),
+        b"- 8, findings: routine repairs after landing; decided.\n\
+          - 9, implementation: a product choice: what a person sees, reads or can do; asks whatever the dial.\n\
+          - 10, departure: a departure that changes what a person sees, reads or can do; asks whatever the dial.\n"
+    );
+    brief_decided::render(&lines, 200).expect_err("no item fits");
+    let cut = brief_decided::render(&lines, 275).expect("one line fits");
+    let kept = cut.get(start..).unwrap();
+    assert!(kept.starts_with(b"- 8, findings: routine repairs after landing; decided.\n["));
+    assert_eq!(skein_lib::bytes::find(kept, b"- 9"), None);
+    assert!(kept.ends_with(b" bytes cut]\n"));
+}
+
 // temper-service's shipped root.brief.budgets.ci; read_bytes is 4608 and
 // forge.client.answer_bytes exceeds the five-check log share of 819 bytes.
 const SHIPPED_CI: u32 = 4096;

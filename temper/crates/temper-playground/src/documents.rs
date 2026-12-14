@@ -41,6 +41,7 @@ pub const PRODUCER_SPEND: u64 = 40;
 pub const IMPLICATIONS: [u16; 2] = [1, 2];
 /// The repository agent's turn allowance.
 pub const CHARTER_TURNS: u32 = 8;
+const BRIEF_SECTIONS: u32 = 10;
 
 /// Engine overrides for the composition.
 pub const ENGINE_OVERRIDES: [(&str, u32); 22] = [
@@ -51,7 +52,7 @@ pub const ENGINE_OVERRIDES: [(&str, u32); 22] = [
     ("people.inbox_tasks", 8),
     ("fleet.attempts", 4),
     ("fleet.turns", 16),
-    ("brief.sections", 10),
+    ("brief.sections", BRIEF_SECTIONS),
     ("brief.brief_bytes", 4096),
     ("tasks.result_bytes", 128),
     ("tasks.resource_reports", 4),
@@ -306,7 +307,7 @@ pub fn agent_profile() -> smith_agent_service::profile::Profile {
     profile.policy.check_timeout = Duration::from_secs(5);
     let hub = jig_protocol_config::stock().hub;
     profile.policy.inbox = hub.held.max(hub.inbox);
-    profile.policy.sections = 8;
+    profile.policy.sections = BRIEF_SECTIONS;
     profile
 }
 /// The hosted agent's derived service limits.

@@ -86,6 +86,8 @@ pub enum BriefSource {
     Recipes { delegates: Box<[BriefRecipe]> },
     /// A snapshot of routed finding lines at plan time, with the total before cuts.
     Findings { lines: Box<[u8]>, count: u64 },
+    /// The worded items of a decided table, with complete lines in order.
+    DecidedItems { lines: Box<[u8]> },
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

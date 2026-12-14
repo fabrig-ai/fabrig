@@ -79,6 +79,7 @@ pub fn forge_brief_kind(source: &forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Ways { .. } => ForgeBriefKind::Ways,
         forge::BriefSource::Recipes { .. } => ForgeBriefKind::Recipes,
         forge::BriefSource::Findings { .. } => ForgeBriefKind::Findings,
+        forge::BriefSource::DecidedItems { .. } => ForgeBriefKind::DecidedItems,
         forge::BriefSource::Documents { .. } | forge::BriefSource::ChatFiles { .. } => ForgeBriefKind::Documents,
         forge::BriefSource::Ci { .. } | forge::BriefSource::CopyLandingRepair { .. } => ForgeBriefKind::Ci,
         forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
@@ -98,6 +99,7 @@ pub fn forge_brief_name(kind: u16) -> &'static [u8] {
         7 => b"ways",
         8 => b"recipes",
         9 => b"findings",
+        10 => b"decided items",
         _ => {
             assert!(kind >= DOCUMENT_KINDS, "forge brief kind");
             b"document"
@@ -115,6 +117,7 @@ pub fn forge_kind_number(kind: &ForgeBriefKind) -> u16 {
         ForgeBriefKind::Ways => 7,
         ForgeBriefKind::Recipes => 8,
         ForgeBriefKind::Findings => 9,
+        ForgeBriefKind::DecidedItems => 10,
         ForgeBriefKind::Ci => 1,
         ForgeBriefKind::Reviews => 2,
         ForgeBriefKind::Pull => 3,
@@ -126,9 +129,11 @@ pub fn forge_brief_budget(kind: &ForgeBriefKind, brief: &BriefLimits) -> u32 {
     match kind {
         ForgeBriefKind::Document(_) => brief.budgets.document,
         ForgeBriefKind::Home => forge::HOME_SECTION_BYTES,
-        ForgeBriefKind::Exits | ForgeBriefKind::Ways | ForgeBriefKind::Recipes | ForgeBriefKind::Findings => {
-            brief.read_bytes
-        }
+        ForgeBriefKind::Exits
+        | ForgeBriefKind::Ways
+        | ForgeBriefKind::Recipes
+        | ForgeBriefKind::Findings
+        | ForgeBriefKind::DecidedItems => brief.read_bytes,
         ForgeBriefKind::Documents => forge::DOCUMENTS_SECTION_BYTES,
         ForgeBriefKind::Ci => brief.budgets.ci,
         ForgeBriefKind::Reviews => brief.budgets.reviews,
