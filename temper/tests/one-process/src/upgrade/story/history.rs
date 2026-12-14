@@ -767,28 +767,24 @@ fn release_words(
         stock.number
     );
     if stock.number == IMPLEMENTER {
+        const NEXT: &str = " `finish` runs the delivery checks.";
+        const SENTENCE: &str = " Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
         assert_word_edits(
             &charter.policy.instructions,
             &stock.policy.instructions,
             &[
-                (
-                    " `finish` runs the delivery checks.",
-                    concat!(
-                        " Run checks in the foreground unless you have other work; if `shell` yields, ",
-                        "collect its exit with `job`, not `wait`. `finish` runs the delivery checks."
-                    ),
-                ),
+                (NEXT, &format!("{SENTENCE}{NEXT}")),
                 (
                     concat!(
-                        "**A red you didn't cause:** one your spec or the project lists as known passes. ",
+                        "- **A red you didn't cause:** one your spec or the project lists as known passes. ",
                         "One listed nowhere refuses the check: if it isn't yours, `save`, then ask as below, ",
-                        "naming the test and why it isn't yours."
+                        "naming the test and why it isn't yours.",
                     ),
                     concat!(
-                        "**An inherited red:** a failure recorded for the goal passes the check once your base ",
+                        "- **An inherited red:** a failure recorded for the goal passes the check once your base ",
                         "contains the commit it was recorded at. If the check refuses a failure you did not cause, ",
-                        "`save`, then ask your requester. In a goal's change, ask the goal to record it, giving the ",
-                        "exact failure key and base commit the check reports and why it is inherited."
+                        "`save`, then ask your requester. In a goal's change, ask the goal to record it, giving ",
+                        "the exact failure key and base commit the check reports and why it is inherited.",
                     ),
                 ),
             ],
