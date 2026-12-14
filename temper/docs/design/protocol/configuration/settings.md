@@ -295,8 +295,8 @@ settings, changed as any setting is.
 - **The `ways` read** (`../../client/forge/records.md`;
   `../../client/forge/served.md`) carries no preset and no way the
   project runs among them: `WaysPanel`'s `ways` and `current` are
-  dropped, each by its tombstone in the client wire's text (`AGENTS.md`,
-  2), with the records they name kept as long as a tombstone names them.
+  dropped, each by its tombstone in the client wire's text (`CODING.md`,
+  1), with the records they name kept as long as a tombstone names them.
   The rest stays: the project's own path, its rules by path
   (`../../domain/forge/change/branch-path.md`, *Rules by path*), whether
   the reader may change the project's settings, and the ways the project

@@ -239,7 +239,7 @@ Option<Reading>` (`None` where the top read none this step) and keeps
 the clock as `Change.clock: Option<Clock>`; its `Limits` gain
 `unknown_grace` and `runner_wait`. The store keeps the clock as an
 added field of the registered `temper-store` family, `none` by
-default, so no version moves (`AGENTS.md`, 2).
+default, so no version moves (`CODING.md`, 1).
 
 ## 3. A stall's hold says where
 

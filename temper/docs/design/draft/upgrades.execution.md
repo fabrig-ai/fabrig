@@ -93,7 +93,7 @@ design is the documents it names, written before its changes.
 
 ### M7. The policy and the gate
 
-- **Design:** `AGENTS.md`, 2; `archive/store-floor.md`, 4.4.
+- **Design:** `CODING.md`, 1; `archive/store-floor.md`, 4.4.
 - **Current scope:** registered defaults, former names and jobs; the
   boundary's patches check for wires and formats outside the registry.
   No deleted map patch or edited old registered text is a mutation

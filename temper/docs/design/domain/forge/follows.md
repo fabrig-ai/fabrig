@@ -89,7 +89,7 @@ every setting is, its decision that project's owners'. Its value, a
   variant: every stored follow still decodes. `Follow` gains `way`,
   `option text 32 = none`, an added field, and `producer` leaves it,
   its tombstone `dropped producer: option bytes 8192 = none` in the
-  store's and the client wire's texts (`AGENTS.md`, 2), until
+  store's and the client wire's texts (`CODING.md`, 1), until
   dev.fabrig.ai runs a layout without it. A follow stored with a
   producer reads with no way, so it takes the project's default.
 - **Judged as any kind is:** the forge's structural judgement first, then

@@ -51,4 +51,4 @@ A survey of `origin/main` against a real deployment, Forgejo 17.0.1, found reads
 
 Any figure. Polling and its intervals, which another plan takes. Admission's slots. The worker's clone.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test, and no test reaches a real host. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test, and no test reaches a real host. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

@@ -1248,7 +1248,7 @@ def journeys(root, paths, base):
     if not log:
         return []
     log.append("a journey's recording, pages and the files beside them are written on main by "
-               f"the journeys' writer alone (AGENTS.md, 4): restore them with git checkout {base} -- PATH..., "
+               f"the journeys' writer alone (AGENTS.md, 3): restore them with git checkout {base} -- PATH..., "
                'and compare pages by cargo run -p temper-client-walk -- print --out DIR in your own tree')
     return [failure('journeys', '\n'.join(log))]
 

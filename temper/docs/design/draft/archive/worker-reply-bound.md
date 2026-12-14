@@ -14,4 +14,4 @@ A goal on a real deployment read a task's words through `read_task` 128 bytes a 
 
 A charter's words, and any figure: the bound is the worker's own.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test; no test reaches a real host or a real LLM. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** jig never names temper, and smith names neither. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test; no test reaches a real host or a real LLM. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** jig never names temper, and smith names neither. `walk = false`.

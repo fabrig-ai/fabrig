@@ -414,7 +414,7 @@ forge, temper adds:
   is made, Apple Silicon's file for the site, and its walk on a fresh
   machine.
 - **`draft/`:** the drafts, the vision this design is written from
-  (the repository's `AGENTS.md`, section 6). `draft/after-landing-repairs.md`
+  (the repository's `DESIGN.md`). `draft/after-landing-repairs.md`
   stays here while its reference deployment milestones are still to run.
 - **`draft/archive/`:** finished drafts kept with their design departures,
   including `draft/archive/layouts-both-ways.md`,

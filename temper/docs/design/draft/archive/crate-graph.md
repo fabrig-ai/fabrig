@@ -157,7 +157,7 @@ The milestone that splits a crate draws its lines by these rules, from the crate
 - **Side by side where possible.** Two pieces neither of which uses the other compile together, and that shortens the chain. A cut that leaves a chain still saves each change the pieces below it, but not the chain.
 - **A cut must build.** A type's inherent methods stay in the crate that defines it, a piece reaches another only through its public interface, and the pieces depend on each other without a cycle. A domain's state machine, its type and the methods every module adds to it, may not be cut at all. Then the split takes what lies around it.
 - **A piece is no smaller than it needs to be.** Each crate costs a manifest, a lint profile and a link. A piece is worth its crate when it saves the landings that don't touch it a recompile of several seconds.
-- **The layering stands:** a step crate stays in its tree's `crates/`, in the strict subset (`AGENTS.md`, 2). Its own tests go with the code they test, as step tests (`skein/docs/foundation/testing-strategy.md`, 2.1). The trees' directions hold (`tests/boundary/tests/direction.rs`).
+- **The layering stands:** a step crate stays in its tree's `crates/`, in the strict subset (`CODING.md`, 1). Its own tests go with the code they test, as step tests (`skein/docs/foundation/testing-strategy.md`, 2.1). The trees' directions hold (`tests/boundary/tests/direction.rs`).
 
 ### 5.3 Landing a split
 
@@ -231,7 +231,7 @@ No source file is compiled by two test binaries of one package, read from each t
   - over a fixed window of landings, the last seven days' first-parent commits to a named main, each one's recompile and its chain, the mean, the median and the tenth slowest;
   - the ten crates costing the most compile in the week, as section 2's table.
 - **It builds the shapes landings build:** the libraries, and the workspace with its tests and dev-dependencies (`--all-targets`).
-- **It runs after landing,** on a builder and by whoever runs the builders, once a day and after each milestone of this draft. No plan runs it (`AGENTS.md`, 5). Its first figure, before any milestone lands, is the baseline the others are read against.
+- **It runs after landing,** on a builder and by whoever runs the builders, once a day and after each milestone of this draft. No plan runs it (`CODING.md`, 2). Its first figure, before any milestone lands, is the baseline the others are read against.
 - **Targets are the user's** (section 11).
 
 ## 9. What to expect

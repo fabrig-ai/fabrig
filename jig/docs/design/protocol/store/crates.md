@@ -61,7 +61,7 @@ Their sizes, counted as raw lines of today's files, are each under the bound of 
 - **`jig-protocol-store` keeps today's dependencies,** less any its remaining files no longer name,
   and adds the records' translation, and the kit as a dev-dependency.
 - **A step crate,** under `jig/crates/`, on the step profile (`[lints] workspace = true`, jig's
-  `clippy.toml`), `no_std` but under test, in the strict subset (`AGENTS.md`, 2; `jig/AGENTS.md`):
+  `clippy.toml`), `no_std` but under test, in the strict subset (`CODING.md`, 1; `jig/AGENTS.md`):
   no trait and no generic item crosses the cut.
 - **The kit depends on neither piece** (4.2), so that both pieces' tests can use it.
 

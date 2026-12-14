@@ -449,7 +449,7 @@ client starts one, and a session on the record reads as an ended chat.
   and the next start asks again. Nothing else reads charter 12's number.
 - **Until dev.fabrig.ai has run it:** the request and its line go once
   dev.fabrig.ai has started on a build that asks it, as a store's job
-  goes once the deployment has passed its layout (`AGENTS.md`, 2).
+  goes once the deployment has passed its layout (`CODING.md`, 1).
 
 ## 5. Open questions
 

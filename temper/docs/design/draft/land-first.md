@@ -164,7 +164,7 @@ repeated*):
   runs, the goal waiting for the change's CI as a milestone's goals do.
 - **Stored:** the offer's record gains the landing exit's resolved
   recipe, and an accept's progress its landing change, each a field with
-  a default (`AGENTS.md`, 2); an offer stored before reads with none,
+  a default (`CODING.md`, 1); an offer stored before reads with none,
   and lands nothing first.
 - **The clients' wire:** unchanged. `ExitTake` holds `diff`, `ExitKind`
   comes from the ways' reader, and the prompt is the engine's text.

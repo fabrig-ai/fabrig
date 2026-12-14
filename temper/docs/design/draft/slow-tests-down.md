@@ -50,7 +50,7 @@ Draft, 2026-11-23, on the user's word: first move to the gate's deterministic la
 ### 3.3 One goal's work
 
 - **Its design** names the binaries and groups it moves, the lower world of each, the holder of each assertion, the seams it adds and the witnesses it keeps, from the surveys, checked again at the goal's own commit.
-- **Its tests** run in the focused and fuzzy suites, as every plan's (`AGENTS.md`, 5). The slow tests it changes or deletes are compiled, not run: after landing runs them.
+- **Its tests** run in the focused and fuzzy suites, as every plan's (`CODING.md`, 2). The slow tests it changes or deletes are compiled, not run: after landing runs them.
 - **Its figures**: the gate's own report of the layers it grows, against section 8's allowance.
 
 ## 4. What stays above

@@ -260,4 +260,4 @@ Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 7: a finding is clos
 - **Shrinking a sweep's sample at the gate** once campaigns cover it: it stays whole (the user, 11-26).
 - **The campaign's runner,** outside this repository: its schedule and its builder (5.5).
 
-**Tests stay cheap:** the suites are the check. A milestone runs a test it adds or changes by name, alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** No milestone runs a campaign or a slow tier. The first campaign runs after landing, on the user's word. `walk = false`.
+**Tests stay cheap:** the suites are the check. A milestone runs a test it adds or changes by name, alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** No milestone runs a campaign or a slow tier. The first campaign runs after landing, on the user's word. `walk = false`.

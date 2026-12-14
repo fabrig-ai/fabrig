@@ -40,7 +40,7 @@ an `all of them` command to rerun with `--keep-going`.
    For a selection, replace `--workspace` with a `-p` for each package the change
    reaches. Rules: `skein/clippy.toml`,
    `smith/clippy.toml`, `jig/clippy.toml`, `temper/clippy.toml`, `hearth/clippy.toml`,
-   `tests/clippy.toml` and `AGENTS.md`, 2 (a lint exception is a scoped `#[expect]`).
+   `tests/clippy.toml` and `CODING.md`, 1 (a lint exception is a scoped `#[expect]`).
 3. **The wasm32 clippy:** `cargo clippy --target wasm32-unknown-unknown -p PKG ... -- -D warnings`,
    with a `-p` for each package in `.config/gate/wasm32.txt`.
    Rule: `skein/docs/design/testing/README.md`, 10, “Checked in the gate”.
@@ -161,7 +161,7 @@ Each list has one entry per line; `#` starts a comment line.
   (item 4), and a read across packages that no line declares is its guard's to
   count and bring down (`tools/repository-step/design.md`, 4).
 - **`.config/gate/read-by-tests.txt`:** checkout-root globs of the inputs, under
-  `docs/` (any format) or elsewhere, that tests compile in or read (`AGENTS.md`, 2).
+  `docs/` (any format) or elsewhere, that tests compile in or read (`CODING.md`, 1).
   A matching change changes test inputs and runs their tests as for code; Markdown,
   and any file under a `docs/` directory, matching no glob is docs and runs none,
   so every non-Markdown input under `docs/` is listed. The branch making a test

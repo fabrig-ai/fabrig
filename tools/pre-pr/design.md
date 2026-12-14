@@ -400,7 +400,7 @@ scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs.
     compares whole, and
     `temper/docs/design/testing/qa/setups.md`, whose recipe block the
     repository step compares. A new test that reads Markdown declares it there
-    (`AGENTS.md`, 2).
+    (`CODING.md`, 1).
 - **The workspace's packages:** `cargo metadata --offline --no-deps
   --format-version 1` at the tree. A member's directory is its
   manifest's parent; a changed path belongs to the member whose directory
@@ -736,7 +736,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
      journey's directory whole, or keep its walk`, and ends with the
      repair: `a journey's
      recording, pages and the files beside them are written on main by
-     the journeys' writer alone (AGENTS.md, 4): restore them with git
+     the journeys' writer alone (AGENTS.md, 3): restore them with git
      checkout BASE -- PATH..., and compare pages by cargo run -p
      temper-client-walk -- print --out DIR in your own tree`, BASE the base or
      `HEAD`. It is the delivery's own, never inherited (section 5).
@@ -757,7 +757,7 @@ failure, when observed, in the Git directory’s `temper/repair-trial-result.jso
      for a delivery that changes the job.
 
 **The environment** is the check's, with `TEMPER_INTERNAL_BUNDLE=none` set where it
-is unset (`AGENTS.md`, 5), and `TIERS_LEDGER` removed, as `TIERS_HOLD` is
+is unset (`CODING.md`, 2), and `TIERS_LEDGER` removed, as `TIERS_HOLD` is
 (below), so that no test running a check of its own reads the builder's
 ledgers. Builds and tests do not inherit the snapshot's
 private index; their scratch repositories keep their own indexes. No

@@ -190,7 +190,7 @@ The first two are mechanical, and the generator writes them. The third stays wri
 ### 6.2 Never merged by hand
 
 - **The merge job makes them again** (`temper/docs/design/protocol/tooling.md`, 4.1). A family's generated files may conflict while its sources merged clean: the schema, the maps file, its converters and written converters. Then fabrig's merge job runs that family's drift test with `SKEIN_CODEGEN_WRITE=1` on the merged tree, and stages what it writes.
-- **Where the sources conflict too,** the job leaves all of them. The resolution merges the sources by judgement, then writes the generated files again with the drift test. No generated file is merged by hand: `AGENTS.md` says so (`AGENTS.md`, 2).
+- **Where the sources conflict too,** the job leaves all of them. The resolution merges the sources by judgement, then writes the generated files again with the drift test. No generated file is merged by hand (`CODING.md`, 1).
 - **Marked for tools:**
   - `.gitattributes` marks `src/generated/` as generated, so a forge folds its diffs;
   - the repository's `.ignore` names it, so searches skip it unless asked.

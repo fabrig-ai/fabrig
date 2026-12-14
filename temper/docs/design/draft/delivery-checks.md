@@ -18,4 +18,4 @@ The owner's decision (2026-11-09). Coding agents run no build or test command. T
 
 The deployment's `check_timeout` figure, which the owner raises separately. The charters' words, which are generated elsewhere. Changing fabrig's `AGENTS.md`.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

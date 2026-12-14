@@ -278,7 +278,7 @@ The kind name of an agent task, at the newest settings and its set:
 
 ## 6. Testing
 
-Each in its crate's focused suite, as `AGENTS.md`, section 5 says:
+Each in its crate's focused suite, as `CODING.md`, section 2 says:
 
 - **The kind name** (`jig-domain-core`), with a startup entry for a
   charter's name:
@@ -321,7 +321,7 @@ Each in its crate's focused suite, as `AGENTS.md`, section 5 says:
   "designer" and "coordinator" with mark 2 from a running summary. A
   milestone's Live now row shows a goal's agent as "designer". A
   journey whose walk shows a goal's agent is reprinted by the
-  journeys' writer; a change edits no page (`AGENTS.md`, section 4).
+  journeys' writer; a change edits no page (`AGENTS.md`, section 3).
 
 ## 7. What it changes elsewhere
 

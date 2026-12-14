@@ -64,7 +64,7 @@ lines for the forge's side; 26,000 and 2,700 for the pages; and 2,000 and 43,000
   `temper-client-protocol-wire`, `temper-protocol-records`, `temper-protocol-reaches`), and on no
   other.
 - **Step crates,** each under `temper/crates/`, on `temper-client-domain`'s lint profile, `no_std`
-  but under test, in the strict subset (`AGENTS.md`, 2).
+  but under test, in the strict subset (`CODING.md`, 1).
 
 ### 2.3 Why there
 

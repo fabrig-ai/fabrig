@@ -369,7 +369,7 @@ compiled, run after landing.
     with no hint, before a delegate's document arrives, and gaining
     its hint and its list once one does; its delegates' start and end
     lines unchanged. The `launchpad-drawn` journey's walk is compared
-    by a print (`AGENTS.md`, 4), its pages left to the journeys'
+    by a print (`AGENTS.md`, 3), its pages left to the journeys'
     writer.
 - **G2, one file protocol** (4): the module's own tests, each ack and
   piece accepted or refused, a file of 0 bytes, one past the bound, a

@@ -4,7 +4,7 @@ Provisional, 2026-12-07, from `../../domain/forge/temper-dir-stock.md`,
 sections 4 and 6. The fields that carry a project running by temper's
 stock, and a repository's file a start couldn't take, to the clients:
 each added last, with its default, to a record of [`records.md`](records.md),
-so no version moves (`AGENTS.md`, 2).
+so no version moves (`CODING.md`, 1).
 
 ## 1. The fields
 

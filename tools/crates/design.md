@@ -530,7 +530,7 @@ fails the check. Its exceptions when it lands, read on the code as milestone C1 
   wrapper. The tool removes `RUSTC_WRAPPER`, `CARGO_BUILD_RUSTC_WRAPPER` and
   `RUSTC_WORKSPACE_WRAPPER` from the builds' environment. It sets `CARGO_INCREMENTAL=0`, as a shared
   compiler cache's builds do, and `TEMPER_INTERNAL_BUNDLE=none`, as development builds do
-  (`AGENTS.md`, 5). The rest of the environment is the caller's, and so is the toolchain.
+  (`CODING.md`, 2). The rest of the environment is the caller's, and so is the toolchain.
 - **What `DIR` keeps:**
   - `libraries.html` and `tests.html`, Cargo's timing report of each build
     (`cargo-timings/cargo-timing.html` in its target directory);
@@ -618,7 +618,7 @@ Times are in whole seconds and shares in whole percent.
 
 - **On a builder, by whoever runs the builders,** once a day and after each milestone of
   `temper/docs/design/draft/archive/crate-graph.execution.md` lands. It builds the workspace twice from
-  scratch, so no plan runs it (`AGENTS.md`, 5), and the delivery check never does.
+  scratch, so no plan runs it (`CODING.md`, 2), and the delivery check never does.
 - **The first figure,** of main once G7 and G9 have landed and before a later milestone has, is the
   baseline that every later figure is read against. Section 2's numbers in the draft came from a
   model close to this one, but not from this tool.

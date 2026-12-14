@@ -20,7 +20,7 @@ RULE = (
     "Uses of the old forms may only fall (skein's docs/foundation/programming-model.md, 6.3): "
     "new code takes the new forms (Queue::uncapped, Journal::uncapped, decide, backlog), "
     "or removes as many old uses as it adds. "
-    "A lint exception is a scoped #[expect], never an inner allow (AGENTS.md, 2)."
+    "A lint exception is a scoped #[expect], never an inner allow (CODING.md, 1)."
 )
 
 

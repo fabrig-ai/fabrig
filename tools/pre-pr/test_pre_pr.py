@@ -569,7 +569,7 @@ class Delivery(unittest.TestCase):
             self.assertIn(path, error['log'])
         self.assertEqual(error['log'].splitlines()[-1],
                          "a journey's recording, pages and the files beside them are written on main by "
-                         f"the journeys' writer alone (AGENTS.md, 4): restore them with git checkout {base} -- PATH..., "
+                         f"the journeys' writer alone (AGENTS.md, 3): restore them with git checkout {base} -- PATH..., "
                          'and compare pages by cargo run -p temper-client-walk -- print --out DIR in your own tree')
 
     def test_deleted_recording_counts_as_written(self):

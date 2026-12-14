@@ -517,7 +517,7 @@ Moved to [`being-told.md`](being-told.md).
 
 - **Away's upgrade job** (`attention.md`, 4; `../../protocol/store-versions.md`, 1):
   `away-dial` and its converter stay until dev.fabrig.ai has run a
-  build that declares it, then go (`AGENTS.md`, 2). Default: so.
+  build that declares it, then go (`CODING.md`, 1). Default: so.
 
 - **What code decides, listed** (`attention.md`, 5): a known flake's rerun
   (`../findings.md`, section 5) asks no one and writes no row. Whether

@@ -73,7 +73,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     tombstone (skein's `docs/design/data/codec/README.md`, 3), but every
     field of each is dropped by its tombstone, in the store's text and in
     the client wire's, so that a value dev.fabrig.ai stored decodes to an
-    empty record, read by no one (`AGENTS.md`, 2); a field with no
+    empty record, read by no one (`CODING.md`, 1); a field with no
     default takes its kind's former stock default for its tombstone, and
     `ProjectQuestions`' route `none`. A stored kind 6 whose route was
     the retired one decodes empty as any other. The `ways` read's

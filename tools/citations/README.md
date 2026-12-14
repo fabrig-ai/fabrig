@@ -1,6 +1,6 @@
 # Citations
 
-`citations.py` checks the citations the design relies on (AGENTS.md, 6): Markdown links and
+`citations.py` checks the citations the design relies on (DESIGN.md): Markdown links and
 `x.md` paths, sections ("`x.md`, 5.3", "section N.N") against the cited document's numbered
 headings, and a status file's labels ("**Not yet:** 3.2:") against its document. It also holds
 design documents under the size limit and the 48 KB mark, and each tree's `STATUS.md` to its
@@ -25,7 +25,7 @@ python3 -I -B tools/citations/test_citations.py
 - **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
   help pages and reference example, which that crate compiles in and exports:
   `temper/docs/design/draft/archive/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
-  (`temper/docs/design/testing/qa/kinds.md`, 7), the root `DESIGN.md`, Markdown under `tools/`,
+  (`temper/docs/design/testing/qa/kinds.md`, 7), the root `DESIGN.md` and `CODING.md`, Markdown under `tools/`,
   every `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
   Paths may lead up any number of directories (`../../a.md`);
   Markdown links may name any tracked file, with a query or anchor ignored when resolving it.

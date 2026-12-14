@@ -186,7 +186,7 @@ is the last item naming that model, or 0 when none does (the dispatch's
 
 - **The store:** jig's settings family gains the `provider` identity and
   value, added variants of a registered family's schema, which move no
-  version (`AGENTS.md`, section 2); the families that name a setting (a
+  version (`CODING.md`, section 1); the families that name a setting (a
   refusal's facts, a proposal's heads) gain the identity each by its own
   rule.
 - **The client's wire** changes its layout, its version frozen
