@@ -2,8 +2,8 @@ offer = ["land", "change", "goal", "milestone"]
 default = "goal"
 
 # The chat's recipe (temper/docs/design/protocol/ways-toml.md, 1.1): the stock's,
-# with a second model its sub-agents may run on, for the review its charter asks
-# of each draft. It names no main model: the one a chat starts on stays its own.
+# with a second model its sub-agents may run on, for the review `DESIGN.md`, 4
+# asks of each draft. It names no main model: the one a chat starts on stays its own.
 [chat]
 executor = { agent = "chat", sub_agents = [{ model = "gpt-6.2-sol", effort = "high", speed = "ultrafast" }] }
 contract = "report"
