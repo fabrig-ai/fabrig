@@ -112,7 +112,7 @@ fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
 }
 
 #[test]
-fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
+fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_models_and_run() {
     use jig_domain_core::settings::{CharterCapabilities, Current, Edit, Item, Overlay, Setting, Value};
     use jig_domain_tasks::{Tools, WakePolicy};
     let engine = engine(&generated());
@@ -138,8 +138,9 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_run() {
     let implementer = current.made_charter(2, false, &edits).unwrap();
     let overlaid_chat = current.made_charter(17, false, &edits).unwrap();
     assert!(!overlaid_chat.policy.shell, "the implementer's overlay disables shell for its chat");
-    assert_eq!(overlaid_chat.policy.model, implementer.policy.model);
-    assert_eq!(overlaid_chat.policy.alternatives, implementer.policy.alternatives);
+    assert_eq!(overlaid_chat.policy.model, chat.policy.model, "the chat keeps its own models");
+    assert_eq!(overlaid_chat.policy.alternatives, chat.policy.alternatives);
+    assert_ne!(overlaid_chat.policy.model, implementer.policy.model);
     assert_eq!(overlaid_chat.hosts, implementer.hosts);
     assert_eq!(implementer.policy.tools, Tools(512));
     assert_eq!(overlaid_chat.policy.tools, Tools(534));
@@ -1262,20 +1263,32 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
         &["claude-opus-5-5", "gpt-6.2-sol", "claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2", "gpt-6.2-astra"];
     let astra_first: &[&str] =
         &["claude-opus-5-5", "gpt-6.2-astra", "gpt-6.2-sol", "claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2"];
+    let code_first: &[&str] =
+        &["gpt-6.2-sol", "claude-sonnet-5-5", "claude-opus-5-5", "gpt-6.1-terra", "claude-fable-5-2", "gpt-6.2-astra"];
     let fallback: &[&str] = &["claude-sonnet-5-5", "gpt-6.1-terra", "claude-fable-5-2"];
-    for (llm, ordinary, astra_first) in [
-        (single_engine().llm, &["gpt-6.1-sol"][..], &["gpt-6.1-sol"][..]),
-        (engine(&generated()).llm, ordinary, astra_first),
-        (engine(&temper_config_shell::init_document(false)).llm, ordinary, astra_first),
-        (unnamed.llm, fallback, fallback),
+    let single: &[&str] = &["gpt-6.1-sol"];
+    for (llm, ordinary, astra_first, code_first) in [
+        (single_engine().llm, single, single, single),
+        (engine(&generated()).llm, ordinary, astra_first, code_first),
+        (engine(&temper_config_shell::init_document(false)).llm, ordinary, astra_first, code_first),
+        (unnamed.llm, fallback, fallback, fallback),
     ] {
         let defaults = crate::stock::checked_with(llm.models.clone(), 10_660).expect("representable stock");
         for charter in &defaults.charters {
             let has_astra_first = [5, 11].contains(&charter.number);
-            let names = if has_astra_first { astra_first } else { ordinary };
+            let codes = [2, 4].contains(&charter.number);
+            let names = if has_astra_first {
+                astra_first
+            } else if codes {
+                code_first
+            } else {
+                ordinary
+            };
             assert!(charter.rest);
             let first_choices: &[&[u8]] = if has_astra_first {
                 &[b"claude-opus-5-5", b"gpt-6.2-astra", b"gpt-6.2-sol"]
+            } else if codes {
+                &[b"gpt-6.2-sol", b"claude-sonnet-5-5"]
             } else {
                 &[b"claude-opus-5-5", b"gpt-6.2-sol"]
             };
@@ -1319,14 +1332,34 @@ fn the_goal_charter_pins_astras_effort_and_speed_not_its_catalogue_defaults() {
         cache_write_price: Some(20_000),
         output_price: 80_000,
     }]);
-    for (number, speed) in [(5, None), (11, Some(b"fast".as_slice()))] {
+    for (number, effort, speed) in [(5, b"xhigh".as_slice(), None), (11, b"high".as_slice(), Some(b"fast".as_slice()))]
+    {
         let charter = defaults.charters.iter().find(|charter| charter.number == number).unwrap();
         let resolved =
             jig_domain_core::settings::charters::resolved(charter, &defaults.models, &engine.limits.core).unwrap();
         let astra = resolved.policy.alternatives.iter().find(|model| model.name.as_ref() == b"gpt-6.2-astra").unwrap();
-        assert_eq!(astra.default_effort(), Some(b"high".as_slice()));
+        assert_eq!(astra.default_effort(), Some(effort));
         assert_eq!(astra.speed.as_deref(), speed);
+        assert_eq!(resolved.policy.model.name.as_ref(), b"claude-opus-5-5");
+        assert_eq!(resolved.policy.model.default_effort(), Some(effort), "charter {number}'s Opus 5.5");
     }
+}
+
+#[test]
+fn the_goal_charter_takes_xhigh_only_where_the_model_offers_it() {
+    let engine = engine(&generated());
+    let mut models = engine.llm.models.clone();
+    for row in &mut models {
+        if row.model.name.as_ref() == b"claude-opus-5-5" || row.model.name.as_ref() == b"gpt-6.2-astra" {
+            row.model.efforts = Box::new([b"low".as_slice().into(), b"high".as_slice().into()]);
+        }
+    }
+    let defaults = crate::stock::with_models(models, engine.limits.core.tasks.result_bytes);
+    let goal = defaults.charters.iter().find(|charter| charter.number == 5).unwrap();
+    let astra = goal.policy.alternatives.iter().find(|model| model.name.as_ref() == b"gpt-6.2-astra").unwrap();
+    // The stored choice, not its resolution: a charter's effort must be one its model takes.
+    assert_eq!(goal.policy.model.effort.as_deref(), Some(b"high".as_slice()), "Opus 5.5 keeps its default");
+    assert_eq!(astra.effort.as_deref(), Some(b"high".as_slice()));
 }
 
 #[test]
@@ -2180,7 +2213,8 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     expected.number = 5;
     expected.name = Some(b"goal".as_slice().into());
     expected.policy.instructions = coordinator.policy.instructions.clone();
-    // The charter's distinct model order is checked by the model-order test.
+    // The charter's distinct model order and efforts are checked by the model-order and effort tests.
+    expected.policy.model = coordinator.policy.model.clone();
     expected.policy.alternatives = coordinator.policy.alternatives.clone();
     expected.parts = coordinator.parts.clone();
     expected.policy.shell = false;

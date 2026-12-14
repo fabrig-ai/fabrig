@@ -63,12 +63,17 @@ impl WrittenStock {
             Self::Current => return,
             Self::WithoutModel(number) => {
                 let missing = &models.iter().find(|model| model.number == number).expect("stock model").model.name;
-                // The stock's charters skip a first choice the catalogue lacks
-                // (temper/docs/design/protocol/configuration/stock.md, 8).
+                // The stock's charters skip a first choice the catalogue lacks, so the next
+                // one leads (temper/docs/design/protocol/configuration/stock.md, 8).
                 for charter in &mut config.core.defaults.charters {
-                    assert_ne!(&charter.policy.model.name, missing, "fixture removes only an alternative");
-                    charter.policy.alternatives =
-                        charter.policy.alternatives.iter().filter(|model| &model.name != missing).cloned().collect();
+                    let kept: Box<[_]> = ::core::iter::once(&charter.policy.model)
+                        .chain(charter.policy.alternatives.iter())
+                        .filter(|model| &model.name != missing)
+                        .cloned()
+                        .collect();
+                    let (main, rest) = kept.split_first().expect("a charter keeps another model");
+                    charter.policy.model = main.clone();
+                    charter.policy.alternatives = rest.into();
                 }
                 *models = models.iter().filter(|model| model.number != number).cloned().collect();
             }
@@ -684,11 +689,15 @@ impl StockBox {
     }
 
     fn assert_claim(&mut self, task: u64, model: &[u8]) -> engine::Assignment {
+        self.assert_claim_at(task, model, b"high")
+    }
+
+    fn assert_claim_at(&mut self, task: u64, model: &[u8], effort: &[u8]) -> engine::Assignment {
         assert_eq!(self.document(task).run_wait, None, "a connected worker can run the task");
         let assignment = self.driver.last_assignment();
         assert_eq!(assignment.task, task);
         assert_eq!(assignment.run.policy.model.name.as_ref(), model, "claim's main");
-        assert_eq!(assignment.run.policy.model.default_effort().unwrap(), b"high");
+        assert_eq!(assignment.run.policy.model.default_effort().unwrap(), effort);
         let charter = self.charters.iter().find(|charter| charter.number == assignment.charter).unwrap();
         assert!(assignment.run.budget <= charter.spend, "claim stays within its charter's spend");
         assert!(
@@ -749,7 +758,7 @@ fn claude_alone_runs_the_goals_coding_task() {
     assert_eq!(world.main(&document), CLAUDE, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
-    let assignment = world.assert_claim(task, CLAUDE);
+    let assignment = world.assert_claim_at(task, CLAUDE, b"xhigh");
     assert_eq!(assignment.charter, 5);
 }
 
@@ -766,26 +775,26 @@ fn chatgpt_alone_runs_the_stock_chat() {
 }
 
 #[test]
-fn chatgpt_alone_runs_the_goal_agent_on_astra_at_high_and_standard() {
+fn chatgpt_alone_runs_the_goal_agent_on_astra_at_xhigh_and_standard() {
     let mut world = stock_box_with(OneAccount::ChatGpt, WrittenStock::Current, true);
     let task = world.start_goal(false);
     let document = world.document(task);
     assert_eq!(world.main(&document), ASTRA, "goal Task before claim");
     assert_eq!(document.goal, Some(task));
     world.worker();
-    let assignment = world.assert_claim(task, ASTRA);
+    let assignment = world.assert_claim_at(task, ASTRA, b"xhigh");
     assert_eq!(assignment.charter, 5);
     assert_eq!(assignment.run.policy.model.speed, None, "no faster tier selected");
 }
 
 #[test]
-fn chatgpt_alone_runs_a_gathered_goal_on_astra_at_high_and_standard() {
+fn chatgpt_alone_runs_a_gathered_goal_on_astra_at_xhigh_and_standard() {
     let mut world = stock_box_with(OneAccount::ChatGpt, WrittenStock::Current, true);
     let task = world.start_goal(true);
     let document = world.document(task);
     assert_eq!(world.main(&document), ASTRA);
     world.worker();
-    let assignment = world.assert_claim(task, ASTRA);
+    let assignment = world.assert_claim_at(task, ASTRA, b"xhigh");
     assert_eq!(assignment.charter, 5);
     assert_eq!(assignment.run.policy.model.speed, None, "no faster tier selected");
 }

@@ -372,6 +372,15 @@ const MODELS: &[StockModel] = &[
 // Keep the numbers and names of retired defaults for stored references.
 const RETIRED_MODELS: &[u32] = &[3, 4, 5, 7];
 
+fn offers_effort(model: &Model, effort: &[u8]) -> bool {
+    for offered in &model.efforts {
+        if offered.as_ref() == effort {
+            return true;
+        }
+    }
+    false
+}
+
 fn boxed_names(names: &[&[u8]]) -> Box<[Box<[u8]>]> {
     let mut values = List::with_capacity(u32::try_from(names.len()).expect("stock names"));
     for name in names {
@@ -475,9 +484,13 @@ pub fn models(llm: &jig_protocol_config::Llm) -> Box<[CatalogueModel]> {
 }
 
 const FORGE: u16 = 1;
+const OPUS: &[u8] = b"claude-opus-5-5";
 const ASTRA: &[u8] = b"gpt-6.2-astra";
-const AGENT_MODELS: &[&[u8]] = &[b"claude-opus-5-5", b"gpt-6.2-sol"];
-const ASTRA_MODELS: &[&[u8]] = &[b"claude-opus-5-5", ASTRA, b"gpt-6.2-sol"];
+const XHIGH: &[u8] = b"xhigh";
+// Each stock charter's first choices (temper/docs/design/protocol/configuration/stock.md, 8).
+const AGENT_MODELS: &[&[u8]] = &[OPUS, b"gpt-6.2-sol"];
+const ASTRA_MODELS: &[&[u8]] = &[OPUS, ASTRA, b"gpt-6.2-sol"];
+const CODE_MODELS: &[&[u8]] = &[b"gpt-6.2-sol", b"claude-sonnet-5-5"];
 
 /// Each project's funding span, from its first period (protocol/configuration/stock.md).
 pub const PERIOD_SPAN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -652,7 +665,7 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
 pub fn checked_with(models: Box<[CatalogueModel]>, result_bytes: u32) -> Option<Defaults> {
     first_active_model(&models)?;
     let mut charters: Box<[Charter; CHARTER_COUNT]> = Box::new([
-        charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, AGENT_MODELS),
+        charter(2, WORK_TURNS, WORK_TIME, &temper_charter_set::implementer(&charter_set()), &models, CODE_MODELS),
         reviewer(&models),
         coordinator(&models),
         standing_role(13, include_bytes!("stock/role.md"), &models),
@@ -811,8 +824,13 @@ fn charter(
         for model in models {
             if !model.withdrawn && model.model.name.as_ref() == *name {
                 let mut choice = model.model.clone();
-                if number == 5 && *name == ASTRA {
+                // The goal's agent takes Opus and Astra at `xhigh` where the model offers it.
+                if number == 5 && (*name == OPUS || *name == ASTRA) && offers_effort(&choice, XHIGH) {
+                    choice.effort = Some(bytes::copy_of(XHIGH));
+                } else if number == 5 && *name == ASTRA {
                     choice.effort = Some(bytes::copy_of(b"high"));
+                }
+                if number == 5 && *name == ASTRA {
                     choice.speed = Some(bytes::copy_of(STANDARD_SPEED));
                 }
                 ordered.push(choice).expect("one per configured model");
@@ -889,8 +907,8 @@ fn ask_charter(models: &[CatalogueModel]) -> Charter {
     value.policy.agents = false;
     value
 }
-// The chat inherits the implementer's models, hosts and run tools at setting reads,
-// keeping its own host families and run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
+// The chat inherits the implementer's hosts and run tools at setting reads, keeping its own
+// models, host families and run bounds (temper/docs/design/protocol/configuration/stock.md, 3).
 fn copy_chat(models: &[CatalogueModel]) -> Charter {
     let mut value = charter(17, 0, Duration::ZERO, COPY_CHAT_INSTRUCTIONS, models, AGENT_MODELS);
     value.policy.waiting = Duration::from_millis(0);
@@ -907,7 +925,7 @@ pub const ASK_INSTRUCTIONS: &str = include_str!("stock/ask.txt");
 pub const REVIEW_INSTRUCTIONS: &str = include_str!("stock/review.txt");
 
 fn reviewer(models: &[CatalogueModel]) -> Charter {
-    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, AGENT_MODELS);
+    let mut value = charter(4, WORK_TURNS, WORK_TIME, REVIEW_INSTRUCTIONS.as_bytes(), models, CODE_MODELS);
     value.policy.modify = false;
     value.policy.agents = false;
     value

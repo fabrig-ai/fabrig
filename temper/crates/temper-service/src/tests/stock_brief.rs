@@ -239,9 +239,10 @@ fn every_stock_charter_admits_its_maximal_brief_with_receiving_fitting() {
             // and display reference. Main's inline LLM isn't charged here.
             // The configured hooks path owns another 13 bytes. The `read_ci`
             // named-tests declaration owns 27 bytes, the coordinator's
-            // inherited-red guidance owns 270, and the designer's shares and
-            // standing-rules bullets own 293.
-            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_738;
+            // inherited-red guidance owns 270, the designer's shares and
+            // standing-rules bullets own 293, and its Opus 5.5 and Astra's
+            // `xhigh` 2.
+            const CHARTER_5_WITH_SMALL_BRIEF_OWNED: u64 = 59_740;
             assert_eq!(original.owned_bytes().unwrap(), CHARTER_5_WITH_SMALL_BRIEF_OWNED);
 
             // The `read_ci` named-tests declaration costs charter bytes, not receiving room.

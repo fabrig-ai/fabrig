@@ -146,10 +146,10 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
 - **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
-  `chat`, takes charter 2's models and tools, its `shell` included,
-  wherever they are read, and keeps host families of its own: jig's
-  capability link from charter 2 to 17 leaves the target's host
-  families its own. The stock implementer enables
+  `chat`, takes charter 2's hosts and tools, its `shell` included,
+  wherever they are read, and keeps its own models (8) and host
+  families: jig's capability link from charter 2 to 17 leaves the
+  target's models and host families its own (the user, 2026-12-14). The stock implementer enables
   `shell`, so a stock chat can run commands in its copy without a
   settings edit. A deployment can disable it for both with a `shell =
   false` overlay on charter 2, or override it for chat alone on charter
@@ -448,18 +448,24 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   "the rest", so that a model the catalogue gains needs no charter's change
   (jig's `domain/engine/settings-catalogue.md`, 1). A task
   given no LLM choice takes the first with an account usable now, at
-  that model's default effort (jig's `domain/accounts-uses.md`, 1.3):
+  the effort its charter gives that model, else the model's default
+  (jig's `domain/accounts-uses.md`, 1.3):
 
   | Charter | First choices, in order | Then |
   |---|---|---|
   | charters 5 (goal) and 11 (Ask temper) | `claude-opus-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol` | the rest |
-  | every other stock charter | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
+  | charters 2 (implementer) and 4 (reviewer) | `gpt-6.2-sol`, `claude-sonnet-5-5` | the rest |
+  | every other stock charter, the chat's among them | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
 
-  On a ChatGPT plan alone, the goal agent uses GPT-6.2 Astra at `high`
-  effort and `standard` speed, including for goals in Milestone. Ask
-  temper also prefers Astra to Sol; ordinary chats, implementers and
-  reviewers still default to GPT-6.2 Sol. On Claude alone, Opus 5.5
-  is first for them all. A catalogue holding none of a charter's first
+  Charter 5 gives Opus 5.5 and GPT-6.2 Astra `xhigh` where the
+  catalogue's model takes it, Astra `high` otherwise, and Astra the
+  `standard` speed; every other first choice takes its model's default
+  (the user, 2026-12-14). So on a ChatGPT plan alone the goal agent
+  uses GPT-6.2 Astra at `xhigh`, including for goals in Milestone, Ask
+  temper also prefers Astra to Sol, and chats, implementers and
+  reviewers use GPT-6.2 Sol. On Claude alone, Opus 5.5 is first for
+  the goal agent, Ask temper and chats, and Sonnet 5.5 for
+  implementers and reviewers. A catalogue holding none of a charter's first
   choices starts with its lowest-numbered active model.
   A release whose models differ gives new defaults, which make a revision
   recorded as the release's (jig's `domain/engine/settings-store.md`, 1); a model a
