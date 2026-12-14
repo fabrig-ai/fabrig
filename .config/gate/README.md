@@ -25,6 +25,9 @@ The replay runs the landed tests against the proposed scripts and also runs
 any changed tests. Executable workflow changes and changes that mix Gate code
 with product or build inputs also run the regular Gate. A failed replay is red.
 
+The Gate step sets `CARGO_INCREMENTAL=0` to match the after-landing builds.
+The two jobs can then reuse compatible compiler outputs through the builder's cache.
+
 The summary reads the gate's closing list when there is one and lists each
 distinct diagnostic once. When the gate counted, the summary puts every gap
 in one "not listed" number. The wasm32 rerun command reads package names
