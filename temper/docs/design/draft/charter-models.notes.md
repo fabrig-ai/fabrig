@@ -40,6 +40,19 @@ The reasons behind [charter-models.md](charter-models.md), read from the code on
   refused (`jig/docs/design/domain/engine/overlays.md`, 4). Refusing a charter
   for `resume` with `later` would let a release that adds a `later` stop a
   deployment that overlays `resume`.
+- **N6. From the review, 2026-12-14** (a second reader on GPT-6.2 Sol). Taken:
+  the room counts every record of a phase's order and sub-agents, a model in
+  both counted twice, since jig carries a main and a sub-agent record apart
+  (`jig-protocol-charter/src/assignment.rs`); the checks for a main left to
+  the charter per phase; a named account constraining each phase's fallback
+  rather than fixing a main, so a held goal still takes the later effort;
+  a change's roles kept whole, since the `change` tool's text and temper's
+  change record hold a main and sub-agents with no `later`; `sub_agents = []`
+  told from absent, which the way reader collapses today
+  (`temper-protocol-ways/src/way_llm.rs`); the charter's fields droppable,
+  since Keep drops an added field only at its default; the people store's
+  choice; a member's origin in the task's document, since a named member can
+  equal the charter's.
 - **N5. Two documents at the mark.** jig's tasks README is 47,860 bytes and
   temper's ways README 49,054 bytes, so the goals that edit them split them
   first (`DESIGN.md`, 5). The `task` help
