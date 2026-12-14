@@ -921,17 +921,17 @@ fn release_role(charter: u32, index: usize, old: &[u8], stock: &[u8]) {
 fn release_question(old: &[u8], stock: &[u8]) {
     const EDITS: [(&str, &str); 4] = [
         (
-            "An implementer checks its spec, asks, then waits idle: answer or defer before you go on with anything else. Read its words, question and only the cited code or design.",
-            "An implementer checks its spec before asking, then waits idle: answer before you go on with anything else. Read its words, question and only the code or design they cite.",
-        ),
-        (
-            "Widen a change only when its own acceptance can't hold without it.\n",
+            "- **Dependency failures:**",
             concat!(
-                "Widen a change only when its own acceptance can't hold without it.\n",
                 "- **An inherited red:** verify that it fails on the goal's branch and no live change owns it. ",
                 "Call `red` with `act: record`, the exact failure key from the check, its reported base commit as ",
                 "`at`, and why it is inherited. Answer that the change can run its check again.\n",
+                "- **Dependency failures:**"
             ),
+        ),
+        (
+            "An implementer checks its spec, asks, then waits idle: answer or defer before you go on with anything else. Read its words, question and only the cited code or design.",
+            "An implementer checks its spec before asking, then waits idle: answer before you go on with anything else. Read its words, question and only the code or design they cite.",
         ),
         (
             concat!(

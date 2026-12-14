@@ -43,6 +43,9 @@ fn linked(start: &mut Start) {
     assert!(matches!(start.next, Some(Exchange::Commit(_))) || start.phases.last() == Some(&Some(Phase::Sweep)));
 }
 
+/// The `Op::Introduce` arm of `op_tool_kind` (`jig/crates/jig-domain-core/src/routing/run/calls.rs`) gates on the left
+/// for an unknown right, letting the tasks child return `MessageRefused(Problem { task: Some(right), why: Unknown })`.
+/// Start-link and replay preserve both the diagnostic and its retained rendering.
 #[test]
 fn unknown_introduction_target_replays_its_original_diagnostic_after_start_link() {
     let mut world = World::new(Setup { seed: SEED, ..Setup::default() });

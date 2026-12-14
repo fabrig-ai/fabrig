@@ -1169,9 +1169,13 @@ fn op_tool_kind(core: &Core, by: u64, op: &Op) -> ToolKind {
         Op::Message { task, .. } => ToolKind::Message { target: *task },
         Op::DeferHolding { .. } => ToolKind::DeferHolding,
         Op::Defer { task, question, .. } => ToolKind::DeferQuestion { target: *task, question: *question },
-        // Authorize both endpoints, reporting the first missing reference.
+        // Check the left reference first; let the tasks child name an unknown right endpoint.
         Op::Introduce { left, right } => {
-            let target = if core.tasks.message_reference(by, *left) { *right } else { *left };
+            let target = if core.tasks.message_reference(by, *left) && core.tasks.task(*right).is_some() {
+                *right
+            } else {
+                *left
+            };
             ToolKind::Message { target }
         }
         Op::Subscribe { .. } | Op::Unsubscribe { .. } => ToolKind::Subscribe,
