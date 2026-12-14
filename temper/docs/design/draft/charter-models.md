@@ -157,7 +157,10 @@ falls back through the charter's order.
 
 A run's models have four members: the first phase's main and sub-agents, and
 the later phase's. A task's choice, its creator's, its template's or its
-way's, names some of them; what it leaves is its charter's.
+way's, names some of them; what it leaves is its charter's (the user,
+2026-12-14, over keeping a choice whole and filling a recipe's in from the
+charter at its creation, which would keep a way that names any model from
+the charter's fallback).
 
 - **What a choice names is its own,** as today: a main it names is never
   moved and waits for an account of its provider, saying why; sub-agents it
@@ -498,15 +501,6 @@ lines that name what it changes, each in a field's name, type path or value
 
 ## 16. Open questions
 
-- **Member by member, or whole?** Section 4 lets a task's choice leave
-  members to its charter, so a recipe naming only sub-agents keeps the
-  charter's fallback for its main, and a start's `--model` keeps the
-  charter's sub-agents. It takes goal 2 and a wrapped field in each stored
-  choice. The other way keeps a choice whole and completes a recipe's at
-  its creation from the charter's members, fixing its main as today: no
-  goal 2, but a way that names any model loses the charter's fallback.
-  Recommended: member by member, since live settings reach every member a
-  task didn't choose.
 - **Going back past this build** (10): once a task's choice leaves a member,
   the build before can't open the store. Recommended: accept it, as every
   wrapped `option` costs, with the charter's fields droppable so that the

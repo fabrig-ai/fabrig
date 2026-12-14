@@ -10,4 +10,4 @@
   - 8: `temper/docs/design/client/ctl/areas-accounts.md`, 1 marks no member of a task's choice as its charter's in `task show`.
   - 11: `temper/docs/design/domain/agent/room.md`, 4.3 counts one set of models on both wakes.
   - 12: `temper/docs/design/protocol/configuration/stock.md`, 8 gives charter 5 no later phase.
-- **Open:** 16: member by member or whole; going back past this build; a resuming charter's `later`; `rest` and named sub-agents; the *Later runs* fact; an overlay of charter 5's order.
+- **Open:** 16: going back past this build; a resuming charter's `later`; `rest` and named sub-agents; the *Later runs* fact; an overlay of charter 5's order.
