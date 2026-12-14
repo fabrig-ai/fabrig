@@ -313,6 +313,11 @@ desktop browsers are well supported (the user, 10-26).
   built so it is smaller and its slices no slower. Both bundled by
   skein's bundler with the worker's module (skein's `playground.md`, 7);
   two builds at one commit are identical.
+- **The tier may reuse its assembly** with `--playground --reuse`. Cargo
+  prepares its modules and bundler first. The output's receipt records the
+  bundler, options, inputs and output contents by hash. A match reuses the
+  bundle. Otherwise assembly and headers finish in a sibling directory
+  before replacing the output. A lock serializes assembly at that path.
 - **Released with temper,** built at each release tag from the commit
   the download is built from, by the release's own build calling
   `bundle.sh --hosted-playground MOUNT OUT` beside the binary's, and linked

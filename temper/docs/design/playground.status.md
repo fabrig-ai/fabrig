@@ -2,7 +2,8 @@
 
 2026-12-05. Where temper's code lags or departs from [playground.md](playground.md).
 
-
+Section 7's tier-only assembly receipt is implemented by
+`temper/scripts/reuse-playground-bundle.py`.
 
 Section 9's walk of story A in the one-process world, by the terminal
 client, from the welcome to the CSV change landed and the three replies

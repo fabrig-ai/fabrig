@@ -2,6 +2,9 @@
 
 2026-12-01. Where the slow tier runner's code lags or departs from [design.md](design.md).
 
+Section 2's `browser-temper` uses the playground assembly receipt between
+build and measured-run calls.
+
 - **Not yet:** 7.3, 11.7: on macOS, which has no `/proc`, `cpu.py`'s `session_processes` cannot list a stopped command's session, so stopping one (a wall hard limit, an interrupt, a failed listing) raises `FileNotFoundError` in place of settling it. A run that ends by itself never reaches it, and the macOS workflow's parts set no wall hard limit, so nothing on their path reaches it before their tests run.
 
 The gate tables' form and figures, the summary by layer, the ledger, the
