@@ -9,5 +9,5 @@
   - 7: `temper/docs/design/domain/forge/change/branch-path.md`, 7 has no *Later runs* fact.
   - 8: `temper/docs/design/client/ctl/areas-accounts.md`, 1 marks no member of a task's choice as its charter's in `task show`.
   - 11: `temper/docs/design/domain/agent/room.md`, 4.3 counts one set of models on both wakes.
-  - 12: `temper/docs/design/protocol/configuration/stock.md`, 8 gives charter 5 Opus 5.5, Astra `high` and Sol, and charters 2 and 4 Opus 5.5 and Sol, with no later.
-- **Open:** 16: member by member or whole; the stock's implementers and reviewers, and the chat with them; going back past this build; a resuming charter's `later`; `rest` and named sub-agents; the *Later runs* fact; an overlay of charter 5's order.
+  - 12: `temper/docs/design/protocol/configuration/stock.md`, 8 gives charter 5 no later phase.
+- **Open:** 16: member by member or whole; going back past this build; a resuming charter's `later`; `rest` and named sub-agents; the *Later runs* fact; an overlay of charter 5's order.

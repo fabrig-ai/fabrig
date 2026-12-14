@@ -23,17 +23,18 @@ The reasons behind [charter-models.md](charter-models.md), read from the code on
   falls to the first, as a recipe's `later` stays over a start's `--model`
   (`temper/docs/design/domain/ways/README.md`, 3). The cost: a recipe naming
   Opus with no effort runs the charter's first-phase effort on every run.
-- **N3. The chat's link carries models.** The request reads
-  `temper/docs/design/protocol/configuration/stock.md`, 3 as a link carrying
-  hosts and tools, not models. jig's `CharterCapabilities::inherit`
-  (`jig-domain-core-vocabulary/src/settings.rs`) copies charter 2's hosts,
-  `model`, `alternatives`, `inspect`, `modify`, `shell` and `agents` to
-  charter 17, not `rest`, and applies only where charter 17 is a default or
-  an overlay; temper sets it at its start
-  (`temper-engine-domain-settings/src/startup.rs`) where charter 17 is named
-  `chat`. No jig design document names the link. So charter 17 moves with
-  charter 2's models today, and would move with its `subagents` and `later`
-  unless the link stops carrying models.
+- **N3. The chat's link carries no models.** The draft was first written
+  from a base where jig's `CharterCapabilities::inherit`
+  (`jig-domain-core-vocabulary/src/settings.rs`) copied charter 2's
+  `model` and `alternatives` to charter 17, and the stock gave charters 2
+  and 4 Opus 5.5 then Sol. Main at `a4f0947749`, read on 2026-12-14, copies
+  hosts, `inspect`, `modify`, `shell` and `agents` alone, "the target's
+  models ... remain its own", and stock.md, 3 and 8 give charters 2 and 4
+  Sol then Sonnet and the chat its own models (the user, 2026-12-14). So
+  charter 17's `subagents` and `later` are its own. The link applies only
+  where charter 17 is a default or an overlay; temper sets it at its start
+  (`temper-engine-domain-settings/src/startup.rs`). No jig design document
+  names it.
 - **N4. A resuming charter keeps its `later`.** jig already takes a task's
   choice's first on every run of a charter that has come to resume, and a
   start whose new default leaves an overlaid charter failing a check is

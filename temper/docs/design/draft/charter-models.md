@@ -46,9 +46,10 @@ falls back through the charter's order.
   stored value keeps its meaning.
 - **Each wake's room counts that wake's models** (11): the first wake the
   first phase's, the later wake the later's.
-- **The stock** (12): charter 5 runs Opus 5.5 then GPT-6.2 Astra at `xhigh`
-  first and at `high` later; charters 2 and 4 run GPT-6.2 Sol then Sonnet
-  5.5 at `high`.
+- **The stock** (12): charter 5 keeps its first runs' Opus 5.5 then GPT-6.2
+  Astra at `xhigh` and gains a later phase, the same two at `high`;
+  charters 2 and 4 keep GPT-6.2 Sol then Sonnet 5.5, and the chat its own
+  models, as main has them.
 
 ## 2. A charter's models
 
@@ -270,13 +271,11 @@ way's, names some of them; what it leaves is its charter's.
   1) names them by name: `"subagents": [NAME, ...]` and `"later":
   {"models": [NAME, ...], "subagents": [NAME, ...]}`, each absent for
   none, so the document of the build before reads the same.
-- **The chat's link:** jig's link from one charter to another, which
-  carries `model` and `alternatives` today but not `rest`, carries
-  `subagents` and `later` with them; it applies where the target is a
-  default or an overlay, the target's overlay over what it carries, and not
-  where the target is set whole. temper links charter 17 to charter 2
-  (`temper/docs/design/protocol/configuration/stock.md`, 3). Since charter
-  17 resumes, only `subagents` reaches its runs.
+- **The chat's link** carries no models: charter 17 takes charter 2's hosts
+  and run tools and keeps its own models
+  (`temper/docs/design/protocol/configuration/stock.md`, 3), so its
+  `subagents` and `later` are its own too, set on charter 17. Since it
+  resumes, only its `subagents` reaches its runs.
 
 ## 7. The client's pages
 
@@ -391,19 +390,23 @@ so no version moves and no written job or converter is needed (`CODING.md`,
 
 ## 12. The stock
 
+`temper/docs/design/protocol/configuration/stock.md`, 8 already gives each
+stock charter's order as the request wants it: charter 5 Opus 5.5 and
+GPT-6.2 Astra at `xhigh`, then Sol; charters 2 and 4 GPT-6.2 Sol then
+Sonnet 5.5; the chat, Ask temper and the others their own; each then the
+rest. This draft adds charter 5's later phase alone:
+
 | Charter | Order | Later | Sub-agents |
 |---|---|---|---|
-| 5, the goal's agent's | `claude-opus-5-5` `xhigh`, `gpt-6.2-astra` `xhigh`, then the rest | `claude-opus-5-5` `high`, `gpt-6.2-astra` `high`, then the rest | absent |
-| 2, the implementer's, and 4, a reviewer's | `gpt-6.2-sol` `high`, `claude-sonnet-5-5` `high`, then the rest | absent | absent |
-| 11, Ask temper's | unchanged: `claude-opus-5-5`, `gpt-6.2-astra` `high`, `gpt-6.2-sol`, the rest | absent | absent |
-| every other | unchanged: `claude-opus-5-5`, `gpt-6.2-sol`, the rest | absent | absent |
+| 5, the goal's agent's | as today: `claude-opus-5-5` `xhigh`, `gpt-6.2-astra` `xhigh`, `gpt-6.2-sol`, then the rest | `claude-opus-5-5` `high`, `gpt-6.2-astra` `high`, then the rest | absent |
+| every other, 2, 4 and 17 among them | as today | absent | absent |
 
-Each model at `standard` speed. Charter 17 takes charter 2's by its link (6).
-`temper/docs/design/protocol/configuration/stock.md`, 8 takes the table.
+Charter 5's later models take `standard` speed, as its first ones do. The
+stock's table gains the later column.
 
-- **On one provider's account:** a Claude account alone runs goals on Opus
-  5.5 and implementers and reviewers on Sonnet 5.5; a ChatGPT account alone
-  runs goals on Astra and implementers and reviewers on Sol.
+- **On one provider's account:** a Claude account alone runs a goal's
+  designer on Opus 5.5 `xhigh` and its coordinator on Opus 5.5 `high`; a
+  ChatGPT account alone runs them on Astra at `xhigh` and `high`.
 - **A release, as any default:** a deployment that kept charter 5 takes its
   `later` at its next start; running work keeps its revision
   (`temper/docs/design/protocol/configuration/stock.md`, 8). A deployment
@@ -411,7 +414,7 @@ Each model at `standard` speed. Charter 17 takes charter 2's by its link (6).
   default's `later` for its later runs, so the release's notes name it and
   `upgrade --check` lists it (8).
 - **fabrig, once this lands,** keeps its sub-agents as overlays of charters
-  5 and 17 and its ways stock. That is its own settings and `.temper/`
+  5 and 17, each its own, and its ways stock. That is its own settings and `.temper/`
   change, not a goal here.
 
 ## 13. Checking each part
@@ -460,7 +463,7 @@ lines that name what it changes, each in a field's name, type path or value
 (`CODING.md`, 1), so that temper builds and behaves as before.
 
 1. **jig: a charter's sub-agents and later.** Sections 2, 3, 5, 6's overlay,
-   configuration and link, 10's charter rows, and the run's check: the
+   and configuration, 10's charter rows, and the run's check: the
    members, their resolution, the ladder per phase, the run's sub-agents,
    the document, and the bound on a charter's policy. temper's settings
    form can't set them until goal 3, so no temper deployment meets one
@@ -490,8 +493,8 @@ lines that name what it changes, each in a field's name, type path or value
 - `rest` for a charter's named sub-agents, if a deployment asks for them.
 - A change's roles by member, if a change's producer needs its charter's
   fallback.
-- The link between charters in jig's design: today only its code says what
-  it carries (`charter-models.notes.md`, N3).
+- The link between charters in jig's design: only its code and temper's
+  stock say what it carries (`charter-models.notes.md`, N3).
 
 ## 16. Open questions
 
@@ -504,12 +507,6 @@ lines that name what it changes, each in a field's name, type path or value
   goal 2, but a way that names any model loses the charter's fallback.
   Recommended: member by member, since live settings reach every member a
   task didn't choose.
-- **The stock's implementers and reviewers.** The request has charters 2
-  and 4 on Sol then Sonnet "as stock already has"; the stock has Opus 5.5,
-  Sol, then the rest. Charter 17 takes charter 2's models by its link, which
-  copies `model` and `alternatives` (`charter-models.notes.md`, N3), so the
-  chat would move with them. Recommended: section 12's table, the chat
-  following charter 2 as it does today.
 - **Going back past this build** (10): once a task's choice leaves a member,
   the build before can't open the store. Recommended: accept it, as every
   wrapped `option` costs, with the charter's fields droppable so that the
