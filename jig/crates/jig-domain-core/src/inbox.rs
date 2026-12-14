@@ -5,7 +5,7 @@ pub use jig_domain_core_vocabulary::inbox::*;
 
 mod census;
 
-use crate::routing::Work;
+use crate::{engine::application::AnswerableQuestion, routing::Work};
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
@@ -233,6 +233,42 @@ impl Core {
         } else {
             None
         }
+    }
+
+    /// An application answer needs a live ticket, the caller's right to answer, and the original question.
+    pub(crate) fn answering_question(
+        &self,
+        row: &tasks::TaskRecord,
+        number: u64,
+    ) -> Option<(Box<jig_domain_contract::ops::RunContext>, &[u8])> {
+        let ticket = self.tasks.open_question(number)?;
+        if !Self::conversation_may_answer(row, ticket) {
+            return None;
+        }
+        let words = self.open_question_words(tasks::OpenQuestion { asker: ticket.asker, number, line: ticket.line })?;
+        let asker = self.tasks.task_context(ticket.asker)?;
+        Some((asker, words))
+    }
+
+    pub(crate) fn answerable_questions(&self, row: &tasks::TaskRecord) -> Box<[AnswerableQuestion]> {
+        if !row.flags.conversation {
+            return Box::new([]);
+        }
+        // A call can only name a question whose original words are kept here.
+        // The ticket, not the activity line, determines who may answer it.
+        let mut ordered = Map::uncapped();
+        for (_, line) in &self.inbox.question_activity {
+            if let tasks::Line::Words { message: number, kind: tasks::MessageKind::Question, .. } = &line.line
+                && let Some((asker, _words)) = self.answering_question(row, *number)
+            {
+                let _previous = ordered.insert(*number, asker.task).expect("bounded by the question cache");
+            }
+        }
+        let mut questions = List::with_capacity(ordered.len());
+        for (&number, &asker) in &ordered {
+            questions.push(AnswerableQuestion { number, asker }).expect("one fact per answerable question");
+        }
+        questions.into_boxed()
     }
 
     /// Retain only activity named by an unanswered question's durable position.

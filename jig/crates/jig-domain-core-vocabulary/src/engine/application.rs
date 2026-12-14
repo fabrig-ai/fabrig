@@ -174,6 +174,8 @@ pub enum Read {
     StandingTasks { project: u32 },
     /// A named task's current context for a trusted application decision, once open.
     TaskContext { task: u64 },
+    /// The questions a live conversation can answer, oldest first, once open.
+    OpenQuestions { task: u64 },
     /// A bytes parameter of one recipe in a retained work record, once open.
     RecipeParameter { project: u32, work: u64, recipe: Box<[u8]>, parameter: u32 },
     /// Named deployment charters' base words from accepted settings, without overlays.
@@ -190,9 +192,17 @@ pub enum Facts {
     ProjectFunding(Option<Box<ProjectFunding>>),
     InactiveProjects(Box<[u32]>),
     TaskContext(Option<Box<ops::RunContext>>),
+    OpenQuestions(Box<[AnswerableQuestion]>),
     RecipeParameter(Option<Box<[u8]>>),
     StandingTasks(Box<[StandingTask]>),
     DeploymentCharterBases(Box<[CharterBase]>),
+}
+
+/// A question the conversation can name in an answer (engine/vocabulary.status.md, 2.3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct AnswerableQuestion {
+    pub number: u64,
+    pub asker: u64,
 }
 
 #[derive(Hash, Debug)]

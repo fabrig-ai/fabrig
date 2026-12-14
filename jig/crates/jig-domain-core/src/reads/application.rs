@@ -1,7 +1,7 @@
 //! In-process reads for the application (jig/docs/design/domain/engine/peers.md, 1).
 use crate::{
     Core,
-    engine::application::{AccountChoice, CharterBase, Facts, Read, StandingTask},
+    engine::application::{AccountChoice, AnswerableQuestion, CharterBase, Facts, Read, StandingTask},
     settings::{Current, Setting},
 };
 use alloc::boxed::Box;
@@ -71,6 +71,7 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             let context = if core.start_opened() { core.tasks.task_context(task) } else { None };
             Facts::TaskContext(context)
         }
+        Read::OpenQuestions { task } => Facts::OpenQuestions(open_questions(core, task)),
         Read::RecipeParameter { project, work, recipe, parameter } => {
             Facts::RecipeParameter(recipe_parameter(core, project, work, &recipe, parameter))
         }
@@ -78,6 +79,16 @@ pub(crate) fn facts(core: &Core, tree_tasks: u32, now: Time, read: Read) -> Fact
             Facts::DeploymentCharterBases(charter_bases(core.settings.current(), &names))
         }
     }
+}
+
+fn open_questions(core: &Core, task: u64) -> Box<[AnswerableQuestion]> {
+    if core.start_opened()
+        && let Some(row) = core.tasks.task(task)
+        && !is_ended(&row.phase)
+    {
+        return core.answerable_questions(row);
+    }
+    Box::new([])
 }
 
 fn recipe_parameter(core: &Core, project: u32, work: u64, recipe: &[u8], parameter: u32) -> Option<Box<[u8]>> {
