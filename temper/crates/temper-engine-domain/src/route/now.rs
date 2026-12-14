@@ -4,12 +4,17 @@ use super::{Decision, Domain, Env, Limits, List, Request, forge, forge_route};
 use crate::assemble::finish_brief_plan;
 use alloc::boxed::Box;
 use jig_domain_contract::parts;
-use jig_domain_core::engine::{
-    application::{Facts, Read},
-    party,
+use jig_domain_core::{
+    engine::{
+        application::{Facts, Read},
+        party,
+    },
+    tasks,
 };
 use temper_engine_domain_procedures::workspace::preparation;
 use temper_engine_domain_reporting::briefs::planning::AgentSections;
+use temper_engine_domain_translate::copy_decisions;
+use temper_protocol_reaches::Classes;
 
 pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<parts::Preparation>) {
     if preparation::waiting_for_goal_workspace(&domain.forge, &context) {
@@ -39,14 +44,14 @@ pub(super) fn plan_brief(domain: &mut Domain, env: &Env<Limits>, context: Box<pa
 fn agent_briefs(domain: &mut Domain, env: &Env<Limits>, plan: &parts::Preparation) -> AgentSections {
     let empty = AgentSections { start: None, decided: None };
     let Some(policy) = plan.workspace_policy else { return empty };
-    let jig_domain_core::tasks::Executor::Agent { charter } = plan.executor else { return empty };
+    let tasks::Executor::Agent { charter } = plan.executor else { return empty };
     let families = jig_domain_core::ToolFamilies::JIG;
     let start = policy.tools.0 & families.delegate.0 != 0;
-    let decided = charter != forge_route::STATUS_CHARTER
-        && plan.slots != 0
-        && plan.budget != 0
-        && domain.forge.copy(plan.task).is_none();
-    if !start && (!decided || !crate::room::offers_decided(policy.tools, policy.tools, false)) {
+    let has_copy = domain.forge.copy(plan.task).is_some();
+    let copy_chat = has_copy && charter == crate::room::COPY_CHAT_CHARTER;
+    let decided =
+        charter != forge_route::STATUS_CHARTER && plan.slots != 0 && plan.budget != 0 && (!has_copy || copy_chat);
+    if !start && (!decided || !crate::room::offers_decided(policy.tools, policy.tools, copy_chat)) {
         return empty;
     }
     let Facts::TaskContext(Some(task)) = super::application::facts(domain, env, Read::TaskContext { task: plan.task })
@@ -58,13 +63,44 @@ fn agent_briefs(domain: &mut Domain, env: &Env<Limits>, plan: &parts::Preparatio
     } else {
         None
     };
-    let decided = if decided && crate::room::offers_decided(policy.tools, task.authority.tools, false) {
-        let work = super::decided::work_classes(&task).unwrap_or_default();
-        forge::Domain::decided_brief(&domain.forge.decision_classes(task.project, work))
-    } else {
+    let decided = if !decided || !crate::room::offers_decided(policy.tools, task.authority.tools, copy_chat) {
         None
+    } else if copy_chat {
+        copy_decided_brief(domain, env, &task)
+    } else {
+        forge::Domain::decided_brief(&brief_classes(&domain.forge, task.project, &task))
     };
     AgentSections { start, decided }
+}
+
+/// Snapshot the same open questions and asker tables that `answers` would judge.
+fn copy_decided_brief(domain: &mut Domain, env: &Env<Limits>, chat: &tasks::RunContext) -> Option<forge::BriefSource> {
+    let Facts::OpenQuestions(open) = super::application::facts(domain, env, Read::OpenQuestions { task: chat.task })
+    else {
+        unreachable!("questions read answers with open questions");
+    };
+    let mut questions = List::with_capacity(u32::try_from(open.len()).expect("bounded open questions"));
+    for question in open {
+        let Facts::TaskContext(asker) =
+            super::application::facts(domain, env, Read::TaskContext { task: question.asker })
+        else {
+            unreachable!("task context read answers with task context");
+        };
+        if let Ok((_, asker)) =
+            copy_decisions::answerable_chat_question(&domain.forge, chat, question.number, asker.as_deref())
+        {
+            questions
+                .push((question.number, brief_classes(&domain.forge, chat.project, asker)))
+                .expect("subset of open questions");
+        }
+    }
+    forge::Domain::copy_decided_brief(questions.into_boxed())
+}
+
+fn brief_classes(forge: &forge::Domain, project: u32, task: &tasks::RunContext) -> Classes {
+    // The brief falls back silently; only a live call emits the unreadable-work diagnostic.
+    let work = super::decided::work_classes(task).unwrap_or_default();
+    forge.decision_classes(project, work)
 }
 
 fn keep_workspace(

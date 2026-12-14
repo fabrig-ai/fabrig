@@ -9,6 +9,9 @@ use temper_engine_domain_world::tier_task_show;
 #[path = "delegate/hearing.rs"]
 pub(super) mod hearing;
 
+#[path = "delegate/decision_brief.rs"]
+mod decision_brief;
+
 #[path = "delegate/judgement.rs"]
 pub(super) mod judgement;
 
@@ -912,26 +915,7 @@ fn start_handover(
     always: Always,
     rows: u32,
 ) -> (World, engine::Assignment, u64, engine::Assignment) {
-    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
-    limits.forge.decided_per_project = rows;
-    let defaults = goal_branch::stock_defaults();
-    let mut world = World::configured_stock_limits_with(
-        &defaults,
-        &stock::box_model(),
-        &limits,
-        StoryLimits { kinds: true, ..StoryLimits::default() },
-    );
-    world.fake_env.limits.limits.files = 16;
-    world.fake_env.limits.limits.content_bytes = 2048;
-    let mut world = method_world(
-        world,
-        &[
-            (WAY_FILE, project),
-            (b".temper/charters/chat.md", CHAT_CHARTER_WORDS),
-            (CHARTER, CHARTER_WORDS),
-            (CHANGE_PATH, method),
-        ],
-    );
+    let mut world = handover_world(project, method, rows, &[]);
     host_stock(&mut world);
     let mut request = chat_request();
     if always == Always::Chat {
@@ -944,6 +928,28 @@ fn start_handover(
     let change = work_task(&application(&mut world, 181, 181, Application::AcceptOffer(accept_request(chat, 1))), None);
     let producer = wait_producer(&mut world, change);
     (world, first, change, producer)
+}
+
+fn handover_world(project: &[u8], method: &[u8], rows: u32, more_ways: &[(&[u8], &[u8])]) -> World {
+    let mut limits = temper_engine_domain_world::forge_routes::box_limits();
+    limits.forge.decided_per_project = rows;
+    let defaults = goal_branch::stock_defaults();
+    let mut world = World::configured_stock_limits_with(
+        &defaults,
+        &stock::box_model(),
+        &limits,
+        StoryLimits { kinds: true, ..StoryLimits::default() },
+    );
+    world.fake_env.limits.limits.files = 16;
+    world.fake_env.limits.limits.content_bytes = 2048;
+    let mut files = vec![
+        (WAY_FILE, project),
+        (b".temper/charters/chat.md", CHAT_CHARTER_WORDS),
+        (CHARTER, CHARTER_WORDS),
+        (CHANGE_PATH, method),
+    ];
+    files.extend_from_slice(more_ways);
+    method_world(world, &files)
 }
 
 fn wait_producer(world: &mut World, change: u64) -> engine::Assignment {
@@ -1241,8 +1247,17 @@ fn an_answer_by_message_leaves_the_late_decided_row_without_another_answer() {
 
 #[test]
 fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
-    let AskingHandover { mut world, chat, change, question, .. } =
-        asking_handover("decide", Class::Decide, Always::Neither, false, 8);
+    let way = decision_brief::method("Keep the existing wording", "decide");
+    let project = b"offer = ['change']\n[defaults]\nquestions = 'up'\n";
+    let (mut world, first, change, producer) = start_handover(project, &way, Always::Neither, 8);
+    world.producer_question(&producer, 1, IMPLEMENTATION_QUESTION);
+    let chat = next_chat(&mut world, first.task, first.attempt);
+    let question = open_question(&mut world, chat.task, change);
+    let listed = format!("For question {question}:\n- 8, implementation: Keep the existing wording; decided.");
+    assert_eq!(decision_brief::brief(&chat).as_deref(), Some(listed.as_str()));
+    world.scripted_read_inbox(&chat);
+    judgement::park_card_chat(&mut world, &chat);
+
     // Restore a copy alongside a delegated question not backed by any accepted offer.
     let mut detached = copy(&world, chat.task).clone();
     let offer = detached.mutable_offer(1).expect("hand-over offer");
@@ -1252,8 +1267,10 @@ fn a_question_without_a_started_offer_is_not_of_the_chats_work() {
         .store
         .seed(Box::new([Record::Forge { row: Box::new(forge_top::Stored::Copy(Box::new(detached))) }]), Box::new([]));
     world.restart_same();
-    world.until(Until::Ready);
+    world.sign_in();
+    let chat = say(&mut world, chat.task, 182);
     assert_eq!(open_question(&mut world, chat.task, change), question);
+    assert_eq!(decision_brief::brief(&chat), None, "an open question not from its work has no group");
     let answer = world.scripted_call(&chat, 201, decided::question_tool(question));
     decided::assert_feedback(&answer, &format!("answers: question {question} is not from your work"), true);
     assert_eq!(decided::rows(&world), []);

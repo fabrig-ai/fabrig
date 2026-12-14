@@ -13,21 +13,32 @@ pub fn chat_question<'a>(
     chat: &tasks::RunContext,
     answering: &'a Answering,
 ) -> Result<(u64, &'a tasks::RunContext, forge::DecisionAnswer), forge::DecidedFeedback> {
+    let question = answering.question;
+    let (party, asker) = answerable_chat_question(forge, chat, question, answering.asker.as_deref())?;
+    let head = forge.question_head(asker.task);
+    Ok((party, asker, forge::DecisionAnswer { asker: asker.task, question, head }))
+}
+
+/// The eligibility shared by `answers` and the brief. Jig supplies an asker only for an open question.
+pub fn answerable_chat_question<'a>(
+    forge: &forge::Domain,
+    chat: &tasks::RunContext,
+    question: u64,
+    asker: Option<&'a tasks::RunContext>,
+) -> Result<(u64, &'a tasks::RunContext), Feedback> {
     let copy = forge.copy(chat.task).ok_or(Feedback::NotCopy)?;
     let tasks::Party::Person(party) = chat.requester else { return Err(Feedback::NotCopy) };
-    let question = answering.question;
     if forge::copy_closed(&chat.phase, chat.in_grace) {
         return Err(Feedback::NotOpen(question));
     }
-    let asker = answering.asker.as_deref().ok_or(Feedback::NotOpen(question))?;
+    let asker = asker.ok_or(Feedback::NotOpen(question))?;
     if !of_work(copy, asker) {
         return Err(Feedback::NotWork(question));
     }
     if forge.judged_question(chat.task, question) {
         return Err(Feedback::AlreadyJudged(question));
     }
-    let head = forge.question_head(asker.task);
-    Ok((party, asker, forge::DecisionAnswer { asker: asker.task, question, head }))
+    Ok((party, asker))
 }
 
 fn of_work(copy: &forge::CopyRecord, asker: &tasks::RunContext) -> bool {

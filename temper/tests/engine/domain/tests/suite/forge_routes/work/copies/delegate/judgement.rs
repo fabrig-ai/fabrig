@@ -230,7 +230,7 @@ fn need_read(world: &mut World, project: u32, task: u64) -> Option<Box<temper_cl
     }
 }
 
-fn park_card_chat(world: &mut World, chat: &engine::Assignment) {
+pub(super) fn park_card_chat(world: &mut World, chat: &engine::Assignment) {
     let mut event =
         world.protocol.answer(CHANNEL, chat.task, chat.attempt, 0, tasks::End::Parked, engine::Parts::none());
     let engine::Event::Worker(engine::WorkerInput::Link {

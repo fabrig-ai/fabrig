@@ -227,17 +227,24 @@ fn render_cut(held: &Held, bytes: u32) -> Result<Box<[u8]>, crate::BriefUnread> 
     render_edge(held.words.clone(), 0, bytes, false).ok_or(bounds())
 }
 
-pub(crate) fn render_whole_lines(text: &[u8], header: usize, room: usize) -> Result<Box<[u8]>, crate::BriefUnread> {
+pub(crate) fn render_whole_lines(text: &[u8], item: &[u8], room: usize) -> Result<Box<[u8]>, crate::BriefUnread> {
     if text.len() <= room {
         return Ok(text.into());
     }
     let mut end = None;
+    let mut start = 0;
     for (index, &byte) in text.iter().take(room).enumerate() {
+        if byte != b'\n' {
+            continue;
+        }
         let after = index.saturating_add(1);
         let lost = skein_lib::len_u64(text.len().saturating_sub(after));
-        if byte == b'\n' && after > header && after.saturating_add(marker(lost, false)) <= room {
+        if text.get(start..after).expect("whole line").starts_with(item)
+            && after.saturating_add(marker(lost, false)) <= room
+        {
             end = Some(after);
         }
+        start = after;
     }
     let Some(end) = end else { return Err(bounds()) };
     let lost = skein_lib::len_u64(text.len().saturating_sub(end));
