@@ -830,6 +830,20 @@ fn a_goal_decides_on_hands_off_then_waits_after_overturn_and_as_set() {
 fn what_reaches_a_person_follows_the_classes_and_away() {
     use temper_protocol_reaches::{Class, Dial, Kind, Reason};
 
+    const STOCK_ASK_LINES: [&str; 7] = [
+        "implementation choices a spec leaves open under “a product choice: what a person sees, reads or can do”",
+        "a departure from a landed design under “a departure that changes what a person sees, reads or can do”",
+        "implementation choices a spec leaves open",
+        "a new dependency",
+        "a departure from a landed design",
+        "starting work on findings: a goal for them, the backlog or a hand-off",
+        concat!(
+            "On hands-off, all but implementation choices under “a product choice: what a person sees, reads or can do”, ",
+            "departures from a landed design under “a departure that changes what a person sees, reads or can do” ",
+            "are decided with the recommended choice and listed.",
+        ),
+    ];
+
     let mut story = Story::sequence_with_settings(true, true);
     assert!(
         !story.front.engine.store.rows.values().any(|record| {
@@ -861,17 +875,7 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     story.does_not_see(b"Keep asking");
 
     story.visit_how();
-    let away_note = "On hands-off, they are decided with the recommended choice and listed.";
-    assert_eq!(
-        story.reaches_lines(b"Asks you"),
-        [
-            "implementation choices a spec leaves open",
-            "a new dependency",
-            "a departure from a landed design",
-            "starting work on findings: a goal for them, the backlog or a hand-off",
-            away_note,
-        ]
-    );
+    assert_eq!(story.reaches_lines(b"Asks you"), STOCK_ASK_LINES);
     assert_eq!(
         story.reaches_lines(b"Agents decide, then tell you"),
         [
@@ -895,6 +899,9 @@ fn what_reaches_a_person_follows_the_classes_and_away() {
     story.needs();
 
     story.set_dial(CLIENT, PROJECT, w::ReachDial::HandsOff);
+    story.visit_how();
+    assert_eq!(story.reaches_lines(b"Asks you"), STOCK_ASK_LINES);
+    story.needs();
     story.after(Duration::from_nanos(1));
     assert_eq!(story.call(&run, 3, b"decided", LOCAL_DECISION).split_whitespace().next(), Some("Decided:"));
     let rows = story.decisions();
