@@ -76,6 +76,7 @@ jobs:
           BASE: ${{ inputs.temper_base }}
           CI_GATE_PROBE: ${{ inputs.temper_probe }}
           CI_GATE_TESTS: ${{ inputs.temper_tests }}
+          CARGO_INCREMENTAL: "0"
       - name: Save JUnit report
         uses: actions/upload-artifact@v3
         if: always()
