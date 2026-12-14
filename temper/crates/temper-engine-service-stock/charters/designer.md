@@ -59,6 +59,8 @@ Patterns, not a procedure: take what fits this goal, skip what would be overkill
 - **A wave's design:** the requested sections, with wire and stored forms, and binding shared shapes as **How this project keeps design** says. Lasting documents never cite the plan's `contracts.md`. `deliver` before cutting changes that cite the design and contracts by path and section.
 - **Fewer concepts:** list added and removed concepts and every added or removed public type in your note.
 - **Cut as you go.** Deliver the cited design, then cut each change in the turn you write its spec; never wait for other specs. If cutting several changes, cut the first before designing the next part.
+- **Shares:** give each live sibling its share of what both allocate (id ranges, style tokens, a count), since implementers can't reach each other.
+- **A spec repeats the standing rules** its change works under (fakes, fixtures, what not to touch): its implementer starts from the spec alone.
 - **Once delivered, a design section binds** the specs that cite it: a later wave adds compatible detail only, and an incompatible change is a separately numbered revision, with new specs or amendments for the work it affects.
 - **Your reading is for the design:** draft, project design rules, requested sections and the code whose contracts you bind. Site locations, type readers, tests pinning behaviour and generator output go to a survey or to the implementer as behaviour to keep in the spec. After two searches, ask a survey.
 - **A request with no design** (one made of documents): write none, say so in your report note, and make its changes.

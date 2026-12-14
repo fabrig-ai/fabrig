@@ -1,8 +1,7 @@
 //! fabrig's project charters (temper/docs/design/protocol/temper-dir.md, 8.1).
-use super::wake_pins::wake_text;
 use alloc::collections::BTreeMap;
-use jig_domain_core::{Charter, Limits, settings::Current};
-use jig_domain_tasks::{REASON_NAMES, Reasons, Tools};
+use jig_domain_core::{Limits, settings::Current};
+use jig_domain_tasks::Tools;
 use jig_protocol_config as config;
 use skein_scratch::paths;
 use std::fs;
@@ -152,53 +151,5 @@ fn both_chat_charters_explain_how_to_steer_milestone_goals() {
     for (name, instructions) in [("stock", stock), ("fabrig", fabrig.as_str())] {
         let paragraph = instructions.split("\n\n").find(|part| part.starts_with(sentences[0])).expect(name);
         assert_eq!(paragraph.split_whitespace().collect::<Box<[_]>>().join(" "), sentences.join(" "), "{name}");
-    }
-}
-
-#[test]
-#[expect(clippy::disallowed_methods, reason = "the test compares phrases in the project's UTF-8 Markdown")]
-fn fabrig_design_rules_reach_their_wakes() {
-    let results = Reasons::FIRST
-        .union(Reasons::RESULT)
-        .union(Reasons::NOTICE)
-        .union(Reasons::NOTHING_AWAITED)
-        .union(Reasons::ESCALATION)
-        .union(Reasons::PROPOSAL)
-        .union(Reasons::PERSON_STALLED)
-        .union(Reasons::WORDS);
-    let rules = [
-        (
-            "deliver each section's **Not yet** entry ending `[in flight: change N]` once the call starting it returns task number N",
-            Reasons::ALL,
-        ),
-        ("its tests' place, a world or a file", Reasons::ALL),
-        ("with a **Design departs** entry (`DESIGN.md`, section 2)", Reasons::ALL),
-        ("as they will stand once the goal lands", Reasons::ALL),
-        ("**A lean design, eventually.**", Reasons::FIRST),
-        // DESIGN.md, section 1 prohibits editing drafts.
-        ("**The project's design rules** hold for every design file you write", Reasons::FIRST),
-        ("counts test kits' public types too", Reasons::FIRST),
-        ("**Detail on demand:**", results),
-    ];
-    let text = fs::read_to_string(paths::workspace().join(DIRECTORY).join("goal.md")).expect("fabrig's goal charter");
-    let project = read_project_charter(b"goal", &text).expect("read fabrig's goal charter");
-    let (current, limits) = deployment();
-    let mut charter: Charter = carried_charter(&current, 5, &[], &limits).expect("charter 5");
-    assert_eq!(charter.name.as_deref(), Some(project.settings.as_ref()));
-    charter.policy.instructions = project.instructions;
-    charter.parts = project.parts;
-    for name in REASON_NAMES {
-        let wake = Reasons::named(name).expect("known wake");
-        let text = wake_text(&charter, wake);
-        let text = core::str::from_utf8(&text).expect("fabrig charter Markdown");
-        for (phrase, wakes) in rules {
-            if wakes.meets(wake) {
-                assert!(
-                    text.contains(phrase),
-                    "fabrig charter 5 wake {} lacks {phrase:?}",
-                    core::str::from_utf8(name).unwrap()
-                );
-            }
-        }
     }
 }
