@@ -610,6 +610,8 @@ fn parts_and_facts_follow_the_project_rules() {
                 kind_line(Kind::Findings, 8, Class::Decide),
             ]),
             Box::new([
+                kind_line(Kind::Implementation, 9, Class::MustAsk),
+                kind_line(Kind::Departure, 10, Class::MustAsk),
                 kind_line(Kind::Implementation, 4, Class::Ask),
                 kind_line(Kind::Dependency, 5, Class::Ask),
                 kind_line(Kind::Departure, 6, Class::Ask),

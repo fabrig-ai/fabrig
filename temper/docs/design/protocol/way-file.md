@@ -397,8 +397,11 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
   makes (`../draft/ways-only.md`, 3.2), with a `headline` and a `line`,
   and the stock's `[chat]`. The three but `land` write out `[reaches]`:
   `wording`, `retry` and `tests` at `"decide"`, the rest at `"ask"`, and
-  a narrow item of `findings` at `"decide"`, "routine repairs after
-  landing". `change`, headline "Change", is Hand it over renamed: its
+  the stock table's narrow items (`../domain/forge/attention.md`, 6):
+  `findings` at `"decide"`, "routine repairs after landing", then
+  `implementation`, "a product choice: what a person sees, reads or can
+  do", and `departure`, "a departure that changes what a person sees,
+  reads or can do", at `"must-ask"`. `change`, headline "Change", is Hand it over renamed: its
   change takes `gates = ["review"]` with `max_verdicts = 1`. `goal`,
   headline "Goal" and line "Build one goal on its own branch and land it
   when done.", is fabrig's own `goal.toml` with no model: its start an

@@ -81,6 +81,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 Copy the way into the project's home repository and land the files.
@@ -137,6 +147,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 Copy the way into the project's home repository and land the files.
@@ -197,6 +217,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 Copy the way into the project's home repository and land the files.
@@ -269,6 +299,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 ### `.temper/ways/milestone.toml`
@@ -317,6 +357,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 ### `.temper/landing.toml`
@@ -395,6 +445,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 ### `.temper/ways/milestone.toml`
@@ -443,6 +503,16 @@ findings = "ask"
 kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
+
+[[reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
 ```
 
 Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.

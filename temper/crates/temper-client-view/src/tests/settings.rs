@@ -737,6 +737,11 @@ const ASK: &str = "Asks you";
 const WAIT: &str = "Always waits for you";
 const DECIDE_NOTE: &str = "Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.";
 const AWAY_ALL: &str = "On hands-off, they are decided with the recommended choice and listed.";
+const AWAY_BUT_STOCK: &str = concat!(
+    "On hands-off, all but implementation choices under “a product choice: what a person sees, reads or can do”, ",
+    "departures from a landed design under “a departure that changes what a person sees, reads or can do” ",
+    "are decided with the recommended choice and listed.",
+);
 const AWAY_NONE: &str = "They ask whatever your dial.";
 const MOVABLE_LINES: [&str; 7] = [
     "wording and names inside a spec",
@@ -749,6 +754,10 @@ const MOVABLE_LINES: [&str; 7] = [
 ];
 const ROUTINE_REPAIR_LINE: &str =
     "starting work on findings: a goal for them, the backlog or a hand-off under “routine repairs after landing”";
+const PRODUCT_CHOICE_LINE: &str =
+    "implementation choices a spec leaves open under “a product choice: what a person sees, reads or can do”";
+const VISIBLE_DEPARTURE_LINE: &str =
+    "a departure from a landed design under “a departure that changes what a person sees, reads or can do”";
 const FIXED_LINES: [&str; 4] = [
     "money past a budget",
     "what can’t be undone: rewriting history, a force-push, deleting unlanded work",
@@ -773,6 +782,8 @@ struct ReachesCase {
 fn reaches_columns_follow_the_project_table() {
     use temper_protocol_reaches::{Class, Classes, Item, Kind, PathSet, Subject};
     let review = Classes::stock();
+    // The stock table but its must-ask items: a hands-off dial decides every subject that asks.
+    let routine = Classes { items: Box::from(&review.items[..8]), sets: review.sets.clone() };
     let story = Classes {
         items: Box::new([
             Item { subject: Subject::Kind(Kind::Wording), words: Box::default(), class: Class::Decide, act: None },
@@ -876,10 +887,17 @@ fn reaches_columns_follow_the_project_table() {
             classes: Some(review.clone()),
             columns: [
                 lines(&[MOVABLE_LINES[0], MOVABLE_LINES[1], MOVABLE_LINES[3], ROUTINE_REPAIR_LINE]),
-                lines(&[MOVABLE_LINES[2], MOVABLE_LINES[4], MOVABLE_LINES[5], MOVABLE_LINES[6]]),
+                lines(&[
+                    PRODUCT_CHOICE_LINE,
+                    VISIBLE_DEPARTURE_LINE,
+                    MOVABLE_LINES[2],
+                    MOVABLE_LINES[4],
+                    MOVABLE_LINES[5],
+                    MOVABLE_LINES[6],
+                ]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Whatever your dial.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_BUT_STOCK), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
@@ -912,6 +930,8 @@ fn reaches_columns_follow_the_project_table() {
             columns: [
                 lines(&[MOVABLE_LINES[0], MOVABLE_LINES[1], MOVABLE_LINES[3], ROUTINE_REPAIR_LINE]),
                 lines(&[
+                    PRODUCT_CHOICE_LINE,
+                    VISIBLE_DEPARTURE_LINE,
                     MOVABLE_LINES[2],
                     MOVABLE_LINES[4],
                     MOVABLE_LINES[5],
@@ -920,7 +940,7 @@ fn reaches_columns_follow_the_project_table() {
                 ]),
                 lines(&FIXED_LINES),
             ],
-            notes: [Some(DECIDE_NOTE), Some(AWAY_ALL), Some("Whatever your dial.")],
+            notes: [Some(DECIDE_NOTE), Some(AWAY_BUT_STOCK), Some("Whatever your dial.")],
             several: false,
         },
         ReachesCase {
@@ -946,7 +966,7 @@ fn reaches_columns_follow_the_project_table() {
         },
         ReachesCase {
             name: "several projects",
-            classes: Some(review),
+            classes: Some(routine),
             columns: [
                 lines(&[MOVABLE_LINES[0], MOVABLE_LINES[1], MOVABLE_LINES[3], ROUTINE_REPAIR_LINE]),
                 lines(&[MOVABLE_LINES[2], MOVABLE_LINES[4], MOVABLE_LINES[5], MOVABLE_LINES[6]]),

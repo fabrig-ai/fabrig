@@ -32,10 +32,12 @@ Agents decide, then tell you
 Listed in Decided for you for 24 hours, to overturn. On hands-on, they ask you.
 Asks you
 - implementation choices a spec leaves open
+- implementation choices a spec leaves open under “a product choice: what a person sees, reads or can do”
+- a departure from a landed design under “a departure that changes what a person sees, reads or can do”
 - a new dependency
 - a departure from a landed design
 - starting work on findings: a goal for them, the backlog or a hand-off
-On hands-off, all but implementation choices are decided with the recommended choice and listed.
+On hands-off, all but implementation choices, implementation choices under “a product choice: what a person sees, reads or can do”, departures from a landed design under “a departure that changes what a person sees, reads or can do” are decided with the recommended choice and listed.
 Always waits for you
 - money past a budget
 - what can’t be undone: rewriting history, a force-push, deleting unlanded work
