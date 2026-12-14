@@ -207,6 +207,16 @@ fn stock_and_records_follow_the_way() {
             act: Some(Act::Repair),
             ..item(Subject::Kind(Kind::Findings), b"routine repairs after landing", Class::Decide)
         },
+        item(
+            Subject::Kind(Kind::Implementation),
+            b"a product choice: what a person sees, reads or can do",
+            Class::MustAsk,
+        ),
+        item(
+            Subject::Kind(Kind::Departure),
+            b"a departure that changes what a person sees, reads or can do",
+            Class::MustAsk,
+        ),
     ];
     let classes = Classes::stock();
     assert_eq!(classes.items.as_ref(), expected.as_slice());
@@ -233,6 +243,18 @@ fn stock_and_records_follow_the_way() {
     }
     assert_eq!(Kind::named(b"unknown"), None);
     assert_eq!([Class::Decide, Class::Ask, Class::MustAsk, Class::Wait].map(Class::strictness), [0, 1, 2, 3]);
+}
+
+#[test]
+fn product_choices_and_visible_departures_ask_whatever_the_dial() {
+    let classes = Classes::stock();
+    for (kind, under) in [(Kind::Implementation, 9), (Kind::Departure, 10)] {
+        let narrowed = judge(&classes, &Ask { kind, under, dial: Dial::HandsOff, ..ask(&[]) });
+        assert_eq!(narrowed.class, Class::MustAsk, "{kind:?} under item {under}");
+        assert!(!narrowed.decided());
+        let plain = judge(&classes, &Ask { kind, dial: Dial::HandsOff, ..ask(&[]) });
+        assert_eq!(plain.class, Class::Ask, "{kind:?} under no item keeps its own class");
+    }
 }
 
 #[test]

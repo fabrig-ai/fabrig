@@ -165,6 +165,20 @@ impl Classes {
                     class: Class::Decide,
                     act: Some(Act::Repair),
                 },
+                // What a person sees, reads or can do always reaches them
+                // (temper/docs/design/domain/forge/attention.md, 6).
+                Item {
+                    subject: Subject::Kind(Kind::Implementation),
+                    words: b"a product choice: what a person sees, reads or can do".as_slice().into(),
+                    class: Class::MustAsk,
+                    act: None,
+                },
+                Item {
+                    subject: Subject::Kind(Kind::Departure),
+                    words: b"a departure that changes what a person sees, reads or can do".as_slice().into(),
+                    class: Class::MustAsk,
+                    act: None,
+                },
             ]),
             sets: Box::default(),
         }

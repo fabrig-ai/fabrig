@@ -591,7 +591,7 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
     assert_eq!(mile.reaches, defaults.reaches);
     let reaches = defaults.reaches.unwrap();
     assert!(reaches.sets.is_empty());
-    assert_eq!(reaches.items.len(), 8);
+    assert_eq!(reaches.items.len(), 10);
     for (item, (kind, class)) in reaches.items.iter().zip([
         (Kind::Wording, Class::Decide),
         (Kind::Retry, Class::Decide),
@@ -601,11 +601,15 @@ fn stock_compositions_hold_their_own_landing_and_attention() {
         (Kind::Departure, Class::Ask),
         (Kind::Findings, Class::Ask),
         (Kind::Findings, Class::Decide),
+        (Kind::Implementation, Class::MustAsk),
+        (Kind::Departure, Class::MustAsk),
     ]) {
         assert_eq!((item.subject, item.class), (Subject::Kind(kind), class));
     }
     assert!(reaches.items[..7].iter().all(|item| item.words.is_empty()));
     assert_eq!(reaches.items[7].words.as_ref(), b"routine repairs after landing");
+    assert_eq!(reaches.items[8].words.as_ref(), b"a product choice: what a person sees, reads or can do");
+    assert_eq!(reaches.items[9].words.as_ref(), b"a departure that changes what a person sees, reads or can do");
 }
 
 const EXAMPLE_WORDS: &[u8] =

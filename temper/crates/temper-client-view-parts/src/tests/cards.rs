@@ -763,7 +763,12 @@ fn a_proposal_omits_retired_settings_even_when_it_reads_live_ones() {
         b"What reaches you:".as_slice(),
         b"Agents decide, then tell you: wording choices, retries and splits, test-only changes",
         b"Asks you; a hands-off dial decides: implementation choices, new dependencies, departures from a landed design, starting work on findings",
-        "Asks you, whatever your dial: changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests".as_bytes(),
+        concat!(
+            "Asks you, whatever your dial: implementation choices under “a product choice: what a person sees, reads or ",
+            "can do”, departures from a landed design under “a departure that changes what a person sees, reads or can ",
+            "do”, changes to vsr's protocol core, implementation choices under “inside the wasm crate”, changes to the tests",
+        )
+        .as_bytes(),
         b"vsr's protocol core: src/protocol/**, include/vsr.h",
         b"the tests: tests/**",
     ] {

@@ -18,6 +18,16 @@ kind = "findings"
 words = "routine repairs after landing"
 class = "decide"
 
+[[defaults.reaches.narrow]]
+kind = "implementation"
+words = "a product choice: what a person sees, reads or can do"
+class = "must-ask"
+
+[[defaults.reaches.narrow]]
+kind = "departure"
+words = "a departure that changes what a person sees, reads or can do"
+class = "must-ask"
+
 [tasks.review]
 executor = { agent = "reviewer" }
 contract = "verdict"

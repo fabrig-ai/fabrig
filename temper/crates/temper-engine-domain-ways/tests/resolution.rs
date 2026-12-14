@@ -187,13 +187,14 @@ fn agent_recipes_keep_bounded_models_text_off_the_template() {
         r#"headline = "Choose the models"
 start = "goal"
 [tasks.goal]
-executor = {{ agent = "draft", model = "model-m", effort = "high", speed = "fast", sub_agents = [{{ model = "{}" }}, {{ model = "{}" }}] }}
+executor = {{ agent = "draft", model = "model-m", effort = "high", speed = "fast", sub_agents = [{{ model = "{}" }}, {{ model = "{}" }}, {{ model = "{}" }}] }}
 delegates = {{ plain = {{}} }}
 [tasks.plain]
 executor = {{ agent = "draft" }}
 "#,
         "a".repeat(128),
         "b".repeat(128),
+        "c".repeat(128),
     );
     let way = read_way(b"modeled", file.as_bytes()).expect("the way reads");
     let mut input =
@@ -208,10 +209,11 @@ executor = {{ agent = "draft" }}
     assert_eq!(named.model.as_deref(), Some(b"model-m".as_slice()));
     assert_eq!(named.effort.as_deref(), Some(b"high".as_slice()));
     assert_eq!(named.speed.as_deref(), Some(b"fast".as_slice()));
-    assert_eq!(named.sub_agents.len(), 2);
+    assert_eq!(named.sub_agents.len(), 3);
     assert_eq!(models, write_llm(&named).as_ref());
 
     let bound = u32::try_from(models.len()).unwrap();
+    // The models text is the largest, the stock classes' included.
     assert!(models.len() > text(&resolved.recipes.parameters, WORK_CLASSES).len());
     input.text_bytes = bound;
     assert_eq!(resolve(&input, &way), Ok(resolved));

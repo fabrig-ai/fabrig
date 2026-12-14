@@ -431,7 +431,12 @@ wire's records alone (`../../draft/what-reaches-you.md`, sections 2 to 4).
   `tests` at `Decide`, then `implementation`, `dependency`, `departure`
   and `findings` at `Ask`, in that order. Its eighth item is `findings`
   with the words "routine repairs after landing" at `Decide`, marked
-  `repair` (`../red-repairs.md`, 4.1 and 9). It has no path sets. A
+  `repair` (`../red-repairs.md`, 4.1 and 9). Its ninth is
+  `implementation` with the words "a product choice: what a person sees,
+  reads or can do", and its tenth `departure` with "a departure that
+  changes what a person sees, reads or can do", both at `MustAsk`, so
+  that a hands-off dial still asks a person what they would see or do
+  (the user, 2026-12-14). It has no path sets. A
   project whose `ways.toml` writes no `[defaults.reaches]` takes its
   items; in a table written, a movable kind with no item asks whatever
   the dial (`../../protocol/way-file.md`, 5).
