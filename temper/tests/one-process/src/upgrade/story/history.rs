@@ -864,8 +864,14 @@ fn release_designer(old: &[u8], stock: &[u8]) {
                     "If cutting several changes, cut the first before designing the next part.\n",
                     "- **Shares:** give each live sibling its share of what both allocate (id ranges, style tokens, ",
                     "a count), since implementers can't reach each other.\n",
+                ),
+            ),
+            (
+                "- **Once delivered, a design section binds**",
+                concat!(
                     "- **A spec repeats the standing rules** its change works under (fakes, fixtures, what not to ",
                     "touch): its implementer starts from the spec alone.\n",
+                    "- **Once delivered, a design section binds**",
                 ),
             ),
         ],
