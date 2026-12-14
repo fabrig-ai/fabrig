@@ -190,7 +190,8 @@ class RunnerTests(unittest.TestCase):
                         "cargo", "df", "wrap", "df", "wrap", "skein-ui-bundle",
                         "df", "wrap", "df", "wrap", "df", "wrap"])
                     self.assertEqual(build_calls[7]['args'], [
-                        "temper/scripts/bundle.sh", "--playground", str(self.target / "temper-playground")])
+                        "temper/scripts/bundle.sh", "--playground", "--reuse",
+                        str(self.target / "temper-playground")])
                     self.assertEqual(build_calls[9]['args'], [
                         "cargo", "build", "-p", "temper-box", "--bin", "temper-box"])
 
@@ -233,7 +234,7 @@ class RunnerTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 if tree == "temper" and tier == "browser":
                     self.assertEqual([call['name'] for call in calls[6:8]], ["df", "wrap"])
-                    self.assertEqual(calls[7]['args'], ["temper/scripts/bundle.sh", "--playground",
+                    self.assertEqual(calls[7]['args'], ["temper/scripts/bundle.sh", "--playground", "--reuse",
                                                        str(self.target / "temper-playground")])
                     self.assertEqual(calls[7]['env']['CARGO_TARGET_DIR'], str(self.target))
                     self.assertEqual(calls[-1]['env']['TEMPER_TEST_PLAYGROUND'],

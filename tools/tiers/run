@@ -346,7 +346,7 @@ def main(argv=None):
             if profile == "browser-temper":
                 playground = target / "temper-playground"
                 started = time.monotonic()
-                code = step("playground bundle", ["temper/scripts/bundle.sh", "--playground", str(playground)],
+                code = step("playground bundle", ["temper/scripts/bundle.sh", "--playground", "--reuse", str(playground)],
                             dict(env, CARGO_TARGET_DIR=str(target)))
                 if code:
                     raise FailedStep(f"playground bundle: exit {code}")

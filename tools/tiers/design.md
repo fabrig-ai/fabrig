@@ -59,13 +59,16 @@ one list of the browser bundles, read by any runner that builds them.
 | --- | --- | --- |
 | browser-skein | wasm `skein-ui-example-shell-web`; `skein-ui-bundle`; run the tool; `skein-ui-example-server` | `SKEIN_UI_EXAMPLE_BUNDLE`, target's `ui-example-bundle` |
 | browser-jig | wasm `jig-client-test-shell-web`; `skein-ui-bundle`; run the tool; `jig-test` | `JIG_TEST_BUNDLE`, target's `jig-test-bundle` |
-| browser-temper | wasm `temper-client-shell-web` with its listed features; `skein-ui-bundle`; run the tool; `temper/scripts/bundle.sh --playground`; `temper` | `TEMPER_TEST_BUNDLE`, target's `temper-bundle`; `TEMPER_TEST_PLAYGROUND`, target's `temper-playground` |
+| browser-temper | wasm `temper-client-shell-web` with its listed features; `skein-ui-bundle`; run the tool; `temper/scripts/bundle.sh --playground --reuse`; `temper` | `TEMPER_TEST_BUNDLE`, target's `temper-bundle`; `TEMPER_TEST_PLAYGROUND`, target's `temper-playground` |
 
 The wasm target is `wasm32-unknown-unknown`. Each tool invocation uses the
 module's underscored package name, `/bundle/` prefix, and the options of
 its tree's table in the list. Temper matches
 `temper/scripts/bundle.sh`, without embedding the bundle in the
-native binary. Existing bundle outputs are rebuilt on every invocation.
+native binary. Each invocation assembles the tree's browser bundle. The
+Temper playground also checks its Cargo prerequisites, then reuses the
+assembled playground when its inputs and output contents match
+(`temper/docs/design/playground.md`, 7).
 
 ### 2.1 Native binary lists
 
