@@ -858,6 +858,16 @@ fn release_designer(old: &[u8], stock: &[u8]) {
                 "While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.",
                 "While waiting for a change that must land before delivery, mark it `wake`. Go on with independent work while waiting for it or for your person's answer.",
             ),
+            (
+                "If cutting several changes, cut the first before designing the next part.\n",
+                concat!(
+                    "If cutting several changes, cut the first before designing the next part.\n",
+                    "- **Shares:** give each live sibling its share of what both allocate (id ranges, style tokens, ",
+                    "a count), since implementers can't reach each other.\n",
+                    "- **A spec repeats the standing rules** its change works under (fakes, fixtures, what not to ",
+                    "touch): its implementer starts from the spec alone.\n",
+                ),
+            ),
         ],
     );
 }

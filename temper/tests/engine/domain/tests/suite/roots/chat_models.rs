@@ -79,7 +79,8 @@ fn configured_chat_world(
     let mut world = work::unadopted().with_settings_owner_configured(&user_key(1, SIGNED_IN_OWNER), |config| {
         config.core.defaults.charters = defaults.charters;
         if bind_to_reviewer {
-            // Give the deployment a Sol-first charter without changing stock chat's order.
+            // The stock reviewer is Sol-first, unlike stock chat
+            // (temper/docs/design/protocol/configuration/stock.md, 8).
             let reviewer = config
                 .core
                 .defaults
@@ -87,7 +88,7 @@ fn configured_chat_world(
                 .iter_mut()
                 .find(|row| row.name.as_deref() == Some(b"reviewer"))
                 .expect("stock reviewer charter");
-            std::mem::swap(&mut reviewer.policy.model, &mut reviewer.policy.alternatives[0]);
+            assert_eq!(reviewer.policy.model.name.as_ref(), SOL);
             // A copy chat needs write access to its branch.
             reviewer.policy.modify = true;
         }

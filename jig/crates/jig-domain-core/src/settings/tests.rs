@@ -1565,13 +1565,15 @@ fn overlay_requires_a_default_and_keeps_its_stored_identity() {
 }
 
 #[test]
-fn a_linked_charter_keeps_its_own_host_families() {
+fn a_linked_charter_keeps_its_own_host_families_and_models() {
     let (mut current, _, limits, _) = numbered_defaults();
     let source = Setting::Charter(1);
     let (_, mut value) = numbered_value(&current, source, 2);
     let Value::Charter(target) = &mut value else { panic!("charter default") };
     target.policy.tools = jig_domain_tasks::Tools(target.policy.tools.0 ^ 2);
     let expected = target.policy.tools;
+    target.policy.model.effort = Some(b"low".as_slice().into());
+    let model = target.policy.model.clone();
     current.defaults.insert(Setting::Charter(2), Default { value, revision: 1 }).unwrap();
     current.charter_capabilities = Some(CharterCapabilities { source: 1, target: 2 });
     let mut overlay = Overlay::empty();
@@ -1581,7 +1583,8 @@ fn a_linked_charter_keeps_its_own_host_families() {
     charters::rebuild(&mut current, &limits);
     let source = &current.resolved_charter(1).unwrap().policy;
     let target = &current.resolved_charter(2).unwrap().policy;
-    assert_eq!(target.model, source.model);
+    assert_eq!(target.model, model);
+    assert_ne!(target.model, source.model);
     assert_eq!(target.shell, source.shell);
     assert_eq!(target.tools, expected);
     assert_ne!(target.tools, source.tools);

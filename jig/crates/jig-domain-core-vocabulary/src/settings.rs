@@ -491,8 +491,8 @@ impl Proposal {
     }
 }
 
-/// A target charter takes its default model choices, hosts and run tools from this source.
-/// The target's host families, other defaults and explicit overrides remain its own.
+/// A target charter takes its hosts and run tools from this source.
+/// The target's models, host families, other defaults and explicit overrides remain its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CharterCapabilities {
     pub target: u32,
@@ -502,8 +502,6 @@ pub struct CharterCapabilities {
 impl CharterCapabilities {
     pub(crate) fn inherit(target: &mut Charter, source: &Charter) {
         target.hosts = source.hosts;
-        target.policy.model.clone_from(&source.policy.model);
-        target.policy.alternatives.clone_from(&source.policy.alternatives);
         target.policy.inspect = source.policy.inspect;
         target.policy.modify = source.policy.modify;
         target.policy.shell = source.policy.shell;

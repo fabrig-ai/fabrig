@@ -43,15 +43,17 @@ struct Case {
 // and framing plus its line, they account for 230 encoded bytes.
 // The overlay adds to the stock text, so both variants count the inherited-red guidance,
 // and the designer's shares and standing-rules bullets, 293 bytes on the first wake.
+// The goal's Opus 5.5 and Astra name `xhigh`, and the implementer's first choices are
+// Sol 6.2 and Sonnet 5.5: two bytes more on each wake of either.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
         room: 233_261,
         wakes: [
-            (3_850_510_188_249_260_495, 45_604, 44_268),
-            (2_908_373_334_460_012_903, 34_859, 33_523),
-            (7_758_736_050_745_869_949, 37_461, 36_125),
+            (3_850_510_188_249_260_495, 45_606, 44_270),
+            (2_908_373_334_460_012_903, 34_861, 33_525),
+            (7_758_736_050_745_869_949, 37_463, 36_127),
         ],
     },
     Case {
@@ -59,13 +61,13 @@ const PINS: [Case; 4] = [
         overlay: true,
         room: 232_851,
         wakes: [
-            (8_517_808_071_906_682_870, 45_969, 44_633),
-            (4_119_526_956_682_118_771, 35_165, 33_829),
-            (8_158_365_061_738_426_353, 37_812, 36_476),
+            (8_517_808_071_906_682_870, 45_971, 44_635),
+            (4_119_526_956_682_118_771, 35_167, 33_831),
+            (8_158_365_061_738_426_353, 37_814, 36_478),
         ],
     },
-    Case { charter: 2, overlay: false, room: 261_621, wakes: [(979_551_115_119_210_802, 17_084, 16_576); 3] },
-    Case { charter: 2, overlay: true, room: 261_446, wakes: [(5_500_770_930_834_594_199, 17_259, 16_751); 3] },
+    Case { charter: 2, overlay: false, room: 261_615, wakes: [(979_551_115_119_210_802, 17_086, 16_578); 3] },
+    Case { charter: 2, overlay: true, room: 261_440, wakes: [(5_500_770_930_834_594_199, 17_261, 16_753); 3] },
 ];
 
 #[test]
