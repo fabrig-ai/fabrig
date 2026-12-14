@@ -769,9 +769,26 @@ fn release_words(
     if stock.number == IMPLEMENTER {
         const NEXT: &str = " `finish` runs the delivery checks.";
         const SENTENCE: &str = " Run checks in the foreground unless you have other work; if `shell` yields, collect its exit with `job`, not `wait`.";
-        let old = core::str::from_utf8(&charter.policy.instructions).expect("kept implementer words");
-        let expected = old.replacen(NEXT, &format!("{SENTENCE}{NEXT}"), 1);
-        assert_eq!(stock.policy.instructions.as_ref(), expected.as_bytes(), "only the test rule gains a sentence");
+        assert_word_edits(
+            &charter.policy.instructions,
+            &stock.policy.instructions,
+            &[
+                (NEXT, &format!("{SENTENCE}{NEXT}")),
+                (
+                    concat!(
+                        "- **A red you didn't cause:** one your spec or the project lists as known passes. ",
+                        "One listed nowhere refuses the check: if it isn't yours, `save`, then ask as below, ",
+                        "naming the test and why it isn't yours.",
+                    ),
+                    concat!(
+                        "- **An inherited red:** a failure recorded for the goal passes the check once your base ",
+                        "contains the commit it was recorded at. If the check refuses a failure you did not cause, ",
+                        "`save`, then ask your requester. In a goal's change, ask the goal to record it, giving ",
+                        "the exact failure key and base commit the check reports and why it is inherited.",
+                    ),
+                ),
+            ],
+        );
     }
     if stock.number == REVIEWER {
         assert_word_edits(
@@ -902,10 +919,19 @@ fn release_role(charter: u32, index: usize, old: &[u8], stock: &[u8]) {
 }
 
 fn release_question(old: &[u8], stock: &[u8]) {
-    const EDITS: [(&str, &str); 3] = [
+    const EDITS: [(&str, &str); 4] = [
         (
             "An implementer checks its spec, asks, then waits idle: answer or defer before you go on with anything else. Read its words, question and only the cited code or design.",
             "An implementer checks its spec before asking, then waits idle: answer before you go on with anything else. Read its words, question and only the code or design they cite.",
+        ),
+        (
+            "Widen a change only when its own acceptance can't hold without it.\n",
+            concat!(
+                "Widen a change only when its own acceptance can't hold without it.\n",
+                "- **An inherited red:** verify that it fails on the goal's branch and no live change owns it. ",
+                "Call `red` with `act: record`, the exact failure key from the check, its reported base commit as ",
+                "`at`, and why it is inherited. Answer that the change can run its check again.\n",
+            ),
         ),
         (
             concat!(
