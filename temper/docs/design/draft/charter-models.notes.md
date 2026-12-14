@@ -50,10 +50,11 @@ The reasons behind [charter-models.md](charter-models.md), read from the code on
   a change's roles kept whole, since the `change` tool's text and temper's
   change record hold a main and sub-agents with no `later`; `sub_agents = []`
   told from absent, which the way reader collapses today
-  (`temper-protocol-ways/src/way_llm.rs`); the charter's fields droppable,
-  since Keep drops an added field only at its default; the people store's
-  choice; a member's origin in the task's document, since a named member can
-  equal the charter's.
+  (`temper-protocol-ways/src/way_llm.rs`); that going back is refused, since
+  Keep drops an added field only at its default, which the user then took
+  as fine, asking only that a new build read the old store; the people
+  store's choice; a member's origin in the task's document, since a named
+  member can equal the charter's.
 - **N6. Two documents at the mark.** jig's tasks README is 47,860 bytes and
   temper's ways README 49,054 bytes, so the goals that edit them split them
   first (`DESIGN.md`, 5). The `task` help

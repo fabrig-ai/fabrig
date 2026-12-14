@@ -66,7 +66,8 @@ falls back through the charter's order.
   - *A list:* a run's sub-agents are those models, whatever its order holds.
     A model may be in both, at another effort or speed, each list's record
     its own. `rest` doesn't extend the list: a run whose task names no
-    sub-agents of its own carries exactly those. An empty list gives none,
+    sub-agents of its own carries exactly those (the user, 2026-12-14, over
+    `rest` extending it too). An empty list gives none,
     so a sub-agent runs on its run's main alone.
   - A sub-agent called with no model runs on its run's main, as today
     (`smith/docs/design/domain/run.md`, 5.3).
@@ -236,7 +237,7 @@ the charter's fallback).
   charter for holding both, so that an overlay naming `resume`, or a release
   whose charter gains a `later` under a deployment's `resume`, stops no
   start and refuses no change; and section 3's checks read no later phase
-  for it.
+  for it (the user, 2026-12-14, over refusing such a charter).
 - **Said where it's read:** `settings show` adds `later: not taken: its runs
   resume` (6), and the room judges both wakes on the first phase (11).
 - **A task's own `later`** on such a charter is refused at its batch and
@@ -283,11 +284,11 @@ the charter's fallback).
 ## 7. The client's pages
 
 - **A role's card** (`temper/docs/design/client/pages/settings.md`, 1;
-  `temper/docs/design/domain/forge/change/branch-path.md`, 7): its *Model*
-  fact names the model and effort a first run of it would take now for the
-  reader, as today, saying so where no account runs it now, and a *Later
-  runs* fact beside it names the later phase's where the charter has a
-  `later` its runs take.
+  `temper/docs/design/domain/forge/change/branch-path.md`, 7) is unchanged:
+  its *Model* fact names the model and effort a first run of it would take
+  now for the reader, and a charter's `later` and `subagents` show through
+  `settings show` alone (the user, 2026-12-14, over a *Later runs* fact
+  beside it).
 - **The Models tab** keeps sending a role's models to Ask temper; nothing
   on the pages edits a charter's models.
 - **A task's page** keeps its *Model* fact, which names its next run's
@@ -335,8 +336,8 @@ so no version moves and no written job or converter is needed (`CODING.md`,
 
 | Form | What it gains | A stored value reads |
 |---|---|---|
-| jig's settings store, `RunPolicy` | `subagents: option list 64 Model = none`, `later: option CharterLater = none`, both droppable; `record CharterLater { model: Model alternatives: list 64 Model subagents: option list 64 Model = none }` | no sub-agents list and no later: today's charter |
-| jig's settings store, `Overlay` | `subagents` and `later`, each an `option` around an `option` of its charter member's type, `= none`, droppable: none follows the default, some none clears it, some value replaces it | follows the default, as today |
+| jig's settings store, `RunPolicy` | `subagents: option list 64 Model = none`, `later: option CharterLater = none`; `record CharterLater { model: Model alternatives: list 64 Model subagents: option list 64 Model = none }` | no sub-agents list and no later: today's charter |
+| jig's settings store, `Overlay` | `subagents` and `later`, each an `option` around an `option` of its charter member's type, `= none`: none follows the default, some none clears it, some value replaces it | follows the default, as today |
 | a stored choice: a template's in the settings store; the tasks store's and its decided line; the people store's | `main` and `subagents` of the choice and of its `later` each wrapped in `option` | every member named: today's meaning, an empty list kept empty |
 | jig's client wire: `Charter`, `Overlay`, `LlmChoice`, the task document's choice | as the store's, at the wire's own bounds; the document's choice marks which members its charter gave, `= none` for all named | — |
 | jig's engine configuration | `subagents` and `later` by name, optional | absent |
@@ -352,14 +353,14 @@ so no version moves and no written job or converter is needed (`CODING.md`,
 - **A run's stored size:** a charter's stored policy, with its later's
   records, stays within the journal's run bytes, checked as today
   (`jig/docs/design/domain/engine/overlays.md`, 2).
-- **Going back:** the charter's and the overlay's added fields are marked
-  droppable, so a build before this one keeps a store whose charters hold
-  them, running those charters as one phase over their order; without the
-  mark, Keep drops an added field only at its default, and the stock's
-  charter 5 would stop a return at once. A choice's wrapped `option` planned
-  back refuses a value holding none (`skein/docs/design/data/codec/layouts.md`,
-  2), so a build before this one can't keep a store where a choice leaves a
-  member (16).
+- **Forward only:** this build reads the store and the wires of the build
+  before, which is what's asked (the user, 2026-12-14: new code reading the
+  old store, a graceful upgrade). Going back isn't kept: Keep drops an
+  added field only at its default, and a wrapped `option` planned back
+  refuses a value holding none (`skein/docs/design/data/codec/layouts.md`,
+  2), so the build before can't open a store this one has written a
+  charter's `later` or a choice's left member into. No field is marked
+  droppable for it.
 
 ## 11. Room
 
@@ -414,8 +415,11 @@ stock's table gains the later column.
   `later` at its next start; running work keeps its revision
   (`temper/docs/design/protocol/configuration/stock.md`, 8). A deployment
   whose overlay replaces charter 5's `model` or `alternatives` takes the
-  default's `later` for its later runs, so the release's notes name it and
-  `upgrade --check` lists it (8).
+  default's `later` for its later runs, as an overlay follows every default
+  it doesn't name, so the release's notes name it and `upgrade --check`
+  lists it (8); `"later": null` in the overlay clears it (the user,
+  2026-12-14, over an overlay of the first order dropping the default's
+  `later`).
 - **fabrig, once this lands,** keeps its sub-agents as overlays of charters
   5 and 17, each its own, and its ways stock. That is its own settings and `.temper/`
   change, not a goal here.
@@ -442,9 +446,7 @@ stock's table gains the later column.
 - **Forms (jig):** an overlay in each of its three states for each member; a
   default whose `later` changes under an overlay makes the release's
   revision; each store and wire family's drift test; a value of the
-  previous layout read whole, an empty sub-agents list kept empty; and
-  going back: a charter with a `later` kept, its `later` dropped, and a
-  choice leaving a member refused.
+  previous layout read whole, an empty sub-agents list kept empty.
 - **Settings form (temper):** a charter with both members round-trips
   through `apply` and `show --json`, `null` included; each refusal's path;
   stacked files.
@@ -482,7 +484,7 @@ lines that name what it changes, each in a field's name, type path or value
    creator's account (3), its checks, the document's marks, and 10's choice
    rows; temper names every member, as today.
 3. **temper: settings, room and stock.** After 1. Section 6's settings
-   file, rows, `show` and `upgrade --check`, 7's role card, 9's `charter`,
+   file, rows, `show` and `upgrade --check`, 9's `charter`,
    11 and 12; the room per wake lands with the settings form or before it.
 4. **temper: ways and tasks by member.** After 2 and 3. Section 4's ways,
    starts and change roles, 7's composer, 8's `task show`, 9's other pages;
@@ -491,6 +493,9 @@ lines that name what it changes, each in a field's name, type path or value
 
 ## 15. Later
 
+- A role's card naming its later runs' model, if `settings show` proves too
+  far to look.
+- Going back past this build, if a deployment comes to need it.
 - A choice per kind of wake, if two phases prove too coarse
   (`temper/docs/design/draft/per-wake.md`, 5).
 - `rest` for a charter's named sub-agents, if a deployment asks for them.
@@ -501,20 +506,5 @@ lines that name what it changes, each in a field's name, type path or value
 
 ## 16. Open questions
 
-- **Going back past this build** (10): once a task's choice leaves a member,
-  the build before can't open the store. Recommended: accept it, as every
-  wrapped `option` costs, with the charter's fields droppable so that the
-  stock's own `later` doesn't block a return.
-- **A charter that resumes with a `later`:** kept and not taken (5), or
-  refused by the settings check? Recommended: kept, since a refusal would
-  stop a start whose release adds a `later` under a deployment's `resume`.
-- **`rest` and named sub-agents:** a named list is exact for a run its task
-  gives no sub-agents (2). Recommended: exact, since a person naming
-  sub-agents names what they may use.
-- **A role's *Later runs* fact** (7). Recommended: shown beside *Model*
-  only where the charter's later is taken, so a person sees why a goal's
-  later runs differ.
-- **An overlay of charter 5's order meets the new `later`** (12).
-  Recommended: it takes the default's `later`, named by the release's notes
-  and `upgrade --check`, as an overlay follows every default it doesn't
-  name.
+None: the user settled each on 2026-12-14, as sections 4, 2, 5, 7, 10 and
+12 record.
