@@ -2,5 +2,4 @@
 
 2026-12-14. Where the design lags or departs from [decided-items.md](decided-items.md).
 
-- **Design lags:** 2: `../domain/forge/attention.md`, 5 names no brief section listing a run's items with words, nor one reading of the classes the call and the section share; `../domain/root-translation.md`, 2.2 lists no such section among the forge's; `../domain/agent/tools.md`, 7 says `under` is an item of the work's or the project's classes without saying where a run reads them; `../domain/copies/following.md`, 4 gives a chat no list of its questions' items; and the stock charters (`../protocol/configuration/stock.md`) point agents at `.temper/ways.toml`.
-- **Open:** the section's title, whether path sets are listed, and a question arriving mid-run (the draft's open questions).
+- **Design departs:** 2: a copy chat's questions whose tables are the same share one group, headed by all their numbers (`../domain/forge/attention.md`, 5, *The items a run may name*), where the draft has a group per question unless every question has the same table; with one table the group still names its questions. Why: each table's items are listed once, and the chat reads which question they serve. Decided by goal 40860's designer, 2026-12-14.

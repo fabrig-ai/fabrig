@@ -213,6 +213,14 @@ preparing, held until its claim commits:
   titled by the repository, the path and the heading: the file, or its
   part, at the branch's head when the run is prepared, within the
   `document` budget, or why it could not be read.
+- **For a run `decided` is declared to** (`agent/tools.md`, 7), one
+  section, optional, "What may be decided for your person": the items
+  with words its calls may name in `under`, as `forge/attention.md`, 5,
+  *The items a run may name*, says. The root reads its lines as it plans
+  the brief, from the task's context, a copy chat's open questions and
+  their askers' contexts, and the forge's project classes, and the
+  forge keeps them as planned, as it keeps a goal's findings; a cut
+  keeps whole lines. Where nothing is listed it is not planned.
 - **Planned with the core's.** The brief child places, cuts and orders
   them with the core's sections (jig's `domain/engine/briefs.md`, section 1);
   the forge gathers each and keeps it, cut to its allotment, and the root

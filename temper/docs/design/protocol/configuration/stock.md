@@ -179,6 +179,16 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   *Retired*). `charter copy chat` writes charter 17's words, and a
   project's `.temper/charters/chat.md` is the chat's
   (`../../domain/copies/README.md`, 4).
+- **Where the charters find `under`'s items:** the brief's "What may be
+  decided for your person" (`../../domain/forge/attention.md`, 5, *The
+  items a run may name*), not `.temper/ways.toml`, which a project on
+  the stock table or work of a stock way doesn't write them in. The
+  chat's (`chat.md`) asks for "`under` where an item listed for that
+  question under “What may be decided for your person” in your brief
+  covers it", and the goal's agent's (`goal.md`) for "`under` where an
+  item your brief lists under "What may be decided for your person"
+  covers it", each in place of its words naming `.temper/ways.toml`.
+  Charter 5's text and the brief's bound move together, as above.
 
 ## 4. Ask temper and its template
 

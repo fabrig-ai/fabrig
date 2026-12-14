@@ -235,7 +235,11 @@
   `paths`, optional, at most 16 repository-relative paths of at most 256
   bytes that the choice would change; `under`, optional, the number of an
   item with words of its kind the choice falls under, in the work's
-  classes, or the project's for work of no way (`../ways/README.md`, 8);
+  classes, or the project's for work of no way (`../ways/README.md`, 8),
+  as the run's brief lists them under "What may be decided for your
+  person" (`../forge/attention.md`, 5, *The items a run may name*),
+  which every run declared `decided` is given, by the same predicate,
+  unless nothing is listed or the brief has no room for it;
   `answers`, optional, a chat's alone, the number of a question its
   work asked it, judged for its person and answered, or asked of its
   person by the chat's card, as `../copies/following.md`, 4 and 5 say;
