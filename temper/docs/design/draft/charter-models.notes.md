@@ -1,0 +1,47 @@
+# charter-models: notes
+
+The reasons behind [charter-models.md](charter-models.md), read from the code on
+2026-12-14.
+
+- **N1. One list doing two jobs.** A charter's `alternatives` is both the order
+  a task given no choice falls back through and its runs' sub-agents. jig's
+  `Domain::default_llm_at` (`jig-domain-tasks/src/llm.rs`) makes the first
+  model the authority allows the main and every other the sub-agents;
+  `Core::task_llm` (`jig-domain-core/src/runs/llm.rs`) walks the same list as
+  the ladder's candidates and `with_main` puts the rest back as sub-agents;
+  `Selection::chosen` writes them into the run policy's `alternatives`, which
+  `assignment` sends to smith as its sub-agents' models. temper's room
+  (`temper-engine-domain-room/src/lib.rs`) prices the same list as the
+  sub-agents' offer. So a separate `subagents` must be read at each of those
+  places, and the order kept where it is, so that no stored charter moves.
+- **N2. A later member falls to the choice's own first before the
+  charter's.** A stored choice with no `later` means every run takes it
+  (`jig/docs/design/domain/tasks/README.md`, 3). Reading its absent `later`
+  as the charter's would change what every such task runs, and would turn a
+  start's `--model` on a goal into that model for the designer alone. The
+  work's layer outranks the charter's, and within one layer the later phase
+  falls to the first, as a recipe's `later` stays over a start's `--model`
+  (`temper/docs/design/domain/ways/README.md`, 3). The cost: a recipe naming
+  Opus with no effort runs the charter's first-phase effort on every run.
+- **N3. The chat's link carries models.** The request reads
+  `temper/docs/design/protocol/configuration/stock.md`, 3 as a link carrying
+  hosts and tools, not models. jig's `CharterCapabilities::inherit`
+  (`jig-domain-core-vocabulary/src/settings.rs`) copies charter 2's hosts,
+  `model`, `alternatives`, `inspect`, `modify`, `shell` and `agents` to
+  charter 17, not `rest`, and applies only where charter 17 is a default or
+  an overlay; temper sets it at its start
+  (`temper-engine-domain-settings/src/startup.rs`) where charter 17 is named
+  `chat`. No jig design document names the link. So charter 17 moves with
+  charter 2's models today, and would move with its `subagents` and `later`
+  unless the link stops carrying models.
+- **N4. A resuming charter keeps its `later`.** jig already takes a task's
+  choice's first on every run of a charter that has come to resume, and a
+  start whose new default leaves an overlaid charter failing a check is
+  refused (`jig/docs/design/domain/engine/overlays.md`, 4). Refusing a charter
+  for `resume` with `later` would let a release that adds a `later` stop a
+  deployment that overlays `resume`.
+- **N5. Two documents at the mark.** jig's tasks README is 47,860 bytes and
+  temper's ways README 49,054 bytes, so the goals that edit them split them
+  first (`DESIGN.md`, 5). The `task` help
+  page is 12,281 bytes of its 12,288 and is condensed by the change that adds
+  to it.
