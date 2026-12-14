@@ -13,4 +13,4 @@
 
 What `COMMIT` means or how the build script reads git. Release and deployment build recipes. Any other cause of rebuilds.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

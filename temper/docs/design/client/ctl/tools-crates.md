@@ -51,7 +51,7 @@ Files below are relative to each crate's `src/`. A directory goes with the file 
   `skein-ui`, `jig-client`, `jig-client-protocol-wire`, `temper-settings-form` (as `settings-form`)
   and `temper-client-domain-forge` (the milestone template identity). Its overlay test names
   `temper-charter-set` as a dev-dependency.
-- **All five are step crates** on the workspace lint profile, `no_std` but under test (`AGENTS.md`, 2).
+- **All five are step crates** on the workspace lint profile, `no_std` but under test (`CODING.md`, 1).
 
 ### 2.3 Why there
 

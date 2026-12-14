@@ -64,7 +64,7 @@ tests about 250 of it; and about 51,200 for `jig-client-view`, 24,000 of code an
 - **`jig-client-view` keeps today's dependencies and dev-dependencies,** each named by its own
   files, and adds the words.
 - **Step crates,** each under `jig/crates/`, on the step profile (`[lints] workspace = true`, jig's
-  `clippy.toml`), `no_std` but under test, in the strict subset (`AGENTS.md`, 2; `jig/AGENTS.md`):
+  `clippy.toml`), `no_std` but under test, in the strict subset (`CODING.md`, 1; `jig/AGENTS.md`):
   no trait and no generic item crosses the cut.
 
 ### 2.3 Why there

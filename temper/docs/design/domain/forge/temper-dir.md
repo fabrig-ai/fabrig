@@ -598,7 +598,7 @@ so that what a page accepts is what lands:
 - **Kind 4's `temper_dir_sign_off`** is read by no one: kind 4 is
   retired, every field of its record dropped by its tombstone, so a
   stored value decodes empty (`../../protocol/configuration/settings-kinds.md`,
-  1). No version moves (`AGENTS.md`, 2).
+  1). No version moves (`CODING.md`, 1).
 - **The landing's row** gains a leave, `TemperDir`, with its red and
   green prefixes, appended to the union (4); an older build refuses to
   open a store holding one, as for the change's `Repair` below.
@@ -606,7 +606,7 @@ so that what a page accepts is what lands:
   fault with its bounded words, appended to the union, and the fields 4
   keeps, each added with its default; the store's family keeps its
   version and the plan its fingerprints derive converts a row
-  (`AGENTS.md`, 2). Only a covered change's fault writes the reason. An
+  (`CODING.md`, 1). Only a covered change's fault writes the reason. An
   older build refuses to open a store holding one, naming its value
   type and count, before writing: going back past this build then takes
   the previous generation, as a listing's link does

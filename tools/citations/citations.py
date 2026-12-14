@@ -166,7 +166,7 @@ def walk(root, every_md=False):
             if name.endswith(".md"):
                 if every_md:
                     yield rel, False
-                elif rel == "DESIGN.md" or parts[0] == "tools":
+                elif rel in ("DESIGN.md", "CODING.md") or parts[0] == "tools":
                     yield rel, False
                 elif name in ("AGENTS.md", "CLAUDE.md") and "fixtures" not in parts:
                     yield rel, False

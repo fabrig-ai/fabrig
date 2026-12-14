@@ -94,7 +94,7 @@
 
 ## 8. Later
 
-- **The parties' records in the new shape:** reshaping a party's retained requests and the deployment's acted records into stored acts (draft 15) waits for the user's word, by the requester's choice (2026-11-30). When asked for, it is a store's written job (`jig/docs/design/protocol/store/layouts.md`, 6), each record changing as `AGENTS.md`, 2 says a registered schema changes.
+- **The parties' records in the new shape:** reshaping a party's retained requests and the deployment's acted records into stored acts (draft 15) waits for the user's word, by the requester's choice (2026-11-30). When asked for, it is a store's written job (`jig/docs/design/protocol/store/layouts.md`, 6), each record changing as `CODING.md`, 1 says a registered schema changes.
 - **One form per operation:** the people child's copies of a batch's member, an amendment and a note's place merged into the tasks' and the notes' values.
 - **One set of whys,** the party's facts and a run's merged, once both clients read the same.
 - **The scope's name:** an application's request names its scope by the name an act's scope keeps, `ApplicationScope`, until a sweep renames it for every act.

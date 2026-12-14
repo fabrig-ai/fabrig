@@ -76,4 +76,4 @@ The second question, for what section 4 leaves:
 - **Raising a budget or a guide,** which is the user's alone, and dropping or shrinking any test.
 - **The fuzzy suite's own repairs,** but for what section 4 moves into it.
 
-**Tests stay cheap:** the suites are the check, and a milestone runs a test it moves or speeds by name alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** the suites are the check, and a milestone runs a test it moves or speeds by name alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

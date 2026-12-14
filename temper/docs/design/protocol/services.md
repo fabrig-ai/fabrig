@@ -269,7 +269,7 @@ Every piece holds to these:
   the piece that holds it, documented as the interface it is. A
   `cfg(test)` hook that another piece's tests read becomes plain code, or
   those tests go to the hook's piece.
-- **Step crates** in the strict subset (`AGENTS.md`, 2), `no_std` but in
+- **Step crates** in the strict subset (`CODING.md`, 1), `no_std` but in
   their tests, each with `temper-engine-service`'s lint profile
   (`tools/lints/design.md`), none with features
   (`../draft/cli.md`, 3.2), and each manifest under section 2's row for

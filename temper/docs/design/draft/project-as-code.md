@@ -114,7 +114,7 @@ for the pages and Ask temper (section 10).
 - **A file or a call that still names one:** `questions = "up"`, or a
   call's `"up"`, is read and ignored, with one warning naming that
   questions always go up, until dev.fabrig.ai runs a build that reads
-  the new form (`AGENTS.md`, 2); then it is an unknown member. `"none"`
+  the new form (`CODING.md`, 1); then it is an unknown member. `"none"`
   is refused at once, naming the same.
 - **Running work keeps its route:** a change made with `none` keeps it
   until it ends (`../domain/ways/README.md`, 9).
@@ -253,8 +253,8 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
     `Questions` holds its route to its end (section 3);
   - kind 4 keeps `hook_timeout_max_seconds` and `live_copies_per_person`
     until it retires (4.1);
-  - a field a goal adds to a stored record takes its default (`AGENTS.md`,
-    2), and no goal of this draft writes a store job.
+  - a field a goal adds to a stored record takes its default (`CODING.md`,
+    1), and no goal of this draft writes a store job.
   - *Check:* the store test opens a store at the layout of the build
     dev.fabrig.ai runs, as `temper/tests/codecs/deployed/` keeps it,
     holding a value of each retired kind, and each decodes empty. That

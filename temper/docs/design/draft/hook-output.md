@@ -101,14 +101,14 @@ Draft, 2026-12-04, from a session with the user on 2026-12-04. Today a hook's ou
 
 ## 8. Parts, and how to check each
 
-Each part lands on its own, in this order, each later one built on those before it. While they are built, only the focused and fuzzy suites run (`AGENTS.md`, section 5).
+Each part lands on its own, in this order, each later one built on those before it. While they are built, only the focused and fuzzy suites run (`CODING.md`, section 2).
 
 1. **The bounds, measured** (3.2): what fabrig's `close`, `merge` and `pre-merge` print, stdout and stderr, in bytes and in bytes compressed, from a run of each on a goal's branch. It sets 3.2's defaults, or asks the user where they would differ. Checked by the figures, written into the milestone's design.
 2. **The worker's chunks** (3.1, 3.2 and 4.1), in temper's worker: each process's number, label, chunks, head, tail and gaps, and its end. Checked by the worker's step tests: stdout and stderr interleaved come out in the order read, each run marked with its pipe; output past the head keeps the tail and says the gap; a process killed at its time keeps what it printed up to its kill; a link that takes nothing for a while never stops the process reading, and says what it dropped; a failure's detail is the same bytes as before.
 3. **The link's records** (4.2), in jig: `output`, `output kept` and `output busy`, the hub's room and its resends, and a job's answer after its chunks. Checked by the hub's step tests and the channel's: a chunk sent again after a redial and kept once; a chunk below the committed length acknowledged and not written; a chunk of an attempt not the task's current one kept nowhere; the answer never ahead of its chunks; the records' layouts held by the channel's layout check (jig's `protocol/channel/layouts.md`).
 4. **The output log** (4.3 and section 5), in jig's store: its number, its records' value types, its places, its commit, its drop with the turns. Checked by the store's step tests, with golden bytes for the records as for a history record (jig's `protocol/store/logs.md`, 10); by the store's world, crashed at every file operation, finding each process's output as the acknowledged commits left it; by a generation's link and a rehearsal's copy; and by the turns stage dropping it, a read after the drop answering it gone.
 5. **Reads and following** (6.1 and 6.2), in jig's engine and client contract: the processes in a task's document, a process's output read a page at a time, and the document's change as a chunk commits. Checked by the contract's tests and a world in which a watcher opens mid-process, reads from the start and follows to the end; one that loses its link and goes on from its cursor; and one that reads a dropped output.
-6. **The task's page** (6.3), in temper's web client. Checked by the client's view tests, and by a browser story of a job's page following its hook to its end, written and compiled, and run after landing (`AGENTS.md`, section 5).
+6. **The task's page** (6.3), in temper's web client. Checked by the client's view tests, and by a browser story of a job's page following its hook to its end, written and compiled, and run after landing (`CODING.md`, section 2).
 
 ## 9. Later
 

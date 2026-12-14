@@ -12,4 +12,4 @@ On a real deployment, a change's agent read its 35 KB specification through `tas
 
 Any other figure. Charter wording: the charters are generated elsewhere, and the owner adds their line separately.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

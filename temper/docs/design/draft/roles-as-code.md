@@ -160,7 +160,7 @@ in and whom you handed it to.
   charters, all or none.
 - **A role's name is its file's:** temper keeps, for each project, each
   role's name and the task that is its role, a field added to a forge
-  record with its default (`AGENTS.md`, 2). The task's title is the
+  record with its default (`CODING.md`, 1). The task's title is the
   name. A rename is a removal and an addition: the old role ends and a
   new one starts.
 - **Started** from template 7, by the deployment for the project's
@@ -371,7 +371,7 @@ is its triager (the user, 2026-12-07), which runs by the stock's charter
 
 ## 9. Parts and their checks
 
-Each part's checks are focused or fuzzy suites, run as `AGENTS.md`, 5
+Each part's checks are focused or fuzzy suites, run as `CODING.md`, 2
 says.
 
 1. **jig: the deployment's acts on a standing task** (6). *Check:* a

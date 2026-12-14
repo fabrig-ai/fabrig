@@ -373,7 +373,7 @@ gains the same.
 - **The suggestion** goes from three records: `Suggestion` on the
   store's `Decided` row, the wire's `Asked` row's `suggestion`, and
   `CopyWorkSuggestion` on a chat's work's question. Each field gets its
-  tombstone (`AGENTS.md`, 2). An asked row keeps `answered`.
+  tombstone (`CODING.md`, 1). An asked row keeps `answered`.
 - **These words:**
   - `../domain/agent/agents.md`, 2's "nobody else does: the answer
     reaches the goal itself, never through the chat's model";

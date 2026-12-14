@@ -75,7 +75,7 @@ whole view (4.1).
   `temper-protocol-reaches`), and on no other. No piece links io, HTTP, smith or an engine crate
   (`README.md`, section 2).
 - **Step crates,** each under `temper/crates/`, on the step profile (`[lints] workspace = true`,
-  temper's `clippy.toml`), `no_std` but under test, in the strict subset (`AGENTS.md`, 2).
+  temper's `clippy.toml`), `no_std` but under test, in the strict subset (`CODING.md`, 1).
 
 ### 2.3 Why there
 

@@ -184,7 +184,7 @@ force; under the stock, what it takes for a home whose tree holds no
   file not taken are memory alone, made again at each start.
 - **The clients' wire** gains `Approvals.stock`, `WaysPanel.stock`,
   `SettingAnswer.stock` and `RepositoryFile.not_taken`, each added last
-  with its default, empty or none; no version moves (`AGENTS.md`, 2). A
+  with its default, empty or none; no version moves (`CODING.md`, 1). A
   client of the build before draws none of them.
 - **What a start changes:** a project whose last good revision reads
   under this build runs as before. One with no good revision whose read

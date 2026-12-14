@@ -144,7 +144,7 @@ The two suites are the strategy's (skein/docs/foundation/testing-strategy.md, se
 - **A layer past its budget** is red at the gate: its slowest tests are
   profiled, then made cheaper at the cause the profile shows, or moved
   only where their checks belong under 8.1, by named steps; otherwise its
-  measurements go to the user (the repository's `AGENTS.md`, section 5),
+  measurements go to the user (the repository's `CODING.md`, section 3),
   and until the user moves it, the budget stands. The worlds' former sums
   (8 s for the worlds below the domain but the real loop, 15 s for the
   real loop and 80 s of the fuzzy suite) gave way to the layers' budgets

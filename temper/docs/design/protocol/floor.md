@@ -250,7 +250,7 @@ start afresh. Staging is made again at dev's build for each drill
   by skein's `every` (`skein/docs/design/data/codec/golden.md`, 1).
 - **Formats outside the registry are fixed at their versions.** A
   landing changing one designs how dev.fabrig.ai's store gets there:
-  an executor, conversion at read, or registration (`AGENTS.md`, 2).
+  an executor, conversion at read, or registration (`CODING.md`, 1).
   The transcripts' frames are registered and converted as read (jig's
   `protocol/store/transcripts.md`, 6).
 - **No patch history is kept** for any format or wire (temper's
@@ -364,7 +364,7 @@ start afresh. Staging is made again at dev's build for each drill
 After dev.fabrig.ai runs a build's jobs, a small landing drops their
 code. A retired job's name is never reused; its done row stays inert
 (jig's `protocol/store/jobs.md`, 1). No code serves a store older than
-dev's (`AGENTS.md`, 2).
+dev's (`CODING.md`, 1).
 
 The floor's number moves only when a landing drops a whole older
 form. That landing also names the bridge build and designs how its

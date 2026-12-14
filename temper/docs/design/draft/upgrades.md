@@ -555,7 +555,7 @@ store.
   landing that changes the schema: an added field's default, a
   renamed part's former name, or the written conversion. Versions
   and levels stay. No map patch, old registered text or old generated
-  codec is kept in the repository (`AGENTS.md`, 2).
+  codec is kept in the repository (`CODING.md`, 1).
 - **The gate checks:**
   - current generated code and golden bytes; the registry's generic
     conversions and the jobs' outcomes in their owners' focused tests;

@@ -594,7 +594,7 @@ The help page `commands` (`../protocol/documentation.md`, 8) is
 
   Every other row is the unit tests'.
 - **A story in a slower tier** that a rename touches is changed and
-  compiled, not run (`AGENTS.md`, 5).
+  compiled, not run (`CODING.md`, 2).
 
 ## 11. The test set
 

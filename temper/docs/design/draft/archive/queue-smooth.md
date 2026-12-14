@@ -13,4 +13,4 @@ A project that lands by queue (`temper/docs/design/domain/forge/queues.md`) land
 
 Landing by turn, stacks or batches. What the project's CI runs. The forge tables' bounds.
 
-**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** a new case of one behaviour is a row of an existing table test. Failing tests first. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

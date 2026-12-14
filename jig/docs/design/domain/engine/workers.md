@@ -229,7 +229,7 @@ as every change's does (`settings.md`, 2).
 
 - **The store:** jig's settings family gains the `worker` identity and
   value, an added variant of a registered family's schema, which moves no
-  version (`AGENTS.md`, section 2); the families that name a setting
+  version (`CODING.md`, section 1); the families that name a setting
   (a refusal's facts, a proposal's heads) gain the identity each by its
   own rule.
 - **The client wire** changes its layout, its version frozen

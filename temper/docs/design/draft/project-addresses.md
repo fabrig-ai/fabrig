@@ -203,8 +203,8 @@ is made at a first start alone.
    `domain/model.md`, 6.1 and `protocol/configuration-engine.md`.
 6. **The other tiers:** browser stories and journeys' walks that name
    `/projects/<n>` are edited as tests are, compiled, and run after
-   landing (`AGENTS.md`, 5); the journeys' pages are their writer's
-   (`AGENTS.md`, 4).
+   landing (`CODING.md`, 2); the journeys' pages are their writer's
+   (`AGENTS.md`, 3).
 
 ## 8. Open questions
 

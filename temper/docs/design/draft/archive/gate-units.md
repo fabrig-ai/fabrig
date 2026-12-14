@@ -60,4 +60,4 @@ From the cache's records of each gate's distinct units, cut by its log from its 
 - **Folding small new test targets into existing harnesses** (`temper-engine-service-vocabulary`'s `figures`, `jig-test-service`'s `stock_cap`, `jig-protocol-config`'s `base` and `overrides`, 0.21 GiB together): later, if section 6 still needs it.
 - **`temper-version`'s build identity,** which changes its key at every checkout: it stays true.
 
-**Tests stay cheap:** the suites are the check, and a milestone runs a test it moves by name alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`AGENTS.md`, 5).** A stored format or protocol change is a question first. `walk = false`.
+**Tests stay cheap:** the suites are the check, and a milestone runs a test it moves by name alone, at most. **A plan runs the focused and fuzzy suites alone and is complete when it lands (`CODING.md`, 2).** A stored format or protocol change is a question first. `walk = false`.

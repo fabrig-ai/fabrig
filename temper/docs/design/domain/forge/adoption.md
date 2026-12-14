@@ -501,7 +501,7 @@ apart.
   that layout alone, and an existing repository lands where it did. A
   record is written with its landing whole. No version moves, and no
   job runs: a registered family's added field takes a default
-  (`AGENTS.md`, 2).
+  (`CODING.md`, 1).
 - **Everything that means the branch temper lands into reads
   `landing`:**
   - a change whose landing is left out, otherwise its applicable held

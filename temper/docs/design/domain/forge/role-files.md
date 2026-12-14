@@ -29,7 +29,7 @@ role from a file.
 ## 2. The record
 
 - **`roles`, a field of the home's revision** (`temper-dir.md`, 3),
-  added with its default, the empty list (`AGENTS.md`, 2): at most 64
+  added with its default, the empty list (`CODING.md`, 1): at most 64
   entries, one per role from a file, each:
   - `name`, the role's name, its file's stem (`../../protocol/role-file.md`, 2);
   - `task`, the jig task that is its role;

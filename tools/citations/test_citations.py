@@ -474,15 +474,15 @@ class Citations(unittest.TestCase):
         self.assertNotIn("(outside)", result.stdout)
         self.assertEqual(len(result.stdout.splitlines()), 1, result.stdout)
 
-    def test_design_md_and_tools_markdown_are_read(self):
-        for rel in ("DESIGN.md", "tools/t/README.md"):
+    def test_root_guides_and_tools_markdown_are_read(self):
+        for rel in ("DESIGN.md", "CODING.md", "tools/t/README.md"):
             self.write(rel, "See `gone.md`.\n")
         self.commit("head")
         result = self.since_base()
         self.assertEqual(result.returncode, 1)
-        for rel in ("DESIGN.md", "tools/t/README.md"):
+        for rel in ("DESIGN.md", "CODING.md", "tools/t/README.md"):
             self.assertIn(f"{rel}:1: path gone.md", result.stdout)
-        self.assertEqual(len(result.stdout.splitlines()), 2, result.stdout)
+        self.assertEqual(len(result.stdout.splitlines()), 3, result.stdout)
 
     def test_plans_are_not_read(self):
         self.write("skein/docs/plan/p/tasks/t.md", "# t\n\nDelete `../../../design/a.md`, 2.1.\n")
