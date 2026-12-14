@@ -1,6 +1,9 @@
 # root-translation: status
 
-2026-12-08. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
+2026-12-14. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
+
+- **Not yet:** 2.2: no brief has the section "What may be decided for your person".
+
 
 
 `root-translation.md`, section 2.1 has no known gap in assigning an asking charter no home,

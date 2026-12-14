@@ -1,6 +1,9 @@
 # vocabulary: status
 
-2026-12-07. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-12-14. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+
+- **Not yet:** 2.3: the application's read of the questions open for a task to answer, each its number and asker (`jig-domain-core-vocabulary`, `engine/application.rs`, `Read`).
+
 
 - **Not yet:** 2.6: `settings::Up::Defaults` carries no connector's own changes.
 
