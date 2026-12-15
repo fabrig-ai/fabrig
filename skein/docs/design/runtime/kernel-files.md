@@ -226,7 +226,12 @@ documentation, with each operation's errors; the decisions behind it:
   and answers its length: `readlinkat`, which has no ring operation.
   `buf` holds at least 4,096 bytes, more than the longest target Linux
   keeps, so a target is never cut; a shorter `buf` is an invalid record.
-  An entry that is not a link fails `NotALink`.
+  An entry that is not a link fails `NotALink`, and a missing one
+  `NotFound`. Its first user is temper's worker, which names the file a
+  program's link leads to at each confined spawn by reading each link on
+  the way (`temper/docs/design/domain/worker/reach.md`, section 3): a
+  host names a link's target itself, since a reach's rule follows no
+  absolute link (io/processes.md, 7).
 - **`MakeLink`** makes a symbolic link at a name, to the target given:
   the ring's `symlinkat`. The target is 1 to 4,095 bytes with no NUL,
   else an invalid record. It is kept as given and never resolved, so it
