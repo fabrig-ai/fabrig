@@ -115,6 +115,8 @@ fn charter(bound: bool, with_overlay: bool, number: u32) -> c::ReadValue {
         (words("Stock."), list([part(1, "Begin.")]))
     };
     let charter = c::Charter {
+        subagents: None,
+        later: None,
         name: Some(b"builder".as_slice().into()),
         number,
         instructions,
@@ -165,6 +167,8 @@ fn charter(bound: bool, with_overlay: bool, number: u32) -> c::ReadValue {
         },
     };
     let overlay = with_overlay.then_some(Box::new(c::Overlay {
+        subagents: None,
+        later: None,
         rest: None,
         model: None,
         alternatives: None,

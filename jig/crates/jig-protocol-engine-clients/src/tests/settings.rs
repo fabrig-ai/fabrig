@@ -268,6 +268,8 @@ fn charter() -> jig_domain_core_vocabulary::Charter {
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: false,
             shell: true,
@@ -729,6 +731,57 @@ fn a_charters_tools_round_trip_from_core_through_wire() {
     row.write(&jig_client_protocol_wire::CEILINGS, &mut writer).unwrap();
     let items = translate::items(f::pieces(&[writer.finish()]), &f::models(), &w::CEILINGS).unwrap();
     assert_eq!(items.as_ref(), &[s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(source) }]);
+}
+
+#[test]
+fn charter_phases_and_overlay_presence_round_trip_from_the_core() {
+    use jig_client_domain::contract as c;
+    use jig_client_protocol_link::translate::settings as client;
+    use jig_domain_core_vocabulary::{CharterLater, Model};
+
+    let limits = f::wire();
+    let models = f::models();
+    let client_limits = f::client_limits();
+    let round_trip = |source: s::Value| {
+        let wire = translate::value(&source, &models, &limits).unwrap();
+        let bytes = wire.encode(&limits).unwrap();
+        let wire = w::SettingValue::decode(&limits, &mut Reader::new(&bytes)).unwrap();
+        let restored = client::restore_setting_value(&wire, &client_limits).unwrap();
+        let request = c::ChangeSettings {
+            against: 1,
+            items: List::from_boxed(Box::new([c::SettingItem {
+                setting: c::Setting::Charter(c::SettingNumber { number: 1 }),
+                edit: c::SettingEdit::Set(c::SettingSet { value: restored }),
+            }])),
+            running: c::Running::Stays,
+        };
+        let change = client::wire_change_settings(&request, &limits).unwrap();
+        let change = translate::change(change, &models, &limits).unwrap();
+        assert_eq!(change.items.as_ref(), &[s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(source) }]);
+    };
+
+    let mut charter = charter();
+    let named = |name: &[u8]| Model { name: name.into(), ..charter.policy.model.clone() };
+    let subagents: Box<[Model]> = Box::new([named(b"sub-agent")]);
+    let later = CharterLater {
+        model: named(b"later-main"),
+        alternatives: Box::new([named(b"later-alternative")]),
+        subagents: None,
+    };
+    charter.policy.subagents = Some(subagents.clone());
+    charter.policy.later = Some(Box::new(later.clone()));
+    round_trip(s::Value::Charter(Box::new(charter)));
+
+    let later = Box::new(CharterLater { subagents: Some(subagents.clone()), ..later });
+    for subagents in [None, Some(None), Some(Some(subagents))] {
+        for later in [None, Some(None), Some(Some(later.clone()))] {
+            round_trip(s::Value::Overlay(Box::new(s::Overlay {
+                subagents: subagents.clone(),
+                later,
+                ..s::Overlay::empty()
+            })));
+        }
+    }
 }
 
 #[test]

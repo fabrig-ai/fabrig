@@ -1,6 +1,7 @@
 # accounts-uses: status
 
-2026-11-23. Where the tree's code lags or departs from [accounts-uses.md](accounts-uses.md).
+2026-12-15. Where the tree's code lags or departs from [accounts-uses.md](accounts-uses.md).
+
 
 Section 1.3's `Core::account_llm` is present: it names the charter's
 first offered model for the account, else its first serving candidate,

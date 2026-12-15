@@ -516,6 +516,7 @@ application as its first user.
   (`terminal-login.md`), and testing. Its `README.md` gives the reading order
   and the names, and the decisions it took on what this document left
   open. The tasks' documents include the inbox (`tasks/inbox.md`),
+  a task's LLM choice and account (`tasks/models.md`),
   failures and holds (`tasks/lifecycle-holds.md`),
   dependencies and endings (`tasks/lifecycle-endings.md`), a parked
   task found stuck (`tasks/stuck.md`), work handed to a task and

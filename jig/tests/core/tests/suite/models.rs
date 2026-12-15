@@ -47,13 +47,12 @@ fn configured(count: u32) -> (root::Config, root::Limits) {
     (config, limits)
 }
 fn start_with(config: root::Config, limits: &root::Limits) -> (World, u64) {
-    let mut world = World::new(Setup {
-        seed: SEED,
-        configuration: Some(config),
-        limits: *limits,
-        boot: Boot::Empty,
-        ..Setup::default()
-    });
+    start_seeded(config, limits, SEED)
+}
+
+fn start_seeded(config: root::Config, limits: &root::Limits, seed: u64) -> (World, u64) {
+    let mut world =
+        World::new(Setup { seed, configuration: Some(config), limits: *limits, boot: Boot::Empty, ..Setup::default() });
     assert!(world.domain.ready(), "catalogue start refused: {:?}", world.domain.start_failure());
     world.client_peer = Some(ClientPeer::default());
     let signed = sign_in(&mut world);
@@ -458,6 +457,221 @@ fn a_model_page_reserves_the_next_catalogue_number() {
         assert_eq!((numbers(&page).as_slice(), page.next), (expected, next), "room {room}, cap {cap}, from {from}");
     }
     fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn phased(rest: bool) -> (root::Config, root::Limits) {
+    let (mut config, mut limits) = configured(2);
+    // The parked task has room for the words that wake its next phase.
+    limits.engine.tasks.inbox_bytes += limits.engine.tasks.message_bytes;
+    let charter = &mut config.core.defaults.charters[0];
+    charter.rest = rest;
+    charter.policy.resume = false;
+    charter.policy.agents = true;
+    charter.policy.later = Some(Box::new(s::charters::CharterLater {
+        model: charter.policy.model.clone(),
+        alternatives: Box::new([config.core.defaults.models[1].model.clone()]),
+        subagents: None,
+    }));
+    (config, limits)
+}
+
+fn next_phase(world: &mut World, signed: u64, task: u64) {
+    use jig_core_world::stories::per_wake as story;
+
+    let attempt = world.attempt();
+    story::turn(world, (task, attempt), None);
+    story::park(world, (task, attempt), None);
+    assert_eq!(fixtures::live_row(world, task).phase, tasks::Phase::Active(tasks::Active::Idle));
+    let reply = ask(
+        world,
+        signed,
+        91,
+        people::PartyIntent::one(
+            jig_domain_contract::requests::ApplicationScope::Project(1),
+            jig_domain_contract::ops::Op::Message {
+                task,
+                words: b"Continue".as_slice().into(),
+                kind: tasks::MessageKind::Words,
+            },
+        ),
+    );
+    assert!(matches!(reply, people::Reply::Outcome(people::Outcome::Said { .. })), "{reply:?}");
+    assert_eq!(world.task(), task);
+    assert!(world.attempt() > attempt);
+    assert!(!fixtures::live_row(world, task).run().expect("hosted task").reasons.meets(tasks::Reasons::FIRST));
+}
+
+fn carried_subagents(world: &World) -> Vec<&[u8]> {
+    let run = &world.assigned.as_ref().expect("assigned charter").run;
+    run.policy
+        .alternatives
+        .iter()
+        .enumerate()
+        .filter_map(|(index, model)| run.carried_models.carries(index).then_some(model.name.as_ref()))
+        .collect()
+}
+
+const LATER_MODEL: &[u8] = b"stock-2";
+const LATER_MODEL_NUMBER: u32 = 2;
+const LATER_MODEL_POSITION: u8 = 1;
+const LATER_MODEL_REFUSAL: &[u8] = b"model stock-2 is not one this run may give a sub-agent";
+
+fn assigned_choice(
+    config: root::Config,
+    limits: &root::Limits,
+    seed: u64,
+    choice: people::LlmChoice,
+) -> (World, u64, u64) {
+    let (mut world, signed) = start_seeded(config, limits, seed);
+    host_models(&mut world, true);
+    let task = make_choice(&mut world, signed, 90, Some(choice));
+    (world, signed, task)
+}
+
+fn later_subagent() -> people::LlmChoice {
+    model_choice(0, &[LATER_MODEL_POSITION])
+}
+
+#[test]
+fn a_later_subagent_is_beyond_before_its_phase() {
+    let (config, limits) = phased(true);
+    let (mut world, signed, task) = assigned_choice(config, &limits, 4618, later_subagent());
+    assert_eq!(carried_subagents(&world), [] as [&[u8]; 0]);
+    let assigned = world.assigned.as_ref().expect("first run");
+    assert_eq!(assigned.run.carried_models, core::CarriedModels::Named { omitted: 1, more: true });
+    let record = assigned.run.policy.alternatives[0].clone();
+    let source = assigned.run.sources[1].expect("source for the beyond model");
+    let page = read_models(&mut world, 0, ALL_MODEL_LINES, ALL_MODEL_LINES);
+    assert_eq!(numbers(&page), [LATER_MODEL_NUMBER]);
+    assert_eq!(page.rows[0].model, record);
+    model_read(&mut world, LATER_MODEL);
+    assert_eq!(
+        world.given_models,
+        [(
+            MODEL_WORKER,
+            core::engine::host::GivenModel {
+                run: Token::new(task),
+                attempt: Token::new(world.attempt()),
+                call: MODEL_CALL.into(),
+                model: record,
+                account: source,
+            }
+        )]
+    );
+    assert_eq!(world.model_answers, []);
+    next_phase(&mut world, signed, task);
+    assert_eq!(carried_subagents(&world), [LATER_MODEL]);
+    assert!(read_models(&mut world, 0, ALL_MODEL_LINES, ALL_MODEL_LINES).rows.is_empty());
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn without_the_rest_a_later_subagent_is_left_out_before_its_phase() {
+    let (config, limits) = phased(false);
+    assert_later_subagent_is_left_out(config, &limits, 4619);
+}
+
+#[test]
+fn without_subagent_grants_the_rest_is_not_offered() {
+    let (mut config, limits) = phased(true);
+    config.core.defaults.charters[0].policy.agents = false;
+    assert_later_subagent_is_left_out(config, &limits, 4623);
+}
+
+fn assert_later_subagent_is_left_out(config: root::Config, limits: &root::Limits, seed: u64) {
+    let (mut world, signed, task) = assigned_choice(config, limits, seed, later_subagent());
+    let run = &world.assigned.as_ref().expect("first run").run;
+    assert!(run.policy.alternatives.is_empty());
+    assert_eq!(run.sources.len(), 1);
+    assert!(read_models(&mut world, 0, ALL_MODEL_LINES, ALL_MODEL_LINES).rows.is_empty());
+    model_read(&mut world, LATER_MODEL);
+    assert_model_refusal(&world, LATER_MODEL_REFUSAL);
+    next_phase(&mut world, signed, task);
+    assert_eq!(carried_subagents(&world), [LATER_MODEL]);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn phased_speeds(first_names_x: bool) -> (root::Config, root::Limits) {
+    let (mut config, limits) = phased(true);
+    let x = &mut config.core.defaults.models[1].model;
+    x.speeds = Box::new([catalogue_fast(x)]);
+    config.core.settings.models[1] = x.clone();
+    let policy = &mut config.core.defaults.charters[0].policy;
+    if first_names_x {
+        let mut standard = x.clone();
+        standard.speed = Some(tasks::STANDARD_SPEED.into());
+        policy.alternatives = Box::new([standard]);
+    }
+    let mut fast = x.clone();
+    fast.speed = Some(b"fast".as_slice().into());
+    policy.later.as_mut().expect("later order").alternatives = Box::new([fast]);
+    (config, limits)
+}
+
+fn main_speed(world: &World) -> Option<&[u8]> {
+    world.assigned.as_ref().expect("assigned charter").run.policy.model.speed.as_deref()
+}
+
+#[test]
+fn an_unnamed_speed_follows_the_runs_phase() {
+    let (config, limits) = phased_speeds(true);
+    let (mut world, signed, task) = assigned_choice(config, &limits, 4620, model_choice(LATER_MODEL_POSITION, &[]));
+    assert_eq!(main_speed(&world), None);
+    next_phase(&mut world, signed, task);
+    assert_eq!(main_speed(&world), Some(b"fast".as_slice()));
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn an_unnamed_speed_uses_the_other_named_phase_before_the_rest() {
+    let (config, limits) = phased_speeds(false);
+    let (mut world, _, _) = assigned_choice(config, &limits, 4621, model_choice(LATER_MODEL_POSITION, &[]));
+    assert_eq!(main_speed(&world), Some(b"fast".as_slice()));
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_held_speed_uses_the_named_orders_after_restart() {
+    let (config, limits) = phased_speeds(false);
+    let (mut world, signed) = start_seeded(jig_core_world::clone_configuration(&config), &limits, 4622);
+    let task = make_choice(&mut world, signed, 90, Some(model_choice(LATER_MODEL_POSITION, &[])));
+    let mut standard = entry(&world, LATER_MODEL_NUMBER).model;
+    standard.speed = Some(tasks::STANDARD_SPEED.into());
+    let overlay = s::Overlay { alternatives: Some(Box::new([standard])), ..s::Overlay::empty() };
+    apply(
+        &mut world,
+        signed,
+        s::Item { setting: s::Setting::Charter(1), edit: s::Edit::Set(s::Value::Overlay(Box::new(overlay))) },
+    );
+    restart(&mut world, config);
+    host_models(&mut world, true);
+    assert_eq!(world.task(), task);
+    assert_eq!(world.assigned.as_ref().expect("held assignment").run.revision, 1);
+    assert_eq!(main_speed(&world), Some(b"fast".as_slice()));
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+#[test]
+fn a_phases_named_order_takes_speed_before_its_subagents_list() {
+    let (mut config, limits) = phased_speeds(false);
+    let charter = &mut config.core.defaults.charters[0];
+    charter.rest = false;
+    let policy = &mut charter.policy;
+    let later = policy.later.as_mut().expect("later order");
+    let model = &mut later.alternatives[0];
+    policy.subagents = Some(Box::new([model.clone()]));
+    model.speed = Some(tasks::STANDARD_SPEED.into());
+    let (mut world, signed, task) = assigned_choice(config, &limits, 4624, later_subagent());
+    assert_subagent_speed(&world, Some(b"fast"));
+    next_phase(&mut world, signed, task);
+    assert_subagent_speed(&world, None);
+    fixtures::finish_chat(&mut world, 0, b"Done");
+}
+
+fn assert_subagent_speed(world: &World, speed: Option<&[u8]>) {
+    assert_eq!(carried_subagents(world), [LATER_MODEL]);
+    let run = &world.assigned.as_ref().expect("assigned charter").run;
+    assert_eq!(run.policy.alternatives[0].speed.as_deref(), speed);
 }
 
 fn assert_modern_projection(world: &mut World, signed: u64, key: u8, omitted: u64, count: u32) {

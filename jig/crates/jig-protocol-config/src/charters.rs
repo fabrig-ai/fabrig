@@ -3,7 +3,7 @@ use crate::{Directories, Directory, Limits, Llm, Path, Problems, Segment, What, 
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::fleet::Kinds;
 use jig_domain_core_vocabulary::tasks::{Reasons, ResultsWake, WakePolicy, WakeRule};
-use jig_domain_core_vocabulary::{Charter, CharterPart, Model, RunPolicy};
+use jig_domain_core_vocabulary::{Charter, CharterLater, CharterPart, Model, RunPolicy};
 use skein_json::Document;
 use skein_lib::{Duration, List, length::len_u64};
 pub(crate) fn parse(
@@ -129,6 +129,11 @@ fn charter(
             (model, alternatives(&mut object, document, path, llm, problems))
         }
     };
+    let subagents = subagents(&mut object, document, path, llm, problems);
+    let later = match object.member(document, b"later") {
+        Some(at) => later(document, at, &path.member(b"later"), llm, problems),
+        None => None,
+    };
     let hosts = hosts(&mut object, document, path, problems);
     let inspect = check::boolean(&mut object, document, b"inspect", path, problems);
     let modify = check::boolean(&mut object, document, b"modify", path, problems);
@@ -168,15 +173,60 @@ fn charter(
             call_timeout: call_timeout?,
             // Its format carries no mask yet: every family (jig/docs/design/domain/engine/executors.md, 1).
             tools: RunPolicy::EVERY_FAMILY,
+            subagents,
+            later,
         },
     };
     // Price the inherited catalogue speed, but keep these document names without an override.
     validate(&charter, path, problems);
-    charter.policy.model.speed = None;
-    for alternative in &mut charter.policy.alternatives {
-        alternative.speed = None;
-    }
+    inherit_speeds(&mut charter.policy);
     Some(charter)
+}
+
+fn inherit_speeds(policy: &mut RunPolicy) {
+    policy.model.speed = None;
+    reset_speeds(&mut policy.alternatives);
+    if let Some(list) = &mut policy.subagents {
+        reset_speeds(list);
+    }
+    if let Some(later) = &mut policy.later {
+        later.model.speed = None;
+        reset_speeds(&mut later.alternatives);
+        if let Some(list) = &mut later.subagents {
+            reset_speeds(list);
+        }
+    }
+}
+
+fn reset_speeds(models: &mut [Model]) {
+    for model in models {
+        model.speed = None;
+    }
+}
+
+fn later(document: &Document, at: u32, path: &Path, llm: &Llm, problems: &mut Problems) -> Option<Box<CharterLater>> {
+    let mut object = check::object(document, at, path, problems, "charter-later")?;
+    let (main, alternatives) = match object.member(document, b"models") {
+        Some(at) => named_models(document, at, path, llm, problems),
+        None => {
+            problems.push(path.member(b"models"), What::Missing);
+            (None, None)
+        }
+    };
+    let subagents = subagents(&mut object, document, path, llm, problems);
+    object.finish(document, path, problems);
+    Some(Box::new(CharterLater { model: main?, alternatives: alternatives?, subagents }))
+}
+
+fn subagents(
+    object: &mut read::Object,
+    document: &Document,
+    path: &Path,
+    llm: &Llm,
+    problems: &mut Problems,
+) -> Option<Box<[Model]>> {
+    let at = object.member(document, b"subagents")?;
+    Some(model_list(document, at, &path.member(b"subagents"), llm, problems)?.into_boxed())
 }
 
 fn parts(
@@ -453,17 +503,31 @@ fn named_models(
     llm: &Llm,
     problems: &mut Problems,
 ) -> (Option<Model>, Option<Box<[Model]>>) {
+    let path = path.member(b"models");
+    let Some(list) = model_list(document, at, &path, llm, problems) else { return (None, None) };
+    let mut alternatives = List::with_capacity(list.len());
+    let mut order = list.into_boxed().into_iter();
+    let main = order.next();
+    if main.is_none() {
+        problems.push(path, What::Refers);
+    }
+    for model in order {
+        alternatives.push(model).expect("bounded model count");
+    }
+    (main, Some(alternatives.into_boxed()))
+}
+
+fn model_list(document: &Document, at: u32, path: &Path, llm: &Llm, problems: &mut Problems) -> Option<List<Model>> {
     let items = match read::list(document, at, jig_domain_core_vocabulary::tasks::MODELS) {
         Ok(items) => items,
         Err(what) => {
-            problems.push(path.member(b"models"), what);
-            return (None, None);
+            problems.push(path.clone(), what);
+            return None;
         }
     };
-    let mut main = None;
-    let mut alternatives = List::with_capacity(items.len());
+    let mut models = List::with_capacity(items.len());
     for (index, at) in items.iter().enumerate() {
-        let path = check::index(&path.member(b"models"), index);
+        let path = check::index(path, index);
         let name = match read::text(document, *at, jig_domain_core_vocabulary::MODEL_NAME_BYTES) {
             Ok(name) => name,
             Err(what) => {
@@ -472,15 +536,12 @@ fn named_models(
             }
         };
         if let Some(value) = model(&name, llm, &path, problems) {
-            if main.is_none() {
-                main = Some(value);
+            if models.as_slice().contains(&value) {
+                problems.push(path, What::Unique);
             } else {
-                alternatives.push(value).expect("bounded model count");
+                models.push(value).expect("bounded model count");
             }
         }
     }
-    if main.is_none() {
-        problems.push(path.member(b"models"), What::Refers);
-    }
-    (main, Some(alternatives.into_boxed()))
+    Some(models)
 }

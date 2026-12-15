@@ -33,6 +33,8 @@ fn policy() -> RunPolicy {
             ..Model::hole()
         },
         alternatives: Box::default(),
+        subagents: None,
+        later: None,
         inspect: false,
         modify: false,
         shell: false,

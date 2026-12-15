@@ -75,6 +75,8 @@ pub(crate) fn charters() -> Box<[crate::CharterModels]> {
         number: 1,
         revision: 1,
         models: Some(Box::new([0])),
+        later: None,
+        extra: Box::default(),
         efforts: efforts(),
         speeds: Box::default(),
     }])

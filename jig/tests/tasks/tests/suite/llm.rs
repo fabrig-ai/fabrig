@@ -262,6 +262,8 @@ fn a_choice_checked_alone_uses_the_newest_charter_including_its_removal() {
         number: 1,
         revision: 2,
         models: Some(Box::new([1])),
+        later: None,
+        extra: Box::default(),
         efforts: Box::new([tasks::EffortLevels::empty()]),
         speeds: Box::default(),
     });
@@ -270,6 +272,8 @@ fn a_choice_checked_alone_uses_the_newest_charter_including_its_removal() {
         number: 2,
         revision: 2,
         models: None,
+        later: None,
+        extra: Box::default(),
         efforts: Box::default(),
         speeds: Box::default(),
     });

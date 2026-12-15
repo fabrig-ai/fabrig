@@ -367,6 +367,8 @@ fn assignment_fixture(
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: false,
             modify: false,
             shell: false,

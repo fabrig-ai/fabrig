@@ -101,8 +101,8 @@ impl EffortLevels {
     }
 }
 
-/// One charter version's models, in charter order; a removal offers none
-/// (domain/engine/settings.md, 3).
+/// One charter version's orders and the union of its offered models
+/// (domain/tasks/models.md, 7; domain/engine/settings-catalogue.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CharterModels {
     /// The charter's number.
@@ -110,9 +110,13 @@ pub struct CharterModels {
     pub resumes: bool,
     /// The revision that set this charter value.
     pub revision: u32,
-    /// Its configured model indices, at most `MODELS`; none marks a removal.
+    /// The first order's configured model indices; none marks a removal.
     pub models: Option<Box<[u8]>>,
-    /// Each offered model's declared effort names in order, by position in `models`.
+    /// The later order, only where the charter's runs can take it.
+    pub later: Option<Box<[u8]>>,
+    /// Models offered by other lists but not in the first order.
+    pub extra: Box<[u8]>,
+    /// Each offered model's declared efforts, aligned with `models` then `extra`.
     pub efforts: Box<[EffortLevels]>,
     /// The declared speed names for those models, without aliases.
     pub speeds: Box<[DeclaredSpeed]>,
@@ -126,8 +130,20 @@ pub struct DeclaredSpeed {
 }
 
 impl CharterModels {
+    pub(crate) fn denied_order(&self, allowed: Models) -> Option<&[u8]> {
+        if let Some(first) = self.models.as_deref()
+            && !any_allowed(first, allowed)
+        {
+            return Some(first);
+        }
+        match self.later.as_deref() {
+            Some(later) if !any_allowed(later, allowed) => Some(later),
+            Some(_) | None => None,
+        }
+    }
+
     pub(crate) fn efforts_for(&self, model: u8) -> Option<&EffortLevels> {
-        for (index, offered) in self.models.as_deref()?.iter().enumerate() {
+        for (index, offered) in self.models.as_deref()?.iter().chain(&self.extra).enumerate() {
             if *offered == model {
                 return Some(self.efforts.get(index).expect("aligned charter efforts"));
             }
@@ -434,8 +450,8 @@ fn allows(models: Models, model: u8) -> bool {
     }
 }
 
-/// An unnamed task must have at least one charter model within its authority (domain/tasks/README.md, 3).
-pub(crate) fn any_allowed(models: &[u8], allowed: Models) -> bool {
+/// An unnamed task must have an allowed main in each order it can take.
+fn any_allowed(models: &[u8], allowed: Models) -> bool {
     for model in models {
         if allows(allowed, *model) {
             return true;
@@ -467,19 +483,21 @@ impl Domain {
     }
 
     /// The default LLM choice of an agent task of `charter` within `models`
-    /// (domain/tasks/README.md, section 3): main is the first of the charter's models,
-    /// in its order, within `models`, and the sub-agents the charter's others within `models`;
+    /// (domain/tasks/models.md, 7): main is the first model of the first order within `models`,
+    /// and the sub-agents the others of that order within `models`;
     /// each with its model's first declared effort, or the provider's default for a model that
     /// declares none. `None` when the charter is not configured or allows none of `models`.
     #[must_use]
     pub fn default_llm(&self, charter: u32, models: Models) -> Option<LlmChoice> {
-        self.default_llm_at(charter, self.newest(), models)
+        self.default_llm_at(charter, self.newest(), models, false)
     }
 
-    /// The charter-order choice at a task's own settings revision (domain/tasks/README.md, section 3).
+    /// The allowed candidates in one phase's order at the selected revision, expressed as
+    /// main then alternatives. Explicit sub-agent lists are selected separately by the core.
     #[must_use]
-    pub fn default_llm_at(&self, charter: u32, revision: u32, models: Models) -> Option<LlmChoice> {
-        let configured = self.charter_models(charter, revision)?;
+    pub fn default_llm_at(&self, charter: u32, revision: u32, models: Models, later: bool) -> Option<LlmChoice> {
+        let version = version(&self.charters, charter, revision)?;
+        let configured = if later { version.later.as_deref()? } else { version.models.as_deref()? };
         let mut main = None;
         let mut subagents =
             List::with_capacity(u32::try_from(configured.len()).expect("a charter's models fit `MODELS`"));
@@ -496,6 +514,18 @@ impl Domain {
             }
         }
         Some(LlmChoice { later: None, account: None, main: main?, subagents: subagents.into_boxed() })
+    }
+
+    /// A configured order with no authorized main refuses an omitted choice. An unknown
+    /// charter is left to the executor check (domain/tasks/models.md, 7).
+    pub fn check_default_llm(&self, charter: u32, revision: u32, allowed: Models) -> Result<(), Refusal> {
+        if let Some(version) = version(&self.charters, charter, revision)
+            && let Some(order) = version.denied_order(allowed)
+            && let Some(first) = order.first()
+        {
+            return Err(Refusal::Llm { model: *first, why: LlmFault::Authority });
+        }
+        Ok(())
     }
 }
 

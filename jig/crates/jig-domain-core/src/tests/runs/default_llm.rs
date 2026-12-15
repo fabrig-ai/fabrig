@@ -194,6 +194,31 @@ fn a_member_whose_authority_allows_none_of_its_charter_s_models_is_refused() {
 }
 
 #[test]
+fn a_named_choice_can_take_a_model_from_any_charter_list() {
+    use super::first_usable::{fixture, install_charter, with_later};
+
+    let (mut core, limits) = fixture(false);
+    let mut charter = with_later(&core, 1);
+    charter.policy.subagents = Some(Box::new([core.settings.configured().models[2].clone()]));
+    install_charter(&mut core, &limits, charter);
+    for (model, admitted) in [(1, true), (2, true), (3, false)] {
+        let task = u64::from(model) + 1;
+        let mut row = new_row(&core, task, FUNDER, None);
+        let mut choice = chosen(0);
+        choice.main.model = model;
+        row.llm = Some(choice.clone());
+        let expected =
+            if admitted { Ok(()) } else { Err(tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }) };
+        assert_eq!(core.tasks.check_llm(1, row.authority.models, &choice), expected);
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([row]));
+        assert_eq!(core.tasks.task(task).is_some(), admitted, "model {model}");
+        if admitted {
+            assert_eq!(core.chosen_policy(task).model.name, core.settings.configured().models[usize::from(model)].name);
+        }
+    }
+}
+
+#[test]
 fn a_held_charters_default_needs_no_current_catalogue_position() {
     let mut core = task_with_default(None, None, None);
     core.settings.current_mut().test_charter_mut(1).policy.model.effort = None;

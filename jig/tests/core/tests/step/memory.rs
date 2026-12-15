@@ -18,10 +18,11 @@ fn settled_finishing_queries_allocate_nothing_and_empty_closure_stays_under_its_
     let mut domain = jig_test_profile::new_engine(jig_test_profile::config(192).core, &limits).expect("fixture core");
     test_access::core_mut(&mut domain).counters = core::Counters::new(test_access::core(&domain).counters.deployment());
     let setup = meter.end();
-    // The current catalogue adds a boxed default and the resolved charter map;
-    // two run-byte bounds cover their owned model and policy bytes in this fixture.
+    // The current catalogue adds a boxed default, the resolved charter map and
+    // the named-order map; two run-byte bounds cover the owned model and policy bytes.
     let bound = FINISHING_QUERIES_HEAP_CEILING
         + skein_lib::Map::<u32, core::Charter>::price(limits.tasks.charters).expect("resolved charter map")
+        + skein_lib::Map::<u32, core::settings::NamedOrders>::price(limits.tasks.charters).expect("named-order map")
         + u64::from(limits.run_bytes) * 2
         + u64::try_from(size_of::<core::settings::CatalogueModel>()).expect("catalogue record")
         + u64::try_from(size_of::<core::EndpointFacts>()).expect("endpoint facts");

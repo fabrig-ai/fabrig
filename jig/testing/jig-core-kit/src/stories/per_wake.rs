@@ -57,6 +57,56 @@ pub fn delegate(world: &mut World, later: bool) -> u64 {
     fixtures::delegate(world, caller, 1, member)
 }
 
+/// A delegate whose two activations take the charter's choices, not a stored LLM choice.
+#[must_use]
+pub fn phased_delegate(seed: u64, claude: bool, switch_provider: bool) -> (World, (u64, u64)) {
+    let mut setup = setup(seed, true);
+    setup.limits.engine.run_bytes = 4096;
+    setup.limits.engine.tasks.retries.transient.retries = 2;
+    let config = &mut setup.configuration.as_mut().expect("per-wake configuration").core;
+    let opus = phase_model(b"opus", 2, b"xhigh");
+    let astra = phase_model(b"astra", 1, b"xhigh");
+    let sol = phase_model(b"sol", 1, b"high");
+    config.settings.models = Box::new([config.settings.models[0].clone(), opus.clone(), astra.clone(), sol.clone()]);
+    let policy = &mut config.defaults.charters[1].policy;
+    policy.model = opus;
+    policy.alternatives = Box::new([astra, sol.clone()]);
+    policy.later = Some(Box::new(if switch_provider {
+        core::settings::charters::CharterLater { model: sol, alternatives: Box::default(), subagents: None }
+    } else {
+        core::settings::charters::CharterLater {
+            model: phase_model(b"opus", 2, b"high"),
+            alternatives: Box::new([phase_model(b"astra", 1, b"high")]),
+            subagents: None,
+        }
+    }));
+    if !claude {
+        let mut providers = config.settings.llm_providers.clone();
+        providers.providers = providers.providers[..1].into();
+        setup.rows = Some(jig_test_profile::fixtures::account_rows(&providers));
+    }
+    let mut world = World::new(setup);
+    if claude {
+        world.grant_account(2);
+    }
+    let caller = fixtures::run(&world);
+    let mut member = fixtures::member(&world, tasks::Executor::Agent { charter: 2 }, b"run in two phases");
+    member.authority.budget.spend = 60;
+    let task = fixtures::delegate(&mut world, caller, 1, member);
+    let attempt = fixtures::live_row(&world, task).attempt;
+    (world, (task, attempt))
+}
+
+fn phase_model(name: &[u8], provider: u32, effort: &[u8]) -> core::Model {
+    core::Model {
+        provider,
+        name: name.into(),
+        efforts: Box::new([b"high".as_slice().into(), b"xhigh".as_slice().into()]),
+        effort: Some(effort.into()),
+        ..jig_test_profile::scripted_model()
+    }
+}
+
 /// A delegate asks its requester through the same named action as a scripted worker.
 #[must_use]
 pub fn question(world: &mut World, requester: (u64, u64)) -> tasks::Word {

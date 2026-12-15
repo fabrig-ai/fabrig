@@ -9,11 +9,13 @@ use jig_domain_core_vocabulary::{self as core, documents as d, reads, settings a
 use skein_lib::{List, Writer};
 
 mod change;
+mod overlay;
 pub(crate) use change::{
-    catalogue_from_record, charter_document_from_record, charter_from_record, model_from_record, policy_from_record,
-    rules_from_record, template_from_record,
+    catalogue_from_record, charter_from_record, model_from_record, policy_from_record, rules_from_record,
+    template_from_record,
 };
 pub(crate) use change::{change, proposed};
+pub(crate) use overlay::{charter_document, charter_document_from_record};
 
 /// A field that could not be decoded or resolved against deployment models.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,12 +94,16 @@ pub(crate) fn model(value: &core::Model) -> Result<w::SettingModel, w::Problem> 
         speed: value.speed.clone(),
     })
 }
+fn models(values: &[core::Model]) -> Result<List<w::SettingModel>, w::Problem> {
+    let mut models = List::with_capacity(super::count(values.len())?);
+    for value in values {
+        models.push(model(value)?).expect("model count");
+    }
+    Ok(models)
+}
 pub(crate) fn charter(value: &core::Charter) -> Result<w::Charter, w::Problem> {
     let policy = &value.policy;
-    let mut alternatives = List::with_capacity(super::count(policy.alternatives.len())?);
-    for row in &policy.alternatives {
-        alternatives.push(model(row)?).expect("model count");
-    }
+    let alternatives = models(&policy.alternatives)?;
     let mut documents = List::with_capacity(super::count(value.documents.len())?);
     for item in &value.documents {
         documents.push(charter_document(item)?).expect("document count");
@@ -125,23 +131,19 @@ pub(crate) fn charter(value: &core::Charter) -> Result<w::Charter, w::Problem> {
         reserve_time: policy.reserve_time,
         model: model(&policy.model)?,
         alternatives,
+        subagents: match &policy.subagents {
+            Some(values) => Some(models(values)?),
+            None => None,
+        },
+        later: match &policy.later {
+            Some(value) => Some(mapped::charter_later_to_record(value)?),
+            None => None,
+        },
         call_timeout: policy.call_timeout,
         tools: super::convert::tools_to_record(&policy.tools),
         hosts: mapped::setting_hosts_to_record(&value.hosts),
         spend: value.spend,
         wake: owner::wake(value.wake),
-    })
-}
-pub(crate) fn charter_document(value: &core::Document) -> Result<w::CharterDocument, w::Problem> {
-    let mut name = List::with_capacity(super::count(value.name.segments.len())?);
-    for segment in &value.name.segments {
-        name.push(segment.clone()).expect("segment count");
-    }
-    Ok(w::CharterDocument {
-        connector: value.connector,
-        name,
-        path: value.path.clone(),
-        heading: value.heading.clone(),
     })
 }
 fn authority(value: &a::Authority, models: &[crate::Model], limits: &w::Limits) -> Result<w::Authority, w::Problem> {

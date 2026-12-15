@@ -874,6 +874,8 @@ fn charter(
             instructions: bytes::copy_of(instructions),
             model,
             alternatives: alternatives.into_boxed(),
+            subagents: None,
+            later: None,
             waiting: AGENT_WAITING,
             resume: true,
             turns,

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xd3, 0xd0, 0xa2, 0x41, 0x08, 0xb1, 0xa8, 0x10, 0x40, 0x19, 0x67, 0x2c, 0xac, 0x68, 0x1c, 0x8b, 0xa7, 0x82, 0x79,
-    0x03, 0x1e, 0xe3, 0xb8, 0x51, 0xd0, 0x0f, 0x47, 0x6d, 0x7d, 0x76, 0x18, 0x51,
+    0xa1, 0xfb, 0x6f, 0xde, 0x05, 0xed, 0x26, 0xd0, 0x69, 0x8f, 0x56, 0xb4, 0xd0, 0x1e, 0xf8, 0x3b, 0xc6, 0x96, 0x06,
+    0xd3, 0x1f, 0x7e, 0xea, 0x73, 0xa5, 0x97, 0x05, 0xf0, 0x16, 0xb0, 0xf7, 0x77,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -412,15 +412,19 @@ pub struct Limits {
     pub charter_document_path: u32,
     pub charter_document_heading_some: u32,
     pub charter_part_instructions: u32,
+    pub charter_later_alternatives: u32,
+    pub charter_later_subagents_some: u32,
     pub charter_instructions: u32,
     pub charter_alternatives: u32,
     pub charter_documents: u32,
     pub charter_parts: u32,
     pub charter_name_some: u32,
+    pub charter_subagents_some: u32,
     pub overlay_alternatives_some: u32,
     pub overlay_documents_some: u32,
     pub overlay_instructions: u32,
     pub overlay_parts: u32,
+    pub overlay_subagents_some_some: u32,
     pub setting_policy_projections: u32,
     pub setting_policy_roles: u32,
     pub setting_policy_requirements: u32,
@@ -863,15 +867,19 @@ pub const CEILINGS: Limits = Limits {
     charter_document_path: 256,
     charter_document_heading_some: 80,
     charter_part_instructions: 1_114_240,
+    charter_later_alternatives: 63,
+    charter_later_subagents_some: 63,
     charter_instructions: 1_114_240,
     charter_alternatives: 63,
     charter_documents: 8,
     charter_parts: 8,
     charter_name_some: 32,
+    charter_subagents_some: 63,
     overlay_alternatives_some: 63,
     overlay_documents_some: 8,
     overlay_instructions: 1_114_240,
     overlay_parts: 8,
+    overlay_subagents_some_some: 63,
     setting_policy_projections: 32,
     setting_policy_roles: 32,
     setting_policy_requirements: 32,
@@ -1314,15 +1322,19 @@ pub const LIMIT_NAMES: &[&str] = &[
     "charter_document_path",
     "charter_document_heading_some",
     "charter_part_instructions",
+    "charter_later_alternatives",
+    "charter_later_subagents_some",
     "charter_instructions",
     "charter_alternatives",
     "charter_documents",
     "charter_parts",
     "charter_name_some",
+    "charter_subagents_some",
     "overlay_alternatives_some",
     "overlay_documents_some",
     "overlay_instructions",
     "overlay_parts",
+    "overlay_subagents_some_some",
     "setting_policy_projections",
     "setting_policy_roles",
     "setting_policy_requirements",
@@ -1769,15 +1781,19 @@ impl Limits {
             self.charter_document_path,
             self.charter_document_heading_some,
             self.charter_part_instructions,
+            self.charter_later_alternatives,
+            self.charter_later_subagents_some,
             self.charter_instructions,
             self.charter_alternatives,
             self.charter_documents,
             self.charter_parts,
             self.charter_name_some,
+            self.charter_subagents_some,
             self.overlay_alternatives_some,
             self.overlay_documents_some,
             self.overlay_instructions,
             self.overlay_parts,
+            self.overlay_subagents_some_some,
             self.setting_policy_projections,
             self.setting_policy_roles,
             self.setting_policy_requirements,
@@ -2225,15 +2241,19 @@ impl Limits {
             charter_document_path: self.charter_document_path.min(most),
             charter_document_heading_some: self.charter_document_heading_some.min(most),
             charter_part_instructions: self.charter_part_instructions.min(most),
+            charter_later_alternatives: self.charter_later_alternatives.min(most),
+            charter_later_subagents_some: self.charter_later_subagents_some.min(most),
             charter_instructions: self.charter_instructions.min(most),
             charter_alternatives: self.charter_alternatives.min(most),
             charter_documents: self.charter_documents.min(most),
             charter_parts: self.charter_parts.min(most),
             charter_name_some: self.charter_name_some.min(most),
+            charter_subagents_some: self.charter_subagents_some.min(most),
             overlay_alternatives_some: self.overlay_alternatives_some.min(most),
             overlay_documents_some: self.overlay_documents_some.min(most),
             overlay_instructions: self.overlay_instructions.min(most),
             overlay_parts: self.overlay_parts.min(most),
+            overlay_subagents_some_some: self.overlay_subagents_some_some.min(most),
             setting_policy_projections: self.setting_policy_projections.min(most),
             setting_policy_roles: self.setting_policy_roles.min(most),
             setting_policy_requirements: self.setting_policy_requirements.min(most),
@@ -2689,15 +2709,19 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHARTER_DOCUMENT_PATH,
     paths::CHARTER_DOCUMENT_HEADING,
     paths::CHARTER_PART_INSTRUCTIONS,
+    paths::CHARTER_LATER_ALTERNATIVES,
+    paths::CHARTER_LATER_SUBAGENTS,
     paths::CHARTER_INSTRUCTIONS,
     paths::CHARTER_ALTERNATIVES,
     paths::CHARTER_DOCUMENTS,
     paths::CHARTER_PARTS,
     paths::CHARTER_NAME,
+    paths::CHARTER_SUBAGENTS,
     paths::OVERLAY_ALTERNATIVES,
     paths::OVERLAY_DOCUMENTS,
     paths::OVERLAY_INSTRUCTIONS,
     paths::OVERLAY_PARTS,
+    paths::OVERLAY_SUBAGENTS,
     paths::SETTING_POLICY_PROJECTIONS,
     paths::SETTING_POLICY_ROLES,
     paths::SETTING_POLICY_REQUIREMENTS,
@@ -6142,6 +6166,10 @@ pub mod paths {
     pub const CHARTER_PART_ON: Path = Path::new("CharterPart.on");
     pub const CHARTER_PART_INSTRUCTIONS: Path = Path::new("CharterPart.instructions");
     pub const CHARTER_PART_TAIL: Path = Path::new("CharterPart (tail)");
+    pub const CHARTER_LATER_MODEL: Path = Path::new("CharterLater.model");
+    pub const CHARTER_LATER_ALTERNATIVES: Path = Path::new("CharterLater.alternatives");
+    pub const CHARTER_LATER_SUBAGENTS: Path = Path::new("CharterLater.subagents");
+    pub const CHARTER_LATER_TAIL: Path = Path::new("CharterLater (tail)");
     pub const CHARTER_REST: Path = Path::new("Charter.rest");
     pub const CHARTER_NUMBER: Path = Path::new("Charter.number");
     pub const CHARTER_INSTRUCTIONS: Path = Path::new("Charter.instructions");
@@ -6165,6 +6193,8 @@ pub mod paths {
     pub const CHARTER_DOCUMENTS: Path = Path::new("Charter.documents");
     pub const CHARTER_PARTS: Path = Path::new("Charter.parts");
     pub const CHARTER_NAME: Path = Path::new("Charter.name");
+    pub const CHARTER_SUBAGENTS: Path = Path::new("Charter.subagents");
+    pub const CHARTER_LATER: Path = Path::new("Charter.later");
     pub const CHARTER_TAIL: Path = Path::new("Charter (tail)");
     pub const OVERLAY_REST: Path = Path::new("Overlay.rest");
     pub const OVERLAY_MODEL: Path = Path::new("Overlay.model");
@@ -6186,6 +6216,8 @@ pub mod paths {
     pub const OVERLAY_DOCUMENTS: Path = Path::new("Overlay.documents");
     pub const OVERLAY_INSTRUCTIONS: Path = Path::new("Overlay.instructions");
     pub const OVERLAY_PARTS: Path = Path::new("Overlay.parts");
+    pub const OVERLAY_SUBAGENTS: Path = Path::new("Overlay.subagents");
+    pub const OVERLAY_LATER: Path = Path::new("Overlay.later");
     pub const OVERLAY_TAIL: Path = Path::new("Overlay (tail)");
     pub const SETTING_POLICY_ESCALATION_ROLE: Path = Path::new("SettingPolicy.escalation_role");
     pub const SETTING_POLICY_CEILING: Path = Path::new("SettingPolicy.ceiling");
@@ -71135,6 +71167,67 @@ impl Record for CharterPart {
     }
 }
 
+// Type: CharterLater.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterLater {
+    pub model: SettingModel,
+    pub alternatives: List<SettingModel>,
+    pub subagents: Option<List<SettingModel>>,
+}
+
+// Record: CharterLater.
+impl CharterLater {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("SettingModel"),
+        skein_codec::bounds::Node::Named("SettingModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, charter_later_alternatives), item: 1, size: size_of::<SettingModel>() },
+        skein_codec::bounds::Node::Named("SettingModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, charter_later_subagents_some), item: 3, size: size_of::<SettingModel>() },
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 93;
+}
+
+impl Record for CharterLater {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_LATER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterLater")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterLater")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.model, limits, out, paths::CHARTER_LATER_MODEL)?;
+        field::write(field::Sequence { limit: limits.charter_later_alternatives.min(CEILINGS.charter_later_alternatives), minimum: 64, item: field::Nested }, &self.alternatives, limits, out, paths::CHARTER_LATER_ALTERNATIVES)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.charter_later_subagents_some.min(CEILINGS.charter_later_subagents_some), minimum: 64, item: field::Nested } }, &self.subagents, limits, out, paths::CHARTER_LATER_SUBAGENTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            model: field::read(field::Nested, limits, reader, paths::CHARTER_LATER_MODEL)?,
+            alternatives: field::read(field::Sequence { limit: limits.charter_later_alternatives.min(CEILINGS.charter_later_alternatives), minimum: 64, item: field::Nested }, limits, reader, paths::CHARTER_LATER_ALTERNATIVES)?,
+            subagents: field::read(field::Optional { item: field::Sequence { limit: limits.charter_later_subagents_some.min(CEILINGS.charter_later_subagents_some), minimum: 64, item: field::Nested } }, limits, reader, paths::CHARTER_LATER_SUBAGENTS)?,
+        })
+    }
+}
+
 // Type: Charter.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
@@ -71162,6 +71255,8 @@ pub struct Charter {
     pub documents: List<CharterDocument>,
     pub parts: List<CharterPart>,
     pub name: Option<Box<[u8]>>,
+    pub subagents: Option<List<SettingModel>>,
+    pub later: Option<CharterLater>,
 }
 
 // Record: Charter.
@@ -71194,11 +71289,16 @@ impl Charter {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, charter_parts), item: 23, size: size_of::<CharterPart>() },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, charter_name_some) },
         skein_codec::bounds::Node::Option { item: 25 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26] },
+        skein_codec::bounds::Node::Named("SettingModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, charter_subagents_some), item: 27, size: size_of::<SettingModel>() },
+        skein_codec::bounds::Node::Option { item: 28 },
+        skein_codec::bounds::Node::Named("CharterLater"),
+        skein_codec::bounds::Node::Option { item: 30 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 26, 29, 31] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 215;
+    pub const ENCODED_AT_ZERO: u64 = 314;
 }
 
 impl Record for Charter {
@@ -71246,6 +71346,8 @@ impl Record for Charter {
         field::write(field::Sequence { limit: limits.charter_documents.min(CEILINGS.charter_documents), minimum: 11, item: field::Nested }, &self.documents, limits, out, paths::CHARTER_DOCUMENTS)?;
         field::write(field::Sequence { limit: limits.charter_parts.min(CEILINGS.charter_parts), minimum: 8, item: field::Nested }, &self.parts, limits, out, paths::CHARTER_PARTS)?;
         field::write(field::Optional { item: field::Text { limit: limits.charter_name_some.min(CEILINGS.charter_name_some) } }, &self.name, limits, out, paths::CHARTER_NAME)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.charter_subagents_some.min(CEILINGS.charter_subagents_some), minimum: 64, item: field::Nested } }, &self.subagents, limits, out, paths::CHARTER_SUBAGENTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.later, limits, out, paths::CHARTER_LATER)?;
         Ok(())
     }
 
@@ -71274,6 +71376,8 @@ impl Record for Charter {
             documents: field::read(field::Sequence { limit: limits.charter_documents.min(CEILINGS.charter_documents), minimum: 11, item: field::Nested }, limits, reader, paths::CHARTER_DOCUMENTS)?,
             parts: field::read(field::Sequence { limit: limits.charter_parts.min(CEILINGS.charter_parts), minimum: 8, item: field::Nested }, limits, reader, paths::CHARTER_PARTS)?,
             name: field::read(field::Optional { item: field::Text { limit: limits.charter_name_some.min(CEILINGS.charter_name_some) } }, limits, reader, paths::CHARTER_NAME)?,
+            subagents: field::read(field::Optional { item: field::Sequence { limit: limits.charter_subagents_some.min(CEILINGS.charter_subagents_some), minimum: 64, item: field::Nested } }, limits, reader, paths::CHARTER_SUBAGENTS)?,
+            later: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHARTER_LATER)?,
         })
     }
 }
@@ -71301,6 +71405,8 @@ pub struct Overlay {
     pub documents: Option<List<CharterDocument>>,
     pub instructions: Box<[u8]>,
     pub parts: List<CharterPart>,
+    pub subagents: Option<Option<List<SettingModel>>>,
+    pub later: Option<Option<CharterLater>>,
 }
 
 // Record: Overlay.
@@ -71347,11 +71453,18 @@ impl Overlay {
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, overlay_instructions) },
         skein_codec::bounds::Node::Named("CharterPart"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, overlay_parts), item: 39, size: size_of::<CharterPart>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 37, 38, 40] },
+        skein_codec::bounds::Node::Named("SettingModel"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, overlay_subagents_some_some), item: 41, size: size_of::<SettingModel>() },
+        skein_codec::bounds::Node::Option { item: 42 },
+        skein_codec::bounds::Node::Option { item: 43 },
+        skein_codec::bounds::Node::Named("CharterLater"),
+        skein_codec::bounds::Node::Option { item: 45 },
+        skein_codec::bounds::Node::Option { item: 46 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 37, 38, 40, 44, 47] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 181;
+    pub const ENCODED_AT_ZERO: u64 = 282;
 }
 
 impl Record for Overlay {
@@ -71396,6 +71509,8 @@ impl Record for Overlay {
         field::write(field::Optional { item: field::Sequence { limit: limits.overlay_documents_some.min(CEILINGS.overlay_documents_some), minimum: 11, item: field::Nested } }, &self.documents, limits, out, paths::OVERLAY_DOCUMENTS)?;
         field::write(field::Text { limit: limits.overlay_instructions.min(CEILINGS.overlay_instructions) }, &self.instructions, limits, out, paths::OVERLAY_INSTRUCTIONS)?;
         field::write(field::Sequence { limit: limits.overlay_parts.min(CEILINGS.overlay_parts), minimum: 8, item: field::Nested }, &self.parts, limits, out, paths::OVERLAY_PARTS)?;
+        field::write(field::Optional { item: field::Optional { item: field::Sequence { limit: limits.overlay_subagents_some_some.min(CEILINGS.overlay_subagents_some_some), minimum: 64, item: field::Nested } } }, &self.subagents, limits, out, paths::OVERLAY_SUBAGENTS)?;
+        field::write(field::Optional { item: field::Optional { item: field::Nested } }, &self.later, limits, out, paths::OVERLAY_LATER)?;
         Ok(())
     }
 
@@ -71421,6 +71536,8 @@ impl Record for Overlay {
             documents: field::read(field::Optional { item: field::Sequence { limit: limits.overlay_documents_some.min(CEILINGS.overlay_documents_some), minimum: 11, item: field::Nested } }, limits, reader, paths::OVERLAY_DOCUMENTS)?,
             instructions: field::read(field::Text { limit: limits.overlay_instructions.min(CEILINGS.overlay_instructions) }, limits, reader, paths::OVERLAY_INSTRUCTIONS)?,
             parts: field::read(field::Sequence { limit: limits.overlay_parts.min(CEILINGS.overlay_parts), minimum: 8, item: field::Nested }, limits, reader, paths::OVERLAY_PARTS)?,
+            subagents: field::read(field::Optional { item: field::Optional { item: field::Sequence { limit: limits.overlay_subagents_some_some.min(CEILINGS.overlay_subagents_some_some), minimum: 64, item: field::Nested } } }, limits, reader, paths::OVERLAY_SUBAGENTS)?,
+            later: field::read(field::Optional { item: field::Optional { item: field::Nested } }, limits, reader, paths::OVERLAY_LATER)?,
         })
     }
 }
@@ -71785,7 +71902,7 @@ impl SettingValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 216;
+    pub const ENCODED_AT_ZERO: u64 = 315;
 }
 
 impl Record for SettingValue {
@@ -71856,7 +71973,7 @@ impl SettingSet {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 216;
+    pub const ENCODED_AT_ZERO: u64 = 315;
 }
 
 impl Record for SettingSet {
@@ -71910,7 +72027,7 @@ impl SettingEdit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 217;
+    pub const ENCODED_AT_ZERO: u64 = 316;
 }
 
 impl Record for SettingEdit {
@@ -71969,7 +72086,7 @@ impl SettingItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 230;
+    pub const ENCODED_AT_ZERO: u64 = 329;
 }
 
 impl Record for SettingItem {
@@ -73899,7 +74016,7 @@ impl SettingDocument {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 465;
+    pub const ENCODED_AT_ZERO: u64 = 665;
 }
 
 impl Record for SettingDocument {
@@ -74069,7 +74186,7 @@ impl RevisionEdit {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 217;
+    pub const ENCODED_AT_ZERO: u64 = 316;
 }
 
 impl Record for RevisionEdit {
@@ -74140,7 +74257,7 @@ impl RevisionReplaced {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 217;
+    pub const ENCODED_AT_ZERO: u64 = 316;
 }
 
 impl Record for RevisionReplaced {
@@ -74207,7 +74324,7 @@ impl RevisionItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 447;
+    pub const ENCODED_AT_ZERO: u64 = 645;
 }
 
 impl Record for RevisionItem {
@@ -79094,7 +79211,7 @@ impl ReviewValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 217;
+    pub const ENCODED_AT_ZERO: u64 = 316;
 }
 
 impl Record for ReviewValue {
@@ -79217,7 +79334,7 @@ impl ReviewItem {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 473;
+    pub const ENCODED_AT_ZERO: u64 = 671;
 }
 
 impl Record for ReviewItem {
@@ -79455,6 +79572,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeSettings", nodes: ChangeSettings::SHAPE },
     skein_codec::bounds::Declaration { name: "Charter", nodes: Charter::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterDocument", nodes: CharterDocument::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterLater", nodes: CharterLater::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterPart", nodes: CharterPart::SHAPE },
     skein_codec::bounds::Declaration { name: "Chip", nodes: Chip::SHAPE },
     skein_codec::bounds::Declaration { name: "ChipDetails", nodes: ChipDetails::SHAPE },
@@ -80860,15 +80978,19 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.charter_document_path,
     CEILINGS.charter_document_heading_some,
     CEILINGS.charter_part_instructions,
+    CEILINGS.charter_later_alternatives,
+    CEILINGS.charter_later_subagents_some,
     CEILINGS.charter_instructions,
     CEILINGS.charter_alternatives,
     CEILINGS.charter_documents,
     CEILINGS.charter_parts,
     CEILINGS.charter_name_some,
+    CEILINGS.charter_subagents_some,
     CEILINGS.overlay_alternatives_some,
     CEILINGS.overlay_documents_some,
     CEILINGS.overlay_instructions,
     CEILINGS.overlay_parts,
+    CEILINGS.overlay_subagents_some_some,
     CEILINGS.setting_policy_projections,
     CEILINGS.setting_policy_roles,
     CEILINGS.setting_policy_requirements,

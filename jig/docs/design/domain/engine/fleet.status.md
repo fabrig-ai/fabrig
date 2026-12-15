@@ -1,6 +1,7 @@
 # fleet: status
 
-2026-12-02. Where the tree's code lags or departs from [fleet.md](fleet.md).
+2026-12-15. Where the tree's code lags or departs from [fleet.md](fleet.md).
+
 
 
 

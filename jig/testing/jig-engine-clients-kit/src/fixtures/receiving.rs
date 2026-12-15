@@ -155,6 +155,8 @@ fn configuration(limits: &core::Limits) -> core::Config {
                     reserve_time: Duration::from_secs(10),
                     model: model(),
                     alternatives: Box::new([]),
+                    subagents: None,
+                    later: None,
                     inspect: true,
                     modify: true,
                     shell: true,

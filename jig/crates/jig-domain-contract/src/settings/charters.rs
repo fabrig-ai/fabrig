@@ -57,7 +57,7 @@ pub struct Charter {
     pub parts: Box<[CharterPart]>,
 }
 
-/// Root-owned charter policy, independent of Smith's run vocabulary.
+/// Root-owned charter policy, independent of smith's run vocabulary (domain/tasks/models.md, 6).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "independent charter grants and run behavior")]
 pub struct RunPolicy {
@@ -83,12 +83,73 @@ pub struct RunPolicy {
     /// task's authority's tools are; a family it or the task's authority leaves out is not
     /// offered (domain/engine/executors.md, 1).
     pub tools: Tools,
+    /// If absent, the first phase's sub-agents take its order's other models.
+    pub subagents: Option<Box<[Model]>>,
+    /// If absent, every run takes the first phase.
+    pub later: Option<Box<CharterLater>>,
+}
+
+/// The later phase's order and optional sub-agents (domain/tasks/models.md, 6).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CharterLater {
+    pub model: Model,
+    pub alternatives: Box<[Model]>,
+    /// If absent, follows the charter's `subagents`.
+    pub subagents: Option<Box<[Model]>>,
 }
 
 impl RunPolicy {
     /// Every family: the identity under a task's authority, and what a decoder whose
     /// record carries no mask fills in.
     pub const EVERY_FAMILY: Tools = Tools(u64::MAX);
+
+    /// Whether a run takes the later phase.
+    #[must_use]
+    pub fn takes_later(&self, first: bool) -> bool {
+        !first && !self.resume && self.later.is_some()
+    }
+
+    /// The main and alternatives of the phase, falling back to the first order.
+    #[must_use]
+    pub fn order(&self, later: bool) -> (&Model, &[Model]) {
+        if later && let Some(later) = &self.later {
+            return (&later.model, &later.alternatives);
+        }
+        (&self.model, &self.alternatives)
+    }
+
+    /// The phase's explicit list, if it does not take its order's other models.
+    #[must_use]
+    pub fn phase_subagents(&self, later: bool) -> Option<&[Model]> {
+        if later
+            && let Some(later) = &self.later
+            && later.subagents.is_some()
+        {
+            return later.subagents.as_deref();
+        }
+        self.subagents.as_deref()
+    }
+
+    /// Records in all the charter's lists, without phase fallback or deduplication.
+    #[must_use]
+    pub fn model_lists(&self) -> [&[Model]; 6] {
+        let (later, alternatives, subagents) = match &self.later {
+            Some(phase) => (
+                core::slice::from_ref(&phase.model),
+                phase.alternatives.as_ref(),
+                phase.subagents.as_deref().unwrap_or(&[]),
+            ),
+            None => (&[][..], &[][..], &[][..]),
+        };
+        [
+            core::slice::from_ref(&self.model),
+            &self.alternatives,
+            self.subagents.as_deref().unwrap_or(&[]),
+            later,
+            alternatives,
+            subagents,
+        ]
+    }
 
     /// Each bound set by the charter must leave room above its finishing reserve.
     #[must_use]
@@ -122,6 +183,10 @@ pub struct Overlay {
     pub documents: Option<Box<[Document]>>,
     pub instructions: Box<[u8]>,
     pub parts: Box<[CharterPart]>,
+    /// Absent follows the default; present none clears it; a list replaces it.
+    pub subagents: Option<Option<Box<[Model]>>>,
+    /// Absent follows the default; present none clears it; a phase replaces it.
+    pub later: Option<Option<Box<CharterLater>>>,
 }
 impl Overlay {
     #[must_use]
@@ -147,6 +212,8 @@ impl Overlay {
             documents: None,
             instructions: Box::new([]),
             parts: Box::new([]),
+            subagents: None,
+            later: None,
         }
     }
 }

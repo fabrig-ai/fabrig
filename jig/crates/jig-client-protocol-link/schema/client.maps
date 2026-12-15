@@ -904,6 +904,7 @@ record CatalogueEntry by hand
 enum SettingHosts = c::SettingHosts both ways
 record CharterDocument = c::CharterDocument both ways
 record CharterPart = c::CharterPart both ways { instructions via h::charter_words }
+record CharterLater by hand
 record Charter by hand
 record Overlay by hand
 # Check the edited roles before the ceiling.

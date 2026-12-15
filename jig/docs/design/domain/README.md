@@ -18,6 +18,7 @@ mechanics are those of skein's `programming-model.md`.
    escalations; a task that stands, and a gathering parties fill
    (`tasks/gatherings.md`).
    - **tasks/inbox.md:** how messages are admitted, held, offered and read.
+   - **tasks/models.md:** an agent task's LLM choice and its account.
    - **tasks/lifecycle-holds.md:** failures and placed holds.
    - **tasks/lifecycle-endings.md:** added dependencies and ending a task.
    - **tasks/stuck.md:** a parked task whose every wake is dead, judged
@@ -242,7 +243,7 @@ The domain's worlds and their kits are in `testing.md` and `testing-fakes.md`.
 | subject (an LLM account's) | the LLM provider's validated identifier of the account a sign-in is to, an ID token's `sub`; told apart from the subject of an identity (people/README.md, section 3), and it opens no session (accounts.md, 3.1) |
 | usable, limited, refused, needs sign-in, misconfigured, unloaded | a source's states, kept by the accounts child (accounts-sources.md, 2) |
 | uses, payer | whose work an account pays for; the party or project at the end of a run's chain of funders (accounts-uses.md, section 1) |
-| LLM choice | a task's main model and effort, its sub-agents' models and efforts, and optionally its account (tasks/README.md, section 3) |
+| LLM choice | a task's main model and effort, its sub-agents' models and efforts, and optionally its account (tasks/models.md, section 1) |
 | grant (a run's) | what a host lends a run: a credential, a bearer or a key, by generation; or a program source's name (accounts-sources.md, 1; engine/executors.md, 1) |
 | program, program backend | an LLM program, Claude Code (`claude_code`) first, that smith's agent runs as its child in place of its own loop, the direct backend (smith's `protocol/programs.md`; hosts/README.md, 5.1) |
 | configuration directory, programs directory | where a program source's login lives on a worker, one per source, named by it; their parent, the worker's (accounts-sources.md, 1; hosts/README.md, 5.1) |

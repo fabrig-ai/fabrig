@@ -510,6 +510,8 @@ pub fn charter() -> engine::Charter {
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: true,
             shell: true,

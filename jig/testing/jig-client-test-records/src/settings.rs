@@ -72,6 +72,8 @@ pub fn settings_values() -> List<SettingValue> {
     alternatives.push(other).expect("one alternative");
     values
         .push(SettingValue::Charter(Box::new(Charter {
+            subagents: None,
+            later: None,
             name: None,
             parts: List::from_boxed(Box::new([
                 CharterPart { on: 1, instructions: text(b"first part") },
@@ -316,6 +318,8 @@ pub fn overlay() -> Overlay {
         unreachable!("first fixture is a charter")
     };
     Overlay {
+        subagents: None,
+        later: None,
         rest: Some(charter.rest),
         model: Some(charter.model),
         alternatives: Some(charter.alternatives),

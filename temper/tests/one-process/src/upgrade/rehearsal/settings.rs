@@ -363,7 +363,7 @@ impl Rehearsal {
             writes.push(setting(s::Record::Charter {
                 charter,
                 revision: version,
-                value: s::CharterVersion { overlay: None, charter: None },
+                value: s::CharterVersion { named: None, overlay: None, charter: None },
             }));
         }
         writes.push(head(revision, s::Decider::FirstStart));

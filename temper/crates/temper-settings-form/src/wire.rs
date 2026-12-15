@@ -810,6 +810,8 @@ pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
             .expect("same count");
     }
     w::Overlay {
+        subagents: None,
+        later: None,
         parts,
         instructions: bytes::copy_of(value.instructions.bytes()),
         rest: value.rest,
@@ -1616,6 +1618,8 @@ pub(crate) fn settings_wire_charter(value: &c::Charter) -> w::Charter {
             .expect("same capacity");
     }
     w::Charter {
+        subagents: None,
+        later: None,
         name: value.name.clone(),
         parts,
         documents,
