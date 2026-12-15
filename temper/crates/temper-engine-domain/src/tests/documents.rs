@@ -402,6 +402,7 @@ fn a_direct_delegates_plan_uses_a_change_section_even_for_a_persons_gate() {
     ] {
         let (mut domain, env) = root(8, Box::new([]));
         let mut row = super::change_row::change_row(None);
+        row.direct = true;
         row.task = PARENT;
         row.change.task = PARENT;
         row.change.last_head = Some(HEAD);
