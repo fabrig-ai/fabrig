@@ -261,6 +261,28 @@ them (8).
   as one batch of the task's own delegates, made in the commit that takes
   the result. Follow-ups beyond the task's authority become one
   proposal, made as the result commits; the result stands either way.
+- **Raised lines:** what a result's producer raises for its requester
+  to judge before the work goes on, its own flag on the result
+  (the user, 2026-12-15). A report, a verdict, a change and a no-change
+  conclusion carry them, zero or more lines of text joined by a newline,
+  given by whoever writes the result: an agent's run in its finish, a
+  procedure in the step that ends its task. A person's answer, a job's
+  result and a failure carry none. jig reads only whether there are any:
+  a done result with none raises nothing, and one with any is *raised*,
+  which forces it to its requester as a `wake` mark does (`messages.md`,
+  3); a cancelled task's kept result forces nothing, raised or not. They are a result's
+  text, checked where the result is (UTF-8, `../../client/domain/contract/documents.md`,
+  3), and bounded apart from its words, as a change's title is, by the
+  contract's words and `tasks.result_bytes`; past it the result is
+  refused as one whose words are. They are kept with the result wherever
+  it is kept, its task's ending, a parked result, the result a cancel
+  keeps and its requester's result message, and read with it by its
+  requester, its dependents and clients. The tasks family stores them in
+  place with an empty default, so a result stored before them raises
+  nothing (skein's `data/codec/layouts.md`, 2). *Why a flag of the
+  result's own:* its producer knows what it must say before the work
+  lands; a requester's `wake` mark is set before the work, by one who
+  can't know.
 - **Follow-ups are waited for.** The task, closing, waits for its
   follow-ups as for any delegate (1), and for the proposal its result
   made to be decided: accepted, its tasks are delegates like the others;

@@ -186,6 +186,38 @@ the pull request, without deriving it from the production brief.
 The core judges a result again as it commits it, against the contract
 and the state as it is now (jig's `domain/tasks/lifecycle.md`, 7).
 
+**`raised`, what the requester must judge.** A run whose task's
+requester is a task, and whose task no closer ends, is offered one more
+field on every form of its contract but a failure: `raised`, optional, of at most 4,096 bytes,
+whose line says what it is for: "What you built or found that your
+requester must judge before your work goes on: one line each, naming
+the document and section or the place. Leave it out when there is
+nothing, or when your instructions don't ask for it." temper reads it
+as lines, each trimmed of white space at both ends and empty ones
+dropped, into the result's raised lines (jig's `domain/tasks/lifecycle.md`,
+7), which force the result to its requester (jig's `domain/tasks/messages.md`,
+3); left out, or holding no line, it raises nothing. A run whose
+requester is a person or the deployment is offered none, nor is one
+whose task a closer ends, a goal's: its result reaches its requester
+through its closer's report (`../forge/branches-closer.md`, 1), and
+charter 5's host part, which sets the brief's bound
+(`../../protocol/configuration/stock.md`, 3), stays as it is. A way's words
+ask for it where its producers' requester must hear something before
+the work lands, as the stock implementer's do (`../../protocol/configuration/stock.md`,
+3), and a goal's change carries what its runs raised to the goal
+(`../forge/change/README.md`, 2, step 7). A way whose words never ask
+for it changes nothing: its runs leave it out. A finish recorded before
+the field, as a transcript replays it, reads with none. *Why a field,
+not a heading of the report:* the flag is the producer's own, read with
+no parsing of words its requester reads too, and smith's optional
+fields with lines (smith's `protocol/charter.md`, 2.1) carry it with no
+change of smith.
+
+A requester's run reads a raised result's lines after its words, under
+a line `Raised:`, each as `- LINE`, in its brief and its inbox; so do
+`temper ctl task show` and `task text` (`../../client/ctl/results.md`,
+1).
+
 ## 4. Conventions
 
 Guides at `AGENTS.md`; checks at `.temper/hooks/deliver` and

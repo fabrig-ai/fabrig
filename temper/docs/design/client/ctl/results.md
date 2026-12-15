@@ -328,7 +328,12 @@ digest: task 7c1e09a2b44f0d13
   as they are; a connector's its summary and its part in the forge's
   words; a failed or cancelled task's its reason, if it gave one. Words
   of more than one line go on the lines after it, each indented two
-  spaces. The result's details and acts are under `--json` only. An
+  spaces. A result that raised lines (`../../domain/agent/charter.md`,
+  3, *`raised`*) prints them after its words, a line `Raised:` and each
+  as `- LINE`, indented as the words are; `task text TASK --field result`
+  reads them in the same form after the words, and JSON carries them as
+  `raised`, an array of strings, empty where it raised none. The
+  result's details and acts are under `--json` only. An
   ended task's document, a read of an ended task and a wait's ended
   task print it alike.
 - **An activity line** is its position, then what happened. A
