@@ -430,7 +430,7 @@ fn durable_live_timeout_raises_and_lowers_whole() {
     let mut service = owned();
     let engine = service.engine.as_ref().unwrap();
     let before = engine.env.limits;
-    assert_eq!(engine.limits_in_force().unwrap().in_force.temper.checkout.remote_timeout.as_millis(), 60_000);
+    assert_eq!(engine.limits_in_force().unwrap().in_force.temper.checkout.remote_timeout.as_millis(), 180_000);
     for (against, timeout) in [(1, 600_000), (2, 30_000)] {
         let values: Box<[_]> = Box::new([item(REMOTE, timeout)]);
         service.engine.as_mut().unwrap().step(party(Box::new([temper(values.clone())]), false, against));
@@ -525,7 +525,7 @@ fn limits_held_never_takes_a_raise() {
     assert_eq!(engine.env.limits, before);
     let state = engine.limits_in_force().unwrap();
     assert_eq!(state.in_force.root, before);
-    assert_eq!(state.in_force.temper.checkout.remote_timeout.as_millis(), 60_000);
+    assert_eq!(state.in_force.temper.checkout.remote_timeout.as_millis(), 180_000);
 }
 
 #[test]

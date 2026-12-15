@@ -122,12 +122,13 @@ const CHECKOUT: Checkout = Checkout {
     conflicts: 512,
     // Bytes per conflicted path, with its NUL in the git component's stdout.
     path_bytes: 255,
-    // A remote git operation gets one minute for the forge to answer.
-    remote_timeout: Duration::from_secs(60),
-    // A local git operation gets dev’s 60 seconds (2026-11-16).
-    local_timeout: Duration::from_secs(60),
+    // Fabrig's development of 2026-12-15: three minutes for the forge to answer, as fabrig's checkouts need.
+    remote_timeout: Duration::from_secs(180),
+    // Fabrig's development of 2026-12-15: three minutes, as fabrig's checkouts need.
+    local_timeout: Duration::from_secs(180),
     reds_read_ms: 5_000,
-    rerun_processes: 4,
+    // Fabrig's development of 2026-12-15: no per-test reruns, as deterministic checks want.
+    rerun_processes: 0,
     // Facts from a full checkout pass, bounded by its 256 cached names.
     facts: 256,
 };

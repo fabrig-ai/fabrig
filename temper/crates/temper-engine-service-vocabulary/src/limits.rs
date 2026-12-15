@@ -115,8 +115,8 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     backoff: Duration::from_secs(1),
     // The read retry delay doubles to at most four seconds.
     backoff_max: Duration::from_secs(4),
-    // Eight durable writes, four times the two calls in flight.
-    entries: 8,
+    // Fabrig's development of 2026-12-15: dev's 64, room for the writes cancelled landings' gate dispatches keep.
+    entries: 64,
     // One write and two retries before its resource is held.
     write_attempts: 3,
     // Room for a real forge's merge, under Forgejo's 360 s git timeout
@@ -126,8 +126,8 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
     clock_margin: Duration::from_secs(1),
     // Fabrig’s development of 2026-11-16: twice dev’s 1,024.
     resources: 2_048,
-    // Fabrig’s development of 2026-11-16: twice dev’s 3.
-    repositories: 6,
+    // Fabrig's development of 2026-12-15: dev's 16, as the forge connector's.
+    repositories: 16,
     // Five-second reads while a watched resource is active.
     poll: Duration::from_secs(5),
     // Thirty seconds between reads of a quiet resource.
@@ -146,18 +146,18 @@ const CLIENT: skein_forge_client::Limits = skein_forge_client::Limits {
 const FORGE: forge::Limits = forge::Limits {
     // Forges kept at most (temper/docs/design/protocol/forge/README.md, 6).
     forges: temper_service_core::limits::stock().peer.forges,
-    // Fabrig’s development of 2026-11-16: twice dev’s 3.
-    repositories: 6,
-    // Room for the project’s 128 participating tasks (configuration/stock.md).
-    tasks: 128,
-    // Fabrig’s development of 2026-11-16: 32 live landings times 5 members.
-    holds: 160,
+    // Fabrig's development of 2026-12-15: dev's 16; its store refused to open at 6.
+    repositories: 16,
+    // Fabrig's development of 2026-12-15: dev's 256, twice the project’s 128 participating tasks (configuration/stock.md).
+    tasks: 256,
+    // Fabrig's development of 2026-12-15: dev's 192, room above 32 live landings times 5 members for waiting work.
+    holds: 192,
     branch_reds: 64,
     red_key_bytes: 256,
     // Fabrig’s development of 2026-11-16: twice dev’s 64.
     subscriptions: 128,
-    // Eight durable writes, four times the two calls in flight.
-    entries: 8,
+    // Fabrig's development of 2026-12-15: dev's 64, room for the writes cancelled landings' gate dispatches keep.
+    entries: 64,
     // Named calls retained by jig’s stock core.call_records.
     named_calls: 128,
     // Fabrig’s development of 2026-11-16: twice dev’s 379 rounded up.
@@ -502,6 +502,10 @@ pub fn derive(limits: &mut Limits, sources: temper_service_core::derived::Source
 pub fn apply(limits: &mut Limits, name: &[u8], value: u64) -> Result<(), Refused> {
     let lifetime = limits.forge.client.lifetime;
     names::apply(limits, name, value)?;
+    // The forge connector's copy follows the named checkout limit, as the engine's derivation sets it.
+    if name == b"checkout.rerun_processes" {
+        limits.forge.rerun_processes = limits.checkout.rerun_processes;
+    }
     if name == b"forge.client.lifetime_ms" && limits.forge_component.deadline == crate::forge::deadline(lifetime) {
         limits.forge_component.deadline = crate::forge::deadline(limits.forge.client.lifetime);
     }

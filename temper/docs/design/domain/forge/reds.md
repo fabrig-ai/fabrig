@@ -442,7 +442,7 @@ with the check. The reference's check writes it as
 
 `forge.branch_reds`, 64 in both profiles, and `forge.red_key_bytes`, 256,
 among the forge's limits; `checkout.reds_read_ms`, 5,000, and
-`checkout.rerun_processes`, 4, from 0 to 16, among the checkout's
+`checkout.rerun_processes`, 0, from 0 to 16, among the checkout's
 (`../../protocol/configuration/limits.md`). `rerun_processes` is the
 worker's, which writes it for the check (5.2), though the draft names it
 among the forge's; 16 is the report's ceiling of flakes (5.6).
