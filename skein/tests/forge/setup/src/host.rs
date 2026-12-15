@@ -576,7 +576,9 @@ impl HostWorld {
                         if let Some(domain) = &mut self.domain {
                             domain::step(domain, &self.domain_env, event, &mut self.domain_out);
                         } else {
-                            let domain::Event::Call { reply_to, user, repository, op } = event;
+                            let domain::Event::Call { reply_to, user, repository, op } = event else {
+                                panic!("setup does not update pulls");
+                            };
                             let repo = self.repositories.iter().find(|repo| repo.full == repository);
                             let result = match op {
                                 domain::api::Op::Read(domain::api::Read::Settings) => {

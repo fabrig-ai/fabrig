@@ -536,10 +536,14 @@ fn main_name() -> top::Name {
     }
 }
 
-fn step_change(world: &mut Protocol, entry: u64, delegate: change::Status, released: bool) {
+pub(super) fn step_change(world: &mut Protocol, entry: u64, delegate: change::Status, released: bool) {
+    step_change_for(world, 51, entry, delegate, released);
+}
+
+pub(super) fn step_change_for(world: &mut Protocol, task: u64, entry: u64, delegate: change::Status, released: bool) {
     world.event(top::Event::StepChange {
         merge_job: false,
-        task: 51,
+        task,
         entry,
         heard: change::Heard {
             delegate_running: false,
@@ -1112,6 +1116,64 @@ fn a_github_change_waits_out_a_ninety_second_ci_and_merges_on_its_verdict() {
     assert!(
         routes.get("GET /repos/acme/widgets/branches/temper/1/r1").copied().unwrap_or(0) <= seconds / 40 + 1,
         "missing run branch at slow; {routes:?}"
+    );
+}
+
+#[test]
+fn a_github_change_lands_without_its_ci_hint_while_its_repository_hears() {
+    use skein_fake_forge_domain::api::Check;
+    use skein_forge::api::{Change, Hint};
+    use skein_lib::Duration;
+
+    const HINT_INTERVAL: Duration = Duration::from_secs(20);
+    // An unrelated item number: it cannot wake the change or nudge its pull watch.
+    const OTHER_ITEM: u64 = u64::MAX;
+    // Finish just after an execution sample, so the keep can find the verdict before the next one.
+    const CI_TIME: Duration = Duration::from_secs(63);
+    let (mut world, _, verdict, head) = ci_poll::github_change_with_pending_ci(1000, CI_TIME);
+    let shipped = temper_limits_fixtures::small().forge.client;
+    assert_eq!(shipped.fallback, Duration::from_secs(300));
+    // The fake HTTP reads take no virtual time.
+    let deadline = Wall::from_nanos(verdict.as_nanos() + shipped.poll_max.as_nanos());
+    let mut next_hint = world.wall();
+    let mut named = false;
+    let mut checking = false;
+    let mut kept_verdict = false;
+    let mut schedule = ci_poll::Schedule::after_open();
+    while world.wall() <= deadline && world.tally().routes.get(&Route::Merge) != Some(&1) {
+        if world.wall() >= next_hint {
+            world.event(top::Event::Hint {
+                hint: Hint { repository: REPO, change: Change::Item(OTHER_ITEM), key: None },
+            });
+            next_hint = Wall::from_nanos(next_hint.as_nanos() + HINT_INTERVAL.as_nanos());
+        }
+        if !named {
+            named = ci_poll::name_pull(&mut world);
+        }
+        if world.wall() < verdict {
+            checking |= matches!(world.stored().get(&top::Key::ChangeHot(51)), Some(top::Stored::ChangeHot(row))
+                if matches!(row.change.state, change::State::Checking { .. }));
+        }
+        kept_verdict |= world.stored().iter().any(|(_, record)| {
+            matches!(record, top::Stored::Client(skein_forge_client::Stored::Live(row))
+                if row.cached.pull.as_ref().is_some_and(|pull| pull.ci == skein_forge::api::Ci::Passed))
+        });
+        ci_poll::hear(&mut world, &mut schedule);
+        ci_poll::advance(&mut world, &mut schedule);
+    }
+    assert!(named && checking, "the change watches its pull and waits for CI");
+    assert!(kept_verdict, "the kept pull finds the passing verdict while the repository hears");
+    let observations = world.observations();
+    let passed = observations
+        .iter()
+        .position(|o| matches!(o, Observation::Reported { commit, state: Check::Passed, .. } if *commit == head))
+        .expect("the forge reports CI passed");
+    assert!(
+        world.wall() <= deadline
+            && observations[passed + 1..]
+                .iter()
+                .any(|o| matches!(o, Observation::Merged { head: checked, .. } if *checked == head)),
+        "merge the checked head by verdict + poll_max without a CI hint"
     );
 }
 

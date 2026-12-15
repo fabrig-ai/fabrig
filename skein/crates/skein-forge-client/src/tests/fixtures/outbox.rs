@@ -2,7 +2,7 @@ use super::super::{LIMITS, REPO, Sent, at};
 use crate::{Condition, Domain, Effect, Entry, Event, Limits, Outcome, RecoveryClock, Request, fire, resume, step};
 use alloc::boxed::Box;
 use skein_forge::api::{self, Answer, Error, Op, Read, Write};
-use skein_lib::{Env, List, Map, Queue, Wall};
+use skein_lib::{Env, List, Map, Queue, Time, Wall};
 // Observation room for twenty outcomes and eight queued calls in outbox stories.
 const OUTCOME_ROOM: u32 = 20;
 const CALL_ROOM: u32 = 8;
@@ -144,7 +144,10 @@ impl Harness {
         }
     }
     pub(in crate::tests) fn fire(&mut self, now: u64) {
-        self.env.now = at(now);
+        self.fire_at(at(now));
+    }
+    pub(in crate::tests) fn fire_at(&mut self, now: Time) {
+        self.env.now = now;
         let mut out = Queue::uncapped();
         fire(&mut self.domain, &self.env, &mut out);
         self.take(&mut out);

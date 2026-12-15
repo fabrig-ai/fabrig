@@ -152,6 +152,7 @@ fn a_patched_hook_still_signs_deliveries_with_its_created_secret() {
     h.send(&Request::EditRepoHook { at: fixtures::at(), id, hook: spec(SECOND, SECOND_SECRET, &row) });
     assert_eq!(h.status(), 200);
     let hook = domain::Request::Hook {
+        head_moved: false,
         queue: None,
         repository: boxed(b"org/repo"),
         change: Change::Issue,
@@ -175,6 +176,7 @@ fn deliveries_follow_only_the_repository_hooks_that_take_the_row() {
         let mut h = fixtures::setup_harness();
         seed(&mut h, &row);
         let hook = domain::Request::Hook {
+            head_moved: false,
             queue: None,
             repository: boxed(b"org/repo"),
             change: Change::Issue,

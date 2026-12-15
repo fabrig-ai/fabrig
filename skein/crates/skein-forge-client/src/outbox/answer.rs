@@ -176,7 +176,7 @@ fn done(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>
 
 #[expect(clippy::too_many_lines, reason = "pull observations check each write phase and condition explicitly")]
 fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: api::Pull, out: &mut Queue<Request>) {
-    let w = d.outbox.entries.get(&number).expect("pull belongs to retained entry");
+    let w = d.outbox.entries.get_mut(&number).expect("pull belongs to retained entry");
     match phase {
         Phase::Check => {
             if pull.state == api::State::Closed {
@@ -206,7 +206,12 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
                 }
                 Condition::Update { head, .. } => {
                     // The pull names the base branch but need not report its tip.
-                    if pull.commit == *head { Ok(Phase::CheckBase { branch: pull.base }) } else { Err(Error::Stale) }
+                    if pull.commit == *head {
+                        w.update.as_mut().expect("update look").head = Some(pull.head);
+                        Ok(Phase::CheckBase { branch: pull.base })
+                    } else {
+                        Err(Error::Stale)
+                    }
                 }
                 Condition::Review { head } => {
                     if pull.commit == *head {
@@ -255,10 +260,7 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
                     super::retry::not_found(d, env, number, out);
                 }
             }
-            Write::Update { .. } => {
-                let base = update_base(&w.entry.effect.condition);
-                super::next(d, number, Phase::Ancestry { head: pull.commit, base });
-            }
+            Write::Update { .. } => prove_update(d, number, pull),
             Write::CreateIssue { .. }
             | Write::Post { .. }
             | Write::Review { .. }
@@ -274,14 +276,17 @@ fn pulled(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, pull: ap
         },
         Phase::Queued => super::queue::looked(d, env, number, pull, out),
         Phase::AfterMerge { merged } => merge_verified(d, env, number, pull, merged, false, out),
-        Phase::AfterUpdate => {
-            let base = update_base(&w.entry.effect.condition);
-            super::next(d, number, Phase::Ancestry { head: pull.commit, base });
-        }
+        Phase::AfterUpdate => prove_update(d, number, pull),
         Phase::Clock | Phase::CheckBase { .. } | Phase::Make | Phase::DispatchRuns { .. } | Phase::Ancestry { .. } => {
             unreachable!("pull answers conditional checks and recovery")
         }
     }
+}
+fn prove_update(d: &mut Domain, number: u64, pull: api::Pull) {
+    let w = d.outbox.entries.get_mut(&number).expect("proving read owns entry");
+    let base = update_base(&w.entry.effect.condition);
+    w.update.as_mut().expect("update look").head = Some(pull.head);
+    super::next(d, number, Phase::Ancestry { head: pull.commit, base });
 }
 fn update_base(condition: &Condition) -> Commit {
     match condition {

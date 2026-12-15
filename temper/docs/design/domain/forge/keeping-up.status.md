@@ -1,9 +1,12 @@
 # keeping-up: status
 
-2026-12-12. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
+2026-12-15. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
 
 
 
+
+- **Design departs:** 2, *Events first* and *Hints*: a change's fresh read of its base, finding the keep's watch of that branch behind, hands the client a hint of its own (`temper-engine-domain-forge/src/domain.rs`, `StepStage::Base`), and that hint keeps its repository hearing though no delivery arrived. A repository with no hook and no App log can so take `fallback` for its timed reads, and its checking changes' pulls rest `poll` doubling to `poll_max`, unstretched, as a hearing one's do. The GitHub rate stories (`temper/tests/engine/protocol-forge/tests/suite/rate.rs`, `busy`) measure that state; counting only deliveries as hearing would restore the unhooked paces and raise their traffic several-fold.
+- **Design departs:** 2, *Where a change waits, nothing falls back*: Free Ekanayaka's request of 2026-12-15 asks a change waiting on its CI to read at the hinted pace while deliveries arrive; its pull rests `poll` doubling to `poll_max`, unstretched, instead. Reading CI at `hinted` would break the checking change's pinned request budget (*A checking change's pace*), while `poll_max` still bounds a lost delivery's cost to 30 seconds, seconds and not minutes as asked. An update's look does read at `hinted` doubling to `poll`.
 
 - **Not yet:** 1: at `forge.client.resources` pull observations, a new
   pull observation gets no refusal; the connector saves no row and

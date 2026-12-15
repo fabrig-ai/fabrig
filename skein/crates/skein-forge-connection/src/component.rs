@@ -398,7 +398,7 @@ impl Component {
                 match dialect {
                     Dialect::Forgejo { .. } => {}
                     Dialect::GitHub(gh) => {
-                        if gh.state.puller.source == Some(hint.connection) {
+                        if gh.state.puller.source() == Some(hint.connection) {
                             gh.state.puller.refused(hint.hint);
                             return;
                         }
@@ -537,16 +537,15 @@ impl Component {
                 if let Some(id) = common.connections.remove(&owner) {
                     let c = common.connection_slab.get_mut(id).expect("indexed connection");
                     let closing = c.closing();
+                    let error = if c.written { api::Error::Timeout } else { api::Error::Unavailable };
                     if let Some(call) = common.holders.remove(&owner)
                         && common.lifecycle == Lifecycle::Live
                     {
                         let call_id = *common.calls.get(&call).expect("holding call");
-                        let c = common.connection_slab.get(id).expect("closed connection");
-                        let error = if c.written { api::Error::Timeout } else { api::Error::Unavailable };
                         common.finish(call, call_id, Err(error), up);
                     }
                     common.connection_slab.retire(id);
-                    self.own_closed(owner, closing, env, up);
+                    self.own_closed(owner, closing, error, env, up);
                 }
             }
             skein_io::Event::Listening { .. }
@@ -562,7 +561,7 @@ impl Component {
         }
         self.drive(env, up, io);
     }
-    fn own_closed(&mut self, owner: Token, closing: bool, env: &Env<Limits>, up: &mut Queue<Event>) {
+    fn own_closed(&mut self, owner: Token, closing: bool, error: api::Error, env: &Env<Limits>, up: &mut Queue<Event>) {
         let Self { forges, common } = self;
         for ForgeEntry { base, dialect } in forges.iter_mut() {
             if base.own != Some(owner) {
@@ -580,7 +579,11 @@ impl Component {
                 }
                 Dialect::GitHub(gh) => {
                     if retry {
-                        Common::github_wait(base, gh, env);
+                        if Common::github_log_active(gh) {
+                            Common::github_log_failed(base, gh, env, error, up);
+                        } else {
+                            Common::github_wait(base, gh, env);
+                        }
                     }
                 }
             }
@@ -617,7 +620,7 @@ impl Component {
             match &entry.dialect {
                 Dialect::Forgejo { .. } => {}
                 Dialect::GitHub(gh) => {
-                    next = earliest(next, gh.state.puller.due);
+                    next = earliest(next, gh.state.puller.deadline());
                     next = earliest(next, gh.state.deadline());
                 }
             }
@@ -845,6 +848,13 @@ impl Common {
         count
     }
 
+    fn fresh_token(&mut self) -> Token {
+        assert!(self.next_token < 1_u64.checked_shl(59).expect("token prefix"), "connection token prefix");
+        let token = Token::new(self.next_token);
+        self.next_token = self.next_token.checked_add(1).expect("connection token space");
+        token
+    }
+
     fn open_call_origin(
         &mut self,
         forge: &Forge,
@@ -852,9 +862,7 @@ impl Common {
         env: &Env<Limits>,
         io: &mut Queue<skein_io::Request>,
     ) -> Token {
-        assert!(self.next_token < 1_u64.checked_shl(59).expect("token prefix"), "connection token prefix");
-        let owner = Token::new(self.next_token);
-        self.next_token = self.next_token.checked_add(1).expect("connection token space");
+        let owner = self.fresh_token();
         self.connection_slab.reclaim();
         let deadline = env.now.saturating_add(env.limits.deadline);
         let connection = Connection::at_origin(forge, origin, &env.limits, self.shared, deadline);

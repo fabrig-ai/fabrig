@@ -22,6 +22,7 @@ const PUSH_HEAD: &[u8] = b"POST /hooks/1 HTTP/1.1\r\nHost: 127.0.0.1:7200\r\nCon
 
 fn hook(change: Change) -> domain::Request {
     domain::Request::Hook {
+        head_moved: false,
         queue: None,
         repository: boxed(b"org/repo"),
         change,
@@ -37,6 +38,7 @@ fn hook(change: Change) -> domain::Request {
             job: JobRef { run: 4, job: 5, attempt: 1 },
             commit: 7,
             state: Check::Passed,
+            suite_completed: true,
         }),
     }
 }

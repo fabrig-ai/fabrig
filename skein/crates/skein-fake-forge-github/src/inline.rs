@@ -29,28 +29,35 @@ pub fn call(
     env: &Env<domain::Config>,
     event: domain::Event,
 ) -> Result<domain::api::Answer, domain::api::Error> {
-    match reply(domain, env, event) {
+    match reply(domain, env, event, None) {
         domain::Request::Reply { result, .. } => result,
         domain::Request::Hook { .. } => unreachable!("reply returns a call's reply"),
     }
 }
-fn reply(domain: &mut domain::Domain, env: &Env<domain::Config>, event: domain::Event) -> domain::Request {
+fn reply(
+    domain: &mut domain::Domain,
+    env: &Env<domain::Config>,
+    event: domain::Event,
+    mut log: Option<&mut Service>,
+) -> domain::Request {
     let mut out = Queue::uncapped();
     domain::step_admitted(domain, env, event, &mut out);
     for _ in 0..FIRES {
-        if !out.is_empty() {
-            break;
+        for _ in 0..out.len() {
+            match out.pop().expect("queued output") {
+                reply @ domain::Request::Reply { .. } => {
+                    assert!(out.is_empty(), "one reply per admitted call");
+                    domain.reclaim();
+                    return reply;
+                }
+                hook @ domain::Request::Hook { .. } => {
+                    record(log.as_deref_mut().expect("a hooked world sets Lent::hooks"), &hook, env.wall);
+                }
+            }
         }
         domain::fire(domain, env, &mut out);
     }
-    let reply = out.pop().expect("zero-latency reply");
-    match &reply {
-        domain::Request::Reply { .. } => {}
-        domain::Request::Hook { .. } => unreachable!("a hooked world sets Lent::hooks"),
-    }
-    assert!(out.is_empty(), "one reply per admitted call");
-    domain.reclaim();
-    reply
+    unreachable!("zero-latency call answers within the fixture's event bound")
 }
 /// Fires due timers, hands their hooks to the service, then polls it.
 pub fn release(service: &mut Service, domain: &mut domain::Domain, env: &Env<domain::Config>) {
@@ -67,11 +74,16 @@ pub fn release(service: &mut Service, domain: &mut domain::Domain, env: &Env<dom
                 domain::Request::Hook { .. } => {}
                 domain::Request::Reply { .. } => unreachable!("direct calls settle synchronously"),
             }
-            let post = service.hook(&hook, env.wall).expect("fixture hook fits");
-            assert!(post.is_none(), "App hook has no endpoint");
+            record(service, &hook, env.wall);
         }
     }
+    domain.reclaim();
     service.poll(env.wall);
+}
+fn record(service: &mut Service, hook: &domain::Request, wall: Wall) {
+    for post in service.hook(hook, wall).expect("fixture hook fits") {
+        assert!(post.is_none(), "App hook has no endpoint");
+    }
 }
 /// Drives a connection until it waits on bytes or holds an untaken head.
 pub fn pass(
@@ -92,7 +104,8 @@ pub fn pass(
                     if lent.hooks {
                         release(service, lent.domain, lent.env);
                     }
-                    let reply = reply(lent.domain, lent.env, event);
+                    let log = if lent.hooks { Some(&mut *service) } else { None };
+                    let reply = reply(lent.domain, lent.env, event, log);
                     server::down(server, service, env, reply, lent.domain, above, below);
                 }
                 Event::Rate { key, limit, window } => {

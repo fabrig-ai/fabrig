@@ -223,7 +223,7 @@ fn github_fake_delivery_log_refuses_after_key_revocation() {
 
 #[test]
 fn github_fake_delivery_choices_are_checked_before_allocation() {
-    for case in 0_u32..9 {
+    for case in 0_u32..10 {
         let mut config = f::config();
         match case {
             0 => config.deliveries.log_entries = 0,
@@ -241,6 +241,7 @@ fn github_fake_delivery_choices_are_checked_before_allocation() {
             6 => config.deliveries.payload_size = 32768,
             7 => config.rate_quota = 0,
             8 => config.rate_window = Duration::ZERO,
+            9 => config.deliveries.update_min = Duration::from_secs(3),
             _ => unreachable!("table cases"),
         }
         assert_eq!(Service::new(config, &f::limits(), 1).unwrap_err(), crate::Problem::Limits);
@@ -451,8 +452,11 @@ fn a_deleted_branch_keeps_the_zero_after_sentinel() {
         body: None,
         ended: None,
         queue: None,
+        head_moved: false,
     };
-    assert!(service.hook(&hook, wall(1200)).unwrap().is_none());
+    for post in service.hook(&hook, wall(1200)).unwrap() {
+        assert!(post.is_none());
+    }
     let page = rows(&request(&mut service, b"/app/hook/deliveries?per_page=1", None, wall(1203)));
     let row = page.get(0).unwrap();
     let target = github::request::encode(
@@ -496,8 +500,11 @@ fn github_fake_queue_hooks_keep_enqueued_and_dequeued_reasons() {
             body: None,
             ended: None,
             queue: Some(queue),
+            head_moved: false,
         };
-        assert!(service.hook(&hook, wall(1200)).unwrap().is_none());
+        for post in service.hook(&hook, wall(1200)).unwrap() {
+            assert!(post.is_none());
+        }
         let page = rows(&request(&mut service, b"/app/hook/deliveries?per_page=1", None, wall(1203)));
         let id = page.get(0).unwrap().id;
         let target = github::request::encode(
@@ -518,4 +525,264 @@ fn github_fake_queue_hooks_keep_enqueued_and_dequeued_reasons() {
         assert_eq!(pull.action.as_ref(), action);
         assert_eq!(pull.reason.as_deref(), reason);
     }
+}
+
+const REPOSITORY: &[u8] = b"acme/widgets";
+const FEATURE: &[u8] = b"feature";
+const TRUNK: &[u8] = b"trunk";
+const START: u64 = 1200;
+
+fn immediate_log() -> crate::Config {
+    let mut config = f::config();
+    config.deliveries.log_min = Duration::ZERO;
+    config.deliveries.log_max = Duration::ZERO;
+    config
+}
+
+fn log_limits() -> crate::Limits {
+    let mut limits = f::limits();
+    limits.github.inner = 16;
+    limits
+}
+
+fn advance(h: &mut f::Harness, seconds: u64) {
+    h.now = wall(seconds);
+    h.env.now = skein_lib::Time::from_nanos(h.now.as_nanos());
+    h.env.wall = h.now;
+    crate::inline::release(&mut h.service, &mut h.domain, &h.env);
+}
+
+fn repository_rows(h: &mut f::Harness) -> List<log::Row> {
+    let listed = rows(&h.app(github::request::Method::Get, b"/app/hook/deliveries?per_page=16", b""));
+    let mut result = List::with_capacity(listed.len());
+    for row in listed.into_boxed() {
+        if row.repository_id == Some(2) {
+            result.push(row).unwrap();
+        }
+    }
+    result
+}
+
+fn whole(h: &mut f::Harness, row: &log::Row) -> log::Logged {
+    let encoded = github::request::encode(
+        &github::request::Request::LogDelivery { id: row.id, event: row.event.clone() },
+        &h.limits.github,
+    )
+    .unwrap();
+    let reply = h.app(encoded.method, &encoded.target, b"");
+    assert_eq!(reply.status, 200);
+    let (_, document) = f::decode_with(
+        github::decode::log_delivery_decoder(&row.event, &h.limits.github),
+        &reply.body,
+        &h.limits.github,
+    );
+    let Document::Delivery(logged) = document else { panic!("whole delivery") };
+    assert_eq!(logged.event, row.event);
+    logged
+}
+
+fn assert_event(row: &log::Row, event: &[u8], action: Option<&[u8]>) {
+    assert_eq!((row.event.as_ref(), row.action.as_deref()), (event, action));
+}
+
+fn push_child(h: &mut f::Harness, branch: &[u8], parent: u64, path: &[u8]) -> u64 {
+    use skein_fake_forge_domain::{self as fake, api as a};
+    let tree = Box::new([a::File { path: f::boxed(path), content: f::boxed(b"changed") }]);
+    let commit = fake::commit(&mut h.domain, &h.env.limits, parent, tree, b"child").unwrap().unwrap();
+    assert_eq!(
+        super::read_support::call(h, a::Op::Git(a::Git::Push { branch: f::boxed(branch), commit, expected: None })),
+        a::Answer::Pushed(a::Pushed::Pushed)
+    );
+    commit
+}
+
+#[test]
+fn github_fake_push_logs_synchronize_after_push() {
+    let mut h = f::Harness::with_domain(log_limits(), immediate_log(), super::read_support::domain_config());
+    h.drain_timers = false;
+    advance(&mut h, START);
+    let (_, head) = super::read_support::pull(&mut h);
+    advance(&mut h, START + 1);
+    let opened = repository_rows(&mut h);
+    let [pull, push] = opened.as_slice() else { panic!("branch creation and pull opening") };
+    assert_event(pull, b"pull_request", Some(b"opened"));
+    assert_event(push, b"push", None);
+
+    push_child(&mut h, FEATURE, head, b"one");
+    advance(&mut h, START + 1);
+    let moved = repository_rows(&mut h);
+    let [sync, push, rest @ ..] = moved.as_slice() else { panic!("head move delivers two events") };
+    assert_event(sync, b"pull_request", Some(b"synchronize"));
+    assert_event(push, b"push", None);
+    assert!(sync.id > push.id, "newest first: push was recorded first");
+    assert_eq!(rest, opened.as_slice());
+}
+
+#[test]
+fn github_fake_job_ends_log_checks_and_suite_with_decodable_hints() {
+    use skein_fake_forge_domain::{self as fake, api as a, lay};
+    use skein_forge::api::{Change as HintChange, Hint, Repository};
+    let one_second = Duration::from_secs(1);
+    let mut config = super::read_support::domain_config();
+    config.limits.contexts = 2;
+    let checks = a::Checks {
+        sequence: Some(Box::new([None, None])),
+        contexts: Box::new([f::boxed(b"lint"), f::boxed(b"unit")]),
+        head_pace: Box::new([]),
+        cues: Box::new([]),
+        latency_min: one_second,
+        latency_max: one_second,
+        silent: 0,
+        passes: 1000,
+        reruns: 0,
+        cue: None,
+    };
+    let mut h = f::Harness::with_checks(log_limits(), immediate_log(), config, None, checks);
+    h.drain_timers = false;
+    advance(&mut h, START);
+    let first = h.first;
+    lay::branch(&mut h.domain, REPOSITORY, FEATURE, first).unwrap();
+    let number = 1;
+    lay::item(
+        &mut h.domain,
+        &h.env,
+        REPOSITORY,
+        lay::Item {
+            number,
+            author: 1,
+            title: f::boxed(FEATURE),
+            body: Box::new([]),
+            ago: Duration::ZERO,
+            pull: Some(lay::Pull { head: f::boxed(FEATURE), base: f::boxed(TRUNK), commit: first, merged: None }),
+        },
+    )
+    .unwrap();
+    let head = fake::commit_bytes(push_child(&mut h, FEATURE, first, b"one"));
+    advance(&mut h, START);
+    assert_eq!(repository_rows(&mut h).len(), 2, "push and synchronize, no job has ended");
+
+    advance(&mut h, START + 1);
+    let partial = repository_rows(&mut h);
+    let [first_check, first_job, sync, push] = partial.as_slice() else {
+        panic!("first job: check run, workflow job, no suite")
+    };
+    assert_event(first_check, b"check_run", Some(b"completed"));
+    assert_event(first_job, b"workflow_job", Some(b"completed"));
+    assert_event(sync, b"pull_request", Some(b"synchronize"));
+    assert_event(push, b"push", None);
+
+    advance(&mut h, START + 2);
+    let finished = repository_rows(&mut h);
+    let [suite, check, job, rest @ ..] = finished.as_slice() else { panic!("second job completes the suite") };
+    assert_event(suite, b"check_suite", Some(b"completed"));
+    assert_event(check, b"check_run", Some(b"completed"));
+    assert_event(job, b"workflow_job", Some(b"completed"));
+    assert_eq!(rest, partial.as_slice());
+    let repository = Repository { forge: 1, repository: 2 };
+    for (row, change) in [
+        (suite, HintChange::Commit(head)),
+        (check, HintChange::Commit(head)),
+        (job, HintChange::Commit(head)),
+        (first_check, HintChange::Commit(head)),
+        (first_job, HintChange::Commit(head)),
+        (sync, HintChange::Item(number)),
+    ] {
+        let logged = whole(&mut h, row);
+        assert_eq!(
+            github::delivery::hint(1, &logged.event, &logged.delivery),
+            Some(Hint { repository, change, key: None })
+        );
+    }
+}
+
+fn accepted_update(delay: Option<Duration>) -> (f::Harness, skein_lib::Secret, u64, skein_forge::api::Commit) {
+    use skein_fake_forge_domain::{self as fake, api as a};
+    let mut config = immediate_log();
+    if let Some(delay) = delay {
+        config.deliveries.update_min = delay;
+        config.deliveries.update_max = delay;
+    }
+    let mut h = f::Harness::with_domain(log_limits(), config, super::read_support::domain_config());
+    h.drain_timers = false;
+    advance(&mut h, START);
+    fake::grant(&mut h.domain, REPOSITORY, f::BOT, a::Permission::Write);
+    fake::settings(
+        &mut h.domain,
+        REPOSITORY,
+        a::Settings { default: f::boxed(TRUNK), merge: true, squash: true, rebase: true },
+    );
+    let (number, original) = super::read_support::pull(&mut h);
+    let first = h.first;
+    push_child(&mut h, TRUNK, first, b"base");
+    advance(&mut h, START);
+    let token = super::read_support::token(&mut h);
+    let head = fake::commit_bytes(original);
+    let response = super::write_support::ask(
+        &mut h,
+        &token,
+        &github::request::Request::Update { owner: f::boxed(b"acme"), name: f::boxed(b"widgets"), number, head },
+    );
+    assert_eq!(response.status, 202);
+    (h, token, number, head)
+}
+
+fn pull_and_branch_head(h: &mut f::Harness, token: &skein_lib::Secret, number: u64) -> skein_forge::api::Commit {
+    use super::read_support::read;
+    use skein_forge::api::{Answer, Read};
+    let Answer::Pull(pull) = read(h, token, Read::Pull { number, ci: false }).unwrap() else { panic!("pull") };
+    assert_eq!(read(h, token, Read::Branch { branch: f::boxed(FEATURE) }), Ok(Answer::Commit(pull.commit)));
+    pull.commit
+}
+
+fn assert_update_logged(h: &mut f::Harness, at: u64, head: skein_forge::api::Commit) {
+    let after = repository_rows(h);
+    let [sync, push, setup @ ..] = after.as_slice() else { panic!("update logs both moves") };
+    assert_eq!(setup.len(), 3, "setup's two pushes and pull opening");
+    assert_event(sync, b"pull_request", Some(b"synchronize"));
+    assert_event(push, b"push", None);
+    assert_eq!((push.delivered_at, sync.delivered_at), (wall(at), wall(at)));
+    assert_eq!(
+        whole(h, push).delivery,
+        Delivery::Push { repository: 2, branch: f::boxed(FEATURE), after: head, deleted: false, sender: f::BOT }
+    );
+}
+
+#[test]
+fn github_fake_update_lands_after_202_at_the_configured_deadline() {
+    let (mut h, token, number, old) = accepted_update(Some(Duration::from_secs(3)));
+    assert_eq!(pull_and_branch_head(&mut h, &token, number), old, "202 does not move the head");
+    let setup = repository_rows(&mut h);
+    assert_eq!(setup.len(), 3);
+    advance(&mut h, START + 2);
+    assert_eq!(pull_and_branch_head(&mut h, &token, number), old, "before deadline");
+    assert_eq!(repository_rows(&mut h), setup, "no update hooks yet");
+    advance(&mut h, START + 3);
+    let new = pull_and_branch_head(&mut h, &token, number);
+    assert_ne!(new, old);
+    assert_update_logged(&mut h, START + 3, new);
+}
+
+#[test]
+fn github_fake_default_update_moves_the_head_by_its_202() {
+    let (mut h, token, number, old) = accepted_update(None);
+    let new = pull_and_branch_head(&mut h, &token, number);
+    assert_ne!(new, old, "head has moved at the answer");
+    advance(&mut h, START);
+    assert_update_logged(&mut h, START, new);
+}
+
+#[test]
+fn github_fake_restores_an_accepted_update_due_at_the_first_pass() {
+    const RESTORED: u64 = START + 10;
+    let (mut h, token, number, old) = accepted_update(Some(Duration::from_secs(3)));
+    advance(&mut h, START + 1);
+    assert_eq!(pull_and_branch_head(&mut h, &token, number), old);
+    let image = h.domain.image().expect("accepted update holds no reply right");
+    let service = h.service.image();
+    h.domain = skein_fake_forge_domain::Domain::from_image(&h.env.limits, &image).unwrap();
+    h.service.restore(&service).unwrap();
+    advance(&mut h, RESTORED);
+    let new = pull_and_branch_head(&mut h, &token, number);
+    assert_ne!(new, old, "already accepted work is due on restore");
+    assert_update_logged(&mut h, RESTORED, new);
 }

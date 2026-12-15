@@ -208,7 +208,16 @@ fn put(out: &mut Sink, domain: &Domain) {
     out.u32(n);
     for (alarm, at) in domain.timers.iter() {
         if retained(alarm) {
-            out.u64(at.saturating_since(domain.now).as_nanos());
+            // Accepted GitHub updates are due on the restored world's first pass.
+            let left = if let Alarm::Call(id) = alarm
+                && let State::Landing(Landing { update_delay: Some(_), .. }) =
+                    &domain.calls.get(id).expect("timer's call").state
+            {
+                0
+            } else {
+                at.saturating_since(domain.now).as_nanos()
+            };
+            out.u64(left);
             put_alarm(out, domain, alarm);
         }
     }
@@ -338,7 +347,7 @@ fn put_alarm(out: &mut Sink, domain: &Domain, alarm: Alarm) {
                     operations::put(out, &landing.op);
                 }
                 State::Waiting { .. } | State::Copying { .. } | State::Closed => {
-                    unreachable!("only answered late landings can be imaged")
+                    unreachable!("only answered landings can be imaged")
                 }
             }
         }
@@ -397,7 +406,9 @@ fn get_alarm(input: &mut Reader<'_>, domain: &mut Domain, limits: &crate::Limits
             let op = operations::get(input, limits)?;
             let id = domain
                 .calls
-                .insert(Call { state: State::Landing(Landing { token: None, user, repository, op }) })
+                .insert(Call {
+                    state: State::Landing(Landing { token: None, user, repository, op, update_delay: None }),
+                })
                 .expect("bounded landings");
             Alarm::Call(id)
         }

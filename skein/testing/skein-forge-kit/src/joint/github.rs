@@ -23,18 +23,28 @@ struct Peer {
     below: Queue<Down>,
     heads: VecDeque<bool>,
     line_indices: Vec<usize>,
+    log_page: bool,
 }
 pub(super) struct Github {
-    service: Service,
+    pub(super) service: Service,
+    pub(super) log_statuses: Vec<u16>,
+    hooked: bool,
     app: skein_fake_forge_github::app::App,
     verified: skein_fake_forge_github::app::Verified,
     peers: BTreeMap<Token, Peer>,
     pub tally: Tally,
 }
 impl Github {
-    pub fn new(seed: u64) -> Self {
+    pub fn new(seed: u64, deliveries: Option<skein_fake_forge_github::delivery::Config>) -> Self {
+        let hooked = deliveries.is_some();
+        let fake = match deliveries {
+            Some(deliveries) => crate::github::Fake::delivery_log(seed, deliveries),
+            None => crate::github::Fake::new(seed),
+        };
         Self {
-            service: crate::github::Fake::new(seed).into_service(),
+            service: fake.into_service(),
+            log_statuses: Vec::new(),
+            hooked,
             app: skein_fake_forge_github::fixture::app(),
             verified: skein_fake_forge_github::app::Verified::empty(),
             peers: BTreeMap::new(),
@@ -54,10 +64,21 @@ impl Github {
     }
     pub fn tick(&mut self, world: &mut Joint) {
         let env = Self::env(world);
+        if self.hooked {
+            inline::release(&mut self.service, &mut world.domain, &world.fake_env);
+        }
         let owners: Vec<_> = self.owners().collect();
         for owner in owners {
             let peer = self.peers.get_mut(&owner).expect("live peer");
             while let Some(down) = peer.below.pop() {
+                if peer.log_page
+                    && let Down::Send(bytes) = &down
+                    && let Some(code) = bytes.strip_prefix(b"HTTP/1.1 ").and_then(|line| line.get(..3))
+                {
+                    let code = core::str::from_utf8(code).expect("HTTP status bytes").parse().expect("HTTP status");
+                    self.log_statuses.push(code);
+                    peer.log_page = false;
+                }
                 peer.pipe.server_down(down);
             }
             if let Some(up) = peer.pipe.server_up() {
@@ -67,12 +88,13 @@ impl Github {
                 inline::pass(
                     &mut peer.server,
                     &mut self.service,
-                    &mut Lent { domain: &mut world.domain, env: &world.fake_env, hooks: false },
+                    &mut Lent { domain: &mut world.domain, env: &world.fake_env, hooks: self.hooked },
                     &env,
                     &mut peer.above,
                     &mut peer.below,
                 );
                 let Some(call) = peer.server.take_head() else { break };
+                peer.log_page = call.target.starts_with(b"/app/hook/deliveries?");
                 if peer.heads.pop_front().expect("head follows first byte") {
                     world.starts.served += 1;
                 }
@@ -107,6 +129,7 @@ impl Github {
                     below: Queue::with_capacity(64),
                     heads: VecDeque::new(),
                     line_indices: Vec::new(),
+                    log_page: false,
                 };
                 server::start(&mut peer.server, &mut self.service, &env, &mut peer.above, &mut peer.below);
                 assert!(self.peers.insert(owner, peer).is_none(), "fresh connection");

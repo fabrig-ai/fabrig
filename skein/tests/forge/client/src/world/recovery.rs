@@ -15,7 +15,9 @@ impl World {
             );
             assert!(self.iterate(end), "next update sent within the fixture horizon");
             if self.stats.writes > writes {
-                let forge::Event::Call { reply_to, op, .. } = self.to_forge.pop().expect("submitted update");
+                let forge::Event::Call { reply_to, op, .. } = self.to_forge.pop().expect("submitted update") else {
+                    panic!("world uses direct domain updates");
+                };
                 assert!(matches!(op, raw::Op::Write(raw::Write::Update { .. })));
                 self.forge_out.push(forge::Request::Reply { to: reply_to, result: Err(raw::Error::Timeout) });
                 self.take_forge();

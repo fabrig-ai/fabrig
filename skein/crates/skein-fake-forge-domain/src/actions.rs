@@ -180,6 +180,21 @@ pub(crate) fn complete(kept: &mut Kept) {
     }
 }
 
+/// Whether there is no waiting or running work for this commit in the repository.
+pub(crate) fn suite_idle(repository: &Repository, commit: u64) -> bool {
+    if let Some(kept) = repository.runs.get(&commit)
+        && kept.run.state == RunState::Running
+    {
+        return false;
+    }
+    for (_, kept) in &repository.dispatched {
+        if kept.run.commit == commit && kept.run.state == RunState::Running {
+            return false;
+        }
+    }
+    true
+}
+
 pub(crate) fn runs(
     repository: &Repository,
     workflow: Option<&[u8]>,

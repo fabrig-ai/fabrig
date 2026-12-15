@@ -113,12 +113,11 @@ impl Joint {
         shared: Shared,
         checks: raw::Checks,
     ) -> Self {
-        Self::build(seed, cut_chance, Some(config), limits, settings, shared, checks)
+        Self::build(seed, cut_chance, Some(config), limits, settings, shared, checks, None)
     }
     /// Serves the fake GitHub App through this joint's seeded, cutting pipes.
     /// The caller supplies accepted installations and access through `action`,
-    /// or configures access in settings. No hook listener is provided: GitHub
-    /// webhooks come through the delivery log, whose fake is not available here.
+    /// or configures access in settings. No hook listener is provided.
     #[must_use]
     pub fn github(
         seed: u64,
@@ -128,8 +127,23 @@ impl Joint {
         shared: Shared,
         checks: raw::Checks,
     ) -> Self {
-        Self::build(seed, cut_chance, None, limits, settings, shared, checks)
+        Self::build(seed, cut_chance, None, limits, settings, shared, checks, None)
     }
+    /// A GitHub App that logs the hooked repository's events without a listener.
+    #[must_use]
+    pub fn github_with_delivery_log(
+        seed: u64,
+        cut_chance: u32,
+        limits: Limits,
+        settings: Settings,
+        shared: Shared,
+        checks: raw::Checks,
+        deliveries: skein_fake_forge_github::delivery::Config,
+    ) -> Self {
+        assert!(deliveries.endpoint.is_none(), "the GitHub log world has no hook listener");
+        Self::build(seed, cut_chance, None, limits, settings, shared, checks, Some(deliveries))
+    }
+    #[expect(clippy::too_many_arguments, reason = "the fixture builds one of two forge peers with shared bounds")]
     fn build(
         seed: u64,
         cut_chance: u32,
@@ -138,6 +152,7 @@ impl Joint {
         settings: Settings,
         shared: Shared,
         checks: raw::Checks,
+        deliveries: Option<skein_fake_forge_github::delivery::Config>,
     ) -> Self {
         let is_github = config.is_none();
         let mut fake_config = fixtures::fake_config();
@@ -164,7 +179,7 @@ impl Joint {
                 labels: Box::from([]),
                 checks,
                 protection: None,
-                hooked: config.as_ref().is_some_and(|config| config.hooks.is_some()),
+                hooked: deliveries.is_some() || config.as_ref().is_some_and(|config| config.hooks.is_some()),
             },
         );
         fake::grant(&mut domain, path, if is_github { 9 } else { 1 }, raw::Permission::Admin);
@@ -185,7 +200,7 @@ impl Joint {
             hook_waiting: false,
             hook_posts: std::collections::VecDeque::new(),
             service: config.map(|config| Service::new(config, &fake_limits, seed).expect("service")),
-            github: is_github.then(|| github::Github::new(seed)),
+            github: is_github.then(|| github::Github::new(seed, deliveries)),
             fake_env: Env {
                 now: if is_github { Time::from_nanos(wall.as_nanos()) } else { now },
                 wall: if is_github { wall } else { Wall::EPOCH },
@@ -223,7 +238,16 @@ impl Joint {
     pub fn call(&mut self, call: u64, repository: api::Repository, op: api::Op) {
         self.action(Request::Call { call: Token::new(call), repository, op });
     }
-    /// Queue a scripted delivery through the fake's encoder and the real listener.
+    /// The GitHub peer's fake service for scenario control and row inspection.
+    pub fn github_service(&mut self) -> &mut skein_fake_forge_github::Service {
+        &mut self.github.as_mut().expect("GitHub fixture").service
+    }
+    /// HTTP answers on the GitHub App's delivery-page route, excluding whole deliveries.
+    #[must_use]
+    pub fn github_log_statuses(&self) -> &[u16] {
+        &self.github.as_ref().expect("GitHub fixture").log_statuses
+    }
+    /// Queue a scripted delivery through the fake's encoder.
     pub fn hook(&mut self, request: fake::Request) {
         assert!(matches!(request, fake::Request::Hook { .. }), "a delivery, not a reply");
         self.fake_out.push(request);
@@ -373,7 +397,11 @@ impl Joint {
                     }
                 }
                 hook @ fake::Request::Hook { .. } => {
-                    if let Some(post) =
+                    if let Some(github) = &mut self.github {
+                        for post in github.service.hook(&hook, self.env.wall).expect("GitHub hook fits") {
+                            assert!(post.is_none(), "App hook has no endpoint");
+                        }
+                    } else if let Some(post) =
                         self.service.as_mut().expect("Forgejo service").delivery(&hook, &self.protocol_env.limits)
                     {
                         self.hook_posts.push_back(post);

@@ -530,6 +530,7 @@ impl World {
     pub fn queue_hooks(&mut self, count: usize) {
         for _ in 0..count {
             self.forge.borrow_mut().pending.push(domain::Request::Hook {
+                head_moved: false,
                 queue: None,
                 repository: boxed(REPOSITORY),
                 change: api::Change::Push,

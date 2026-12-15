@@ -10,7 +10,7 @@ use connection::Hooked;
 pub struct Webhooks {
     pub listener: Addr,
 }
-/// A delivery hint, naming its webhook or log-read connection for refusal.
+/// A delivery hint, naming its webhook connection or puller for refusal.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Hinted {
     pub connection: Token,

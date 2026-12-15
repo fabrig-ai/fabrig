@@ -182,6 +182,16 @@ deadline.
 - **Not found before the deadline:** the entry waits for it, then looks
   once more. A find that fails is tried again after `backoff`, with no
   ceiling while the entry is uncertain.
+- **An update is looked for sooner,** since GitHub makes it after it
+  answers (`github-operations.md`, 2.2) and the read after the answer
+  may find it not yet made. Until its deadline, an update not found is
+  looked for again on each hint naming its pull request, or naming the
+  branch its pull request heads (`client.md`, section 4), and otherwise at `hinted`,
+  doubling after each look not found to `poll`, never stretched while
+  its repository hears (`client.md`, 4.1). Found, it is made as a find
+  makes it; at its deadline it goes on as above. So an update made late
+  is known within its delivery's latency, or `poll` at most, never its
+  `lifetime`.
 - **Not found after it:** an unrecoverable write is `Outcome::Held`. The
   owner holds its task for a person; the client never sends it again by
   itself. `Remake`, a person's choice, hands the entry back with that rule

@@ -339,7 +339,7 @@ fn operation(service: &Service, request: Request, access: &Access) -> Result<(St
     Ok((stage, Op::Write(write)))
 }
 pub(crate) fn finish(
-    service: &Service,
+    service: &mut Service,
     pending: Pending,
     result: Result<a::Answer, a::Error>,
     reply_to: ReplyTo,
@@ -401,17 +401,8 @@ pub(crate) fn finish(
             );
         }
         Stage::UpdateHead { number, head } => {
-            let a::Answer::Pull(pull) = answer else {
-                return Outcome::Reply(answers::failed());
-            };
-            if reads::commit(pull.commit) != head {
-                return Outcome::Reply(answers::refusal(422, texts::UPDATE_STALE, limits));
-            }
-            return dispatch(
-                Pending { user: pending.user, repository: pending.repository, stage: Stage::Updated },
-                Op::Write(Write::Update { number, style: a::UpdateStyle::Merge }),
-                reply_to,
-            );
+            let pending = Pending { user: pending.user, repository: pending.repository, stage: Stage::Updated };
+            return update(service, pending, number, head, answer, reply_to);
         }
         Stage::Done | Stage::Reviewers(false) => done(200, answer, limits),
         Stage::Updated => done(202, answer, limits),
@@ -442,6 +433,39 @@ fn done(status: u16, answer: a::Answer, limits: &Limits) -> Response {
         return answers::failed();
     };
     answers::response(status, &Body::Done, limits)
+}
+
+fn update(
+    service: &mut Service,
+    pending: Pending,
+    number: u64,
+    head: skein_forge::api::Commit,
+    answer: a::Answer,
+    reply_to: ReplyTo,
+) -> Outcome {
+    let a::Answer::Pull(pull) = answer else {
+        return Outcome::Reply(answers::failed());
+    };
+    if reads::commit(pull.commit) != head {
+        return Outcome::Reply(answers::refusal(422, texts::UPDATE_STALE, &service.limits));
+    }
+    let (min, max) = service.deliveries.update_range();
+    let after = if min == max {
+        min
+    } else {
+        skein_lib::Duration::from_nanos(service.rng.between(min.as_nanos(), max.as_nanos()))
+    };
+    if after == skein_lib::Duration::ZERO {
+        return dispatch(pending, Op::Write(Write::Update { number, style: a::UpdateStyle::Merge }), reply_to);
+    }
+    let event = fake::Event::UpdateAfter {
+        reply_to,
+        user: pending.user,
+        repository: pending.repository.clone(),
+        number,
+        after,
+    };
+    Outcome::Call(crate::service::Pending { rate: None, kind: crate::service::PendingKind::Write(pending) }, event)
 }
 
 fn refused(stage: &Stage, error: a::Error, limits: &Limits, ambiguous: bool) -> Response {

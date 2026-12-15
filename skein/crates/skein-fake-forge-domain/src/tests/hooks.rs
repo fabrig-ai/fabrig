@@ -19,7 +19,12 @@ fn a_job_ending_is_heard_with_its_run_job_and_commit() {
     }
     assert_eq!(
         ends.as_slice(),
-        [Ended { job: JobRef { run: 1, job: 1, attempt: 1 }, commit: work, state: Check::Passed }]
+        [Ended {
+            job: JobRef { run: 1, job: 1, attempt: 1 },
+            commit: work,
+            state: Check::Passed,
+            suite_completed: true
+        }]
     );
 }
 
@@ -156,6 +161,7 @@ pub(super) fn issue_observations(h: &mut Harness) -> u64 {
 pub(super) fn pushed_and_ended(work: u64) -> Box<[Request]> {
     Box::new([
         Request::Hook {
+            head_moved: false,
             queue: None,
             repository: repository(),
             change: Change::Push,
@@ -167,6 +173,7 @@ pub(super) fn pushed_and_ended(work: u64) -> Box<[Request]> {
             ended: None,
         },
         Request::Hook {
+            head_moved: false,
             queue: None,
             repository: repository(),
             change: Change::Job,
@@ -175,9 +182,15 @@ pub(super) fn pushed_and_ended(work: u64) -> Box<[Request]> {
             commit: None,
             by: Some(CI),
             body: None,
-            ended: Some(Ended { job: JobRef { run: 1, job: 1, attempt: 1 }, commit: work, state: Check::Passed }),
+            ended: Some(Ended {
+                job: JobRef { run: 1, job: 1, attempt: 1 },
+                commit: work,
+                state: Check::Passed,
+                suite_completed: true,
+            }),
         },
         Request::Hook {
+            head_moved: false,
             queue: None,
             repository: repository(),
             change: Change::Push,

@@ -224,7 +224,7 @@ pub(crate) fn hint(d: &mut Domain, env: &Env<Limits>, hint: api::Hint) {
             Scan::Due(_) | Scan::Busy(_) | Scan::Waiting(_) => row.hinted = true,
         }
     }
-    crate::outbox::queue::hinted(d, env, &hint);
+    crate::outbox::hinted(d, env, &hint);
 }
 /// A fresh reader may have no kept row relating a pull to its branches or
 /// commits. Without that knowledge those hints fence it conservatively.

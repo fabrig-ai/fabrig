@@ -273,14 +273,39 @@ pub(crate) fn collaborators(repository: &Repository) -> Answer {
     Answer::Collaborators(users.into_boxed())
 }
 
-pub(crate) fn update(
-    domain: &mut Domain,
-    env: &skein_lib::Env<crate::Config>,
+/// A merge update's admission does not write or reserve a commit.
+pub(crate) fn check_merge_update(
+    domain: &Domain,
+    limits: &Limits,
+    repository: &[u8],
+    user: u64,
+    number: u64,
+) -> Result<bool, Error> {
+    let id = *domain.names.get(repository).ok_or(Error::Missing(What::Repository))?;
+    if let Some(target) = update_target(domain, id, user, number, crate::api::UpdateStyle::Merge)? {
+        let _tree = pulls::merged(domain, limits, target.onto, target.head)?;
+        if domain.commits.len() == domain.commits.capacity() {
+            return Err(Error::Full);
+        }
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+struct UpdateTarget {
+    branch: Box<[u8]>,
+    head: u64,
+    onto: u64,
+}
+
+fn update_target(
+    domain: &Domain,
     id: Id<Repository>,
     user: u64,
     number: u64,
     style: crate::api::UpdateStyle,
-) -> Result<Answer, Error> {
+) -> Result<Option<UpdateTarget>, Error> {
     let repository = domain.repositories.get(id).expect("a repository of the forge");
     repository.require(user, crate::api::Permission::Write)?;
     let enabled = match style {
@@ -298,12 +323,25 @@ pub(crate) fn update(
     let onto = *repository.branches.get(&*pull.base).ok_or(Error::Missing(What::Branch))?;
     let head = pull.commit;
     if git::is_ancestor(domain, onto, head) {
-        return Ok(Answer::Done);
+        return Ok(None);
     }
-    let branch = copy_of(&pull.head);
-    if repository.is_protected(&branch) {
+    if repository.is_protected(&pull.head) {
         return Err(Error::Protected);
     }
+    Ok(Some(UpdateTarget { branch: copy_of(&pull.head), head, onto }))
+}
+
+pub(crate) fn update(
+    domain: &mut Domain,
+    env: &skein_lib::Env<crate::Config>,
+    id: Id<Repository>,
+    user: u64,
+    number: u64,
+    style: crate::api::UpdateStyle,
+) -> Result<Answer, Error> {
+    let Some(UpdateTarget { branch, head, onto }) = update_target(domain, id, user, number, style)? else {
+        return Ok(Answer::Done);
+    };
     let merged = match style {
         crate::api::UpdateStyle::Merge => {
             let tree = pulls::merged(domain, &env.limits.limits, onto, head)?;

@@ -1294,7 +1294,15 @@ pub(crate) fn forge_pass(engine: &mut Engine) {
             skein_forge_connection::Event::Resolve { forge, origin } => {
                 crate::forge::github::ask(engine, forge, origin);
             }
-            skein_forge_connection::Event::Fact { fact: skein_forge_connection::Fact::Gap, .. } => {}
+            skein_forge_connection::Event::Fact { forge, fact: skein_forge_connection::Fact::Delivering } => {
+                engine.notes.push(crate::Note::ForgeLogReading { number: forge });
+            }
+            skein_forge_connection::Event::Fact { forge, fact: skein_forge_connection::Fact::LogFailed { error } } => {
+                engine.notes.push(crate::Note::ForgeLogFailed { number: forge, error });
+            }
+            skein_forge_connection::Event::Fact { forge, fact: skein_forge_connection::Fact::Gap } => {
+                engine.notes.push(crate::Note::ForgeLogGap { number: forge });
+            }
             skein_forge_connection::Event::Fact {
                 forge,
                 fact: skein_forge_connection::Fact::IgnoredPush { repository },

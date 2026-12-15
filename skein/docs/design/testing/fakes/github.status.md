@@ -1,6 +1,6 @@
 # github: status
 
-2026-12-12. Where the tree's code lags or departs from [github.md](github.md).
+2026-12-15. Where the tree's code lags or departs from [github.md](github.md).
 
 
 

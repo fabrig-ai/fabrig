@@ -255,7 +255,9 @@ fn pace(hearing: bool) {
     assert_eq!(world.delivery_hints() > 0, hearing);
     assert!(!hearing || gathers > 0, "observed complete hearing gathers");
     // Recorded HTTP envelopes include periodic fresh checks and their run reads (stalls.md, 2.1).
-    let ceilings = if hearing { [51, 10, 2] } else { [52, 6, 4] };
+    // While hearing, the pending pull also gets up to two keep passes a minute:
+    // an item, its comments, the pull and its head status per pass.
+    let ceilings = if hearing { [59, 12, 4] } else { [52, 6, 4] };
     for (count, ceiling) in maxima.into_iter().zip(ceilings) {
         assert!(count <= ceiling, "{hearing}: {maxima:?} > {ceilings:?}");
     }

@@ -969,7 +969,7 @@ pub enum Change {
     /// A comment posted, edited or deleted.
     Comment,
     Review,
-    /// A job ended, passed or failed; never a person's status.
+    /// A job ended; never a person's status.
     Job,
     /// A queue group made or ended, naming its commit.
     Group {
@@ -985,6 +985,8 @@ pub struct Ended {
     pub job: JobRef,
     pub commit: u64,
     pub state: Check,
+    /// No running or waiting job for this commit remains at this end.
+    pub suite_completed: bool,
 }
 
 // A scenario: what a world sets the forge up with.

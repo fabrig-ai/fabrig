@@ -910,6 +910,25 @@ fn an_unkept_installation_only_emits_its_diagnostic() {
     assert!(service.engine.as_ref().expect("engine").drain.is_none());
 }
 
+#[test]
+fn delivery_log_facts_only_emit_diagnostics() {
+    use skein_forge::api::Error;
+    use skein_forge_connection::{Event, Fact};
+    let mut service = fixtures::ready();
+    let engine = service.engine.as_mut().expect("engine");
+    for (forge, fact) in [(1, Fact::Delivering), (2, Fact::LogFailed { error: Error::Timeout }), (1, Fact::Gap)] {
+        engine.forge.above.push(Event::Fact { forge, fact });
+    }
+    crate::engine::forge_pass(engine);
+    assert!(engine.forge.above.is_empty());
+    assert!(engine.events.is_empty());
+    assert_eq!(service.notes().pop(), Some(crate::Note::ForgeLogReading { number: 1 }));
+    assert_eq!(service.notes().pop(), Some(crate::Note::ForgeLogFailed { number: 2, error: Error::Timeout }));
+    assert_eq!(service.notes().pop(), Some(crate::Note::ForgeLogGap { number: 1 }));
+    assert!(service.notes().is_empty());
+    assert_eq!(service.end(), None);
+}
+
 fn assert_records_untouched(service: &mut crate::Service, kept: &skein_lib::List<(u64, skein_lib::Secret)>) {
     use jig_protocol_store::{SecretOwner, Secrets};
     for (number, original) in kept {

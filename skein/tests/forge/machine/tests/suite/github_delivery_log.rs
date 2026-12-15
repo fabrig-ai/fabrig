@@ -2,7 +2,7 @@ use skein_forge::{api, forgejo::document::Body, github::delivery::Delivery};
 use skein_forge_connection::{Event, Fact, Limits, Request, Stopped};
 use skein_forge_machine_world::{
     fixtures::{self, FORGE},
-    machine::{Answer, Machine},
+    machine::{Answer, Machine, Response},
 };
 use skein_lib::Duration;
 
@@ -26,10 +26,13 @@ const START: [&str; 5] = [
 const REPO: api::Repository = api::Repository { forge: FORGE, repository: 2 };
 
 fn world(pages: u32, catch_up: Duration) -> Machine {
+    scripted_world(pages, catch_up, [])
+}
+fn scripted_world<const N: usize>(pages: u32, catch_up: Duration, answers: [Answer; N]) -> Machine {
     let limits =
         Limits { inner: PAGE_ROWS, log_poll: LOG_POLL, log_pages: pages, log_catch_up: catch_up, ..fixtures::limits() };
-    let mut world =
-        Machine::github(SEED, limits, fixtures::github_settings(), START.into_iter().map(Answer::served).collect());
+    let script = START.into_iter().map(Answer::served).chain(answers).collect();
+    let mut world = Machine::github(SEED, limits, fixtures::github_settings(), script);
     world.action(Request::Installations { forge: FORGE, accepted: Box::from([1]) });
     world.action(Request::Connect { forge: FORGE, access: fixtures::github_access() });
     world.run_for(SECOND);
@@ -63,6 +66,17 @@ fn hints(world: &Machine) -> Vec<api::Hint> {
 fn issue(number: u64) -> api::Hint {
     api::Hint { repository: REPO, change: api::Change::Item(number), key: None }
 }
+fn assert_facts(world: &Machine, expected: &[Fact]) {
+    let observed: Vec<_> = world
+        .facts()
+        .iter()
+        .map(|event| match event {
+            Event::Fact { forge: FORGE, fact } => fact.clone(),
+            other => panic!("expected a fact for forge {FORGE}, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(observed, expected);
+}
 fn finish(world: &mut Machine) {
     assert!(world.script_done(), "every expected read made");
     assert!(world.close());
@@ -77,7 +91,7 @@ fn github_first_log_poll_keeps_newest_without_older_hints() {
     }
     poll(&mut world, vec![FIRST.into()]);
     assert_eq!(hints(&world).len(), 0);
-    assert!(world.facts().is_empty());
+    assert_facts(&world, &[Fact::Delivering]);
     // The next poll stops at the newest guid, leaving the older rows unread.
     let id = release(&mut world, 4);
     poll(&mut world, vec![FIRST.into(), delivery(id)]);
@@ -93,7 +107,7 @@ fn github_log_pages_to_kept_guid_hinting_newest_first_once() {
     poll(&mut world, vec![FIRST.into(), delivery(ids[2]), delivery(ids[1]), next(ids[1]), delivery(ids[0])]);
     poll(&mut world, vec![FIRST.into()]);
     assert_eq!(hints(&world), vec![issue(4), issue(3), issue(2)]);
-    assert!(world.facts().is_empty());
+    assert_facts(&world, &[Fact::Delivering]);
     finish(&mut world);
 }
 
@@ -107,8 +121,7 @@ fn github_log_page_bound_reports_one_gap_and_rereads_installations() {
     poll(&mut world, requests);
     poll(&mut world, vec![FIRST.into()]);
     assert_eq!(hints(&world), vec![issue(4), issue(3)]);
-    assert_eq!(world.facts().len(), 1);
-    assert!(matches!(world.facts()[0], Event::Fact { forge: FORGE, fact: Fact::Gap }));
+    assert_facts(&world, &[Fact::Delivering, Fact::Gap]);
     finish(&mut world);
 }
 
@@ -124,8 +137,7 @@ fn github_log_age_bound_reports_one_gap_and_rereads_installations() {
     poll(&mut world, requests);
     poll(&mut world, vec![FIRST.into()]);
     assert_eq!(hints(&world).len(), 0);
-    assert_eq!(world.facts().len(), 1);
-    assert!(matches!(world.facts()[0], Event::Fact { forge: FORGE, fact: Fact::Gap }));
+    assert_facts(&world, &[Fact::Delivering, Fact::Gap]);
     finish(&mut world);
 }
 
@@ -149,7 +161,7 @@ fn github_log_304_preserves_validator_and_kept_guid() {
     let id = release(&mut world, 2);
     poll(&mut world, vec![FIRST.into(), delivery(id)]);
     assert_eq!(hints(&world), vec![issue(2)]);
-    assert!(world.facts().is_empty());
+    assert_facts(&world, &[Fact::Delivering]);
     finish(&mut world);
 }
 
@@ -164,7 +176,36 @@ fn github_redelivery_is_skipped_and_never_kept_as_newest() {
     let latest = release(&mut world, 3);
     poll(&mut world, vec![FIRST.into(), delivery(latest), next(redelivery)]);
     assert_eq!(hints(&world), vec![issue(2), issue(3)]);
-    assert!(world.facts().is_empty());
+    assert_facts(&world, &[Fact::Delivering]);
+    finish(&mut world);
+}
+
+#[test]
+fn github_log_facts_track_failure_runs_and_304_recovery() {
+    const EMPTY: &[u8] =
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\nETag: \"empty\"\r\n\r\n[]";
+    const FAILED: &[u8] = b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n";
+    const MISSING: &[u8] = b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+    const UNCHANGED: &[u8] = b"HTTP/1.1 304 Not Modified\r\nETag: \"empty\"\r\n\r\n";
+    let answers = [EMPTY, EMPTY, FAILED, MISSING, UNCHANGED, UNCHANGED, MISSING]
+        .map(|bytes| Answer { request: FIRST, response: Response::Bytes(bytes.to_vec()) });
+    let mut world = scripted_world(2, CATCH_UP, answers);
+    assert_facts(&world, &[]);
+    let mut expected = Vec::new();
+    for fact in [
+        Some(Fact::Delivering),
+        None,
+        Some(Fact::LogFailed { error: api::Error::Timeout }),
+        None,
+        Some(Fact::Delivering),
+        None,
+        Some(Fact::LogFailed { error: api::Error::Missing }),
+    ] {
+        world.run_for(LOG_POLL);
+        expected.extend(fact);
+        assert_facts(&world, &expected);
+    }
+    assert_eq!(world.hints(), []);
     finish(&mut world);
 }
 
@@ -177,5 +218,6 @@ fn github_log_401_stops_the_forge_with_key_refused() {
     world.run_for(LOG_POLL);
     assert_eq!(world.stopped(), Some((FORGE, Stopped::KeyRefused)));
     assert_eq!(hints(&world).len(), 0);
+    assert_facts(&world, &[Fact::Delivering]);
     finish(&mut world);
 }
