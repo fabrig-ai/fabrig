@@ -133,6 +133,7 @@ enum StepStage {
     Reviews(u32),
     FollowCheck(crate::follow_check::ReadKind),
     WalkBase,
+    ReviewBase,
     Paths,
     TemperProbe,
     TemperDir,
@@ -166,6 +167,7 @@ pub(crate) struct PendingStep {
     behind: Option<crate::ReadBehind>,
     base_tip: Option<skein_forge::api::Commit>,
     base_read: Option<skein_forge::api::Commit>,
+    review_base: Option<skein_forge::api::Commit>,
     close_landing: Option<skein_forge::api::Commit>,
     pull: Option<skein_forge::api::Pull>,
     pull_ci: bool,
@@ -208,6 +210,7 @@ impl PendingStep {
 pub(crate) struct ReviewHead {
     head: Option<skein_forge::api::Commit>,
     touched: crate::Touched,
+    base: Option<skein_forge::api::Commit>,
     since: Option<skein_lib::Wall>,
 }
 
@@ -929,6 +932,19 @@ impl Domain {
         gate_touched(self, row, self.touched_at(row))
     }
 
+    /// The base pinned by the decision that asks a direct gate (direct.md, 5).
+    #[must_use]
+    pub fn review_base(&self, row: &ChangeRow, head: skein_forge::api::Commit) -> Option<skein_forge::api::Commit> {
+        if let change::State::Judging { .. } = row.change.state {
+            return brief::prefix_base(self, row, head);
+        }
+        if row.pull.is_some() || row.change.last_head != Some(head) {
+            return None;
+        }
+        let kept = self.review_heads.get(&row.task)?;
+        if kept.head == Some(head) { kept.base } else { None }
+    }
+
     pub(crate) fn touched_at(&self, row: &ChangeRow) -> crate::Touched {
         match self.review_heads.get(&row.task) {
             Some(kept) if kept.head == row.change.last_head && !row.frozen() => kept.touched,
@@ -948,10 +964,11 @@ impl Domain {
             Some(kept) => {
                 kept.head = head;
                 kept.touched = touched;
+                kept.base = None;
             }
             None => {
                 self.review_heads
-                    .insert(task, ReviewHead { head, touched, since: None })
+                    .insert(task, ReviewHead { head, touched, base: None, since: None })
                     .expect("one head per bounded live change");
             }
         }
@@ -977,7 +994,12 @@ impl Domain {
                     self.review_heads
                         .insert(
                             task,
-                            ReviewHead { head: facts.head, touched: crate::Touched::UNKNOWN, since: Some(wall) },
+                            ReviewHead {
+                                head: facts.head,
+                                touched: crate::Touched::UNKNOWN,
+                                base: None,
+                                since: Some(wall),
+                            },
                         )
                         .expect("one head per bounded live change");
                 }
@@ -2776,7 +2798,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             };
             let source = planned.source;
             let max_job_bytes = match source {
-                crate::BriefSource::Document => env.limits.client.answer_bytes,
+                crate::BriefSource::Document | crate::BriefSource::Change { .. } => env.limits.client.answer_bytes,
                 crate::BriefSource::Ci { .. } => env.limits.client.answer_bytes.min(ci_budget / 5).max(1),
                 crate::BriefSource::Home { .. }
                 | crate::BriefSource::Documents { .. }
@@ -2789,6 +2811,8 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
                 | crate::BriefSource::DecidedItems { .. }
                 | crate::BriefSource::Request { .. }
                 | crate::BriefSource::Reviews { .. }
+                | crate::BriefSource::ChangeReviews { .. }
+                | crate::BriefSource::ChangeLandingFailure { .. }
                 | crate::BriefSource::Pull { .. } => 0,
             };
             held::gather(d, section, source, planned.partner, parts, bytes, max_job_bytes, env.limits.brief_bytes, out);
@@ -6068,6 +6092,7 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
         behind: None,
         base_tip: None,
         base_read: None,
+        review_base: None,
         close_landing: None,
         pull: None,
         pull_ci: false,
@@ -6247,6 +6272,7 @@ fn judge_verified(
         behind: None,
         base_tip: Some(merge),
         base_read: Some(merge),
+        review_base: None,
         close_landing: None,
         pull: None,
         pull_ci: false,
@@ -6910,6 +6936,22 @@ fn step_read(
                 step_paths(d, env, owner, pending, out);
                 return;
             }
+        }
+        StepStage::ReviewBase => {
+            let pair = step_pair(row, &pending).expect("review's base and head were read");
+            match result {
+                Ok(answer) => pending.review_base = Some(pair.with_merge_base(Some(&answer), None).before),
+                Err(skein_forge::api::Error::TooLarge(_)) => {
+                    pending.review_base = Some(pair.with_merge_base(None, None).before);
+                }
+                Err(_) if !pending.woken => {
+                    wait_for_forge(d, env, &pending, Some(change_reads::retry_at(env)), out);
+                    return;
+                }
+                Err(_) => {}
+            }
+            finish_step(d, env, pending, out);
+            return;
         }
         StepStage::WalkBase => {
             walk_step(d, env, owner, pending, result.ok().as_ref(), out);
@@ -8107,6 +8149,28 @@ fn decide_step(
         if temper_dir::needs_probe(d, &row, &pending, &stepped.decision) {
             temper_dir::probe(d, env, pending, out);
             return;
+        }
+        if let change::Decision::Delegate(change::Delegate::Gate { number, head }) = stepped.decision
+            && number != change::FOLLOW_CHECK_GATE
+            && row.pull.is_none()
+            && let change::State::Gating { .. } = stepped.change.state
+            && let Some(pair) = step_pair(&row, &pending)
+            && pair.after == head
+        {
+            if pending.review_base.is_none() {
+                if contains_walk_base(&row, &pending, pair) {
+                    pending.review_base = Some(pair.before);
+                } else {
+                    pending.stage = StepStage::ReviewBase;
+                    d.sequence = d.sequence.checked_add(1).expect("owner ids fit");
+                    let owner = Token::new(d.sequence | (1_u64 << 62));
+                    arm_gather(d, env, &pending, out);
+                    d.steps.insert(owner, pending).expect("one step per change");
+                    gather_read(d, env, owner, pair.repository, pair.comparison(), out);
+                    return;
+                }
+            }
+            d.review_heads.get_mut(&row.task).expect("step kept its review head").base = pending.review_base;
         }
         if let Some(source) = pending.source_tip
             && let change::Decision::Effect(change::Effect::Update { base, .. }) = stepped.decision

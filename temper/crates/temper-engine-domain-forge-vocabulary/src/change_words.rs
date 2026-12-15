@@ -272,7 +272,29 @@ fn review_failure(row: &forge::ChangeRow, number: u64, head: skein_forge::api::C
     None
 }
 
-/// domain/forge/change/gates.md, 1: identity precedes the change's words and pull section.
+/// A direct gate's comparison base, kept in its task like a resolution's base (direct.md, 5).
+pub const REVIEW_BASE_PARAMETER: u32 = 6;
+
+#[must_use]
+pub fn review_base_parameter(parameters: &[tasks::Parameter]) -> Option<forge::BriefCommit> {
+    for parameter in parameters {
+        if let tasks::Parameter::Bytes { name: REVIEW_BASE_PARAMETER, value } = parameter {
+            if value.len() != 40 && value.len() != 64 {
+                return None;
+            }
+            let mut commit = [0; 32];
+            for (&[high, low], byte) in value.as_chunks::<2>().0.iter().zip(commit.iter_mut()) {
+                *byte = skein_lib::bytes::hex_value(high)?
+                    .checked_mul(16)?
+                    .checked_add(skein_lib::bytes::hex_value(low)?)?;
+            }
+            return Some(forge::BriefCommit(commit));
+        }
+    }
+    None
+}
+
+/// domain/forge/change/gates.md, 1: identity precedes the change's words and change section.
 pub fn review_words(
     row: &forge::ChangeRow,
     gate: u64,
@@ -296,20 +318,30 @@ pub fn review_words(
         append(&mut words, b"\n");
     }
     let (pull, branch, base) = if let forge_change::State::Judging { target, .. } = &row.change.state {
-        (target.pull, target.branch.as_ref(), target.base.as_ref())
+        (Some(target.pull), target.branch.as_ref(), target.base.as_ref())
     } else {
-        (row.pull?, row.branch.as_ref(), row.base.as_ref())
+        (row.pull, row.branch.as_ref(), row.base.as_ref())
     };
-    let number = skein_lib::Decimal::of(pull);
+    let direct = review_base_parameter(parameters);
+    let digits;
+    let direct_base;
+    let (pull_opening, number, base) = if let Some(commit) = direct {
+        direct_base = commit_text(&commit.0);
+        (b"".as_slice(), b"".as_slice(), direct_base.as_ref())
+    } else {
+        digits = skein_lib::Decimal::of(pull?);
+        (b"\nPull request: #".as_slice(), digits.as_bytes(), base)
+    };
     let head = commit_text(head);
     let lens = review_lens(row, gate);
     let (lens_opening, lens, lens_end): (&[u8], &[u8], &[u8]) = match lens {
         Some(lens) => (b"Judge it by this lens: ", lens, b"\n"),
         None => (b"", b"", b""),
     };
-    let identity: [&[u8]; 12] = [
-        b"Review this change at the named head\nPull request: #",
-        number.as_bytes(),
+    let identity: [&[u8]; 13] = [
+        b"Review this change at the named head",
+        pull_opening,
+        number,
         b"\nBranch: ",
         branch,
         b"\nBase: ",
@@ -328,9 +360,14 @@ pub fn review_words(
         }
         append(&mut words, part);
     }
+    append(&mut words, b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. ");
     append(
         &mut words,
-        b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. Its pull request's title, supporting evidence: ",
+        if direct.is_some() {
+            b"Its title, supporting evidence: "
+        } else {
+            b"Its pull request's title, supporting evidence: "
+        },
     );
     append(&mut words, &row.title);
     Some(words.into_boxed())
@@ -458,11 +495,18 @@ pub const CONTEXT_OPENING: &[u8] = b"\n\nThis change's current spec and rulings:
 const RULINGS_LABEL: &[u8] = b"\nRulings, newest first:";
 const DEPLOYMENT_DECISION: &[u8] = b"\nNobody is asked about this change: decide what your spec leaves open, and say in your report what you decided and why.";
 
-fn context_opening(task: u64, revision: u64, deployment: bool) -> Box<[u8]> {
+fn context_opening(task: u64, revision: u64, deployment: bool, direct: bool) -> Box<[u8]> {
     skein_lib::bytes::concat(&[
-        CONTEXT_OPENING, skein_lib::Decimal::of(task).as_bytes(), b" at spec revision ",
+        CONTEXT_OPENING,
+        skein_lib::Decimal::of(task).as_bytes(),
+        b" at spec revision ",
         skein_lib::Decimal::of(revision).as_bytes(),
-        b". They come first: its original request, its pull request's title and body, and CI's and reviews' remarks are supporting evidence, and where they differ from these, follow these. To preserve the requested change is to preserve it as its current spec and rulings state it.",
+        if direct {
+            b". They come first: its original request, title and producer's report, and CI's and reviews' remarks"
+        } else {
+            b". They come first: its original request, its pull request's title and body, and CI's and reviews' remarks"
+        },
+        b" are supporting evidence, and where they differ from these, follow these. To preserve the requested change is to preserve it as its current spec and rulings state it.",
         if deployment { DEPLOYMENT_DECISION } else { b"" },
     ])
 }
@@ -501,7 +545,7 @@ pub fn context_fixed(
     questions: &forge_change::Questions,
     producer: bool,
 ) -> usize {
-    let opening = context_opening(task, revision, false);
+    let opening = context_opening(task, revision, false, false);
     context_fixed_with_opening(task, revision, request, questions, producer, &opening)
 }
 
@@ -536,7 +580,7 @@ pub fn change_context(
     producer: bool,
     room: usize,
 ) -> Option<Box<[u8]>> {
-    let opening = context_opening(task, revision, false);
+    let opening = context_opening(task, revision, false, false);
     context_with_opening(task, revision, request, questions, producer, &opening, room)
 }
 
@@ -656,7 +700,12 @@ pub fn delegate_words(
         tasks::Party::Deployment { .. } => true,
         tasks::Party::Task(_) | tasks::Party::Person(_) => false,
     };
-    let opening = context_opening(row.task, revision, deployment);
+    let direct = if let Delegate::Gate { .. } = kind {
+        review_base_parameter(parameters).is_some()
+    } else {
+        kind != &Delegate::Produce && row.pull.is_none()
+    };
+    let opening = context_opening(row.task, revision, deployment, direct);
     if *kind == Delegate::Produce {
         return production_words_with_opening((revision, request), row, questions, &opening, bound);
     }
@@ -691,7 +740,7 @@ pub fn production_words(
     questions: &forge_change::Questions,
     bound: u32,
 ) -> Option<Box<[u8]>> {
-    let opening = context_opening(row.task, revision, false);
+    let opening = context_opening(row.task, revision, false, false);
     production_words_with_opening((revision, words), row, questions, &opening, bound)
 }
 

@@ -1,6 +1,6 @@
 //! Decisions about a change's current delegates, and its held and ended results.
 use alloc::boxed::Box;
-use forge::change_words::{CONTEXT_OPENING, delegate_words, repair_flake, repair_no_test};
+use forge::change_words::{CONTEXT_OPENING, REVIEW_BASE_PARAMETER, delegate_words, repair_flake, repair_no_test};
 use forge::commit_text;
 use forge::routing::{append, child_authority, decimal, gate_executor};
 use jig_domain_contract::procedures::{self, Delegate, ProcedureStep, StepEnd};
@@ -863,6 +863,11 @@ pub fn change_delegate(
         forge_change::Delegate::Gate { number, head } => {
             parameters.push(tasks::Parameter::Number { name: 7, value: number }).ok()?;
             parameters.push(tasks::Parameter::Bytes { name: 8, value: commit_text(&head) }).ok()?;
+            if let Some(base) = forge.review_base(row, head) {
+                parameters
+                    .push(tasks::Parameter::Bytes { name: REVIEW_BASE_PARAMETER, value: commit_text(&base) })
+                    .ok()?;
+            }
             let mut found = None;
             for gate in &row.change.gates {
                 if gate.number == number {

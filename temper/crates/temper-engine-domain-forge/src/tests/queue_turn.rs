@@ -87,6 +87,7 @@ pub(super) fn pending(task: u64) -> PendingStep {
         behind: None,
         base_tip: Some(BASE),
         base_read: Some(BASE),
+        review_base: None,
         close_landing: None,
         pull: Some(fixtures::open_pull()),
         pull_ci: true,

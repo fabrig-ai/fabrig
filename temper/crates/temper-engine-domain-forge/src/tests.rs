@@ -9,6 +9,7 @@ mod admission;
 mod adoption;
 mod applications;
 mod binding;
+mod brief_direct;
 mod brief_document;
 mod catching_up_changes;
 mod catching_up_outbox;

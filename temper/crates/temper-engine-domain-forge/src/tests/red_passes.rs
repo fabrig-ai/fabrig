@@ -81,6 +81,7 @@ fn merged_pull() -> PendingStep {
         behind: None,
         base_tip: Some(FIRST),
         base_read: Some(FIRST),
+        review_base: None,
         close_landing: None,
         pull: Some(skein_forge::api::Pull {
             number: 1,

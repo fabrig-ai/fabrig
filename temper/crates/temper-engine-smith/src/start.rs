@@ -49,6 +49,7 @@ pub fn section(section: &engine::BriefSection) -> run::Section {
         engine::BriefKind::Forge(engine::ForgeBriefKind::Ci) => b"CI",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Reviews) => b"Reviews",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Pull) => b"Pull request",
+        engine::BriefKind::Forge(engine::ForgeBriefKind::Change) => b"Change",
         engine::BriefKind::Forge(engine::ForgeBriefKind::Findings) => b"Findings you fix",
         engine::BriefKind::Forge(engine::ForgeBriefKind::DecidedItems) => b"What may be decided for your person",
     };

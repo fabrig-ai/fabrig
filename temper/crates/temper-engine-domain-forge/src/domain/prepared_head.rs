@@ -107,6 +107,7 @@ pub(super) fn answered(
         | StepStage::CatchUp
         | StepStage::Reviews(_)
         | StepStage::FollowCheck(_)
+        | StepStage::ReviewBase
         | StepStage::WalkBase
         | StepStage::Paths
         | StepStage::TemperProbe

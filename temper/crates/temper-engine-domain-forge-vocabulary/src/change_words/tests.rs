@@ -473,6 +473,28 @@ fn a_review_never_starts_with_a_cut_pull_identity() {
     assert!(super::review_words(&change_row(None), 1, &SHA1, &parameters, bound, TOUCHED).is_none());
 }
 
+#[test]
+fn a_direct_review_names_both_commits_before_lens_verdict_and_title() {
+    let (mut row, gate) = lensed_review();
+    row.pull = None;
+    let parameters =
+        [super::tasks::Parameter::Bytes { name: super::REVIEW_BASE_PARAMETER, value: COMMITS[0].1.into() }];
+    let words = super::review_words(&row, gate, &SHA256, &parameters, 1024, TOUCHED).unwrap();
+    let identity = word_parts(&[
+        b"Review this change at the named head\nBranch: temper/7\nBase: ",
+        COMMITS[0].1,
+        b"\nHead: ",
+        COMMITS[1].1,
+        b"\nJudge it by this lens: data safety\nWay gate `review` reviews separately because it has its own lens.\n",
+    ]);
+    let expected = word_parts(&[
+        &identity,
+        b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. Its title, supporting evidence: ",
+        &row.title,
+    ]);
+    assert_eq!(words, expected);
+}
+
 fn lensed_review() -> (super::forge::ChangeRow, u64) {
     use super::forge::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements, way_gate, way_gate_number};
     use super::forge_change::Freshness;

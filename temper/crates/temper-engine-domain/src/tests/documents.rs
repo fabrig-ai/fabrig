@@ -381,6 +381,72 @@ fn a_completed_changes_delegate_plans_no_forge_sections() {
     }
 }
 
+#[test]
+fn a_direct_delegates_plan_uses_a_change_section_even_for_a_persons_gate() {
+    const PARENT: u64 = 7;
+    const TASK: u64 = 8;
+    const HEAD: [u8; 32] = [1; 32];
+    const BASE: [u8; 32] = [2; 32];
+    const GATE: u64 = 9;
+    let gate = change::Delegate::Gate { number: GATE, head: HEAD };
+    for (delegate, executor, base, reason) in [
+        (gate.clone(), tasks::Executor::Agent { charter: 1 }, Some(forge::BriefCommit(BASE)), None),
+        (gate, tasks::Executor::Person(tasks::PersonAddress::Role(1)), Some(forge::BriefCommit(BASE)), None),
+        (
+            change::Delegate::Repair(change::Repair::Gate(GATE)),
+            tasks::Executor::Agent { charter: 1 },
+            None,
+            Some(forge::BriefSource::ChangeReviews { task: PARENT, head: forge::BriefCommit(HEAD) }),
+        ),
+        (change::Delegate::Resolve { base: BASE }, tasks::Executor::Agent { charter: 1 }, None, None),
+    ] {
+        let (mut domain, env) = root(8, Box::new([]));
+        let mut row = super::change_row::change_row(None);
+        row.task = PARENT;
+        row.change.task = PARENT;
+        row.change.last_head = Some(HEAD);
+        row.delegate = Some((TASK, delegate));
+        restore_forge_change(&mut domain, &env, row);
+        let mut plan = super::brief_plan(&env, TASK, tasks::Party::Task(PARENT), PARENT, Box::new([]));
+        plan.executor = executor;
+        if let Some(base) = base {
+            plan.spec.parameters = Box::new([tasks::Parameter::Bytes {
+                name: forge::change_words::REVIEW_BASE_PARAMETER,
+                value: forge::commit_text(&base.0),
+            }]);
+        }
+        ask(&mut domain, &env, parts::Ask::Plan(Box::new(plan)));
+        let partner = if let Some(expected) = reason {
+            let Some(Work::Forge(forge::Event::PlanBrief { section, source, partner: None })) = domain.work.pop()
+            else {
+                panic!("a gate repair's reason is planned first");
+            };
+            assert_eq!(source, expected);
+            Some(section)
+        } else {
+            None
+        };
+        let (section, source, paired) = match domain.work.pop() {
+            Some(Work::Forge(forge::Event::PlanBrief { section, source, partner })) => (section, source, partner),
+            work => panic!("a change section is registered before the plan: {work:?}"),
+        };
+        assert_eq!(paired, partner);
+        assert_eq!(source, forge::BriefSource::Change { task: PARENT, head: forge::BriefCommit(HEAD), base });
+        let sections = take_plan(&mut domain, TASK);
+        let mut change = None;
+        for candidate in &sections {
+            if candidate.token == section {
+                change = Some(candidate);
+                break;
+            }
+        }
+        let change = change.unwrap();
+        assert_eq!(change.name, b"change");
+        assert!(change.required);
+        assert_eq!(change.limit, env.limits.brief.budgets.pull);
+    }
+}
+
 fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -> u64 {
     use jig_domain_link as link;
     use skein_lib::Duration;
