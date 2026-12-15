@@ -38,10 +38,10 @@ fn task_choice() -> TaskLlm {
 }
 /// The choice as `choice()` names it: `careful` at `high`, with `quick` for sub-agents.
 fn assert_named(choice: &w::LlmChoice) {
-    assert_eq!(choice.main.model.as_ref(), b"careful");
-    assert_eq!(choice.main.effort.as_deref(), Some(b"high".as_slice()));
-    assert_eq!(choice.subagents.len(), 1);
-    let subagent = choice.subagents.get(0).unwrap();
+    let main = choice.main.as_ref().unwrap();
+    assert_eq!(main.model.as_ref(), b"careful");
+    assert_eq!(main.effort.as_deref(), Some(b"high".as_slice()));
+    let [subagent] = choice.subagents.as_ref().unwrap().as_slice() else { panic!("one sub-agent") };
     assert_eq!((subagent.model.as_ref(), (&subagent.effort)), (b"quick".as_slice(), &None));
 }
 fn project(record: &w::Me, at: usize) -> w::MeProject {
@@ -260,7 +260,7 @@ fn settings_template(main: c::ModelEffort, subagents: skein_lib::List<c::ModelEf
     let mut item = jig_client_test_records::settings::settings_change().items.get(1).unwrap().clone();
     let c::SettingEdit::Set(set) = &mut item.edit else { panic!("set template") };
     let c::SettingValue::Template(template) = &mut set.value else { panic!("template") };
-    template.llm = Some(c::LlmChoice { later: None, account: None, main, subagents });
+    template.llm = Some(c::LlmChoice { later: None, account: None, main: Some(main), subagents: Some(subagents) });
     item
 }
 fn settings_charter(model: &[u8], effort: &[u8], alternative: bool) -> c::SettingItem {
@@ -696,4 +696,101 @@ fn a_worker_wait_crosses_task_bytes_with_its_wall_nanoseconds() {
     let decoded = w::Task::decode(&limits, &mut Reader::new(&bytes)).unwrap();
     let client = jig_client_protocol_link::translate::documents::task(decoded, &fixtures::client_limits()).unwrap();
     assert_eq!(client.run_wait, Some(c::TaskRunWait::Worker { worker: 2, until }));
+}
+
+#[test]
+fn new_tasks_and_amendments_preserve_left_and_empty_members() {
+    use jig_domain_people::operations::{Amending, Batch, Op};
+    let models = fixtures::models();
+    let limits = fixtures::wire();
+    for (subagents, expected_subagents) in
+        [(None, None), (Some(skein_lib::List::with_capacity(0)), Some(Box::default()))]
+    {
+        let expected = p::LlmChoice {
+            account: None,
+            main: None,
+            subagents: expected_subagents,
+            later: Some(p::LlmLater { main: None, subagents: None }),
+        };
+        let choice = w::LlmChoice {
+            account: None,
+            main: None,
+            subagents,
+            later: Some(w::LlmLater { main: None, subagents: None }),
+        };
+        let created = translate::asks::ask(create(choice.clone()), &models, &limits).unwrap();
+        let Some(Op::Create { batch: Batch::People(batch) }) = created.single() else { panic!("create") };
+        assert_eq!(batch[0].llm.as_ref(), Some(&expected));
+        let amended = translate::asks::ask(w::Ask::Amend(amend(choice)), &models, &limits).unwrap();
+        let Some(Op::Amend { change: Amending::People { amendment, .. }, .. }) = amended.single() else {
+            panic!("amend")
+        };
+        assert_eq!(amendment.llm.as_ref(), Some(&expected));
+    }
+}
+
+#[test]
+fn a_decision_naming_nothing_keeps_its_choice() {
+    let value = t::Line::Decided {
+        revision: 5,
+        proposal: None,
+        llm: Some(Box::new(t::DecidedLlm { account: None, main: None, subagents: None, later: None })),
+    };
+    assert_eq!(
+        translate::activity::activity_to_record(&value).unwrap(),
+        w::Activity::Decided(w::ActivityDecided {
+            revision: 5,
+            proposal: None,
+            llm: Some(w::LlmChoice { account: None, main: None, subagents: None, later: None }),
+        })
+    );
+}
+
+#[test]
+fn a_partial_template_choice_round_trips_from_settings_to_me() {
+    use jig_domain_core_vocabulary::settings::{Edit, Value};
+    use skein_lib::List;
+    let models = fixtures::models();
+    let limits = fixtures::wire();
+    let main = c::ModelEffort { model: text(b"careful"), effort: Some(text(b"high")), speed: None };
+    let mut item = settings_template(main, List::with_capacity(0));
+    let c::SettingEdit::Set(set) = &mut item.edit else { panic!("set") };
+    let c::SettingValue::Template(template) = &mut set.value else { panic!("template") };
+    let choice = template.llm.as_mut().unwrap();
+    choice.later = Some(c::LlmLater { main: choice.main.take(), subagents: None });
+    let expected = choice.clone();
+    let [w::Ask::ChangeSettings(request), _] = settings_requests(Box::new([item])) else { panic!("settings change") };
+    let change = translate::settings::change(request, &models, &limits).unwrap();
+    let Edit::Set(Value::Template(template)) = &change.items[0].edit else { panic!("translated template") };
+    assert_eq!(
+        template.llm,
+        Some(t::LlmChoice {
+            account: None,
+            main: None,
+            subagents: Some(Box::default()),
+            later: Some(t::LlmLater {
+                main: Some(t::ModelEffort { model: 0, effort: Some(1), speed: None }),
+                subagents: None
+            }),
+        })
+    );
+    let mut frame = fixtures::frame_two_projects();
+    frame.projects.get_mut(0).unwrap().templates = List::from_boxed(Box::new([template.as_ref().clone()]));
+    let record = translate::owner::frame(&frame, fixtures::SIGN_IN_EXPIRES, &models, &limits).unwrap();
+    let me = jig_client_protocol_link::translate::documents::frame(record, &fixtures::client_limits()).unwrap();
+    let templates = &me.projects.get(0).unwrap().templates;
+    assert_eq!(templates.get(0).unwrap().llm, Some(expected));
+}
+
+#[test]
+fn refusal_checks_only_named_members_in_a_partial_choice() {
+    let mut choice = w::LlmChoice {
+        account: None,
+        main: None,
+        subagents: None,
+        later: Some(w::LlmLater { main: None, subagents: None }),
+    };
+    assert_eq!(translate::llm::refused(&create(choice.clone()), &[], &fixtures::wire()).unwrap(), None);
+    choice.later.as_mut().unwrap().subagents = fixtures::llm_choice(b"careful", None, b"absent").subagents;
+    assert_eq!(refused(&w::Ask::Amend(amend(choice))), (None, named(b"absent", w::LlmWhy::Unconfigured)));
 }

@@ -480,11 +480,11 @@ fn a_client_reads_the_decisions_choice_without_a_catalogue() {
             proposal: None,
             llm: Some(c::LlmChoice {
                 account: Some(ACCOUNT),
-                main: c::ModelEffort { model: text(MODEL), effort: Some(text(EFFORT)), speed: Some(text(SPEED)) },
-                subagents,
+                main: Some(c::ModelEffort { model: text(MODEL), effort: Some(text(EFFORT)), speed: Some(text(SPEED)) }),
+                subagents: Some(subagents),
                 later: Some(c::LlmLater {
-                    main: c::ModelEffort { model: text(LATER), effort: None, speed: None },
-                    subagents: List::with_capacity(0),
+                    main: Some(c::ModelEffort { model: text(LATER), effort: None, speed: None }),
+                    subagents: Some(List::with_capacity(0)),
                 }),
             })
         }

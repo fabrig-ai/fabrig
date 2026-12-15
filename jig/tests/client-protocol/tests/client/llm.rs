@@ -75,12 +75,12 @@ fn me_names_the_models_a_create_chooses_from_and_the_task_shows_the_choice() {
     subagents.push(named(b"scripted", b"low", b"fast")).expect("one sub-agent");
     let choice = contract::LlmChoice {
         later: Some(contract::LlmLater {
-            main: named(b"scripted", b"low", b"standard"),
-            subagents: List::with_capacity(0),
+            main: Some(named(b"scripted", b"low", b"standard")),
+            subagents: Some(List::with_capacity(0)),
         }),
         account: None,
-        main: named(b"scripted", b"high", b"ultrafast"),
-        subagents,
+        main: Some(named(b"scripted", b"high", b"ultrafast")),
+        subagents: Some(subagents),
     };
     let mut tasks = fixtures::create_tasks();
     tasks.get_mut(0).expect("first root").llm = Some(choice.clone());

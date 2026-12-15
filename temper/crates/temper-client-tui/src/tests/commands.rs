@@ -185,8 +185,8 @@ fn root_with(
         };
         task.llm = Some(c::LlmChoice {
             account: Some(1),
-            main: c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(c::ModelEffort { model: text(b"model"), effort: Some(text(b"high")), speed: None }),
+            subagents: Some(List::with_capacity(0)),
             later: None,
         });
         let mut out = f::client(
@@ -417,8 +417,8 @@ fn a_parked_chats_model_and_effort_only_amend_its_choice() {
     let sends = sends.into_boxed();
     let [(attempt, Ask::Jig(ask))] = sends.as_ref() else { panic!("one jig ask: {sends:?}") };
     let mut choice = task.llm.take().unwrap();
-    choice.main.model = text(b"claude-haiku-5-5");
-    choice.main.effort = Some(text(b"low"));
+    choice.main.as_mut().unwrap().model = text(b"claude-haiku-5-5");
+    choice.main.as_mut().unwrap().effort = Some(text(b"low"));
     choice.account = Some(PICKER_ACCOUNT);
     assert_eq!(
         ask.as_ref(),

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x16, 0x79, 0x55, 0x77, 0xcb, 0x6f, 0x51, 0x3d, 0x24, 0xd1, 0xa0, 0xc3, 0x38, 0x3b, 0x1e, 0x30, 0x61, 0x8b, 0x6a,
-    0xdd, 0x53, 0x81, 0xea, 0x08, 0x1b, 0xd8, 0xaf, 0x9f, 0xbe, 0xe0, 0x42, 0x7c,
+    0xcf, 0x07, 0x9d, 0xb8, 0x1d, 0x45, 0x17, 0xe8, 0x24, 0x62, 0x3f, 0xac, 0x7d, 0x90, 0x63, 0xe5, 0x60, 0xd9, 0x36,
+    0xe5, 0xbf, 0x8a, 0x2a, 0x8f, 0x0e, 0x17, 0x96, 0x51, 0x65, 0x72, 0x6b, 0x29,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -85,8 +85,8 @@ pub struct Limits {
     pub model_effort_model: u32,
     pub model_effort_effort_some: u32,
     pub model_effort_speed_some: u32,
-    pub llm_later_subagents: u32,
-    pub llm_choice_subagents: u32,
+    pub llm_later_subagents_some: u32,
+    pub llm_choice_subagents_some: u32,
     pub pattern_end_exact_value: u32,
     pub pattern_end_open_value: u32,
     pub pattern_segments: u32,
@@ -539,8 +539,8 @@ pub const CEILINGS: Limits = Limits {
     model_effort_model: 4_096,
     model_effort_effort_some: 32,
     model_effort_speed_some: 32,
-    llm_later_subagents: 64,
-    llm_choice_subagents: 64,
+    llm_later_subagents_some: 64,
+    llm_choice_subagents_some: 64,
     pattern_end_exact_value: 65_536,
     pattern_end_open_value: 65_536,
     pattern_segments: 32,
@@ -993,8 +993,8 @@ pub const LIMIT_NAMES: &[&str] = &[
     "model_effort_model",
     "model_effort_effort_some",
     "model_effort_speed_some",
-    "llm_later_subagents",
-    "llm_choice_subagents",
+    "llm_later_subagents_some",
+    "llm_choice_subagents_some",
     "pattern_end_exact_value",
     "pattern_end_open_value",
     "pattern_segments",
@@ -1451,8 +1451,8 @@ impl Limits {
             self.model_effort_model,
             self.model_effort_effort_some,
             self.model_effort_speed_some,
-            self.llm_later_subagents,
-            self.llm_choice_subagents,
+            self.llm_later_subagents_some,
+            self.llm_choice_subagents_some,
             self.pattern_end_exact_value,
             self.pattern_end_open_value,
             self.pattern_segments,
@@ -1910,8 +1910,8 @@ impl Limits {
             model_effort_model: self.model_effort_model.min(most),
             model_effort_effort_some: self.model_effort_effort_some.min(most),
             model_effort_speed_some: self.model_effort_speed_some.min(most),
-            llm_later_subagents: self.llm_later_subagents.min(most),
-            llm_choice_subagents: self.llm_choice_subagents.min(most),
+            llm_later_subagents_some: self.llm_later_subagents_some.min(most),
+            llm_choice_subagents_some: self.llm_choice_subagents_some.min(most),
             pattern_end_exact_value: self.pattern_end_exact_value.min(most),
             pattern_end_open_value: self.pattern_end_open_value.min(most),
             pattern_segments: self.pattern_segments.min(most),
@@ -19516,21 +19516,23 @@ impl Record for ModelEffort {
 // Type: LlmLater.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmLater {
-    pub main: ModelEffort,
-    pub subagents: List<ModelEffort>,
+    pub main: Option<ModelEffort>,
+    pub subagents: Option<List<ModelEffort>>,
 }
 
 // Record: LlmLater.
 impl LlmLater {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("ModelEffort"),
+        skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("ModelEffort"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, llm_later_subagents), item: 1, size: size_of::<ModelEffort>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, llm_later_subagents_some), item: 2, size: size_of::<ModelEffort>() },
+        skein_codec::bounds::Node::Option { item: 3 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 4] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 18;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for LlmLater {
@@ -19555,15 +19557,15 @@ impl Record for LlmLater {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
-        field::write(field::Nested, &self.main, limits, out, paths::LLM_LATER_MAIN)?;
-        field::write(field::Sequence { limit: limits.llm_later_subagents.min(CEILINGS.llm_later_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::LLM_LATER_SUBAGENTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.main, limits, out, paths::LLM_LATER_MAIN)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.llm_later_subagents_some.min(CEILINGS.llm_later_subagents_some), minimum: 6, item: field::Nested } }, &self.subagents, limits, out, paths::LLM_LATER_SUBAGENTS)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
-            main: field::read(field::Nested, limits, reader, paths::LLM_LATER_MAIN)?,
-            subagents: field::read(field::Sequence { limit: limits.llm_later_subagents.min(CEILINGS.llm_later_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::LLM_LATER_SUBAGENTS)?,
+            main: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LLM_LATER_MAIN)?,
+            subagents: field::read(field::Optional { item: field::Sequence { limit: limits.llm_later_subagents_some.min(CEILINGS.llm_later_subagents_some), minimum: 6, item: field::Nested } }, limits, reader, paths::LLM_LATER_SUBAGENTS)?,
         })
     }
 }
@@ -19572,8 +19574,8 @@ impl Record for LlmLater {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmChoice {
     pub account: Option<u32>,
-    pub main: ModelEffort,
-    pub subagents: List<ModelEffort>,
+    pub main: Option<ModelEffort>,
+    pub subagents: Option<List<ModelEffort>>,
     pub later: Option<LlmLater>,
 }
 
@@ -19583,15 +19585,17 @@ impl LlmChoice {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("ModelEffort"),
+        skein_codec::bounds::Node::Option { item: 2 },
         skein_codec::bounds::Node::Named("ModelEffort"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, llm_choice_subagents), item: 3, size: size_of::<ModelEffort>() },
-        skein_codec::bounds::Node::Named("LlmLater"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, llm_choice_subagents_some), item: 4, size: size_of::<ModelEffort>() },
         skein_codec::bounds::Node::Option { item: 5 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 2, 4, 6] },
+        skein_codec::bounds::Node::Named("LlmLater"),
+        skein_codec::bounds::Node::Option { item: 7 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 6, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 42;
+    pub const ENCODED_AT_ZERO: u64 = 46;
 }
 
 impl Record for LlmChoice {
@@ -19617,8 +19621,8 @@ impl Record for LlmChoice {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Optional { item: field::U32 }, &self.account, limits, out, paths::LLM_CHOICE_ACCOUNT)?;
-        field::write(field::Nested, &self.main, limits, out, paths::LLM_CHOICE_MAIN)?;
-        field::write(field::Sequence { limit: limits.llm_choice_subagents.min(CEILINGS.llm_choice_subagents), minimum: 6, item: field::Nested }, &self.subagents, limits, out, paths::LLM_CHOICE_SUBAGENTS)?;
+        field::write(field::Optional { item: field::Nested }, &self.main, limits, out, paths::LLM_CHOICE_MAIN)?;
+        field::write(field::Optional { item: field::Sequence { limit: limits.llm_choice_subagents_some.min(CEILINGS.llm_choice_subagents_some), minimum: 6, item: field::Nested } }, &self.subagents, limits, out, paths::LLM_CHOICE_SUBAGENTS)?;
         field::write(field::Optional { item: field::Nested }, &self.later, limits, out, paths::LLM_CHOICE_LATER)?;
         Ok(())
     }
@@ -19626,8 +19630,8 @@ impl Record for LlmChoice {
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             account: field::read(field::Optional { item: field::U32 }, limits, reader, paths::LLM_CHOICE_ACCOUNT)?,
-            main: field::read(field::Nested, limits, reader, paths::LLM_CHOICE_MAIN)?,
-            subagents: field::read(field::Sequence { limit: limits.llm_choice_subagents.min(CEILINGS.llm_choice_subagents), minimum: 6, item: field::Nested }, limits, reader, paths::LLM_CHOICE_SUBAGENTS)?,
+            main: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LLM_CHOICE_MAIN)?,
+            subagents: field::read(field::Optional { item: field::Sequence { limit: limits.llm_choice_subagents_some.min(CEILINGS.llm_choice_subagents_some), minimum: 6, item: field::Nested } }, limits, reader, paths::LLM_CHOICE_SUBAGENTS)?,
             later: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LLM_CHOICE_LATER)?,
         })
     }
@@ -20673,7 +20677,7 @@ impl Amendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 210;
+    pub const ENCODED_AT_ZERO: u64 = 214;
 }
 
 impl Record for Amendment {
@@ -23518,7 +23522,7 @@ impl Amend {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 235;
+    pub const ENCODED_AT_ZERO: u64 = 239;
 }
 
 impl Record for Amend {
@@ -24390,7 +24394,7 @@ impl Operation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 236;
+    pub const ENCODED_AT_ZERO: u64 = 240;
 }
 
 impl Record for Operation {
@@ -25542,7 +25546,7 @@ impl NewTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 238;
+    pub const ENCODED_AT_ZERO: u64 = 242;
 }
 
 impl Record for NewTask {
@@ -25786,7 +25790,7 @@ impl ProposeAmendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 226;
+    pub const ENCODED_AT_ZERO: u64 = 230;
 }
 
 impl Record for ProposeAmendment {
@@ -25899,7 +25903,7 @@ impl ProposeAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 227;
+    pub const ENCODED_AT_ZERO: u64 = 231;
 }
 
 impl Record for ProposeAction {
@@ -25960,7 +25964,7 @@ impl Propose {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 235;
+    pub const ENCODED_AT_ZERO: u64 = 239;
 }
 
 impl Record for Propose {
@@ -37216,7 +37220,7 @@ impl ActivityDecided {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 61;
+    pub const ENCODED_AT_ZERO: u64 = 65;
 }
 
 impl Record for ActivityDecided {
@@ -37753,7 +37757,7 @@ impl Activity {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 62;
+    pub const ENCODED_AT_ZERO: u64 = 66;
 }
 
 impl Record for Activity {
@@ -37838,7 +37842,7 @@ impl ActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 86;
+    pub const ENCODED_AT_ZERO: u64 = 90;
 }
 
 impl Record for ActivityLine {
@@ -40319,7 +40323,7 @@ impl DecodedActivityLine {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 141;
+    pub const ENCODED_AT_ZERO: u64 = 145;
 }
 
 impl Record for DecodedActivityLine {
@@ -50703,7 +50707,7 @@ impl Template {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 151;
+    pub const ENCODED_AT_ZERO: u64 = 155;
 }
 
 impl Record for Template {
@@ -51106,7 +51110,7 @@ impl MeDefault {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 46;
+    pub const ENCODED_AT_ZERO: u64 = 50;
 }
 
 impl Record for MeDefault {
@@ -52589,7 +52593,7 @@ impl Task {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1177;
+    pub const ENCODED_AT_ZERO: u64 = 1181;
 }
 
 impl Record for Task {
@@ -54577,7 +54581,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1181;
+    pub const ENCODED_AT_ZERO: u64 = 1185;
 }
 
 impl Record for Escalation {
@@ -55124,7 +55128,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1182;
+    pub const ENCODED_AT_ZERO: u64 = 1186;
 }
 
 impl Record for Card {
@@ -55220,7 +55224,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1683;
+    pub const ENCODED_AT_ZERO: u64 = 1687;
 }
 
 impl Record for InboxEntry {
@@ -56031,7 +56035,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1277;
+    pub const ENCODED_AT_ZERO: u64 = 1281;
 }
 
 impl Record for EndedValueTask {
@@ -57071,7 +57075,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1289;
+    pub const ENCODED_AT_ZERO: u64 = 1293;
 }
 
 impl Record for EndedValueEscalation {
@@ -57131,7 +57135,7 @@ impl EndedValueQuestion {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 232;
+    pub const ENCODED_AT_ZERO: u64 = 236;
 }
 
 impl Record for EndedValueQuestion {
@@ -57249,7 +57253,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1290;
+    pub const ENCODED_AT_ZERO: u64 = 1294;
 }
 
 impl Record for EndedValue {
@@ -57320,7 +57324,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1327;
+    pub const ENCODED_AT_ZERO: u64 = 1331;
 }
 
 impl Record for Ended {
@@ -77893,7 +77897,7 @@ impl Record for MeProject {
         field::write(field::Bytes { limit: limits.me_project_templates.min(CEILINGS.me_project_templates) }, &self.templates, limits, out, paths::ME_PROJECT_TEMPLATES)?;
         field::write(field::Optional { item: field::Nested }, &self.creating, limits, out, paths::ME_PROJECT_CREATING)?;
         field::write(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, &self.models, limits, out, paths::ME_PROJECT_MODELS)?;
-        field::write(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, &self.defaults, limits, out, paths::ME_PROJECT_DEFAULTS)?;
+        field::write(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 8, item: field::Nested }, &self.defaults, limits, out, paths::ME_PROJECT_DEFAULTS)?;
         field::write(field::Optional { item: field::U64 }, &self.public, limits, out, paths::ME_PROJECT_PUBLIC)?;
         field::write(field::U64, &self.members, limits, out, paths::ME_PROJECT_MEMBERS)?;
         Ok(())
@@ -77909,7 +77913,7 @@ impl Record for MeProject {
             templates: field::read(field::Bytes { limit: limits.me_project_templates.min(CEILINGS.me_project_templates) }, limits, reader, paths::ME_PROJECT_TEMPLATES)?,
             creating: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ME_PROJECT_CREATING)?,
             models: field::read(field::Sequence { limit: limits.me_project_models.min(CEILINGS.me_project_models), minimum: 66, item: field::Nested }, limits, reader, paths::ME_PROJECT_MODELS)?,
-            defaults: field::read(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 16, item: field::Nested }, limits, reader, paths::ME_PROJECT_DEFAULTS)?,
+            defaults: field::read(field::Sequence { limit: limits.me_project_defaults.min(CEILINGS.me_project_defaults), minimum: 8, item: field::Nested }, limits, reader, paths::ME_PROJECT_DEFAULTS)?,
             public: field::read(field::Optional { item: field::U64 }, limits, reader, paths::ME_PROJECT_PUBLIC)?,
             members: field::read(field::U64, limits, reader, paths::ME_PROJECT_MEMBERS)?,
         })
@@ -78375,7 +78379,7 @@ impl Ask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 236;
+    pub const ENCODED_AT_ZERO: u64 = 240;
 }
 
 impl Record for Ask {
@@ -78566,7 +78570,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1328;
+    pub const ENCODED_AT_ZERO: u64 = 1332;
 }
 
 impl Record for ReadValue {
@@ -79006,7 +79010,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1178;
+    pub const ENCODED_AT_ZERO: u64 = 1182;
 }
 
 impl Record for DeliveryValue {
@@ -80640,8 +80644,8 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.model_effort_model,
     CEILINGS.model_effort_effort_some,
     CEILINGS.model_effort_speed_some,
-    CEILINGS.llm_later_subagents,
-    CEILINGS.llm_choice_subagents,
+    CEILINGS.llm_later_subagents_some,
+    CEILINGS.llm_choice_subagents_some,
     CEILINGS.pattern_end_exact_value,
     CEILINGS.pattern_end_open_value,
     CEILINGS.pattern_segments,

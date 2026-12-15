@@ -498,19 +498,18 @@ fn owner(root: &Domain, chat: &Chat, line: &c::Activity, words: &Words, columns:
             };
             Some(Entry::Said(bytes))
         }
-        c::Activity::Decided { llm: Some(choice), .. } => {
-            let project = match chat.task(root.client()) {
-                Some(task) => Some(task.project),
-                None => None,
-            };
-            Some(Entry::Status(temper_client_view_parts::choice::decision::line(
-                Some(root),
-                project,
-                choice,
-                words.view(),
-            )))
-        }
-        c::Activity::Decided { proposal, llm: None, .. } => {
+        c::Activity::Decided { proposal, llm, .. } => {
+            if let Some(choice) = llm {
+                let project = match chat.task(root.client()) {
+                    Some(task) => Some(task.project),
+                    None => None,
+                };
+                if let Some(line) =
+                    temper_client_view_parts::choice::decision::line(Some(root), project, choice, words.view())
+                {
+                    return Some(Entry::Status(line));
+                }
+            }
             if closed_by_requester(root, chat) {
                 return None;
             }

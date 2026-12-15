@@ -67,8 +67,8 @@ fn create() -> w::Ask {
     task.llm = Some(w::LlmChoice {
         later: None,
         account: None,
-        main: w::ModelEffort { model: NEW.into(), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(w::ModelEffort { model: NEW.into(), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     });
     let task = task;
     let mut writer = Writer::new(

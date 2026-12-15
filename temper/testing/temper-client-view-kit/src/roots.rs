@@ -1214,12 +1214,12 @@ pub fn playground_frame_with_watch(
         choice: c::LlmChoice {
             later: None,
             account: None,
-            main: c::ModelEffort {
+            main: Some(c::ModelEffort {
                 model: c::Text::new(Box::from(crate::words::SCRIPTED_MODEL), 32).unwrap(),
                 effort: None,
                 speed: None,
-            },
-            subagents: List::with_capacity(0),
+            }),
+            subagents: Some(List::with_capacity(0)),
         },
     }]));
     let mut charters = List::with_capacity(2);
@@ -1330,12 +1330,12 @@ pub fn playground_kept_root() -> temper_client_domain::Domain {
     task.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(Box::from(crate::words::SCRIPTED_MODEL), 32).unwrap(),
             effort: None,
             speed: None,
-        },
-        subagents: List::with_capacity(0),
+        }),
+        subagents: Some(List::with_capacity(0)),
     });
     for (watch, value) in [
         (me_watch, c::Delivery::Me(Box::new(me))),
@@ -1365,12 +1365,12 @@ pub fn hidden_playground_root(ready: Option<c::Readiness>, payer: u64) -> temper
     task.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(Box::from(crate::words::SCRIPTED_MODEL), 32).unwrap(),
             effort: None,
             speed: None,
-        },
-        subagents: List::with_capacity(0),
+        }),
+        subagents: Some(List::with_capacity(0)),
     });
     task.budget.funder = c::Funder::Pool { project: PROJECT, person: payer, period: 1 };
     let mut doc = playground_accounts(true);

@@ -746,3 +746,46 @@ fn a_malformed_template_cadence_names_its_member_and_template() {
         );
     }
 }
+
+#[test]
+fn template_choices_preserve_left_members_and_explicit_empty_lists() {
+    use jig_domain_tasks::{LlmChoice, LlmLater, ModelEffort};
+    let config = with_models(
+        br#""alternatives": ["large"]"#,
+        br#""grace_ms":5000,"llm":{"sub_agents":[],"later":{"main":{"model":"large","effort":null}}}"#,
+    );
+    assert_eq!(
+        fixtures::engine(&config).unwrap().templates[0].llm,
+        Some(LlmChoice {
+            account: None,
+            main: None,
+            subagents: Some(Box::default()),
+            later: Some(LlmLater { main: Some(ModelEffort { model: 1, effort: None, speed: None }), subagents: None }),
+        })
+    );
+    let config = with_models(
+        br#""alternatives": []"#,
+        br#""grace_ms":5000,"llm":{"main":{"model":"small","effort":"low"},"later":{"sub_agents":[]}}"#,
+    );
+    assert_eq!(
+        fixtures::engine(&config).unwrap().templates[0].llm,
+        Some(LlmChoice {
+            account: None,
+            main: Some(ModelEffort { model: 0, effort: Some(0), speed: None }),
+            subagents: None,
+            later: Some(LlmLater { main: None, subagents: Some(Box::default()) }),
+        })
+    );
+}
+
+#[test]
+fn template_choices_drop_groups_leaving_every_member() {
+    for json in [br#""grace_ms":5000,"llm":{}"#.as_slice(), br#""grace_ms":5000,"llm":{"later":{}}"#] {
+        assert_eq!(fixtures::engine(&with_models(br#""alternatives": []"#, json)).unwrap().templates[0].llm, None);
+    }
+    let config = with_models(br#""alternatives": []"#, br#""grace_ms":5000,"llm":{"sub_agents":[],"later":{}}"#);
+    let engine = fixtures::engine(&config).unwrap();
+    let choice = engine.templates[0].llm.as_ref().unwrap();
+    assert_eq!(choice.subagents.as_deref(), Some([].as_slice()));
+    assert_eq!(choice.later, None);
+}

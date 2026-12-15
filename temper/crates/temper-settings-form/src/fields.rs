@@ -263,7 +263,7 @@ pub fn most(bound: Bound, limits: &crate::Limits) -> u64 {
             Limit::VerdictChoiceFields => limits.settings.verdict_choice_fields,
             Limit::FieldRuleName => limits.settings.field_rule_name,
             Limit::TemplateResources => limits.settings.template_resources,
-            Limit::LlmChoiceSubagents => limits.settings.llm_choice_subagents,
+            Limit::LlmChoiceSubagents => limits.settings.llm_choice_subagents_some,
             Limit::ModelEffortModel => limits.settings.model_effort_model,
             Limit::ModelEffortEffortSome => limits.settings.model_effort_effort_some,
             Limit::ModelEffortSpeedSome => limits.settings.model_effort_speed_some,

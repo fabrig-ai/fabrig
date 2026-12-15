@@ -38,5 +38,5 @@ fn a_model_choice_reaches_the_next_run_document() {
     assert_eq!(byline.description.as_deref(), Some(b"scripted".as_slice()));
     let root = world.root(person).person();
     let task = root.pages().chat().expect("created chat").task(root.client()).expect("next-run document");
-    assert_eq!(task.llm.as_ref().expect("explicit chosen model").main.model.bytes(), b"scripted");
+    assert_eq!(task.llm.as_ref().expect("explicit chosen model").main.as_ref().unwrap().model.bytes(), b"scripted");
 }

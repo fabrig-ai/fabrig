@@ -40,10 +40,13 @@ pub(crate) fn prior_choice() -> c::LlmChoice {
     let mut subagents = List::with_capacity(1);
     subagents.push(model_effort(b"small-model", Some(b"low"))).expect("one sub-agent choice");
     c::LlmChoice {
-        later: Some(c::LlmLater { main: model_effort(b"later-model", Some(b"high")), subagents: subagents.clone() }),
+        later: Some(c::LlmLater {
+            main: Some(model_effort(b"later-model", Some(b"high"))),
+            subagents: Some(subagents.clone()),
+        }),
         account: Some(43),
-        main: model_effort(b"template-model", Some(b"low")),
-        subagents,
+        main: Some(model_effort(b"template-model", Some(b"low"))),
+        subagents: Some(subagents),
     }
 }
 pub(crate) fn choice_me(budget: u64) -> c::Me {
@@ -155,7 +158,7 @@ pub(crate) fn send_choice_amend(argv: &[&str], task: c::Task) -> (Harness, u32) 
 }
 pub(crate) fn model_change(effort: Option<&[u8]>) -> Box<c::Amendment> {
     let mut llm = prior_choice();
-    llm.main = model_effort(MODEL_NAME, effort);
+    llm.main = Some(model_effort(MODEL_NAME, effort));
     Box::new(c::Amendment {
         cadence: None,
         name: None,

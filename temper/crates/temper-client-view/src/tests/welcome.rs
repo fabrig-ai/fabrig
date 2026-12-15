@@ -1253,12 +1253,12 @@ fn ready_names_the_new_chat_templates_model_and_effort() {
     template.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(b"configured-model".as_slice().into(), text_bytes).unwrap(),
             effort: Some(c::Text::new(b"high".as_slice().into(), text_bytes).unwrap()),
             speed: None,
-        },
-        subagents: skein_lib::List::with_capacity(0),
+        }),
+        subagents: Some(skein_lib::List::with_capacity(0)),
     });
     f::root_event(
         &mut root,

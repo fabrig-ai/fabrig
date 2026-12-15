@@ -186,16 +186,16 @@ fn model_offers_and_template_previews_cross_engine_wire_and_link_whole() {
                 choice: c::LlmChoice {
                     later: None,
                     account: None,
-                    main: c::ModelEffort {
+                    main: Some(c::ModelEffort {
                         model: text(b"chosen"),
                         effort: if populated { Some(text(b"high")) } else { None },
                         speed: None,
-                    },
-                    subagents: if populated {
+                    }),
+                    subagents: Some(if populated {
                         list([c::ModelEffort { model: text(b"chosen"), effort: Some(text(b"low")), speed: None }])
                     } else {
                         List::with_capacity(0)
-                    },
+                    }),
                 }
             }
         );

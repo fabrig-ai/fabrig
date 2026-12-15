@@ -468,7 +468,7 @@ fn a_program_line_uses_its_first_usable_sources_name() {
     me.projects.get_mut(0).unwrap().models.get_mut(0).unwrap().name =
         c::Text::new(Box::from(b"Opus".as_slice()), 32).unwrap();
     let mut task = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
-    task.llm.as_mut().unwrap().main.model = c::Text::new(Box::from(b"Opus".as_slice()), 32).unwrap();
+    task.llm.as_mut().unwrap().main.as_mut().unwrap().model = c::Text::new(Box::from(b"Opus".as_slice()), 32).unwrap();
     delivered(&mut root, me_watch, c::Delivery::Me(Box::new(me)));
     delivered(&mut root, task_watch.unwrap(), c::Delivery::Task(Box::new(task)));
     assert_eq!(using_text(&root), "your Claude subscription, through Claude Code · Opus · high");
@@ -646,8 +646,8 @@ fn a_tasks_byline_keeps_the_whole_bounded_model_and_effort() {
     let name = vec![b'm'; shown_bytes()];
     let effort = vec![b'e'; usize::try_from(EFFORT_BYTES).unwrap()];
     let choice = task.llm.as_mut().unwrap();
-    choice.main.model = c::Text::new(name.clone().into_boxed_slice(), NAME_BYTES).unwrap();
-    choice.main.effort = Some(c::Text::new(effort.clone().into_boxed_slice(), EFFORT_BYTES).unwrap());
+    choice.main.as_mut().unwrap().model = c::Text::new(name.clone().into_boxed_slice(), NAME_BYTES).unwrap();
+    choice.main.as_mut().unwrap().effort = Some(c::Text::new(effort.clone().into_boxed_slice(), EFFORT_BYTES).unwrap());
     delivered(&mut root, task_watch.unwrap(), c::Delivery::Task(Box::new(task)));
     let view = catalogue_view(&root);
     let byline = view.tree().nodes().iter().find(|n| n.styles.as_slice().contains(&crate::look::MODEL)).unwrap();
@@ -841,7 +841,7 @@ fn a_new_chats_picker_says_what_create_would_use() {
     }
     let me = d::pages::accounts::current_me(root.client()).unwrap();
     let default = jig_client::shapes::resolved_default(me, fixtures::PROJECT, jig_client::shapes::CHAT).unwrap();
-    assert_eq!(default.main.model.bytes(), b"claude-opus-5-5");
+    assert_eq!(default.main.as_ref().unwrap().model.bytes(), b"claude-opus-5-5");
     assert!(root.pages().choice().requested.is_none());
 }
 pub(super) fn with_later_usable_account(two: bool) -> d::Domain {
@@ -1100,7 +1100,7 @@ fn a_speed_press_on_a_started_chat_amends_it() {
         &mut out,
         c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Amended { task: TASK })),
     );
-    let speed = &root.pages().choice().requested.as_ref().unwrap().main.speed;
+    let speed = &root.pages().choice().requested.as_ref().unwrap().main.as_ref().unwrap().speed;
     assert_eq!(speed.as_ref().map(c::Text::bytes), Some(b"fast".as_slice()));
     assert_eq!(picker_line(&fixtures::browser_page_view(&root)), "chosen · fast".as_bytes());
 }

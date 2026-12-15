@@ -18,8 +18,9 @@ pub struct ModelEffort {
 /// (jig/docs/design/client/domain/contract/documents.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LlmLater {
-    pub main: ModelEffort,
-    pub subagents: List<ModelEffort>,
+    pub main: Option<ModelEffort>,
+    /// `None` leaves this member to the charter; an empty list names none.
+    pub subagents: Option<List<ModelEffort>>,
 }
 /// What an agent task's runs' LLMs are: its main model and those its sub-agents may use
 /// (jig/docs/design/client/domain/contract/documents.md, 1).
@@ -27,8 +28,9 @@ pub struct LlmLater {
 pub struct LlmChoice {
     /// Creator preference, separate from the task's last successfully claimed account.
     pub account: Option<u32>,
-    pub main: ModelEffort,
-    pub subagents: List<ModelEffort>,
+    pub main: Option<ModelEffort>,
+    /// `None` leaves this member to the charter; an empty list names none.
+    pub subagents: Option<List<ModelEffort>>,
     pub later: Option<LlmLater>,
 }
 

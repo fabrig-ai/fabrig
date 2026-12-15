@@ -77,8 +77,8 @@ fn chosen() -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 pub(super) fn frame(me: &mut c::Me, name: &str) {

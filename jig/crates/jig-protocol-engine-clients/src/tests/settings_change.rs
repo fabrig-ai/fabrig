@@ -330,7 +330,7 @@ fn template_requests(
     let c::SettingEdit::Set(set) = &mut item.edit else { panic!("set") };
     let c::SettingValue::Template(template) = &mut set.value else { panic!("template") };
     template.number = 4;
-    template.llm = Some(c::LlmChoice { later, account: None, main, subagents });
+    template.llm = Some(c::LlmChoice { later, account: None, main: Some(main), subagents: Some(subagents) });
     let change =
         c::ChangeSettings { against: 5, running: c::Running::Stays, items: List::from_boxed(Box::new([item])) };
     let change = jig_client_protocol_link::translate::settings::wire_change_settings(&change, &f::wire()).unwrap();
@@ -426,7 +426,7 @@ fn template_speeds_survive_direct_and_proposed_settings() {
     for ask in template_requests(
         named.clone(),
         List::from_boxed(Box::new([standard.clone()])),
-        Some(c::LlmLater { main: standard, subagents: List::from_boxed(Box::new([from_charter, named])) }),
+        Some(c::LlmLater { main: Some(standard), subagents: Some(List::from_boxed(Box::new([from_charter, named]))) }),
     ) {
         let models = f::models();
         let limits = f::wire();

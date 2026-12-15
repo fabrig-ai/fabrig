@@ -225,8 +225,8 @@ fn settings_show_charter_renders_its_documents() {
     ] {
         let (setting, c::SettingValue::Template(mut template)) = values().remove(1) else { panic!("template") };
         template.llm.as_mut().expect("choice").later = Some(c::LlmLater {
-            main: c::ModelEffort { model: words("claude-opus-5-5"), effort: effort.map(words), speed: None },
-            subagents: list([c::ModelEffort { model: words("later-agent"), effort: None, speed: None }]),
+            main: Some(c::ModelEffort { model: words("claude-opus-5-5"), effort: effort.map(words), speed: None }),
+            subagents: Some(list([c::ModelEffort { model: words("later-agent"), effort: None, speed: None }])),
         });
         cases.push((setting, c::SettingValue::Template(template), name, suffix));
     }
@@ -546,8 +546,8 @@ fn values() -> Vec<(c::Setting, c::SettingValue)> {
                 llm: Some(c::LlmChoice {
                     later: None,
                     account: Some(9),
-                    main: c::ModelEffort { model: words("model"), effort: Some(words("high")), speed: None },
-                    subagents: list([c::ModelEffort { model: words("model"), effort: None, speed: None }]),
+                    main: Some(c::ModelEffort { model: words("model"), effort: Some(words("high")), speed: None }),
+                    subagents: Some(list([c::ModelEffort { model: words("model"), effort: None, speed: None }])),
                 }),
             })),
         ),
@@ -767,14 +767,14 @@ fn each_whole_setting_json_is_exactly_the_set_value_and_sends_under_its_name() {
     cases.push((setting, c::SettingValue::Charter(charter)));
     let (setting, c::SettingValue::Template(mut template)) = values().remove(1) else { panic!("template") };
     let llm = template.llm.as_mut().expect("choice");
-    llm.main.speed = Some(words("fast"));
+    llm.main.as_mut().unwrap().speed = Some(words("fast"));
     llm.later = Some(c::LlmLater {
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: words("later-model"),
             effort: Some(words("medium")),
             speed: Some(words("ultrafast")),
-        },
-        subagents: list([c::ModelEffort { model: words("later-agent"), effort: None, speed: None }]),
+        }),
+        subagents: Some(list([c::ModelEffort { model: words("later-agent"), effort: None, speed: None }])),
     });
     cases.push((setting, c::SettingValue::Template(template)));
     for (setting, value) in cases {
@@ -1300,7 +1300,10 @@ fn requirement() -> c::PolicyRequirement {
 #[test]
 fn remaining_nested_collections_and_bytes_obey_jigs_bounds() {
     macro_rules! boundary {
-        ($setting:expr, $value:expr, $field:ident, $length:expr) => {{
+        ($setting:expr, $value:expr, $field:ident, $length:expr) => {
+            boundary!($setting, $value, $field, $length, stringify!($field));
+        };
+        ($setting:expr, $value:expr, $field:ident, $length:expr, $name:expr) => {{
             let file = file_from_setting(&setting_json($setting, $value));
             let mut limits = crate::limits::tools();
             limits.settings.$field = $length;
@@ -1308,7 +1311,7 @@ fn remaining_nested_collections_and_bytes_obey_jigs_bounds() {
             limits.settings.$field = $length - 1;
             let why = settings_file::decode(&file, &limits).expect_err("past the bound");
             let why = core::str::from_utf8(&why).expect("bound text");
-            assert!(why.contains("item 1") && why.contains(stringify!($field)), "{why}");
+            assert!(why.contains("item 1") && why.contains($name), "{why}");
         }};
     }
     let (setting, value) = values().remove(2);
@@ -1330,7 +1333,7 @@ fn remaining_nested_collections_and_bytes_obey_jigs_bounds() {
     rules.requirements = list([requirement()]);
     boundary!(setting, c::SettingValue::Rules(rules), rules_requirements, 1);
     let (setting, value) = values().remove(1);
-    boundary!(setting, value.clone(), llm_choice_subagents, 1);
+    boundary!(setting, value.clone(), llm_choice_subagents_some, 1, "llm_choice_subagents");
     let c::SettingValue::Template(mut template) = value else { panic!("template") };
     template.contract = c::TaskContractDocument::Approval {
         state: b"yes".as_slice().into(),
@@ -4060,15 +4063,16 @@ fn choice_setting(place: ModelPlace, choice: c::ModelEffort) -> (c::Setting, c::
             let (setting, c::SettingValue::Template(mut template)) = values().remove(1) else {
                 panic!("template fixture")
             };
-            let mut llm = c::LlmChoice { later: None, account: None, main: valid.clone(), subagents: list([]) };
+            let mut llm =
+                c::LlmChoice { later: None, account: None, main: Some(valid.clone()), subagents: Some(list([])) };
             match place {
-                ModelPlace::Main => llm.main = choice,
-                ModelPlace::Subagent => llm.subagents = list([choice]),
+                ModelPlace::Main => llm.main = Some(choice),
+                ModelPlace::Subagent => llm.subagents = Some(list([choice])),
                 ModelPlace::LaterMain => {
-                    llm.later = Some(c::LlmLater { main: choice, subagents: list([]) });
+                    llm.later = Some(c::LlmLater { main: Some(choice), subagents: Some(list([])) });
                 }
                 ModelPlace::LaterSubagent => {
-                    llm.later = Some(c::LlmLater { main: valid, subagents: list([choice]) });
+                    llm.later = Some(c::LlmLater { main: Some(valid), subagents: Some(list([choice])) });
                 }
                 ModelPlace::Charter | ModelPlace::Alternative => unreachable!("template position"),
             }

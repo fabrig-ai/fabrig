@@ -439,9 +439,9 @@ fn model_words(
         Some(choice::Context::Template { template, .. } | choice::Context::Task { template, .. }) => template,
         None => jig_client::shapes::CHAT,
     };
-    let choice = match choice {
-        Some(choice) => choice,
-        None => jig_client::shapes::resolved_default(me?, project?, template)?,
+    let main = match picker::main_model(choice) {
+        Some(main) => main,
+        None => jig_client::shapes::resolved_default(me?, project?, template)?.main.as_ref()?,
     };
     let models = match (me, project) {
         (Some(me), Some(project)) => choice::offer(me, project),
@@ -450,7 +450,7 @@ fn model_words(
     let mut model = None;
     if let Some(models) = models {
         for offered in models {
-            if offered.name == choice.main.model {
+            if offered.name == main.model {
                 model = Some(offered);
                 break;
             }
@@ -458,9 +458,9 @@ fn model_words(
     }
     let mut name = match model {
         Some(model) => model_shown(model, w),
-        None => shown(&w.model_name(choice.main.model.bytes()), w),
+        None => shown(&w.model_name(main.model.bytes()), w),
     };
-    let effort = choice.main.effort.as_ref().or(match model {
+    let effort = main.effort.as_ref().or(match model {
         Some(model) => model.effort.as_ref(),
         None => None,
     });
@@ -786,12 +786,12 @@ fn account_wait(b: &mut Builder, root: &Domain, task: &c::Task, w: &Words, bindi
             account_link(b, bindings, &w.say(W::SettingsAccountsTab, &[]));
         }
         R::Empty => {
-            match &task.llm {
-                Some(choice) => line(
+            match picker::main_model(task.llm.as_ref()) {
+                Some(main) => line(
                     b,
                     w,
                     W::WaitEmptyModel,
-                    &[Hole::Name(choice_shown(root, task.project, choice.main.model.bytes(), w))],
+                    &[Hole::Name(choice_shown(root, task.project, main.model.bytes(), w))],
                 ),
                 None => line(b, w, W::WaitEmpty, &[]),
             }

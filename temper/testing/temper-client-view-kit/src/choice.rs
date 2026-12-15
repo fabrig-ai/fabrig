@@ -113,8 +113,8 @@ pub fn provider_byline_root(
                 choice: c::LlmChoice {
                     later: None,
                     account: None,
-                    main: c::ModelEffort { model: model_text(preview), effort: None, speed: None },
-                    subagents: List::with_capacity(0),
+                    main: Some(c::ModelEffort { model: model_text(preview), effort: None, speed: None }),
+                    subagents: Some(List::with_capacity(0)),
                 },
             })
             .unwrap();
@@ -199,12 +199,12 @@ pub fn line_fixture(
     task.llm = Some(c::LlmChoice {
         later: None,
         account: preference,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(Box::from(*b"chosen"), 32).unwrap(),
             effort: effort.map(|name| c::Text::new(Box::from(name), 32).unwrap()),
             speed: None,
-        },
-        subagents: List::with_capacity(0),
+        }),
+        subagents: Some(List::with_capacity(0)),
     });
     task.kept_account = kept;
     if task_page {
@@ -531,8 +531,8 @@ fn picker_default(template: u32, model: &[u8], effort: &[u8]) -> c::MeDefault {
         choice: c::LlmChoice {
             later: None,
             account: None,
-            main: c::ModelEffort { model: model_text(model), effort: Some(model_text(effort)), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(c::ModelEffort { model: model_text(model), effort: Some(model_text(effort)), speed: None }),
+            subagents: Some(List::with_capacity(0)),
         },
     }
 }

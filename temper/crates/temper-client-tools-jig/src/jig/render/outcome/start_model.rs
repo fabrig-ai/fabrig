@@ -44,15 +44,19 @@ impl Start {
         let flags = rows::CHAT_CHOICE;
         let main = if let Some(Value::Text(model)) = value(call, flags.model) { Some(model.clone()) } else { None };
         let speed = if let Some(Value::Text(speed)) = value(call, flags.speed) { Some(speed.clone()) } else { None };
-        let capacity = match &self.choice {
-            Some(choice) => choice.subagents.len(),
+        let chosen_agents = match &self.choice {
+            Some(choice) => choice.subagents.as_ref(),
+            None => None,
+        };
+        let capacity = match chosen_agents {
+            Some(agents) => agents.len(),
             None => 0,
         };
         let mut subagents = List::with_capacity(capacity);
-        if let Some(choice) = &self.choice
+        if let Some(agents) = chosen_agents
             && let Some(values) = repeated(call, flags.subagent.expect("a start takes --sub-agent"))
         {
-            for (chosen, given) in choice.subagents.iter().zip(values.iter()) {
+            for (chosen, given) in agents.iter().zip(values.iter()) {
                 let Value::Text(given) = given else { unreachable!("sub-agent text") };
                 subagents.push((chosen.model.clone(), given.clone())).expect("sent sub-agent count");
             }
@@ -96,11 +100,14 @@ impl Start {
     }
     fn main(&self, model: &c::Text) -> bool {
         if let Some(choice) = &self.choice {
-            if choice.main.model == *model {
+            if let Some(main) = &choice.main
+                && main.model == *model
+            {
                 return true;
             }
             if let Some(later) = &choice.later
-                && later.main.model == *model
+                && let Some(main) = &later.main
+                && main.model == *model
             {
                 return true;
             }

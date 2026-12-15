@@ -1076,7 +1076,7 @@ pub(crate) fn llm_choice(d: &Decoder<'_>, at: u32) -> Result<c::LlmChoice, Error
         },
         subagents: {
             let positions =
-                d.array(field(&fields, b"subagents")?, d.limits.llm_choice_subagents, b"llm_choice_subagents")?;
+                d.array(field(&fields, b"subagents")?, d.limits.llm_choice_subagents_some, b"llm_choice_subagents")?;
             let mut values = List::with_capacity(positions.len());
             for (index, at) in positions.iter().enumerate() {
                 match model_effort(d, *at) {
@@ -1096,7 +1096,7 @@ fn llm_later(d: &Decoder<'_>, at: u32) -> Result<c::LlmLater, Error> {
     };
     let mut subagents = List::with_capacity(0);
     if let Some(at) = optional(&fields, b"subagents") {
-        let positions = d.array(at, d.limits.llm_choice_subagents, b"subagents")?;
+        let positions = d.array(at, d.limits.llm_choice_subagents_some, b"subagents")?;
         subagents = List::with_capacity(positions.len());
         for (index, at) in positions.iter().enumerate() {
             match later_model_effort(d, *at) {

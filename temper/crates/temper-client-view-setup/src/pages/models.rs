@@ -25,8 +25,10 @@ pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, 
         for member in &me.projects {
             if member.project == project {
                 for preview in &member.defaults {
-                    if preview.template == jig_client::shapes::CHAT {
-                        default = Some(preview.choice.main.model.bytes());
+                    if preview.template == jig_client::shapes::CHAT
+                        && let Some(main) = &preview.choice.main
+                    {
+                        default = Some(main.model.bytes());
                     }
                 }
             }

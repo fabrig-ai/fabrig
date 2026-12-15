@@ -18,7 +18,7 @@ fn choice(main: (&[u8], Option<&[u8]>), subagents: &[(&[u8], Option<&[u8]>)]) ->
     for item in subagents {
         items.push(named(*item)).expect("same capacity");
     }
-    w::LlmChoice { later: None, account: None, main: named(main), subagents: items }
+    w::LlmChoice { later: None, account: None, main: Some(named(main)), subagents: Some(items) }
 }
 fn with_later(first: w::LlmChoice, later: w::LlmChoice) -> w::LlmChoice {
     let mut first = first;
@@ -123,9 +123,9 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
         ..expected.clone()
     };
     let mut faster = later.clone();
-    faster.main.speed = Some(b"ultrafast".as_slice().into());
-    faster.subagents.get_mut(0).unwrap().speed = Some(b"fast".as_slice().into());
-    faster.later.as_mut().unwrap().main.speed = Some(b"standard".as_slice().into());
+    faster.main.as_mut().unwrap().speed = Some(b"ultrafast".as_slice().into());
+    faster.subagents.as_mut().unwrap().get_mut(0).unwrap().speed = Some(b"fast".as_slice().into());
+    faster.later.as_mut().unwrap().main.as_mut().unwrap().speed = Some(b"standard".as_slice().into());
     let mut named_speeds = effort_only.clone();
     named_speeds.main.as_mut().unwrap().speed = Some(speed(b"ultrafast"));
     named_speeds.subagents.as_mut().unwrap()[0].speed = Some(speed(b"fast"));
@@ -262,7 +262,7 @@ fn a_model_the_core_refuses_comes_back_by_its_name() {
 fn an_undeclared_speed_reaches_the_tasks_child_and_its_refusal_names_the_model() {
     let (mut peer, mut world, bearer) = member_setup(362);
     let mut llm = choice((b"scripted", Some(b"low")), &[]);
-    llm.main.speed = Some(b"ultrafast".as_slice().into());
+    llm.main.as_mut().unwrap().speed = Some(b"ultrafast".as_slice().into());
     let socket = peer.post(b"/jig/v1/request", keyed([68; 16], &create(llm)), Some(&bearer));
     assert_eq!(route_real_core(&mut peer, &mut world), [[68; 16]]);
     let answer = w::KeyedAnswer::decode(
@@ -289,7 +289,7 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
     {
         let revision = live_row(&world, 2).revisions.spec;
         let mut llm = choice((b"scripted", Some(b"high")), &[]);
-        llm.main.speed = named.map(Box::from);
+        llm.main.as_mut().unwrap().speed = named.map(Box::from);
         let socket = peer.post(b"/jig/v1/request", keyed(key, &amend(revision, llm.clone())), Some(&bearer));
         assert_eq!(route_real_core(&mut peer, &mut world), [key], "core reply: {:?}", world.people_answers.last());
         let w::Final::Done(_) = final_answer(&peer, socket) else { panic!("amended") };

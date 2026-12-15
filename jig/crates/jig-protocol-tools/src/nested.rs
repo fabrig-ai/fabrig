@@ -440,8 +440,7 @@ fn flags(value: Node<'_>) -> Result<tasks::Flags, Problem> {
 // Model/effort indices are the core's configured order; account numbers are durable names.
 fn llm(value: Option<Node<'_>>) -> Result<Option<tasks::LlmChoice>, Problem> {
     let Some(value) = value else { return Ok(None) };
-    let mut subagents = List::with_capacity(0);
-    if let Some(values) = value.field(b"subagents")? {
+    let subagents = if let Some(values) = value.field(b"subagents")? {
         let mut items = values.array()?;
         let Ok(count) = u32::try_from(items.len()) else {
             return Err(Problem { field: b"subagents", why: crate::Why::TooLarge });
@@ -449,24 +448,31 @@ fn llm(value: Option<Node<'_>>) -> Result<Option<tasks::LlmChoice>, Problem> {
         if count > tasks::MODELS {
             return Err(Problem { field: b"subagents", why: crate::Why::TooLarge });
         }
-        subagents = List::with_capacity(count);
+        let mut subagents = List::with_capacity(count);
         for _ in 0..items.len() {
             let item = items.next().expect("counted array element");
             let Ok(()) = subagents.push(model_effort(item)?) else {
                 return Err(Problem { field: b"subagents", why: crate::Why::TooLarge });
             };
         }
-    }
+        Some(subagents.into_boxed())
+    } else {
+        None
+    };
     Ok(Some(tasks::LlmChoice {
         later: None,
         account: match value.field(b"account")? {
             Some(value) => Some(value.small()?),
             None => None,
         },
-        main: Some(model_effort(value.required(b"main")?)?),
-        subagents: Some(subagents.into_boxed()),
+        main: match value.field(b"main")? {
+            Some(main) => Some(model_effort(main)?),
+            None => None,
+        },
+        subagents,
     }))
 }
+
 fn model_effort(value: Node<'_>) -> Result<tasks::ModelEffort, Problem> {
     Ok(tasks::ModelEffort {
         model: model_index(value.required(b"model")?, b"model")?,
