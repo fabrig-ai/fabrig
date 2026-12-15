@@ -742,10 +742,22 @@ pub fn trial_bound() -> JobBound {
     }
 }
 
+/// The leased landing job's declaration (temper/docs/design/domain/worker/jobs.md, kind 10).
+#[must_use]
+pub fn land_bound() -> JobBound {
+    use temper_protocol_worker_wire::{LAND_DEADLINE_SECONDS, LAND_RESULT_BYTES, LAND_SPEC_BYTES};
+    JobBound {
+        kind: JobKind(temper_engine_domain_forge::LAND_KIND),
+        spec: LAND_SPEC_BYTES,
+        result: LAND_RESULT_BYTES,
+        deadline: Duration::from_secs(LAND_DEADLINE_SECONDS),
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(8);
+    let mut jobs = List::with_capacity(9);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
@@ -759,9 +771,10 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     if !write_jobs(jig).is_empty() {
         jobs.push(publish_ways_bound()).expect("bounded engine job kinds");
     }
-    let trial = trial_bound();
-    if trial.spec <= jig.core.tasks.spec_bytes && trial.result <= jig.core.tasks.result_bytes {
-        jobs.push(trial).expect("bounded engine job kinds");
+    for bound in [trial_bound(), land_bound()] {
+        if bound.spec <= jig.core.tasks.spec_bytes && bound.result <= jig.core.tasks.result_bytes {
+            jobs.push(bound).expect("bounded engine job kinds");
+        }
     }
     jobs.into_boxed()
 }
@@ -771,8 +784,8 @@ mod making_tests {
     #[test]
     fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close, finish, _, _, _, trial] = jobs.as_ref() else {
-            panic!("stock declares prepare, merge, close, finish, head, write, publish ways and trial")
+        let [_, merge, close, finish, _, _, _, trial, _] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close, finish, head, write, publish ways, trial and land")
         };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));

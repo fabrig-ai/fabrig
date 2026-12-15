@@ -82,7 +82,7 @@ pub fn request(
             title: &change.title,
             words: &change.report,
             change: member.change,
-            pull: member.pull,
+            pull: if member.pull == 0 { None } else { Some(member.pull) },
             head,
             goal: change.goal,
             head_trailers: trailers,

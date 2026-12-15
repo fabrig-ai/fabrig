@@ -339,6 +339,7 @@ impl World {
                 self.owed.push_back(Event::Done { owner, done });
             }
             Request::Trial { .. }
+            | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::PreMerge { .. }

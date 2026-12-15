@@ -1247,6 +1247,14 @@ pub(crate) fn job_run(domain: &Domain, workspace: Token) -> (Token, Token) {
     (hosting.run, hosting.attempt)
 }
 
+/// Keep the receipt of a job's own push, on the same items as other deliveries.
+pub(crate) fn job_pushed(domain: &mut Domain, workspace: Token, commit: checkout::git::Commit) -> Token {
+    let items = domain.workspaces.get(Id::from_token(workspace)).expect("the job holds its checkout").items;
+    let record = domain.items.get_mut(&items).expect("workspace items live until the answer");
+    record_landings(record, &[checkout::Landing::Landed { commit }], false);
+    items
+}
+
 /// Resume a delivery once the check's reports have been sent.
 pub(crate) fn reports_sent(domain: &mut Domain, env: &Env<Limits>, owner: Token) {
     let mut workspace = None;

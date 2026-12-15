@@ -6,7 +6,7 @@ const HEAD: [u8; 32] = [0x11; 32];
 const HEX: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 
 fn member<'a>(words: &'a [u8], head_trailers: &'a [u8]) -> Member<'a> {
-    Member { title: b"TITLE", words, change: 17960, pull: 6808, head: HEAD, goal: Some(17816), head_trailers }
+    Member { title: b"TITLE", words, change: 17960, pull: Some(6808), head: HEAD, goal: Some(17816), head_trailers }
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn the_description_gives_way_before_whole_trailer_lines() {
         words: words.as_bytes(),
         head_trailers: &head,
         change: u64::MAX,
-        pull: u64::MAX,
+        pull: Some(u64::MAX),
         head: HEAD,
         goal: Some(u64::MAX),
     };
@@ -194,7 +194,7 @@ fn checkout_leaves_a_message_without_the_squash_shape_unchanged() {
     let text = core::str::from_utf8(&squash).expect("composed squash is UTF-8");
     let cases = [
         text.replace("Change: 17960\n", ""),
-        text.replace("Pull-request: 6808\n", ""),
+        text.replace("Pull-request: 6808\n", "Pull-request: invalid\n"),
         text.replace(&format!("\nHead: {HEX}"), ""),
         text.replace(&format!("Head: {HEX}"), "Head: invalid"),
         format!("{text}\nSome account."),
@@ -242,4 +242,16 @@ fn finding_claim_lines_read_exactly() {
     let line = format!("Finding-test: 4 {id}");
     assert_eq!(claim_line(line.as_bytes()), Some(ClaimLineRead::Test { finding: 4, test: id.into_bytes().into() }));
     assert_eq!(claim_line(format!("{line}x").as_bytes()), None);
+}
+
+#[test]
+fn a_direct_members_messages_omit_the_pull_request_and_can_take_head_trailers() {
+    let direct = Member { pull: None, ..member(b"Some account.", &[]) };
+    let merge = commit_message(&direct, Kind::Merge { into_main: true });
+    let squash = commit_message(&direct, Kind::Squash);
+    let body = format!("TITLE\n\nSome account.\n\nChange: 17960\nHead: {HEX}\nGoal: 17816");
+    assert_eq!(merge.as_ref(), body.as_bytes());
+    assert_eq!(squash.as_ref(), body.as_bytes());
+    let with_trailers = with_head_trailers(&squash, b"Head title\n\nLook-request: 12");
+    assert_eq!(with_trailers.as_ref(), body.replace("Change: 17960", "Look-request: 12\nChange: 17960").as_bytes());
 }

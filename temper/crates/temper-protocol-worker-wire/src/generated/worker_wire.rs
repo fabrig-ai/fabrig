@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0x16, 0xa6, 0x63, 0x83, 0x33, 0x5a, 0xfa, 0xdf, 0x56, 0xec, 0xba, 0x7f, 0xc1, 0x95, 0xba, 0xa9, 0x8f, 0xb2, 0x28,
-    0x71, 0xcb, 0xb7, 0x5a, 0x33, 0x56, 0xb1, 0x79, 0x89, 0xb2, 0x0d, 0xda, 0x60,
+    0xcf, 0x32, 0xfc, 0x62, 0xdb, 0xac, 0xde, 0x00, 0x52, 0xe4, 0x96, 0xda, 0x0d, 0x5d, 0x93, 0x80, 0xde, 0x09, 0x16,
+    0x7b, 0xac, 0x68, 0xf3, 0xfa, 0x23, 0x4d, 0x25, 0xb1, 0xc7, 0x0c, 0x86, 0xef,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -112,6 +112,9 @@ pub struct Limits {
     pub trial_request_ids_item: u32,
     pub trial_failed_log: u32,
     pub trial_unrun_words: u32,
+    pub land_member_message: u32,
+    pub land_member_squash: u32,
+    pub land_request_branch: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -210,6 +213,9 @@ pub const CEILINGS: Limits = Limits {
     trial_request_ids_item: 512,
     trial_failed_log: 2_048,
     trial_unrun_words: 512,
+    land_member_message: 4_096,
+    land_member_squash: 4_096,
+    land_request_branch: 1_024,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -308,6 +314,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "trial_request_ids_item",
     "trial_failed_log",
     "trial_unrun_words",
+    "land_member_message",
+    "land_member_squash",
+    "land_request_branch",
 ];
 
 impl Limits {
@@ -409,9 +418,13 @@ impl Limits {
             self.trial_request_ids_item,
             self.trial_failed_log,
             self.trial_unrun_words,
+            self.land_member_message,
+            self.land_member_squash,
+            self.land_request_branch,
         ].into())
     }
 
+    #[expect(clippy::too_many_lines, reason = "one operation per schema field or limit")]
     #[must_use]
     pub fn at_most(&self, most: u32) -> Limits {
         let _: u32 = most;
@@ -511,6 +524,9 @@ impl Limits {
             trial_request_ids_item: self.trial_request_ids_item.min(most),
             trial_failed_log: self.trial_failed_log.min(most),
             trial_unrun_words: self.trial_unrun_words.min(most),
+            land_member_message: self.land_member_message.min(most),
+            land_member_squash: self.land_member_squash.min(most),
+            land_request_branch: self.land_request_branch.min(most),
         }
     }
 
@@ -622,6 +638,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::TRIAL_REQUEST_IDS,
     paths::TRIAL_FAILED_LOG,
     paths::TRIAL_UNRUN_WORDS,
+    paths::LAND_MEMBER_MESSAGE,
+    paths::LAND_MEMBER_SQUASH,
+    paths::LAND_REQUEST_BRANCH,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -925,6 +944,23 @@ pub mod paths {
     pub const TRIAL_RESULT_CPU_MS: Path = Path::new("TrialResult.cpu_ms");
     pub const TRIAL_RESULT_END: Path = Path::new("TrialResult.end");
     pub const TRIAL_RESULT_TAIL: Path = Path::new("TrialResult (tail)");
+    pub const LAND_COMBINE_TAG: Path = Path::new("LandCombine (tag)");
+    pub const LAND_MEMBER_CHANGE: Path = Path::new("LandMember.change");
+    pub const LAND_MEMBER_HEAD: Path = Path::new("LandMember.head");
+    pub const LAND_MEMBER_MESSAGE: Path = Path::new("LandMember.message");
+    pub const LAND_MEMBER_SQUASH: Path = Path::new("LandMember.squash");
+    pub const LAND_MEMBER_COMBINE: Path = Path::new("LandMember.combine");
+    pub const LAND_MEMBER_HEAD_TRAILERS: Path = Path::new("LandMember.head_trailers");
+    pub const LAND_MEMBER_UPSTREAM: Path = Path::new("LandMember.upstream");
+    pub const LAND_MEMBER_TAIL: Path = Path::new("LandMember (tail)");
+    pub const LAND_TAG: Path = Path::new("Land (tag)");
+    pub const LAND_REQUEST_BRANCH: Path = Path::new("LandRequest.branch");
+    pub const LAND_REQUEST_TIP: Path = Path::new("LandRequest.tip");
+    pub const LAND_REQUEST_LAND: Path = Path::new("LandRequest.land");
+    pub const LAND_REQUEST_TAIL: Path = Path::new("LandRequest (tail)");
+    pub const LAND_STALE_TIP: Path = Path::new("LandStale.tip");
+    pub const LAND_STALE_TAIL: Path = Path::new("LandStale (tail)");
+    pub const LAND_ANSWER_TAG: Path = Path::new("LandAnswer (tag)");
 }
 
 // Type: Merge.
@@ -6154,6 +6190,365 @@ impl Record for TrialResult {
     }
 }
 
+// Type: LandCombine.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LandCombine {
+    Merge,
+    Squash,
+}
+
+// Record: LandCombine.
+impl LandCombine {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for LandCombine {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_COMBINE_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandCombine")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandCombine")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Merge => field::put(out, &[0], paths::LAND_COMBINE_TAG),
+            Self::Squash => field::put(out, &[1], paths::LAND_COMBINE_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LAND_COMBINE_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Merge),
+            1 => Ok(Self::Squash),
+            2..=u8::MAX => Err(Problem { path: paths::LAND_COMBINE_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: LandMember.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandMember {
+    pub change: u64,
+    pub head: [u8; 32],
+    pub message: Box<[u8]>,
+    pub squash: Box<[u8]>,
+    pub combine: LandCombine,
+    pub head_trailers: bool,
+    pub upstream: Option<[u8; 32]>,
+}
+
+// Record: LandMember.
+impl LandMember {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, land_member_message) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, land_member_squash) },
+        skein_codec::bounds::Node::Named("LandCombine"),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5, 7] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 83;
+}
+
+impl Record for LandMember {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_MEMBER_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandMember")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandMember")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U64, &self.change, limits, out, paths::LAND_MEMBER_CHANGE)?;
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::LAND_MEMBER_HEAD)?;
+        field::write(field::Bytes { limit: limits.land_member_message.min(CEILINGS.land_member_message) }, &self.message, limits, out, paths::LAND_MEMBER_MESSAGE)?;
+        field::write(field::Bytes { limit: limits.land_member_squash.min(CEILINGS.land_member_squash) }, &self.squash, limits, out, paths::LAND_MEMBER_SQUASH)?;
+        field::write(field::Nested, &self.combine, limits, out, paths::LAND_MEMBER_COMBINE)?;
+        field::write(field::Boolean, &self.head_trailers, limits, out, paths::LAND_MEMBER_HEAD_TRAILERS)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.upstream, limits, out, paths::LAND_MEMBER_UPSTREAM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            change: field::read(field::U64, limits, reader, paths::LAND_MEMBER_CHANGE)?,
+            head: field::read(field::Fixed::<32>, limits, reader, paths::LAND_MEMBER_HEAD)?,
+            message: field::read(field::Bytes { limit: limits.land_member_message.min(CEILINGS.land_member_message) }, limits, reader, paths::LAND_MEMBER_MESSAGE)?,
+            squash: field::read(field::Bytes { limit: limits.land_member_squash.min(CEILINGS.land_member_squash) }, limits, reader, paths::LAND_MEMBER_SQUASH)?,
+            combine: field::read(field::Nested, limits, reader, paths::LAND_MEMBER_COMBINE)?,
+            head_trailers: field::read(field::Boolean, limits, reader, paths::LAND_MEMBER_HEAD_TRAILERS)?,
+            upstream: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::LAND_MEMBER_UPSTREAM)?,
+        })
+    }
+}
+
+// Type: Land.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Land {
+    Member(LandMember),
+    Commit(Commit),
+}
+
+// Record: Land.
+impl Land {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LandMember"),
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 84;
+}
+
+impl Record for Land {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Land")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Land")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Member(value) => { field::put(out, &[0], paths::LAND_TAG)?; value.write(limits, out) },
+            Self::Commit(value) => { field::put(out, &[1], paths::LAND_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LAND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Member(LandMember::read(limits, reader)?)),
+            1 => Ok(Self::Commit(Commit::read(limits, reader)?)),
+            2..=u8::MAX => Err(Problem { path: paths::LAND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: LandRequest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandRequest {
+    pub branch: Box<[u8]>,
+    pub tip: [u8; 32],
+    pub land: Land,
+}
+
+// Record: LandRequest.
+impl LandRequest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, land_request_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("Land"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 120;
+}
+
+impl Record for LandRequest {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_REQUEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRequest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandRequest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.land_request_branch.min(CEILINGS.land_request_branch) }, &self.branch, limits, out, paths::LAND_REQUEST_BRANCH)?;
+        field::write(field::Fixed::<32>, &self.tip, limits, out, paths::LAND_REQUEST_TIP)?;
+        field::write(field::Nested, &self.land, limits, out, paths::LAND_REQUEST_LAND)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            branch: field::read(field::Bytes { limit: limits.land_request_branch.min(CEILINGS.land_request_branch) }, limits, reader, paths::LAND_REQUEST_BRANCH)?,
+            tip: field::read(field::Fixed::<32>, limits, reader, paths::LAND_REQUEST_TIP)?,
+            land: field::read(field::Nested, limits, reader, paths::LAND_REQUEST_LAND)?,
+        })
+    }
+}
+
+// Type: LandStale.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandStale {
+    pub tip: Option<[u8; 32]>,
+}
+
+// Record: LandStale.
+impl LandStale {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for LandStale {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_STALE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandStale")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandStale")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.tip, limits, out, paths::LAND_STALE_TIP)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tip: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::LAND_STALE_TIP)?,
+        })
+    }
+}
+
+// Type: LandAnswer.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LandAnswer {
+    Landed(Commit),
+    Conflict(Files),
+    Stale(LandStale),
+}
+
+// Record: LandAnswer.
+impl LandAnswer {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Named("Files"),
+        skein_codec::bounds::Node::Named("LandStale"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 34;
+}
+
+impl Record for LandAnswer {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_ANSWER_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandAnswer")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandAnswer")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landed(value) => { field::put(out, &[0], paths::LAND_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Conflict(value) => { field::put(out, &[1], paths::LAND_ANSWER_TAG)?; value.write(limits, out) },
+            Self::Stale(value) => { field::put(out, &[2], paths::LAND_ANSWER_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LAND_ANSWER_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landed(Commit::read(limits, reader)?)),
+            1 => Ok(Self::Conflict(Files::read(limits, reader)?)),
+            2 => Ok(Self::Stale(LandStale::read(limits, reader)?)),
+            3..=u8::MAX => Err(Problem { path: paths::LAND_ANSWER_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Bounds: one postordered shape per declaration, sorted by name.
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Access", nodes: Access::SHAPE },
@@ -6198,6 +6593,12 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Items", nodes: Items::SHAPE },
     skein_codec::bounds::Declaration { name: "JobSpec", nodes: JobSpec::SHAPE },
     skein_codec::bounds::Declaration { name: "Kind", nodes: Kind::SHAPE },
+    skein_codec::bounds::Declaration { name: "Land", nodes: Land::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandAnswer", nodes: LandAnswer::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandCombine", nodes: LandCombine::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandMember", nodes: LandMember::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandRequest", nodes: LandRequest::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandStale", nodes: LandStale::SHAPE },
     skein_codec::bounds::Declaration { name: "Landed", nodes: Landed::SHAPE },
     skein_codec::bounds::Declaration { name: "Landing", nodes: Landing::SHAPE },
     skein_codec::bounds::Declaration { name: "Left", nodes: Left::SHAPE },
@@ -6339,6 +6740,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.trial_request_ids_item,
     CEILINGS.trial_failed_log,
     CEILINGS.trial_unrun_words,
+    CEILINGS.land_member_message,
+    CEILINGS.land_member_squash,
+    CEILINGS.land_request_branch,
 ];
 
 #[must_use]

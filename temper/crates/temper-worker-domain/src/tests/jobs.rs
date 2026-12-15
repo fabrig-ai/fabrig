@@ -85,6 +85,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
         Ok(wire::JobSpec {
             finish: None,
             write: None,
+            land: None,
             trial: None,
             command: Box::from(b"home/tools/check".as_slice()),
             request: Box::from(b"request".as_slice()),

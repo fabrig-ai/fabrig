@@ -86,6 +86,11 @@ pub enum Event {
         owner: Token,
         event: crate::trial::Event,
     },
+    /// Terminal for `EncodeLand`.
+    LandEncoded {
+        owner: Token,
+        result: Option<Box<[u8]>>,
+    },
     /// Terminal for `EncodeFinish`.
     FinishEncoded {
         owner: Token,
@@ -369,6 +374,10 @@ pub enum Request {
         op: crate::trial::Request,
     },
     /// Encode the typed finish answer before giving jig its retained result.
+    EncodeLand {
+        owner: Token,
+        answer: wire::LandAnswer,
+    },
     EncodeFinish {
         owner: Token,
         answer: wire::FinishAnswer,

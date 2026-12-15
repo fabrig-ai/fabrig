@@ -108,6 +108,7 @@ pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
         finish: None,
         write: None,
         trial: None,
+        land: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,

@@ -34,6 +34,12 @@ impl Domain {
         hold::prepared_store(self.holds.get(Id::from_token(hold))?, repository)
     }
 
+    /// Charge a built-in job's git operation to the clone and stores it borrows.
+    pub fn job_git(&mut self, hold: Token, op: &crate::git::Op) {
+        let hold = self.holds.get(Id::from_token(hold)).expect("the job borrows a held workspace");
+        hold::job_git(hold, &mut self.cache, op);
+    }
+
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
     pub const fn cached_workspaces(&self) -> &Slab<crate::Workspace> {

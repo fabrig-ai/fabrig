@@ -157,6 +157,8 @@ pub struct JobSpec {
     pub write: Option<Box<crate::checkout::write::Request>>,
     /// Decoded only for kind 9; replaces the opaque request bytes there.
     pub trial: Option<Box<TrialRequest>>,
+    /// Decoded only for kind 10; replaces the opaque request bytes there.
+    pub land: Option<Box<LandRequest>>,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).
@@ -198,6 +200,28 @@ pub enum TrialEnd {
 pub enum Publication {
     Pushed { commit: [u8; 32] },
     Exists,
+}
+
+/// The immutable land job request (temper/docs/design/domain/worker/jobs.md, kind 10).
+#[derive(PartialEq, Eq, Debug)]
+pub struct LandRequest {
+    pub branch: Box<[u8]>,
+    pub tip: crate::checkout::git::Commit,
+    pub land: Land,
+}
+
+#[derive(PartialEq, Eq, Debug)]
+pub enum Land {
+    Member { member: crate::checkout::CandidateMember, upstream: Option<crate::checkout::git::Commit> },
+    Commit { commit: crate::checkout::git::Commit },
+}
+
+/// The land job's typed answer, encoded by the worker service.
+#[derive(PartialEq, Eq, Debug)]
+pub enum LandAnswer {
+    Landed { commit: [u8; 32] },
+    Conflict { files: Box<[Box<[u8]>]> },
+    Stale { tip: Option<[u8; 32]> },
 }
 
 /// The finish job's typed answer, encoded by the worker service.

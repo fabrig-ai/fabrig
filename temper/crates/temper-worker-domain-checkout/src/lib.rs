@@ -36,6 +36,7 @@ mod boundary;
 mod cache;
 pub mod documents;
 pub use temper_protocol_ways::goals;
+pub mod combine;
 mod domain;
 mod facts;
 pub mod files;

@@ -89,6 +89,9 @@ pub fn run_workspace(
             own_holds: Box::new([]),
         }));
     }
+    if context.executor == (tasks::Executor::Job { kind: forge::LAND_KIND }) {
+        return land_workspace(forge, connector, env, context);
+    }
     let root = context.root;
     let may_write = context.write_verdict == authority::Answer::Allow;
     let parent = match context.requester {
@@ -345,6 +348,74 @@ pub fn run_workspace(
         pushes: pushes.into_boxed(),
         dropped_design: false,
     })
+}
+
+/// Kind 10 takes only the parent procedure's landing branch. Its exact old
+/// tip is taken from the retained spec, not from a new engine observation.
+fn land_workspace(
+    forge: &forge::Domain,
+    connector: u16,
+    env: &Env<Limits>,
+    context: &parts::Preparation,
+) -> Option<WorkspacePlan> {
+    use forge::jobs::{self, Land};
+    let tasks::Party::Task(parent) = context.requester else { return None };
+    let request = jobs::land_request(&context.spec.job.as_ref()?.bytes)?;
+    let provider = match request.land {
+        Land::Member(member) => {
+            let row = forge.change(parent)?;
+            if member.change != parent || row.base != request.branch {
+                return None;
+            }
+            row.repository
+        }
+        Land::Commit(_) => {
+            let row = forge.landing(parent)?;
+            if row.landing.project != context.project || row.landing.branch != request.branch {
+                return None;
+            }
+            let repository = row.landing.members.first()?.repository;
+            skein_forge::api::Repository { forge: repository.forge, repository: repository.repository }
+        }
+    };
+    let adopted = forge.repository(provider)?.for_project(context.project)?;
+    if !adopted.kinds.push {
+        return None;
+    }
+    let name = forge::Name {
+        forge: provider.forge,
+        repository: provider.repository,
+        what: branch_what(&request.branch, env.limits.forge.name_bytes)?,
+    };
+    // jig checks that this hold covers the job before taking its writer slot.
+    let holder = workspace_holder(forge, connector, &env.limits, &name)?;
+    let item = forge.prepare_item(provider, request.branch, request.tip, holder)?;
+    let size = u32::try_from(item.bytes).ok()?;
+    if size > env.limits.journal.run_bytes {
+        return None;
+    }
+    let push = item.push.clone();
+    let mut checkout = workspace_repository(item, push, Box::new([]))?;
+    checkout.expected = Some(request.tip);
+    checkout.save = None;
+    Some(WorkspacePlan::required(RunWorkspace {
+        size,
+        workspace: ForgeWorkspace {
+            files: None,
+            documents: None,
+            rerun: None,
+            hook_timeout_max_seconds: env.limits.forge.hook_ceiling_seconds(),
+            repositories: Box::new([checkout]),
+        },
+        workstream: parent,
+        writes: Box::new([authority::Write {
+            effect: workspace_effect(connector, &env.limits, &adopted, &name.what)?,
+            held: if holder == context.task { authority::Writer::Task } else { authority::Writer::Ancestor },
+        }]),
+        names: Box::new([name]),
+        designs: Box::new([]),
+        own_holds: Box::new([]),
+    }))
 }
 
 // Taking documents never grants a repository checkout to a charter without one.

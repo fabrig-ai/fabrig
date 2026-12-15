@@ -190,7 +190,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             temper_fake_git::documents::perform(forge, disk, &dir(at.workspace), &at, *operation)
         }
         Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
-        Op::Tracked { .. } | Op::PushLeased { .. } => panic!("finish git is scripted at the worker boundary"),
+        Op::Tracked { .. } => panic!("finish git is scripted at the worker boundary"),
+        Op::PushLeased { at, remote, commit, branch, expected, identity, account } => perform_unchecked(
+            forge,
+            disk,
+            Op::Push {
+                at,
+                remote,
+                commit,
+                branch,
+                expected: Some(expected),
+                rewind: false,
+                lazy_blobs: false,
+                identity,
+                account,
+            },
+        ),
         Op::Keep { workspace, mark } => {
             let path = format!("kept/{}", workspace.raw());
             if let Some(mark) = mark {

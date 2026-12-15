@@ -112,3 +112,11 @@ record TrialFailed { trial: u32 log: bytes 2048 }
 record TrialUnrun { words: bytes 512 }
 enum TrialEnd { done, failed: TrialFailed, unrun: TrialUnrun, time }
 record TrialResult { passed: u32 cpu_ms: u64 end: TrialEnd }
+
+# The land job's request and answer (temper/docs/design/domain/worker/jobs.md, kind 10).
+enum LandCombine { merge, squash }
+record LandMember { change: u64 head: fixed 32 message: bytes 4096 squash: bytes 4096 combine: LandCombine head_trailers: bool upstream: option fixed 32 }
+enum Land { member: LandMember, commit: Commit }
+record LandRequest { branch: bytes 1024 tip: fixed 32 land: Land }
+record LandStale { tip: option fixed 32 }
+enum LandAnswer { landed: Commit, conflict: Files, stale: LandStale }

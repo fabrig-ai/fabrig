@@ -334,6 +334,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
                 Ok(root::wire::JobSpec {
                     finish: None,
                     write: None,
+                    land: None,
                     trial: None,
                     command: b"app/.temper/hooks/close".as_slice().into(),
                     request: b"{}".as_slice().into(),
@@ -692,4 +693,71 @@ fn finish_spec_decodes_and_its_result_keeps_whole_paths_within_the_bound() {
     assert_eq!(files.files.len(), 2);
     assert_eq!(files.files.get(0).unwrap().as_ref(), &[b'a'; 4096]);
     assert_eq!(files.files.get(1).unwrap().as_ref(), &[b'b'; 4083]);
+}
+
+#[test]
+fn land_translates_the_typed_request_and_keeps_whole_conflict_paths() {
+    use crate::worker_route::{job_spec, land_answer};
+    use root::{checkout::git::Commit, tooling::LAND_KIND, wire};
+    use temper_protocol_worker_wire::{
+        LAND_RESULT_BYTES,
+        v1::{self, Record},
+    };
+    let limits = &v1::CEILINGS;
+    let request = v1::LandRequest {
+        branch: b"main".as_slice().into(),
+        tip: [2; 32],
+        land: v1::Land::Member(v1::LandMember {
+            change: 42,
+            head: [3; 32],
+            message: b"Merge".as_slice().into(),
+            squash: b"Squash".as_slice().into(),
+            combine: v1::LandCombine::Squash,
+            head_trailers: true,
+            upstream: Some([4; 32]),
+        }),
+    };
+    let spec = v1::JobSpec {
+        command: Box::new([]),
+        request: request.encode(limits).expect("land request"),
+        refusal: false,
+        result: LAND_RESULT_BYTES,
+        outdated: false,
+    };
+    let decoded = job_spec(LAND_KIND, &spec.encode(limits).expect("job spec"), limits).expect("land assignment");
+    let ask = *decoded.land.expect("typed land request");
+    assert!(decoded.request.is_empty());
+    assert_eq!((ask.branch, ask.tip), (request.branch, Commit::new(request.tip)));
+    let wire::Land::Member { member, upstream } = ask.land else { panic!("member request") };
+    assert_eq!((member.number, member.head), (42, Commit::new([3; 32])));
+    assert_eq!((member.message.as_ref(), member.squash_message.as_ref()), (b"Merge".as_slice(), b"Squash".as_slice()));
+    assert!(member.squash && member.head_trailers);
+    assert_eq!(upstream, Some(Commit::new([4; 32])));
+    let commit = v1::LandRequest {
+        branch: b"main".as_slice().into(),
+        tip: [2; 32],
+        land: v1::Land::Commit(v1::Commit { commit: [8; 32] }),
+    };
+    let spec = v1::JobSpec { request: commit.encode(limits).expect("commit request"), ..spec };
+    let bytes = spec.encode(limits).expect("job spec");
+    let decoded = job_spec(LAND_KIND, &bytes, limits).expect("commit assignment");
+    assert_eq!(decoded.land.expect("typed land request").land, wire::Land::Commit { commit: Commit::new([8; 32]) });
+    let with_command = v1::JobSpec { command: b".temper/hooks/merge".as_slice().into(), ..spec };
+    assert_eq!(
+        job_spec(LAND_KIND, &with_command.encode(limits).expect("envelope"), limits).unwrap_err(),
+        wire::Undecodable
+    );
+
+    let files =
+        Box::new([Box::from([b'a'; 4096].as_slice()), Box::from([b'b'; 4083].as_slice()), b"more".as_slice().into()]);
+    let bytes = land_answer(wire::LandAnswer::Conflict { files }, limits).expect("bounded land conflict");
+    assert_eq!(u32::try_from(bytes.len()).expect("bounded result"), LAND_RESULT_BYTES);
+    let v1::LandAnswer::Conflict(paths) =
+        v1::LandAnswer::decode(limits, &mut skein_lib::Reader::new(&bytes)).expect("land answer")
+    else {
+        panic!("typed conflict answer");
+    };
+    assert_eq!(paths.files.len(), 2);
+    assert_eq!(paths.files.get(0).expect("first path").as_ref(), &[b'a'; 4096]);
+    assert_eq!(paths.files.get(1).expect("second path").as_ref(), &[b'b'; 4083]);
 }

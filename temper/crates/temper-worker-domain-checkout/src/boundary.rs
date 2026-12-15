@@ -425,6 +425,8 @@ pub enum Start {
         branch: Box<[u8]>,
         request: Box<HeadSpec>,
     },
+    /// The land job borrows a clone and reads its destination itself, within its attempt clock.
+    Land,
     /// Lay method files over a pinned commit, then create just this branch after admission.
     PublishWays {
         base: Commit,
@@ -647,6 +649,7 @@ impl Start {
             | Self::Head { .. }
             | Self::Write { .. }
             | Self::PublishWays { .. }
+            | Self::Land
             | Self::Merged { .. } => false,
         }
     }

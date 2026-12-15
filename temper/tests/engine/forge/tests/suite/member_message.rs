@@ -61,7 +61,7 @@ fn member_messages_have_the_exact_title_paragraph_and_trailers() {
     ];
     for (name, words, goal, main, description) in cases {
         let member =
-            Member { title: TITLE, words: &words, change: 12, pull: 7, head: head(), goal, head_trailers: &[] };
+            Member { title: TITLE, words: &words, change: 12, pull: Some(7), head: head(), goal, head_trailers: &[] };
         let paragraph = if description.is_empty() { String::new() } else { format!("\n\n{description}") };
         let text = format!("Add the squash trailers{paragraph}\n\nChange: 12\nPull-request: 7\nHead: {HEAD}");
         let squash = if goal.is_some() { format!("{text}\nGoal: 3") } else { text.clone() };
@@ -93,7 +93,8 @@ fn only_the_exact_head_line_in_the_last_paragraph_names_a_head() {
         assert_eq!(names_head(message.as_bytes(), head()), expected, "{message:?}");
     }
     let sha256 = [0x22; 32];
-    let member = Member { title: TITLE, words: b"", change: 12, pull: 7, head: sha256, goal: None, head_trailers: &[] };
+    let member =
+        Member { title: TITLE, words: b"", change: 12, pull: Some(7), head: sha256, goal: None, head_trailers: &[] };
     let message = commit_message(&member, Kind::Squash);
     assert_eq!(
         message.as_ref(),

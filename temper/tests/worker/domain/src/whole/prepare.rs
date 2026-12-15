@@ -6,6 +6,8 @@ use temper_fake_checkout::git::Remote;
 use temper_worker_checkout_world::translate;
 use temper_worker_domain::{Event, checkout::HookKind, host, tooling, wire};
 
+pub mod land;
+
 const REMOTE: &[u8] = b"org/jobs";
 const BRANCH: &[u8] = b"temper/7/l81";
 const MERGE: &[u8] = b"Merge feature\n\nAdds the feature.\n\nChange: 12\nPull-request: 12\nHead: ";
@@ -271,6 +273,7 @@ pub fn run(seed: u64, case: Case) -> Result<Report, String> {
         spec: Ok(wire::JobSpec {
             finish: None,
             write: None,
+            land: None,
             trial: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),
@@ -617,6 +620,7 @@ fn run_stack(seed: u64, case: Case, hooks: Option<HookCase>) -> Result<Report, S
         spec: Ok(wire::JobSpec {
             finish: None,
             write: None,
+            land: None,
             trial: None,
             command: Box::new([]),
             request: request.clone().into_bytes().into(),

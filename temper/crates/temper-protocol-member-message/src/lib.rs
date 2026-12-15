@@ -23,7 +23,7 @@ pub struct Member<'a> {
     pub title: &'a [u8],
     pub words: &'a [u8],
     pub change: u64,
-    pub pull: u64,
+    pub pull: Option<u64>,
     pub head: Commit,
     pub goal: Option<u64>,
     /// The member's head commit's TRAILERS, as `trailers` gave them from
@@ -111,9 +111,13 @@ fn required_suffix(last: &str) -> Option<&str> {
             return None;
         }
     }
-    let (prefix, pull) = prefix.rsplit_once('\n')?;
-    bytes::decimal(pull.strip_prefix("Pull-request: ")?.as_bytes())?;
-    let (own, change) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let (before, trailer) = prefix.rsplit_once('\n').unwrap_or(("", prefix));
+    let (own, change) = if let Some(pull) = trailer.strip_prefix("Pull-request: ") {
+        bytes::decimal(pull.as_bytes())?;
+        before.rsplit_once('\n').unwrap_or(("", before))
+    } else {
+        (before, trailer)
+    };
     bytes::decimal(change.strip_prefix("Change: ")?.as_bytes())?;
     if own.is_empty() {
         return Some(last);
@@ -168,8 +172,10 @@ fn required_trailers(member: &Member<'_>, with_goal: bool) -> Box<[u8]> {
     let mut out = List::with_capacity(256);
     append(&mut out, b"Change: ");
     append(&mut out, Decimal::of(member.change).as_bytes());
-    append(&mut out, b"\nPull-request: ");
-    append(&mut out, Decimal::of(member.pull).as_bytes());
+    if let Some(pull) = member.pull {
+        append(&mut out, b"\nPull-request: ");
+        append(&mut out, Decimal::of(pull).as_bytes());
+    }
     append(&mut out, b"\nHead: ");
     append(&mut out, &commit_text(&member.head));
     if with_goal && let Some(goal) = member.goal {

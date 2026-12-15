@@ -182,6 +182,8 @@ pub const MERGE_KIND: u32 = 3;
 pub const CLOSE_KIND: u32 = 4;
 /// The finish job (temper/docs/design/domain/copies/offers.md, 4).
 pub const FINISH_KIND: u32 = 5;
+/// The leased direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
+pub const LAND_KIND: u32 = 10;
 
 /// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
 pub const HEAD_KIND: u32 = 6;

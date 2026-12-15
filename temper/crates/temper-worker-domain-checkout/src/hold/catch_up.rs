@@ -36,6 +36,7 @@ pub(super) fn eligible(holding: &Holding, to: &To, repository: u32, parent: Comm
             | Start::Head { .. }
             | Start::Write { .. }
             | Start::PublishWays { .. }
+            | Start::Land
             | Start::Prepare { .. } => false,
         },
     }
@@ -362,6 +363,7 @@ fn branch(holding: &Holding, repository: u32) -> Box<[u8]> {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Prepare { .. } => unreachable!("only a merged start catches up"),
     }
 }

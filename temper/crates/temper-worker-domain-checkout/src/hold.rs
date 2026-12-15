@@ -760,13 +760,13 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
             Cached::Reused | Cached::Kept => {
                 hold.holding.reuse = true;
                 if hold.holding.documents.is_some() {
-                    stores_step(&hold.holding, &mut domain.cache, id, 0, false, env, out)
+                    stores_step(&mut hold.holding, &mut domain.cache, id, 0, false, env, out)
                 } else {
                     prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
                 }
             }
             Cached::Looking | Cached::Rebuilt | Cached::Evicted | Cached::New => {
-                stores_step(&hold.holding, &mut domain.cache, id, 0, cached == Cached::Looking, env, out)
+                stores_step(&mut hold.holding, &mut domain.cache, id, 0, cached == Cached::Looking, env, out)
             }
         }
     };
@@ -1514,7 +1514,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
         hold.state = match hold.state {
             State::Waiting { repository, look } => {
                 let from = if store_succeeded { after(repository) } else { repository };
-                stores_step(&hold.holding, &mut domain.cache, waiter, from, look, env, out)
+                stores_step(&mut hold.holding, &mut domain.cache, waiter, from, look, env, out)
             }
             State::Queued { .. }
             | State::Preparing { .. }
@@ -1756,7 +1756,7 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
         }
         Done::Conflicted { files, cut, count, merge_hook_conflicted } => {
             let empty_allowed = if let State::Preparing {
-                step: PrepareStep::Candidate { step: candidate::Step::Commit { .. }, .. },
+                step: PrepareStep::Candidate { step: candidate::Step::Combine(crate::combine::Step::Commit { .. }), .. },
                 ..
             } = state
             {
@@ -1996,7 +1996,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             }
             Done::Looked { holds: true } => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
-                Next::Step(PrepareStep::Fetch { repository: 0 })
+                cloned(holding)
             }
             Done::Looked { holds: false } => Next::Step(PrepareStep::Make),
             Done::Failed { fault: _ } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
@@ -2049,7 +2049,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Succeeded if repository < last => Next::Step(PrepareStep::Clone { repository: after(repository) }),
             Done::Succeeded => {
                 cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
-                Next::Step(PrepareStep::Fetch { repository: 0 })
+                cloned(holding)
             }
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::Fetched { .. }
@@ -2781,6 +2781,7 @@ fn checked_out_merge(holding: &mut Holding, repository: u32, ours: Commit, base:
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2802,6 +2803,7 @@ fn start_want(start: &Start) -> Want {
         | Start::Merged { branch, .. } => Want::Branch { branch: copy_of(branch) },
         Start::Commit { commit } | Start::PublishWays { base: commit, .. } => Want::Commit { commit: *commit },
         Start::Prepare { request } => Want::Commit { commit: request.from },
+        Start::Land => unreachable!("land reads its own branch"),
     }
 }
 
@@ -2934,6 +2936,7 @@ fn fetched_start(holding: &mut Holding, repository: u32, ours: Commit) -> Next {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -2962,6 +2965,7 @@ fn after_start(holding: &Holding, repository: u32, ours: Commit, pin: Option<Com
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. } => {
@@ -2996,6 +3000,7 @@ fn after_replaced_pin(holding: &Holding, repository: u32, ours: Commit, pushed: 
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Commit { .. } => {
             let pushed = if nth(holding, repository).copy { pushed } else { Some(ours) };
             Next::Step(PrepareStep::CheckOut { repository, commit: ours, landing: None, pushed })
@@ -4325,10 +4330,9 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
     if !named(&spec.key, limits)
         || repositories > limits.repositories
         || (repositories == 0 && spec.documents.is_none() && spec.files.is_none())
+        || !documents_fit(spec, limits)
+        || !files_fit(spec, limits)
     {
-        return false;
-    }
-    if !documents_fit(spec, limits) || !files_fit(spec, limits) {
         return false;
     }
     for (place, repository) in spec.repositories.iter().enumerate() {
@@ -4359,6 +4363,7 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
             Start::Write { branch, request } => {
                 repositories == 1 && crate::write::fits(repository, branch, request, limits)
             }
+            Start::Land => land_fits(repository, repositories),
             Start::Commit { .. } => true,
             Start::Replay { branch, .. } => {
                 repository.copy
@@ -4419,6 +4424,17 @@ fn fits(spec: &Spec, limits: &Limits) -> bool {
         }
     }
     true
+}
+
+fn land_fits(repository: &Repository, repositories: u32) -> bool {
+    repositories == 1
+        && repository.admit
+        && repository.push.is_some()
+        && repository.expected.is_some()
+        && repository.save.is_none()
+        && repository.landing.is_none()
+        && repository.pin.is_none()
+        && !repository.copy
 }
 
 fn files_fit(spec: &Spec, limits: &Limits) -> bool {
@@ -4492,6 +4508,7 @@ fn matches_prepare(start: &Start) -> bool {
         Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Replay { .. }
@@ -4536,6 +4553,7 @@ fn landing_branch(repository: &Repository) -> Option<&[u8]> {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -4554,6 +4572,7 @@ fn creates_base(holding: &Holding, repository: u32) -> bool {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -4598,7 +4617,7 @@ fn borrowed(holding: &Holding, repository: u32) -> &crate::cache::Borrowed {
     holding.stores.get(usize::try_from(repository).expect("bounded index")).expect("spec store")
 }
 fn stores_step(
-    holding: &Holding,
+    holding: &mut Holding,
     cache: &mut Cache,
     id: Id<Hold>,
     from: u32,
@@ -4613,6 +4632,9 @@ fn stores_step(
             Claim::Waiting => return State::Waiting { repository, look },
         }
     }
+    if holding.reuse && land_start(holding) {
+        return prepare_next(holding, cache, id, Next::Ready { pack_from: 0 }, Box::new([]), Asked::Nothing, env, out);
+    }
     let step = if holding.reuse {
         if holding.repositories.is_empty() {
             if holding.documents.is_some() { PrepareStep::Documents } else { PrepareStep::Files }
@@ -4625,6 +4647,15 @@ fn stores_step(
         PrepareStep::Make
     };
     prepare_step(holding, cache, id, step, env, out)
+}
+
+fn land_start(holding: &Holding) -> bool {
+    let [repository] = holding.repositories.as_ref() else { return false };
+    repository.start == Start::Land
+}
+
+fn cloned(holding: &Holding) -> Next {
+    if land_start(holding) { Next::Ready { pack_from: 0 } } else { Next::Step(PrepareStep::Fetch { repository: 0 }) }
 }
 
 fn reds_prepare(holding: &Holding, from: u32) -> Next {
@@ -4969,6 +5000,11 @@ fn held_mark(holding: &Holding, env: &Env<Limits>) -> Option<crate::git::Kept> {
         repositories: repositories.into_boxed(),
         when: env.wall.as_nanos(),
     })
+}
+
+pub(crate) fn job_git(hold: &Hold, cache: &mut Cache, op: &Op) {
+    assert!(matches_ready(&hold.state), "the job borrows a prepared clone");
+    cache.asked(hold.holding.workspace, &hold.holding.stores, op);
 }
 
 /// A prepared repository's object store, still borrowed by its hold.

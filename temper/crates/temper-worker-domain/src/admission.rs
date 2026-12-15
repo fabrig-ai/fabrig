@@ -53,6 +53,7 @@ pub fn is_new_work(event: &Event) -> bool {
         | Event::ModelDecoded { .. }
         | Event::Trial { .. }
         | Event::FinishEncoded { .. }
+        | Event::LandEncoded { .. }
         | Event::Encoded { .. }
         | Event::Activity { .. }
         | Event::EncodedGuides { .. }
@@ -115,6 +116,7 @@ pub fn passes(event: &Event) -> bool {
         | Event::ModelDecoded { .. }
         | Event::Trial { .. }
         | Event::FinishEncoded { .. }
+        | Event::LandEncoded { .. }
         | Event::Encoded { .. }
         | Event::Activity { .. }
         | Event::EncodedGuides { .. }

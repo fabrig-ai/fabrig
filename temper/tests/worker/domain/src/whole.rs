@@ -386,6 +386,7 @@ impl World {
             | Request::FenceRefused { .. } => {}
             Request::EncodeGuides { .. }
             | Request::Trial { .. }
+            | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::PreMerge { .. }

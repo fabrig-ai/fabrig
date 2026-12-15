@@ -26,6 +26,20 @@ pub const CLOSE_RESULT_BYTES: u32 = 8_192;
 /// Finish's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, 1).
 pub const FINISH_SPEC_BYTES: u32 = 4_096;
 pub const FINISH_RESULT_BYTES: u32 = 8_192;
+/// Land's whole job envelope and typed answer (temper/docs/design/domain/worker/jobs.md, kind 10).
+pub const LAND_SPEC_BYTES: u32 = 16_384;
+pub const LAND_RESULT_BYTES: u32 = 8_192;
+pub const LAND_DEADLINE_SECONDS: u64 = 600;
+
+/// The kind-10 request inside a commandless job envelope.
+#[must_use]
+pub fn decode_land_request(spec: &v1::JobSpec, limits: &v1::Limits) -> Option<v1::LandRequest> {
+    if !spec.command.is_empty() {
+        return None;
+    }
+    v1::LandRequest::decode(limits, &mut skein_lib::Reader::new(&spec.request)).ok()
+}
+
 /// The write job's whole spec envelope (temper/docs/design/domain/worker/jobs.md, 2).
 pub const WRITE_SPEC_BYTES: u32 = 131_072;
 /// The trial job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, 2).
