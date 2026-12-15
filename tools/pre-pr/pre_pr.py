@@ -1988,6 +1988,8 @@ def check(scope, commits):
     env.update(CARGO_NET_OFFLINE='true', GIT_NO_LAZY_FETCH='1', GIT_NO_REPLACE_OBJECTS='1')
     env.setdefault('TEMPER_INTERNAL_BUNDLE', 'none')
     env.setdefault('CARGO_TARGET_DIR', str(root / 'target'))
+    if scope == 'close':
+        env.setdefault('CARGO_INCREMENTAL', '0')
     env.pop('TIERS_LEDGER', None)
     errors, outcomes, tests = [], {}, []
     tree_id = base_id = base_name = head = counts_ref = outdated = None
