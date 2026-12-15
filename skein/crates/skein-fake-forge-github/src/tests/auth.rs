@@ -415,7 +415,7 @@ fn matrix_request(h: &mut f::Harness, method: Method, target: &[u8], body: &[u8]
         } else {
             match outcome {
                 Outcome::Admit(_) => panic!("one admission per request"),
-                Outcome::Call(_, fake::Event::Call { user, .. }) => {
+                Outcome::Call(_, fake::Event::Call { user, .. } | fake::Event::UpdateAfter { user, .. }) => {
                     assert_eq!(user, if credential == Credential::Person { 31 } else { f::BOT });
                 }
                 Outcome::Reply(response) => {

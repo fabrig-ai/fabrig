@@ -67,10 +67,12 @@ pub fn release(service: &mut Service, domain: &mut domain::Domain, env: &Env<dom
                 domain::Request::Hook { .. } => {}
                 domain::Request::Reply { .. } => unreachable!("direct calls settle synchronously"),
             }
-            let post = service.hook(&hook, env.wall).expect("fixture hook fits");
-            assert!(post.is_none(), "App hook has no endpoint");
+            for post in service.hook(&hook, env.wall).expect("fixture hook fits") {
+                assert!(post.is_none(), "App hook has no endpoint");
+            }
         }
     }
+    domain.reclaim();
     service.poll(env.wall);
 }
 /// Drives a connection until it waits on bytes or holds an untaken head.

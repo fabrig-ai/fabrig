@@ -462,19 +462,29 @@ impl Peer {
     }
 
     fn dispatch(&mut self, forge: &mut Forge, env: &Env<domain::Config>, connection: Token, event: domain::Event) {
-        let domain::Event::Call { reply_to, user, repository, op } = event;
-        let local = reply_to.into_token();
         let token = forge.next_reply();
+        let (local, user, snapshot, event) = match event {
+            domain::Event::Call { reply_to, user, repository, op } => {
+                let snapshot = self.kept.calls.then(|| (repository.clone(), op.clone()));
+                let event = domain::Event::Call { reply_to: ReplyTo::new(token), user, repository, op };
+                (reply_to.into_token(), user, snapshot, event)
+            }
+            domain::Event::UpdateAfter { reply_to, user, repository, number, after } => {
+                let snapshot = self.kept.calls.then(|| {
+                    let op = domain::api::Op::Write(domain::api::Write::Update {
+                        number,
+                        style: domain::api::UpdateStyle::Merge,
+                    });
+                    (repository.clone(), op)
+                });
+                let event =
+                    domain::Event::UpdateAfter { reply_to: ReplyTo::new(token), user, repository, number, after };
+                (reply_to.into_token(), user, snapshot, event)
+            }
+        };
         assert!(self.calls.len() < self.calls.capacity(), "admitted call snapshots fit");
-        self.calls.push(Call {
-            token,
-            local,
-            connection,
-            user,
-            snapshot: self.kept.calls.then(|| (repository.clone(), op.clone())),
-        });
+        self.calls.push(Call { token, local, connection, user, snapshot });
         let Forge { domain, pending, .. } = forge;
-        let event = domain::Event::Call { reply_to: ReplyTo::new(token), user, repository, op };
         if self.service.is_github() {
             domain::step_admitted(domain, env, event, pending);
         } else {

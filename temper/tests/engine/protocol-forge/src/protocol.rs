@@ -163,6 +163,7 @@ impl Protocol {
         let context = format!("job-{job}");
         let reference = self.joint.domain.check_run(self.fixture.path, commit, context.as_bytes()).expect("job");
         self.joint.hook(forge::Request::Hook {
+            head_moved: false,
             queue: None,
             repository: Box::from(self.fixture.path),
             change: raw::Change::Job,
@@ -171,7 +172,7 @@ impl Protocol {
             commit: None,
             by: Some(1),
             body: None,
-            ended: Some(raw::Ended { job: reference, commit, state: raw::Check::Passed }),
+            ended: Some(raw::Ended { job: reference, commit, state: raw::Check::Passed, suite_completed: true }),
         });
     }
     pub fn job_status(&mut self, branch: &[u8], job: u32) {

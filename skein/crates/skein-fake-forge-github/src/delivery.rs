@@ -21,6 +21,8 @@ pub struct Config {
     pub endpoint: Option<Endpoint>,
     pub log_min: Duration,
     pub log_max: Duration,
+    pub update_min: Duration,
+    pub update_max: Duration,
     pub log_keep: Duration,
     pub log_entries: u32,
     /// Minimum text-body size for issue, comment and review payloads, for oversize stories.
@@ -33,6 +35,8 @@ impl Config {
             endpoint: None,
             log_min: Duration::from_millis(1500),
             log_max: Duration::from_millis(2200),
+            update_min: Duration::ZERO,
+            update_max: Duration::ZERO,
             log_keep: Duration::from_secs(259_200),
             log_entries: 64,
             payload_size: 0,
@@ -79,6 +83,9 @@ impl Store {
         let mut rng = Rng::new(seed);
         let next = 1_000_000_000_000_000_000_u64.checked_add(rng.below(1_000_000_000)).expect("19-digit id");
         Self { entries: List::with_capacity(config.log_entries), config, limits, rng, next, revision: 0, closed: false }
+    }
+    pub(crate) fn update_range(&self) -> (Duration, Duration) {
+        (self.config.update_min, self.config.update_max)
     }
     pub(crate) fn endpoint(&self) -> Option<&Endpoint> {
         self.config.endpoint.as_ref()
@@ -436,6 +443,7 @@ pub(crate) fn valid(config: &Config, limits: Limits, string: u32) -> bool {
         || limits.payload_bytes < 1024
         || u64::from(config.payload_size).saturating_mul(6).saturating_add(1024) > u64::from(limits.payload_bytes)
         || config.log_min > config.log_max
+        || config.update_min > config.update_max
         || config.log_keep <= config.log_max
     {
         return false;
@@ -467,89 +475,19 @@ fn address(host: &[u8]) -> Option<SocketAddr> {
 }
 
 impl crate::Service {
-    /// Converts domain hooks without inspecting later domain state.
-    pub fn hook(&mut self, hook: &skein_fake_forge_domain::Request, now: Wall) -> Result<Option<Post>, Problem> {
-        use github::delivery::{Ci, Pull};
-        use skein_fake_forge_domain::api::{Change, QueueHook, QueueRemoval};
-        use skein_forge::text::Body;
-        let (repository, change, number, branch, commit, by, body, ended, queue) = match hook {
-            skein_fake_forge_domain::Request::Reply { .. } => return Ok(None),
-            skein_fake_forge_domain::Request::Hook {
-                repository,
-                change,
-                number,
-                branch,
-                commit,
-                by,
-                body,
-                ended,
-                queue,
-            } => (repository, change, number, branch, commit, by, body, ended, queue),
-        };
+    /// Converts a domain hook's snapshot into at most three consecutive deliveries.
+    pub fn hook(&mut self, hook: &skein_fake_forge_domain::Request, now: Wall) -> Result<[Option<Post>; 3], Problem> {
+        use skein_fake_forge_domain::Request;
+        let Request::Hook { repository, .. } = hook else { return Ok([None, None, None]) };
         let mut known = None;
         for (id, row) in &self.repositories {
             let full = concat(&[&row.owner, b"/", &row.name]);
             if full.as_ref() == repository.as_ref() {
                 known = Some(*id);
+                break;
             }
         }
-        let Some(id) = known else { return Err(Problem::Config) };
-        let repository = u64::from(id);
-        let payload = match change {
-            Change::Issue => Delivery::Issue {
-                repository,
-                number: number.ok_or(Problem::Config)?,
-                body: Body::Kept(body.clone().ok_or(Problem::Config)?),
-            },
-            Change::Comment => Delivery::Comment {
-                repository,
-                number: number.ok_or(Problem::Config)?,
-                body: Body::Kept(body.clone().ok_or(Problem::Config)?),
-            },
-            Change::Review => Delivery::Review {
-                repository,
-                number: number.ok_or(Problem::Config)?,
-                body: Body::Kept(body.clone().ok_or(Problem::Config)?),
-            },
-            Change::Pull => {
-                let (action, reason): (&[u8], Option<Box<[u8]>>) = match queue {
-                    None => (b"opened".as_slice(), None),
-                    Some(QueueHook::Enqueued) => (b"enqueued", None),
-                    Some(QueueHook::Dequeued(reason)) => (
-                        b"dequeued",
-                        Some(bytes::copy_of(match reason {
-                            QueueRemoval::CiFailure => crate::texts::CI_FAILURE,
-                            QueueRemoval::MergeConflict => crate::texts::MERGE_CONFLICT,
-                        })),
-                    ),
-                };
-                Delivery::Pull {
-                    repository,
-                    number: number.ok_or(Problem::Config)?,
-                    action: Pull { action: bytes::copy_of(action), reason },
-                }
-            }
-            Change::Push => Delivery::Push {
-                repository,
-                branch: branch.clone().ok_or(Problem::Config)?,
-                after: match commit {
-                    Some(count) => crate::reads::commit(*count),
-                    None => [0; 32],
-                },
-                deleted: commit.is_none(),
-                sender: by.ok_or(Problem::Config)?,
-            },
-            Change::Group { ended } => Delivery::Ci {
-                repository,
-                commit: crate::reads::commit(commit.ok_or(Problem::Config)?),
-                event: if *ended { Ci::Destroyed } else { Ci::ChecksRequested },
-            },
-            Change::Job => Delivery::Ci {
-                repository,
-                commit: crate::reads::commit(ended.ok_or(Problem::Config)?.commit),
-                event: Ci::WorkflowJob,
-            },
-        };
+        let id = known.ok_or(Problem::Config)?;
         let mut installation = None;
         for row in self.installations.iter() {
             if self.installations.reaches(
@@ -560,9 +498,94 @@ impl crate::Service {
                 break;
             }
         }
-        let (_, post) = self.release(payload, installation, now)?;
-        Ok(post)
+        let (first, second, third) = hook_payloads(hook, u64::from(id))?;
+        let (_, first) = self.release(first, installation, now)?;
+        let second = match second {
+            Some(payload) => self.release(payload, installation, now)?.1,
+            None => None,
+        };
+        let third = match third {
+            Some(payload) => self.release(payload, installation, now)?.1,
+            None => None,
+        };
+        Ok([first, second, third])
     }
+}
+
+fn hook_payloads(
+    hook: &skein_fake_forge_domain::Request,
+    repository: u64,
+) -> Result<(Delivery, Option<Delivery>, Option<Delivery>), Problem> {
+    use github::delivery::{Ci, Pull};
+    use skein_fake_forge_domain::{
+        Request,
+        api::{Change, QueueHook, QueueRemoval},
+    };
+    use skein_forge::text::Body;
+    let Request::Hook { change, number, branch, commit, by, body, ended, queue, head_moved, .. } = hook else {
+        return Err(Problem::Config);
+    };
+    let payload = match change {
+        Change::Issue => Delivery::Issue {
+            repository,
+            number: number.ok_or(Problem::Config)?,
+            body: Body::Kept(body.clone().ok_or(Problem::Config)?),
+        },
+        Change::Comment => Delivery::Comment {
+            repository,
+            number: number.ok_or(Problem::Config)?,
+            body: Body::Kept(body.clone().ok_or(Problem::Config)?),
+        },
+        Change::Review => Delivery::Review {
+            repository,
+            number: number.ok_or(Problem::Config)?,
+            body: Body::Kept(body.clone().ok_or(Problem::Config)?),
+        },
+        Change::Pull => {
+            let (action, reason): (&[u8], Option<Box<[u8]>>) = match queue {
+                None if *head_moved => (b"synchronize", None),
+                None => (b"opened", None),
+                Some(QueueHook::Enqueued) => (b"enqueued", None),
+                Some(QueueHook::Dequeued(reason)) => (
+                    b"dequeued",
+                    Some(bytes::copy_of(match reason {
+                        QueueRemoval::CiFailure => crate::texts::CI_FAILURE,
+                        QueueRemoval::MergeConflict => crate::texts::MERGE_CONFLICT,
+                    })),
+                ),
+            };
+            Delivery::Pull {
+                repository,
+                number: number.ok_or(Problem::Config)?,
+                action: Pull { action: bytes::copy_of(action), reason },
+            }
+        }
+        Change::Push => Delivery::Push {
+            repository,
+            branch: branch.clone().ok_or(Problem::Config)?,
+            after: match commit {
+                Some(count) => crate::reads::commit(*count),
+                None => [0; 32],
+            },
+            deleted: commit.is_none(),
+            sender: by.ok_or(Problem::Config)?,
+        },
+        Change::Group { ended } => Delivery::Ci {
+            repository,
+            commit: crate::reads::commit(commit.ok_or(Problem::Config)?),
+            event: if *ended { Ci::Destroyed } else { Ci::ChecksRequested },
+        },
+        Change::Job => {
+            let ended = ended.ok_or(Problem::Config)?;
+            let commit = crate::reads::commit(ended.commit);
+            return Ok((
+                Delivery::Ci { repository, commit, event: Ci::WorkflowJob },
+                Some(Delivery::Ci { repository, commit, event: Ci::CheckRun }),
+                ended.suite_completed.then_some(Delivery::Ci { repository, commit, event: Ci::CheckSuite }),
+            ));
+        }
+    };
+    Ok((payload, None, None))
 }
 
 #[cfg(test)]

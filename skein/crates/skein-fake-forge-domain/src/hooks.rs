@@ -17,6 +17,7 @@ use crate::store::Repository;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct Hook {
     queue: Option<crate::api::QueueHook>,
+    head_moved: bool,
     change: Change,
     number: Option<u64>,
     branch: Option<Box<[u8]>>,
@@ -31,6 +32,7 @@ impl Hook {
     pub(crate) fn item(change: Change, number: u64, by: u64) -> Hook {
         Hook {
             queue: None,
+            head_moved: false,
             change,
             number: Some(number),
             branch: None,
@@ -45,6 +47,7 @@ impl Hook {
     pub(crate) fn push(branch: &[u8], commit: Option<u64>, by: u64) -> Hook {
         Hook {
             queue: None,
+            head_moved: false,
             change: Change::Push,
             number: None,
             branch: Some(copy_of(branch)),
@@ -53,6 +56,11 @@ impl Hook {
             body: None,
             ended: None,
         }
+    }
+
+    /// An open pull follows its head branch to a different commit.
+    pub(crate) fn synchronized(number: u64, by: u64) -> Hook {
+        Hook { head_moved: true, ..Self::item(Change::Pull, number, by) }
     }
 
     /// A queue action survives delayed release and subsequent queue changes.
@@ -68,6 +76,7 @@ impl Hook {
     pub(crate) fn group(commit: u64, by: u64, ended: bool) -> Hook {
         Hook {
             queue: None,
+            head_moved: false,
             change: Change::Group { ended },
             number: None,
             branch: None,
@@ -82,6 +91,7 @@ impl Hook {
     pub(crate) fn job(ended: Ended, by: u64) -> Hook {
         Hook {
             queue: None,
+            head_moved: false,
             change: Change::Job,
             number: None,
             branch: None,
@@ -148,9 +158,10 @@ pub(crate) fn deliver(domain: &mut Domain, id: Id<Delivery>, out: &mut Queue<Req
         domain.deliveries.retire(id);
         return;
     }
-    let Hook { queue, change, number, branch, commit, by, body, ended } = &delivery.hook;
+    let Hook { queue, head_moved, change, number, branch, commit, by, body, ended } = &delivery.hook;
     let hook = Request::Hook {
         queue: *queue,
+        head_moved: *head_moved,
         repository: copy_of(&repository.name),
         change: *change,
         number: *number,

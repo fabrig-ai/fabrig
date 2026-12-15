@@ -18,7 +18,7 @@ use core::ops::Bound::{Included, Unbounded};
 use skein_lib::bytes::copy_of;
 use skein_lib::{Env, Id, List, Map, Queue, Set};
 
-use crate::api::{Answer, Change, Created, Error, File, Git, Head, Permission, Pushed, Want, What};
+use crate::api::{Answer, Created, Error, File, Git, Head, Permission, Pushed, Want, What};
 use crate::domain::{self, Config, Domain};
 use crate::hooks::{self, Hook};
 use crate::limits::Limits;
@@ -634,7 +634,7 @@ pub(crate) fn moved(
     }
     domain::changed(domain, env, id, observation, Hook::push(branch, Some(to), by));
     for &number in &following {
-        hooks::notify(domain, env, id, Hook::item(Change::Pull, number, by));
+        hooks::notify(domain, env, id, Hook::synchronized(number, by));
     }
     ci::start(domain, env, id, to, by);
     let repository = domain.repositories.get(id).expect("a repository of the forge");

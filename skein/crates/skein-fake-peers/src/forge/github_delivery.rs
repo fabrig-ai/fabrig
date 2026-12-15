@@ -35,13 +35,12 @@ fn limits(limits: &github::Limits) -> client::Limits {
 impl Peer {
     pub(super) fn github_hook(&mut self, hook: &skein_fake_forge_domain::Request, now: Time, wall: Wall) {
         let layer::Service::Github(service) = &mut self.service else { unreachable!("GitHub hook owner") };
-        match service.hook(hook, wall).expect("admitted GitHub hook bounds") {
-            Some(post) => self.github_post(post, now),
-            None => {
-                if self.kept.deliveries {
-                    self.observe(Observation::Delivery { post: None, outcome: Delivery::NoAddress }, 0);
-                }
-            }
+        let posts = service.hook(hook, wall).expect("admitted GitHub hook bounds");
+        if posts.iter().all(Option::is_none) && self.kept.deliveries {
+            self.observe(Observation::Delivery { post: None, outcome: Delivery::NoAddress }, 0);
+        }
+        for post in posts.into_iter().flatten() {
+            self.github_post(post, now);
         }
     }
     fn github_post(&mut self, post: Post, now: Time) {
