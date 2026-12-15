@@ -43,6 +43,7 @@ pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled
             );
             let brief = ::core::mem::replace(&mut assignment.brief, Box::new([]));
             let application_parts = crate::boundary::AssignmentParts {
+                requester,
                 // A chat's copy recipe is not a way of work.
                 in_work: in_work && domain.forge.copy(task).is_none(),
                 confined: project != 0 && domain.forge.run_confinement().contains(&project),

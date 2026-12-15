@@ -35,6 +35,8 @@ pub(crate) fn fields(fields: smith::Fields, limit: u32) -> Result<Fields, &'stat
         match field.name.as_ref() {
             b"title" if title.is_none() => title = Some(field.value),
             b"body" if body.is_none() => body = Some(field.value),
+            // Finish keeps these lines in its result, not in the pushed commit.
+            b"raised" => {}
             b"way" if way.is_none() && !field.value.is_empty() && field.value.len() <= 32 => way = Some(field.value),
             b"wake" => {
                 let value = field.value.as_ref();

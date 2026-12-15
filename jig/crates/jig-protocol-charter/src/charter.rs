@@ -103,6 +103,32 @@ fn outcome(contract: boundary::Contract) -> Option<run::outcome::OutcomeSpec> {
     })
 }
 
+/// Extend the translated finish contract without adding a form or changing delivery.
+/// The application supplies the field and the line describing it.
+pub fn add_optional_finish_field(charter: &mut run::Charter, name: &[u8], max: u32, line: &[u8]) -> Option<()> {
+    let field = run::outcome::FieldRule { name: name.into(), max, optional: true, line: Some(line.into()) };
+    if let Some(report) = &mut charter.outcome.report {
+        append_field(&mut report.fields, &field)?;
+    }
+    for verdict in &mut charter.outcome.verdicts {
+        append_field(&mut verdict.fields, &field)?;
+    }
+    if let Some(change) = &mut charter.outcome.change {
+        append_field(&mut change.fields, &field)?;
+    }
+    Some(())
+}
+
+fn append_field(fields: &mut Box<[run::outcome::FieldRule]>, field: &run::outcome::FieldRule) -> Option<()> {
+    let mut extended = List::with_capacity(count(fields.len())?.checked_add(1)?);
+    for rule in core::mem::replace(fields, Box::new([])) {
+        extended.push(rule).ok()?;
+    }
+    extended.push(field.clone()).ok()?;
+    *fields = extended.into_boxed();
+    Some(())
+}
+
 /// Move the core's bounded charter and ordered brief into Smith's start.
 /// Resume requires both the run policy and its validated transcript.
 #[must_use]

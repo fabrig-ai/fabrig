@@ -575,7 +575,8 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
             render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask, start_view);
         }
         delivery @ (root::HostDelivery::Message { .. } | root::HostDelivery::Answer { .. }) => {
-            let (channel, down) = crate::tools::send_host(Box::new(delivery)).expect("wire host delivery");
+            let (channel, down) = crate::tools::send_host(Box::new(delivery), engine.workers.encoding().message_bytes)
+                .expect("wire host delivery");
             engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
         }
     }

@@ -711,6 +711,8 @@ impl Workers {
                 context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
                 deployment,
                 reply_bytes: settings.jig.limits.core.call_answer_bytes,
+                message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
+                    .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
                 forge_reads: temper_engine_smith::ForgeReadBounds {
                     rows: settings.limits.forge.client.rows,
                     answer_bytes: settings.limits.forge.client.answer_bytes,

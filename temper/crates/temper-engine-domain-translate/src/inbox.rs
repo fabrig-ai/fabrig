@@ -6,13 +6,13 @@ use skein_lib::{Decimal, Token, Writer};
 
 /// One committed inbox word for its live host, its kind kept in its rendered line.
 #[must_use]
-pub fn message(run: Token, attempt: Token, word: &tasks::Word) -> host::LinkDown {
+pub fn message(run: Token, attempt: Token, word: &tasks::Word, bound: usize) -> host::LinkDown {
     host::LinkDown::Message {
         run,
         attempt,
         name: Token::new(word.number),
         sender: inbox_sender(word),
-        words: inbox_words(run.raw(), word),
+        words: inbox_words_bounded(run.raw(), word, bound),
         finish_requested: tasks::finish_requested(word),
     }
 }
@@ -22,6 +22,15 @@ pub fn message(run: Token, attempt: Token, word: &tasks::Word) -> host::LinkDown
 /// the receiving task, so an answer notice can distinguish its delegate's question.
 #[must_use]
 pub fn inbox_words(task: u64, word: &tasks::Word) -> Box<[u8]> {
+    inbox_words_bounded(task, word, usize::MAX)
+}
+
+/// Reserve room for a raised block before the result words. The bound includes the sender.
+#[must_use]
+pub fn inbox_words_bounded(task: u64, word: &tasks::Word, bound: usize) -> Box<[u8]> {
+    if !word.raised().is_empty() {
+        return raised_result(word, bound);
+    }
     if let Some(passed) = word.passed {
         let sender = Decimal::of(source_number(word.from));
         let addressed = Decimal::of(passed.task);
@@ -110,6 +119,49 @@ fn numbered_words(label: &[u8], number: u64, words: &[u8]) -> Box<[u8]> {
     writer.put(b":\n").expect("measured separator");
     writer.put(words).expect("measured words");
     writer.finish()
+}
+
+// Use the result's words, then its raised lines (temper/docs/design/domain/agent/charter.md, 3).
+#[expect(clippy::disallowed_methods, reason = "admitted raised lines are UTF-8")]
+fn raised_result(word: &tasks::Word, bound: usize) -> Box<[u8]> {
+    let raised = core::str::from_utf8(word.raised()).expect("admitted raised lines are UTF-8");
+    let mut measure = Writer::measure(usize::MAX);
+    write_raised(&mut measure, raised);
+    let suffix = measure.written();
+    let source = Decimal::of(source_number(word.from));
+    let envelope = RESULT_TASK_LABEL.len().saturating_add(source.as_bytes().len()).saturating_add(b":\n".len());
+    // Reserve the entire raised block even when the words need a cut.
+    let room = bound
+        .saturating_sub(inbox_sender(word).len())
+        .saturating_sub(envelope)
+        .saturating_sub(suffix)
+        .saturating_sub(b"\n\n".len());
+    let fitted;
+    let words = if word.words.len() <= room {
+        word.words.as_ref()
+    } else {
+        let mut text = temper_engine_domain_forge::ResultText::empty();
+        text.add(&word.words, u32::try_from(room).unwrap_or(u32::MAX));
+        // The fitter ends the cut marker with one of our two separating newlines.
+        fitted = text.fitted(u32::try_from(room.saturating_add(1)).unwrap_or(u32::MAX)).unwrap_or_default();
+        fitted.strip_suffix(b"\n").unwrap_or(&fitted)
+    };
+    let gap: &[u8] = if words.is_empty() { b"" } else { b"\n\n" };
+    let size = envelope.saturating_add(words.len()).saturating_add(gap.len()).saturating_add(suffix);
+    let mut out = Writer::new(size);
+    for part in [RESULT_TASK_LABEL, source.as_bytes(), b":\n", words, gap] {
+        out.put(part).expect("measured result envelope");
+    }
+    write_raised(&mut out, raised);
+    out.finish()
+}
+
+fn write_raised(out: &mut Writer, raised: &str) {
+    out.put(b"Raised:").expect("measured raised heading");
+    for line in raised.split('\n') {
+        out.put(b"\n- ").expect("measured bullet");
+        out.put(line.as_bytes()).expect("measured raised line");
+    }
 }
 
 fn source_number(from: tasks::Party) -> u64 {
@@ -310,7 +362,9 @@ mod tests {
             each: false,
             passed: None,
         };
-        let host::LinkDown::Message { sender, words, name, .. } = message(Token::new(1), Token::new(2), &word) else {
+        let host::LinkDown::Message { sender, words, name, .. } =
+            message(Token::new(1), Token::new(2), &word, usize::MAX)
+        else {
             panic!("message translation")
         };
         assert_eq!(name, Token::new(4));
@@ -395,11 +449,66 @@ mod tests {
                 passed: None,
             };
             assert_eq!(inbox_words(*task, &word).as_ref(), *expected);
-            let host::LinkDown::Message { words: live, .. } = message(Token::new(*task), Token::new(1), &word) else {
+            let host::LinkDown::Message { words: live, .. } =
+                message(Token::new(*task), Token::new(1), &word, usize::MAX)
+            else {
                 panic!("live message");
             };
             assert_eq!(live.as_ref(), *expected);
         }
+    }
+
+    fn result_word(kind: tasks::ResultKind, words: &[u8]) -> tasks::Word {
+        tasks::Word {
+            forced: false,
+            number: 7,
+            from: tasks::Party::Task(19),
+            kind: tasks::MessageKind::Result(kind),
+            words: words.into(),
+            at: skein_lib::Wall::EPOCH,
+            hits: 1,
+            eligible: true,
+            each: false,
+            passed: None,
+        }
+    }
+
+    fn assert_result_message(word: &tasks::Word, bound: usize, expected: &[u8]) {
+        assert_eq!(inbox_words_bounded(2, word, bound).as_ref(), expected);
+        let host::LinkDown::Message { words, sender, .. } = message(Token::new(2), Token::new(1), word, bound) else {
+            panic!("live result")
+        };
+        assert_eq!(words.as_ref(), expected);
+        assert!(words.len().checked_add(sender.len()).expect("bounded message") <= bound);
+    }
+
+    #[test]
+    fn raised_result_messages_follow_the_words_in_the_brief_and_inbox() {
+        let lines = || b"a\nb".as_slice().into();
+        for (kind, words, expected) in [
+            (
+                tasks::ResultKind::Report { raised: lines() },
+                b"Done.".as_slice(),
+                b"Result from task 19:\nDone.\n\nRaised:\n- a\n- b".as_slice(),
+            ),
+            (tasks::ResultKind::NoChange { raised: lines() }, b"", b"Result from task 19:\nRaised:\n- a\n- b"),
+            (
+                tasks::ResultKind::Verdict { raised: lines(), code: 4, fields: Box::default() },
+                b"Done.",
+                b"Result from task 19:\nDone.\n\nRaised:\n- a\n- b",
+            ),
+            (tasks::ResultKind::Report { raised: Box::default() }, b"Done.", b"Result from task 19:\nDone."),
+        ] {
+            assert_result_message(&result_word(kind, words), usize::MAX, expected);
+        }
+    }
+
+    #[test]
+    fn a_full_result_message_cuts_words_before_its_raised_lines() {
+        let word = result_word(tasks::ResultKind::Report { raised: b"a\nb".as_slice().into() }, &[b'r'; 64]);
+        let expected = b"Result from task 19:\nrrrrrrrr\n[56 bytes cut]\n\nRaised:\n- a\n- b";
+        let bound = expected.len() + b"19".len();
+        assert_result_message(&word, bound, expected);
     }
 
     #[test]
@@ -425,7 +534,9 @@ mod tests {
                 each: false,
                 passed: None,
             };
-            let host::LinkDown::Message { words, sender, .. } = message(Token::new(2), Token::new(1), &word) else {
+            let host::LinkDown::Message { words, sender, .. } =
+                message(Token::new(2), Token::new(1), &word, RESULT_BYTES)
+            else {
                 panic!("live message")
             };
             assert_eq!(words.len() + sender.len(), bytes);

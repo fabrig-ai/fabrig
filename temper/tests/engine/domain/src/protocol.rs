@@ -560,7 +560,7 @@ impl Protocol {
     pub fn wire_output(request: engine::Request) -> engine::Request {
         match request {
             engine::Request::Worker(engine::WorkerRequest::Deliver(engine::Delivery::Host(delivery))) => {
-                let delivery = match temper_engine_service_vocabulary::tools::send_host(delivery) {
+                let delivery = match temper_engine_service_vocabulary::tools::send_host(delivery, usize::MAX) {
                     Ok((channel, down)) => engine::Delivery::Link { channel, down },
                     Err(delivery) => engine::Delivery::Host(delivery),
                 };

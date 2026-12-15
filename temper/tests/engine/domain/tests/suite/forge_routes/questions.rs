@@ -555,6 +555,7 @@ fn encode_resolution_assignment(run: &engine::Assignment) {
         endpoints: smith_protocol_channel::Endpoints::new(entries),
         deployment: [0; 16],
         charter_bytes: 65_536,
+        message_bytes: usize::MAX,
         reply_bytes: 1_048_576,
         forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     };

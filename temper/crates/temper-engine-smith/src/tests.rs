@@ -1,6 +1,7 @@
 //! Typed boundary tests through the public conversions.
 #![expect(clippy::disallowed_macros, reason = "tests assemble JSON cases from shared fields")]
 mod drift;
+mod raised;
 use jig_domain_brief as brief;
 use jig_domain_link::{Form, Scheme};
 use jig_domain_tasks as tasks;
@@ -27,6 +28,7 @@ fn decided(tool: &[u8], json: &[u8]) -> Result<engine::Call, Problem> {
 
 pub(super) fn assignment() -> engine::Assignment {
     engine::Assignment {
+        requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,
         task: 23,

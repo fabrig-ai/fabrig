@@ -12,7 +12,7 @@ use skein_lib::Token;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::worker_link;
 use temper_engine_domain_translate::job_history;
-pub use temper_engine_domain_translate::{inbox_sender, inbox_words};
+pub use temper_engine_domain_translate::{inbox_sender, inbox_words, inbox_words_bounded};
 pub(crate) use worker_link::AnswerPart;
 
 /// Facts the engine gives with a claim or restores with its proof.
