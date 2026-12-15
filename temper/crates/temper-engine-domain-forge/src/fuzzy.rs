@@ -8,6 +8,43 @@ mod temper_revision;
 mod walk;
 
 #[test]
+fn decided_brief_positions_match_the_judgment() {
+    use skein_lib::{Decimal, bytes};
+    use temper_protocol_reaches::{Ask, Class, Classes, Dial, Item, Kind, Subject, judge};
+    for seed in 0..64 {
+        let mut rng = Rng::new(seed);
+        let items = [Kind::Wording, Kind::Tests, Kind::Implementation, Kind::Departure, Kind::Findings].map(|kind| {
+            let words = if rng.chance(500) { "a change to café".as_bytes() } else { b"" };
+            let class = [Class::Decide, Class::Ask, Class::MustAsk][usize::try_from(rng.below(3)).unwrap()];
+            Item { subject: Subject::Kind(kind), words: words.into(), class, act: None }
+        });
+        let classes = Classes { items: Box::new(items), sets: Box::default() };
+        let lines = crate::brief_decided::lines(&classes);
+        let mut rendered = match &lines {
+            Some(text) => text.get(bytes::line_end(text).unwrap().saturating_add(1)..).unwrap(),
+            None => b"",
+        };
+        for (index, item) in classes.items.iter().enumerate() {
+            if item.words.is_empty() {
+                continue;
+            }
+            let Subject::Kind(kind) = item.subject else { unreachable!("generated kind") };
+            let under = u8::try_from(index + 1).unwrap();
+            let prefix = bytes::concat(&[b"- ", Decimal::of(u64::from(under)).as_bytes(), b", ", kind.name(), b": "]);
+            assert!(rendered.starts_with(&prefix));
+            let end = bytes::line_end(rendered).expect("one complete line per worded item");
+            let line = rendered.get(..end).unwrap();
+            assert!(line.starts_with(&bytes::concat(&[&prefix, &item.words, b"; "])));
+            rendered = rendered.get(end.saturating_add(1)..).unwrap();
+            let reach = judge(&classes, &Ask { kind, paths: &[], under, dial: Dial::AsSet, always: false });
+            assert_eq!(reach.class, item.class);
+            assert_eq!(reach.under, under);
+        }
+        assert_eq!(rendered, b"");
+    }
+}
+
+#[test]
 fn forge_read_waiters_keep_their_turn_under_interleaving() {
     const SEEDS: u64 = 64;
     for seed in 0..SEEDS {

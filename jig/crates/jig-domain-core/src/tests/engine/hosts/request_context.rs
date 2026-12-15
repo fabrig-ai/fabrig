@@ -64,6 +64,7 @@ enum Ticket {
     AnotherPersonsCredit,
     OfferedToConversation,
     OfferedPastConversation,
+    AskerEnded,
     Missing,
 }
 
@@ -112,41 +113,56 @@ fn assigned_chat(ticket: &Ticket) -> (Engine, Env<Limits>, Token) {
             asker.questions = Box::new([tasks::QuestionCredit {
                 asked: tasks::Party::Task(other.number),
                 answerer: tasks::Party::Task(other.number),
-                offer: Some(offer_to(chat.number, env.wall)),
+                offer: Some(offer_to(chat.number, env.wall, QUESTION + 1)),
                 ..credit
             }]);
         }
         Ticket::OfferedPastConversation => {
             chat.question_lines = Box::new([heard]);
-            asker.questions =
-                Box::new([tasks::QuestionCredit { offer: Some(offer_to(other.number, env.wall)), ..credit }]);
+            asker.questions = Box::new([tasks::QuestionCredit {
+                offer: Some(offer_to(other.number, env.wall, QUESTION + 1)),
+                ..credit
+            }]);
+        }
+        Ticket::AskerEnded => {
+            // No live asker still owns the credit, even if the addressee names the question.
+            chat.question_lines = Box::new([heard]);
+            fixtures::restore(&mut engine.core, &env.limits, Box::new([root, chat, other]));
+            return (engine, env, attempt);
         }
         Ticket::Missing => {}
     }
-    let has_credit = !asker.questions.is_empty();
-    let position = asker.activity;
+    let author = if chat.questions.is_empty() { &asker } else { &chat };
+    let activity = match author.questions.first() {
+        Some(question) => Some((author.number, question.line)),
+        None => None,
+    };
     fixtures::restore(&mut engine.core, &env.limits, Box::new([root, chat, other, asker]));
-    if has_credit {
-        assert!(engine.core.remember_question(&tasks::ActivityLine {
-            task: ASKER,
-            position,
-            at: env.wall,
-            line: tasks::Line::Words {
-                message: QUESTION,
-                by: tasks::Party::Task(ASKER),
-                kind: tasks::MessageKind::Question,
-                words: b"Where should I look?\n\nHere or there?".as_slice().into(),
-            },
-        }));
+    if let Some((asker, position)) = activity {
+        remember_question(&mut engine, &env, asker, position, QUESTION);
     }
     (engine, env, attempt)
 }
 
-fn offer_to(task: u64, wall: Wall) -> tasks::QuestionOffer {
+fn remember_question(engine: &mut Engine, env: &Env<Limits>, asker: u64, position: u64, number: u64) {
+    assert!(engine.core.remember_question(&tasks::ActivityLine {
+        task: asker,
+        position,
+        at: env.wall,
+        line: tasks::Line::Words {
+            message: number,
+            by: tasks::Party::Task(asker),
+            kind: tasks::MessageKind::Question,
+            words: b"Where should I look?\n\nHere or there?".as_slice().into(),
+        },
+    }));
+}
+
+fn offer_to(task: u64, wall: Wall, entry: u64) -> tasks::QuestionOffer {
     tasks::QuestionOffer {
         holder: tasks::EscalationHolder::Task(task),
         since: wall,
-        relay: Some(tasks::QuestionRelay { entry: QUESTION + 1, words: Box::from(&b"Where?"[..]) }),
+        relay: Some(tasks::QuestionRelay { entry, words: Box::from(&b"Where?"[..]) }),
         holding: None,
         context: None,
     }
@@ -224,6 +240,106 @@ fn a_call_gets_the_asker_as_first_holder_or_current_offer_holder() {
         };
         assert_asking_task(answering.as_ref());
     }
+}
+
+fn open_questions(engine: &mut Engine, env: &Env<Limits>, task: u64) -> Box<[application::AnswerableQuestion]> {
+    let reply = Token::new(32);
+    let mut out = step(
+        engine,
+        env,
+        Event::Party(engine::party::In::ReadFacts {
+            reply: ReplyTo::new(reply),
+            read: application::Read::OpenQuestions { task },
+        }),
+    );
+    let Some(Request::Held(Peer::Application(application::Out::Facts {
+        reply: to,
+        facts: application::Facts::OpenQuestions(questions),
+    }))) = out.pop()
+    else {
+        panic!("an open questions reply");
+    };
+    assert_eq!(to.into_token(), reply);
+    assert!(out.is_empty(), "the read advances no work");
+    questions
+}
+
+#[test]
+fn open_question_facts_agree_with_the_asker_of_a_host_call() {
+    for (ticket, expected) in [
+        (Ticket::Open, Some(ASKER)),
+        (Ticket::OfferedToConversation, Some(ASKER)),
+        (Ticket::OfferedPastConversation, Some(ASKER)),
+        (Ticket::Answered, None),
+        (Ticket::AskerEnded, None),
+        (Ticket::AskedElsewhere, None),
+        (Ticket::AnotherPersonsCredit, None),
+    ] {
+        let (mut engine, env, attempt) = assigned_chat(&ticket);
+        engine.core.lifecycle.set_opened_for_test(true);
+        let questions = open_questions(&mut engine, &env, RUN.raw());
+        let out = named_question(&mut engine, &env, attempt);
+        let [Request::Ask(CONNECTOR, Ask::Requests(requests::Ask::Call { answering: Some(answering), .. }))] =
+            out.as_ref()
+        else {
+            panic!("one connector take-up for {ticket:?}: {out:?}");
+        };
+        if let Some(context) = &answering.asker {
+            assert_eq!(Some(context.task), expected, "call for {ticket:?}");
+            assert_eq!(
+                questions.as_ref(),
+                &[application::AnswerableQuestion { number: QUESTION, asker: context.task }],
+                "facts for {ticket:?}",
+            );
+        } else {
+            assert_eq!(None, expected, "call for {ticket:?}");
+            assert!(questions.is_empty(), "facts for {ticket:?}");
+        }
+    }
+}
+
+#[test]
+fn open_question_facts_list_a_heard_pass_and_a_direct_question_oldest_first_once_open() {
+    const NEWER: u64 = QUESTION + 2;
+    let (mut engine, env, _) = assigned_chat(&Ticket::Open);
+    let mut root = engine.core.tasks.task(ROOT).unwrap().clone();
+    let chat = engine.core.tasks.task(RUN.raw()).unwrap().clone();
+    let mut other = engine.core.tasks.task(OTHER_TASK).unwrap().clone();
+    let asker = engine.core.tasks.task(ASKER).unwrap().clone();
+    let mut offer = offer_to(RUN.raw(), env.wall, NEWER + 1);
+    offer.holding = Some(tasks::HoldingState { heard: Some(tasks::Heard::UNDATED), ..tasks::HoldingState::EMPTY });
+    root.question_lines = Box::new([tasks::QuestionLine {
+        message: NEWER,
+        line: root.activity,
+        answer: None,
+        resolution: None,
+        holding: None,
+    }]);
+    let position = other.activity;
+    other.questions = Box::new([tasks::QuestionCredit {
+        number: NEWER,
+        asked: tasks::Party::Task(ROOT),
+        answerer: tasks::Party::Task(ROOT),
+        line: position,
+        offer: Some(offer),
+        passed: None,
+    }]);
+    fixtures::restore(&mut engine.core, &env.limits, Box::new([root, chat, other, asker]));
+    remember_question(&mut engine, &env, OTHER_TASK, position, NEWER);
+
+    engine.core.lifecycle.set_opened_for_test(false);
+    assert!(open_questions(&mut engine, &env, RUN.raw()).is_empty());
+    engine.core.lifecycle.set_opened_for_test(true);
+    assert!(open_questions(&mut engine, &env, ROOT).is_empty(), "the root is not a conversation");
+    assert!(open_questions(&mut engine, &env, u64::MAX).is_empty(), "an unknown task has no questions");
+    let questions = open_questions(&mut engine, &env, RUN.raw());
+    assert_eq!(
+        questions.as_ref(),
+        &[
+            application::AnswerableQuestion { number: QUESTION, asker: ASKER },
+            application::AnswerableQuestion { number: NEWER, asker: OTHER_TASK },
+        ],
+    );
 }
 
 #[test]

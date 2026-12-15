@@ -284,10 +284,73 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
   which asks in turn. The root hands over too whether the caller's words
   hold a line `Asks: always`, as `always`.
 - **The judgement,** in the call's decision: 6's `judge` of the
-  project's classes (6), the call's `kind`, `paths`
+  table that judges the call (below), the call's `kind`, `paths`
   and `under`, the party's dial for the task's project (4), `as-set`
   with no row, and `always`. A `took` past the options is
   answered ask, whatever the judgement, with no reach and no row.
+- **The table that judges a call,** read one way for the call and for
+  the brief's list (below), by one function both use: of a task that is
+  work of a way, its work's classes, its recipes' classes text
+  (`WORK_CLASSES`, `../ways/README.md`, 6 and 8), its items first and
+  the project's set items after them, with the project's sets, so that
+  no work item's number moves; a work table written empty is that
+  table, and takes no fallback; a work text missing or unreadable, or a
+  task of no way, the project's classes (6). A chat's call with
+  `answers` reads its asker's (`../copies/following.md`, 4). Only the
+  call says a work text unreadable, as now.
+- **The items a run may name,** a brief section titled "What may be
+  decided for your person" (`../root-translation.md`, 2.2), so that an
+  agent finds the numbers `under` takes in its brief, not in `.temper/`
+  (`../../draft/decided-items.md`, 2):
+  - *who has it:* a run `decided` is declared to, by the predicate that
+    declares the tool (`../agent/tools.md`, 7), one for both: a goal's
+    agent's and a standing role's where its charter and its authority
+    hold the control family, and a stock copy chat's, by control or by
+    message; no coder's, reviewer's, asking or status agent's.
+  - *its lines:* one for each item with words of the table that judges
+    the run's calls, in the table's order, each `- N, KIND: WORDS;
+    CLASS.`: `N` the item's place in its table's items, from 1, counted
+    before the items without words are left out, as `under` takes it;
+    `KIND` its kind as `decided` names it; `WORDS` its words; `CLASS`
+    the item's own class in the Settings page's words
+    (`../../client/pages/settings-workflow.md`, 1): `Decide` "decided",
+    `Ask` "asks", `MustAsk` "asks whatever the dial". Path sets are not
+    listed: their items have no words. The class is the item's own; a
+    call's `paths`, `Asks: always` and the dial can still make it ask
+    (6, *The judgement*).
+  - *a copy chat's groups:* its calls are judged by each question's
+    asker's table, so its lines come in groups, one for each table among
+    the questions open in its inbox that its `answers` would take as the
+    brief is gathered (`../copies/following.md`, 4), questions with the
+    same table sharing one. A group opens with `For question N:`, or
+    `For questions N, M:` for several, numbers as `answers` takes them,
+    in ascending order; groups stand in the order of their first
+    question. A group with no line is left out. A chat with no such
+    question has no list.
+  - *its words:* under its title, this first line, then the lines or
+    groups; for the stock table:
+
+    ```
+    Give `decided` the number of the item your choice falls under as its `under`; a choice under none takes its kind's own class. Paths, your words and your person's dial can still make a call ask.
+    - 8, findings: routine repairs after landing; decided.
+    - 9, implementation: a product choice: what a person sees, reads or can do; asks whatever the dial.
+    - 10, departure: a departure that changes what a person sees, reads or can do; asks whatever the dial.
+    ```
+
+    about 300 bytes for the stock's three. A table holds at most 20
+    items, each of at most 120 bytes of words (6).
+  - *a snapshot:* read as the brief is planned, from the task's context
+    as the root reads it for the start section and from the forge's
+    project classes; no checkout is read and no way resolved anew. A
+    call later in the run is judged by the table as it stands then, so a
+    number changed meanwhile means what that table says. A question
+    reaching a chat while it runs is listed at its next brief.
+  - *optional:* left out where nothing is listed, and where the brief's
+    slots or room leave it no place, taking none from a required
+    section. Cut, it keeps whole lines and ends with the forge's cut
+    marker saying how much was cut (`[N bytes cut]`), never inside a
+    line or a character; a cut with no room for its first line and one
+    item's leaves it out. It never fails a brief.
 - **Its answer is kept as the call's,** `CallPayload::Decided { took,
   reach }`: the taken option's words, or none for ask, and the reach. A
   call answered replays that answer whatever the dial or the classes

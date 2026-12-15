@@ -37,6 +37,12 @@ pub struct Planning<'a> {
     pub work: &'a mut Queue<Work>,
 }
 
+#[derive(Debug)]
+pub struct AgentSections {
+    pub start: Option<forge::BriefSource>,
+    pub decided: Option<forge::BriefSource>,
+}
+
 impl Planning<'_> {
     fn bind_documents(&mut self, context: &parts::Preparation, plan: &mut List<parts::Section>) {
         if context.documents.is_empty() {
@@ -129,7 +135,7 @@ impl Planning<'_> {
         let kind = forge_kind_number(&forge_brief_kind(&source));
         // An owner can work without the guide, but a change needs to know its pinned input.
         let required = match &source {
-            forge::BriefSource::ChatFiles { .. } => false,
+            forge::BriefSource::ChatFiles { .. } | forge::BriefSource::DecidedItems { .. } => false,
             forge::BriefSource::Documents { from, .. } => match from {
                 forge::DocumentsBrief::Chat | forge::DocumentsBrief::Work => false,
                 forge::DocumentsBrief::Goal(_) | forge::DocumentsBrief::Handed(_) => true,
@@ -167,14 +173,14 @@ impl Planning<'_> {
         context: &parts::Preparation,
         design: Option<forge::DotGoal>,
         documents: Option<forge::BriefSource>,
-        start: Option<forge::BriefSource>,
+        agent: AgentSections,
     ) -> Box<[parts::Section]> {
         let parent = match context.requester {
             ops::Party::Task(parent) => Some(parent),
             ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
         };
         let mut plan =
-            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(6));
+            List::with_capacity(u32::try_from(context.documents.len()).expect("bounded documents").saturating_add(7));
         if let ops::Executor::Agent { .. } = context.executor {
             // The copy holder identifies both a chat and a Pair from the previous build.
             if self.forge.copy(context.task).is_some() {
@@ -193,7 +199,7 @@ impl Planning<'_> {
                     self.plan_forge_section(context.task, repair, None, 1, ci, &mut plan);
                 }
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
-            } else if let Some(source) = start {
+            } else if let Some(source) = agent.start {
                 let limit = forge_brief_budget(&forge_brief_kind(&source), &self.limits.brief);
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
             }
@@ -220,6 +226,10 @@ impl Planning<'_> {
             let limit = forge_brief_budget(&ForgeBriefKind::Findings, &self.limits.brief);
             if let Some(source) = self.forge.findings_brief(context.project, context.task, limit) {
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
+            }
+            if let Some(source) = agent.decided {
+                let limit = forge_brief_budget(&ForgeBriefKind::DecidedItems, &self.limits.brief);
+                self.plan_forge_section(context.task, source, None, 6, limit, &mut plan);
             }
         }
         plan.into_boxed()
@@ -391,6 +401,7 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         7 => ForgeBriefKind::Ways,
         8 => ForgeBriefKind::Recipes,
         9 => ForgeBriefKind::Findings,
+        10 => ForgeBriefKind::DecidedItems,
         _ => unreachable!("unknown fixed forge section kind"),
     }
 }

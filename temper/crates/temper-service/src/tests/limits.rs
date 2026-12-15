@@ -425,8 +425,8 @@ fn the_stock_store_envelope_still_accepts_the_old_stock() {
 
 #[test]
 fn the_standard_brief_and_its_carriers_share_their_bounds() {
-    // The stock host room less titles, framing and margin (stock.md, 7).
-    const STANDARD_BRIEF_BYTES: u32 = 235_978;
+    // The stock host room less titles, framing and margin (stock.md, 3).
+    const STANDARD_BRIEF_BYTES: u32 = 236_029;
     let own = limits::stock();
     let jig = jig_protocol_config_fixtures::small();
     let root = limits::engine(&jig, &own).expect("coherent brief carriers");

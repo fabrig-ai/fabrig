@@ -3,7 +3,7 @@ use crate::{Answered, Domain, Key, Limits, NamedCall, Request, Stored};
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo, Token, Writer, bytes};
 pub use temper_engine_domain_forge_vocabulary::away::*;
-use temper_protocol_reaches::{Ask, Classes, Reach, Subject, judge};
+use temper_protocol_reaches::{Ask, Classes, Subject, judge};
 
 pub(crate) fn set_dial(
     d: &mut Domain,
@@ -49,12 +49,8 @@ pub(crate) fn decided(
         return;
     };
     let dial = d.person_dial(party, project);
-    let project_classes = d.project_classes(project);
     let ask = Ask { kind: call.kind, paths: &call.paths, under: call.under, dial, always };
-    let reach = match work_classes {
-        Some(classes) => judge_work(classes, project_classes, ask),
-        None => judge(&project_classes, &ask),
-    };
+    let reach = judge(&d.decision_classes(project, work_classes), &ask);
     let took = if reach.decided() { Some(words.clone()) } else { None };
     let question = match &answering {
         Some((answered, _)) if took.is_some() => Some(QuestionDecision::Answer {
@@ -185,19 +181,24 @@ fn decided_slot(
     Some(DecidedSlot { number: highest.checked_add(1).expect("project decision number fits u32"), evict })
 }
 
-/// Use the work's kinds and the project's sets (temper/docs/design/domain/ways/README.md, 8).
-fn judge_work(mut work: Classes, project: Classes, ask: Ask<'_>) -> Reach {
-    let mut items = List::from_boxed(work.items);
-    let sets = u32::try_from(project.sets.len()).expect("bounded project sets");
-    items.raise(items.len().saturating_add(sets));
-    for item in project.items {
-        if let Subject::Set(_) = item.subject {
-            items.push(item).expect("one item per project set");
+impl Domain {
+    /// Resolve the table for both the judgment and the brief (temper/docs/design/domain/forge/attention.md, 5).
+    #[must_use]
+    pub fn decision_classes(&self, project: u32, work: Option<Classes>) -> Classes {
+        let project = self.project_classes(project);
+        let Some(mut work) = work else { return project };
+        let mut items = List::from_boxed(work.items);
+        let sets = u32::try_from(project.sets.len()).expect("bounded project sets");
+        items.raise(items.len().saturating_add(sets));
+        for item in project.items {
+            if let Subject::Set(_) = item.subject {
+                items.push(item).expect("one item per project set");
+            }
         }
+        work.items = items.into_boxed();
+        work.sets = project.sets;
+        work
     }
-    work.items = items.into_boxed();
-    work.sets = project.sets;
-    judge(&work, &ask)
 }
 
 pub(crate) fn overturn(

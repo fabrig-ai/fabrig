@@ -90,6 +90,7 @@ pub enum ForgeBriefKind {
     Ways,
     Recipes,
     Findings,
+    DecidedItems,
 }
 
 /// Bytes handed to the worker, or why a section was unavailable.

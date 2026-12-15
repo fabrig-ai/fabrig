@@ -1,6 +1,9 @@
 # tools: status
 
-2026-12-13. Where the tree's code lags or departs from [tools.md](tools.md).
+2026-12-14. Where the tree's code lags or departs from [tools.md](tools.md).
+
+- **Not yet:** 7, *decided*: no run's brief lists the items `under` takes.
+
 
 
 

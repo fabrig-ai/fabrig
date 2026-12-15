@@ -310,16 +310,7 @@ fn question_asker(
     question: u64,
 ) -> Option<(Box<jig_domain_contract::ops::RunContext>, Box<[u8]>)> {
     let row = core.tasks.task(chat)?;
-    let ticket = core.tasks.open_question(question)?;
-    if !Core::conversation_may_answer(row, ticket) {
-        return None;
-    }
-    let asker = core.tasks.task_context(ticket.asker)?;
-    let words = core.open_question_words(jig_domain_tasks::OpenQuestion {
-        asker: ticket.asker,
-        number: question,
-        line: ticket.line,
-    })?;
+    let (asker, words) = core.answering_question(row, question)?;
     Some((asker, words.into()))
 }
 

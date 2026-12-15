@@ -39,6 +39,48 @@ fn project_asks(world: &mut World) {
 }
 
 #[test]
+fn a_goal_brief_lists_the_items_of_its_work_table() {
+    let mut brief = temper_limits_fixtures::small().root.brief;
+    brief.sections = brief.sections.max(8);
+    let world = World::configured_limits(
+        true,
+        true,
+        true,
+        1000,
+        Gate::default(),
+        None,
+        StoryLimits { brief: Some(brief), slots: Some(3), kinds: true, ..StoryLimits::default() },
+    );
+    let (mut world, run) = tracked_world_with_classes(world, b"Fix the tests", Some(CUSTOM_CLASSES));
+    let charter = temper_engine_smith::charter(&run);
+    let section = charter
+        .brief
+        .sections
+        .iter()
+        .find(|section| section.title.as_ref() == b"What may be decided for your person")
+        .unwrap_or_else(|| {
+            panic!(
+                "expected decided section, charter {}, authority {:?}, brief kinds {:?}",
+                run.charter,
+                run.run.authority.tools,
+                run.sections.iter().map(|section| &section.kind).collect::<Vec<_>>(),
+            )
+        });
+    let text = std::str::from_utf8(&section.text).expect("work classes text");
+    assert_eq!(text.lines().nth(1), Some("- 8, implementation: Fixes that keep the wire format; decided."));
+    let engine::Tool::Decided(mut call) = tool(Kind::Implementation) else { panic!("decided tool") };
+    call.under = 8;
+    let answer = world.scripted_call(&run, CALL, engine::Tool::Decided(call));
+    let engine::CallAnswer::Decided { took: Some(took), reach: Some(judgment), .. } = answer else {
+        panic!("the listed item should decide the call: {answer:?}");
+    };
+    assert_eq!(took.as_ref(), b"Small");
+    assert_eq!(judgment.class, Class::Decide);
+    assert_eq!(judgment.under, 8);
+    world.close();
+}
+
+#[test]
 fn a_way_supplies_the_kinds_but_always_ask_still_applies() {
     for (way, words, expected, reason) in [
         (

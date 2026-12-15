@@ -123,6 +123,16 @@ change*, below; `wake.md`, 4).
     and the kinds that always ask decides (`../../draft/what-reaches-you.md`,
     2, 4 and 7);
   - *`always`:* where the asker's words or the chat's hold `Asks: always`.
+- **Its brief lists each question's items:** a chat's brief has "What
+  may be decided for your person" (`../forge/attention.md`, 5, *The
+  items a run may name*), its items with words grouped by the table
+  that judges each question open in its inbox that `answers` would take
+  as the brief is gathered, none of the refusals below holding: the
+  asker's work's classes, else the project's, a group a table, under
+  its questions' numbers. So the chat names `under` from its question's
+  group. The questions are jig's, each with its number and asker, read
+  as the brief is planned (jig's `domain/engine/vocabulary.md`, 2.3); a
+  question reaching the chat while it runs is listed at its next brief.
 - **Refused, nothing judged and no row,** each naming why, first that
   holds: a caller that isn't a chat holding a copy, ``answers: only a
   chat answers its work's questions``; a question not open in its
@@ -160,7 +170,8 @@ change*, below; `wake.md`, 4).
   (`../../protocol/configuration/stock.md`, 2), says, in
   `../../draft/answered-where-asked.md`, 4.8's words: a question from
   your work is yours to answer; call `decided` with `answers` naming it
-  first; on Decided your answer has gone to the asker; on Ask your
+  first, its `under` from that question's group in your brief's "What
+  may be decided for your person"; on Decided your answer has gone to the asker; on Ask your
   question has gone to your person as a card, your choice recommended,
   so ask them nothing else about it here; once they answer, answer the
   asker with `message` in the answer form, their decision first, then

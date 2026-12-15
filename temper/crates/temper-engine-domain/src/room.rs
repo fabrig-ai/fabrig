@@ -6,6 +6,7 @@ use jig_domain_core::settings::charter_room as engine;
 use temper_engine_domain_room::LimitChange;
 pub use temper_engine_domain_room::{
     BRIEF_ROOM, COPY_CHAT_CHARTER, Cost, HostPart, Measure, Refusal, Short, Unfit, WAKES, Wake, carried_charter,
+    offers_decided,
 };
 
 pub use temper_engine_domain_room::check_configured;

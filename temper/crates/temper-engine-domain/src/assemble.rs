@@ -13,7 +13,7 @@ use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Env, Token};
 use temper_engine_domain_forge as forge;
 pub(crate) use temper_engine_domain_reporting::briefs::forge_brief_name;
-use temper_engine_domain_reporting::briefs::planning::{self, Planning};
+use temper_engine_domain_reporting::briefs::planning::{self, AgentSections, Planning};
 
 pub(crate) fn assemble(domain: &mut Domain, claimed: core::Claimed) -> Assembled {
     let core::Claimed { task, attempt, project, workspace, requester, run, in_work } = claimed;
@@ -153,7 +153,7 @@ pub(crate) fn finish_brief_plan(
     workspace: parts::Workspace,
     design: Option<forge::DotGoal>,
     documents: Option<forge::BriefSource>,
-    start: Option<forge::BriefSource>,
+    agent: AgentSections,
 ) {
     let sections = Planning {
         connector: domain.config.forge_connector,
@@ -166,6 +166,6 @@ pub(crate) fn finish_brief_plan(
         names: &mut domain.parts_names,
         work: &mut domain.work,
     }
-    .plan(context, design, documents, start);
+    .plan(context, design, documents, agent);
     forge_up(domain, Up::Parts(parts::Up::Planned { task: context.task, sections, workspace }));
 }

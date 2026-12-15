@@ -174,7 +174,7 @@ fn card(
     super::route_engine_requests(domain, env, decision, routed);
 }
 
-fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
+pub(super) fn work_classes(row: &tasks::RunContext) -> Result<Option<Classes>, crate::WorkClassesDiagnostic> {
     let (Some(work), Some(recipes)) = (row.work_root, row.recipes.as_deref()) else { return Ok(None) };
     let mut why = "missing classes text";
     for parameter in &recipes.parameters {

@@ -117,9 +117,9 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   together, by as many bytes, the bound the other way, and so do the
   endpoints' output and the bound, a byte of bound for each token of
   output, since the room keeps two outputs and the host takes half of
-  what is left. From 48,000 to 128,000 the bound loses 80,000 bytes,
-  315,505 to about 235,505, measured by those tests; the largest brief
-  fabrig's development has had, 200 kB (section 7), still fits whole.
+  what is left. From 48,000 to 128,000 the bound loses 80,000 bytes.
+  At 128,000 it is 236,029 bytes; the largest brief fabrig's development
+  has had, 200 kB (section 7), still fits whole.
   `root.journal.result_bytes` stays equal to it. The stock brief
   fits whole; cutting from its last section is the fallback.
   Each charter leaves at least 2,048 bytes
@@ -179,6 +179,16 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   *Retired*). `charter copy chat` writes charter 17's words, and a
   project's `.temper/charters/chat.md` is the chat's
   (`../../domain/copies/README.md`, 4).
+- **Where the charters find `under`'s items:** the brief's "What may be
+  decided for your person" (`../../domain/forge/attention.md`, 5, *The
+  items a run may name*), not `.temper/ways.toml`, which a project on
+  the stock table or work of a stock way doesn't write them in. The
+  chat's (`chat.md`) asks for "`under` where an item listed for that
+  question under “What may be decided for your person” in your brief
+  covers it", and the goal's agent's (`goal.md`) for "`under` where an
+  item your brief lists under "What may be decided for your person"
+  covers it", each in place of its words naming `.temper/ways.toml`.
+  Charter 5's text and the brief's bound move together, as above.
 
 ## 4. Ask temper and its template
 

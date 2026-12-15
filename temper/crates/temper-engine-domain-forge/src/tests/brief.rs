@@ -5,6 +5,55 @@ use temper_engine_domain_forge_change as change;
 #[path = "brief/landing_pin.rs"]
 mod landing_pin;
 
+#[test]
+fn decided_brief_lists_stock_numbers_and_cuts_whole_lines() {
+    let classes = temper_protocol_reaches::Classes::stock();
+    let lines = brief_decided::lines(&classes).expect("stock worded items");
+    let start = skein_lib::bytes::line_end(&lines).unwrap().saturating_add(1);
+    assert_eq!(
+        lines.get(start..).unwrap(),
+        b"- 8, findings: routine repairs after landing; decided.\n\
+          - 9, implementation: a product choice: what a person sees, reads or can do; asks whatever the dial.\n\
+          - 10, departure: a departure that changes what a person sees, reads or can do; asks whatever the dial.\n"
+    );
+    brief_decided::render(&lines, 200).expect_err("no item fits");
+    let cut = brief_decided::render(&lines, 275).expect("one line fits");
+    let kept = cut.get(start..).unwrap();
+    assert!(kept.starts_with(b"- 8, findings: routine repairs after landing; decided.\n["));
+    assert_eq!(skein_lib::bytes::find(kept, b"- 9"), None);
+    assert!(kept.ends_with(b" bytes cut]\n"));
+}
+
+#[test]
+fn a_grouped_decided_brief_cuts_before_a_heading_without_an_item() {
+    use temper_protocol_reaches::{Class, Classes, Item, Kind, Subject};
+
+    let item =
+        |words: &[u8]| Item { subject: Subject::Kind(Kind::Tests), words: words.into(), class: Class::Ask, act: None };
+    let classes = |words: &[u8]| Classes { items: Box::new([item(words)]), sets: Box::default() };
+    let different = Classes { items: Box::new([item(b"a"), item(b"")]), sets: Box::default() };
+    let source = Domain::copy_decided_brief(Box::new([
+        (10, classes(b"")),
+        (20, classes(b"a")),
+        (30, different),
+        (40, classes(b"a")),
+    ]));
+    let Some(BriefSource::DecidedItems { lines }) = source else { panic!("worded groups") };
+    let opening = skein_lib::bytes::line_end(&lines).expect("opening line") + 1;
+    let first = b"For questions 20, 40:\n- 1, tests: a; asks.\n";
+    let second = b"For question 30:\n- 1, tests: a; asks.\n";
+    assert_eq!(&lines[opening..], skein_lib::bytes::concat(&[first, second]).as_ref());
+    let marker = format!("[{} bytes cut]\n", second.len());
+    let only_heading = u32::try_from(opening + b"For questions 20, 40:\n".len() + marker.len()).unwrap();
+    brief_decided::render(&lines, only_heading).expect_err("a heading cannot stand as the only item");
+    let dangling = u32::try_from(opening + first.len() + b"For question 30:\n".len() + marker.len()).unwrap();
+    assert_eq!(
+        brief_decided::render(&lines, dangling).unwrap().as_ref(),
+        skein_lib::bytes::concat(&[&lines[..opening], first, marker.as_bytes()]).as_ref(),
+    );
+    assert!(Domain::copy_decided_brief(Box::new([(10, classes(b""))])).is_none());
+}
+
 // temper-service's shipped root.brief.budgets.ci; read_bytes is 4608 and
 // forge.client.answer_bytes exceeds the five-check log share of 819 bytes.
 const SHIPPED_CI: u32 = 4096;

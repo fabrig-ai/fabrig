@@ -446,3 +446,15 @@ pub fn asking(tools: jig_domain_core::tasks::Tools) -> bool {
     let families = ToolFamilies::JIG;
     tools.0 & families.ask.0 != 0 && tools.0 & !(families.ask.0 | families.settings) == 0
 }
+
+/// Whether the charter and task authority offer the decided tool (temper/docs/design/domain/agent/tools.md, 7).
+#[must_use]
+pub fn offers_decided(
+    charter: jig_domain_core::tasks::Tools,
+    authority: jig_domain_core::tasks::Tools,
+    copy: bool,
+) -> bool {
+    let families = ToolFamilies::JIG;
+    let mask = if copy { families.control.0 | families.message.0 } else { families.control.0 };
+    !asking(charter) && charter.0 & authority.0 & mask != 0
+}

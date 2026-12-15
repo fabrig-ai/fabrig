@@ -1,6 +1,9 @@
 # vocabulary: status
 
-2026-12-07. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+2026-12-14. Where the tree's code lags or departs from [vocabulary.md](vocabulary.md).
+
+- **Not yet:** 2.3: the application's read of the questions open for a task to answer, each its number and asker (`jig-domain-core-vocabulary`, `engine/application.rs`, `Read`).
+
 
 - **Not yet:** 2.6: `settings::Up::Defaults` carries no connector's own changes.
 
@@ -86,4 +89,11 @@
   a recipe's, and the work's recipes move (`../tasks/recipes.md`, 5);
   carrying them in every parts ask would copy up to 8 templates per row,
   where the read takes the one parameter afresh. Decided by goal 40041's
-  designer, 2026-12-12.
+  designer, 2026-12-12. It reads too the questions open for a task to
+  answer, each its number and its asker, as `answers` and `message`'s
+  answer form take them, which temper's root reads as it plans a copy
+  chat's brief (`temper/docs/design/domain/copies/following.md`, 4).
+  Why: the list names each question's asker's classes, and only the few
+  chats answering a question read it, where carrying the questions in
+  every task's context would gather them for every task. Decided by
+  goal 40860's designer, 2026-12-14.

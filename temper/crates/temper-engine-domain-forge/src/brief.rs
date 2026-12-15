@@ -1064,7 +1064,8 @@ pub(crate) fn gather(
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
         | BriefSource::Recipes { .. }
-        | BriefSource::Findings { .. } => false,
+        | BriefSource::Findings { .. }
+        | BriefSource::DecidedItems { .. } => false,
     };
     if completed {
         drop_section(domain, owner);
@@ -1101,6 +1102,10 @@ pub(crate) fn gather(
         BriefSource::Ways { project, ref grant } => Some(start::ways(domain, project, grant, parts, bytes)),
         BriefSource::Recipes { ref delegates } => Some(start::recipes(delegates, parts, bytes)),
         BriefSource::Findings { ref lines, count } => Some(match crate::brief_findings::render(lines, count, bytes) {
+            Ok(bytes) => BriefRead::Got { bytes, left: 0 },
+            Err(unread) => BriefRead::Failed(unread),
+        }),
+        BriefSource::DecidedItems { ref lines } => Some(match crate::brief_decided::render(lines, bytes) {
             Ok(bytes) => BriefRead::Got { bytes, left: 0 },
             Err(unread) => BriefRead::Failed(unread),
         }),
@@ -1145,7 +1150,8 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: &BriefSo
         | BriefSource::Exits { .. }
         | BriefSource::Ways { .. }
         | BriefSource::Recipes { .. }
-        | BriefSource::Findings { .. } => {
+        | BriefSource::Findings { .. }
+        | BriefSource::DecidedItems { .. } => {
             unreachable!("this section has no provider read")
         }
     };
