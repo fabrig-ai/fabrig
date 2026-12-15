@@ -242,7 +242,7 @@ The domain's worlds and their kits are in `testing.md` and `testing-fakes.md`.
 | subject (an LLM account's) | the LLM provider's validated identifier of the account a sign-in is to, an ID token's `sub`; told apart from the subject of an identity (people/README.md, section 3), and it opens no session (accounts.md, 3.1) |
 | usable, limited, refused, needs sign-in, misconfigured, unloaded | a source's states, kept by the accounts child (accounts-sources.md, 2) |
 | uses, payer | whose work an account pays for; the party or project at the end of a run's chain of funders (accounts-uses.md, section 1) |
-| LLM choice | a task's main model and effort, its sub-agents' models and efforts, and optionally its account (tasks/models.md, section 1) |
+| LLM choice | a task's main model and effort and its sub-agents' models and efforts, and its `later`'s, each member named or left to its charter, and optionally its account (tasks/models.md, section 1) |
 | grant (a run's) | what a host lends a run: a credential, a bearer or a key, by generation; or a program source's name (accounts-sources.md, 1; engine/executors.md, 1) |
 | program, program backend | an LLM program, Claude Code (`claude_code`) first, that smith's agent runs as its child in place of its own loop, the direct backend (smith's `protocol/programs.md`; hosts/README.md, 5.1) |
 | configuration directory, programs directory | where a program source's login lives on a worker, one per source, named by it; their parent, the worker's (accounts-sources.md, 1; hosts/README.md, 5.1) |
@@ -435,8 +435,9 @@ where each is answered:
   its holder's work only; configuration names LLM providers and their
   models, never an account (accounts.md, sections 2 to 3, and accounts-uses.md, section 1; providers.md).
 - **A task chooses its models, its run's check its account:** a task's
-  LLM choice, within its authority, or, given none, the first of its
-  charter's models it can use, at each run's check; the
+  LLM choice, within its authority, each member it leaves its
+  charter's, a main the first of its charter's models it can use, at
+  each run's check; the
   account taken with the run's check and kept by the task, a limited one
   waited for, never left for another of its holder's (tasks/README.md, section
   3; accounts-uses.md, 1.3).

@@ -21,8 +21,12 @@ settings family's template keeps its cadence, an added member whose
 default is none (`../../domain/tasks/cadence.md`, section 4). An
 LLM choice, the tasks', the people's and a template's in the settings
 family alike, keeps its optional `later`, a main model with its effort and
-its sub-agents' models with theirs, and no account (`../../domain/tasks/README.md`,
-section 3); each model's speed is kept beside its effort by its name,
+its sub-agents' models with theirs, and no account (`../../domain/tasks/models.md`,
+section 1); its main and its sub-agents' list, and its `later`'s, are each
+an `option` wrapped around what they were, none for a member left to the
+charter, so that a choice stored before reads with every member named,
+an empty list kept empty; the tasks family's decided line keeps the
+choice it names the same way; each model's speed is kept beside its effort by its name,
 at most 32 bytes, `standard` as written, or none, an added field whose
 default is none, so that a choice stored before it reads with no speed. The settings family's charter keeps its parts, in order, at
 most 8, each its `on` as the same bits and its instructions as text, as

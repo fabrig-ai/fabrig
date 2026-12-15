@@ -296,7 +296,9 @@ host's half reports it (`llm.md`, 5.5).
   `{"main": {"model": m, "effort": e, "speed": s}, "sub_agents": [{"model": m,
   "effort": e, "speed": s}]}`, each `m` a configured model's name, each `e` an
   effort it takes, and each `s`, optional, a speed it declares or
-  `"standard"`, none when left out (`../domain/tasks/README.md`, section 3);
+  `"standard"`, none when left out (`../domain/tasks/models.md`, section 1);
+  `main` and `sub_agents`, and a `later`'s, each optional, left out for
+  its charter's (`configuration-templates.md`, 1);
   and `cadence`, `null` or left out for none, or `{"anchor_ms": n,
   "period_ms": n}`, its anchor in Unix milliseconds and its period
   from 3,600,000 to 31,622,400,000 (`../domain/tasks/cadence.md`, section 2).

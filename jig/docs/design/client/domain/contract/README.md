@@ -258,8 +258,8 @@ What `../../domain/` owes this contract, each designed where named:
     says (`../../../domain/accounts.md`, section 3, and `../../../domain/accounts-uses.md`, section 1, and `../../../domain/accounts.md`, section 5;
     `../../../domain/people/acts.md`, 1).
 19. **A task's LLM choice** (`requests.md`, 2): given at `Create`, changed by
-    `Amend` for the next run, or, where it gives none, taken at each
-    run's check, the first of the charter's models it can use
+    `Amend` for the next run, each member it leaves taken at each
+    run's check from its charter, a main the first of the charter's models it can use
     (`../../../domain/accounts-uses.md`, 1.3), within the authority's models; the
     models a party may choose
     in `me` (`../../../domain/tasks/README.md`, sections 3 and 4 and `../../../domain/tasks/changes.md`;
