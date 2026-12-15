@@ -36,8 +36,15 @@ fn part() -> c::Part {
 }
 fn ended(mut task: c::Task, ending: c::Ending, value: Option<c::ResultValue>) -> c::ReadResult {
     task.chip.phase = c::Phase::Ended;
-    let result =
-        c::Result { task: task.chip.clone(), ending, value, at: None, details: None, acts: List::with_capacity(0) };
+    let result = c::Result {
+        task: task.chip.clone(),
+        ending,
+        value,
+        raised: c::Text::empty(),
+        at: None,
+        details: None,
+        acts: List::with_capacity(0),
+    };
     task.result = Some(c::TaskResult::Document(Box::new(result.clone())));
     c::ReadResult::Value(c::ReadValue::Ended(Box::new(c::Ended {
         key: c::ObjectKey::Task(task.chip.task),
@@ -1370,6 +1377,7 @@ fn ended_person(mut person: c::PersonTask, details: Option<Box<c::ResultDetails>
     person.task.phase = c::Phase::Ended;
     person.acts = List::with_capacity(0);
     let result = c::Result {
+        raised: c::Text::empty(),
         task: person.task.clone(),
         ending: c::Ending::Done,
         value: None,

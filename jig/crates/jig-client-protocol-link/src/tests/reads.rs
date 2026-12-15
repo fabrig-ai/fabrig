@@ -318,6 +318,20 @@ fn each_discriminated_read_value_reaches_its_contract_variant() {
     }
 }
 #[test]
+fn a_result_read_delivers_raised_lines_to_the_client_document() {
+    for raised in [b"a\nb".as_slice(), b""] {
+        let mut wire = fixtures::read_wire_result();
+        wire.raised = raised.into();
+        let (mut h, exchange) = fixtures::Harness::reading();
+        h.answer(exchange, &fixtures::jig_read_value_answer(&w::ReadValue::Result(wire)));
+        let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Result(result)))) = h.read_answered() else {
+            panic!("result read")
+        };
+        assert_eq!(result.raised.bytes(), raised);
+    }
+}
+
+#[test]
 fn a_malformed_read_value_is_malformed_and_reported() {
     for value in fixtures::malformed_read_values() {
         let (mut h, exchange) = fixtures::Harness::reading();

@@ -178,6 +178,8 @@ pub struct ResultDoc {
     pub task: Chip,
     pub contract: ContractLine,
     pub ending: Ending,
+    /// UTF-8 raised lines joined by newlines, empty when none were raised.
+    pub raised: Box<[u8]>,
     pub at: Option<Wall>,
     pub requester: tasks::Party,
     pub executor: tasks::Executor,

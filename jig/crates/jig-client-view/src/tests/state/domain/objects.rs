@@ -75,6 +75,7 @@ pub(in crate::tests) fn question() -> Question {
 
 pub(in crate::tests) fn result() -> Result {
     Result {
+        raised: Text::empty(),
         task: chip(8),
         ending: Ending::Done,
         value: Some(ResultValue::Report(DocumentText::complete(text(b"report")))),

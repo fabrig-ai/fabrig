@@ -75,6 +75,8 @@ pub(crate) fn result_fields(value: &w::ResultDocument, limits: &Limits) -> Resul
         task: chip_fields(&value.task, limits)?,
         ending: ending_fields(&value.ending, limits)?,
         value: opt0,
+        raised: c::Text::new(value.raised.clone(), limits.receiving().result_document_raised)
+            .or(Err(piece_problem(skein_codec::Reason::Malformed)))?,
         at: opt1,
         details: opt2,
         acts: offered_piece(&value.acts, limits, c::MAX_OFFERED_ACTS)?,

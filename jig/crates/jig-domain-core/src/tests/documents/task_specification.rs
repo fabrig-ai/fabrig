@@ -340,6 +340,77 @@ fn kept_report_text_checks_visibility_offsets_and_utf8_boundaries() {
 }
 
 #[test]
+fn result_read_keeps_raised_lines_separate_from_report_words() {
+    use crate::{
+        documents::Document,
+        reads::{Answer, Read},
+    };
+    let (mut core, limits) = watch_core();
+    let mut row = fixtures::ended_report(99, tasks::Party::Person(1));
+    for raised in [b"a\nb".as_slice(), b""] {
+        core.reclaim();
+        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            words: b"Done.".as_slice().into(),
+            raised: raised.into(),
+        }));
+        let Peer::Store(engine_store::Out::Load { load, .. }) =
+            read_start(&mut core, &limits, 10, Read::Result { task: row.number })
+        else {
+            panic!("retained result load")
+        };
+        let loaded = engine_store::Answer::Rows(engine_store::Rows::Read {
+            rows: Box::new([stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(row.clone()))), None)]),
+            next: None,
+        });
+        let Answer::Document(document) = loaded_answer(&mut core, &limits, load, loaded).unwrap() else {
+            panic!("result document")
+        };
+        let Document::Result(result) = *document else { panic!("result") };
+        let Ending::Done(ResultValue::Report(words)) = &result.ending else { panic!("completed report") };
+        assert_eq!(words.bytes.as_ref(), b"Done.");
+        assert_eq!(result.raised.as_ref(), raised);
+    }
+}
+
+#[test]
+fn result_text_pages_over_the_words_and_raised_lines_as_one_source() {
+    use crate::reads::{TaskTextField, task_text_from_row};
+    const ROOM: u32 = 4;
+    let (core, mut limits) = make_tree();
+    limits.documents.text_bytes = ROOM;
+    let mut row = core.tasks.task(2).unwrap().clone();
+    for (words, raised, expected) in [
+        (b"Done.".as_slice(), b"a\nb".as_slice(), b"Done.\n\nRaised:\n- a\n- b".as_slice()),
+        (b"", b"a\nb", b"Raised:\n- a\n- b"),
+        (b"Done.", b"", b"Done."),
+        (b"Done.", "é\nb".as_bytes(), "Done.\n\nRaised:\n- é\n- b".as_bytes()),
+    ] {
+        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            words: words.into(),
+            raised: raised.into(),
+        }));
+        let mut from = 0;
+        let mut joined = skein_lib::Writer::new(expected.len());
+        loop {
+            let page = task_text_from_row(&core, &limits, 1, &row, TaskTextField::Result, from).unwrap();
+            assert_eq!(page.total, len_u64(expected.len()));
+            assert_eq!(page.from, from);
+            assert!(len_u64(page.bytes.len()) <= u64::from(ROOM));
+            assert!(skein_lib::bytes::is_utf8(&page.bytes));
+            joined.put(&page.bytes).unwrap();
+            match page.next {
+                Some(next) => {
+                    assert!(next > from);
+                    from = next;
+                }
+                None => break,
+            }
+        }
+        assert_eq!(joined.finish().as_ref(), expected);
+    }
+}
+
+#[test]
 fn hold_source_words_reach_the_task_and_chip() {
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(2).unwrap().clone();

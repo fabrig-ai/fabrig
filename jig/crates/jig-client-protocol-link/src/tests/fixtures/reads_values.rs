@@ -185,6 +185,7 @@ pub fn read_value_owner_part_key() -> c::PartKey {
 
 pub fn read_value_result() -> c::Result {
     c::Result {
+        raised: c::Text::empty(),
         task: chip(),
         ending: c::Ending::Done,
         value: None,

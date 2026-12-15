@@ -217,6 +217,7 @@ fn ended_goal(mut task: c::Task, title: &[u8]) -> jig_client::Readout {
     task.chip = goal_chip(task.chip, title, c::ChipPhase::Ended);
     let at = Some(Wall::from_nanos(AFTER));
     let result = Box::new(c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending: c::Ending::Done,
         value: None,

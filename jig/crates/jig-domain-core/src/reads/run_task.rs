@@ -126,7 +126,10 @@ fn value(
     let field = if result_pending { TaskTextField::Specification } else { field };
     let source = match field {
         TaskTextField::Specification => row.spec.words.as_ref(),
-        TaskTextField::Result => super::task_text::report(row).ok_or(tasks::Refusal::Unknown)?,
+        TaskTextField::Result => {
+            let (words, _) = super::task_text::report(row).ok_or(tasks::Refusal::Unknown)?;
+            words
+        }
         TaskTextField::Instructions => return Err(tasks::Refusal::Unknown),
     };
     let words = super::task_text::chunk(row.number, field, source, from, room.min(limits.call_answer_bytes))

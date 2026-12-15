@@ -249,6 +249,7 @@ pub(in crate::codec) fn wire_result_document(
         task: facts::chip(&value.task, limits)?,
         ending: facts::ending(&value.ending, limits)?,
         value: value.value.as_ref().map(|item| facts::result_value(item, limits)).transpose()?,
+        raised: Box::from(value.raised.bytes()),
         at: value.at.as_ref().map(|item| (item).as_nanos()),
         details: value.details.as_ref().map(|item| wire_result_details(item, limits)).transpose()?,
         acts: try_pieces(value.acts.iter().map(|item| wire_offered(item, limits)), limits)?,

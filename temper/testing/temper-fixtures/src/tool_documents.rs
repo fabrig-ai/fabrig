@@ -108,6 +108,7 @@ pub fn task_result(task: c::Task) -> c::ReadResult {
 }
 pub fn ended_task_result(task: c::Task, ending: c::Ending, long_words: u32) -> c::ReadResult {
     let result = c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending,
         value: Some(c::ResultValue::Report(document_text(b"Final task report", long_words))),
