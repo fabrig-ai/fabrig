@@ -55,7 +55,6 @@ pub fn with_named_orders(
     if charter.rest {
         let mut rest = Rest {
             size: PolicyBytes::policy(&value.policy),
-            parts: crate::limits::parts_owned_bytes(&value.parts),
             alternatives: limits.settings.alternatives,
             run_bytes: u64::from(limits.run_bytes),
         };
@@ -156,10 +155,10 @@ fn names(models: &[Model], name: &[u8]) -> bool {
 }
 
 /// The two orders share one stored policy budget. Named records of both
-/// phases are priced before either order takes its rest.
+/// phases are priced before either order takes its rest. The settings check
+/// accounts for charter parts separately from the rest fill.
 struct Rest {
     size: Option<PolicyBytes>,
-    parts: Option<u64>,
     alternatives: u32,
     run_bytes: u64,
 }
@@ -201,7 +200,7 @@ impl Rest {
             return None;
         }
         let size = self.size?.with_model(model, in_list)?;
-        let bytes = size.total()?.checked_add(self.parts?)?;
+        let bytes = size.total()?;
         if bytes <= self.run_bytes { Some(size) } else { None }
     }
 }

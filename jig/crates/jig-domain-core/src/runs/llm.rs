@@ -357,7 +357,7 @@ impl Core {
         }
         let current = self.settings.current();
         let catalogue = settings::catalogue::overlay(current, false, &[]);
-        let legacy;
+        let named;
         let lists = if has_phase_lists(&charter.policy) {
             Some(self.run_phase_models(task, charter))
         } else {
@@ -368,8 +368,8 @@ impl Core {
             if !made.rest {
                 return CarriedModels::Named { omitted: 0, more: false };
             }
-            legacy = self.current_named(&made, &catalogue);
-            PhaseModels::projection(legacy.as_ref(), false)
+            named = self.current_named(&made, &catalogue);
+            PhaseModels::projection(named.as_ref(), false)
         };
         let (omitted, beyond) = self.split_models(policy, lists, &catalogue, None);
         let mut more = false;
