@@ -326,33 +326,38 @@ pub(crate) fn settings_choice(items: &[c::SettingItem], me: &c::Me) -> Option<Bo
                 }
             }
             c::SettingValue::Overlay(overlay) => {
-                if let Some(model) = &overlay.model
-                    && let Some(why) =
-                        setting_model(index, &model.name, model.effort.as_ref(), model.speed.as_ref(), me)
+                if let Some(why) = setting_charter_phase(
+                    index,
+                    overlay.model.as_ref(),
+                    overlay.alternatives.as_ref(),
+                    match &overlay.subagents {
+                        Some(models) => models.as_ref(),
+                        None => None,
+                    },
+                    me,
+                ) {
+                    return Some(why);
+                }
+                if let Some(Some(later)) = &overlay.later
+                    && let Some(why) = setting_charter_later(index, later, me)
                 {
                     return Some(why);
                 }
-                if let Some(models) = &overlay.alternatives {
-                    for model in models {
-                        if let Some(why) =
-                            setting_model(index, &model.name, model.effort.as_ref(), model.speed.as_ref(), me)
-                        {
-                            return Some(why);
-                        }
-                    }
-                }
             }
             c::SettingValue::Charter(charter) => {
-                let main = &charter.model;
-                if let Some(why) = setting_model(index, &main.name, main.effort.as_ref(), main.speed.as_ref(), me) {
+                if let Some(why) = setting_charter_phase(
+                    index,
+                    Some(&charter.model),
+                    Some(&charter.alternatives),
+                    charter.subagents.as_ref(),
+                    me,
+                ) {
                     return Some(why);
                 }
-                for model in &charter.alternatives {
-                    if let Some(why) =
-                        setting_model(index, &model.name, model.effort.as_ref(), model.speed.as_ref(), me)
-                    {
-                        return Some(why);
-                    }
+                if let Some(later) = &charter.later
+                    && let Some(why) = setting_charter_later(index, later, me)
+                {
+                    return Some(why);
                 }
             }
             c::SettingValue::Policy(_)
@@ -362,6 +367,31 @@ pub(crate) fn settings_choice(items: &[c::SettingItem], me: &c::Me) -> Option<Bo
             | c::SettingValue::Worker(_)
             | c::SettingValue::Model(_)
             | c::SettingValue::Application(_) => {}
+        }
+    }
+    None
+}
+fn setting_charter_later(index: usize, later: &c::CharterLater, me: &c::Me) -> Option<Box<[u8]>> {
+    setting_charter_phase(index, Some(&later.model), Some(&later.alternatives), later.subagents.as_ref(), me)
+}
+fn setting_charter_phase(
+    index: usize,
+    main: Option<&c::SettingModel>,
+    alternatives: Option<&List<c::SettingModel>>,
+    subagents: Option<&List<c::SettingModel>>,
+    me: &c::Me,
+) -> Option<Box<[u8]>> {
+    if let Some(model) = main
+        && let Some(why) = setting_model(index, &model.name, model.effort.as_ref(), model.speed.as_ref(), me)
+    {
+        return Some(why);
+    }
+    for list in [alternatives, subagents] {
+        let Some(list) = list else { continue };
+        for model in list {
+            if let Some(why) = setting_model(index, &model.name, model.effort.as_ref(), model.speed.as_ref(), me) {
+                return Some(why);
+            }
         }
     }
     None

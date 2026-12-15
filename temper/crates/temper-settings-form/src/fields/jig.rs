@@ -16,12 +16,13 @@ const CHARTER_PART_REASONS: ([Word; REASON_NAMES.len()], Bound) = {
     (words, Bound::Most(count))
 };
 
-pub static FORMS: [Form; 90] = [
+pub static FORMS: [Form; 91] = [
     Form { shape: Shape::File, name: b"file", choice: Choice::Every, line: b"`settings apply`/`settings propose` file." },
     Form { shape: Shape::Item, name: b"item", choice: Choice::Every, line: b"`setting` plus exactly one `set`/`edit`/`overlay`/`remove`/`reset`." },
     Form { shape: Shape::Setting, name: b"setting", choice: Choice::Every, line: b"Kind and number; project for project settings." },
     Form { shape: Shape::Charter, name: b"charter", choice: Choice::Every, line: b"Task-creation revision's run policy." },
     Form { shape: Shape::Overlay, name: b"overlay", choice: Choice::Every, line: b"Optional default replacements/added text: charters or literal instructions/parts, not both." },
+    Form { shape: Shape::CharterLater, name: b"charter-later", choice: Choice::Every, line: b"Models after the first activation." },
     Form { shape: Shape::CharterPart, name: b"charter-part", choice: Choice::Every, line: b"Instructions after shared text, read when run reasons meet `on`." },
     Form { shape: Shape::Document, name: b"document", choice: Choice::Every, line: b"Brief file at preparation branch head." },
     Form { shape: Shape::Provider, name: b"provider", choice: Choice::Every, line: b"LLM provider/endpoints; next engine start. Remove withdraws its name; reset needs a default." },
@@ -138,7 +139,7 @@ pub static FORMS: [Form; 90] = [
     Form { shape: Shape::ProjectNumber, name: b"project-number", choice: Choice::Number, line: b"Distinct project number (1 to 4,294,967,295); a changed list takes only live projects." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 328] = [
+pub static FIELDS: [Field; 333] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -273,7 +274,7 @@ pub static FIELDS: [Field; 328] = [
         value: Value::Shape(Shape::Model),
         list: None,
         null: false,
-        line: b"Default: first payable of `model`/`alternatives`.",
+        line: b"First in the first phase's order.",
     },
     Field {
         shape: Shape::Charter,
@@ -281,8 +282,10 @@ pub static FIELDS: [Field; 328] = [
         value: Value::Shape(Shape::Model),
         list: Some(Bound::Limit(Limit::CharterAlternatives)),
         null: false,
-        line: b"After `model`, each once; sub-agents may use them.",
+        line: b"After `model`, each once: main fallback order, also for sub-agents if `subagents` is absent.",
     },
+    Field { shape: Shape::Charter, name: b"subagents", value: Value::Shape(Shape::Model), list: Some(Bound::Limit(Limit::CharterAlternatives)), null: true, line: b"Optional; absent/null: order except main; []: none." },
+    Field { shape: Shape::Charter, name: b"later", value: Value::Shape(Shape::CharterLater), list: None, null: true, line: b"Optional; absent/null: one phase. Not taken when runs resume." },
     Field { shape: Shape::Charter, name: b"inspect", value: Value::Boolean, list: None, null: false, line: b"May read/list/search workspace?" },
     Field { shape: Shape::Charter, name: b"modify", value: Value::Boolean, list: None, null: false, line: b"May write/edit/remove workspace files?" },
     Field { shape: Shape::Charter, name: b"shell", value: Value::Boolean, list: None, null: false, line: b"May run workspace commands?" },
@@ -329,6 +332,10 @@ pub static FIELDS: [Field; 328] = [
     },
     Field { shape: Shape::Overlay, name: b"parts", value: Value::Shape(Shape::CharterPart), list: Some(Bound::Limit(Limit::CharterParts)), null: false, line: b"Optional; added text; absent=empty; excludes charters." },
     Field { shape: Shape::Overlay, name: b"charters", value: Value::Text(Bound::Most(u32::MAX)), list: Some(Bound::Most(u32::MAX)), null: false, line: b"Optional nonempty settings-file-relative directories replace instructions/parts; charters 5/2 only. Markdown counts in file bound." },
+    Field { shape: Shape::CharterLater, name: b"model", value: Value::Shape(Shape::Model), list: None, null: false, line: b"Required; first in the later order." },
+    Field { shape: Shape::CharterLater, name: b"alternatives", value: Value::Shape(Shape::Model), list: Some(Bound::Limit(Limit::CharterAlternatives)), null: false, line: b"Optional; default []. Each once, after `model`." },
+    Field { shape: Shape::CharterLater, name: b"subagents", value: Value::Shape(Shape::Model), list: Some(Bound::Limit(Limit::CharterAlternatives)), null: true, line: b"Optional; absent/null: charter's list, else later order except main." },
+
     Field { shape: Shape::CharterPart, name: b"on", value: Value::Words(&CHARTER_PART_REASONS.0), list: Some(CHARTER_PART_REASONS.1), null: false, line: b"Nonempty unique names; refuses those offered to every run." },
     Field { shape: Shape::CharterPart, name: b"instructions", value: Value::Text(Bound::Limit(Limit::CharterPartInstructions)), list: None, null: false, line: b"Append after shared instructions when chosen." },
     Field { shape: Shape::Document, name: b"forge", value: Value::Text(Bound::Limit(Limit::DocumentSegment)), list: None, null: false, line: b"Resource `host`:port from `see settings`/`project repositories` or `temper ctl DIR forge list`, not a forge number/web address." },

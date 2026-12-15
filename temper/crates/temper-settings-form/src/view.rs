@@ -34,6 +34,8 @@ pub struct Charter {
     pub reserve_time: Duration,
     pub model: SettingModel,
     pub alternatives: List<SettingModel>,
+    pub subagents: Option<List<SettingModel>>,
+    pub later: Option<CharterLater>,
     pub call_timeout: Duration,
     pub tools: u64,
     pub hosts: SettingHosts,
@@ -42,12 +44,21 @@ pub struct Charter {
     pub documents: List<CharterDocument>,
     pub parts: List<CharterPart>,
 }
+/// The charter's subsequent phase (temper/docs/design/draft/charter-models.md, 2).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterLater {
+    pub model: SettingModel,
+    pub alternatives: List<SettingModel>,
+    pub subagents: Option<List<SettingModel>>,
+}
 /// Literal text and optional replacements (client/ctl/overlays.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Overlay {
     pub rest: Option<bool>,
     pub model: Option<SettingModel>,
     pub alternatives: Option<List<SettingModel>>,
+    pub subagents: Option<Option<List<SettingModel>>>,
+    pub later: Option<Option<CharterLater>>,
     pub inspect: Option<bool>,
     pub modify: Option<bool>,
     pub shell: Option<bool>,
@@ -841,6 +852,8 @@ impl Overlay {
             b"rest" => self.rest.is_some(),
             b"model" => self.model.is_some(),
             b"alternatives" => self.alternatives.is_some(),
+            b"subagents" => self.subagents.is_some(),
+            b"later" => self.later.is_some(),
             b"inspect" => self.inspect.is_some(),
             b"modify" => self.modify.is_some(),
             b"shell" => self.shell.is_some(),

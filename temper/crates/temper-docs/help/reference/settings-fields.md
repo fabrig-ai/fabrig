@@ -38,8 +38,10 @@ Task-creation revision's run policy.
 - time:ns;Run cancellation time; more than `reserve_time`, else `budget` refusal.
 - reserve_turns:u32;Of `turns`, finish/report reserve.
 - reserve_time:ns;Finish/report reserve from `time`. With `modify`, worker admission requires >= check_timeout ms in each applicable current or held charter. Held-revision recovery: settings help.
-- model:model;Default: first payable of `model`/`alternatives`.
-- alternatives:[63] model;After `model`, each once; sub-agents may use them.
+- model:model;First in the first phase's order.
+- alternatives:[63] model;After `model`, each once: main fallback order, also for sub-agents if `subagents` is absent.
+- subagents:[63] model|null;? absent/null: order except main; []: none.
+- later:charter-later|null;? absent/null: one phase. Not taken when runs resume.
 - inspect:bool;May read/list/search workspace?
 - modify:bool;May write/edit/remove workspace files?
 - shell:bool;May run workspace commands?
@@ -54,11 +56,17 @@ Task-creation revision's run policy.
 
 ## overlay
 Optional default replacements/added text: charters or literal instructions/parts, not both.
-Same as `charter`, replacing each default whole: `rest`, `waiting`, `resume`, `turns`, `time`, `reserve_turns`, `reserve_time`, `model`, `alternatives`, `inspect`, `modify`, `shell`, `agents`, `call_timeout`, `tools`, `hosts`, `spend`, `documents`.
+Same as `charter`, replacing each default whole: `rest`, `waiting`, `resume`, `turns`, `time`, `reserve_turns`, `reserve_time`, `model`, `alternatives`, `subagents`, `later`, `inspect`, `modify`, `shell`, `agents`, `call_timeout`, `tools`, `hosts`, `spend`, `documents`. Omitted follows the default; null clears nullable replacements.
 
 - instructions:t[1114240];? added text; absent=empty; excludes charters.
 - parts:[8] charter-part;? added text; absent=empty; excludes charters.
 - charters:[4294967295] t[4294967295];Optional nonempty settings-file-relative directories replace instructions/parts; charters 5/2 only. Markdown counts in file bound.
+
+## charter-later
+Models after the first activation.
+- model:model;! first in the later order.
+- alternatives:[63] model;? default []. Each once, after `model`.
+- subagents:[63] model|null;? absent/null: charter's list, else later order except main.
 
 ## charter-part
 Instructions after shared text, read when run reasons meet `on`.

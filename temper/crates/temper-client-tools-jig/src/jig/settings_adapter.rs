@@ -36,14 +36,13 @@ pub fn form_overlay(v: &c::Overlay) -> n::Overlay {
             Some(v) => Some(form_setting_model(v)),
             None => None,
         },
-        alternatives: match &v.alternatives {
-            Some(v) => {
-                let mut out = List::with_capacity(v.len());
-                for item in v {
-                    out.push(form_setting_model(item)).expect("same count");
-                }
-                Some(out)
-            }
+        alternatives: optional_form_setting_models(v.alternatives.as_ref()),
+        subagents: match &v.subagents {
+            Some(models) => Some(optional_form_setting_models(models.as_ref())),
+            None => None,
+        },
+        later: match &v.later {
+            Some(later) => Some(optional_form_charter_later(later.as_ref())),
             None => None,
         },
         inspect: v.inspect,
@@ -85,21 +84,18 @@ pub fn form_overlay(v: &c::Overlay) -> n::Overlay {
 }
 pub fn client_overlay(v: &n::Overlay) -> c::Overlay {
     c::Overlay {
-        subagents: None,
-        later: None,
         rest: v.rest,
         model: match &v.model {
             Some(v) => Some(client_setting_model(v)),
             None => None,
         },
-        alternatives: match &v.alternatives {
-            Some(v) => {
-                let mut out = List::with_capacity(v.len());
-                for item in v {
-                    out.push(client_setting_model(item)).expect("same count");
-                }
-                Some(out)
-            }
+        alternatives: optional_client_setting_models(v.alternatives.as_ref()),
+        subagents: match &v.subagents {
+            Some(models) => Some(optional_client_setting_models(models.as_ref())),
+            None => None,
+        },
+        later: match &v.later {
+            Some(later) => Some(optional_client_charter_later(later.as_ref())),
             None => None,
         },
         inspect: v.inspect,
@@ -152,6 +148,32 @@ fn form_parts(parts: &List<c::CharterPart>) -> List<n::CharterPart> {
     }
     out
 }
+fn optional_form_setting_models(value: Option<&List<c::SettingModel>>) -> Option<List<n::SettingModel>> {
+    match value {
+        Some(value) => Some(form_setting_models(value)),
+        None => None,
+    }
+}
+fn form_setting_models(value: &List<c::SettingModel>) -> List<n::SettingModel> {
+    let mut out = List::with_capacity(value.len());
+    for model in value {
+        out.push(form_setting_model(model)).expect("same count");
+    }
+    out
+}
+fn optional_form_charter_later(value: Option<&c::CharterLater>) -> Option<n::CharterLater> {
+    match value {
+        Some(value) => Some(form_charter_later(value)),
+        None => None,
+    }
+}
+fn form_charter_later(value: &c::CharterLater) -> n::CharterLater {
+    n::CharterLater {
+        model: form_setting_model(&value.model),
+        alternatives: form_setting_models(&value.alternatives),
+        subagents: optional_form_setting_models(value.subagents.as_ref()),
+    }
+}
 pub fn form_charter(v: &c::Charter) -> n::Charter {
     n::Charter {
         name: v.name.clone(),
@@ -178,13 +200,9 @@ pub fn form_charter(v: &c::Charter) -> n::Charter {
         reserve_turns: v.reserve_turns,
         reserve_time: v.reserve_time,
         model: form_setting_model(&v.model),
-        alternatives: {
-            let mut out = List::with_capacity(v.alternatives.len());
-            for item in &v.alternatives {
-                out.push(form_setting_model(item)).expect("one value per input");
-            }
-            out
-        },
+        alternatives: form_setting_models(&v.alternatives),
+        subagents: optional_form_setting_models(v.subagents.as_ref()),
+        later: optional_form_charter_later(v.later.as_ref()),
         call_timeout: v.call_timeout,
         tools: v.tools,
         hosts: form_setting_hosts(&v.hosts),
@@ -193,10 +211,34 @@ pub fn form_charter(v: &c::Charter) -> n::Charter {
         switches: [v.resume, v.inspect, v.modify, v.shell, v.agents],
     }
 }
+fn optional_client_setting_models(value: Option<&List<n::SettingModel>>) -> Option<List<c::SettingModel>> {
+    match value {
+        Some(value) => Some(client_setting_models(value)),
+        None => None,
+    }
+}
+fn client_setting_models(value: &List<n::SettingModel>) -> List<c::SettingModel> {
+    let mut out = List::with_capacity(value.len());
+    for model in value {
+        out.push(client_setting_model(model)).expect("same count");
+    }
+    out
+}
+fn optional_client_charter_later(value: Option<&n::CharterLater>) -> Option<c::CharterLater> {
+    match value {
+        Some(value) => Some(client_charter_later(value)),
+        None => None,
+    }
+}
+fn client_charter_later(value: &n::CharterLater) -> c::CharterLater {
+    c::CharterLater {
+        model: client_setting_model(&value.model),
+        alternatives: client_setting_models(&value.alternatives),
+        subagents: optional_client_setting_models(value.subagents.as_ref()),
+    }
+}
 pub fn client_charter(v: &n::Charter) -> c::Charter {
     c::Charter {
-        subagents: None,
-        later: None,
         name: v.name.clone(),
         parts: {
             let mut out = List::with_capacity(v.parts.len());
@@ -229,13 +271,9 @@ pub fn client_charter(v: &n::Charter) -> c::Charter {
         reserve_turns: v.reserve_turns,
         reserve_time: v.reserve_time,
         model: client_setting_model(&v.model),
-        alternatives: {
-            let mut out = List::with_capacity(v.alternatives.len());
-            for item in &v.alternatives {
-                out.push(client_setting_model(item)).expect("one value per input");
-            }
-            out
-        },
+        alternatives: client_setting_models(&v.alternatives),
+        subagents: optional_client_setting_models(v.subagents.as_ref()),
+        later: optional_client_charter_later(v.later.as_ref()),
         inspect: v.inspect(),
         modify: v.modify(),
         shell: v.shell(),

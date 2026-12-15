@@ -280,6 +280,30 @@ fn every_member_ctl_prints_for_the_stock_is_a_field() {
     assert_eq!(checked, 1 + charters + 5 + 1 + 1, "every stock value checked");
 }
 
+#[test]
+fn every_printed_charter_phase_member_is_a_field() {
+    let llm = llm();
+    let models = models(&llm);
+    let stock =
+        temper_service::stock::with_models(llm.models.clone(), jig_protocol_config::stock().core.tasks.result_bytes);
+    let mut charter = stock.charters.into_iter().next().expect("stock charter fixture");
+    let model = charter.policy.model.clone();
+    let mut alternative = model.clone();
+    alternative.name = b"later-alternative".as_slice().into();
+    charter.policy.subagents = Some(Box::new([model.clone()]));
+    charter.policy.later = Some(Box::new(jig_domain_core::settings::charters::CharterLater {
+        model: model.clone(),
+        alternatives: Box::new([alternative]),
+        subagents: Some(Box::new([model])),
+    }));
+    let shown = printed(&StockValue::Charter(Box::new(charter)), &models);
+    assert!(shown["subagents"][0].is_object());
+    assert!(shown["later"]["model"].is_object());
+    assert!(shown["later"]["alternatives"][0].is_object());
+    assert!(shown["later"]["subagents"][0].is_object());
+    walk(Shape::Charter, shown);
+}
+
 fn setting_paths(text: &str) -> Vec<&str> {
     let mut paths = Vec::new();
     let mut fence = None;
