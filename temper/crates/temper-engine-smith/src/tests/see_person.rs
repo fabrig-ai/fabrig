@@ -364,7 +364,12 @@ fn task() -> d::Task {
         instructions: None,
         llm: Some(TaskLlm {
             account: None,
-            first: TaskLlmGroup { main: TaskModel { model: 1, effort: None, speed: None }, subagents: Box::new([]) },
+            first: TaskLlmGroup {
+                main: TaskModel { model: 1, effort: None, speed: None },
+                subagents: Box::new([]),
+                charter_main: false,
+                charter_subagents: false,
+            },
             later: None,
         }),
         kept_account: None,

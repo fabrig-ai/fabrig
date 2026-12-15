@@ -209,6 +209,8 @@ fn one_advisor_reads_the_report_and_returns_its_cause_once() {
             first: TaskLlmGroup {
                 main: TaskModel { model: 1, effort: skein_lib::Name::from_checked(b"medium"), speed: None },
                 subagents: Box::new([]),
+                charter_main: false,
+                charter_subagents: false,
             },
             later: None,
         })

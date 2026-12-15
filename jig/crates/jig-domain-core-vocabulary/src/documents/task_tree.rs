@@ -139,10 +139,14 @@ pub struct TaskModel {
     pub speed: Option<skein_lib::Name<32>>,
 }
 
+/// A resolved phase, marked member by member where the charter gave the selection
+/// (jig/docs/design/domain/tasks/models.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct TaskLlmGroup {
     pub main: TaskModel,
     pub subagents: Box<[TaskModel]>,
+    pub charter_main: bool,
+    pub charter_subagents: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

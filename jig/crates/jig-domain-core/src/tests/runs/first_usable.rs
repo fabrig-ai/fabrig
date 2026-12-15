@@ -23,12 +23,6 @@ pub(super) fn fixture(named: bool) -> (Core, Limits) {
     fixture_with_models(named, tasks::Models::ALL, true)
 }
 fn fixture_with_models(named: bool, allowed: tasks::Models, resolve: bool) -> (Core, Limits) {
-    let (base, mut limits) = tree_core();
-    limits.fleet.workers = 2;
-    limits.accounts.accounts = 4;
-    limits.accounts.holder_accounts = 4;
-    limits.accounts.credentials = 3;
-    limits.run_bytes = 4096;
     let mut configuration = config(41);
     let models: Vec<_> = NAMES
         .iter()
@@ -72,15 +66,7 @@ fn fixture_with_models(named: bool, allowed: tasks::Models, resolve: bool) -> (C
                 },
             })
             .collect();
-    let mut core = seeded_core(configuration, &limits).unwrap();
-    core.people = base.people;
-    send_task(&mut core, &limits, tasks::Event::Check);
-    send_task(&mut core, &limits, tasks::Event::Restored);
-    send_task(
-        &mut core,
-        &limits,
-        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(HOST), project: 1, period: 1, budget: 1000 },
-    );
+    let (mut core, limits) = placed_fixture(configuration);
     let mut row = new_row(&core, TASK, FUNDER, None);
     row.authority.models = allowed;
     if named {
@@ -91,10 +77,30 @@ fn fixture_with_models(named: bool, allowed: tasks::Models, resolve: bool) -> (C
         core.resolve_llm(&limits, &batch, &[]).unwrap();
     }
     fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), batch.into());
-    core.fleet = placement_fleet(&core, &limits);
     host_with_endpoints(&mut core, &limits, HOST, &NAMES, Box::new([]), Box::new([PROGRAM_ENDPOINT]));
     (core, limits)
 }
+
+pub(super) fn placed_fixture(configuration: Config) -> (Core, Limits) {
+    let (base, mut limits) = tree_core();
+    limits.fleet.workers = 2;
+    limits.accounts.accounts = 4;
+    limits.accounts.holder_accounts = 4;
+    limits.accounts.credentials = 3;
+    limits.run_bytes = 4096;
+    let mut core = seeded_core(configuration, &limits).unwrap();
+    core.people = base.people;
+    send_task(&mut core, &limits, tasks::Event::Check);
+    send_task(&mut core, &limits, tasks::Event::Restored);
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::OpenPeriod { reply_to: ReplyTo::new(HOST), project: 1, period: 1, budget: 1000 },
+    );
+    core.fleet = placement_fleet(&core, &limits);
+    (core, limits)
+}
+
 fn named_choice() -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
@@ -319,8 +325,9 @@ fn lists_narrow_only_unclaimed_implicit_choices_and_their_previews() {
             expected,
             "{label}"
         );
+        let offer = core.offer(tasks::Payer::Project(1), 1, tasks::Models::ALL);
         assert_eq!(
-            core.preview_llm(1, core.settings.current().newest(), tasks::Models::ALL, tasks::Payer::Project(1), 1)
+            core.preview_llm(Some(1), core.settings.current().newest(), tasks::Models::ALL, offer.as_slice(), None)
                 .map(|choice| choice.main.unwrap().model),
             preview,
             "{label}: a template without a choice previews current availability"

@@ -30,6 +30,8 @@ fn task_choice() -> TaskLlm {
         first: TaskLlmGroup {
             main: TaskModel { model: 0, effort: skein_lib::Name::from_checked(b"high"), speed: None },
             subagents: Box::new([TaskModel { model: 1, effort: None, speed: None }]),
+            charter_main: false,
+            charter_subagents: false,
         },
         later: None,
     }

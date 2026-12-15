@@ -295,7 +295,7 @@ fn a_sources_endpoint_agrees_from_readiness_through_assignment() {
             let offer = core.offer(tasks::Payer::Project(1), 1, tasks::Models::ALL);
             assert!(offer.as_slice().iter().any(|row| row.model == 0 && row.accounts.as_slice() == [0]));
             assert_eq!(
-                core.preview_llm(1, 1, tasks::Models::ALL, tasks::Payer::Project(1), 1).unwrap().main.unwrap().model,
+                core.preview_llm(Some(1), 1, tasks::Models::ALL, offer.as_slice(), None).unwrap().main.unwrap().model,
                 0
             );
             assert_eq!(
