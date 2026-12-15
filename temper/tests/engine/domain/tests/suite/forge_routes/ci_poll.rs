@@ -30,6 +30,7 @@ pub(super) fn finish_with_parts(world: &mut World, producer: &engine::Assignment
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

@@ -31,6 +31,7 @@ fn review(world: &mut World, reviewer: &engine::Assignment, code: u32) {
         world,
         reviewer,
         tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code,
             fields: Box::new([]),
             words: if code == 1 { b"approved".as_slice().into() } else { b"restore the other line".as_slice().into() },

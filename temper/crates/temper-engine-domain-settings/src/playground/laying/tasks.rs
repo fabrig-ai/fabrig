@@ -371,6 +371,7 @@ fn agent_result(site: &Site, row: &t::TaskRecord, piece: &SeedPiece, result: &Se
                 unreachable!("a seeded producer has a change contract");
             };
             t::TaskResult::Change {
+                raised: Box::new([]),
                 connector,
                 kind,
                 resource: tag(site),
@@ -379,6 +380,7 @@ fn agent_result(site: &Site, row: &t::TaskRecord, piece: &SeedPiece, result: &Se
             }
         }
         SeedResult::Approved { words } => t::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 1, // The stock review verdict: approve.
             fields: Box::new([]),
             words: words.clone(),

@@ -85,7 +85,7 @@ fn saved_fields(
     fields: &[task::ResultField],
     limits: &tasks_v13::Limits,
 ) -> Result<Box<[task::ResultField]>, tasks_v13::Problem> {
-    let value = task::TaskResult::Verdict { code: 7, fields: fields.into(), words: Box::new([]) };
+    let value = task::TaskResult::Verdict { raised: Box::new([]), code: 7, fields: fields.into(), words: Box::new([]) };
     let encoded = tasks::phase::result(&value, limits)?;
     let bytes = encoded.encode(limits)?;
     let decoded = tasks_v13::TaskResult::decode(limits, &mut Reader::new(&bytes))?;
@@ -123,7 +123,7 @@ fn verdict_fields_round_trip_at_the_domain_sum_and_refuse_one_past_it() {
 #[test]
 fn the_encoded_piece_bound_holds_a_verdict_at_the_domain_sum_exactly() {
     let limits = task_limits();
-    let value = task::TaskResult::Verdict { code: 7, fields: fields(512), words: Box::new([]) };
+    let value = task::TaskResult::Verdict { raised: Box::new([]), code: 7, fields: fields(512), words: Box::new([]) };
     let encoded = tasks::phase::result(&value, &limits).expect("domain sum fits");
     let tasks_v13::TaskResult::Verdict(encoded) = encoded else { unreachable!("verdict fixture") };
     assert_eq!(encoded.fields.len(), 6656);
@@ -293,7 +293,7 @@ fn assert_batch_round_trips(label: &str, batch: &[task::New], domain: &task::Lim
     let encoded = wire_round_trip(encoded, &limits);
     assert_eq!(tasks::proposals::read_proposal(encoded, &limits), Ok(proposal), "{label}: proposal");
     let end = task::End::FinishedWithFollowups {
-        result: task::TaskResult::Verdict { code: 7, fields: Box::new([]), words: Box::new([]) },
+        result: task::TaskResult::Verdict { raised: Box::new([]), code: 7, fields: Box::new([]), words: Box::new([]) },
         followups: task::ResultFollowups::Delegates(batch.into()),
     };
     let encoded = tasks::carried::end(&end, &limits).expect(label);

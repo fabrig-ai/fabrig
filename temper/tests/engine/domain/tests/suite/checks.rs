@@ -707,6 +707,7 @@ fn held_producing(why: tasks::Hold) -> (World, u64, u64) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

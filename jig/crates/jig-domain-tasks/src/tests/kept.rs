@@ -6,10 +6,13 @@ use alloc::boxed::Box;
 #[test]
 fn shared_kept_rule_separates_claims_from_finish_authority() {
     use crate::{End, EndedBy, Executor, TaskResult};
-    let done = End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false };
+    let done = End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+        cancel_delegates: false,
+    };
     let failed = End::Finished { result: TaskResult::Failure { reason: Box::new([]) }, cancel_delegates: false };
     let malformed = End::Finished {
-        result: TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
+        result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) },
         cancel_delegates: false,
     };
     let non_finish = End::Failed(crate::Class::Invalid);
@@ -85,6 +88,10 @@ fn requester_ending_restores_without_rejudging_earlier_authority() {
     clippy::match_like_matches_macro,
     reason = "unit test inspects selected terminal and activity events with explicit patterns"
 )]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the step fixture keeps the complete activation and result literals together"
+)]
 fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
     use super::revisions::to;
     use crate::{Accepted, Active, Cause, End, EndKind, Key, Line, Phase, Request, SavedResource, TaskResult, Tries};
@@ -136,7 +143,10 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
             task: 1,
             attempt: 1,
             cause: Cause::Priced { cumulative: 2 },
-            end: End::Finished { result: TaskResult::Report { words: b"ready".as_slice().into() }, cancel_delegates },
+            end: End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: b"ready".as_slice().into() },
+                cancel_delegates,
+            },
             saved: Some(saved.clone()),
             stopped: crate::RunStop::empty(),
         });
@@ -161,7 +171,10 @@ fn an_agent_finish_waits_for_live_delegates_unless_it_cancels_them() {
         assert!(!h.stored.contains_key(&Key::Ended(1)));
         let end_kind = if cancel_delegates {
             let Phase::Closing(closing) = &row.phase else { unreachable!("cancelling finish closes") };
-            assert_eq!(closing.ending, crate::Ending::Done(TaskResult::Report { words: b"ready".as_slice().into() }));
+            assert_eq!(
+                closing.ending,
+                crate::Ending::Done(TaskResult::Report { raised: Box::new([]), words: b"ready".as_slice().into() })
+            );
             assert!(if let Phase::Closing(_) = h.domain.task(2).expect("delegate closing").phase {
                 true
             } else {

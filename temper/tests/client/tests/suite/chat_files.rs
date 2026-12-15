@@ -122,7 +122,7 @@ fn task_file_refuses_an_evicted_file_by_number() {
         run.attempt,
         0,
         jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"Ready".as_slice().into() },
+            result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -223,7 +223,7 @@ fn the_copy_chat_page_uploads_files_before_message_words() {
         run.attempt,
         0,
         jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"Ready".as_slice().into() },
+            result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

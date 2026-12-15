@@ -145,7 +145,7 @@ fn a_procedure_task_with_no_agent_is_made_while_the_period_is_reserved_whole() {
     step(&mut domain, &env, task, core::ProcedureStep::new(core::StepEnd::Wait));
     assert_eq!(test_access::core(&domain).tasks.task(task).expect("waiting procedure").attempt, 1);
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Procedures(procedures::Up::Wake { task })));
-    let result = tasks::TaskResult::Report { words: b"done".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() };
     step(&mut domain, &env, task, core::ProcedureStep::new(core::StepEnd::Result(result.clone())));
     drop(answer_connector(&mut domain, &env, CONNECTOR, Up::Effects(effects::Up::Closed { task })));
     let ended = collect(answer_connector(&mut domain, &env, CONNECTOR, Up::Effects(effects::Up::Released { task })));

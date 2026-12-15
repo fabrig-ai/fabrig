@@ -60,7 +60,7 @@ fn a_goal_in_another_repository_ends_untouched_by_a_permanent_refusal() {
     goal_landing::finish_run(
         &mut world,
         &untouched,
-        tasks::TaskResult::Report { words: b"The library change landed.".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"The library change landed.".as_slice().into() },
     );
     goal_closer::wait_ended(&mut world, untouched.task);
     world.ends.close(world.env.now, &world.store).expect("other repository's goal ended");

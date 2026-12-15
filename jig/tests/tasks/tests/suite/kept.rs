@@ -168,7 +168,7 @@ fn end_dependency(world: &mut World, how: Status) {
 }
 
 fn result() -> TaskResult {
-    TaskResult::Report { words: Box::from(&b"finished"[..]) }
+    TaskResult::Report { raised: Box::new([]), words: Box::from(&b"finished"[..]) }
 }
 
 fn held_finish(how: Status) -> World {

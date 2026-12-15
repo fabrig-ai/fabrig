@@ -704,7 +704,8 @@ pub fn change_results(
                 child,
                 status,
                 review_verdict: matches_review_verdict(&word.kind, kind),
-                no_change: word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange),
+                no_change: word.kind
+                    == tasks::MessageKind::Result(tasks::ResultKind::NoChange { raised: Box::new([]) }),
                 flake: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
                     code == forge::REPAIR_FLAKE && repair_verdict(kind, code)
                 } else {

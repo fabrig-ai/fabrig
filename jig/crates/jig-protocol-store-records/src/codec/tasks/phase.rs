@@ -294,26 +294,34 @@ pub fn result(source: &domain::TaskResult, limits: &wire::Limits) -> Result<wire
         domain::TaskResult::Approved { state, words } => {
             wire::TaskResult::Approved(wire::Approved { state: state.clone(), words: words.clone() })
         }
-        domain::TaskResult::NoChange { words } => {
-            wire::TaskResult::NoChange(wire::ReportResult { words: words.clone() })
+        domain::TaskResult::NoChange { words, raised } => {
+            wire::TaskResult::NoChange(wire::ReportResult { words: words.clone(), raised: raised.clone() })
         }
-        domain::TaskResult::Report { words } => wire::TaskResult::Report(wire::ReportResult { words: words.clone() }),
-        domain::TaskResult::Verdict { code, fields, words } => {
+        domain::TaskResult::Report { words, raised } => {
+            wire::TaskResult::Report(wire::ReportResult { words: words.clone(), raised: raised.clone() })
+        }
+        domain::TaskResult::Verdict { code, fields, words, raised } => {
             let members = super::pieces::fields(
                 fields,
                 limits,
                 limits.verdict_result_fields,
                 wire::paths::VERDICT_RESULT_FIELDS,
             )?;
-            wire::TaskResult::Verdict(wire::VerdictResult { code: *code, fields: members, words: words.clone() })
+            wire::TaskResult::Verdict(wire::VerdictResult {
+                code: *code,
+                fields: members,
+                words: words.clone(),
+                raised: raised.clone(),
+            })
         }
-        domain::TaskResult::Change { connector, kind, resource, title, words } => {
+        domain::TaskResult::Change { connector, kind, resource, title, words, raised } => {
             wire::TaskResult::Change(wire::ChangeResult {
                 connector: *connector,
                 kind: *kind,
                 resource: *resource,
                 title: title.words.clone(),
                 words: words.clone(),
+                raised: raised.clone(),
             })
         }
         domain::TaskResult::Failure { reason } => {
@@ -329,16 +337,23 @@ pub fn read_result(source: wire::TaskResult, limits: &wire::Limits) -> Result<do
             let wire::Approved { state, words } = value;
             domain::TaskResult::Approved { state, words }
         }
-        wire::TaskResult::NoChange(value) => domain::TaskResult::NoChange { words: value.words },
-        wire::TaskResult::Report(value) => domain::TaskResult::Report { words: value.words },
+        wire::TaskResult::NoChange(value) => domain::TaskResult::NoChange { words: value.words, raised: value.raised },
+        wire::TaskResult::Report(value) => domain::TaskResult::Report { words: value.words, raised: value.raised },
         wire::TaskResult::Verdict(value) => {
-            let wire::VerdictResult { code, fields, words } = value;
+            let wire::VerdictResult { code, fields, words, raised } = value;
             let members = super::pieces::read_fields(fields, limits, wire::paths::VERDICT_RESULT_FIELDS)?;
-            domain::TaskResult::Verdict { code, fields: members, words }
+            domain::TaskResult::Verdict { code, fields: members, words, raised }
         }
         wire::TaskResult::Change(value) => {
-            let wire::ChangeResult { connector, kind, resource, title, words } = value;
-            domain::TaskResult::Change { connector, kind, resource, title: domain::ChangeTitle::new(title), words }
+            let wire::ChangeResult { connector, kind, resource, title, words, raised } = value;
+            domain::TaskResult::Change {
+                connector,
+                kind,
+                resource,
+                title: domain::ChangeTitle::new(title),
+                words,
+                raised,
+            }
         }
         wire::TaskResult::Failure(value) => domain::TaskResult::Failure { reason: value.reason },
     };
@@ -359,7 +374,7 @@ fn check_result(source: &domain::TaskResult, limits: &wire::Limits) -> Result<()
             }
             bytes
         }
-        domain::TaskResult::NoChange { words } | domain::TaskResult::Report { words } => words.len(),
+        domain::TaskResult::NoChange { words, .. } | domain::TaskResult::Report { words, .. } => words.len(),
         domain::TaskResult::Change { title, words, .. } => title.words.len().max(words.len()),
         domain::TaskResult::Failure { reason } => reason.len(),
     };

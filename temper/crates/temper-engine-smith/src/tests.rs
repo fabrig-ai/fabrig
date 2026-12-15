@@ -1334,7 +1334,7 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
             cumulative: 7,
             turns: 1,
             end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
                 cancel_delegates: false,
             },
             bound: None,
@@ -1349,6 +1349,7 @@ fn smith_terminals_preserve_charge_and_the_root_result_contract() {
             turns: 1,
             end: tasks::End::Finished {
                 result: tasks::TaskResult::Change {
+                    raised: Box::new([]),
                     title: jig_domain_tasks::ChangeTitle::new(b"Fix".as_slice().into()),
                     connector: 1,
                     kind: 2,
@@ -3377,6 +3378,7 @@ fn a_numbered_verdict_preserves_its_fields_and_cannot_claim_a_resource() {
             turns: 1,
             end: tasks::End::Finished {
                 result: tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
                     code: 1,
                     words: b"flaky".as_slice().into(),
                     fields: Box::new([tasks::ResultField {
@@ -3413,7 +3415,10 @@ fn a_no_change_verdict_preserves_its_explanation_and_cannot_claim_a_resource() {
             cumulative: 3,
             turns: 1,
             end: tasks::End::Finished {
-                result: tasks::TaskResult::NoChange { words: b"No widget UI exists".as_slice().into() },
+                result: tasks::TaskResult::NoChange {
+                    raised: Box::new([]),
+                    words: b"No widget UI exists".as_slice().into()
+                },
                 cancel_delegates: false,
             },
             bound: None,

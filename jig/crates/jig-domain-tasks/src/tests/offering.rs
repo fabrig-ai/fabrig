@@ -258,11 +258,15 @@ fn setup(h: &mut Harness, actions: &[Setup]) {
 }
 
 #[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the step fixture keeps the complete activation and result literals together"
+)]
 fn activations_keep_only_the_reasons_that_wake_them() {
     use Setup::{Arrive, Delegates, Dependency, End as Ending, Policy, Question, Start};
     let question = word(MESSAGE, M::Question, Party::Person(PERSON));
     let words = word(MESSAGE, M::Words, Party::Person(PERSON));
-    let result = word(MESSAGE, M::Result(crate::ResultKind::Report), Party::Task(SOURCE));
+    let result = word(MESSAGE, M::Result(crate::ResultKind::Report { raised: Box::new([]) }), Party::Task(SOURCE));
     let timer = word(FENCE, M::Timer { subscription: SOURCE }, Party::Task(SOURCE));
     let last = WakePolicy { results: ResultsWake::LastOrFailure, ..WakePolicy::DEFAULT };
     let news = word(MESSAGE, M::News { subscription: SOURCE, class: crate::NewsClass::Wakes }, Party::Task(SOURCE));
@@ -270,7 +274,10 @@ fn activations_keep_only_the_reasons_that_wake_them() {
     let batch = WakePolicy { news: WakeRule::Batch { count: 2, age: PACE }, ..WakePolicy::DEFAULT };
     let mut eligible_news = news.clone();
     eligible_news.eligible = true;
-    let finished = End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false };
+    let finished = End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+        cancel_delegates: false,
+    };
     let cases: &[(&str, Vec<Setup>, R, bool)] = &[
         ("made", vec![], R::FIRST, true),
         ("person words", vec![Arrive(words.clone())], R::FIRST.union(R::WORDS), true),
@@ -559,7 +566,7 @@ fn runs_hear_and_take_only_what_their_parts_offer() {
         ("all answer", M::Answer { question: SOURCE }),
         ("all amendment", M::Amendment { revision: 1 }),
         ("all person stalled", M::PersonStalled { task: SOURCE }),
-        ("all result", M::Result(crate::ResultKind::Report)),
+        ("all result", M::Result(crate::ResultKind::Report { raised: Box::new([]) })),
         ("all notice", M::Notice { subscription: SOURCE, target: SOURCE, state: crate::NoticeState::Done }),
         ("all nothing awaited", M::NothingAwaited),
         ("all news", M::News { subscription: SOURCE, class: crate::NewsClass::Wakes }),
@@ -671,14 +678,42 @@ fn result_arrival(h: &mut Harness, number: u64, source: u64, kind: crate::Result
 
 #[test]
 fn live_results_follow_wake_policy_not_parts() {
-    use crate::ResultKind::{Cancelled, Failed, Report};
+    use crate::ResultKind::{Cancelled, Failed};
     for (name, policy, first, closer, claimed, expected) in [
-        ("first success waits", ResultsWake::LastOrFailure, Report, false, false, vec![MESSAGE + 1]),
+        (
+            "first success waits",
+            ResultsWake::LastOrFailure,
+            crate::ResultKind::Report { raised: Box::new([]) },
+            false,
+            false,
+            vec![MESSAGE + 1],
+        ),
         ("first failure", ResultsWake::LastOrFailure, Failed, false, false, vec![MESSAGE, MESSAGE + 1]),
         ("first cancel", ResultsWake::LastOrFailure, Cancelled, false, false, vec![MESSAGE, MESSAGE + 1]),
-        ("closer live", ResultsWake::LastOrFailure, Report, true, false, vec![MESSAGE + 1]),
-        ("closer claimed", ResultsWake::LastOrFailure, Report, true, true, vec![MESSAGE + 1]),
-        ("each", ResultsWake::Each, Report, false, false, vec![MESSAGE, MESSAGE + 1]),
+        (
+            "closer live",
+            ResultsWake::LastOrFailure,
+            crate::ResultKind::Report { raised: Box::new([]) },
+            true,
+            false,
+            vec![MESSAGE + 1],
+        ),
+        (
+            "closer claimed",
+            ResultsWake::LastOrFailure,
+            crate::ResultKind::Report { raised: Box::new([]) },
+            true,
+            true,
+            vec![MESSAGE + 1],
+        ),
+        (
+            "each",
+            ResultsWake::Each,
+            crate::ResultKind::Report { raised: Box::new([]) },
+            false,
+            false,
+            vec![MESSAGE, MESSAGE + 1],
+        ),
         ("never", ResultsWake::Never, Failed, false, false, vec![]),
     ] {
         let mut h = fixture();
@@ -694,7 +729,7 @@ fn live_results_follow_wake_policy_not_parts() {
         }
         row.delegates = Box::new([7, 8]);
         let mut out = result_arrival(&mut h, MESSAGE, 7, first, &[8]);
-        out.extend(result_arrival(&mut h, MESSAGE + 1, 8, Report, &[]));
+        out.extend(result_arrival(&mut h, MESSAGE + 1, 8, crate::ResultKind::Report { raised: Box::new([]) }, &[]));
         let relayed: Vec<_> = out
             .iter()
             .filter_map(|request| match request {
@@ -724,7 +759,7 @@ fn waiting_results_use_the_live_wake_rule_when_relay_room_frees() {
         let row = &mut crate::domain::task_mut(&mut h.domain, TASK).expect("parent").record;
         row.wake.results = policy;
         row.flags.ended_by = crate::EndedBy::Closer(crate::Closer { connector: 1, code: 6 });
-        result_arrival(&mut h, MESSAGE, 7, crate::ResultKind::Report, &[8, 9]);
+        result_arrival(&mut h, MESSAGE, 7, crate::ResultKind::Report { raised: Box::new([]) }, &[8, 9]);
         result_arrival(&mut h, MESSAGE + 1, 8, crate::ResultKind::Failed, &[9]);
         // The relay sink held these results back; refill asks for them in order.
         let mut taken = Vec::new();
@@ -739,7 +774,7 @@ fn waiting_results_use_the_live_wake_rule_when_relay_room_frees() {
             ResultsWake::Never => vec![],
         };
         assert_eq!(taken, before_last, "non-last success still waits: {policy:?}");
-        result_arrival(&mut h, MESSAGE + 2, 9, crate::ResultKind::Report, &[]);
+        result_arrival(&mut h, MESSAGE + 2, 9, crate::ResultKind::Report { raised: Box::new([]) }, &[]);
         if policy == ResultsWake::LastOrFailure {
             assert_eq!(h.domain.next_waiting(TASK, None).expect("success judged again").number, MESSAGE);
         }
@@ -803,7 +838,10 @@ fn repair_attempt(h: &mut Harness, attempt: u64) {
         reply_to: to(),
         task: REPAIR,
         attempt,
-        end: End::Finished { result: TaskResult::NoChange { words: Box::new([]) }, cancel_delegates: false },
+        end: End::Finished {
+            result: TaskResult::NoChange { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
         saved: None,
         cause: crate::Cause::Unpriced,
         stopped: crate::RunStop::empty(),
@@ -886,7 +924,10 @@ fn finish_follow_up(h: &mut Harness) -> Vec<Request> {
         reply_to: to(),
         task: FOLLOW_UP,
         attempt: FOLLOW_UP_ATTEMPT,
-        end: End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
         saved: None,
         cause: crate::Cause::Unpriced,
         stopped: crate::RunStop::empty(),
@@ -896,7 +937,7 @@ fn finish_follow_up(h: &mut Harness) -> Vec<Request> {
     h.send(Event::DelegateResult {
         task: TASK,
         wake: true,
-        word: word(RESULT, M::Result(crate::ResultKind::Report), Party::Task(FOLLOW_UP)),
+        word: word(RESULT, M::Result(crate::ResultKind::Report { raised: Box::new([]) }), Party::Task(FOLLOW_UP)),
     })
 }
 
@@ -1015,7 +1056,7 @@ fn unoffered_kept_news_wakes_an_escalation_holder_after_park() {
 
 fn kept_arrivals() -> [(M, R); 7] {
     [
-        (M::Result(crate::ResultKind::Report), R::RESULT),
+        (M::Result(crate::ResultKind::Report { raised: Box::new([]) }), R::RESULT),
         (M::News { subscription: SOURCE, class: crate::NewsClass::Kept }, R::NEWS),
         (M::News { subscription: SOURCE, class: crate::NewsClass::Wakes }, R::NEWS),
         (M::Question, R::QUESTION),

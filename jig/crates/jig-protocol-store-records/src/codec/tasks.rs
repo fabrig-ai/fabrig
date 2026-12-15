@@ -126,10 +126,13 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     approved_state: 0,
     approved_words_some: 0,
     report_result_words: 0,
+    report_result_raised: 0,
     verdict_result_fields: 0,
     verdict_result_words: 0,
+    verdict_result_raised: 0,
     change_result_title: 0,
     change_result_words: 0,
+    change_result_raised: 0,
     failure_result_reason: 0,
     cancelled_reason: 0,
     circle_tasks: 0,
@@ -153,6 +156,7 @@ pub(crate) const EMPTY: wire::Limits = wire::Limits {
     grace_reason: 0,
     approval_message_state: 0,
     verdict_message_fields: 0,
+    result_message_raised: 0,
     word_words: 0,
     activity_words_words: 0,
     kept_line_pending: 0,
@@ -366,10 +370,13 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         approved_state: domain.result_bytes,
         approved_words_some: domain.result_bytes,
         report_result_words: domain.result_bytes,
+        report_result_raised: domain.result_bytes,
         verdict_result_fields: fields,
         verdict_result_words: domain.result_bytes,
+        verdict_result_raised: domain.result_bytes,
         change_result_title: domain.result_bytes,
         change_result_words: domain.result_bytes,
+        change_result_raised: domain.result_bytes,
         failure_result_reason: domain.result_bytes,
         cancelled_reason: domain.result_bytes,
         rejected_proposal_reason: domain.message_bytes,
@@ -386,6 +393,7 @@ pub fn limits(domain: &domain::Limits) -> Option<wire::Limits> {
         rejected_person_proposal_reason: domain.message_bytes,
         approval_message_state: domain.result_bytes,
         verdict_message_fields: fields,
+        result_message_raised: domain.result_bytes,
         word_words: domain.word_bytes(),
         activity_words_words: domain.spoken_words_bytes(),
         rejected_escalation_reason: domain.result_bytes,
@@ -984,19 +992,6 @@ pub fn proposal_action_to_domain(
     context: &mut Context<'_>,
 ) -> Result<domain::ProposalAction, wire::Problem> {
     proposals::read_action(record, context)
-}
-
-pub fn result_kind_to_record(
-    value: &domain::ResultKind,
-    context: &mut Context<'_>,
-) -> Result<wire::ResultKind, wire::Problem> {
-    activity::result_kind(value, context.limits)
-}
-pub fn result_kind_to_domain(
-    record: wire::ResultKind,
-    context: &mut Context<'_>,
-) -> Result<domain::ResultKind, wire::Problem> {
-    activity::read_result_kind(record, context.limits)
 }
 
 #[must_use]

@@ -595,7 +595,7 @@ impl World {
             };
             let person = if goal.party == Party::First { 1 } else { 2 };
             if question.executor() != tasks::Executor::Person(tasks::PersonAddress::Person(person))
-                || !matches!(&question.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"Yes, deliver the named files.")
+                || !matches!(&question.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"Yes, deliver the named files.")
             {
                 return Err(format!("{}: wrong party or answer to producer's question", change.name));
             }

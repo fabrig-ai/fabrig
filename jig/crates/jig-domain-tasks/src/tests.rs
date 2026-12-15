@@ -240,8 +240,8 @@ fn procedure_inputs_select_news_and_results_without_text_inference() {
         Some(ProcedureInput::News)
     );
     assert_eq!(
-        crate::procedure_input(MessageKind::Result(ResultKind::Report)),
-        Some(ProcedureInput::Result(ResultKind::Report))
+        crate::procedure_input(MessageKind::Result(ResultKind::Report { raised: Box::new([]) })),
+        Some(ProcedureInput::Result(ResultKind::Report { raised: Box::new([]) }))
     );
     for kind in [
         MessageKind::Words,
@@ -254,11 +254,55 @@ fn procedure_inputs_select_news_and_results_without_text_inference() {
 }
 
 #[test]
+fn raised_lines_obey_their_own_word_limit_and_are_utf8() {
+    use crate::{Contract, InvalidResult, TaskResult, Verdict};
+    const WORDS: &[u8] = b"0123456789abcdef";
+    const CAP: u32 = 16;
+    let change = Contract::Change { connector: 1, kind: 2, words: CAP, choices: Box::new([]) };
+    let verdict = Verdict { code: 42, words: CAP, followups: 0, fields: Box::new([]) };
+    let limits = revisions::LIMITS;
+    for (lines, expected) in [
+        (WORDS, None),
+        (b"0123456789abcdefg".as_slice(), Some(InvalidResult::Words)),
+        (b"\xff".as_slice(), Some(InvalidResult::Words)),
+    ] {
+        for (contract, result) in [
+            (Contract::Report { words: CAP }, TaskResult::Report { words: WORDS.into(), raised: lines.into() }),
+            (change.clone(), TaskResult::NoChange { words: WORDS.into(), raised: lines.into() }),
+            (
+                change.clone(),
+                TaskResult::Change {
+                    connector: 1,
+                    kind: 2,
+                    resource: 3,
+                    title: crate::ChangeTitle::new(WORDS.into()),
+                    words: WORDS.into(),
+                    raised: lines.into(),
+                },
+            ),
+            (
+                Contract::Change { connector: 1, kind: 2, words: 32, choices: Box::new([verdict.clone()]) },
+                TaskResult::Verdict { code: 42, fields: Box::new([]), words: WORDS.into(), raised: lines.into() },
+            ),
+        ] {
+            assert_eq!(crate::run::invalid_result(&contract, &result, &limits), expected, "{result:?}");
+        }
+        let contract = Contract::Report { words: 32 };
+        let result = TaskResult::Report { words: WORDS.into(), raised: lines.into() };
+        assert_eq!(
+            crate::run::invalid_result(&contract, &result, &crate::Limits { result_bytes: CAP, ..limits }),
+            expected
+        );
+    }
+}
+
+#[test]
 fn change_titles_and_words_have_independent_contract_bounds() {
     let limits = revisions::LIMITS;
     let contract = crate::Contract::Change { connector: 1, kind: 2, words: 4, choices: Box::new([]) };
     for (title, words, accepted) in [(4, 4, true), (5, 4, false), (4, 5, false), (4, 0, true)] {
         let result = crate::TaskResult::Change {
+            raised: Box::new([]),
             connector: 1,
             kind: 2,
             resource: 3,
@@ -284,12 +328,26 @@ fn change_verdicts_use_the_choices_code_fields_and_byte_bounds() {
     let contract = Contract::Change { connector: 1, kind: 2, words: 32, choices: choices.clone() };
     let verdict = Contract::Verdict { choices };
     let fields = Box::new([ResultField { name: b"why".as_slice().into(), value: b"ok".as_slice().into() }]);
-    let valid = TaskResult::Verdict { code: 1, fields: fields.clone(), words: b"flaky".as_slice().into() };
+    let valid = TaskResult::Verdict {
+        raised: Box::new([]),
+        code: 1,
+        fields: fields.clone(),
+        words: b"flaky".as_slice().into(),
+    };
     for (result, expected) in [
         (valid.clone(), None),
-        (TaskResult::Verdict { code: 2, fields: fields.clone(), words: Box::new([]) }, Some(InvalidResult::Verdict)),
-        (TaskResult::Verdict { code: 1, fields, words: b"flaky!".as_slice().into() }, Some(InvalidResult::Words)),
-        (TaskResult::Verdict { code: 1, fields: Box::new([]), words: Box::new([]) }, Some(InvalidResult::Form)),
+        (
+            TaskResult::Verdict { raised: Box::new([]), code: 2, fields: fields.clone(), words: Box::new([]) },
+            Some(InvalidResult::Verdict),
+        ),
+        (
+            TaskResult::Verdict { raised: Box::new([]), code: 1, fields, words: b"flaky!".as_slice().into() },
+            Some(InvalidResult::Words),
+        ),
+        (
+            TaskResult::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]), words: Box::new([]) },
+            Some(InvalidResult::Form),
+        ),
     ] {
         assert_eq!(crate::run::invalid_result(&contract, &result, &limits), expected);
         assert_eq!(crate::run::invalid_result(&verdict, &result, &limits), expected);
@@ -326,7 +384,7 @@ fn no_change_requires_a_change_contract_and_both_word_bounds() {
     let limits = revisions::LIMITS;
     let contract = Contract::Change { connector: 1, kind: 2, words: 4, choices: Box::new([]) };
     for length in [0, 4, 5] {
-        let result = TaskResult::NoChange { words: skein_lib::bytes::zeroed(length) };
+        let result = TaskResult::NoChange { raised: Box::new([]), words: skein_lib::bytes::zeroed(length) };
         assert_eq!(crate::run::valid_result(&contract, &result, &limits), length <= 4);
         assert_eq!(
             crate::run::valid_result(&contract, &result, &crate::Limits { result_bytes: 3, ..limits }),
@@ -427,7 +485,7 @@ mod classifiers {
             (M::News { subscription, class: Wakes }, F::Hint(H::News { subscription, class: Wakes }), 6),
             (M::News { subscription, class: Kept }, F::Hint(H::News { subscription, class: Kept }), 6),
             (M::News { subscription, class: Dropped }, F::Hint(H::News { subscription, class: Dropped }), 6),
-            (M::Result(ResultKind::Report), F::Result, 3),
+            (M::Result(ResultKind::Report { raised: Box::new([]) }), F::Result, 3),
             (M::Met { dependency: SOURCE, removed: true }, F::Separate(Separate::Met), 7),
             (M::QuestionEnded { question: QUESTION }, F::Slot(Slot::QuestionEnded), 7),
             (M::QuestionAnswered { question: QUESTION }, F::Slot(Slot::QuestionAnswered), 7),
@@ -514,10 +572,10 @@ mod classifiers {
             (Some(ResultKind::Job), Some(1), Some(1)),
             (Some(ResultKind::Approved { state: Box::new([2, 3, 4]), words_present: true }), Some(4), Some(4)),
             (Some(ResultKind::Approved { state: Box::new([]), words_present: false }), None, None),
-            (Some(ResultKind::NoChange), Some(1), Some(1)),
-            (Some(ResultKind::Report), Some(1), Some(1)),
-            (Some(ResultKind::Verdict { code: 1, fields }), Some(3), Some(3 + field_storage)),
-            (Some(ResultKind::Change { connector: 1, kind: 2, resource: 3 }), Some(1), Some(1)),
+            (Some(ResultKind::NoChange { raised: Box::new([]) }), Some(1), Some(1)),
+            (Some(ResultKind::Report { raised: Box::new([]) }), Some(1), Some(1)),
+            (Some(ResultKind::Verdict { raised: Box::new([]), code: 1, fields }), Some(3), Some(3 + field_storage)),
+            (Some(ResultKind::Change { raised: Box::new([]), connector: 1, kind: 2, resource: 3 }), Some(1), Some(1)),
             (Some(ResultKind::Failed), Some(1), Some(1)),
             (Some(ResultKind::Cancelled), Some(1), Some(1)),
         ] {

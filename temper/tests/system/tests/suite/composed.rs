@@ -162,6 +162,7 @@ fn a_finite_chats_text_reply_is_nudged_and_finishes_with_its_report() {
     assert_eq!(
         ended.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: Box::from(&b"The composed run answered."[..]),
         }))
     );

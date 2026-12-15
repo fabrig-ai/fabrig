@@ -238,6 +238,7 @@ fn assert_durable_withdrawal(engine: &jig_conformance::Harness<jig_ops_world::jo
     assert_eq!(
         result.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: Box::from(b"Service is already healthy; finished without restarting it.".as_slice()),
         }))
     );

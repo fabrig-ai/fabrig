@@ -356,6 +356,7 @@ pub fn produce(world: &mut crate::forge_routes::World, change: u64, producer: &e
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,

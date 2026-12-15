@@ -40,6 +40,7 @@ fn answer(world: &mut World, repair: &engine::Assignment) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::NoChange {
+                raised: Box::new([]),
                 words: b"the test passed locally; no files changed".as_slice().into(),
             },
             cancel_delegates: false,

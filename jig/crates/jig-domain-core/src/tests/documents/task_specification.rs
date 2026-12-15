@@ -245,7 +245,10 @@ fn task_text_reads_live_sources_and_retained_suffixes_under_the_same_visibility(
     };
     assert_eq!(page.bytes, core.tasks.task(1).unwrap().spec.words);
     let mut row = fixtures::ended_report(99, tasks::Party::Person(1));
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::from(FAILURE_WORDS) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::from(FAILURE_WORDS),
+    }));
     row.spec.words = Box::from(FAILURE_WORDS);
     for field in [TaskTextField::Specification, TaskTextField::Result] {
         let read = Read::TaskText { task: 99, field, from: 127 };
@@ -308,7 +311,10 @@ fn kept_report_text_checks_visibility_offsets_and_utf8_boundaries() {
     limits.documents.text_bytes = 128;
     let mut row = core.tasks.task(2).unwrap().clone();
     assert_eq!(task_text_from_row(&core, &limits, 1, &row, TaskTextField::Result, 0), Err(Why::Unknown));
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::from(FAILURE_WORDS) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::from(FAILURE_WORDS),
+    }));
     let first = task_text_from_row(&core, &limits, 1, &row, TaskTextField::Result, 0).unwrap();
     assert_eq!(first.bytes.as_ref(), &FAILURE_WORDS[..127]);
     assert_eq!(first.next, Some(127));
@@ -325,7 +331,7 @@ fn kept_report_text_checks_visibility_offsets_and_utf8_boundaries() {
     assert_eq!(task_text_from_row(&core, &limits, 1, &row, TaskTextField::Result, 127), Err(Why::Busy));
     row.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         reason: Box::from(b"stopped".as_slice()),
-        result: Some(tasks::TaskResult::NoChange { words: Box::from(FAILURE_WORDS) }),
+        result: Some(tasks::TaskResult::NoChange { raised: Box::new([]), words: Box::from(FAILURE_WORDS) }),
         by: tasks::Party::Person(1),
         at: Wall::EPOCH,
     });

@@ -40,7 +40,10 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, cumulative: u64, words:
         run.task,
         run.attempt,
         cumulative,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.pump();
@@ -485,11 +488,14 @@ fn a_goals_delegate_still_ends_by_its_result_beside_open_chats() {
     finish(&mut driver, &delegate, 0, RESULT);
     assert_eq!(
         ended(&driver, child).expect("delegate ended").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: RESULT.into() }))
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: RESULT.into()
+        }))
     );
     assert_eq!(ended(&driver, child).expect("delegate ended").tries(), tasks::Tries::NONE);
     assert!(live(&driver, run.task).inbox.iter().any(|message| message.from == tasks::Party::Task(child)
-        && message.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+        && message.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
         && message.words.as_ref() == RESULT));
     assert!(driver.transactions.iter().any(|writes| {
         writes.iter().any(|write| matches!(write, Write::Save(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) if row.number == child))
@@ -501,7 +507,10 @@ fn a_goals_delegate_still_ends_by_its_result_beside_open_chats() {
     finish(&mut driver, &resumed, 0, RESULT);
     assert_eq!(
         ended(&driver, run.task).expect("goal ends by result").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: RESULT.into() }))
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: RESULT.into()
+        }))
     );
     assert_eq!(assignments(&driver), 3);
 }

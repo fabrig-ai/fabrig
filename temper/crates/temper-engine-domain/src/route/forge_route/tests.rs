@@ -2771,12 +2771,18 @@ fn a_done_tier_ends_with_the_verdicts_words() {
         panic!("done step")
     };
     let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
-    assert_eq!(decision.end, super::StepEnd::Result(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
+    assert_eq!(
+        decision.end,
+        super::StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(words.as_slice()) })
+    );
     drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     let tasks::Phase::Closing(closing) = &test_access::core(&domain.engine).tasks.task(task).unwrap().phase else {
         panic!("closing tier")
     };
-    assert_eq!(closing.ending, tasks::Ending::Done(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
+    assert_eq!(
+        closing.ending,
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(words.as_slice()) })
+    );
 }
 
 #[test]

@@ -407,7 +407,7 @@ fn answer_parts(world: &mut World, run: &engine::Assignment, turns: u64, end: ta
         .max();
     let spent = charge(turns, &run.run.policy.model);
     let body = match &end {
-        tasks::End::Finished { result: tasks::TaskResult::Report { words }, .. } => words.as_ref(),
+        tasks::End::Finished { result: tasks::TaskResult::Report { words, .. }, .. } => words.as_ref(),
         _ => b"Read messages",
     };
     world.send(protocol::turn(CHANNEL, run.task, run.attempt, 1, spent, read, body));
@@ -433,14 +433,17 @@ fn report(world: &mut World, run: &engine::Assignment, turns: u64, words: &[u8])
         world,
         run,
         turns,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
     );
 }
 
 fn has_report(world: &World, task: u64, from: u64, words: &[u8]) -> bool {
     record(world, task).inbox.iter().any(|word| {
         word.from == tasks::Party::Task(from)
-            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
             && word.words.as_ref() == words
     })
 }
@@ -477,6 +480,7 @@ fn pushed(world: &mut World, run: &engine::Assignment, turns: u64, head: u64) {
         turns,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: FORGE,
                 kind: 2,
@@ -565,7 +569,12 @@ fn land_change_with_words(world: &mut World, work: &engine::Assignment, words: &
         &review,
         REVIEW_TURNS,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"Approved".as_slice().into(),
+            },
             cancel_delegates: false,
         },
     );
@@ -684,9 +693,9 @@ fn tree(world: &mut World, chat: &engine::Assignment) -> Tree {
     let chat = admitted(world, chat.task);
     report(world, &chat, CHAT_TURNS, CHAT_REPORT);
     assert!(matches!(&record(world, work_task).phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == WORK_REPORT));
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == WORK_REPORT));
     assert!(matches!(&record(world, chat.task).phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == CHAT_REPORT));
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == CHAT_REPORT));
     Tree { chat: chat.task, work: work_task, advisor: advisor_task, first, second, first_workers, second_workers }
 }
 
@@ -1177,7 +1186,10 @@ fn an_agreed_goal_finishing_before_asking_is_parked_then_woken_and_asks() {
         &work,
         WORK_TURNS,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Here is my plan, before asking".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Here is my plan, before asking".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts {
@@ -1347,7 +1359,7 @@ fn a_declined_agreed_goal_reports_and_changes_nothing() {
     let words = b"Declined; no changes";
     report(&mut world, &work, WORK_TURNS, words);
     assert!(
-        matches!(&record(&world, work.task).phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: result })) if result.as_ref() == words)
+        matches!(&record(&world, work.task).phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: result , .. })) if result.as_ref() == words)
     );
     assert!(!world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row) | tasks::Stored::Ended(row)))
@@ -1370,7 +1382,7 @@ fn a_coordinators_plain_change_request_calls_change() {
     let chat = admitted(&world, chat.task);
     report(&mut world, &chat, CHAT_TURNS, b"CSV export landed");
     assert!(matches!(&record(&world, chat.task).phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"CSV export landed"));
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"CSV export landed"));
 }
 
 #[test]

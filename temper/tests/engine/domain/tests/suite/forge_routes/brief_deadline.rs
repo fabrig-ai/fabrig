@@ -86,6 +86,7 @@ fn a_resolution_with_slow_files_starts_with_deadline_notices() {
         &mut world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Many files".as_slice().into()),
             connector: 0,
             kind: 2,

@@ -30,7 +30,7 @@ fn pending() -> World {
 }
 
 fn result() -> StepEnd {
-    StepEnd::Result(TaskResult::Report { words: Box::new([7]) })
+    StepEnd::Result(TaskResult::Report { raised: Box::new([]), words: Box::new([7]) })
 }
 
 #[test]

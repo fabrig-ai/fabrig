@@ -367,9 +367,9 @@ mod tests {
     #[test]
     fn question_notices_render_their_number_and_any_answer_words() {
         let cases: &[(u64, tasks::MessageKind, &[u8], &[u8])] = &[
-            (2, tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 2, fields: Box::new([]) }),
+            (2, tasks::MessageKind::Result(tasks::ResultKind::Verdict { raised: Box::new([]), code: 2, fields: Box::new([]) }),
              b"bold", b"Result from task 2:\nverdict 2:\nbold"),
-            (2, tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 2, fields: Box::new([]) }),
+            (2, tasks::MessageKind::Result(tasks::ResultKind::Verdict { raised: Box::new([]), code: 2, fields: Box::new([]) }),
              b"", b"Result from task 2:\nverdict 2"),
             (2, tasks::MessageKind::QuestionAnswered { question: 42 }, b"", b"Person answered question 42 in their inbox"),
             (
@@ -412,7 +412,12 @@ mod tests {
                 forced: false,
                 number: 7,
                 from: tasks::Party::Task(source),
-                kind: tasks::MessageKind::Result(tasks::ResultKind::Change { connector: 0, kind: 1, resource: 1 }),
+                kind: tasks::MessageKind::Result(tasks::ResultKind::Change {
+                    raised: Box::new([]),
+                    connector: 0,
+                    kind: 1,
+                    resource: 1,
+                }),
                 words: Box::new([b'r'; RESULT_WORDS]),
                 at: skein_lib::Wall::EPOCH,
                 hits: 1,

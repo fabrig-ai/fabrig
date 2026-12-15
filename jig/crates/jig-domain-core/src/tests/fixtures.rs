@@ -263,8 +263,10 @@ pub(crate) fn ended_report(number: u64, requester: tasks::Party) -> tasks::TaskR
         listed: false,
         retention: tasks::Retention::ForgottenOnceRead,
     };
-    row.phase =
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"done".as_slice().into(),
+    }));
     row.ended_at = Some(Wall::from_nanos(1));
     row.result_position = 7;
     row.agent_mut().expect("agent task").last_reply = 2;

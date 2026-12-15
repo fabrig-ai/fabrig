@@ -1720,7 +1720,10 @@ impl World {
     pub fn finish(&mut self, task: u64) {
         self.terminal(
             task,
-            End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: false,
+            },
         );
     }
 
@@ -1883,11 +1886,13 @@ fn result_notice(ending: Ending) -> (ResultKind, Box<[u8]>) {
                 };
                 (ResultKind::Approved { state, words_present }, words)
             }
-            TaskResult::NoChange { words } => (ResultKind::NoChange, words),
-            TaskResult::Report { words } => (ResultKind::Report, words),
-            TaskResult::Verdict { code, words, fields } => (ResultKind::Verdict { code, fields }, words),
+            TaskResult::NoChange { words, .. } => (ResultKind::NoChange { raised: Box::new([]) }, words),
+            TaskResult::Report { words, .. } => (ResultKind::Report { raised: Box::new([]) }, words),
+            TaskResult::Verdict { code, words, fields, .. } => {
+                (ResultKind::Verdict { raised: Box::new([]), code, fields }, words)
+            }
             TaskResult::Change { connector, kind, resource, words, .. } => {
-                (ResultKind::Change { connector, kind, resource }, words)
+                (ResultKind::Change { raised: Box::new([]), connector, kind, resource }, words)
             }
             TaskResult::Failure { reason } => (ResultKind::Failed, reason),
         },
@@ -2005,7 +2010,10 @@ fn story_run(seed: u64, w: &mut World, choices: Option<Story>) -> Result<(), Str
     } else {
         w.terminal_cause(
             2,
-            End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: false,
+            },
             Cause::Priced { cumulative: rng.between(1, 10) },
         );
         w.referee.check_holding(seed)?;
@@ -2036,7 +2044,13 @@ fn story_run(seed: u64, w: &mut World, choices: Option<Story>) -> Result<(), Str
             w.referee.check_holding(seed)?;
         }
     }
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
+    );
     w.referee.check_holding(seed)?;
     w.complete_cancel();
     w.referee.check_holding(seed)?;

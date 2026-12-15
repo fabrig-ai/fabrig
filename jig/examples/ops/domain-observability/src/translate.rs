@@ -118,7 +118,7 @@ pub(crate) fn watch_inputs(inbox: Box<[ops::Word]>) -> Box<[crate::WatchInput]> 
                     ops::Party::Person(_) | ops::Party::Deployment { .. } => None,
                 };
                 let result = match result {
-                    ops::ResultKind::Verdict { code, fields } => {
+                    ops::ResultKind::Verdict { code, fields, .. } => {
                         let mut values = List::with_capacity(u32::try_from(fields.len()).expect("verdict field bound"));
                         for field in fields {
                             values
@@ -129,8 +129,8 @@ pub(crate) fn watch_inputs(inbox: Box<[ops::Word]>) -> Box<[crate::WatchInput]> 
                     }
                     ops::ResultKind::Approved { .. }
                     | ops::ResultKind::Job
-                    | ops::ResultKind::NoChange
-                    | ops::ResultKind::Report
+                    | ops::ResultKind::NoChange { .. }
+                    | ops::ResultKind::Report { .. }
                     | ops::ResultKind::Change { .. }
                     | ops::ResultKind::Failed
                     | ops::ResultKind::Cancelled => crate::ResultKind::Ended,

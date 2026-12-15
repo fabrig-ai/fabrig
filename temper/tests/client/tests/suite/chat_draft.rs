@@ -374,14 +374,14 @@ fn answer_person_task(front: &mut Joint, goal: u64, probe: &mut Probe) {
         panic!("completed person task: {stored:?}");
     };
     assert!(
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"Blue")
+        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"Blue")
     );
     let resumed = front.assignments.last().expect("goal resumed");
     assert_eq!(resumed.task, goal);
     assert!(
         resumed.messages.iter().any(|message| matches!(
             message.kind,
-            tasks::MessageKind::Result(tasks::ResultKind::Report)
+            tasks::MessageKind::Result(tasks::ResultKind::Report { .. })
         ) && message.words.as_ref() == b"Blue"
             && message.from == tasks::Party::Task(child)),
         "goal wake: {:?}",

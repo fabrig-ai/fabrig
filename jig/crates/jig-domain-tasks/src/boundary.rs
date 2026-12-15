@@ -2476,7 +2476,8 @@ pub fn finish_requested(word: &Word) -> bool {
     message_family(&word.kind) == MessageFamily::Separate(Separate::FinishRequested)
 }
 
-/// Whole admitted payload, including the opaque state of an approval result.
+/// Bytes taken from inbox word room, including an approval result's opaque state.
+/// Raised lines have their own byte bound within each kept result slot.
 #[must_use]
 pub fn word_payload_bytes(word: &Word) -> Option<usize> {
     match word.kind.result() {
@@ -2489,8 +2490,8 @@ pub fn word_payload_bytes(word: &Word) -> Option<usize> {
         Some(ResultKind::Verdict { fields, .. }) => crate::verdict::fields_bytes(fields)?.checked_add(word.words.len()),
         Some(
             ResultKind::Job
-            | ResultKind::NoChange
-            | ResultKind::Report
+            | ResultKind::NoChange { .. }
+            | ResultKind::Report { .. }
             | ResultKind::Change { .. }
             | ResultKind::Failed
             | ResultKind::Cancelled,

@@ -538,6 +538,7 @@ mod tests {
         limits.documents.text_bytes = 5; // The UTF-8 reason is two five-byte windows.
         let mut row = core.tasks.task(2).expect("delegate").clone();
         row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::new([]),
             words: b"caf\xc3\xa9 bold".as_slice().into(),
@@ -569,6 +570,7 @@ mod tests {
             at: skein_lib::Wall::EPOCH,
             reason: b"stopped".as_slice().into(),
             result: Some(tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 2,
                 fields: Box::new([]),
                 words: b"bold".as_slice().into(),
@@ -588,8 +590,10 @@ mod tests {
             in_document_room(&core, &limits, 3, &row, TaskTextField::Result, 0, &[]),
             Err(tasks::Refusal::Reference)
         );
-        row.phase =
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"bold".as_slice().into() }));
+        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"bold".as_slice().into(),
+        }));
         let report = in_document_room(&core, &limits, 1, &row, TaskTextField::Result, 0, &[]).expect("report");
         assert_eq!(report.verdict_code, None);
         assert!(!report.result_pending);
@@ -717,6 +721,7 @@ mod tests {
         let mut change = core.tasks.task(2).expect("change").clone();
         change.number = 20;
         change.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"Left: producer follow-up accepted".as_slice().into(),
         }));
         let mut producer = change.clone();
@@ -725,6 +730,7 @@ mod tests {
         producer.depth = 2;
         producer.spec.words = b"produce a patch".as_slice().into();
         producer.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"Left: document the retained report".as_slice().into(),
         }));
         let mut row = crate::tests::stored_row(crate::Record::Tasks(tasks::Stored::Ended(Box::new(producer))), None);
@@ -865,8 +871,12 @@ mod tests {
             "delegates inherit reading from the person who requested their root"
         );
         let report = b"unrelated report";
-        let ended =
-            finish_report(&mut core, &limits, TARGET, tasks::TaskResult::Report { words: report.as_slice().into() });
+        let ended = finish_report(
+            &mut core,
+            &limits,
+            TARGET,
+            tasks::TaskResult::Report { raised: Box::new([]), words: report.as_slice().into() },
+        );
         let record = crate::Record::Tasks(tasks::Stored::Ended(ended));
         let stored = || crate::tests::stored_row(record.clone(), None);
         assert_eq!(
@@ -1058,6 +1068,7 @@ mod tests {
             }
             let mut retained = row.clone();
             retained.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"dependency report".as_slice().into(),
             }));
             for field in [TaskTextField::Specification, TaskTextField::Result] {
@@ -1137,11 +1148,12 @@ mod tests {
     }
 
     fn review_result() -> tasks::TaskResult {
-        tasks::TaskResult::Verdict { code: 7, fields: Box::new([]), words: REVIEW_REPORT.into() }
+        tasks::TaskResult::Verdict { raised: Box::new([]), code: 7, fields: Box::new([]), words: REVIEW_REPORT.into() }
     }
 
     fn change_result(words: &[u8]) -> tasks::TaskResult {
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             connector: 1,
             kind: 1,
             resource: 1,

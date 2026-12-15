@@ -40,7 +40,7 @@ fn random_standing_periods_runs_finishes_and_delegates_end_only_by_cancel() -> R
                     let end = match rng.below(3) {
                         0 => End::Parked,
                         1 => End::Finished {
-                            result: TaskResult::Report { words: b"done".as_slice().into() },
+                            result: TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
                             cancel_delegates: false,
                         },
                         _ => End::Finished {
@@ -70,7 +70,7 @@ fn random_standing_periods_runs_finishes_and_delegates_end_only_by_cancel() -> R
                         world.terminal_cause(
                             selected,
                             End::Finished {
-                                result: TaskResult::Report { words: Box::new([]) },
+                                result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
                                 cancel_delegates: false,
                             },
                             Cause::Priced { cumulative: rng.below(11) },

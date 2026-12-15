@@ -127,8 +127,10 @@ fn task_record(number: u64, requester: tasks::Party, depth: u32, ended: bool) ->
     task.phase = tasks::Phase::Waiting;
     task.run_mut().expect("hosted fixture").run_since = None;
     if ended {
-        task.phase =
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() }));
+        task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"done".as_slice().into(),
+        }));
         task.ended_at = Some(Wall::from_nanos(number));
     }
     *task
@@ -319,8 +321,10 @@ fn a_task_query_lists_a_live_task_past_the_bound() {
     .expect("live query");
     assert_eq!(lines.lines.iter().map(|line| line.chip.number).collect::<Vec<_>>(), [FIFTH]);
     let mut ended = records.last().expect("fifth task").clone();
-    ended.phase =
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() }));
+    ended.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"done".as_slice().into(),
+    }));
     ended.ended_at = Some(Wall::from_nanos(FIFTH));
     let mut writes = vec![Write::Save(root::header(2)), Write::Erase(core::Key::Tasks(tasks::Key::Live(FIFTH)))];
     task_writes(&ended, &mut writes);

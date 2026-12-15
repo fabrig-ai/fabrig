@@ -209,7 +209,7 @@ fn the_original_and_offered_person_can_each_win_and_the_census_keeps_both_entrie
         let settled = retained_answer(&world, task);
         assert_eq!(settled.by, winner.person);
         assert!(live_row(&world, goal).inbox.iter().any(|word| word.from == tasks::Party::Task(task)
-            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)));
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })));
         answer(
             &mut world,
             late,

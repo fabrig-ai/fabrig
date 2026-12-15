@@ -784,6 +784,7 @@ pub(crate) fn delegate_result(
     } || word.number == 0
         || word.number <= task.last_message
         || payload_bytes > skein_lib::length::usize_of(env.limits.result_bytes)
+        || !crate::run::raised_fits(word.raised(), env.limits.result_bytes, &env.limits)
         || !room(domain, &env.limits, number, 1, payload_bytes)
     {
         return;

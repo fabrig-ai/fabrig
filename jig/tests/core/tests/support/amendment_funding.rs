@@ -189,7 +189,7 @@ fn prepare(world: &mut World, child_state: u64, spent: u64) -> u64 {
                 tasks::End::Parked
             } else {
                 tasks::End::Finished {
-                    result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+                    result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
                     cancel_delegates: false,
                 }
             },

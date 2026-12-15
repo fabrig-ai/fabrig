@@ -311,6 +311,7 @@ pub(super) fn land(
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(file.into()),
                 connector: 0,
                 kind: 2,
@@ -449,7 +450,10 @@ fn report(world: &mut World, goal: &engine::Assignment, spent: u64) {
         goal.attempt,
         spent,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done: the changes landed.".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Done: the changes landed.".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),

@@ -284,6 +284,7 @@ fn deliver_second(world: &mut World, producer: &engine::Assignment, branch: &[u8
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Other fix".as_slice().into()),
                 connector: 0,
                 kind: 2,

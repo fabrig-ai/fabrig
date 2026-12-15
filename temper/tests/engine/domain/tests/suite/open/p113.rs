@@ -110,15 +110,14 @@ fn a_change_waits_on_another_goal() {
     park_after_turn(&mut world, &parent, None, turns);
     world.until(Until::Ready);
 
+    let words = b"Prerequisite complete".as_slice().into();
+    let prerequisite = tasks::TaskResult::Report { words, raised: Box::new([]) };
     let event = world.protocol.answer(
         Token::new(7),
         upstream.task,
         upstream.attempt,
         0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Prerequisite complete".as_slice().into() },
-            cancel_delegates: false,
-        },
+        tasks::End::Finished { result: prerequisite, cancel_delegates: false },
         engine::Parts::none(),
     );
     world.send(event);
@@ -133,15 +132,14 @@ fn a_change_waits_on_another_goal() {
     assert!(!matches!(live_task(&world, parent.task).phase, tasks::Phase::Held { .. }));
 
     // Finish the released change before the world's teardown checks restart equivalence.
+    let words = b"No edit needed after the prerequisite".as_slice().into();
+    let conclusion = tasks::TaskResult::NoChange { words, raised: Box::new([]) };
     let event = world.protocol.answer(
         Token::new(7),
         producer.task,
         producer.attempt,
         0,
-        tasks::End::Finished {
-            result: tasks::TaskResult::NoChange { words: b"No edit needed after the prerequisite".as_slice().into() },
-            cancel_delegates: false,
-        },
+        tasks::End::Finished { result: conclusion, cancel_delegates: false },
         engine::Parts::none(),
     );
     world.send(event);

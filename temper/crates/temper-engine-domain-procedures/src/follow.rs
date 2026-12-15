@@ -957,7 +957,7 @@ pub fn saved(flights: &Flights, forge: &forge::Domain, work: &mut Queue<Work>, r
             for question in &mut row.questions {
                 if question.person == Some(number) {
                     question.answer = Some(match end {
-                        tasks::Ending::Done(tasks::TaskResult::Report { words }) => words.clone(),
+                        tasks::Ending::Done(tasks::TaskResult::Report { words, .. }) => words.clone(),
                         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } | tasks::Ending::Cancelled { .. } => {
                             b"The follow's owner gave no answer.".as_slice().into()
                         }

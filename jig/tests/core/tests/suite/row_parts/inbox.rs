@@ -16,7 +16,7 @@ fn needs_world(seed: u64) -> (World, [u64; 2]) {
     world.client_peer = Some(ClientPeer::default());
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"first result".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"first result".as_slice().into() },
             cancel_delegates: false,
         },
         0,

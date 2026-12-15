@@ -60,6 +60,7 @@ pub(super) fn produce(world: &mut World, producer: &engine::Assignment, branch: 
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -145,7 +146,12 @@ fn a_change_keeps_its_producing_and_review_charters_after_configuration_changes(
     finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: b"fix the unsafe edge".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            fields: Box::new([]),
+            words: b"fix the unsafe edge".as_slice().into(),
+        },
     );
     let repair = next_assignment(&mut world, 3);
     assert_eq!(repair.charter, 2, "the next producing step uses the change's snapshot");
@@ -308,7 +314,12 @@ fn a_landed_change_returns_the_same_result_on_two_party_reads() {
     finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..MAX_TICKS {
         if super::goal_landing::ended(&world, task).is_some() {
@@ -1227,7 +1238,12 @@ fn a_request_for_changes_is_still_a_repair() {
     finish_review(
         &mut world,
         &first,
-        tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: b"fix the unsafe edge".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            fields: Box::new([]),
+            words: b"fix the unsafe edge".as_slice().into(),
+        },
     );
     let repair = next_assignment(&mut world, 3);
     assert!(matches!(live_task(&world, repair.task).contract, tasks::Contract::Change { .. }));
@@ -1289,7 +1305,7 @@ fn a_failed_review_repair_names_its_task_account_and_release() {
             skein_fork::Split::Child => {}
         }
         let result = if no_change {
-            tasks::TaskResult::NoChange { words: reason.into() }
+            tasks::TaskResult::NoChange { raised: Box::new([]), words: reason.into() }
         } else {
             tasks::TaskResult::Failure { reason: reason.into() }
         };
@@ -1756,7 +1772,12 @@ fn approve(world: &mut World, reviewer: &engine::Assignment) {
     finish_review(
         world,
         reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
 }
 
@@ -2303,7 +2324,12 @@ fn rejected_review_with_tasks(tasks: u32) -> (World, u64) {
     finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: b"repair the diff".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            fields: Box::new([]),
+            words: b"repair the diff".as_slice().into(),
+        },
     );
     (world, change)
 }
@@ -2435,6 +2461,7 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
         3,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -2488,7 +2515,12 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
         first_review.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"approved".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2511,6 +2543,7 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -2531,7 +2564,12 @@ fn a_review_at_a_head_whose_ci_fails_is_cancelled_and_the_repair_is_funded() {
         second_review.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"approved".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2752,7 +2790,12 @@ fn beta_at_an_eight_task_limit_waits_for_room_then_starts_its_producer() {
     finish_review(
         &mut world,
         &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     let producer = producer_for(&mut world, beta);
     assert_eq!(live_task(&world, producer.task).requester, tasks::Party::Task(beta));
@@ -2830,7 +2873,12 @@ fn a_gate_repairs_with_its_whole_remarks_before_its_named_pull() {
     finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 2, fields: Box::default(), words: remarks.as_bytes().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            fields: Box::default(),
+            words: remarks.as_bytes().into(),
+        },
     );
     let repair = next_assignment(&mut world, 3);
     let pull_at = repair
@@ -2987,7 +3035,11 @@ fn assert_preserving_assignment(world: &World, run: &engine::Assignment, context
 }
 
 fn reject_lost_content(world: &mut World, run: &engine::Assignment, words: &[u8]) {
-    finish_review(world, run, tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: words.into() });
+    finish_review(
+        world,
+        run,
+        tasks::TaskResult::Verdict { raised: Box::new([]), code: 2, fields: Box::new([]), words: words.into() },
+    );
 }
 
 fn push_append(world: &mut World, run: &engine::Assignment, branch: &[u8], content: &[u8]) {

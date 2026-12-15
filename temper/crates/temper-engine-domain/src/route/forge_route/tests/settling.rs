@@ -66,6 +66,7 @@ fn kept_changes(changes: &[u64]) -> (Domain, Env<Limits>) {
             step: 1,
             read: None,
             decision: tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"Ready together".as_slice().into(),
             })),
         },

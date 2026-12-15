@@ -560,8 +560,8 @@ fn ending_words(ending: &Ending) -> &[u8] {
     match ending {
         Ending::Done(TaskResult::Job { .. }) => &[],
         Ending::Done(
-            TaskResult::NoChange { words }
-            | TaskResult::Report { words }
+            TaskResult::NoChange { words, .. }
+            | TaskResult::Report { words, .. }
             | TaskResult::Verdict { words, .. }
             | TaskResult::Change { words, .. },
         ) => words.as_ref(),

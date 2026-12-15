@@ -8,7 +8,12 @@ use temper_engine_domain_forge_change::{Delegate, State, Status};
 const TICKS: u32 = 1000;
 
 fn approved() -> tasks::TaskResult {
-    tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() }
+    tasks::TaskResult::Verdict {
+        raised: Box::new([]),
+        code: 1,
+        fields: Box::new([]),
+        words: b"approved".as_slice().into(),
+    }
 }
 
 fn reviewing() -> (World, engine::Assignment, u64, engine::Assignment, [u8; 32]) {

@@ -522,7 +522,11 @@ fn kept_failed_results_still_take_count_and_byte_room() {
 
 #[test]
 fn done_cancelled_and_nonkeeping_failed_results_leave_at_the_fence() {
-    for (resumes, kind) in [(false, ResultKind::Report), (false, ResultKind::Cancelled), (true, ResultKind::Failed)] {
+    for (resumes, kind) in [
+        (false, ResultKind::Report { raised: Box::new([]) }),
+        (false, ResultKind::Cancelled),
+        (true, ResultKind::Failed),
+    ] {
         let mut world = goal_with(task(TASK, &[]), &LIMITS, resumes);
         world.claim(TASK, 1);
         // Root's authenticated delegate-result path, not a words call naming a result.

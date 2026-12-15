@@ -169,7 +169,7 @@ fn closing_readback_is_identical_with_and_without_kept_reads() {
             attempt,
             2,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"All done.".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"All done.".as_slice().into() },
                 cancel_delegates: false,
             },
             engine::Parts::none(),

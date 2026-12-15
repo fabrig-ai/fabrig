@@ -91,13 +91,15 @@ pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Ter
         }
         run::Answer::Accepted { outcome, spent, turns } => {
             let result = match outcome {
-                run::outcome::Declared::Report(report) => tasks::TaskResult::Report { words: report.text },
+                run::outcome::Declared::Report(report) => {
+                    tasks::TaskResult::Report { raised: Box::new([]), words: report.text }
+                }
                 run::outcome::Declared::Failure(failure) => tasks::TaskResult::Failure { reason: failure.reason },
                 run::outcome::Declared::Verdict(verdict) if verdict.name.as_ref() == b"no_change" => {
                     if !verdict.items.is_empty() || !verdict.fields.is_empty() || change.is_some() {
                         return Err(Problem::Type(b"no_change"));
                     }
-                    tasks::TaskResult::NoChange { words: verdict.text }
+                    tasks::TaskResult::NoChange { raised: Box::new([]), words: verdict.text }
                 }
                 run::outcome::Declared::Verdict(verdict) => {
                     if change.is_some() {
@@ -116,7 +118,12 @@ pub fn result(answer: run::Answer, change: Option<ChangeResource>) -> Result<Ter
                             return Err(Problem::TooLarge);
                         };
                     }
-                    tasks::TaskResult::Verdict { code, fields: fields.into_boxed(), words: verdict.text }
+                    tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
+                        code,
+                        fields: fields.into_boxed(),
+                        words: verdict.text,
+                    }
                 }
                 run::outcome::Declared::Change(declared) => change_result(declared, change)?,
             };
@@ -137,6 +144,7 @@ fn change_result(declared: run::outcome::Change, change: Option<ChangeResource>)
         }
     }
     Ok(tasks::TaskResult::Change {
+        raised: Box::new([]),
         connector: resource.connector,
         kind: resource.kind,
         resource: resource.resource,

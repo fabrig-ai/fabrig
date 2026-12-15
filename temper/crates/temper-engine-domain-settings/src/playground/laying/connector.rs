@@ -524,7 +524,7 @@ pub(super) fn settled(
         Some(change::CloseAt { branch: facts.head, landing: facts.base, asked: true, refused: None, outdated: None });
     change.effect = change::EffectResult::None;
     save_change(lay, change);
-    t::TaskResult::NoChange { words }
+    t::TaskResult::NoChange { raised: Box::new([]), words }
 }
 
 pub(super) fn goal_landing(
@@ -571,6 +571,7 @@ fn landed_change(
     let title = t::ChangeTitle::new(forge::text::fit(&change.title, bound, b"..."));
     save_change(lay, change);
     t::TaskResult::Change {
+        raised: Box::new([]),
         connector,
         kind,
         resource: facts.pull,

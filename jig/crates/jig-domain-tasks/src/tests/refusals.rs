@@ -460,9 +460,10 @@ fn a_job_result_is_bounded_bytes_or_a_failure() {
         crate::run::invalid_result(&contract, &crate::TaskResult::Job { bytes: Box::new([0xff; 17]) }, &limits),
         Some(crate::InvalidResult::Words)
     );
-    for result in
-        [crate::TaskResult::Report { words: Box::new([]) }, crate::TaskResult::NoChange { words: Box::new([]) }]
-    {
+    for result in [
+        crate::TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+        crate::TaskResult::NoChange { raised: Box::new([]), words: Box::new([]) },
+    ] {
         assert_eq!(crate::run::invalid_result(&contract, &result, &limits), Some(crate::InvalidResult::Form));
     }
     assert_eq!(

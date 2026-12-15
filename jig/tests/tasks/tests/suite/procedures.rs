@@ -55,7 +55,13 @@ fn a_procedure_steps_through_delegates_to_its_result() {
     );
     assert_eq!(world.record(2).phase, Phase::Active(Active::Idle));
     world.claim_task(3);
-    world.terminal(3, End::Finished { result: TaskResult::Report { words: Box::new([7]) }, cancel_delegates: false });
+    world.terminal(
+        3,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([7]) },
+            cancel_delegates: false,
+        },
+    );
     world.settle(3);
     assert_eq!(world.record(2).phase, Phase::Active(Active::Due));
     assert_eq!(
@@ -63,13 +69,16 @@ fn a_procedure_steps_through_delegates_to_its_result() {
             &mut world,
             2,
             2,
-            ProcedureDecision::new(tasks::StepEnd::Result(TaskResult::Report { words: Box::new([8]) }))
+            ProcedureDecision::new(tasks::StepEnd::Result(TaskResult::Report {
+                raised: Box::new([]),
+                words: Box::new([8])
+            }))
         ),
         Reply::Done
     );
     world.settle(2);
     assert!(
-        matches!(world.results.get(&2), Some(tasks::Ending::Done(TaskResult::Report { words })) if words.as_ref() == [8])
+        matches!(world.results.get(&2), Some(tasks::Ending::Done(TaskResult::Report { words , .. })) if words.as_ref() == [8])
     );
     let before = world.records.clone();
     world.restart();

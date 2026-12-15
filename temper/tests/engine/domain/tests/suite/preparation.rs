@@ -477,7 +477,10 @@ fn ended_dependency(driver: &mut Driver, key: u8) -> u64 {
         run.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: format!("dependency proof {key}").into_bytes().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: format!("dependency proof {key}").into_bytes().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -980,7 +983,7 @@ fn an_answer_pushing_more_heads_than_a_task_may_hold_fails_its_run_as_invalid() 
     let pushed = (0..5).map(|tag| temper_engine_domain_forge::Pushed { tag, commit: [7; 32], checked: true }).collect();
     let parts = engine::Parts { documents: None, copy: None, saved: None, pushed, preparation: None };
     let end = tasks::End::Finished {
-        result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
         cancel_delegates: false,
     };
     driver.answer(Token::new(7), run.task, run.attempt, 1, end, parts);

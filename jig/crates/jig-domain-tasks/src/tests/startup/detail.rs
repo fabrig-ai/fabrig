@@ -552,7 +552,11 @@ fn inbox_payloads_and_separate_reserved_lanes_keep_the_live_key() {
             words_over,
             bound(B::MessageBytes, len_u64(words_over), u64::from(STORED_WORDS_BYTES)),
         ),
-        (crate::MessageKind::Result(crate::ResultKind::Report), 33, bound(B::ResultBytes, 33, 32)),
+        (
+            crate::MessageKind::Result(crate::ResultKind::Report { raised: Box::new([]) }),
+            33,
+            bound(B::ResultBytes, 33, 32),
+        ),
         (crate::MessageKind::Met { dependency: 9, removed: false }, 1, bound(B::ZeroBytes, 1, 0)),
         (
             crate::MessageKind::NothingAwaited,

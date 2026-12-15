@@ -104,7 +104,7 @@ fn a_goal_owned_plan_ends_a_whole_landing_but_a_project_plan_lands() {
                 short(tip)
             );
             assert!(
-                matches!(result, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words: found })) if found.as_ref() == words.as_bytes())
+                matches!(result, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words: found , .. })) if found.as_ref() == words.as_bytes())
             );
             assert_eq!(world.merges, 0);
             assert_eq!(change_row(&world, task).change.repairs, 0);

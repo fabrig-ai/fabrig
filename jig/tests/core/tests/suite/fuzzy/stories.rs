@@ -21,7 +21,7 @@ fn finish(world: &mut World, task: u64) {
         attempt: run.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
     });

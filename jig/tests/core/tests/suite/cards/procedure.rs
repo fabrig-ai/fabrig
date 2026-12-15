@@ -148,7 +148,7 @@ fn answering_the_card_wakes_the_procedure_and_clears_the_link() {
     };
     assert_eq!(context.task, story.conversation);
     let result = context.inbox.iter().find(|word| word.from == tasks::Party::Task(card)).expect("delegate result");
-    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
     assert_eq!(result.words.as_ref(), ANSWER);
     assert_eq!(holding(&story).escalated, None);
 }

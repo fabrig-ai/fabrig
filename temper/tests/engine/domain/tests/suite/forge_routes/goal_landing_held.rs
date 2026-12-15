@@ -107,6 +107,7 @@ fn repair(world: &mut World, goal: u64, branch: &[u8], landing: u64, head: u64, 
         world,
         &repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Repair CI".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -173,6 +174,7 @@ fn change_while_held(world: &mut World, goal: &engine::Assignment, branch: &[u8]
         world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Rework the goal".as_slice().into()),
             connector: 0,
             kind: 2,

@@ -23,10 +23,11 @@ pub(crate) fn translate(
     let task = context.task;
     let end = match decision {
         connector::StepDecision::Finish { result: connector::ProcedureResult::Succeeded } => {
-            core::StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })
+            core::StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) })
         }
         connector::StepDecision::Finish { result: connector::ProcedureResult::Local { code } } => {
             core::StepEnd::Result(tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: number,
                 kind: code,

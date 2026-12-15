@@ -530,6 +530,7 @@ fn land_rule_change(ctl: &mut Ctl, change: u64, charter: &[u8]) {
             0,
             tasks::End::Finished {
                 result: tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
                     code: 1,
                     fields: Box::new([]),
                     words: b"Approved".as_slice().into(),
@@ -942,7 +943,7 @@ fn a_person_started_goal_asks_its_person_and_no_stranger() {
             panic!("completed person task: {stored:?}");
         };
         assert!(
-            matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == ANSWER)
+            matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == ANSWER)
         );
         let resumed = ctl.front.assignments.last().expect("goal resumed");
         assert_eq!(resumed.task, goal);
@@ -950,7 +951,7 @@ fn a_person_started_goal_asks_its_person_and_no_stranger() {
         assert!(
             resumed.messages.iter().any(|entry| matches!(
                 entry.kind,
-                tasks::MessageKind::Result(tasks::ResultKind::Report)
+                tasks::MessageKind::Result(tasks::ResultKind::Report { .. })
             ) && entry.words.as_ref() == ANSWER
                 && entry.from == tasks::Party::Task(child)),
             "goal wake: {:?}",
@@ -1007,7 +1008,7 @@ fn a_choice_for_a_report_names_words_and_leaves_the_task_live() {
         panic!("completed person task: {stored:?}");
     };
     assert!(
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"blue")
+        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"blue")
     );
     assert!(ctl.front.engine.task(child).is_none());
 }

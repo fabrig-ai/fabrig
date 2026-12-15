@@ -367,6 +367,7 @@ fn push_production(world: &mut World, task: u64, branch: &[u8], producer: &engin
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(title.into()),
             connector: 1,
             kind: 2,
@@ -1177,7 +1178,11 @@ fn a_failing_close_command_wakes_the_goal_once() {
 fn a_closer_reports_the_goals_later_finish_after_an_escalation() {
     let (mut world, goal, branch) = goal_world(4);
     let _note = write_goal_report(&mut world, &goal, 93, REPORT_WITH_LEFT, None);
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"First finish.".as_slice().into() });
+    finish_run(
+        &mut world,
+        &goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"First finish.".as_slice().into() },
+    );
     let closer = wait_report_held(&mut world, goal.task);
     let run = awakened(&mut world, goal.task);
     release(&mut world, &run, closer, 94);
@@ -1482,7 +1487,11 @@ fn a_released_close_wakes_when_its_repair_changes_nothing() {
     world.advance_ticks(100);
     assert_eq!(live_task(&world, close).phase, tasks::Phase::Active(tasks::Active::Idle));
 
-    finish_run(&mut world, &producer, tasks::TaskResult::NoChange { words: b"No fix needed.".as_slice().into() });
+    finish_run(
+        &mut world,
+        &producer,
+        tasks::TaskResult::NoChange { raised: Box::new([]), words: b"No fix needed.".as_slice().into() },
+    );
     wait_ended(&mut world, work);
     wait_held(&mut world, close, run.task);
     super::goal_closer::assert_hold_words(&world, close, &words);
@@ -1653,6 +1662,7 @@ pub(super) fn repair_landing(world: &mut World, branch: &[u8], landing: u64, che
         world,
         &repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
             connector: 1,
             kind: 2,

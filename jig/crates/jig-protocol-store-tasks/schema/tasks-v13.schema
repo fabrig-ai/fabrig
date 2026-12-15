@@ -143,9 +143,9 @@ record RecurringTemplate { key: u32 batch: bytes 67108864 pieces Member overlap:
 record Creation { member: Member recurring: option RecurringTemplate }
 record ResultField { name: bytes 524288 value: bytes 524288 }
 record Approved { state: bytes 524288 words: option bytes 524288 }
-record ReportResult { words: bytes 524288 }
-record VerdictResult { code: u32 fields: bytes 1048576 pieces ResultField words: bytes 524288 }
-record ChangeResult { connector: u16 kind: u16 resource: u64 title: bytes 524288 words: bytes 524288 }
+record ReportResult { words: bytes 524288 raised: text 524288 = "" }
+record VerdictResult { code: u32 fields: bytes 1048576 pieces ResultField words: bytes 524288 raised: text 524288 = "" }
+record ChangeResult { connector: u16 kind: u16 resource: u64 title: bytes 524288 words: bytes 524288 raised: text 524288 = "" }
 record FailureResult { reason: bytes 524288 }
 enum TaskResult { approved: Approved, report: ReportResult, verdict: VerdictResult, change: ChangeResult, failure: FailureResult, no_change: ReportResult, job: JobResult }
 record Done { result: TaskResult }
@@ -250,7 +250,7 @@ record NoticeMessage { subscription: u64 target: u64 state: NoticeState }
 record TimerMessage { subscription: u64 }
 record CadenceMessage { turn: u64 }
 record NewsMessage { subscription: u64 class: NewsClass }
-record ResultMessage { kind: ResultKind forced: bool = false }
+record ResultMessage { kind: ResultKind forced: bool = false raised: text 524288 = "" }
 record MetMessage { dependency: u64 removed: bool }
 enum MessageKind { escalation: EscalationMessage, proposal: ProposalMessage, person_stalled: StalledMessage, proposal_decision: DecisionMessage, words, effect_not_made: EffectMessage, amendment: AmendmentMessage, question, answer: AnswerMessage, notice: NoticeMessage, timer: TimerMessage, news: NewsMessage, result: ResultMessage, met: MetMessage, finish_requested: AmendmentMessage, settings_decision: SettingsDecisionMessage, question_ended: AnswerMessage, question_answered: AnswerMessage, question_owed, nothing_awaited, passed_question: AnswerMessage, passed_answer: AnswerMessage, deferral_met: AnswerMessage, question_reminder: AnswerMessage, cadence: CadenceMessage }
 record Passed { task: u64 requester: bool }

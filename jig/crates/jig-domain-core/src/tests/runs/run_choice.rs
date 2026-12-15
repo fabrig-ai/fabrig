@@ -2164,7 +2164,7 @@ fn a_finite_conversations_finish_keeps_spend_and_saved_work_without_a_result() {
         Box::new([tasks::SavedResource { connector: 1, path: Box::new([b"kept-work".as_slice().into()]) }]);
     let mut answer = invalid_start_answer(OPEN_ATTEMPT, &[]);
     answer.end = tasks::End::Finished {
-        result: tasks::TaskResult::Report { words: b"Ready".as_slice().into() },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready".as_slice().into() },
         cancel_delegates: false,
     };
     answer.cumulative = 3;
@@ -2751,7 +2751,12 @@ fn an_answer_whose_followups_pass_the_batch_bytes_is_invalid() {
                 attempt: Token::new(OPEN_ATTEMPT),
                 cumulative: 0,
                 end: tasks::End::FinishedWithFollowups {
-                    result: tasks::TaskResult::Verdict { code: 7, fields: Box::new([]), words: Box::new([]) },
+                    result: tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
+                        code: 7,
+                        fields: Box::new([]),
+                        words: Box::new([]),
+                    },
                     followups,
                 },
                 saved: None,

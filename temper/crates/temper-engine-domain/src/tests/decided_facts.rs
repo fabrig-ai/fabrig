@@ -228,7 +228,7 @@ fn ended(mut row: tasks::TaskRecord, ending: tasks::Ending) -> tasks::TaskRecord
 }
 
 fn done() -> tasks::Ending {
-    tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) })
+    tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) })
 }
 
 fn cancelled() -> tasks::Ending {

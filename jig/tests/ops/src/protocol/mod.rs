@@ -12,11 +12,12 @@ pub fn result(outcome: &[u8]) -> tasks::End {
 
 fn read_result(outcome: &[u8]) -> Option<tasks::TaskResult> {
     match charter::result(outcome).ok()? {
-        charter::RunResult::Report { words } => Some(tasks::TaskResult::Report { words }),
+        charter::RunResult::Report { words } => Some(tasks::TaskResult::Report { raised: Box::new([]), words }),
         charter::RunResult::Failure { reason } => Some(tasks::TaskResult::Failure { reason }),
         charter::RunResult::Verdict { label, fields, words } => {
             let code = decimal(&label)?;
             Some(tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: u32::try_from(code).ok()?,
                 words,
                 fields: fields

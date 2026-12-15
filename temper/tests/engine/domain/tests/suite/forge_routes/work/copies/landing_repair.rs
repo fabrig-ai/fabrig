@@ -80,7 +80,12 @@ fn advance(world: &mut World, holder: u64) {
         })
         .cloned()
     {
-        let result = tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() };
+        let result = tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"Approved".as_slice().into(),
+        };
         let answer = world.protocol.answer(
             CHANNEL,
             review.task,

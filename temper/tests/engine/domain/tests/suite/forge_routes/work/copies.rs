@@ -1261,8 +1261,10 @@ fn a_copy_survives_a_finished_turn_and_is_deleted_on_cancel() {
     let before_offer = world.fake.branch(REPO_PATH, offer_ref.as_bytes()).expect("offer ref");
 
     assert!(live_task(&world, task).flags.result_conversation());
-    let end =
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false };
+    let end = tasks::End::Finished {
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+        cancel_delegates: false,
+    };
     park_after_reply(&mut world, &run, REPORT, end, engine::Parts::none());
     world.until(Until::Ready);
     let parked = live_task(&world, task);
@@ -1560,8 +1562,12 @@ fn wait_landed(world: &mut World, channel: Token, task: u64, change: u64, commit
             .cloned()
         {
             reviewed.insert(run.task);
-            let result =
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() };
+            let result = tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"Approved".as_slice().into(),
+            };
             let answer = world.protocol.answer(
                 channel,
                 run.task,
@@ -2097,8 +2103,12 @@ fn wait_repair_hold(world: &mut World, holder: u64, change: u64, commit: u64) {
             .cloned()
         {
             reviewed.insert(review.task);
-            let result =
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() };
+            let result = tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"Approved".as_slice().into(),
+            };
             let answer = world.protocol.answer(
                 CHANNEL,
                 review.task,

@@ -1148,6 +1148,7 @@ fn task_result_document_cut_and_ctl_json_budget_are_independent() {
     let words = cleared_words();
     let (engine, mut limits, mut row) = f::source_task(b"Make a change");
     row.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Change {
+        raised: Box::new([]),
         connector: FORGE,
         kind: 1,
         resource: 1,
@@ -1219,6 +1220,7 @@ const KEPT_REPORT: &[u8] = concat!(
 fn ended_report_is_readable_beyond_task_show_preview() {
     let (engine, limits, mut row) = f::source_task(b"Finish the goal");
     row.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+        raised: Box::new([]),
         words: Box::from(KEPT_REPORT),
     }));
     row.ended_at = Some(Wall::EPOCH);

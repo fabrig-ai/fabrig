@@ -521,6 +521,7 @@ pub fn landed_change(
     bound: u32,
 ) -> tasks::TaskResult {
     tasks::TaskResult::Change {
+        raised: Box::new([]),
         connector,
         kind: 1,
         resource: pull,
@@ -1046,7 +1047,7 @@ fn terminal(
     use forge_change::Status::{Failed, Passed};
     match ending {
         tasks::Ending::Done(result) => match result {
-            tasks::TaskResult::Change { words, .. } | tasks::TaskResult::Report { words } => {
+            tasks::TaskResult::Change { words, .. } | tasks::TaskResult::Report { words, .. } => {
                 (Passed, false, false, false, false, false, words.clone())
             }
             tasks::TaskResult::Verdict { code: 1, words, .. } => (
@@ -1064,7 +1065,7 @@ fn terminal(
                 (Passed, false, false, true, false, false, words.clone())
             }
             tasks::TaskResult::Verdict { words, .. } => (Failed, false, false, false, false, false, words.clone()),
-            tasks::TaskResult::NoChange { words } => (Passed, true, false, false, false, false, words.clone()),
+            tasks::TaskResult::NoChange { words, .. } => (Passed, true, false, false, false, false, words.clone()),
             tasks::TaskResult::Failure { reason } => (Failed, false, false, false, true, false, reason.clone()),
             tasks::TaskResult::Job { bytes } => (Passed, false, false, false, false, false, bytes.clone()),
             tasks::TaskResult::Approved { words, .. } => {
@@ -1086,6 +1087,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_repair_flake_keeps_its_words_and_is_not_a_failure() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: forge::REPAIR_FLAKE,
             fields: Box::new([]),
             words: b"test a::t x passed again".as_slice().into(),
@@ -1108,6 +1110,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_repair_no_test_keeps_its_words_and_is_not_a_failure() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: forge::REPAIR_NO_TEST,
             fields: Box::new([]),
             words: b"the build failed before tests".as_slice().into(),
@@ -1133,6 +1136,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_negative_verdict_is_still_negative() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::new([]),
             words: b"Needs a repair".as_slice().into(),

@@ -81,6 +81,7 @@ fn selected_open_preserves_present_ended_owner_corruption_for_the_census() {
     let Record::Tasks(jig_domain_tasks::Stored::Live(mut task)) = ended else { panic!("task") };
     task.spec.words = Box::from(b"past lowered limit".as_slice());
     task.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+        raised: Box::new([]),
         words: Box::new([]),
     }));
     task.ended_at = Some(skein_lib::Wall::EPOCH);

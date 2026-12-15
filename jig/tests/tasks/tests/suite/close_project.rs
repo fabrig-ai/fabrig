@@ -8,7 +8,10 @@ fn finish(world: &mut World, number: u64, spent: u64) {
     world.claim_task(number);
     world.terminal_cause(
         number,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: spent },
     );
     world.settle(number);

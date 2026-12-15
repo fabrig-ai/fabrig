@@ -199,6 +199,7 @@ fn a_change_whose_charter_is_no_longer_offered_is_held() {
         &mut world,
         &reviewer,
         tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::default(),
             words: b"repair the unsafe edge".as_slice().into(),

@@ -411,7 +411,12 @@ fn person_choice_and_task_decision_needs_keep_the_admitted_options() {
         reply_to: REPLY,
         task: 4,
         person: FIRST,
-        result: tasks::TaskResult::Verdict { code, words: Box::from(&b"private rationale"[..]), fields: Box::new([]) },
+        result: tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code,
+            words: Box::from(&b"private rationale"[..]),
+            fields: Box::new([]),
+        },
     };
     assert_eq!(history_step(&mut core, &limits, 3, answer(6)).as_ref(), &[]);
     let accepted = history_step(&mut core, &limits, 4, answer(7));

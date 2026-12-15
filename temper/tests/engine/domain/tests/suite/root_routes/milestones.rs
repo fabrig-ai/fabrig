@@ -232,7 +232,7 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
     let mut driver = fixture();
     let run = assigned_task(&driver, 2);
     super::parts::note(&mut driver, &run, 710, 0, b"report: Goal landed");
-    finish(&mut driver, 2, 2, tasks::TaskResult::Report { words: b"done".as_slice().into() });
+    finish(&mut driver, 2, 2, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
     driver.env.wall = Wall::from_nanos(driver.env.wall.as_nanos() + 1);
     finish(&mut driver, 3, 3, tasks::TaskResult::Failure { reason: b"failed".as_slice().into() });
     let before = part(&mut driver);
@@ -267,7 +267,7 @@ fn milestone_parts_join_live_and_ended_goals_and_keep_their_totals() {
         ),
     );
     let concluded = driver.task(1).expect("milestone part fixture").concluded().expect("milestone part fixture").at;
-    finish(&mut driver, 4, 1, tasks::TaskResult::Report { words: b"last".as_slice().into() });
+    finish(&mut driver, 4, 1, tasks::TaskResult::Report { raised: Box::new([]), words: b"last".as_slice().into() });
     let ended = part(&mut driver);
     assert_eq!(ended.whole, Some(concluded.as_nanos()));
     assert_eq!(&ended.totals, &forge::parts::totals(&read(&mut driver, 1, 1).expect("milestone part fixture")));
@@ -376,7 +376,7 @@ fn a_saved_forge_milestone_marks_its_parts_watch() {
 #[test]
 fn milestone_totals_sum_settled_and_live_spend_then_keep_the_ended_row() {
     let mut driver = fixture();
-    finish(&mut driver, 2, 2, tasks::TaskResult::Report { words: b"done".as_slice().into() });
+    finish(&mut driver, 2, 2, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
     finish(&mut driver, 3, 3, tasks::TaskResult::Failure { reason: b"failed".as_slice().into() });
     let live = assigned_task(&driver, 4);
     let mut child = plain_delegate(b"settled below live goal");
@@ -386,7 +386,7 @@ fn milestone_totals_sum_settled_and_live_spend_then_keep_the_ended_row() {
     assert!(matches!(driver.answered(100), Some(engine::CallAnswer::Delegated(_))), "{:?}", driver.answered(100));
     driver.answer(Token::new(7), 4, live.attempt, 2, tasks::End::Parked, engine::Parts::none());
     advance(&mut driver);
-    finish(&mut driver, 5, 1, tasks::TaskResult::Report { words: b"below".as_slice().into() });
+    finish(&mut driver, 5, 1, tasks::TaskResult::Report { raised: Box::new([]), words: b"below".as_slice().into() });
     let resumed = assigned_task(&driver, 4);
     assert!(resumed.attempt > live.attempt, "the live goal resumes after its delegate ends");
     let live = resumed;
@@ -417,7 +417,7 @@ fn milestone_totals_sum_settled_and_live_spend_then_keep_the_ended_row() {
         ),
     );
     driver.env.wall = Wall::from_nanos(driver.env.wall.as_nanos() + 1);
-    finish(&mut driver, 4, 1, tasks::TaskResult::Report { words: b"last".as_slice().into() });
+    finish(&mut driver, 4, 1, tasks::TaskResult::Report { raised: Box::new([]), words: b"last".as_slice().into() });
     let Record::Forge { row } = driver.store.rows.get(&Key::Forge(forge::Key::Milestone(1))).unwrap() else {
         panic!("row")
     };

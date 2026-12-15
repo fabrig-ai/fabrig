@@ -55,7 +55,7 @@ fn landed(world: &mut World, run: (u64, u64), report: &[u8]) {
         attempt: run.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: report.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: report.into() },
             cancel_delegates: false,
         },
         read: None,
@@ -91,7 +91,7 @@ fn a_final_landing_result_supplies_the_result_part() {
         b"landed 77; Left: remove ten citation allowances".as_slice(),
     ])) {
         assert_eq!(word.from, tasks::Party::Task(delegate.0));
-        assert_eq!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+        assert_eq!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
         assert_eq!(word.words.as_ref(), report);
     }
     assert!(reports[0].number < reports[1].number);
@@ -130,7 +130,7 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     let mut relayed = world.inbound.clone();
     landed(&mut world, child, b"landed; Left: retire the draft");
     let report = live_row(&world, goal.0).inbox[1].clone();
-    assert_eq!(report.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+    assert_eq!(report.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
     assert_eq!(report.from, tasks::Party::Task(child.0));
     assert!(report.number > words.number);
     relayed.push(report.clone());

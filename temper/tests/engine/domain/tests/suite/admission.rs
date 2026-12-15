@@ -27,7 +27,7 @@ fn completions_are_taken_at_the_watermark_and_new_work_waits() {
         9999,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

@@ -424,7 +424,7 @@ fn read_report(world: &mut jig_conformance::Harness<Ops>, cut: jig_conformance::
     };
     assert_eq!(task.project, 1);
     assert!(
-        matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) if words.as_ref() == b"checkout recovered after the accepted restart")
+        matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"checkout recovered after the accepted restart")
     );
     world.systems.outside.results.push(task.number);
 }

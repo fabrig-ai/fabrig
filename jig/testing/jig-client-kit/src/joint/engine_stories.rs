@@ -581,7 +581,7 @@ fn a_delegate_held_past_its_tries_is_escalated_to_a_person_and_released() {
     for (task, words) in [(child, b"delegate recovered".as_slice()), (assignment.task, b"parent done".as_slice())] {
         assert!(matches!(owner.store.rows.get(&root::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task)))),
             Some(root::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-            if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: actual })) if actual.as_ref() == words)));
+            if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: actual , .. })) if actual.as_ref() == words)));
     }
     assert!(owner.store.rows.values().any(|row| matches!(row,
         root::Record::Core(jig_domain_core::Record::People(people::Stored::Answer { outcome, .. }))

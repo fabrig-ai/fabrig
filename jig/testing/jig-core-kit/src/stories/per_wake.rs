@@ -103,7 +103,7 @@ pub fn result_from(world: &mut World, child: (u64, u64)) -> tasks::Word {
         attempt: child.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Delegate finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Delegate finished".as_slice().into() },
             cancel_delegates: false,
         },
         read: None,
@@ -114,7 +114,7 @@ pub fn result_from(world: &mut World, child: (u64, u64)) -> tasks::Word {
         .iter()
         .find(|word| {
             word.from == tasks::Party::Task(child.0)
-                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
         })
         .expect("requester's result")
         .clone()

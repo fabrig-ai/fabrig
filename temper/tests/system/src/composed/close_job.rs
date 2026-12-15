@@ -244,7 +244,7 @@ impl World {
         else {
             return false;
         };
-        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words })) if words.as_ref() == b"Nothing to settle.")
+        matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. })) if words.as_ref() == b"Nothing to settle.")
     }
 
     fn close_job_result(&self) -> Option<tasks::TaskResult> {

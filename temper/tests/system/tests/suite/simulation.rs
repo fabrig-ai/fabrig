@@ -35,7 +35,7 @@ fn a_chat_answers_through_a_smith_run_and_a_committed_root_result() {
     let result = world.root.store.rows.get(&ended);
     assert!(
         matches!(result, Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words }))
+        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. }))
             if words == &report.text)),
         "the root did not commit Smith's report: {result:?}"
     );

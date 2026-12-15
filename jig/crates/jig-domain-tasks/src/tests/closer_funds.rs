@@ -192,7 +192,10 @@ fn finish(h: &mut Harness, number: u64, spent: u64) {
         h,
         number,
         spent,
-        End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
     );
     settle(h, number);
     assert!(h.domain.task(number).is_none(), "delegate ended");
@@ -350,7 +353,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
 
     h.send(Event::ChargeEffect { funder: Funder::Task(CLOSER), maximum: CLOSER_SPEND_AFTER_RAISE });
     assert_pool_and_task_conserved(&h);
-    step_closer(&mut h, StepEnd::Result(TaskResult::Report { words: RESULT.into() }));
+    step_closer(&mut h, StepEnd::Result(TaskResult::Report { raised: Box::new([]), words: RESULT.into() }));
     assert_pool_and_task_conserved(&h);
     settle(&mut h, CLOSER);
     let settled_pool = &h.domain.funding(POOL).expect("owner's pool").numbers;
@@ -367,7 +370,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
             forced: false,
             number: message,
             from: Party::Task(CLOSER),
-            kind: crate::MessageKind::Result(crate::ResultKind::Report),
+            kind: crate::MessageKind::Result(crate::ResultKind::Report { raised: Box::new([]) }),
             words: RESULT.into(),
             at: h.env.wall,
             hits: 1,
@@ -379,7 +382,10 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
     assert_pool_and_task_conserved(&h);
     settle(&mut h, TASK);
     let Some(Stored::Ended(ended)) = h.stored.get(&Key::Ended(TASK)) else { panic!("closer should end its task") };
-    assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(TaskResult::Report { words: RESULT.into() })));
+    assert_eq!(
+        ended.phase,
+        Phase::Ended(crate::Ending::Done(TaskResult::Report { raised: Box::new([]), words: RESULT.into() }))
+    );
     assert_conserved(&h, POOL);
 }
 

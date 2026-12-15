@@ -169,7 +169,7 @@ fn land_goal(world: &mut World, milestone: u64, branch: &[u8], settle_status: bo
     assert_eq!(world.fake.branch(REPO, goal_branch.as_bytes()), Some(tip), "the goal starts at its milestone's tip");
     let head = world.run_push_edit(&goal, goal_branch.as_bytes(), b"example", b"Polished example", 2);
     status(world, head, raw::Check::Passed);
-    finish_run(world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    finish_run(world, &goal, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
     let goal_closer = closer(world, goal.task);
     if settle_status {
         let (_, job) = close_step(world, goal_closer);
@@ -352,6 +352,7 @@ fn a_milestones_landing_question_reaches_its_maker_and_the_answer_reaches_the_re
         &mut world,
         &repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Keep the heading".as_slice().into()),
             connector,
             kind,
@@ -488,7 +489,7 @@ fn a_claim_follows_its_goal_and_milestone_into_main() {
     world.store.seed(Box::new([super::change_claims::finding_record(kept)]), Box::new([]));
     world.restart_same();
     world.until(Until::Ready);
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    finish_run(&mut world, &goal, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
     let goal_closer = closer(&mut world, goal.task);
     let landing = wait_landing(&mut world, goal_closer);
     ways::landed(&mut world, landing);

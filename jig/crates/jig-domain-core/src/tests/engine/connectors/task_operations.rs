@@ -631,7 +631,7 @@ fn activating_a_claimant_still_tells_its_taken_hold() {
             task: ROOT,
             attempt: ATTEMPT,
             end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"Ready.".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready.".as_slice().into() },
                 cancel_delegates: false,
             },
             saved: None,

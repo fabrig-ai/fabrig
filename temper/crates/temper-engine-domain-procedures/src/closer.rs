@@ -816,7 +816,13 @@ pub fn decide(
                 forge::goal_plan::keep(forge, goal, repository.provider, head);
             }
             row.done = true;
-            (ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: c::words(&report, bound) })), None)
+            (
+                ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report {
+                    raised: Box::new([]),
+                    words: c::words(&report, bound),
+                })),
+                None,
+            )
         }
     };
     Next::Submit { row, decision, wait, replacement }

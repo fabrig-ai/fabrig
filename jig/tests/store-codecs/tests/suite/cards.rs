@@ -30,7 +30,10 @@ fn a_card_link_round_trips_in_live_and_ended_tasks() {
     let hot = codec::tasks::encode(&live, &wire::CEILINGS, &[]).expect("hot card");
     assert_eq!(codec::tasks::decode_live(&hot, &cold, &wire::CEILINGS, &[]), Ok(live));
 
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"yes".as_slice().into() }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"yes".as_slice().into(),
+    }));
     let ended = tasks::Stored::Ended(Box::new(row));
     let bytes = codec::tasks::encode(&ended, &wire::CEILINGS, &[]).expect("ended card");
     assert_eq!(codec::tasks::decode(&bytes, &wire::CEILINGS, &[]), Ok(ended));

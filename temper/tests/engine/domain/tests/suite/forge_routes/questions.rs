@@ -1385,6 +1385,7 @@ fn approve_sibling_review(world: &mut World, change: u64, sent: &mut std::collec
             world,
             &run,
             tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([]),
                 words: b"Approved for landing.".as_slice().into(),

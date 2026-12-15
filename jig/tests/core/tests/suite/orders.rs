@@ -72,7 +72,7 @@ fn turn_kept_precedes_terminal_acknowledgement_under_load() {
         attempt,
         cumulative: SPENT,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: REPORT.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
             cancel_delegates: false,
         },
     });

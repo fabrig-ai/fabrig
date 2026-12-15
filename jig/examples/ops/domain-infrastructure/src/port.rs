@@ -605,11 +605,12 @@ fn say_system(domain: &mut Domain, env: &Env<Limits>, mut system: Queue<Request>
                         continue;
                     }
                     StepDecision::Wait { .. } => procedures::StepEnd::Wait,
-                    StepDecision::Finish => {
-                        procedures::StepEnd::Result(ops::TaskResult::Report { words: Box::new([]) })
-                    }
+                    StepDecision::Finish => procedures::StepEnd::Result(ops::TaskResult::Report {
+                        raised: Box::new([]),
+                        words: Box::new([]),
+                    }),
                     StepDecision::FinishReport { words } => {
-                        procedures::StepEnd::Result(ops::TaskResult::Report { words })
+                        procedures::StepEnd::Result(ops::TaskResult::Report { raised: Box::new([]), words })
                     }
                     StepDecision::Hold { .. } => procedures::StepEnd::Hold(ops::Hold::Effects),
                 };
