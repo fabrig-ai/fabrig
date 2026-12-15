@@ -47,7 +47,7 @@ how they apply here.
 
 ## 4. Before you push
 
-- **Format:** `cargo fmt`.
+- **Format:** run `cargo fmt -p PKG` for the packages that own the changed Rust files. Use `cargo fmt --all` when the workspace manifest, Rust toolchain, or rustfmt configuration changes.
 - **Old forms:** from the root of each tree the change touches, `python3 -I -B scripts/old_forms.py`. A count only falls: a raised count is red, and `--write` only lowers a count for forms the change removed (`tools/old_forms/README.md`).
 - **Clippy and the narrowest tests** of what changed, as section 2 says, since the pre-push check below compiles nothing.
 - **The pre-push check,** `python3 -I -B tools/pre-pr/pre_pr.py` from the repository root, checks the paths changed since the merge base with `origin/main` without compiling or fetching: formatting, old-form counts, citations, outward names, journey pages, the library test harnesses and the budget tables (`tools/pre-pr/design.md`, 1).

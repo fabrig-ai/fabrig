@@ -800,6 +800,10 @@ with later-tier targets omitted as usual. A whole-package selection
 includes examples and benches with `test = true` as test targets.
 Delivery and the landing gate keep their own selection.
 
+Close defaults `CARGO_INCREMENTAL` to `0` so builders can reuse compiler
+outputs from the non-incremental delivery and landing builds. A caller
+that sets it explicitly keeps its value.
+
 Run the focused packages' selected targets in one `tools/tiers/one-process
 --out DIR default --offline --locked --no-tests=warn -p … -E …`,
 each package's targets named in the filterset, so that the selection builds
