@@ -268,6 +268,8 @@ fn charter() -> jig_domain_core_vocabulary::Charter {
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: false,
             shell: true,

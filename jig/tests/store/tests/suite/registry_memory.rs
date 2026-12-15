@@ -59,8 +59,7 @@ fn kept_text(family: &KeptFamily) -> &'static str {
     }
 }
 
-fn kept_family(family: &KeptFamily) -> KeptFamily {
-    let current = kept_text(family);
+fn kept_family(family: &KeptFamily, current: &'static str) -> KeptFamily {
     if current == family.current {
         return *family;
     }
@@ -91,6 +90,10 @@ fn kept_family(family: &KeptFamily) -> KeptFamily {
 }
 
 fn sets(kept: bool, registered: bool) -> OwnerSets {
+    sets_with(registered, |family| if kept { kept_text(family) } else { family.current })
+}
+
+fn sets_with(registered: bool, text: impl Fn(&KeptFamily) -> &'static str) -> OwnerSets {
     let sets = SETS
         .sets
         .iter()
@@ -99,7 +102,7 @@ fn sets(kept: bool, registered: bool) -> OwnerSets {
                 .families
                 .iter()
                 .map(|family| {
-                    let mut family = if kept { kept_family(family) } else { *family };
+                    let mut family = kept_family(family, text(family));
                     if !registered {
                         family.retired = &[];
                         family.types = &[];
@@ -156,6 +159,10 @@ fn seeded(sets: OwnerSets) -> Vec<Item> {
     );
     let key = jig_protocol_store::keys::encode(&header.key(), 64).expect("header key");
     let value = kept_header(&header);
+    replace_source_row(&mut world, &key, &value)
+}
+
+fn replace_source_row(world: &mut World, key: &[u8], value: &[u8]) -> Vec<Item> {
     world
         .contents()
         .into_iter()
@@ -163,8 +170,8 @@ fn seeded(sets: OwnerSets) -> Vec<Item> {
             Some(bytes) if path.starts_with(b"generations/1/store/log-") => {
                 let mut puts = commits::commit_keys(&bytes).expect("one source commit of puts");
                 for (found, bytes) in &mut puts {
-                    if *found == key {
-                        bytes.clone_from(&value);
+                    if found.as_ref() == key {
+                        *bytes = value.into();
                     }
                 }
                 let frame = commits::source_commit(&puts, 1);
@@ -240,4 +247,70 @@ fn real_registry_open_memory() {
         "registry retained {registry} at 4x bound, versus {seeded_registry} at fixture bound (margin {margin})"
     );
     assert!(seeded_registry <= SEEDED_REGISTRY, "seeded registry retained {seeded_registry} > {SEEDED_REGISTRY}");
+}
+
+#[test]
+fn a_charter_version_and_overlay_read_from_before_phases() {
+    use jig_domain_core::{CoreRecord, Record, settings as s};
+    const FAMILY: &str = "jig-store-settings";
+    const PREVIOUS: &str = include_str!("fixtures/jig-store-settings-before-phases-v3.schema");
+    let current = jig_protocol_store::STORE_FAMILIES.iter().find(|f| f.name == FAMILY).expect("settings family");
+    let previous = sets_with(true, |family| if family.name == FAMILY { PREVIOUS } else { family.current });
+    let charter = jig_test_profile::start_values::charter();
+    let mut overlay =
+        s::Overlay { rest: Some(false), instructions: b"Extra words".as_slice().into(), ..s::Overlay::empty() };
+    let row = |revision, overlay: &s::Overlay| {
+        Record::Core(CoreRecord::Settings(s::Record::Charter {
+            charter: charter.number,
+            revision,
+            value: s::CharterVersion {
+                charter: Some(Box::new(s::overlaid(&charter, overlay))),
+                overlay: Some(Box::new(overlay.clone())),
+            },
+        }))
+    };
+    let old_row = row(1, &overlay);
+    let bytes = fixture_charter_at_previous_layout(current.current, PREVIOUS, &old_row);
+    let key = jig_protocol_store::keys::encode(&old_row.key(), 64).expect("charter version key");
+    let mut source = World::unopened(7);
+    source.owner_sets(previous);
+    assert_eq!(source.open(), Some(0), "{:?}", source.refusal());
+    assert_eq!(source.commit(Box::new([Write::Save(root::header(1)), Write::Save(old_row.clone())])), Some(1));
+
+    let mut world = World::unopened(7);
+    world.lay(&replace_source_row(&mut source, &key, &bytes));
+    world.owner_sets(SETS);
+    let last = world.open_switched().unwrap_or_else(|| panic!("{:?}", world.refusal()));
+    assert_eq!(world.get(old_row.key()), old_row);
+
+    let later = s::charters::CharterLater {
+        model: charter.policy.model.clone(),
+        alternatives: Box::default(),
+        subagents: Some(Box::new([charter.policy.model.clone()])),
+    };
+    overlay.subagents = Some(None);
+    overlay.later = Some(Some(Box::new(later)));
+    let new_row = row(2, &overlay);
+    let commit = last + 1;
+    assert_eq!(world.commit(Box::new([Write::Save(root::header(commit)), Write::Save(new_row.clone())])), Some(commit));
+    assert_eq!(world.get(new_row.key()), new_row);
+}
+
+fn fixture_charter_at_previous_layout(current: &str, previous: &str, row: &jig_domain_core::Record) -> Box<[u8]> {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    let current = schema::parse(current.as_bytes()).expect("current settings text");
+    let previous = schema::parse(previous.as_bytes()).expect("previous settings text");
+    let now = current.root(b"CharterVersion", None).expect("current charter version root");
+    let before = previous.root(b"CharterVersion", None).expect("previous charter version root");
+    let write = Plan::between(Mode::Read, &current, now, &[], &previous, before, &[]).expect("encode fixture");
+    let limits = jig_protocol_store::codec::limits(&root::CORE_LIMITS).expect("codec limits");
+    let bytes = jig_protocol_store::codec::encode(row, &limits, &[]).expect("charter version encoded");
+    let mut work = Workspace::new();
+    assert!(work.fit(&write));
+    let mut out = skein_lib::Buffer::with_capacity(u32::try_from(bytes.len()).expect("fixture row bytes"));
+    write.convert(&bytes, &mut out, &mut work).expect("fixture charter at the previous layout");
+    out.as_slice().into()
 }

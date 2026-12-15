@@ -5,7 +5,8 @@ record Text { bytes: bytes 32 }
 record ModelName { name: bytes 4096 efforts: list 16 bytes 32 }
 record Speed { name: bytes 32 also: list 2 bytes 32 input_price: u64 cached_price: u64 cache_write_price: option u64 output_price: u64 }
 record Model { provider: u32 dialect: u32 endpoint: u32 program: option bytes 32 name: bytes 4096 window: u32 cache_life_ms: u32 output: u32 input_price: u64 cached_price: u64 cache_write_price: option u64 output_price: u64 price_unit: u32 efforts: list 16 Text effort: option bytes 32 speeds: list 4 Speed = [] speed: option bytes 32 = none }
-record RunPolicy { instructions: bytes 65536 waiting: duration resume: bool turns: u32 time: duration reserve_turns: u32 reserve_time: duration model: Model alternatives: list 64 Model inspect: bool modify: bool shell: bool agents: bool call_timeout: duration tools: u64 }
+record CharterLater { model: Model alternatives: list 64 Model subagents: option list 64 Model = none }
+record RunPolicy { instructions: bytes 65536 waiting: duration resume: bool turns: u32 time: duration reserve_turns: u32 reserve_time: duration model: Model alternatives: list 64 Model inspect: bool modify: bool shell: bool agents: bool call_timeout: duration tools: u64 subagents: option list 64 Model = none later: option CharterLater = none }
 enum Kinds { workers, engine, both }
 record WakeBatch { count: u32 age: duration }
 record WakePace { span: duration }
@@ -16,7 +17,7 @@ record Segment { bytes: bytes 4096 }
 record Document { connector: u16 name: list 8 Segment path: bytes 256 heading: option bytes 80 }
 record CharterPart { on: u32 instructions: bytes 65536 }
 record Charter { rest: bool number: u32 policy: RunPolicy hosts: Kinds spend: u64 wake: WakePolicy documents: list 2 Document parts: list 8 CharterPart setting_name: option bytes 32 = none }
-record Overlay { rest: option bool model: option Model alternatives: option list 64 Model inspect: option bool modify: option bool shell: option bool agents: option bool tools: option u64 hosts: option Kinds waiting: option duration resume: option bool turns: option u32 time: option duration reserve_turns: option u32 reserve_time: option duration call_timeout: option duration spend: option u64 documents: option list 2 Document instructions: bytes 65536 parts: list 8 CharterPart }
+record Overlay { rest: option bool model: option Model alternatives: option list 64 Model inspect: option bool modify: option bool shell: option bool agents: option bool tools: option u64 hosts: option Kinds waiting: option duration resume: option bool turns: option u32 time: option duration reserve_turns: option u32 reserve_time: option duration call_timeout: option duration spend: option u64 documents: option list 2 Document instructions: bytes 65536 parts: list 8 CharterPart subagents: option option list 64 Model = none later: option option CharterLater = none }
 enum ModelSource { stock, list, person }
 record CatalogueModel { number: u32 model: Model shown: option bytes 4096 description: option bytes 512 picker: bool withdrawn: bool source: ModelSource estimated: bool first_read: option u64 }
 record ProviderNumber { number: u32 }

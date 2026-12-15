@@ -68,6 +68,54 @@ fn malformed_reasons_fail_at_the_first_bad_override() {
     }
 }
 #[test]
+fn later_records_count_toward_the_charter_and_overlays_stored_policy_bound() {
+    use crate::people::{SettingDetail, SettingMember, SettingRule};
+    use crate::settings::{self as s, Failure, Fault, Overlay, Setting, Value};
+    let (config, mut limits) = super::charters::phases();
+    let mut charter = config.defaults.charters[0].clone();
+    let mut later = charter.policy.later.take().unwrap();
+    later.alternatives = Box::new([charter.policy.model.clone()]);
+    later.subagents = Some(Box::new([later.model.clone()]));
+    let mut overlay = Overlay { model: Some(charter.policy.model.clone()), ..Overlay::empty() };
+    let charter_bytes = crate::policy_owned_bytes(&charter.policy).unwrap();
+    let overlay_bytes = crate::limits::overlay_policy_bytes(&overlay).unwrap();
+    let setting = Setting::Charter(1);
+    limits.run_bytes = u32::try_from(charter_bytes).unwrap();
+    assert_eq!(s::check::restore_fit(setting, &Value::Charter(Box::new(charter.clone())), &limits), Ok(()));
+    limits.run_bytes = u32::try_from(overlay_bytes).unwrap();
+    assert_eq!(s::check::restore_fit(setting, &Value::Overlay(Box::new(overlay.clone())), &limits), Ok(()));
+
+    charter.policy.later = Some(later.clone());
+    overlay.later = Some(Some(later));
+    let with_later = crate::policy_owned_bytes(&charter.policy).unwrap();
+    let overlay_with_later = crate::limits::overlay_policy_bytes(&overlay).unwrap();
+    for (value, within, supplied) in [
+        (Value::Charter(Box::new(charter)), charter_bytes, with_later),
+        (Value::Overlay(Box::new(overlay)), overlay_bytes, overlay_with_later),
+    ] {
+        let supplied = u32::try_from(supplied).unwrap();
+        limits.run_bytes = u32::try_from(within).unwrap();
+        assert_eq!(
+            s::check::restore_fit(setting, &value, &limits),
+            Err(Failure {
+                setting,
+                fault: Fault::Shape,
+                detail: Some(SettingDetail {
+                    member: SettingMember::StoredPolicy,
+                    document: 0,
+                    segment: 0,
+                    rule: SettingRule::Maximum,
+                    supplied,
+                    bound: limits.run_bytes,
+                }),
+            })
+        );
+        limits.run_bytes = supplied;
+        assert_eq!(s::check::restore_fit(setting, &value, &limits), Ok(()));
+    }
+}
+
+#[test]
 fn ill_shaped_limits_cannot_be_restored() {
     use crate::settings::{self as s, Failure, Fault, Setting, Value};
     let value = Value::Limits(Box::new([entry(b"tasks.tasks", b"reason"), entry(b"tasks.depth", b"reason")]));

@@ -227,8 +227,75 @@ pub fn model_to_domain(record: crate::settings_v3::Model) -> jig_domain_core_voc
     }
 }
 
+pub fn charter_later_to_record(value: &jig_domain_core_vocabulary::CharterLater) -> Result<crate::settings_v3::CharterLater, crate::settings_v3::Problem> {
+    let jig_domain_core_vocabulary::CharterLater { model: field_000000, alternatives: field_000001, subagents: field_000002 } = value;
+    Ok(crate::settings_v3::CharterLater {
+        model: model_to_record(field_000000)?,
+        alternatives: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::CHARTER_LATER_ALTERNATIVES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = model_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::CHARTER_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = model_to_record(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn charter_later_to_domain(record: crate::settings_v3::CharterLater) -> jig_domain_core_vocabulary::CharterLater {
+    let crate::settings_v3::CharterLater { model: field_000000, alternatives: field_000001, subagents: field_000002 } = record;
+    jig_domain_core_vocabulary::CharterLater {
+        model: model_to_domain(field_000000),
+        alternatives: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = model_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = model_to_domain(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn run_policy_to_record(value: &jig_domain_core_vocabulary::RunPolicy) -> Result<crate::settings_v3::RunPolicy, crate::settings_v3::Problem> {
-    let jig_domain_core_vocabulary::RunPolicy { instructions: field_000000, waiting: field_000001, resume: field_000002, turns: field_000003, time: field_000004, reserve_turns: field_000005, reserve_time: field_000006, model: field_000007, alternatives: field_000008, inspect: field_000009, modify: field_000010, shell: field_000011, agents: field_000012, call_timeout: field_000013, tools: field_000014 } = value;
+    let jig_domain_core_vocabulary::RunPolicy { instructions: field_000000, waiting: field_000001, resume: field_000002, turns: field_000003, time: field_000004, reserve_turns: field_000005, reserve_time: field_000006, model: field_000007, alternatives: field_000008, inspect: field_000009, modify: field_000010, shell: field_000011, agents: field_000012, call_timeout: field_000013, tools: field_000014, subagents: field_000015, later: field_000016 } = value;
     Ok(crate::settings_v3::RunPolicy {
         instructions: field_000000.clone(),
         waiting: *field_000001,
@@ -253,13 +320,36 @@ pub fn run_policy_to_record(value: &jig_domain_core_vocabulary::RunPolicy) -> Re
         shell: *field_000011,
         agents: *field_000012,
         call_timeout: *field_000013,
-        tools: crate::codec::settings::run_tools_to_record(field_000014)
+        tools: crate::codec::settings::run_tools_to_record(field_000014),
+        subagents: match field_000015 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::RUN_POLICY_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = model_to_record(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000016 {
+            Some(item) => {
+                let converted = charter_later_to_record(item)?;
+                Some(converted)
+            }
+            None => None,
+        }
     })
 }
 
 #[must_use]
 pub fn run_policy_to_domain(record: crate::settings_v3::RunPolicy) -> jig_domain_core_vocabulary::RunPolicy {
-    let crate::settings_v3::RunPolicy { instructions: field_000000, waiting: field_000001, resume: field_000002, turns: field_000003, time: field_000004, reserve_turns: field_000005, reserve_time: field_000006, model: field_000007, alternatives: field_000008, inspect: field_000009, modify: field_000010, shell: field_000011, agents: field_000012, call_timeout: field_000013, tools: field_000014 } = record;
+    let crate::settings_v3::RunPolicy { instructions: field_000000, waiting: field_000001, resume: field_000002, turns: field_000003, time: field_000004, reserve_turns: field_000005, reserve_time: field_000006, model: field_000007, alternatives: field_000008, inspect: field_000009, modify: field_000010, shell: field_000011, agents: field_000012, call_timeout: field_000013, tools: field_000014, subagents: field_000015, later: field_000016 } = record;
     jig_domain_core_vocabulary::RunPolicy {
         instructions: field_000000,
         waiting: field_000001,
@@ -284,7 +374,30 @@ pub fn run_policy_to_domain(record: crate::settings_v3::RunPolicy) -> jig_domain
         shell: field_000011,
         agents: field_000012,
         call_timeout: field_000013,
-        tools: crate::codec::settings::run_tools_to_domain(field_000014)
+        tools: crate::codec::settings::run_tools_to_domain(field_000014),
+        subagents: match field_000015 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = model_to_domain(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000016 {
+            Some(item) => {
+                let converted = Box::new(charter_later_to_domain(item));
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 
@@ -485,7 +598,7 @@ pub fn charter_to_domain(record: crate::settings_v3::Charter, context: &crate::s
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn overlay_to_record(value: &jig_domain_core_vocabulary::settings::Overlay, context: &crate::settings_v3::Limits) -> Result<crate::settings_v3::Overlay, crate::settings_v3::Problem> {
-    let jig_domain_core_vocabulary::settings::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019 } = value;
+    let jig_domain_core_vocabulary::settings::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019, subagents: field_000020, later: field_000021 } = value;
     Ok(crate::settings_v3::Overlay {
         rest: match field_000000 {
             Some(item) => {
@@ -641,13 +754,48 @@ pub fn overlay_to_record(value: &jig_domain_core_vocabulary::settings::Overlay, 
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        subagents: match field_000020 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = {
+                            let source = item;
+                            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::OVERLAY_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                            let mut translated = skein_lib::List::with_capacity(count);
+                            for item in source.as_ref() {
+                                let converted = model_to_record(item)?;
+                                assert!(translated.push(converted).is_ok(), "one output per source item");
+                            }
+                            translated
+                        };
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000021 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = charter_later_to_record(item)?;
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn overlay_to_domain(record: crate::settings_v3::Overlay, context: &crate::settings_v3::Limits) -> Result<jig_domain_core_vocabulary::settings::Overlay, crate::settings_v3::Problem> {
-    let crate::settings_v3::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019 } = record;
+    let crate::settings_v3::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019, subagents: field_000020, later: field_000021 } = record;
     Ok(jig_domain_core_vocabulary::settings::Overlay {
         rest: match field_000000 {
             Some(item) => {
@@ -803,6 +951,41 @@ pub fn overlay_to_domain(record: crate::settings_v3::Overlay, context: &crate::s
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        subagents: match field_000020 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = {
+                            let source = item;
+                            let count = source.len();
+                            let mut translated = skein_lib::List::with_capacity(count);
+                            for item in source.into_boxed() {
+                                let converted = model_to_domain(item);
+                                assert!(translated.push(converted).is_ok(), "one output per source item");
+                            }
+                            Box::from(translated)
+                        };
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000021 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = Box::new(charter_later_to_domain(item));
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }

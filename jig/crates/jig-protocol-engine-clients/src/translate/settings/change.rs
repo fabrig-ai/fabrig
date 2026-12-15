@@ -98,10 +98,7 @@ pub(crate) fn charter_from_record(value: w::Charter) -> c::Charter {
     let shell = value.shell;
     let agents = value.agents;
     let v = value;
-    let mut alternatives = List::with_capacity(v.alternatives.len());
-    for value in v.alternatives.into_boxed() {
-        alternatives.push(model_from_record(value)).expect("same count");
-    }
+    let alternatives = models_from_record(v.alternatives);
     let mut documents = List::with_capacity(v.documents.len());
     for document in v.documents.into_boxed() {
         documents.push(charter_document_from_record(document)).expect("same count");
@@ -128,15 +125,24 @@ pub(crate) fn charter_from_record(value: w::Charter) -> c::Charter {
             reserve_turns: v.reserve_turns,
             reserve_time: v.reserve_time,
             model: model_from_record(v.model),
-            alternatives: alternatives.into_boxed(),
+            alternatives,
             inspect,
             modify,
             shell,
             agents,
             call_timeout: v.call_timeout,
             tools: crate::translate::convert::tools_to_domain(v.tools),
+            subagents: None,
+            later: None,
         },
     }
+}
+pub(super) fn models_from_record(values: List<w::SettingModel>) -> Box<[c::Model]> {
+    let mut models = List::with_capacity(values.len());
+    for value in values.into_boxed() {
+        models.push(model_from_record(value)).expect("same count");
+    }
+    models.into_boxed()
 }
 pub(crate) fn charter_document_from_record(value: w::CharterDocument) -> c::Document {
     c::Document {

@@ -72,6 +72,10 @@ pub(in crate::codec) const EMPTY: wire::Limits = wire::Limits {
     overlay_alternatives_some: 0,
     run_policy_instructions: 0,
     run_policy_alternatives: 0,
+    run_policy_subagents_some: 0,
+    charter_later_alternatives: 0,
+    charter_later_subagents_some: 0,
+    overlay_subagents_some_some: 0,
     segment_bytes: 0,
     document_name: 0,
     document_path: 0,
@@ -642,6 +646,10 @@ pub fn limits(domain: &core::Limits) -> Option<wire::Limits> {
     limits.overlay_parts = domain.tasks.charter_parts;
     limits.overlay_documents_some = domain.tasks.charter_documents;
     limits.overlay_alternatives_some = domain.settings.alternatives;
+    limits.overlay_subagents_some_some = domain.settings.alternatives;
+    limits.run_policy_subagents_some = domain.settings.alternatives;
+    limits.charter_later_alternatives = domain.settings.alternatives;
+    limits.charter_later_subagents_some = domain.settings.alternatives;
     limits.segment_bytes = domain.authority.segment_bytes.max(domain.tasks.hold_bytes);
     limits.last_exact_bytes = domain.authority.segment_bytes;
     limits.last_open_bytes = domain.authority.segment_bytes;

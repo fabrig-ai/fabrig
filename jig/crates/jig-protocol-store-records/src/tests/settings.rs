@@ -57,6 +57,8 @@ pub(super) fn charter() -> core::Charter {
             reserve_time: Duration::from_secs(5),
             model: model(),
             alternatives: Box::new([model()]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: false,
             shell: true,
@@ -812,6 +814,8 @@ pub(super) fn overlay() -> s::Overlay {
         documents: Some(charter.documents),
         instructions: charter.policy.instructions,
         parts: charter.parts,
+        subagents: None,
+        later: None,
     }
 }
 #[test]

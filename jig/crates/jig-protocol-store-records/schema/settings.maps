@@ -29,7 +29,8 @@ record Text stands for bytes
 record ModelName = v::ModelName { efforts slice }
 record Speed = c::Speed { also slice }
 record Model = c::Model { efforts slice, speeds slice }
-record RunPolicy = c::RunPolicy { alternatives slice, tools via own::run_tools }
+record CharterLater = c::CharterLater { alternatives slice, subagents slice }
+record RunPolicy = c::RunPolicy { alternatives slice, tools via own::run_tools, subagents slice, later boxed }
 enum Kinds = jig_domain_core_vocabulary::fleet::Kinds
 record WakeBatch
 record WakePace
@@ -40,7 +41,7 @@ record Segment stands for bytes
 record Document by hand
 record CharterPart = c::CharterPart { on via own::charter_reasons }
 record Charter = c::Charter { documents slice, parts slice, setting_name = name }
-record Overlay = v::Overlay { alternatives slice, tools via own::run_tools, documents slice, parts slice }
+record Overlay = v::Overlay { alternatives slice, tools via own::run_tools, documents slice, parts slice, subagents slice, later boxed }
 enum ModelSource = v::ModelSource
 record CatalogueModel = v::CatalogueModel { first_read via s::wall }
 record ProviderNumber stands for number

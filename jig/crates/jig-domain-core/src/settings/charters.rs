@@ -77,9 +77,11 @@ fn reindexed(current: &Current, items: &[Item], charter: &Charter) -> bool {
             && let Some(value) = current.value(ret.own)
             && let Some(model) = value.as_model()
         {
-            for choice in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
-                if choice.name == model.model.name {
-                    return true;
+            for list in charter.policy.model_lists() {
+                for choice in list {
+                    if choice.name == model.model.name {
+                        return true;
+                    }
                 }
             }
         }

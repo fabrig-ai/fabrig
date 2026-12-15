@@ -200,11 +200,11 @@ pub(crate) fn proposal_decision_created_to_record((first, last): &(u64, u64)) ->
 
 pub(crate) use super::settings::{
     catalogue as catalogue_entry_to_record, catalogue_from_record as catalogue_entry_to_domain,
-    charter as charter_to_record, charter_document as charter_document_to_record,
-    charter_document_from_record as charter_document_to_domain, charter_from_record as charter_to_domain,
-    head as revision_head_to_record, model as setting_model_to_record, model_from_record as setting_model_to_domain,
+    charter as charter_to_record, charter_from_record as charter_to_domain, head as revision_head_to_record,
 };
-pub(crate) use super::settings::{provider_address_to_domain, provider_address_to_record};
+pub(crate) use super::settings::{
+    overlay_to_domain, overlay_to_record, provider_address_to_domain, provider_address_to_record,
+};
 
 #[cfg_attr(
     target_pointer_width = "64",

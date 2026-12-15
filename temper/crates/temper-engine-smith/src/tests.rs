@@ -73,6 +73,8 @@ pub(super) fn assignment() -> engine::Assignment {
                     speed: None,
                 },
                 alternatives: Box::new([]),
+                subagents: None,
+                later: None,
                 inspect: true,
                 modify: false,
                 shell: false,
