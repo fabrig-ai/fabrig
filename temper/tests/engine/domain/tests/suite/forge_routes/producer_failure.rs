@@ -469,8 +469,8 @@ fn producing_goal() -> (World, engine::Assignment, engine::Assignment, u64) {
     call.llm.producer = Some(tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     let answer = world.scripted_call(
         &goal,

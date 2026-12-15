@@ -38,8 +38,8 @@ record Tools { bits: u64 }
 record Models { bits: u64 all: bool }
 record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
 record SavedEffort { model: u8 position: option u8 name: option bytes 32 held_default: bool }
-record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
-record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater account: option u32 }
+record LlmLater { main: option ModelEffort subagents: option list 64 ModelEffort }
+record LlmChoice { main: option ModelEffort subagents: option list 64 ModelEffort later: option LlmLater account: option u32 }
 record Scopes { bits: u8 }
 record AuthoritySegment { bytes: bytes 4096 }
 enum Last { exact: AuthoritySegment, open: AuthoritySegment }
@@ -278,8 +278,8 @@ record EndedLine { attempt: u64 end: EndKind spent: u64 bound: option RunBound =
 record TurnLine { reply: u64 attempt: u64 turn: u32 read: option u64 }
 record DecidedProposal { number: u64 made: bool }
 record DecidedModel { model: text 4096 effort: option bytes 32 speed: option bytes 32 }
-record DecidedLlmLater { main: DecidedModel subagents: list 64 DecidedModel }
-record DecidedLlm { account: option u32 main: DecidedModel subagents: list 64 DecidedModel later: option DecidedLlmLater }
+record DecidedLlmLater { main: option DecidedModel subagents: option list 64 DecidedModel }
+record DecidedLlm { account: option u32 main: option DecidedModel subagents: option list 64 DecidedModel later: option DecidedLlmLater }
 record DecidedLine { revision: u64 proposal: option DecidedProposal llm: option DecidedLlm = none }
 record MilestoneLine { position: u64 }
 record KeptLine { attempt: u64 pending: list 64 Number question: option u64 }

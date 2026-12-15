@@ -50,9 +50,9 @@ pub fn delegate(world: &mut World, later: bool) -> u64 {
     member.authority.budget.spend = 60;
     member.llm = Some(tasks::LlmChoice {
         account: None,
-        main: M1,
-        subagents: Box::new([]),
-        later: later.then(|| tasks::LlmLater { main: M2, subagents: Box::new([]) }),
+        main: Some(M1),
+        subagents: Some(Box::new([])),
+        later: later.then(|| tasks::LlmLater { main: Some(M2), subagents: Some(Box::new([])) }),
     });
     fixtures::delegate(world, caller, 1, member)
 }

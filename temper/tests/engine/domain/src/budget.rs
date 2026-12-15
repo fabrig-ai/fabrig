@@ -151,8 +151,8 @@ pub fn ask_person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyInt
 pub fn choice(model: u8, effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     }
 }

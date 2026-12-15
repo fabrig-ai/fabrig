@@ -102,8 +102,8 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     let expected = tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None },
-        subagents: Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }]),
+        main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }),
+        subagents: Some(Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }])),
     };
     let socket = peer.post(b"/jig/v1/request", keyed([62; 16], &create(first.clone())), Some(&bearer));
     assert_eq!(route_real_core(&mut peer, &mut world), [[62; 16]], "core reply: {:?}", world.people_answers.last());
@@ -117,8 +117,8 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     let later = with_later(first.clone(), choice((b"scripted", Some(b"low")), &[(b"scripted", Some(b"high"))]));
     let effort_only = tasks::LlmChoice {
         later: Some(tasks::LlmLater {
-            main: tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None },
-            subagents: Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }]),
+            main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }),
+            subagents: Some(Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }])),
         }),
         ..expected.clone()
     };
@@ -127,9 +127,9 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     faster.subagents.get_mut(0).unwrap().speed = Some(b"fast".as_slice().into());
     faster.later.as_mut().unwrap().main.speed = Some(b"standard".as_slice().into());
     let mut named_speeds = effort_only.clone();
-    named_speeds.main.speed = Some(speed(b"ultrafast"));
-    named_speeds.subagents[0].speed = Some(speed(b"fast"));
-    named_speeds.later.as_mut().unwrap().main.speed = Some(speed(b"standard"));
+    named_speeds.main.as_mut().unwrap().speed = Some(speed(b"ultrafast"));
+    named_speeds.subagents.as_mut().unwrap()[0].speed = Some(speed(b"fast"));
+    named_speeds.later.as_mut().unwrap().main.as_mut().unwrap().speed = Some(speed(b"standard"));
     for (key, named, expected) in
         [([66; 16], first, expected), ([67; 16], faster, named_speeds), ([70; 16], later, effort_only)]
     {
@@ -158,25 +158,54 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
 fn assert_choice_indices(actual: &jig_domain_people::LlmChoice, expected: &tasks::LlmChoice) {
     assert_eq!(actual.account, expected.account);
     assert_eq!(
-        (actual.main.model, actual.main.effort, actual.main.speed),
-        (expected.main.model, expected.main.effort, expected.main.speed)
+        (
+            actual.main.expect("named main").model,
+            actual.main.expect("named main").effort,
+            actual.main.expect("named main").speed
+        ),
+        (
+            expected.main.expect("named main").model,
+            expected.main.expect("named main").effort,
+            expected.main.expect("named main").speed
+        )
     );
-    assert_eq!(actual.subagents.len(), expected.subagents.len());
-    for (actual, expected) in actual.subagents.iter().zip(expected.subagents.iter()) {
+    assert_eq!(
+        actual.subagents.as_ref().expect("named sub-agents").len(),
+        expected.subagents.as_ref().expect("named sub-agents").len()
+    );
+    for (actual, expected) in actual
+        .subagents
+        .as_deref()
+        .expect("named sub-agents")
+        .iter()
+        .zip(expected.subagents.as_deref().expect("named sub-agents"))
+    {
         assert_eq!((actual.model, actual.effort, actual.speed), (expected.model, expected.effort, expected.speed));
     }
     assert_eq!(
-        actual.later.as_ref().map(|later| (later.main.model, later.main.effort, later.main.speed)),
-        expected.later.as_ref().map(|later| (later.main.model, later.main.effort, later.main.speed))
+        actual.later.as_ref().map(|later| (
+            later.main.expect("named main").model,
+            later.main.expect("named main").effort,
+            later.main.expect("named main").speed
+        )),
+        expected.later.as_ref().map(|later| (
+            later.main.expect("named main").model,
+            later.main.expect("named main").effort,
+            later.main.expect("named main").speed
+        ))
     );
     assert_eq!(
         actual.later.as_ref().map(|later| later
             .subagents
+            .as_deref()
+            .expect("named sub-agents")
             .iter()
             .map(|item| (item.model, item.effort, item.speed))
             .collect::<Vec<_>>()),
         expected.later.as_ref().map(|later| later
             .subagents
+            .as_deref()
+            .expect("named sub-agents")
             .iter()
             .map(|item| (item.model, item.effort, item.speed))
             .collect::<Vec<_>>())
@@ -270,8 +299,8 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
             Some(&tasks::LlmChoice {
                 later: None,
                 account: None,
-                main: tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: kept },
-                subagents: Box::new([]),
+                main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: kept }),
+                subagents: Some(Box::new([])),
             })
         );
         assert_eq!(

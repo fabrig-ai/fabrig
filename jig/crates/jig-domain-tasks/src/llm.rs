@@ -1,9 +1,9 @@
 //! An agent task's LLM choice: its main model and the models its runs' sub-agents may use, each
-//! with an effort and a speed (domain/tasks/README.md, section 3). Tasks checks a choice as a batch or an amendment is
+//! with an effort and a speed (domain/tasks/models.md, 1). Tasks checks a choice as a batch or an amendment is
 //! checked: an agent task's only, each model configured, each effort among those its model
 //! declares, each model among its charter's and within its authority's models (domain/tasks/README.md, section 4 and domain/tasks/changes.md
 //! ; domain/authority-checks.md, section 1.1). It resolves a charter's default for the
-//! root, which checks an omitted choice against its charter and authority (domain/tasks/README.md, section 3).
+//! root, which checks an omitted choice against its charter and authority (domain/tasks/models.md, 1).
 //! The root may check a choice alone against its charter and authority's models at the newest
 //! revision, before asking for its batch (domain/tasks/README.md, section 4).
 //!
@@ -130,6 +130,10 @@ pub struct DeclaredSpeed {
 }
 
 impl CharterModels {
+    fn first_model(&self) -> Option<u8> {
+        self.models.as_deref()?.first().copied()
+    }
+
     pub(crate) fn denied_order(&self, allowed: Models) -> Option<&[u8]> {
         if let Some(first) = self.models.as_deref()
             && !any_allowed(first, allowed)
@@ -182,9 +186,9 @@ pub(crate) fn version(charters: &[CharterModels], charter: u32, revision: u32) -
 #[must_use]
 pub(crate) fn valid_shape(choice: &LlmChoice) -> bool {
     let bound = usize_of(MODELS);
-    choice.subagents.len() <= bound
+    choice.subagents.as_deref().unwrap_or_default().len() <= bound
         && match &choice.later {
-            Some(later) => later.subagents.len() <= bound,
+            Some(later) => later.subagents.as_deref().unwrap_or_default().len() <= bound,
             None => true,
         }
 }
@@ -218,7 +222,7 @@ pub(crate) fn check(
     let charter = match executor {
         Executor::Agent { charter } => charter,
         Executor::Procedure { .. } | Executor::Person(_) | Executor::Job { .. } => {
-            return Err(Refusal::Llm { model: choice.main.model, why: LlmFault::Procedure });
+            return choice.non_agent();
         }
     };
     match check_agent(domain, charter, revision, authority.models, choice, source) {
@@ -249,25 +253,34 @@ fn check_agent(
     choice: &LlmChoice,
     source: ChoiceSource<'_>,
 ) -> Result<(), ChoiceRefusal> {
+    let version = version(&domain.charters, charter, revision);
     if let ChoiceSource::Kept(names) = source
         && (names.is_none() || !SavedEffort::valid_for(Some(choice), names))
+        && let Some(chosen) = choice.first_model()
     {
-        return Err(choice_refusal(choice.main, LlmFault::Effort));
+        return Err(choice_refusal(chosen, LlmFault::Effort));
     }
-    let version = version(&domain.charters, charter, revision);
     for (index, group) in choice.groups().into_iter().enumerate() {
         let Some(group) = group else { continue };
         if let ChoiceSource::Fresh = source
             && index != 0
             && let Some(version) = version
             && version.resumes
+            && let Some(first) = version.first_model()
         {
-            return Err(choice_refusal(group.main, LlmFault::Charter));
+            let model = match group.selections().next() {
+                Some(chosen) => chosen.model,
+                None => first,
+            };
+            return Err(ChoiceRefusal { why: Refusal::Llm { model, why: LlmFault::Charter }, speed: None });
         }
-        fits(domain, version, allowed, group.main, source)?;
-        for (at, chosen) in group.subagents.iter().enumerate() {
+        if let Some(main) = group.main {
+            fits(domain, version, allowed, main, source)?;
+        }
+        let subagents = group.subagents.unwrap_or_default();
+        for (at, chosen) in subagents.iter().enumerate() {
             if let ChoiceSource::Fresh = source {
-                for earlier in group.subagents.iter().take(at) {
+                for earlier in subagents.iter().take(at) {
                     if earlier.model == chosen.model {
                         return Err(choice_refusal(*chosen, LlmFault::Repeated));
                     }
@@ -367,32 +380,39 @@ pub(crate) fn decided_choice(domain: &Domain, row: &crate::TaskRecord) -> Box<De
     let agent = row.agent().expect("only an agent has a new LLM choice");
     let choice = agent.llm.as_ref().expect("the amendment just set a choice");
     let names = agent.effort_names.as_deref().expect("the amendment bound its effort names");
-    let (main, subagents, later) = choice.for_run(
-        agent.run.reasons.meets(crate::Reasons::FIRST),
-        version(&domain.charters, agent.charter, row.settings.task).expect("the amendment checked its charter").resumes,
-    );
-    let (main, subagents) = decided_group(domain, names, main, subagents);
-    let later = match later {
-        Some(later) => {
-            let (main, subagents) = decided_group(domain, names, later.main, &later.subagents);
-            Some(DecidedLlmLater { main, subagents })
-        }
-        None => None,
-    };
+    let first = agent.run.reasons.meets(crate::Reasons::FIRST);
+    let resumes =
+        version(&domain.charters, agent.charter, row.settings.task).expect("the amendment checked its charter").resumes;
+    let group = choice.for_run(first, resumes);
+    let main = decided_main(domain, names, group.main);
+    let subagents = decided_subagents(domain, names, group.subagents);
+    let mut later = None;
+    if (first || resumes)
+        && let Some(next) = &choice.later
+    {
+        later = Some(DecidedLlmLater {
+            main: decided_main(domain, names, next.main),
+            subagents: decided_subagents(domain, names, next.subagents.as_deref()),
+        });
+    }
     Box::new(DecidedLlm { account: choice.account, main, subagents, later })
 }
 
-fn decided_group(
+fn decided_main(domain: &Domain, names: &[SavedEffort], main: Option<ModelEffort>) -> Option<DecidedModel> {
+    Some(decided_model(domain, names, main?))
+}
+
+fn decided_subagents(
     domain: &Domain,
     names: &[SavedEffort],
-    main: ModelEffort,
-    subagents: &[ModelEffort],
-) -> (DecidedModel, Box<[DecidedModel]>) {
+    subagents: Option<&[ModelEffort]>,
+) -> Option<Box<[DecidedModel]>> {
+    let subagents = subagents?;
     let mut selected = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
     for item in subagents {
         selected.push(decided_model(domain, names, *item)).expect("one per selection");
     }
-    (decided_model(domain, names, main), selected.into_boxed())
+    Some(selected.into_boxed())
 }
 
 fn decided_model(domain: &Domain, names: &[SavedEffort], chosen: ModelEffort) -> DecidedModel {
@@ -423,7 +443,12 @@ pub(crate) fn same_choice(
         match (old, new) {
             (None, None) => {}
             (Some(old), Some(new)) => {
-                if old.subagents.len() != new.subagents.len() {
+                let same_subagents = match (old.subagents, new.subagents) {
+                    (Some(old), Some(new)) => old.len() == new.len(),
+                    (None, None) => true,
+                    (Some(_), None) | (None, Some(_)) => false,
+                };
+                if old.main.is_some() != new.main.is_some() || !same_subagents {
                     return false;
                 }
                 for (old, new) in old.selections().zip(new.selections()) {
@@ -513,7 +538,7 @@ impl Domain {
                 Some(_) => subagents.push(chosen).expect("one per charter model"),
             }
         }
-        Some(LlmChoice { later: None, account: None, main: main?, subagents: subagents.into_boxed() })
+        Some(LlmChoice { later: None, account: None, main: Some(main?), subagents: Some(subagents.into_boxed()) })
     }
 
     /// A configured order with no authorized main refuses an omitted choice. An unknown

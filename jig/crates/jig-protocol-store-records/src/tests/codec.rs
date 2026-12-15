@@ -1548,20 +1548,20 @@ fn a_people_choice_keeps_its_account_and_speeds() {
     let mut member = fixtures::people_member();
     member.llm = Some(p::LlmChoice {
         later: Some(p::LlmLater {
-            main: p::ModelEffort {
+            main: Some(p::ModelEffort {
                 model: 1,
                 effort: Some(0),
                 speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-            },
-            subagents: Box::new([p::ModelEffort {
+            }),
+            subagents: Some(Box::new([p::ModelEffort {
                 model: 0,
                 effort: None,
                 speed: Some(skein_lib::Name::from_checked(b"standard").unwrap()),
-            }]),
+            }])),
         }),
         account: Some(42),
-        main: p::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(p::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     let ask = jig_domain_people::PartyIntent::one(
         jig_domain_people::ApplicationScope::Project(1),

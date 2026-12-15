@@ -970,16 +970,20 @@ fn template_fault(
 /// The template choice check against the deployment catalogue.
 #[must_use]
 pub fn choice_valid(models: &[crate::Model], choice: &tasks::LlmChoice) -> bool {
-    if !agents_valid(models, choice.main, &choice.subagents) {
+    for group in choice.groups().into_iter().flatten() {
+        if !agents_valid(models, group.main, group.subagents.unwrap_or_default()) {
+            return false;
+        }
+    }
+    true
+}
+fn agents_valid(models: &[crate::Model], main: Option<tasks::ModelEffort>, subagents: &[tasks::ModelEffort]) -> bool {
+    if subagents.len() > skein_lib::length::usize_of(tasks::MODELS) {
         return false;
     }
-    match &choice.later {
-        Some(later) => agents_valid(models, later.main, &later.subagents),
-        None => true,
-    }
-}
-fn agents_valid(models: &[crate::Model], main: tasks::ModelEffort, subagents: &[tasks::ModelEffort]) -> bool {
-    if subagents.len() > skein_lib::length::usize_of(tasks::MODELS) || !model_choice_valid(models, main) {
+    if let Some(main) = main
+        && !model_choice_valid(models, main)
+    {
         return false;
     }
     for (at, chosen) in subagents.iter().enumerate() {

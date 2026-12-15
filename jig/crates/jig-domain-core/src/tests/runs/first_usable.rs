@@ -99,8 +99,8 @@ fn named_choice() -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 pub(super) fn key(core: &mut Core, limits: &Limits, provider: u32) {
@@ -321,7 +321,7 @@ fn lists_narrow_only_unclaimed_implicit_choices_and_their_previews() {
         );
         assert_eq!(
             core.preview_llm(1, core.settings.current().newest(), tasks::Models::ALL, tasks::Payer::Project(1), 1)
-                .map(|choice| choice.main.model),
+                .map(|choice| choice.main.unwrap().model),
             preview,
             "{label}: a template without a choice previews current availability"
         );
@@ -362,7 +362,7 @@ fn a_named_task_waits_for_its_provider() {
     assert_eq!(core.run_choice(TASK), Err(EMPTY));
     assert_eq!(core.tasks.task(TASK).unwrap().llm().cloned(), Some(named_choice()));
     let shown = document(&core, &limits).llm.unwrap();
-    assert_eq!(shown.first.main.model, named_choice().main.model);
+    assert_eq!(shown.first.main.model, named_choice().main.unwrap().model);
     assert_eq!(shown.first.main.effort.unwrap().as_bytes(), b"low");
 }
 

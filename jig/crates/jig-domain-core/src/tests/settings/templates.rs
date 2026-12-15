@@ -211,7 +211,7 @@ const UNKNOWN_EFFORT: u8 = 2;
 const UNKNOWN_MODEL: u8 = 2;
 
 fn choice(main: tasks::ModelEffort, subagents: &[tasks::ModelEffort]) -> tasks::LlmChoice {
-    tasks::LlmChoice { later: None, account: None, main, subagents: subagents.into() }
+    tasks::LlmChoice { later: None, account: None, main: Some(main), subagents: Some(subagents.into()) }
 }
 
 fn template_settings() -> Config {
@@ -305,7 +305,7 @@ fn compatible_merged_template_choices_are_accepted() {
 
 fn with_later(main: tasks::ModelEffort, later: tasks::ModelEffort) -> tasks::LlmChoice {
     tasks::LlmChoice {
-        later: Some(tasks::LlmLater { main: later, subagents: Box::new([]) }),
+        later: Some(tasks::LlmLater { main: Some(later), subagents: Some(Box::new([])) }),
         ..choice(main, NO_SUBAGENTS)
     }
 }

@@ -39,7 +39,7 @@ fn application_facts_distinguish_person_and_deployment_reads() {
     else {
         panic!("payer's read holds a later account");
     };
-    assert_eq!((choice.account, choice.main.model), (Some(2), 1));
+    assert_eq!((choice.account, choice.main.unwrap().model), (Some(2), 1));
     let Facts::DeploymentAccount(account) = held_facts(&mut engine, &env, Read::DeploymentAccount { provider: 2 })
     else {
         panic!("deployment account answer");

@@ -1184,16 +1184,16 @@ fn remap_template_choices_follow_model_and_effort_names_and_mark_departures() {
         template.llm = Some(tasks::LlmChoice {
             later: None,
             account: None,
-            main: tasks::ModelEffort { model: 0, effort: Some(1), speed: None },
-            subagents: Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }]),
+            main: Some(tasks::ModelEffort { model: 0, effort: Some(1), speed: None }),
+            subagents: Some(Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }])),
         });
         let mut value = Value::Template(Box::new(template));
         remap(&mut value, &moves(&kept, &names), &kept, &names);
         let Value::Template(template) = value else { panic!("template") };
         let choice = template.llm.unwrap();
-        assert_eq!(choice.main, expected);
+        assert_eq!(choice.main, Some(expected));
         assert_eq!(
-            choice.subagents[0],
+            choice.subagents.as_deref().unwrap()[0],
             tasks::ModelEffort { model: tasks::ModelEffort::GONE, effort: None, speed: None }
         );
     }
@@ -1209,17 +1209,17 @@ fn remap_template_later_choices_follow_model_and_effort_names_and_mark_departure
     for (names, main, subagent) in [(moved, effort(1, 0), effort(0, 0)), (departed, gone, gone)] {
         let mut template = template();
         template.llm = Some(tasks::LlmChoice {
-            later: Some(tasks::LlmLater { main: effort(0, 1), subagents: Box::new([effort(1, 1)]) }),
+            later: Some(tasks::LlmLater { main: Some(effort(0, 1)), subagents: Some(Box::new([effort(1, 1)])) }),
             account: None,
-            main: effort(0, 0),
-            subagents: Box::new([]),
+            main: Some(effort(0, 0)),
+            subagents: Some(Box::new([])),
         });
         let mut value = Value::Template(Box::new(template));
         remap(&mut value, &moves(&kept, &names), &kept, &names);
         let Value::Template(template) = value else { panic!("template") };
         let later = template.llm.unwrap().later.unwrap();
-        assert_eq!(later.main, main);
-        assert_eq!(later.subagents.as_ref(), &[subagent]);
+        assert_eq!(later.main, Some(main));
+        assert_eq!(later.subagents.as_deref().unwrap(), &[subagent]);
     }
 }
 

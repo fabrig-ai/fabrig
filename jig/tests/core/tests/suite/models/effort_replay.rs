@@ -84,11 +84,11 @@ impl Talk {
         batch[0].budget = people::Budget::Named;
         batch[0].authority.spend = 20;
         batch[0].llm = Some(people::LlmChoice {
-            main: initial_input(main),
-            subagents: subagents.iter().copied().map(initial_input).collect(),
+            main: Some(initial_input(main)),
+            subagents: Some(subagents.iter().copied().map(initial_input).collect()),
             later: later.map(|(main, subagents)| people::LlmLater {
-                main: initial_input(main),
-                subagents: subagents.iter().copied().map(initial_input).collect(),
+                main: Some(initial_input(main)),
+                subagents: Some(subagents.iter().copied().map(initial_input).collect()),
             }),
             account: None,
         });

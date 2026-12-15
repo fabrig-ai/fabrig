@@ -161,7 +161,6 @@ pub fn live_phase(phase: &tasks::Phase) -> bool {
     }
 }
 
-#[expect(clippy::manual_map, reason = "the translation uses no closures in step code")]
 #[must_use]
 pub fn member(
     authority: &jig_domain_core_vocabulary::authority::Authority,
@@ -206,7 +205,7 @@ pub fn member(
             },
         },
         llm: match &template.llm {
-            Some(choice) => Some(temper_engine_domain_ways::work::models::party(choice.clone())),
+            Some(choice) => temper_engine_domain_ways::work::models::party(choice.clone()),
             None => None,
         },
         cadence: file.cadence.or(template.cadence),

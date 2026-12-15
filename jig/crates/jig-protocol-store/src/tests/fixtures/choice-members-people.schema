@@ -1,0 +1,4 @@
+family jig-store-people 17
+record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
+record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
+record LlmChoice { account: option u32 main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater }

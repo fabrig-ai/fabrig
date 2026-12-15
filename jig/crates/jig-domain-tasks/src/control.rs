@@ -947,6 +947,7 @@ fn check_llm(
     };
     if let Some(choice) = &amendment.llm {
         check(domain, executor, revision, authority, choice, ChoiceSource::Fresh)?;
+        let crate::Executor::Agent { .. } = executor else { return Ok(None) };
         let names = crate::llm::bind(domain, choice);
         if let (Some(kept), Some(kept_names)) = (old.llm, old.effort_names)
             && crate::llm::same_choice(kept, kept_names, choice, &names)
@@ -1073,8 +1074,9 @@ pub(crate) fn apply_amend(
         task.record.agent_mut().expect("cadence admitted for a standing agent").cadence = Some(cadence);
     }
     let replaced_choice = effort_names.is_some();
-    if let Some(llm) = amendment.llm {
-        let agent = task.record.agent_mut().expect("LLM choice admitted for an agent");
+    if let Some(llm) = amendment.llm
+        && let Some(agent) = task.record.agent_mut()
+    {
         if crate::llm::replaces_account(agent.kept_account, &llm) {
             agent.kept_account = None;
         }

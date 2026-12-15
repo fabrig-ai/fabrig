@@ -463,8 +463,8 @@ fn llm(value: Option<Node<'_>>) -> Result<Option<tasks::LlmChoice>, Problem> {
             Some(value) => Some(value.small()?),
             None => None,
         },
-        main: model_effort(value.required(b"main")?)?,
-        subagents: subagents.into_boxed(),
+        main: Some(model_effort(value.required(b"main")?)?),
+        subagents: Some(subagents.into_boxed()),
     }))
 }
 fn model_effort(value: Node<'_>) -> Result<tasks::ModelEffort, Problem> {

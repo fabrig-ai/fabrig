@@ -26,15 +26,21 @@ impl Core {
     ) -> Result<(), tasks::Refusal> {
         let Some(choice) = choice else { return Ok(()) };
         let Some(number) = choice.account else { return Ok(()) };
-        let model = self
-            .settings
-            .configured()
-            .models
-            .get(usize::from(choice.main.model))
-            .ok_or(tasks::Refusal::Llm { model: choice.main.model, why: tasks::LlmFault::Unconfigured })?;
+        let model = match choice.main {
+            Some(main) => Some(
+                self.settings
+                    .configured()
+                    .models
+                    .get(usize::from(main.model))
+                    .ok_or(tasks::Refusal::Llm { model: main.model, why: tasks::LlmFault::Unconfigured })?,
+            ),
+            None => None,
+        };
         let account = self.accounts.account(number).ok_or(refused(number, tasks::AccountWhy::Unknown))?;
-        let provider = self.provider(model).ok_or(refused(number, tasks::AccountWhy::Provider))?;
-        if account.provider() != provider {
+        let provider = account.provider();
+        if let Some(model) = model
+            && self.provider(model) != Some(provider)
+        {
             return Err(refused(number, tasks::AccountWhy::Provider));
         }
         if let Some(payer) = payer
@@ -179,13 +185,11 @@ impl Core {
 }
 
 pub(crate) fn executor(executor: tasks::Executor, choice: Option<&tasks::LlmChoice>) -> Result<(), tasks::Refusal> {
-    if let Some(choice) = choice
-        && choice.account.is_some()
-    {
+    if let Some(choice) = choice {
         match executor {
             tasks::Executor::Agent { .. } => {}
             tasks::Executor::Procedure { .. } | tasks::Executor::Person(_) | tasks::Executor::Job { .. } => {
-                return Err(tasks::Refusal::Llm { model: choice.main.model, why: tasks::LlmFault::Procedure });
+                return choice.non_agent();
             }
         }
     }

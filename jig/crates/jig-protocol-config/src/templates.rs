@@ -460,7 +460,7 @@ fn choice_models(
         }
     }
     match main {
-        Some(main) if whole => Ok(tasks::LlmLater { main, subagents: subagents.into_boxed() }),
+        Some(main) if whole => Ok(tasks::LlmLater { main: Some(main), subagents: Some(subagents.into_boxed()) }),
         Some(_) | None => Err(What::Refers),
     }
 }
@@ -560,10 +560,12 @@ fn charters_models(
     path: &Path,
     problems: &mut Problems,
 ) {
-    if !among(charter, models, choice.main) {
+    if let Some(main) = choice.main
+        && !among(charter, models, main)
+    {
         problems.push(path.member(b"main").member(b"model"), What::Refers);
     }
-    for (index, chosen) in choice.subagents.iter().enumerate() {
+    for (index, chosen) in choice.subagents.as_deref().unwrap_or_default().iter().enumerate() {
         if !among(charter, models, *chosen) {
             problems.push(check::index(&path.member(b"sub_agents"), index).member(b"model"), What::Refers);
         }

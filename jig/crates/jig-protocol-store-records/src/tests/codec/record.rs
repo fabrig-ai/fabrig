@@ -176,9 +176,12 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
         agent.instructions = Some(b"Use the evidence".as_slice().into());
         let model = domain::ModelEffort { model: 1, effort: Some(2), speed: None };
         agent.llm = Some(domain::LlmChoice {
-            main: model,
-            subagents: Box::new([]),
-            later: Some(domain::LlmLater { main: domain::ModelEffort { model: 2, ..model }, subagents: Box::new([]) }),
+            main: Some(model),
+            subagents: Some(Box::new([])),
+            later: Some(domain::LlmLater {
+                main: Some(domain::ModelEffort { model: 2, ..model }),
+                subagents: Some(Box::new([])),
+            }),
             account: Some(31),
         });
         agent.effort_names = Some(Box::new([
@@ -213,8 +216,8 @@ fn an_empty_bound_vocabulary_is_distinct_from_an_absent_vocabulary() {
     let mut row = current_record();
     let agent = row.agent_mut().unwrap();
     agent.llm = Some(domain::LlmChoice {
-        main: domain::ModelEffort { model: 1, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(domain::ModelEffort { model: 1, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
         account: None,
     });
@@ -236,9 +239,9 @@ fn amendment_snapshots_keep_distinct_names_at_the_same_position() {
     let main = domain::ModelEffort { model: 1, effort: Some(0), speed: None };
     let subagent = domain::ModelEffort { model: 2, effort: None, speed: None };
     let choice = domain::LlmChoice {
-        main,
-        subagents: Box::new([subagent]),
-        later: Some(domain::LlmLater { main, subagents: Box::new([]) }),
+        main: Some(main),
+        subagents: Some(Box::new([subagent])),
+        later: Some(domain::LlmLater { main: Some(main), subagents: Some(Box::new([])) }),
         account: Some(41),
     };
     amendment.before.llm = Some(choice.clone());
@@ -530,16 +533,16 @@ fn a_live_task_record_reads_back_whole() {
         record.run_mut().expect("hosted fixture").offered = offered;
         record.agent_mut().expect("agent fixture").llm.as_mut().expect("fixture choice").later =
             Some(domain::LlmLater {
-                main: domain::ModelEffort {
+                main: Some(domain::ModelEffort {
                     model: 7,
                     effort: Some(1),
                     speed: skein_lib::Name::from_checked(b"standard"),
-                },
-                subagents: Box::new([domain::ModelEffort {
+                }),
+                subagents: Some(Box::new([domain::ModelEffort {
                     model: 0,
                     effort: None,
                     speed: skein_lib::Name::from_checked(b"ultrafast"),
-                }]),
+                }])),
             });
         let row = domain::Stored::Live(Box::new(record));
         assert_eq!(saved_tasks(&row), Ok(row));
@@ -661,13 +664,16 @@ fn a_stored_decision_keeps_its_choice_when_present() {
     let model = |name: &[u8]| domain::DecidedModel { model: name.into(), effort: None, speed: None };
     let choice = domain::DecidedLlm {
         account: Some(ACCOUNT),
-        main: domain::DecidedModel {
+        main: Some(domain::DecidedModel {
             effort: Name::from_checked(b"high"),
             speed: Name::from_checked(b"fast"),
             ..model(b"archived")
-        },
-        subagents: Box::new([model(b"helper")]),
-        later: Some(domain::DecidedLlmLater { main: model(b"later"), subagents: Box::new([model(b"later-helper")]) }),
+        }),
+        subagents: Some(Box::new([model(b"helper")])),
+        later: Some(domain::DecidedLlmLater {
+            main: Some(model(b"later")),
+            subagents: Some(Box::new([model(b"later-helper")])),
+        }),
     };
     for llm in [None, Some(Box::new(choice))] {
         let row = activity(domain::Line::Decided { revision: REVISION, proposal: None, llm });
@@ -1422,4 +1428,30 @@ fn live_task_rows_round_trip_marks_and_forced_results() {
     }]);
     let row = live_record(record);
     assert_eq!(saved_tasks(&row), Ok(row));
+}
+
+#[test]
+fn a_live_task_and_its_decision_keep_left_members() {
+    let mut live = fixtures::task_record();
+    let choice = live.agent_mut().unwrap().llm.as_mut().unwrap();
+    choice.later = Some(domain::LlmLater { main: choice.main, subagents: None });
+    choice.main = None;
+    choice.subagents = Some(Box::new([]));
+    let task = domain::Stored::Live(Box::new(live));
+    assert_eq!(saved_tasks(&task), Ok(task));
+
+    let decision = activity(domain::Line::Decided {
+        revision: 3,
+        proposal: None,
+        llm: Some(Box::new(domain::DecidedLlm {
+            account: None,
+            main: None,
+            subagents: Some(Box::new([])),
+            later: Some(domain::DecidedLlmLater {
+                main: Some(domain::DecidedModel { model: Box::new(*b"later"), effort: None, speed: None }),
+                subagents: None,
+            }),
+        })),
+    });
+    assert_eq!(saved_tasks(&decision), Ok(decision));
 }

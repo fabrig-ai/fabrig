@@ -150,7 +150,7 @@ fn a_catalogue_replaces_the_models_a_request_names() {
         else {
             panic!("create operation")
         };
-        assert_eq!(batch.first().unwrap().llm.as_ref().unwrap().main.model, 2);
+        assert_eq!(batch.first().unwrap().llm.as_ref().unwrap().main.unwrap().model, 2);
         let offered = me_models(&mut exchange, 2);
         let added = offered.get(0).unwrap();
         assert_eq!(added.name.as_ref(), NEW);

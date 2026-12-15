@@ -17,10 +17,12 @@ pub fn llm_bytes(choice: Option<&LlmChoice>) -> Option<u64> {
         return Some(0);
     };
     let later = match &choice.later {
-        Some(later) => len_u64(later.subagents.len()),
+        Some(later) => len_u64(later.subagents.as_deref().unwrap_or_default().len()),
         None => 0,
     };
-    len_u64(choice.subagents.len()).checked_add(later)?.checked_mul(u64::try_from(size_of::<ModelEffort>()).ok()?)
+    len_u64(choice.subagents.as_deref().unwrap_or_default().len())
+        .checked_add(later)?
+        .checked_mul(u64::try_from(size_of::<ModelEffort>()).ok()?)
 }
 
 /// Whether an optional choice has the shape a request keeps.
@@ -29,9 +31,9 @@ pub(crate) fn valid(choice: Option<&LlmChoice>) -> bool {
         return true;
     };
     let bound = skein_lib::length::usize_of(MODELS);
-    choice.subagents.len() <= bound
+    choice.subagents.as_deref().unwrap_or_default().len() <= bound
         && match &choice.later {
-            Some(later) => later.subagents.len() <= bound,
+            Some(later) => later.subagents.as_deref().unwrap_or_default().len() <= bound,
             None => true,
         }
 }

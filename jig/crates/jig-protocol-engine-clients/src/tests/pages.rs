@@ -458,15 +458,15 @@ fn a_client_reads_the_decisions_choice_without_a_catalogue() {
         proposal: None,
         llm: Some(Box::new(t::DecidedLlm {
             account: Some(ACCOUNT),
-            main: t::DecidedModel {
+            main: Some(t::DecidedModel {
                 model: MODEL.into(),
                 effort: Name::from_checked(EFFORT),
                 speed: Name::from_checked(SPEED),
-            },
-            subagents: Box::new([t::DecidedModel { model: SUB.into(), effort: None, speed: None }]),
+            }),
+            subagents: Some(Box::new([t::DecidedModel { model: SUB.into(), effort: None, speed: None }])),
             later: Some(t::DecidedLlmLater {
-                main: t::DecidedModel { model: LATER.into(), effort: None, speed: None },
-                subagents: Box::default(),
+                main: Some(t::DecidedModel { model: LATER.into(), effort: None, speed: None }),
+                subagents: Some(Box::default()),
             }),
         })),
     };

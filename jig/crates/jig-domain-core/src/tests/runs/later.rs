@@ -7,8 +7,8 @@ use tasks::{LlmChoice, LlmLater, ModelEffort, Reasons};
 fn first() -> LlmChoice {
     LlmChoice {
         account: Some(0),
-        main: ModelEffort { model: 0, effort: Some(1), speed: None },
-        subagents: Box::new([]),
+        main: Some(ModelEffort { model: 0, effort: Some(1), speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     }
 }
@@ -16,8 +16,8 @@ fn first() -> LlmChoice {
 fn later() -> LlmChoice {
     LlmChoice {
         later: Some(LlmLater {
-            main: ModelEffort { model: 0, effort: Some(0), speed: None },
-            subagents: Box::new([ModelEffort { model: 0, effort: Some(1), speed: None }]),
+            main: Some(ModelEffort { model: 0, effort: Some(0), speed: None }),
+            subagents: Some(Box::new([ModelEffort { model: 0, effort: Some(1), speed: None }])),
         }),
         ..first()
     }
@@ -175,15 +175,82 @@ fn a_partys_choice_carries_its_models_efforts_and_speeds() {
     let standard = Some(skein_lib::Name::from_checked(tasks::STANDARD_SPEED).unwrap());
     let given = people::LlmChoice {
         account: Some(0),
-        main: people::ModelEffort { model: 0, effort: Some(1), speed: fast },
-        subagents: Box::new([]),
+        main: Some(people::ModelEffort { model: 0, effort: Some(1), speed: fast }),
+        subagents: Some(Box::new([])),
         later: Some(people::LlmLater {
-            main: people::ModelEffort { model: 0, effort: Some(0), speed: None },
-            subagents: Box::new([people::ModelEffort { model: 1, effort: None, speed: standard }]),
+            main: Some(people::ModelEffort { model: 0, effort: Some(0), speed: None }),
+            subagents: Some(Box::new([people::ModelEffort { model: 1, effort: None, speed: standard }])),
         }),
     };
     let mut expected = later();
-    expected.main.speed = fast;
-    expected.later.as_mut().unwrap().subagents = Box::new([ModelEffort { model: 1, effort: None, speed: standard }]);
+    expected.main.as_mut().unwrap().speed = fast;
+    expected.later.as_mut().unwrap().subagents =
+        Some(Box::new([ModelEffort { model: 1, effort: None, speed: standard }]));
     assert_eq!(crate::runs::llm::choice(Some(&given)), Some(expected));
+}
+
+#[test]
+fn each_run_resolves_its_choice_member_by_member() {
+    const A1: u8 = 0;
+    const A2: u8 = 1;
+    const B1: u8 = 3;
+    const B2: u8 = 2;
+    const S: u8 = A2;
+    const M: u8 = A2;
+    const T: u8 = A1;
+    const L: u8 = B2;
+    let pick = |model| ModelEffort { model, effort: Some(1), speed: None };
+    let choice = |main, subagents, later| LlmChoice { account: None, main, subagents, later };
+    let later = || Some(LlmLater { main: Some(pick(L)), subagents: None });
+    for (name, given, first, after) in [
+        ("nothing", None, (A1, A2), (B1, S)),
+        ("main", Some(choice(Some(pick(M)), None, None)), (M, A1), (M, S)),
+        ("sub-agents", Some(choice(None, Some(Box::new([pick(T)])), None)), (A1, T), (B1, T)),
+        ("later main", Some(choice(None, None, later())), (A1, A2), (L, S)),
+        ("both mains", Some(choice(Some(pick(M)), None, later())), (M, A1), (L, S)),
+        (
+            "first main and later sub-agents",
+            Some(choice(Some(pick(M)), None, Some(LlmLater { main: None, subagents: Some(Box::new([pick(T)])) }))),
+            (M, A1),
+            (M, T),
+        ),
+        ("first sub-agents and later main", Some(choice(None, Some(Box::new([pick(T)])), later())), (A1, T), (L, T)),
+    ] {
+        let (mut core, limits) = fixture(false);
+        let mut charter = with_later(&core, usize::from(B1));
+        let rows = &core.settings.configured().models;
+        charter.policy.alternatives = Box::new([rows[usize::from(A2)].clone()]);
+        let next = charter.policy.later.as_mut().unwrap();
+        next.alternatives = Box::new([rows[usize::from(B2)].clone()]);
+        next.subagents = Some(Box::new([rows[usize::from(S)].clone()]));
+        install_charter(&mut core, &limits, charter);
+        key(&mut core, &limits, 1);
+        key(&mut core, &limits, 3);
+        let mut new = new_row(&core, 2, tasks::Funder::Period { project: 1, period: 1 }, None);
+        new.llm = given;
+        core.resolve_llm(&limits, core::slice::from_ref(&new), &[]).unwrap();
+        fixtures::make_batch(&mut core, &limits, tasks::Party::Person(1), Box::new([new]));
+        let first_view = core.document_llm(core.tasks.task(2).unwrap()).unwrap();
+        assert_eq!(shown_members(&first_view.first), first, "{name}: first document");
+        assert_eq!(first_view.later.as_ref().map(shown_members), Some(after), "{name}: later preview");
+        assert_eq!(chosen_members(&core, 2), first, "{name}: first run");
+        at_later_wake(&mut core, &limits, 2);
+        assert_eq!(chosen_members(&core, 2), after, "{name}: later run");
+        let after_view = core.document_llm(core.tasks.task(2).unwrap()).unwrap();
+        assert_eq!(shown_members(&after_view.first), after, "{name}: later document");
+        assert!(after_view.later.is_none(), "{name}: no later preview on a later run");
+    }
+}
+
+fn chosen_members(core: &Core, task: u64) -> (u8, u8) {
+    let policy = core.chosen_policy(task);
+    let models = &core.settings.configured().models;
+    let position = |name| u8::try_from(models.iter().position(|model| model.name.as_ref() == name).unwrap()).unwrap();
+    let [subagent] = policy.alternatives.as_ref() else { panic!("one sub-agent") };
+    (position(policy.model.name.as_ref()), position(subagent.name.as_ref()))
+}
+
+fn shown_members(group: &task_tree::TaskLlmGroup) -> (u8, u8) {
+    let [subagent] = group.subagents.as_ref() else { panic!("one sub-agent") };
+    (group.main.model, subagent.model)
 }

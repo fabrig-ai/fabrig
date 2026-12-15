@@ -294,8 +294,14 @@ fn a_sources_endpoint_agrees_from_readiness_through_assignment() {
             );
             let offer = core.offer(tasks::Payer::Project(1), 1, tasks::Models::ALL);
             assert!(offer.as_slice().iter().any(|row| row.model == 0 && row.accounts.as_slice() == [0]));
-            assert_eq!(core.preview_llm(1, 1, tasks::Models::ALL, tasks::Payer::Project(1), 1).unwrap().main.model, 0);
-            assert_eq!(core.account_llm(1, tasks::Models::ALL, tasks::Payer::Project(1), 1, 0).unwrap().main.model, 0);
+            assert_eq!(
+                core.preview_llm(1, 1, tasks::Models::ALL, tasks::Payer::Project(1), 1).unwrap().main.unwrap().model,
+                0
+            );
+            assert_eq!(
+                core.account_llm(1, tasks::Models::ALL, tasks::Payer::Project(1), 1, 0).unwrap().main.unwrap().model,
+                0
+            );
             let choice = core.run_choice(TASK).unwrap();
             assert_eq!((choice.placement.channel, choice.accounts[0].source), (channel, source));
             let (run, grants) = prepare(&mut core, &limits);
@@ -569,8 +575,8 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
     send_task(&mut core, &limits, tasks::Event::Charters { newest: HELD, charters: Box::new([charter]), catalogue });
     let mut row = new_row(&core, WITH_SET, tasks::Funder::Period { project: 1, period: 1 }, None);
     row.llm = Some(tasks::LlmChoice {
-        main: tasks::ModelEffort { model: OWN, effort: Some(OWN_ONLY_EFFORT), speed: None },
-        subagents: Box::default(),
+        main: Some(tasks::ModelEffort { model: OWN, effort: Some(OWN_ONLY_EFFORT), speed: None }),
+        subagents: Some(Box::default()),
         later: None,
         account: None,
     });
@@ -612,7 +618,7 @@ fn chosen_policy_reads_the_prepared_model_after_a_return() {
         },
     );
     let task = core.tasks.task(WITH_SET).expect("claimed task");
-    assert_eq!(task.llm().expect("moved choice").main.model, STOCK);
+    assert_eq!(task.llm().expect("moved choice").main.unwrap().model, STOCK);
     assert_eq!(core.chosen_policy(WITH_SET).model, prepared);
 
     watch_outputs(

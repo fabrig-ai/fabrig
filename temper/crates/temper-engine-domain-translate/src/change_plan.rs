@@ -462,7 +462,7 @@ impl Inputs<'_> {
     pub fn refused_speed(&self, model: u8, choice: &tasks::LlmChoice) -> Option<skein_lib::Name<32>> {
         // Resolving a charter keeps this row's declared speed names and their order.
         let configured = self.core.settings.configured().models.get(usize::from(model));
-        for entry in core::iter::once(&choice.main).chain(&choice.subagents) {
+        for entry in core::iter::once(choice.main.as_ref()?).chain(choice.subagents.as_deref()?) {
             if entry.model != model {
                 continue;
             }

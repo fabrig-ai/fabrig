@@ -971,20 +971,20 @@ fn change_with_role_choices(speeds: bool) -> temper_engine_domain_forge_vocabula
     row.repairs = Some([28; 32]);
     row.producing_llm = Some(LlmChoice {
         later: None,
-        main: ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") },
-        subagents: Box::new([
+        main: Some(ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") }),
+        subagents: Some(Box::new([
             ModelEffort { model: 0, effort: Some(0), speed: named_speed(speeds, b"fast") },
             ModelEffort { model: 2, effort: None, speed: None },
-        ]),
+        ])),
         account: Some(17),
     });
     row.review_llm = Some(LlmChoice {
         later: None,
-        main: ModelEffort { model: 4, effort: Some(2), speed: named_speed(speeds, b"standard") },
-        subagents: Box::new([
+        main: Some(ModelEffort { model: 4, effort: Some(2), speed: named_speed(speeds, b"standard") }),
+        subagents: Some(Box::new([
             ModelEffort { model: 1, effort: None, speed: None },
             ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") },
-        ]),
+        ])),
         account: None,
     });
     row
@@ -5270,7 +5270,7 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
             row.room = Some(random.next_u64());
             let model = ModelEffort { model: 0, effort: None, speed: None };
             row.producing_llm =
-                Some(LlmChoice { account: None, main: model, subagents: Box::new([model]), later: None });
+                Some(LlmChoice { account: None, main: Some(model), subagents: Some(Box::new([model])), later: None });
             row.review_llm = row.producing_llm.clone();
             row.close = Some(b"close".as_slice().into());
             row.merge_result = Some(b"merged".as_slice().into());

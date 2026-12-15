@@ -210,9 +210,9 @@ fn phase(value: &Phase, limits: &Limits) -> Result<(), RestoreCause> {
 }
 
 fn shape(choice: &crate::LlmChoice) -> Result<(), RestoreCause> {
-    count(RestoreBound::Subagents, choice.subagents.len(), crate::MODELS)?;
+    count(RestoreBound::Subagents, choice.subagents.as_deref().unwrap_or_default().len(), crate::MODELS)?;
     if let Some(later) = &choice.later {
-        count(RestoreBound::Subagents, later.subagents.len(), crate::MODELS)?;
+        count(RestoreBound::Subagents, later.subagents.as_deref().unwrap_or_default().len(), crate::MODELS)?;
     }
     Ok(())
 }
@@ -671,7 +671,10 @@ pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[
         && (names.len() > skein_lib::usize_of(crate::SAVED_EFFORTS)
             || !SavedEffort::valid_for(Some(choice), Some(names)))
     {
-        return Err(RestoreCause::LlmChoice { chosen: choice.main, why: RestoreLlmWhy::Effort });
+        return match choice.first_model() {
+            Some(chosen) => Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort }),
+            None => Err(RestoreCause::Accounting),
+        };
     }
     let agent = value.agent().expect("only an agent keeps an LLM choice");
     let version = llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");

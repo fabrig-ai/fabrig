@@ -2566,16 +2566,28 @@ pub fn model_effort_to_domain(record: crate::settings_v3::ModelEffort) -> Result
 pub fn llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::LlmLater) -> Result<crate::settings_v3::LlmLater, crate::settings_v3::Problem> {
     let jig_domain_core_vocabulary::tasks::LlmLater { main: field_000000, subagents: field_000001 } = value;
     Ok(crate::settings_v3::LlmLater {
-        main: model_effort_to_record(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::LLM_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
+        main: match field_000000 {
+            Some(item) => {
                 let converted = model_effort_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::LLM_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = model_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
@@ -2583,16 +2595,28 @@ pub fn llm_later_to_record(value: &jig_domain_core_vocabulary::tasks::LlmLater) 
 pub fn llm_later_to_domain(record: crate::settings_v3::LlmLater) -> Result<jig_domain_core_vocabulary::tasks::LlmLater, crate::settings_v3::Problem> {
     let crate::settings_v3::LlmLater { main: field_000000, subagents: field_000001 } = record;
     Ok(jig_domain_core_vocabulary::tasks::LlmLater {
-        main: model_effort_to_domain(field_000000)?,
-        subagents: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
+        main: match field_000000 {
+            Some(item) => {
                 let converted = model_effort_to_domain(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            Box::from(translated)
+            None => None,
+        },
+        subagents: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = model_effort_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
@@ -2607,16 +2631,28 @@ pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice
             }
             None => None,
         },
-        main: model_effort_to_record(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::LLM_CHOICE_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.as_ref() {
+        main: match field_000001 {
+            Some(item) => {
                 let converted = model_effort_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::settings_v3::paths::LLM_CHOICE_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = model_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         },
         later: match field_000003 {
             Some(item) => {
@@ -2638,16 +2674,28 @@ pub fn llm_choice_to_domain(record: crate::settings_v3::LlmChoice) -> Result<jig
             }
             None => None,
         },
-        main: model_effort_to_domain(field_000001)?,
-        subagents: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
+        main: match field_000001 {
+            Some(item) => {
                 let converted = model_effort_to_domain(item)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            Box::from(translated)
+            None => None,
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = model_effort_to_domain(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
         },
         later: match field_000003 {
             Some(item) => {

@@ -12212,13 +12212,12 @@ pub fn way_requirements_to_domain(record: crate::v25::WayRequirements) -> temper
     }
 }
 
-#[must_use]
-pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> crate::v25::WayGate {
+pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_way::WayGate) -> Result<crate::v25::WayGate, crate::v25::Problem> {
     let temper_engine_domain_forge_vocabulary::change_way::WayGate { llm: field_000000, name: field_000001, defaults: field_000002, charter: field_000003, path_only: field_000004, blocking: field_000005, freshness: field_000006, lens: field_000007, max_verdicts: field_000008, doing: field_000009 } = value;
-    crate::v25::WayGate {
+    Ok(crate::v25::WayGate {
         llm: match field_000000 {
             Some(item) => {
-                let converted = crate::records::by_hand::llm_choice_to_record(item);
+                let converted = crate::records::by_hand::llm_choice_to_record(item)?;
                 Some(converted)
             }
             None => None,
@@ -12250,7 +12249,7 @@ pub fn way_gate_to_record(value: &temper_engine_domain_forge_vocabulary::change_
             }
             None => None,
         }
-    }
+    })
 }
 
 #[must_use]
@@ -12442,7 +12441,7 @@ pub fn change_way_to_record(value: &temper_engine_domain_forge_vocabulary::chang
             let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::CHANGE_WAY_GATES.problem(skein_codec::Reason::Bound)) };
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.as_ref() {
-                let converted = way_gate_to_record(item);
+                let converted = way_gate_to_record(item)?;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
@@ -12709,14 +12708,14 @@ pub fn change_cold_to_record(value: &temper_engine_domain_forge_vocabulary::Chan
         review_charter: *field_000017,
         producing_llm: match field_000018 {
             Some(item) => {
-                let converted = crate::records::by_hand::llm_choice_to_record(item);
+                let converted = crate::records::by_hand::llm_choice_to_record(item)?;
                 Some(converted)
             }
             None => None,
         },
         review_llm: match field_000019 {
             Some(item) => {
-                let converted = crate::records::by_hand::llm_choice_to_record(item);
+                let converted = crate::records::by_hand::llm_choice_to_record(item)?;
                 Some(converted)
             }
             None => None,

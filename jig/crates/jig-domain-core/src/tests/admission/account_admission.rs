@@ -48,8 +48,8 @@ fn choice() -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: Some(ACCOUNT),
-        main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 #[test]

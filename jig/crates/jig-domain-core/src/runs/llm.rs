@@ -1,10 +1,10 @@
-//! A task's named or current default LLM choice (domain/tasks/README.md, section 3;
+//! A task's named or current default LLM choice (domain/tasks/models.md, 7;
 //! domain/engine/executors.md, 1).
 
+pub(crate) use jig_domain_core_vocabulary::runs::llm::party_choice as choice;
 pub use jig_domain_core_vocabulary::runs::llm::*;
 
 use alloc::boxed::Box;
-use jig_domain_people as people;
 use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
 
@@ -17,6 +17,15 @@ pub(crate) struct Beyond {
     pub number: u32,
     pub model: Model,
     pub withdrawn: bool,
+}
+
+/// A run's complete selection and which members still take charter efforts and speeds.
+#[derive(Debug)]
+pub(crate) struct ResolvedLlm {
+    pub(crate) main: tasks::ModelEffort,
+    pub(crate) subagents: Box<[tasks::ModelEffort]>,
+    charter_main: bool,
+    charter_subagents: bool,
 }
 
 impl Core {
@@ -86,68 +95,103 @@ impl Core {
         Ok(())
     }
 
-    /// Which models and retained tokens the next run takes, before resolving efforts.
-    /// A default choice selects the first usable main (domain/accounts-uses.md, 1.3).
-    pub(crate) fn next_llm(&self, row: &tasks::TaskRecord) -> Option<tasks::LlmChoice> {
-        self.task_llm(row, row.settings.run.unwrap_or(row.settings.task), true)
+    fn llm_policy(&self, charter: u32, revision: u32) -> Option<&RunPolicy> {
+        Some(&self.charter_at(charter, revision)?.policy)
     }
 
-    /// The document reads the task revision, not the prepared run’s pin. A task given none
-    /// names no model when no candidate serves it (domain/accounts-uses.md, 1.3).
+    /// Which models and retained tokens the next run takes, before resolving efforts.
+    pub(crate) fn next_llm(&self, row: &tasks::TaskRecord) -> Option<ResolvedLlm> {
+        let agent = row.agent()?;
+        let revision = row.settings.run.unwrap_or(row.settings.task);
+        let policy = self.llm_policy(agent.charter, revision);
+        let first = agent.run.reasons.meets(tasks::Reasons::FIRST);
+        self.task_llm(row, revision, policy, first, true)
+    }
+
+    /// The document reads the task revision, not the prepared run’s pin.
     pub(crate) fn document_llm(&self, row: &tasks::TaskRecord) -> Option<TaskLlm> {
         let agent = row.agent()?;
         let revision = row.settings.task;
-        let choice = self.task_llm(row, revision, false)?;
-        let policy = match self.charter_at(agent.charter, revision) {
-            Some(charter) => Some(&charter.policy),
-            None => None,
+        let policy = self.llm_policy(agent.charter, revision);
+        let first_run = agent.run.reasons.meets(tasks::Reasons::FIRST);
+        let (resumes, has_later) = match policy {
+            Some(policy) => (policy.resume, policy.takes_later(false)),
+            None => (true, false),
         };
+        let chosen = self.task_llm(row, revision, policy, first_run, false)?;
         let archived = if let tasks::Phase::Ended(_) = row.phase { row.effort_names().is_some() } else { false };
         let mut selection = Selection {
             settings: self.settings.configured(),
             policy,
             efforts: Efforts::of(row),
-            later: false,
+            later: has_later && !first_run,
             named: None,
         };
-        if let Some(policy) = policy {
-            selection.later = policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST));
-        }
-        let first = selection.document_group(choice.main, &choice.subagents, archived)?;
+        let first = selection.document_group(&chosen, archived)?;
+        let (account, given_later) = match &agent.llm {
+            Some(choice) => (choice.account, choice.later.as_ref()),
+            None => (None, None),
+        };
         let mut later = None;
-        if let Some(group) = choice.later {
-            later = Some(selection.document_group(group.main, &group.subagents, archived)?);
-        } else if agent.llm.is_none()
-            && !selection.later
-            && let Some(policy) = policy
-            && policy.takes_later(false)
-            && let Some(group) = self.phase_llm(row, revision, policy, true, false)
+        if (first_run || resumes)
+            && let Some(group) = given_later
+        {
+            // Kept choices can still show their named later group after a move to a resuming charter.
+            if resumes {
+                if let (Some(main), Some(subagents)) = (group.main, group.subagents.as_deref()) {
+                    let kept = ResolvedLlm {
+                        main,
+                        subagents: subagents.into(),
+                        charter_main: false,
+                        charter_subagents: false,
+                    };
+                    later = Some(selection.document_group(&kept, archived)?);
+                }
+            } else {
+                selection.later = has_later;
+                let other = self.task_llm(row, revision, policy, false, false);
+                later = match other {
+                    Some(other) if !other.charter_main && !other.charter_subagents => {
+                        Some(selection.document_group(&other, archived)?)
+                    }
+                    Some(other) => selection.document_group(&other, archived),
+                    None => None,
+                };
+            }
+        } else if first_run
+            && (chosen.charter_main || chosen.charter_subagents)
+            && has_later
+            && let Some(other) = self.task_llm(row, revision, policy, false, false)
         {
             selection.later = true;
-            later = selection.document_group(group.main, &group.subagents, archived);
+            later = selection.document_group(&other, archived);
         }
-        Some(TaskLlm { first, later, account: choice.account })
+        Some(TaskLlm { first, later, account })
     }
 
-    fn task_llm(&self, row: &tasks::TaskRecord, revision: u32, fallback: bool) -> Option<tasks::LlmChoice> {
+    fn task_llm(
+        &self,
+        row: &tasks::TaskRecord,
+        revision: u32,
+        policy: Option<&RunPolicy>,
+        first: bool,
+        fallback: bool,
+    ) -> Option<ResolvedLlm> {
         let agent = row.agent()?;
-        let charter = agent.charter;
-        if let Some(choice) = &agent.llm {
-            let resumes = match self.charter_at(charter, revision) {
-                Some(charter) => charter.policy.resume,
-                None => true,
-            };
-            let (main, subagents, later) = choice.for_run(agent.run.reasons.meets(tasks::Reasons::FIRST), resumes);
-            return Some(tasks::LlmChoice {
-                account: choice.account,
+        let named = match &agent.llm {
+            Some(choice) => choice.for_run(first, resumes(policy)),
+            None => jig_domain_contract::ops::LlmGroup { main: None, subagents: None },
+        };
+        let main = named.main;
+        if let (Some(main), Some(subagents)) = (main, named.subagents) {
+            return Some(ResolvedLlm {
                 main,
                 subagents: subagents.into(),
-                later: later.cloned(),
+                charter_main: false,
+                charter_subagents: false,
             });
         }
-        let policy = &self.charter_at(charter, revision)?.policy;
-        let later = policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST));
-        self.phase_llm(row, revision, policy, later, fallback)
+        self.phase_llm(row, revision, policy?, named, first, fallback)
     }
 
     fn phase_llm(
@@ -155,31 +199,45 @@ impl Core {
         row: &tasks::TaskRecord,
         revision: u32,
         policy: &RunPolicy,
-        later: bool,
+        named: jig_domain_contract::ops::LlmGroup<'_>,
+        first: bool,
         fallback: bool,
-    ) -> Option<tasks::LlmChoice> {
+    ) -> Option<ResolvedLlm> {
         let agent = row.agent()?;
         let allowed = row.authority.models;
-        let mut choice = self.tasks.default_llm_at(agent.charter, revision, allowed, later)?;
-        let payer = self.tasks.payer(row.number)?;
-        let subagents = policy.phase_subagents(later);
-        // With one candidate the account ladder cannot change the run's main.
-        // The document still probes whether an account serves it.
-        if !fallback || !choice.subagents.is_empty() {
-            let candidates = candidates(&choice);
-            let selected = self.phase_main(row, payer, policy, later, candidates.as_slice());
-            if !fallback && selected.is_none() {
-                return None;
+        let later = policy.takes_later(first);
+        let order = self.tasks.default_llm_at(agent.charter, revision, allowed, later);
+        let candidates = match order {
+            Some(order) => candidates(&order),
+            None => List::with_capacity(0),
+        };
+        let main = match named.main {
+            Some(main) => main,
+            // With one candidate the account ladder cannot change the run's main.
+            // The document still probes whether an account serves it.
+            None if fallback && candidates.len() == 1 => *candidates.as_slice().first()?,
+            None => {
+                let payer = self.tasks.payer(row.number)?;
+                match self.phase_main(row, payer, policy, later, candidates.as_slice()) {
+                    Some(main) => main,
+                    None if fallback => *candidates.as_slice().first()?,
+                    None => return None,
+                }
             }
-            choice.main = selected.unwrap_or(choice.main);
-            if subagents.is_none() {
-                return Some(with_main(choice, candidates.as_slice()));
-            }
-        }
-        if let Some(subagents) = subagents {
-            choice.subagents = self.phase_subagents(allowed, subagents);
-        }
-        Some(choice)
+        };
+        let subagents = match named.subagents {
+            Some(subagents) => subagents.into(),
+            None => match policy.phase_subagents(later) {
+                Some(subagents) => self.phase_subagents(allowed, subagents),
+                None => order_subagents(main, candidates.as_slice()),
+            },
+        };
+        Some(ResolvedLlm {
+            main,
+            subagents,
+            charter_main: named.main.is_none(),
+            charter_subagents: named.subagents.is_none(),
+        })
     }
 
     fn phase_subagents(&self, allowed: tasks::Models, subagents: &[Model]) -> Box<[tasks::ModelEffort]> {
@@ -266,7 +324,7 @@ impl Core {
         for candidate in &candidates {
             for offered in &offer {
                 if offered.model == candidate.model {
-                    choice.main = *candidate;
+                    choice.main = Some(*candidate);
                     choice.account = None;
                     return Some(defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
                 }
@@ -547,71 +605,52 @@ fn in_list<'a>(models: &'a [Model], name: &[u8]) -> Option<&'a Model> {
     None
 }
 
+fn resumes(policy: Option<&RunPolicy>) -> bool {
+    match policy {
+        Some(policy) => policy.resume,
+        None => true,
+    }
+}
+
 pub(super) fn candidates(choice: &tasks::LlmChoice) -> List<tasks::ModelEffort> {
-    let count = choice.subagents.len().checked_add(1).expect("bounded charter order");
+    let subagents = choice.subagents.as_deref().unwrap_or_default();
+    let count = subagents.len().checked_add(1).expect("bounded charter order");
     let mut candidates = List::with_capacity(u32::try_from(count).expect("bounded charter order"));
-    candidates.push(choice.main).expect("charter main");
-    for candidate in &choice.subagents {
+    if let Some(main) = choice.main {
+        candidates.push(main).expect("charter main");
+    }
+    for candidate in subagents {
         candidates.push(*candidate).expect("charter models");
     }
     candidates
 }
 
-fn with_main(mut choice: tasks::LlmChoice, candidates: &[tasks::ModelEffort]) -> tasks::LlmChoice {
-    let count = candidates.len().saturating_sub(1);
-    let mut others = List::with_capacity(u32::try_from(count).expect("bounded charter alternatives"));
+fn order_subagents(main: tasks::ModelEffort, candidates: &[tasks::ModelEffort]) -> Box<[tasks::ModelEffort]> {
+    let mut others = List::with_capacity(u32::try_from(candidates.len()).expect("bounded charter alternatives"));
     for candidate in candidates {
-        if candidate.model != choice.main.model {
+        if candidate.model != main.model {
             others.push(*candidate).expect("charter alternatives");
         }
     }
-    choice.subagents = others.into_boxed();
-    choice
+    others.into_boxed()
 }
 
 /// Template previews are still expressed in their input catalogue's positions.
 pub(super) fn defaults(
     settings: &Settings,
     policy: &RunPolicy,
-    choice: tasks::LlmChoice,
+    mut choice: tasks::LlmChoice,
     candidates: &[tasks::ModelEffort],
 ) -> tasks::LlmChoice {
-    let mut choice = with_main(choice, candidates);
-    preview_effort(settings, policy, &mut choice.main);
-    for candidate in &mut choice.subagents {
-        preview_effort(settings, policy, candidate);
+    if let Some(main) = &mut choice.main {
+        let mut subagents = order_subagents(*main, candidates);
+        preview_effort(settings, policy, main);
+        for candidate in &mut subagents {
+            preview_effort(settings, policy, candidate);
+        }
+        choice.subagents = Some(subagents);
     }
     choice
-}
-
-/// A party's LLM choice as tasks keeps it, models and efforts by position and speeds by name.
-/// Tasks checks it when it makes or amends the task (domain/tasks/README.md, section 3).
-pub(crate) fn choice(value: Option<&people::LlmChoice>) -> Option<tasks::LlmChoice> {
-    let value = value?;
-    let later = match &value.later {
-        Some(later) => {
-            Some(tasks::LlmLater { main: model_effort(later.main), subagents: model_efforts(&later.subagents) })
-        }
-        None => None,
-    };
-    Some(tasks::LlmChoice {
-        later,
-        account: value.account,
-        main: model_effort(value.main),
-        subagents: model_efforts(&value.subagents),
-    })
-}
-
-fn model_efforts(values: &[people::ModelEffort]) -> Box<[tasks::ModelEffort]> {
-    let mut result = List::with_capacity(u32::try_from(values.len()).expect("people bounds sub-agents"));
-    for value in values {
-        result.push(model_effort(*value)).expect("same number of sub-agents");
-    }
-    result.into_boxed()
-}
-
-fn model_effort(value: people::ModelEffort) -> tasks::ModelEffort {
-    tasks::ModelEffort { model: value.model, effort: value.effort, speed: value.speed }
 }
 
 #[derive(Clone, Copy)]
@@ -728,11 +767,11 @@ struct Selection<'a> {
 }
 
 impl Selection<'_> {
-    fn chosen(&self, choice: &tasks::LlmChoice) -> Option<RunPolicy> {
-        let main = self.model(choice.main, false)?;
+    fn chosen(&self, choice: &ResolvedLlm) -> Option<RunPolicy> {
+        let main = self.model(choice.main, false, choice.charter_main)?;
         let mut alternatives = List::with_capacity(u32::try_from(choice.subagents.len()).expect("bounded sub-agents"));
         for subagent in &choice.subagents {
-            alternatives.push(self.model(*subagent, true)?).expect("same capacity");
+            alternatives.push(self.model(*subagent, true, choice.charter_subagents)?).expect("same capacity");
         }
         let mut chosen = self.policy?.clone();
         chosen.model = main;
@@ -742,9 +781,9 @@ impl Selection<'_> {
         Some(chosen)
     }
 
-    fn held_model(&self, name: &[u8], subagent: bool) -> Option<&Model> {
+    fn held_model(&self, name: &[u8], subagent: bool, efforts: Efforts<'_>) -> Option<&Model> {
         let policy = self.policy?;
-        match self.efforts {
+        match efforts {
             Efforts::Charter => {
                 if subagent && let Some(models) = policy.phase_subagents(self.later) {
                     return in_list(models, name);
@@ -762,11 +801,15 @@ impl Selection<'_> {
         }
     }
 
-    fn model(&self, chosen: tasks::ModelEffort, subagent: bool) -> Option<Model> {
+    fn member_efforts(&self, charter: bool) -> Efforts<'_> {
+        if charter { Efforts::Charter } else { self.efforts }
+    }
+
+    fn model(&self, chosen: tasks::ModelEffort, subagent: bool, charter: bool) -> Option<Model> {
+        let efforts = self.member_efforts(charter);
         let configured = self.settings.models.get(usize::from(chosen.model))?;
-        let held = self.held_model(&configured.name, subagent)?;
-        let effort =
-            self.efforts.resolve(chosen, Some(held)).expect("the live choice fits its held effort declaration");
+        let held = self.held_model(&configured.name, subagent, efforts)?;
+        let effort = efforts.resolve(chosen, Some(held)).expect("the live choice fits its held effort declaration");
         let mut model = held.clone();
         model.effort = match effort {
             Some(effort) => Some(bytes::copy_of(effort.as_bytes())),
@@ -779,7 +822,7 @@ impl Selection<'_> {
             } else {
                 model.speed = Some(model.speed_named(name)?.name.clone());
             }
-        } else if let Efforts::Kept(_) | Efforts::Unbound = self.efforts {
+        } else if let Efforts::Kept(_) | Efforts::Unbound = efforts {
             let policy = self.policy?;
             let lists = PhaseModels { policy, named: self.named, later: self.later };
             let mut speed_from = lists.named_model(self.later, &model.name);
@@ -793,29 +836,33 @@ impl Selection<'_> {
         Some(model)
     }
 
-    fn document_group(
-        &self,
-        main: tasks::ModelEffort,
-        subagents: &[tasks::ModelEffort],
-        archived: bool,
-    ) -> Option<TaskLlmGroup> {
-        let main = self.document_model(main, false, archived)?;
-        let mut shown = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
-        for subagent in subagents {
-            shown.push(self.document_model(*subagent, true, archived)?).expect("same capacity");
+    fn document_group(&self, choice: &ResolvedLlm, archived: bool) -> Option<TaskLlmGroup> {
+        let main = self.document_model(choice.main, false, choice.charter_main, archived)?;
+        let mut shown = List::with_capacity(u32::try_from(choice.subagents.len()).expect("bounded sub-agents"));
+        for subagent in &choice.subagents {
+            shown
+                .push(self.document_model(*subagent, true, choice.charter_subagents, archived)?)
+                .expect("same capacity");
         }
         Some(TaskLlmGroup { main, subagents: shown.into_boxed() })
     }
 
-    fn document_model(&self, chosen: tasks::ModelEffort, subagent: bool, archived: bool) -> Option<TaskModel> {
+    fn document_model(
+        &self,
+        chosen: tasks::ModelEffort,
+        subagent: bool,
+        charter: bool,
+        archived: bool,
+    ) -> Option<TaskModel> {
+        let efforts = self.member_efforts(charter);
         let held = match self.settings.models.get(usize::from(chosen.model)) {
-            Some(configured) if !configured.is_hole() => self.held_model(&configured.name, subagent),
+            Some(configured) if !configured.is_hole() => self.held_model(&configured.name, subagent, efforts),
             // A stock return leaves ended choices at their recorded number. The
             // saved name can still be read even when the catalogue has a hole.
             Some(_) | None if archived => None,
             Some(_) | None => return None,
         };
-        let effort = self.efforts.resolve(chosen, held).ok()?;
+        let effort = efforts.resolve(chosen, held).ok()?;
         Some(TaskModel { model: chosen.model, effort, speed: chosen.speed })
     }
 }

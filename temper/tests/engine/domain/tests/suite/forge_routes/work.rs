@@ -317,7 +317,7 @@ fn main_model(model: u8, effort: u8, speed: Option<&[u8]>) -> tasks::ModelEffort
 }
 
 fn main_choice(main: tasks::ModelEffort) -> tasks::LlmChoice {
-    tasks::LlmChoice { account: None, main, subagents: Box::new([]), later: None }
+    tasks::LlmChoice { account: None, main: Some(main), subagents: Some(Box::new([])), later: None }
 }
 
 #[test]
@@ -329,9 +329,9 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
     );
     let recipe = tasks::LlmChoice {
         account: None,
-        main: main_model(1, MEDIUM, Some(b"standard")),
-        subagents: Box::new([main_model(0, LOW, None)]),
-        later: Some(tasks::LlmLater { main: main_model(1, HIGH, None), subagents: Box::new([]) }),
+        main: Some(main_model(1, MEDIUM, Some(b"standard"))),
+        subagents: Some(Box::new([main_model(0, LOW, None)])),
+        later: Some(tasks::LlmLater { main: Some(main_model(1, HIGH, None)), subagents: Some(Box::new([])) }),
     };
     let whole = main_choice(main_model(0, LOW, None));
     for (key, model, effort, speed, expected, notices) in [
@@ -341,7 +341,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             Some("gpt-6.1-sol"),
             None,
             None,
-            tasks::LlmChoice { main: main_model(0, HIGH, None), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(0, HIGH, None)), ..recipe.clone() },
             &[],
         ),
         (
@@ -349,7 +349,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             None,
             Some("low"),
             None,
-            tasks::LlmChoice { main: main_model(1, LOW, Some(b"standard")), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(1, LOW, Some(b"standard"))), ..recipe.clone() },
             &[],
         ),
         (
@@ -365,7 +365,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             Some("gpt-6.1-sol"),
             None,
             Some("standard"),
-            tasks::LlmChoice { main: main_model(0, HIGH, Some(b"standard")), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(0, HIGH, Some(b"standard"))), ..recipe.clone() },
             &[],
         ),
         (

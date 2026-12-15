@@ -173,12 +173,24 @@ struct ReturnSelection<'a> {
 
 impl ReturnSelection<'_> {
     fn group(&self, group: LlmGroup<'_>, names: &mut List<SavedEffort>) -> LlmLater {
-        let main = self.select(group.main, names);
-        let mut subagents = List::with_capacity(u32::try_from(group.subagents.len()).expect("bounded subagents"));
-        for chosen in group.subagents {
-            subagents.push(self.select(*chosen, names)).expect("one per selection");
+        let main = match group.main {
+            Some(main) => Some(self.select(main, names)),
+            None => None,
+        };
+        LlmLater { main, subagents: self.subagents(group.subagents, names) }
+    }
+
+    fn subagents(
+        &self,
+        subagents: Option<&[ModelEffort]>,
+        names: &mut List<SavedEffort>,
+    ) -> Option<Box<[ModelEffort]>> {
+        let subagents = subagents?;
+        let mut selected = List::with_capacity(u32::try_from(subagents.len()).expect("bounded subagents"));
+        for chosen in subagents {
+            selected.push(self.select(*chosen, names)).expect("one per selection");
         }
-        LlmLater { main, subagents: subagents.into_boxed() }
+        Some(selected.into_boxed())
     }
 
     fn select(&self, chosen: ModelEffort, names: &mut List<SavedEffort>) -> ModelEffort {

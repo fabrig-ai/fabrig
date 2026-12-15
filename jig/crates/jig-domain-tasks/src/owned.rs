@@ -10,16 +10,20 @@ use alloc::boxed::Box;
 use core::mem::{size_of, size_of_val};
 
 fn decision_llm_bytes(choice: &crate::DecidedLlm) -> Option<u64> {
-    let mut total =
-        bytes(size_of::<crate::DecidedLlm>())?.checked_add(decision_models_bytes(&choice.main, &choice.subagents)?)?;
+    let mut total = bytes(size_of::<crate::DecidedLlm>())?
+        .checked_add(decision_models_bytes(choice.main.as_ref(), choice.subagents.as_deref().unwrap_or_default())?)?;
     if let Some(later) = &choice.later {
-        total = total.checked_add(decision_models_bytes(&later.main, &later.subagents)?)?;
+        total = total
+            .checked_add(decision_models_bytes(later.main.as_ref(), later.subagents.as_deref().unwrap_or_default())?)?;
     }
     Some(total)
 }
 
-fn decision_models_bytes(main: &crate::DecidedModel, subagents: &[crate::DecidedModel]) -> Option<u64> {
-    let mut total = bytes(main.model.len())?.checked_add(bytes(size_of_val(subagents))?)?;
+fn decision_models_bytes(main: Option<&crate::DecidedModel>, subagents: &[crate::DecidedModel]) -> Option<u64> {
+    let mut total = bytes(size_of_val(subagents))?;
+    if let Some(main) = main {
+        total = total.checked_add(bytes(main.model.len())?)?;
+    }
     for subagent in subagents {
         total = total.checked_add(bytes(subagent.model.len())?)?;
     }
@@ -188,9 +192,9 @@ pub fn batch_bytes(batch: &[crate::New]) -> Option<u64> {
 fn llm_bytes(llm: Option<&crate::LlmChoice>) -> Option<u64> {
     match llm {
         Some(choice) => {
-            let first = bytes(size_of_val(&*choice.subagents))?;
+            let first = bytes(size_of_val(choice.subagents.as_deref().unwrap_or_default()))?;
             match &choice.later {
-                Some(later) => first.checked_add(bytes(size_of_val(&*later.subagents))?),
+                Some(later) => first.checked_add(bytes(size_of_val(later.subagents.as_deref().unwrap_or_default()))?),
                 None => Some(first),
             }
         }

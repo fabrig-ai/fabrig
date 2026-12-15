@@ -18,9 +18,9 @@ pub struct ModelEffort {
 pub struct LlmChoice {
     /// Creator preference, separate from the task's last successfully claimed account.
     pub account: Option<u32>,
-    pub main: ModelEffort,
+    pub main: Option<ModelEffort>,
     /// Bounded at admission.
-    pub subagents: Box<[ModelEffort]>,
+    pub subagents: Option<Box<[ModelEffort]>>,
     pub later: Option<LlmLater>,
 }
 
@@ -28,9 +28,9 @@ pub struct LlmChoice {
 /// (jig/docs/design/domain/tasks/README.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmLater {
-    pub main: ModelEffort,
+    pub main: Option<ModelEffort>,
     /// Each named once; bounded at admission.
-    pub subagents: Box<[ModelEffort]>,
+    pub subagents: Option<Box<[ModelEffort]>>,
 }
 
 /// A literal ALL or a frozen mask into its record's model-name context (jig/docs/design/protocol/store/records.md, 1).

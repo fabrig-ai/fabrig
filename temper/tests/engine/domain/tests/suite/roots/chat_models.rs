@@ -100,7 +100,8 @@ fn configured_chat_world(
                 .iter_mut()
                 .find(|row| row.number == CHAT_TEMPLATE)
                 .expect("chat template");
-            chat.llm = Some(tasks::LlmChoice { account: None, main, subagents: Box::new([]), later: None });
+            chat.llm =
+                Some(tasks::LlmChoice { account: None, main: Some(main), subagents: Some(Box::new([])), later: None });
         }
         let settings = &mut config.core.settings;
         let base = &settings.llm_providers.providers[0];
@@ -181,7 +182,7 @@ fn me(world: &mut World) -> documents::FrameProjectRole {
 }
 
 fn preview(project: &documents::FrameProjectRole) -> Option<tasks::ModelEffort> {
-    project.defaults.iter().find(|(template, _)| *template == CHAT_TEMPLATE).map(|(_, choice)| choice.main)
+    project.defaults.iter().find(|(template, _)| *template == CHAT_TEMPLATE).and_then(|(_, choice)| choice.main)
 }
 
 fn start(world: &mut World, llm: Option<engine::WorkLlm>) -> u64 {
@@ -192,7 +193,7 @@ fn start(world: &mut World, llm: Option<engine::WorkLlm>) -> u64 {
 }
 
 fn selection(world: &World, task: u64) -> Option<tasks::ModelEffort> {
-    live_task(world, task).llm().map(|choice| choice.main)
+    live_task(world, task).llm().and_then(|choice| choice.main)
 }
 
 fn assert_run_model(world: &mut World, task: u64, name: &[u8], effort: &[u8], speed: Option<&[u8]>) {

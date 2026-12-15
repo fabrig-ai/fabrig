@@ -115,15 +115,15 @@ pub struct DecidedProposal {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedLlm {
     pub account: Option<u32>,
-    pub main: DecidedModel,
-    pub subagents: Box<[DecidedModel]>,
+    pub main: Option<DecidedModel>,
+    pub subagents: Option<Box<[DecidedModel]>>,
     pub later: Option<DecidedLlmLater>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DecidedLlmLater {
-    pub main: DecidedModel,
-    pub subagents: Box<[DecidedModel]>,
+    pub main: Option<DecidedModel>,
+    pub subagents: Option<Box<[DecidedModel]>>,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

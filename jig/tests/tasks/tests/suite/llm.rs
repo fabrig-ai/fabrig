@@ -18,11 +18,14 @@ fn speed(model: ModelEffort, name: &[u8]) -> ModelEffort {
 }
 
 fn choice(main: ModelEffort, subagents: &[ModelEffort]) -> LlmChoice {
-    LlmChoice { later: None, account: None, main, subagents: subagents.into() }
+    LlmChoice { later: None, account: None, main: Some(main), subagents: Some(subagents.into()) }
 }
 
 fn later(main: ModelEffort, subagents: &[ModelEffort]) -> LlmChoice {
-    LlmChoice { later: Some(LlmLater { main, subagents: subagents.into() }), ..choice(effort(0, Some(0)), &[]) }
+    LlmChoice {
+        later: Some(LlmLater { main: Some(main), subagents: Some(subagents.into()) }),
+        ..choice(effort(0, Some(0)), &[])
+    }
 }
 
 fn allowing(models: u64) -> Authority {
@@ -84,7 +87,7 @@ fn refused(reply: &Reply, model: u8, why: LlmFault) {
 fn a_choice_is_kept_through_a_restart_amended_and_given_to_a_delegate() {
     let mut world = World::new(71, LIMITS);
     let first = LlmChoice {
-        later: Some(LlmLater { main: effort(2, Some(0)), subagents: Box::new([effort(1, None)]) }),
+        later: Some(LlmLater { main: Some(effort(2, Some(0))), subagents: Some(Box::new([effort(1, None)])) }),
         ..choice(effort(0, Some(1)), &[effort(1, None), effort(2, Some(0))])
     };
     assert_eq!(world.make(LLM_REQUESTER, vec![chosen(1, 0b111, first.clone())]), Reply::Made(vec![1]));
@@ -161,7 +164,7 @@ fn a_choice_is_refused_naming_its_first_failing_model_and_why() {
             Executor::Agent { charter: 2 },
             0b1111,
             LlmChoice {
-                later: Some(LlmLater { main: effort(3, None), subagents: Box::new([]) }),
+                later: Some(LlmLater { main: Some(effort(3, None)), subagents: Some(Box::new([])) }),
                 ..choice(effort(3, None), &[])
             },
             3,

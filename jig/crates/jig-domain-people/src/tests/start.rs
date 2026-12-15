@@ -1055,8 +1055,8 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     amendment.llm = Some(LlmChoice {
                         later: None,
                         account: None,
-                        main: ModelEffort { model: 255, effort: Some(255), speed: None },
-                        subagents: copies(ModelEffort { model: 255, effort: None, speed: None }, MODELS + extra),
+                        main: Some(ModelEffort { model: 255, effort: Some(255), speed: None }),
+                        subagents: Some(copies(ModelEffort { model: 255, effort: None, speed: None }, MODELS + extra)),
                     });
                     env.limits.amendment_bytes = 4096;
                     (
@@ -1085,9 +1085,9 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     let mut amendment = fixtures::unchanged(b"");
                     amendment.llm = Some(LlmChoice {
                         account: None,
-                        main: chosen,
-                        subagents: Box::new([chosen]),
-                        later: Some(LlmLater { main: chosen, subagents: Box::new([chosen]) }),
+                        main: Some(chosen),
+                        subagents: Some(Box::new([chosen])),
+                        later: Some(LlmLater { main: Some(chosen), subagents: Some(Box::new([chosen])) }),
                     });
                     env.limits.amendment_bytes = held - extra;
                     (
@@ -1112,12 +1112,15 @@ fn selected_nested_causes_keep_the_outer_stored_key_and_first_fit_order() {
                     let mut amendment = fixtures::unchanged(b"");
                     amendment.llm = Some(LlmChoice {
                         later: Some(LlmLater {
-                            main: ModelEffort { model: 255, effort: None, speed: None },
-                            subagents: copies(ModelEffort { model: 255, effort: None, speed: None }, MODELS + extra),
+                            main: Some(ModelEffort { model: 255, effort: None, speed: None }),
+                            subagents: Some(copies(
+                                ModelEffort { model: 255, effort: None, speed: None },
+                                MODELS + extra,
+                            )),
                         }),
                         account: None,
-                        main: ModelEffort { model: 255, effort: None, speed: None },
-                        subagents: Box::new([]),
+                        main: Some(ModelEffort { model: 255, effort: None, speed: None }),
+                        subagents: Some(Box::new([])),
                     });
                     env.limits.amendment_bytes = 4096;
                     (

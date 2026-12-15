@@ -474,9 +474,9 @@ pub fn stored_key(row: &Stored) -> Key {
 }
 fn llm_bytes(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Option<u64> {
     let Some(choice) = value else { return Some(0) };
-    let mut count = skein_lib::len_u64(choice.subagents.len());
+    let mut count = skein_lib::len_u64(choice.subagents.as_deref().unwrap_or_default().len());
     if let Some(later) = &choice.later {
-        count = count.checked_add(skein_lib::len_u64(later.subagents.len()))?;
+        count = count.checked_add(skein_lib::len_u64(later.subagents.as_deref().unwrap_or_default().len()))?;
     }
     count.checked_mul(u64::try_from(size_of::<jig_domain_core_vocabulary::tasks::ModelEffort>()).ok()?)
 }

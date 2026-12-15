@@ -596,7 +596,7 @@ impl StockBox {
         member.llm = named.map(|name| people::LlmChoice {
             later: None,
             account: None,
-            main: people::ModelEffort {
+            main: Some(people::ModelEffort {
                 model: u8::try_from(
                     self.models.iter().position(|model| model.name.as_ref() == name).expect("named model"),
                 )
@@ -608,8 +608,8 @@ impl StockBox {
                     .filter(|model| !model.efforts.is_empty())
                     .map(|_| 0),
                 speed: None,
-            },
-            subagents: Box::new([]),
+            }),
+            subagents: Some(Box::new([])),
         });
         self.ask(20, ask);
         self.driver
@@ -866,7 +866,10 @@ fn no_account_offers_nothing_and_an_unnamed_chat_names_no_model() {
         .tasks
         .default_llm_at(17, row.settings.task, row.authority.models, false)
         .expect("the charter keeps its first model for run policy");
-    assert_eq!(world.models.get(usize::from(fallback.main.model)).expect("charter model").name.as_ref(), CLAUDE);
+    assert_eq!(
+        world.models.get(usize::from(fallback.main.unwrap().model)).expect("charter model").name.as_ref(),
+        CLAUDE
+    );
     assert_eq!(
         document.run_wait,
         Some(core::documents::TaskRunWait::Account {
@@ -1121,7 +1124,7 @@ fn a_release_withdraws_a_stock_model_from_new_work_without_renaming_a_held_choic
     let task = world.create(1, Some(old_name));
     let document = world.document(task);
     assert_eq!(world.main(&document), old_name);
-    let before = world.driver.task(task).unwrap().llm().unwrap().main;
+    let before = world.driver.task(task).unwrap().llm().unwrap().main.unwrap();
     assert_eq!(before.model, 3, "the choice holds stock model number 4");
 
     world.driver.reopen(temper_engine_domain_world::oracle::config::copy(&world.config));
@@ -1135,7 +1138,7 @@ fn a_release_withdraws_a_stock_model_from_new_work_without_renaming_a_held_choic
     assert!(model.withdrawn && !model.picker);
     let offered = domain.tasks.charter_models(17, domain.tasks.newest()).expect("new chats' models");
     assert!(!offered.contains(&before.model), "new chats do not offer the retired model");
-    assert_eq!(world.driver.task(task).unwrap().llm().unwrap().main, before);
+    assert_eq!(world.driver.task(task).unwrap().llm().unwrap().main, Some(before));
     world.sign_in();
     let document = world.document(task);
     assert_eq!(world.main(&document), old_name);
@@ -1171,7 +1174,7 @@ fn a_release_raises_the_stock_output_past_the_stored_model_changes() {
     let mut world = stock_box_written(OneAccount::Claude, WrittenStock::WithOutput(WRITTEN));
     let task = world.create(1, Some(CLAUDE));
     let chosen = stored_choice(&world, task);
-    assert_eq!(chosen.main.model, 0, "model index 0 names catalogue model 1");
+    assert_eq!(chosen.main.unwrap().model, 0, "model index 0 names catalogue model 1");
     let stock = |number: u32| {
         world.config.core.defaults.models.iter().find(|entry| entry.number == number).expect("stock model").clone()
     };

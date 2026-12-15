@@ -441,8 +441,8 @@ fn a_deployment_review_with_its_own_model_runs_beside_the_floor_review() {
     let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
     gate.charter = WayCharter::Deployment(row.review_charter);
     gate.llm = Some(jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     });
@@ -669,8 +669,8 @@ fn a_capped_review_remains_separate_from_configured_floor_gates() {
 #[test]
 fn a_lens_model_or_own_charter_keeps_the_capped_review_distinct() {
     let model = jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     };

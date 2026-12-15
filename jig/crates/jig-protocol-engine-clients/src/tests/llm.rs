@@ -20,8 +20,8 @@ fn choice() -> t::LlmChoice {
     t::LlmChoice {
         later: None,
         account: None,
-        main: t::ModelEffort { model: 0, effort: Some(1), speed: None },
-        subagents: Box::new([t::ModelEffort { model: 1, effort: None, speed: None }]),
+        main: Some(t::ModelEffort { model: 0, effort: Some(1), speed: None }),
+        subagents: Some(Box::new([t::ModelEffort { model: 1, effort: None, speed: None }])),
     }
 }
 fn task_choice() -> TaskLlm {
@@ -367,8 +367,8 @@ fn an_amended_choice_reaches_the_people_child_in_configuration_s_order() {
     let expected = p::LlmChoice {
         later: None,
         account: None,
-        main: p::ModelEffort { model: 0, effort: Some(1), speed: None },
-        subagents: Box::new([p::ModelEffort { model: 1, effort: None, speed: None }]),
+        main: Some(p::ModelEffort { model: 0, effort: Some(1), speed: None }),
+        subagents: Some(Box::new([p::ModelEffort { model: 1, effort: None, speed: None }])),
     };
     assert_eq!(amendment.llm, Some(expected));
 }

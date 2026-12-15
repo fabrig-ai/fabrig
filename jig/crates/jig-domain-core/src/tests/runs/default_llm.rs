@@ -84,7 +84,10 @@ fn an_omitted_choice_takes_each_models_own_default() {
 #[test]
 fn a_given_choice_keeps_low_despite_the_models_default() {
     let core = task_with_default(Some(chosen(0)), Some("high"), None);
-    assert_eq!(core.next_llm(core.tasks.task(TASK).unwrap()).unwrap(), chosen(0));
+    let selected = core.next_llm(core.tasks.task(TASK).unwrap()).unwrap();
+    let wanted = chosen(0);
+    assert_eq!(Some(selected.main), wanted.main);
+    assert_eq!(Some(selected.subagents), wanted.subagents);
     assert_eq!(core.chosen_policy(TASK).model.effort.as_deref(), Some(b"low".as_slice()));
 }
 
@@ -92,8 +95,8 @@ fn chosen(effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -120,12 +123,12 @@ fn with_speeds(choice: Option<tasks::LlmChoice>) -> Core {
 #[test]
 fn chosen_speeds_set_main_cost_and_subagent_speed() {
     let mut choice = chosen(0);
-    choice.main.speed = Some(skein_lib::Name::from_checked(b"ultrafast").unwrap());
-    choice.subagents = Box::new([tasks::ModelEffort {
+    choice.main.as_mut().unwrap().speed = Some(skein_lib::Name::from_checked(b"ultrafast").unwrap());
+    choice.subagents = Some(Box::new([tasks::ModelEffort {
         model: 1,
         effort: Some(1),
         speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-    }]);
+    }]));
     let core = with_speeds(Some(choice));
     let policy = core.chosen_policy(TASK);
     assert_eq!(policy.model.name.as_ref(), b"gpt-x");
@@ -143,10 +146,10 @@ fn standard_overrides_fast_and_an_omitted_speed_inherits_it() {
         (Some(chosen(0)), fast, None),
         (
             Some(tasks::LlmChoice {
-                main: tasks::ModelEffort {
+                main: Some(tasks::ModelEffort {
                     speed: Some(skein_lib::Name::from_checked(tasks::STANDARD_SPEED).unwrap()),
-                    ..chosen(0).main
-                },
+                    ..chosen(0).main.unwrap()
+                }),
                 ..chosen(0)
             }),
             None,
@@ -205,7 +208,7 @@ fn a_named_choice_can_take_a_model_from_any_charter_list() {
         let task = u64::from(model) + 1;
         let mut row = new_row(&core, task, FUNDER, None);
         let mut choice = chosen(0);
-        choice.main.model = model;
+        choice.main.as_mut().unwrap().model = model;
         row.llm = Some(choice.clone());
         let expected =
             if admitted { Ok(()) } else { Err(tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }) };
@@ -236,7 +239,7 @@ fn an_explicit_absence_does_not_take_a_level_added_to_the_catalogue() {
     configuration.settings.models[0] = model.clone();
     configuration.defaults.charters[0].policy.model = model;
     let mut choice = chosen(0);
-    choice.main.effort = None;
+    choice.main.as_mut().unwrap().effort = None;
     let mut core = with_task(configuration, Some(choice));
     core.settings.configured_mut().models[0] = scripted_model();
     let row = core.tasks.task(TASK).unwrap();

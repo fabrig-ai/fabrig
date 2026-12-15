@@ -27,8 +27,8 @@ fn chosen() -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: Some(42),
-        main: tasks::ModelEffort { model: 0, effort: Some(1), speed: None },
-        subagents: Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(1), speed: None }),
+        subagents: Some(Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }])),
     }
 }
 const CHOICE: &str = r#"{"main":{"model":0,"effort":1},"subagents":[{"model":1}],"account":42}"#;
@@ -83,7 +83,10 @@ fn subagent_choice_count_is_bounded_before_allocation() {
             else {
                 panic!("at bound")
             };
-            assert_eq!(batch[0].llm.as_ref().unwrap().subagents.len(), usize::try_from(count).unwrap());
+            assert_eq!(
+                batch[0].llm.as_ref().unwrap().subagents.as_deref().unwrap().len(),
+                usize::try_from(count).unwrap()
+            );
         } else {
             let Decoded::Problem(problem) = crate::decode(b"delegate", &input, &limits) else { panic!("over bound") };
             assert_eq!(problem, Problem { field: b"subagents", why: Why::TooLarge });

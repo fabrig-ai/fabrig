@@ -233,8 +233,8 @@ fn choice(model: u8, effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -447,17 +447,17 @@ fn previews_follow_charter_order_and_preserve_explicit_template_intent() {
         template(3, people::TemplateExecutor::Chosen, None),
     ]));
     let mut preview = choice(2, 1);
-    preview.subagents = Box::new([
+    preview.subagents = Some(Box::new([
         tasks::ModelEffort { model: 1, effort: Some(0), speed: None },
         tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-    ]);
+    ]));
     assert_eq!(defaults(&core, &limits), [(1, preview), (2, named.clone())]);
     account(&mut core, &limits, accounts::Event::Limited { account: SECOND_SOURCE, reset: None });
     let mut preview = choice(1, 0);
-    preview.subagents = Box::new([
+    preview.subagents = Some(Box::new([
         tasks::ModelEffort { model: 2, effort: Some(1), speed: None },
         tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-    ]);
+    ]));
     assert_eq!(defaults(&core, &limits), [(1, preview), (2, named.clone())]);
     account(&mut core, &limits, accounts::Event::Limited { account: SOURCE, reset: None });
     assert_eq!(defaults(&core, &limits), [(2, named)]);
@@ -477,7 +477,7 @@ fn an_omitted_tasks_run_takes_the_previews_main_model() {
     host(&mut core, &limits, HOST, &[b"scripted", b"same", b"other"]);
     let row = core.tasks.task(TASK).unwrap();
     assert_eq!(row.llm(), None);
-    assert_eq!(core.next_llm(row).unwrap().main.model, preview.main.model);
+    assert_eq!(core.next_llm(row).unwrap().main.model, preview.main.unwrap().model);
     assert_eq!(core.run_choice(TASK).unwrap().accounts[0].account, OWN);
 }
 
@@ -531,7 +531,7 @@ fn an_omitted_template_and_its_task_use_the_projects_bound_charter_order() {
     let row = core.tasks.task(TASK).unwrap_or_else(|| panic!("task made: {out:?}"));
     assert_eq!(row.executor(), tasks::Executor::Agent { charter: BOUND_CHARTER });
     assert_eq!(row.llm(), None);
-    assert_eq!(core.next_llm(row).unwrap().main.model, shown[0].1.main.model);
+    assert_eq!(core.next_llm(row).unwrap().main.model, shown[0].1.main.unwrap().model);
 }
 
 #[test]
