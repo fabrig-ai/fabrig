@@ -1061,6 +1061,35 @@ fn the_rule_budget_does_not_spend_temper_completeness() {
 }
 
 #[test]
+fn an_exact_kept_merge_base_is_walked_when_the_forge_names_no_base() {
+    const KEPT: Commit = [19; 32];
+    for (evidence_head, behind, expected) in [(HEAD, 1, KEPT), (BASE, 1, BASE), (HEAD, 0, BASE)] {
+        let mut d = fixture(first(), Way::Queue, b"main");
+        standing::hold_way_path_rule(&mut d, b"docs/**");
+        d.changes.get_mut(&CHANGE).unwrap().checks =
+            Some(HeadChecks { head: evidence_head, finish: FinishCheck::Passed, base: Some(KEPT) });
+        gather(&mut d, BASE, Status::Failed);
+        let (call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, Op::Read(Read::Compare { before: BASE, after: HEAD }));
+        fixtures::answer(
+            &mut d,
+            call,
+            Ok(Answer::Compare {
+                base: None,
+                before: BASE,
+                after: HEAD,
+                ahead: 1,
+                behind,
+                changed: 0,
+                files: Box::new([]),
+            }),
+        );
+        let (_call, op) = fixtures::next_call(&mut d);
+        assert_eq!(op, Op::Read(Read::Tree { object: expected, page: 1 }));
+    }
+}
+
+#[test]
 fn a_failed_walk_does_not_decide_and_the_next_step_walks_again() {
     let mut d = fixture(first(), Way::Queue, b"main");
     gather(&mut d, BASE, Status::Passed);

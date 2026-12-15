@@ -63,6 +63,8 @@ pub enum Ask {
         documents: Option<DocumentsChange>,
         documents_parent: Option<[u8; 32]>,
         claims: Option<AdmitClaims>,
+        merge_base: Option<[u8; 32]>,
+        finish_hook: bool,
     },
     /// A started dependency's landing (temper/docs/design/domain/worker/checkouts.md, Its ask).
     Landed {

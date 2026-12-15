@@ -1,9 +1,9 @@
 Access: ceilings encoded=5145 decoded=5200; at_most(3) encoded=156 decoded=57
-Admit: ceilings encoded=154403 decoded=160736; at_most(3) encoded=529 decoded=810
+Admit: ceilings encoded=154437 decoded=160736; at_most(3) encoded=563 decoded=810
 AdmitClaims: ceilings encoded=33864 decoded=34816; at_most(3) encoded=140 decoded=177
 AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
 Answer: ceilings encoded=174345 decoded=181248; at_most(3) encoded=72 decoded=171
-Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=530 decoded=810
+Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=564 decoded=1194
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckOfferWay: ceilings encoded=1073 decoded=1056; at_most(3) encoded=23 decoded=6
 CheckResults: ceilings encoded=305382 decoded=311872; at_most(3) encoded=128 decoded=234

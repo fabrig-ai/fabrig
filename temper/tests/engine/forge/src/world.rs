@@ -1841,6 +1841,7 @@ impl World {
                 translate::commit(commit),
                 top::Sender::Attempt { task: attempt.0, attempt: attempt.1 },
                 facts,
+                None,
                 &mut self.top_out,
             )
             .expect("copy push admitted");

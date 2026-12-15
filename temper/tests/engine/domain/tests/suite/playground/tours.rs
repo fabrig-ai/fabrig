@@ -213,6 +213,8 @@ fn admit_patch(
     let (number, event) = d.protocol.admit(
         attempt,
         worker::Admit {
+            merge_base: None,
+            finish_hook: false,
             documents: None,
             documents_parent: None,
             claims: None,

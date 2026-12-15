@@ -587,6 +587,13 @@ enum PushStep {
         target: admission::Target,
         commit: Commit,
     },
+    ReadFinish {
+        repository: u32,
+        commit: Commit,
+        expected: Option<Commit>,
+        merge_base: Commit,
+        claims: crate::AdmitClaims,
+    },
     ReadClaims {
         repository: u32,
         commit: Commit,
@@ -1169,6 +1176,7 @@ fn waiting_for_answer(step: &PushStep) -> bool {
         )
         | PushStep::ReadPush { .. }
         | PushStep::ReadClaims { .. }
+        | PushStep::ReadFinish { .. }
         | PushStep::CatchUp { .. }
         | PushStep::Prefix { .. }
         | PushStep::VerifyPrefix { .. }
@@ -3692,6 +3700,19 @@ fn pushed(
         PushStep::ReadClaims { repository, commit, expected } => {
             return claims::after(holding, id, push, (repository, commit, expected), asked, done, env, out);
         }
+        PushStep::ReadFinish { repository, commit, expected, merge_base, claims } => {
+            return claims::after_hook(
+                holding,
+                id,
+                push,
+                (repository, commit, expected),
+                (merge_base, claims),
+                asked,
+                done,
+                env,
+                out,
+            );
+        }
         PushStep::CatchUp { repository, step } => {
             return catch_up::pushed(holding, id, push, repository, step, asked, done, env, out);
         }
@@ -4788,6 +4809,7 @@ fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> b
         | PushStep::Offer { .. }
         | PushStep::ReadPush { .. }
         | PushStep::ReadClaims { .. }
+        | PushStep::ReadFinish { .. }
         | PushStep::AdmitPublication { .. }
         | PushStep::AdmitPush { .. }
         | PushStep::Dependency { .. }

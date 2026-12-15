@@ -538,6 +538,20 @@ fn earlier_close_attempts_default_to_not_outdated() {
 }
 
 #[test]
+fn only_the_current_change_layout_keeps_exact_head_checks() {
+    use super::fixtures;
+    use temper_engine_domain_forge_vocabulary::{FinishCheck, HeadChecks};
+    let before = store_layout().replacen(" checks: option HeadChecks = none", "", 1);
+    let mut row = fixtures::refused_close_row();
+    row.checks = Some(HeadChecks { head: CLOSE_BRANCH, finish: FinishCheck::Passed, base: Some(CLOSE_LANDING) });
+    let stored = fixtures::change_hot(row);
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(&crate::records::encode(&stored), &bounds), Ok(stored.clone()));
+    let expected = fixtures::change_hot(fixtures::refused_close_row());
+    assert_eq!(read_earlier_layout(&before, b"change_hot", &stored), expected);
+}
+
+#[test]
 fn an_earlier_close_refusal_has_no_retained_names() {
     use super::fixtures;
     use temper_engine_domain_forge_vocabulary::CloseFailures;

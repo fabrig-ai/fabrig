@@ -1350,6 +1350,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

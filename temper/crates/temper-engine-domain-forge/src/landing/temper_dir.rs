@@ -352,8 +352,13 @@ pub(super) fn answered(
             let position = *index;
             let Read::Compare { before, after } = p.read else { unreachable!("member merge base read") };
             let pull_base = p.paths.get(usize::from(position)).expect("member paths").pull_base;
-            let pair = tree_reads::Pair { repository: p.repository, before, after }
-                .with_merge_base(answer.as_ref().ok(), pull_base);
+            let member = row.landing.members.get(usize::from(position)).expect("walked member");
+            let checks = d.change(member.change).expect("member change").checks;
+            let pair = tree_reads::Pair { repository: p.repository, before, after }.with_merge_base(
+                checks,
+                answer.as_ref().ok(),
+                pull_base,
+            );
             member_walk(d, env, owner, p, row, check, position, pair, out);
         }
         Progress::Probing { member, commit } => {

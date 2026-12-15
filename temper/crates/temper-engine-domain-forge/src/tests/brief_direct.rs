@@ -201,6 +201,20 @@ fn a_direct_gate_repair_reads_the_merge_base_and_keeps_its_gate_remarks() {
 }
 
 #[test]
+fn a_direct_brief_uses_the_kept_base_before_the_comparisons_base() {
+    let (domain, mut row) = fixture(gating(), REPORT);
+    row.checks = Some(HeadChecks { head: HEAD, finish: FinishCheck::Passed, base: Some(BASE) });
+    let mut world = World::start(domain, row, HEAD, None, BUDGET, false);
+    world.branch(BRANCH, HEAD);
+    world.branch(b"main", TIP);
+    world.compare(TIP, HEAD, 2, Some([9; 32]), 1);
+    world.compare(BASE, HEAD, 0, None, 1);
+    world.file(BASE, None);
+    world.file(HEAD, Some(b"added"));
+    assert!(world.take(SECTION).starts_with(&identity(BRANCH, BASE, HEAD)));
+}
+
+#[test]
 fn a_round_without_a_pull_reviews_its_members_prefix_against_the_train_tip() {
     let prefix = [7; 32];
     let mut landing = landing_routes::merge_landing_row(true);

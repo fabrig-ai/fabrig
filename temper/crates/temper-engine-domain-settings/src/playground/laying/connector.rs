@@ -267,6 +267,7 @@ fn head(lay: &mut Laying, name: forge::Name, commit: Commit, operations: Box<[wr
     let mut next = 1_u64;
     for operation in operations {
         let written = writes::Written {
+            delivery: None,
             order: next,
             operation,
             sender: writes::Sender::Previous,
@@ -303,6 +304,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,

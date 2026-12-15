@@ -369,6 +369,7 @@ fn restored_push(state: WriteState) -> Stored {
         head: Some(fixtures::HEAD),
         next: 2,
         entries: Box::new([Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: writes::Operation::Push { before: Some(fixtures::HEAD), after: PUSH },
@@ -553,6 +554,7 @@ fn rebase_restart_reads_the_branch_instead_of_the_cached_tip() {
                 head: Some(fixtures::HEAD),
                 next: 2,
                 entries: Box::new([Written {
+                    delivery: None,
                     copy: None,
                     order: 1,
                     operation: writes::Operation::Update {

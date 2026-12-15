@@ -149,6 +149,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task: CHANGE,

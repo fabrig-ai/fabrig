@@ -5749,6 +5749,7 @@ fn the_writes_family_keeps_a_branch_and_its_bounded_ordered_entries() {
     for order in 1..=limit {
         entries
             .push(Written {
+                delivery: None,
                 copy: None,
                 order,
                 operation: Operation::Update { pull: 19, before: [1; 32], base: [2; 32], after: None },

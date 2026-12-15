@@ -333,6 +333,7 @@ pub fn start(
                 kept: taken,
                 copy_update: None,
                 copy_landing_repair: None,
+                checks: None,
                 regate: None,
                 ci_recheck: None,
                 opened_source: source.clone(),

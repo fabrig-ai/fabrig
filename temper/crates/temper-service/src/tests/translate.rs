@@ -580,6 +580,8 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
     let patch = b"--- a/design.md\n+++ b/design.md\n@@ -1 +1 @@\n-Old\n+New\n".as_slice();
     let ask = worker::Ask::Admit {
         documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
         claims: None,
         tag: 7,
         branch: branch.into(),
@@ -604,12 +606,14 @@ fn documents_admission_carries_all_edits_and_the_cut_patch_to_the_engine() {
         Some(root::wire::Ask::Admit {
             goals: root::wire::goals::Delivery::NotRead,
             documents_parent: None,
+            merge_base: None,
+            finish_hook: false,
             claims: None,
             tag: 7,
             branch: branch.into(),
             expected: Some([2; 32]),
             commit: [3; 32],
-            copy: temper_engine_domain_forge::CopyPush::default(),
+            copy: Box::default(),
             documents: Some(root::DocumentsChange {
                 files: Box::new([
                     root::EditedDocument { name: b"added.md".as_slice().into(), edit: root::DocumentEdit::Added },
@@ -668,7 +672,7 @@ fn a_trial_request_and_each_ending_cross_the_worker_wire() {
 }
 
 #[test]
-fn push_admission_carries_claim_lines_and_reverts_from_worker_to_engine() {
+fn push_admission_carries_claims_and_exact_head_evidence_from_worker_to_engine() {
     use temper_worker_domain::wire as worker;
 
     let test = b"suite.findings::claimed".as_slice();
@@ -689,9 +693,15 @@ fn push_admission_carries_claim_lines_and_reverts_from_worker_to_engine() {
         rewind: false,
         documents: None,
         documents_parent: None,
+        merge_base: Some([2; 32]),
+        finish_hook: true,
     });
     let decoded = temper_engine_service::translate::ask(&bytes, &fixtures::wire_limits());
-    let Some(root::wire::Ask::Admit { claims, .. }) = decoded else { panic!("expected Admit: {decoded:?}") };
+    let Some(root::wire::Ask::Admit { claims, merge_base, finish_hook, .. }) = decoded else {
+        panic!("expected Admit: {decoded:?}")
+    };
+    assert_eq!(merge_base, Some([2; 32]));
+    assert!(finish_hook);
     assert_eq!(
         claims,
         Some(Box::new(root::wire::AdmitClaims {

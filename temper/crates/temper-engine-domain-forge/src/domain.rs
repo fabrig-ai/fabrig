@@ -4,6 +4,7 @@
 //! A requester's confirmed branch moves become its change's new head
 //! (temper/docs/design/domain/forge/change/drift.md, 1).
 mod fresh_change;
+mod head_checks;
 mod taking;
 mod task_facts;
 use alloc::boxed::Box;
@@ -4414,7 +4415,7 @@ fn answered(
         let undrifted = row.drift.is_none();
         for (pushed_name, commit, checked) in pushed {
             if pushed_name == name && undrifted {
-                record_delegate_head(d, env, task, name, *commit, *checked, out);
+                record_delegate_head(d, env, (task, attempt), name, *commit, *checked, out);
                 crate::change_history::delivered(d, env.wall, task, name, *commit, *checked, out);
             }
         }
@@ -4427,27 +4428,34 @@ fn answered(
 fn record_delegate_head(
     d: &mut Domain,
     env: &Env<Limits>,
-    task: u64,
+    (task, attempt): (u64, u64),
     name: &Name,
     commit: skein_forge::api::Commit,
     checked: bool,
     out: &mut Queue<Request>,
 ) {
+    let sender = crate::Sender::Attempt { task, attempt };
+    let evidence = writes::delivery(d, name, commit, Some((sender, checked)));
     let mut pushed = None;
     for (_, row) in &d.changes {
         // A head job's push is not a head before its terminal and parent read.
-        if row.source.is_none()
+        if !row.frozen()
+            && row.source.is_none()
             && let Some((child, _)) = row.delegate
             && child == task
             && row.repository.forge == name.forge
             && row.repository.repository == name.repository
             && crate::items::branch_matches(name, &row.branch)
             && (row.change.last_head != Some(commit)
-                || (checked && (row.change.last_checked != Some(commit) || row.change.last_checked_by != Some(task))))
+                || (checked && (row.change.last_checked != Some(commit) || row.change.last_checked_by != Some(task)))
+                || (evidence.is_some() && row.checks != Some(head_checks::delivered(commit, evidence))))
         {
             let mut row = row.clone();
             if row.change.last_head != Some(commit) {
                 row.regate = None;
+            }
+            if row.change.last_head != Some(commit) || evidence.is_some() {
+                row.checks = Some(head_checks::delivered(commit, evidence));
             }
             row.change.last_head = Some(commit);
             if checked {
@@ -4617,7 +4625,7 @@ fn pin_ending_push(
 ) {
     let sender = crate::Sender::Attempt { task: pending.task, attempt: pending.attempt };
     if writes::observed_push(d, &pending.name, sender, commit, env.wall, out) {
-        record_delegate_head(d, env, pending.task, &pending.name, commit, false, out);
+        record_delegate_head(d, env, (pending.task, pending.attempt), &pending.name, commit, false, out);
     }
 }
 
@@ -6299,6 +6307,7 @@ fn judge_verified(
     let stepped = change::step(&row.change, &facts, &heard, env.wall, &env.limits.change_policy);
     let prior = row.change.clone();
     row.change = stepped.change;
+    head_checks::taken(d, &mut row, &prior, &env.limits, false);
     if stepped.decision == change::Decision::Hold(change::Cause::Stalled)
         && let change::State::Red { merge, .. } = prior.state
         && let change::State::Held { hold, .. } = &mut row.change.state
@@ -6940,9 +6949,9 @@ fn step_read(
         StepStage::ReviewBase => {
             let pair = step_pair(row, &pending).expect("review's base and head were read");
             match result {
-                Ok(answer) => pending.review_base = Some(pair.with_merge_base(Some(&answer), None).before),
+                Ok(answer) => pending.review_base = Some(pair.with_merge_base(row.checks, Some(&answer), None).before),
                 Err(skein_forge::api::Error::TooLarge(_)) => {
-                    pending.review_base = Some(pair.with_merge_base(None, None).before);
+                    pending.review_base = Some(pair.with_merge_base(row.checks, None, None).before);
                 }
                 Err(_) if !pending.woken => {
                     wait_for_forge(d, env, &pending, Some(change_reads::retry_at(env)), out);
@@ -7141,7 +7150,7 @@ fn walk_step(
     let pair = if contains_walk_base(row, &pending, tip) {
         tip
     } else {
-        tip.with_merge_base(comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
+        tip.with_merge_base(row.checks, comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
     };
     let mut patterns = Set::with_capacity(u32::MAX);
     Domain::path_patterns(row, &mut patterns);
@@ -8249,6 +8258,7 @@ fn decide_step(
             crate::close::released(&mut row);
         }
         row.change = stepped.change;
+        head_checks::taken(d, &mut row, &effect_prior, &env.limits, pending.drift.is_some());
         capped_reviews::keep_repair_step(&mut row, &effect_prior, &pending, &stepped.decision);
         if let change::Decision::ReplayJudgement(change::Replay::CloseRefused { .. }) = &stepped.decision {
             // A new hold checked both pins, even though no new job was needed.

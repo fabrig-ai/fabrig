@@ -2700,6 +2700,8 @@ impl World {
         self.ask_admission(
             attempt,
             worker_wire::Admit {
+                merge_base: None,
+                finish_hook: false,
                 documents_parent: None,
                 claims: None,
                 documents: None,
@@ -2718,7 +2720,7 @@ impl World {
         attempt: (Token, u64, u64),
         ask: worker_wire::Admit,
     ) -> Option<worker_wire::Answer> {
-        self.ask_worker(attempt, &worker_wire::Ask::Admit(ask))
+        self.ask_worker(attempt, &worker_wire::Ask::Admit(Box::new(ask)))
     }
 
     pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {

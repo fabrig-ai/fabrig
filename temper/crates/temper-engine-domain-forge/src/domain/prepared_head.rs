@@ -498,6 +498,7 @@ fn accept(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, head: Commit, o
     row.drift = None;
     if changed {
         row.change = change::prepared_head(row.change, head, env.wall, row.pull.is_some());
+        row.checks = Some(super::head_checks::delivered(head, None));
         row.regate = None;
         row.ci_recheck = None;
         row.runner_ci = None;

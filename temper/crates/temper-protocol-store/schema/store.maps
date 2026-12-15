@@ -692,6 +692,8 @@ record CopyUpdate = d::CopyUpdate
 record GoalBranchLanding = d::GoalBranchLanding { at via s::wall }
 record ChildRecipe = d::ChildRecipe
 record CopyLandingRepair = d::CopyLandingRepair
+enum FinishCheck = d::FinishCheck
+record HeadChecks = d::HeadChecks
 record ChangeHot by hand
 record Subscriber = d::Subscriber { goal_tasks slice, paths slice }
 record FindingCount stands for number
@@ -792,6 +794,7 @@ record EditedDocument = d::EditedDocument
 record DocumentsChange = d::DocumentsChange { files slice }
 record PendingOfferDocuments = d::PendingOfferDocuments
 record PendingDocumentsChange = d::PendingDocumentsChange
+record DeliveryFacts = wr::DeliveryFacts
 record Written = wr::Written { copy boxed }
 record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile

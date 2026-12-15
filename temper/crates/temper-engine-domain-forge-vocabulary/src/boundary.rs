@@ -1480,6 +1480,21 @@ pub struct ChangeClaim {
     pub test: Option<crate::findings::ClaimTest>,
 }
 
+/// How the exact head was checked (temper/docs/design/domain/forge/change/direct.md, 7).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HeadChecks {
+    pub head: skein_forge::api::Commit,
+    pub finish: FinishCheck,
+    pub base: Option<skein_forge::api::Commit>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FinishCheck {
+    Passed,
+    NoHook,
+    NotRun,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
@@ -1503,6 +1518,7 @@ pub struct ChangeRow {
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
+    pub checks: Option<HeadChecks>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1715,6 +1731,7 @@ pub struct ChangeHot {
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
+    pub checks: Option<HeadChecks>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1808,6 +1825,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,
@@ -1921,6 +1939,7 @@ impl ChangeRow {
                 kept,
                 copy_update,
                 copy_landing_repair,
+                checks,
                 regate,
                 ci_recheck,
                 task_release,
@@ -2017,6 +2036,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,
@@ -2084,6 +2104,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,

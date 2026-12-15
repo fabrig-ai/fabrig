@@ -349,6 +349,7 @@ pub(super) fn result(
     match answer {
         crate::jobs::Finish::Passed(Some(commit)) if commit == update.commit => {
             row.change = change::take_pushed_head(row.change, commit, env.wall).change;
+            row.checks = Some(super::head_checks::finished(commit));
             let repair = row.copy_landing_repair.take();
             row.regate = if commit == update.head {
                 match repair {
@@ -432,7 +433,9 @@ pub(super) fn readback(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep,
         return false;
     }
     let head = pending.branch.unwrap_or(update.head);
+    let prior = row.change.clone();
     refuse(d, env, &mut row, &update, head, b"Change moved", out);
+    super::head_checks::taken(d, &mut row, &prior, &env.limits, true);
     let reheld = super::matches_held(&row.change.state);
     super::save_queue_change(d, env, None, row, out);
     if reheld {

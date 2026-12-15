@@ -136,6 +136,7 @@ pub(super) fn gather(
         file_count: None,
         mode,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -221,7 +222,11 @@ fn take_answer(
             Ok(answer @ Answer::Compare { before, after, .. }),
         ) if fetch.comparison == Some((before, after)) => {
             if fetch.stage == BriefStage::ChangeMergeBase {
-                let pair = Pair { repository: fetch.repository, before, after }.with_merge_base(Some(&answer), None);
+                let pair = Pair { repository: fetch.repository, before, after }.with_merge_base(
+                    fetch.subject.checks(domain),
+                    Some(&answer),
+                    None,
+                );
                 identity(domain, fetch, diff, pair.before)?;
                 if pair.before != before {
                     return Ok(Some(compare(fetch, pair.before)));
@@ -235,7 +240,11 @@ fn take_answer(
         (BriefStage::ChangeCompare | BriefStage::ChangeMergeBase, Err(Error::TooLarge(excess))) => {
             if fetch.stage == BriefStage::ChangeMergeBase {
                 let (before, after) = fetch.comparison.expect("the merge base compares both tips");
-                let pair = Pair { repository: fetch.repository, before, after }.with_merge_base(None, None);
+                let pair = Pair { repository: fetch.repository, before, after }.with_merge_base(
+                    fetch.subject.checks(domain),
+                    None,
+                    None,
+                );
                 identity(domain, fetch, diff, pair.before)?;
                 if pair.before != before {
                     return Ok(Some(compare(fetch, pair.before)));

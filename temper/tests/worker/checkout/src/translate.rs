@@ -10,6 +10,7 @@ use temper_fake_checkout::git::{self, Pushed, Remote, What};
 use temper_fake_git::merge_kept;
 pub use temper_fake_git::tree::{links, mark_link};
 use temper_worker_domain_checkout::{
+    FinishHook,
     git::{self as git_limits, Commit, Done, Fault, Missing, Op, Place, Trees},
     goal_plan::{Compare, Compared, Entry, Scan},
 };
@@ -189,7 +190,14 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
         Op::Documents { at, operation } => {
             temper_fake_git::documents::perform(forge, disk, &dir(at.workspace), &at, *operation)
         }
-        Op::Replay { .. } | Op::FinishHook { .. } => panic!("copy sequences are exercised with real git"),
+        Op::Replay { .. } => panic!("replay is exercised with real git"),
+        Op::FinishHook { at, commit } => {
+            assert_cloned(disk, &at);
+            let tree = forge.tree(fake(commit));
+            let present = tree.contains_key(b".temper/hooks/finish".as_slice());
+            let finish = if present { FinishHook::Other } else { FinishHook::None };
+            Done::FinishHook { present, finish, hook: None }
+        }
         Op::Tracked { .. } => panic!("finish git is scripted at the worker boundary"),
         Op::PushLeased { at, remote, commit, branch, expected, identity, account } => perform_unchecked(
             forge,
@@ -485,7 +493,7 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                     Some(messages.into_boxed_slice())
                 }
             };
-            Done::CommitMessages { messages }
+            Done::CommitMessages { base: self::commit(base), messages }
         }
         Op::IsAncestor { at, ancestor, commit } => {
             assert_cloned(disk, &at);

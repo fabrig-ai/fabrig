@@ -8,7 +8,6 @@ use skein_fake_forge_domain::api as raw;
 use skein_forge::api::Commit;
 use skein_lib::Token;
 use temper_engine_domain as engine;
-use temper_engine_domain_forge as forge;
 use temper_engine_forge_world::translate;
 
 /// The one scripted worker's channel.
@@ -67,7 +66,9 @@ pub(crate) fn push(
                     branch: branch.into(),
                     expected: Some(translate::commit(expected)),
                     commit: translate::commit(commit),
-                    copy: forge::CopyPush::default(),
+                    copy: Box::default(),
+                    merge_base: None,
+                    finish_hook: false,
                 })),
             }),
         );

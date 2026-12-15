@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xcf, 0x32, 0xfc, 0x62, 0xdb, 0xac, 0xde, 0x00, 0x52, 0xe4, 0x96, 0xda, 0x0d, 0x5d, 0x93, 0x80, 0xde, 0x09, 0x16,
-    0x7b, 0xac, 0x68, 0xf3, 0xfa, 0x23, 0x4d, 0x25, 0xb1, 0xc7, 0x0c, 0x86, 0xef,
+    0xa3, 0xed, 0x97, 0x25, 0x5b, 0x0e, 0xd1, 0x49, 0xc3, 0xd4, 0x18, 0x13, 0xa4, 0xe4, 0x31, 0xa8, 0x02, 0x21, 0x36,
+    0x72, 0xf8, 0x8e, 0xbc, 0x9e, 0x68, 0xa3, 0xa7, 0xd3, 0x51, 0x4a, 0x7a, 0xa6,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -868,6 +868,8 @@ pub mod paths {
     pub const ADMIT_DOCUMENTS: Path = Path::new("Admit.documents");
     pub const ADMIT_DOCUMENTS_PARENT: Path = Path::new("Admit.documents_parent");
     pub const ADMIT_CLAIMS: Path = Path::new("Admit.claims");
+    pub const ADMIT_MERGE_BASE: Path = Path::new("Admit.merge_base");
+    pub const ADMIT_FINISH_HOOK: Path = Path::new("Admit.finish_hook");
     pub const ADMIT_TAIL: Path = Path::new("Admit (tail)");
     pub const ADMIT_PUBLICATION_TAG: Path = Path::new("AdmitPublication.tag");
     pub const ADMIT_PUBLICATION_BRANCH: Path = Path::new("AdmitPublication.branch");
@@ -4503,6 +4505,8 @@ pub struct Admit {
     pub documents: Option<DocumentsChange>,
     pub documents_parent: Option<[u8; 32]>,
     pub claims: Option<AdmitClaims>,
+    pub merge_base: Option<[u8; 32]>,
+    pub finish_hook: bool,
 }
 
 // Record: Admit.
@@ -4522,11 +4526,14 @@ impl Admit {
         skein_codec::bounds::Node::Option { item: 10 },
         skein_codec::bounds::Node::Named("AdmitClaims"),
         skein_codec::bounds::Node::Option { item: 12 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9, 11, 13] },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 14 },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4, 6, 7, 9, 11, 13, 15, 16] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 167;
+    pub const ENCODED_AT_ZERO: u64 = 201;
 }
 
 impl Record for Admit {
@@ -4560,6 +4567,8 @@ impl Record for Admit {
         field::write(field::Optional { item: field::Nested }, &self.documents, limits, out, paths::ADMIT_DOCUMENTS)?;
         field::write(field::Optional { item: field::Fixed::<32> }, &self.documents_parent, limits, out, paths::ADMIT_DOCUMENTS_PARENT)?;
         field::write(field::Optional { item: field::Nested }, &self.claims, limits, out, paths::ADMIT_CLAIMS)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.merge_base, limits, out, paths::ADMIT_MERGE_BASE)?;
+        field::write(field::Boolean, &self.finish_hook, limits, out, paths::ADMIT_FINISH_HOOK)?;
         Ok(())
     }
 
@@ -4574,6 +4583,8 @@ impl Record for Admit {
             documents: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_DOCUMENTS)?,
             documents_parent: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::ADMIT_DOCUMENTS_PARENT)?,
             claims: field::read(field::Optional { item: field::Nested }, limits, reader, paths::ADMIT_CLAIMS)?,
+            merge_base: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::ADMIT_MERGE_BASE)?,
+            finish_hook: field::read(field::Boolean, limits, reader, paths::ADMIT_FINISH_HOOK)?,
         })
     }
 }
@@ -5057,7 +5068,7 @@ pub enum Ask {
     Reds,
     Results(CheckResults),
     Landed(Head),
-    Admit(Admit),
+    Admit(Box<Admit>),
     Documents(DocumentsEnd),
     CheckOfferWay(CheckOfferWay),
     AdmitPublication(AdmitPublication),
@@ -5073,17 +5084,18 @@ impl Ask {
         skein_codec::bounds::Node::Named("CheckResults"),
         skein_codec::bounds::Node::Named("Head"),
         skein_codec::bounds::Node::Named("Admit"),
+        skein_codec::bounds::Node::Boxed { item: 3, size: size_of::<Admit>() },
         skein_codec::bounds::Node::Named("DocumentsEnd"),
         skein_codec::bounds::Node::Named("CheckOfferWay"),
         skein_codec::bounds::Node::Named("AdmitPublication"),
         skein_codec::bounds::Node::Named("WaitingPiece"),
         skein_codec::bounds::Node::Named("Received"),
         skein_codec::bounds::Node::Named("HandPiece"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9] },
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 4, 5, 6, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 168;
+    pub const ENCODED_AT_ZERO: u64 = 202;
 }
 
 impl Record for Ask {
@@ -5128,7 +5140,7 @@ impl Record for Ask {
             0 => Ok(Self::Reds),
             1 => Ok(Self::Results(CheckResults::read(limits, reader)?)),
             2 => Ok(Self::Landed(Head::read(limits, reader)?)),
-            3 => Ok(Self::Admit(Admit::read(limits, reader)?)),
+            3 => Ok(Self::Admit(Box::new(Admit::read(limits, reader)?))),
             4 => Ok(Self::Documents(DocumentsEnd::read(limits, reader)?)),
             5 => Ok(Self::CheckOfferWay(CheckOfferWay::read(limits, reader)?)),
             6 => Ok(Self::AdmitPublication(AdmitPublication::read(limits, reader)?)),

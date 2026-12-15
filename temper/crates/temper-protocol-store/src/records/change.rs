@@ -557,6 +557,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         child_recipes.push(map::child_recipe_to_record(child)).expect(FITS);
     }
     w::ChangeHot {
+        checks: match &value.checks {
+            Some(checks) => Some(map::head_checks_to_record(checks)),
+            None => None,
+        },
         child_recipes,
         source_head: value.source_head,
         prepared_base: value.prepared_base,
@@ -718,6 +722,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         child_recipes.push(map::child_recipe_to_domain(child)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        checks: match value.checks {
+            Some(checks) => Some(map::head_checks_to_domain(checks)),
+            None => None,
+        },
         child_recipes: child_recipes.into_boxed(),
         source_head: value.source_head,
         prepared_base: value.prepared_base,

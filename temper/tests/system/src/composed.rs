@@ -2135,7 +2135,7 @@ impl World {
                             &mut skein_lib::Reader::new(bytes),
                         )
                 {
-                    self.observed.push_asks.push((*run, *attempt, *number, ask));
+                    self.observed.push_asks.push((*run, *attempt, *number, *ask));
                 }
                 match &up {
                     host::LinkUp::Turn { .. } => self.observed.turns += 1,
@@ -2229,6 +2229,7 @@ impl World {
                         self.lanes[at].worker_events.push_back(worker::Event::Done {
                             owner,
                             done: worker::checkout::git::Done::FinishHook {
+                                present: false,
                                 finish: worker::checkout::FinishHook::None,
                                 hook: None,
                             },

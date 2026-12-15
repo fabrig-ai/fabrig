@@ -339,7 +339,11 @@ pub struct OfferTarget {
 #[derive(PartialEq, Eq, Debug)]
 pub enum Admission {
     Ordinary,
-    Checked(AdmitClaims),
+    Checked {
+        claims: AdmitClaims,
+        merge_base: Commit,
+        finish_hook: bool,
+    },
     Publication {
         base: Commit,
     },
@@ -358,13 +362,13 @@ pub enum Admission {
 }
 
 /// The distinct claim and revert lines from a checked change's own commits.
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct AdmitClaims {
     pub lines: Box<[ClaimLine]>,
     pub reverts: Box<[[u8; 32]]>,
 }
 
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ClaimLine {
     pub finding: u32,
     pub test: Option<Box<[u8]>>,

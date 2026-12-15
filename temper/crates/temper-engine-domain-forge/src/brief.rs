@@ -34,6 +34,7 @@ pub(crate) struct BriefFetch {
     file_count: Option<u64>,
     mode: PullMode,
     base: Option<skein_forge::api::Commit>,
+    pull_base: Option<skein_forge::api::Commit>,
     comparison: Option<(skein_forge::api::Commit, skein_forge::api::Commit)>,
     changed: Box<[Box<[u8]>]>,
     file_page: u32,
@@ -61,6 +62,10 @@ impl Subject {
             Self::Pull(item) => domain.change_for_brief(item.repository, item.number),
             Self::Change(task) => domain.change(task),
         }
+    }
+
+    fn checks(self, domain: &Domain) -> Option<crate::HeadChecks> {
+        self.row(domain)?.checks
     }
 
     fn number(self) -> u64 {
@@ -211,6 +216,7 @@ pub(super) fn brief_pull(
         file_count: None,
         mode,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -321,6 +327,7 @@ pub(crate) fn brief_answer(
                 own_head(&mut fetch, pull.commit);
             }
             fetch.base = pull.base_commit;
+            fetch.pull_base = crate::tree_reads::pull_base(Some(&pull), fetch.head.0);
             fetch.file_count = match pull.size {
                 Some(size) => Some(size.files),
                 None => None,
@@ -418,18 +425,29 @@ pub(crate) fn brief_answer(
             files_omitted(&mut fetch, b"past ", &crate::bound_words(excess), next_page);
             comparison(&mut fetch)
         }
-        Ok(skein_forge::api::Answer::Compare { before, after, files, ahead, changed, .. })
+        Ok(answer @ skein_forge::api::Answer::Compare { before, after, .. })
             if fetch.stage == BriefStage::Compare && Some((before, after)) == fetch.comparison =>
         {
-            comparison_words(&mut fetch, files, ahead, changed, rows);
-            None
+            if let Some(read) = own_comparison(domain, &mut fetch, Some(&answer)) {
+                Some(read)
+            } else {
+                let skein_forge::api::Answer::Compare { files, ahead, changed, .. } = answer else {
+                    unreachable!("comparison answer")
+                };
+                comparison_words(&mut fetch, files, ahead, changed, rows);
+                None
+            }
         }
         Err(skein_forge::api::Error::TooLarge(excess)) if fetch.stage == BriefStage::Compare => {
-            refused(fetch.owner, fetch.stage, reason, None, error, out);
-            append(&mut fetch.words, b"[comparison omitted: past ");
-            append(&mut fetch.words, &crate::bound_words(excess));
-            append(&mut fetch.words, b"]\n");
-            None
+            if let Some(read) = own_comparison(domain, &mut fetch, None) {
+                Some(read)
+            } else {
+                refused(fetch.owner, fetch.stage, reason, None, error, out);
+                append(&mut fetch.words, b"[comparison omitted: past ");
+                append(&mut fetch.words, &crate::bound_words(excess));
+                append(&mut fetch.words, b"]\n");
+                None
+            }
         }
         Ok(skein_forge::api::Answer::Reviews { reviews, .. }) if fetch.stage == BriefStage::Reviews => {
             let mut ids = List::with_capacity(u32::try_from(reviews.len()).expect("bounded review list"));
@@ -981,6 +999,33 @@ fn comparison(fetch: &mut BriefFetch) -> Option<skein_forge::api::Read> {
     }
 }
 
+/// A review comparison names the change's edits, not changes made only on the base.
+fn own_comparison(
+    domain: &Domain,
+    fetch: &mut BriefFetch,
+    answer: Option<&skein_forge::api::Answer>,
+) -> Option<skein_forge::api::Read> {
+    match fetch.mode {
+        PullMode::Review | PullMode::Other => {}
+        PullMode::Conflict(_) | PullMode::Semantic(_) => return None,
+    }
+    let (before, after) = fetch.comparison?;
+    if fetch.base != Some(before) {
+        return None;
+    }
+    let checks = fetch.subject.checks(domain);
+    let pair = crate::tree_reads::Pair { repository: fetch.repository, before, after }.with_merge_base(
+        checks,
+        answer,
+        fetch.pull_base,
+    );
+    if pair.before == before {
+        return None;
+    }
+    fetch.comparison = Some((pair.before, pair.after));
+    Some(pair.comparison())
+}
+
 /// Comparison names follow the pinned pull identity and gathered diff (domain/forge/change/repairs.md).
 fn comparison_words(fetch: &mut BriefFetch, files: Box<[Box<[u8]>]>, ahead: u64, changed: u64, rows: u32) {
     let base = match fetch.mode {
@@ -1408,6 +1453,7 @@ pub(super) fn brief_reviews(
         file_count: None,
         mode: PullMode::Other,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -1492,6 +1538,7 @@ pub(super) fn brief_ci(
         file_count: None,
         mode: PullMode::Other,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,

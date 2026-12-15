@@ -180,6 +180,8 @@ pub(super) fn commit_offer(
     let (number, event) = d.protocol.admit(
         (CHANNEL, chat, run.attempt),
         w::Admit {
+            merge_base: None,
+            finish_hook: false,
             documents_parent: None,
             claims: None,
             documents: None,

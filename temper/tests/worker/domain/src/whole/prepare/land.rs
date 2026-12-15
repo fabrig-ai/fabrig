@@ -159,12 +159,15 @@ pub fn run(seed: u64, case: Case) -> Result<(), String> {
             claims,
             documents,
             documents_parent,
+            merge_base,
+            finish_hook,
         }) = world.admission_ask.take()
         else {
             panic!("a leased push must ask")
         };
         assert_eq!((tag, branch.as_ref(), before), (42, DESTINATION, Some(expected.raw())));
         assert!(offer.is_none() && !rewind && claims.is_none() && documents.is_none() && documents_parent.is_none());
+        assert_eq!((merge_base, finish_hook), (None, false), "a land job is not a checked delivery");
         Some(commit)
     } else {
         assert!(world.admission_ask.is_none());

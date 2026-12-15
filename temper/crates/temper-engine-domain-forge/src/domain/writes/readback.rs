@@ -361,7 +361,7 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
         && pin_lost_delegate(d, &name, task, attempt)
     {
         super::kept::sync_heads(d, env, out);
-        super::super::record_delegate_head(d, env, task, &name, commit, false, out);
+        super::super::record_delegate_head(d, env, (task, attempt), &name, commit, false, out);
     }
     if let Found::Confirm { .. }
     | Found::Refuse

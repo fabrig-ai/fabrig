@@ -574,6 +574,8 @@ fn replay(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                merge_base: None,
+                finish_hook: false,
                 documents: None,
                 documents_parent: None,
                 claims: None,

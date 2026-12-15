@@ -651,7 +651,9 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             base: invocation::object(base.strip_prefix(b"^")?)?,
             commit: invocation::object(commit)?,
         }),
-        [b"cat-file", history::BATCH] => Command::History(History::Batch { ids: Box::new([]), count: 0 }),
+        [b"cat-file", history::BATCH] => {
+            Command::History(History::Batch { base: dummy(), ids: Box::new([]), count: 0 })
+        }
         [b"cat-file", b"commit", commit] => Command::ReadMessage { commit: invocation::object(commit)? },
         [b"merge-base", b"--is-ancestor", old, commit] => {
             Command::IsAncestor { expected: invocation::object(old)?, commit: invocation::object(commit)? }

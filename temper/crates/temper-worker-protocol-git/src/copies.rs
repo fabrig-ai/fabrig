@@ -106,23 +106,26 @@ pub(crate) fn after(op: &git::Op, ran: &invocation::Command, code: u8, stdout: &
         }
         Command::HookDirectory { .. } if code == 0 => match entry(stdout, b".temper/hooks")? {
             Entry::Present { kind: b"040000 tree", object: tree, .. } => run(Command::HookEntries { tree }),
-            Entry::Present { .. } | Entry::Missing => relation(FinishHook::None, None),
+            Entry::Present { .. } | Entry::Missing => relation(false, FinishHook::None, None),
         },
         Command::HookEntries { .. } if code == 0 => {
             let deliver = entry(stdout, b"deliver")?;
             match entry(stdout, b"finish")? {
-                Entry::Missing => relation(FinishHook::None, deliver.identity()),
+                Entry::Missing => relation(false, FinishHook::None, deliver.identity()),
                 Entry::Present { kind: b"120000 blob", object: blob, .. } => match deliver {
                     Entry::Present { kind: b"100644 blob" | b"100755 blob", digits, .. } => {
                         run(Command::HookLink { blob, hook: Box::from(digits) })
                     }
-                    Entry::Present { .. } | Entry::Missing => relation(FinishHook::Other, deliver.identity()),
+                    Entry::Present { .. } | Entry::Missing => relation(true, FinishHook::Other, deliver.identity()),
                 },
-                Entry::Present { .. } => relation(FinishHook::Other, deliver.identity()),
+                Entry::Present { kind: b"100644 blob" | b"100755 blob", .. } => {
+                    relation(true, FinishHook::Other, deliver.identity())
+                }
+                Entry::Present { .. } => relation(false, FinishHook::Other, deliver.identity()),
             }
         }
         Command::HookLink { hook, .. } if code == 0 => {
-            relation(if stdout == b"deliver" { FinishHook::Same } else { FinishHook::Other }, Some(hook.clone()))
+            relation(true, if stdout == b"deliver" { FinishHook::Same } else { FinishHook::Other }, Some(hook.clone()))
         }
         Command::Clean
         | Command::Quit
@@ -160,8 +163,8 @@ fn run(command: Command) -> Next {
     Next::Run(invocation::Command::Copy(command))
 }
 
-fn relation(finish: FinishHook, hook: Option<Box<[u8]>>) -> Next {
-    Next::End(git::Done::FinishHook { finish, hook })
+fn relation(present: bool, finish: FinishHook, hook: Option<Box<[u8]>>) -> Next {
+    Next::End(git::Done::FinishHook { present, finish, hook })
 }
 
 enum Entry<'a> {

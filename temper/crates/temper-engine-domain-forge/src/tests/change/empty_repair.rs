@@ -805,6 +805,8 @@ fn a_clean_update_and_restart_keep_findings_for_the_producer_recipe() {
     use rounds::{FINAL_REPAIR, REPAIRED, REVIEWER, ROUND_ONE, Snapshot};
     let mut d = rounds::capped(ROUND_ONE);
     let head = fixtures::HEAD;
+    d.changes.get_mut(&fixtures::CHANGE).unwrap().checks =
+        Some(HeadChecks { head, finish: FinishCheck::Passed, base: Some([7; 32]) });
     rounds::start_review(&mut d, head, REVIEWER);
     outputs(&mut d, rounds::verdict(REVIEWER, change::Status::Failed));
     let behind = Snapshot { updated: false, ..Snapshot::green(head) };
@@ -820,6 +822,7 @@ fn a_clean_update_and_restart_keep_findings_for_the_producer_recipe() {
     start_final_repair(&mut d, FINAL_REPAIR, &Snapshot::green(REPAIRED));
     let row = rounds::saved(&d);
     assert_eq!(row.change.last_head, Some(REPAIRED));
+    assert_eq!(row.checks, Some(HeadChecks { head: REPAIRED, finish: FinishCheck::NotRun, base: None }));
     assert_eq!(row.final_review_head(rounds::named()), Some(head));
     assert_eq!(row.delegate_head, Some(REPAIRED));
     assert_eq!(row.child_recipe(FINAL_REPAIR), Some(b"implement".as_slice()));

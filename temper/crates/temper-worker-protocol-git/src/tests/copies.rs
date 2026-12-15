@@ -160,7 +160,7 @@ fn finish_relation_follows_the_checked_trees_link_not_its_bytes() {
         tree.write(".temper/hooks/deliver", b"a different deliver hook\n");
         tree.write(".temper/hooks/merge", b"untracked hook\n");
         let op = git::Op::FinishHook { at: fixtures::at(), commit };
-        assert_eq!(tree.perform(&op), git::Done::FinishHook { finish: relation, hook });
+        assert_eq!(tree.perform(&op), git::Done::FinishHook { present: finish.is_some(), finish: relation, hook });
     }
 }
 

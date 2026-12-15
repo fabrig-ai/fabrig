@@ -228,6 +228,8 @@ fn ask_offer(
     world.ask_admission(
         (CHANNEL, run.task, run.attempt),
         wire::Admit {
+            merge_base: None,
+            finish_hook: false,
             documents_parent: None,
             claims: None,
             documents: None,
@@ -1612,6 +1614,8 @@ fn replay_chat(
         world.ask_admission(
             (CHANNEL, task, run.attempt),
             wire::Admit {
+                merge_base: None,
+                finish_hook: false,
                 documents_parent: None,
                 claims: None,
                 documents: None,
