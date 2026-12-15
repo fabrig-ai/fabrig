@@ -323,6 +323,7 @@ pages.
       `skein-world`. It holds the fuzzy sweeps' two variables
       (`../design/testing/sweeps.md`, 4.3), and skein's round brings the
       rest of skein's test set into it;
+    - smith's hand-written `test-env.md` is in `smith-agent-shell`;
     - the other trees' come with their rounds.
   - A tree whose binaries have no table yet keeps its hand-written
     environment document the same way, in the crate that reads or sets
