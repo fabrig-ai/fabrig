@@ -1,6 +1,6 @@
 # reads: status
 
-2026-12-06. Where the tree's code lags or departs from [reads.md](reads.md).
+2026-12-15. Where the tree's code lags or departs from [reads.md](reads.md).
 
 `requests.md`, section 2, and `documents.md`, section 1 have no known gap in `ChangeModel`, numbered model
 settings, source and estimated-price facts, the project's omitted count
@@ -32,3 +32,5 @@ times reach the accounts watch without marking an unchanged offer.
 
 - **Not yet:** 1: a turn read past its transcript's horizon: the client reads `Gone`, and no engine path answers it.
 
+
+- **Not yet:** 1: `task_text`'s result field reads no raised lines, and a client's result carries none [in flight: change 41087].

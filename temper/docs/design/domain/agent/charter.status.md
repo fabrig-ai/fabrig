@@ -1,6 +1,6 @@
 # charter: status
 
-2026-12-07. Where the tree's code lags or departs from [charter.md](charter.md).
+2026-12-15. Where the tree's code lags or departs from [charter.md](charter.md).
 
 
 
@@ -30,3 +30,6 @@
   is shortened, with file or test references and the cuts named under Left,
   where the request asks for nothing lost. The stock's instructions alone
   decide what a model cuts and lists; no tool checks that list.
+
+- **Not yet:** 3, *`raised`*: `finish` offers no `raised` field, and a run's brief and inbox show no raised lines [in flight: change 41088].
+- **Not yet:** 3, *`raised`*: `temper ctl task show` and `task text` print no raised lines [in flight: change 41087].
