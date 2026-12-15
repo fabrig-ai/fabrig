@@ -4,7 +4,8 @@
 
 - **Not yet:** 2: a rule's `pull_request` and `Requires`' `pull_request` [in flight: change 41028].
 - **Not yet:** 2, 3 and 6: a change made direct, with no opening and no checking, its drift, release and cancel on its branch alone [in flight: change 41036].
-- **Not yet:** 3: the land job's landing under the queue, its answers and its result's words [in flight: change 41037].
+- **Not yet:** 2: temper's change recipes listing kind 2 among their `kinds` [in flight: change 41149].
+- **Not yet:** 2 and 3: the route pinned at the change procedure's admission, kind 2 for a direct change; the land job's landing under the queue, its answers and its result's words [in flight: change 41037].
 - **Not yet:** 3 and 4: the land job itself, kind 10 [in flight: change 41029].
 - **Not yet:** 4: a landing with no pull request, moved by the land job [in flight: change 41038].
 - **Not yet:** 5: briefs with no pull request [in flight: change 41030].
