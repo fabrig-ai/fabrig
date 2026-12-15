@@ -8,7 +8,7 @@ pub const INTERNAL_COMMIT: Variable = Variable {
     form: "COMMIT",
     way: Way::Reads,
     line: "The build's commit and tracked-file dirty mark.",
-    absent: "The build script supplies unknown when git identity is unavailable.",
+    absent: "The build script supplies unknown in a debug build and when git identity is unavailable.",
     notes: "Read at compile time from temper-version's build script alone; not a runtime override.",
 };
 

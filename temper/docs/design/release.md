@@ -72,15 +72,18 @@ file the site serves beside it (5.1). The site that links them is
 - **VERSION** is the workspace's version in `Cargo.toml`, `0.1.0` at
   v0.1.0's tag and `0.0.0` between releases; **COMMIT** the commit it
   was built from, twelve hex digits, with `-dirty` when the tree had
-  changes to tracked files, `unknown` when built outside git.
+  changes to tracked files, `unknown` when built outside git or in a
+  debug build.
 - **Both are `temper-version`'s,** held in one place every binary reads:
-  its build script reads git at build time, the commit `HEAD` names and
-  whether tracked files differ from it, and reruns when `HEAD`, the
-  branch it names, the packed refs or the index moves, read where `git
-  rev-parse` puts them, a worktree's included; its library holds
-  `VERSION` and `COMMIT`, and `line(NAME)`, the line above. Only a
-  binary's package links it, so a commit rebuilds it and relinks those
-  binaries, and nothing they link.
+  in a release build (Cargo's `PROFILE` `release`) its build script
+  reads git at build time, the commit `HEAD` names and whether tracked
+  files differ from it, and reruns when `HEAD`, the branch it names,
+  the packed refs or the index moves, read where `git rev-parse` puts
+  them, a worktree's included; a debug build reads no git and watches
+  none of it, so commits and checkouts leave debug builds as they are;
+  its library holds `VERSION` and `COMMIT`, and `line(NAME)`, the line
+  above. Only a binary's package links it, so a release build's commit
+  rebuilds it and relinks those binaries, and nothing they link.
 - **Each binary hands its identity in:** its package's `main.rs` passes
   `temper-version`'s `VERSION` and `COMMIT` to its crate's `main`, which
   prints them with its table (`cli/README.md`, 2 and 3; a tool's,
