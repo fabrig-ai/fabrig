@@ -247,7 +247,7 @@ fn expired_key_can_make_another_decision() {
 fn counts() -> ImpactCounts {
     ImpactCounts { ended: 0, waiting: 0, running: 0, held: 0, closing: 0, done: 0, failed: 0, cancelled: 0 }
 }
-fn task() -> Task {
+pub(super) fn task() -> Task {
     Task {
         work: 0,
         recipe: None,
@@ -259,6 +259,7 @@ fn task() -> Task {
         dependency_facts: skein_lib::List::with_capacity(0),
         unread: skein_lib::List::with_capacity(0),
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
         settings: Some(TaskSettings { task: 1, run: None, newest: 1 }),
         llm: None,

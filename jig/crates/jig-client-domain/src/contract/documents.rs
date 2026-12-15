@@ -137,6 +137,8 @@ pub struct Task {
     pub context: Option<Box<TaskContext>>,
     /// The task's LLM choice, when its executor runs a model.
     pub llm: Option<super::LlmChoice>,
+    /// None when no shown member came from the charter.
+    pub charter_gave: Option<super::CharterGave>,
     pub kept_account: Option<u32>,
     pub run_wait: Option<super::TaskRunWait>,
     pub output: Option<super::OutputFrontier>,

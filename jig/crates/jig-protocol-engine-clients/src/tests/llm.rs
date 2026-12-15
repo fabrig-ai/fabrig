@@ -119,7 +119,60 @@ fn a_template_s_and_a_task_s_choice_are_named_by_configuration() {
     let record = translate::task::document(&task, &models, &w::CEILINGS).unwrap();
     assert_named(record.llm.as_ref().unwrap());
     task.llm = None;
-    assert_eq!((&translate::task::document(&task, &models, &w::CEILINGS).unwrap().llm), &None);
+    let record = translate::task::document(&task, &models, &w::CEILINGS).unwrap();
+    assert_eq!((record.llm, record.charter_gave), (None, None));
+}
+
+#[test]
+fn task_documents_mark_only_members_the_charter_gave() {
+    let models = fixtures::models();
+    let group =
+        |(main, subagents)| TaskLlmGroup { charter_main: main, charter_subagents: subagents, ..task_choice().first };
+    for (name, first, later, expected) in [
+        (
+            "no named members",
+            (true, true),
+            Some((true, true)),
+            Some(w::CharterGave { main: true, subagents: true, later_main: true, later_subagents: true }),
+        ),
+        (
+            "only mains named",
+            (false, true),
+            Some((false, true)),
+            Some(w::CharterGave { main: false, subagents: true, later_main: false, later_subagents: true }),
+        ),
+        ("every member named", (false, false), Some((false, false)), None),
+        (
+            "no later shown",
+            (true, true),
+            None,
+            Some(w::CharterGave { main: true, subagents: true, later_main: false, later_subagents: false }),
+        ),
+        (
+            "only later main left",
+            (false, false),
+            Some((true, false)),
+            Some(w::CharterGave { main: false, subagents: false, later_main: true, later_subagents: false }),
+        ),
+    ] {
+        let mut task = fixtures::task_with_hold();
+        task.llm = Some(TaskLlm {
+            first: group(first),
+            later: match later {
+                Some(marks) => Some(group(marks)),
+                None => None,
+            },
+            account: None,
+        });
+        let record = translate::task::document(&task, &models, &w::CEILINGS).unwrap();
+        assert_eq!(record.charter_gave, expected, "{name}");
+        let choice = record.llm.expect("resolved choice");
+        assert_named(&choice);
+        assert_eq!(choice.later.is_some(), later.is_some(), "{name}");
+        if let Some(later) = choice.later {
+            assert!(later.main.is_some() && later.subagents.is_some(), "{name}");
+        }
+    }
 }
 
 #[test]
@@ -134,7 +187,9 @@ fn an_ended_tasks_unnameable_model_does_not_hide_its_result() {
     let expected = translate::objects::ended(&ended, models, &w::CEILINGS).unwrap();
 
     let EndedValue::Task { document, .. } = &mut ended.value else { panic!("ended task fixture") };
-    document.llm = Some(task_choice());
+    let mut choice = task_choice();
+    choice.first.charter_main = true;
+    document.llm = Some(choice);
     assert_eq!(translate::objects::ended(&ended, models, &w::CEILINGS).unwrap(), expected);
 }
 

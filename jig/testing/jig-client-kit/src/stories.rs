@@ -187,6 +187,7 @@ pub fn task() -> Task {
         dependency_facts: skein_lib::List::with_capacity(0),
         unread: skein_lib::List::with_capacity(0),
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
         settings: Some(TaskSettings { task: 1, run: None, newest: 1 }),
         llm: None,

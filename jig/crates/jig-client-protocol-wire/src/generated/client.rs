@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0xcf, 0x07, 0x9d, 0xb8, 0x1d, 0x45, 0x17, 0xe8, 0x24, 0x62, 0x3f, 0xac, 0x7d, 0x90, 0x63, 0xe5, 0x60, 0xd9, 0x36,
-    0xe5, 0xbf, 0x8a, 0x2a, 0x8f, 0x0e, 0x17, 0x96, 0x51, 0x65, 0x72, 0x6b, 0x29,
+    0x9f, 0x5b, 0x22, 0xac, 0x58, 0x5a, 0xb0, 0xb9, 0x48, 0xb9, 0x14, 0xa7, 0xf1, 0x27, 0x48, 0xd5, 0xfd, 0xd0, 0xa0,
+    0xae, 0x59, 0xcb, 0xc5, 0xa7, 0x77, 0x0a, 0x6c, 0x7b, 0xfb, 0x8c, 0xe5, 0x82,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5024,6 +5024,11 @@ pub mod paths {
     pub const OUTPUT_FRONTIER_LENGTH: Path = Path::new("OutputFrontier.length");
     pub const OUTPUT_FRONTIER_ENDED: Path = Path::new("OutputFrontier.ended");
     pub const OUTPUT_FRONTIER_TAIL: Path = Path::new("OutputFrontier (tail)");
+    pub const CHARTER_GAVE_MAIN: Path = Path::new("CharterGave.main");
+    pub const CHARTER_GAVE_SUBAGENTS: Path = Path::new("CharterGave.subagents");
+    pub const CHARTER_GAVE_LATER_MAIN: Path = Path::new("CharterGave.later_main");
+    pub const CHARTER_GAVE_LATER_SUBAGENTS: Path = Path::new("CharterGave.later_subagents");
+    pub const CHARTER_GAVE_TAIL: Path = Path::new("CharterGave (tail)");
     pub const TASK_CONCLUDED: Path = Path::new("Task.concluded");
     pub const TASK_TALK: Path = Path::new("Task.talk");
     pub const TASK_SESSION: Path = Path::new("Task.session");
@@ -5079,6 +5084,7 @@ pub mod paths {
     pub const TASK_RECEIVED: Path = Path::new("Task.received");
     pub const TASK_RECEIVED_COUNT: Path = Path::new("Task.received_count");
     pub const TASK_OUTPUT: Path = Path::new("Task.output");
+    pub const TASK_CHARTER_GAVE: Path = Path::new("Task.charter_gave");
     pub const TASK_TAIL: Path = Path::new("Task (tail)");
     pub const READ_POSITION_TASK: Path = Path::new("ReadPosition.task");
     pub const READ_POSITION_THROUGH: Path = Path::new("ReadPosition.through");
@@ -52445,6 +52451,69 @@ impl Record for OutputFrontier {
     }
 }
 
+// Type: CharterGave.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
+pub struct CharterGave {
+    pub main: bool,
+    pub subagents: bool,
+    pub later_main: bool,
+    pub later_subagents: bool,
+}
+
+// Record: CharterGave.
+impl CharterGave {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for CharterGave {
+    type Limits = Limits;
+    const TAIL: Path = paths::CHARTER_GAVE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterGave")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "CharterGave")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.main, limits, out, paths::CHARTER_GAVE_MAIN)?;
+        field::write(field::Boolean, &self.subagents, limits, out, paths::CHARTER_GAVE_SUBAGENTS)?;
+        field::write(field::Boolean, &self.later_main, limits, out, paths::CHARTER_GAVE_LATER_MAIN)?;
+        field::write(field::Boolean, &self.later_subagents, limits, out, paths::CHARTER_GAVE_LATER_SUBAGENTS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            main: field::read(field::Boolean, limits, reader, paths::CHARTER_GAVE_MAIN)?,
+            subagents: field::read(field::Boolean, limits, reader, paths::CHARTER_GAVE_SUBAGENTS)?,
+            later_main: field::read(field::Boolean, limits, reader, paths::CHARTER_GAVE_LATER_MAIN)?,
+            later_subagents: field::read(field::Boolean, limits, reader, paths::CHARTER_GAVE_LATER_SUBAGENTS)?,
+        })
+    }
+}
+
 // Type: Task.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Task {
@@ -52503,6 +52572,7 @@ pub struct Task {
     pub received: List<Wait>,
     pub received_count: u32,
     pub output: Option<OutputFrontier>,
+    pub charter_gave: Option<CharterGave>,
 }
 
 // Record: Task.
@@ -52589,11 +52659,13 @@ impl Task {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Named("OutputFrontier"),
         skein_codec::bounds::Node::Option { item: 79 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75, 77, 78, 80] },
+        skein_codec::bounds::Node::Named("CharterGave"),
+        skein_codec::bounds::Node::Option { item: 81 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 9, 10, 11, 12, 14, 16, 18, 19, 20, 22, 24, 25, 26, 27, 28, 30, 31, 32, 34, 36, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 50, 52, 53, 54, 55, 57, 58, 60, 62, 64, 66, 68, 70, 71, 73, 75, 77, 78, 80, 82] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1181;
+    pub const ENCODED_AT_ZERO: u64 = 1186;
 }
 
 impl Record for Task {
@@ -52673,6 +52745,7 @@ impl Record for Task {
         field::write(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, &self.received, limits, out, paths::TASK_RECEIVED)?;
         field::write(field::U32, &self.received_count, limits, out, paths::TASK_RECEIVED_COUNT)?;
         field::write(field::Optional { item: field::Nested }, &self.output, limits, out, paths::TASK_OUTPUT)?;
+        field::write(field::Optional { item: field::Nested }, &self.charter_gave, limits, out, paths::TASK_CHARTER_GAVE)?;
         Ok(())
     }
 
@@ -52733,6 +52806,7 @@ impl Record for Task {
             received: field::read(field::Sequence { limit: limits.task_received.min(CEILINGS.task_received), minimum: 23, item: field::Nested }, limits, reader, paths::TASK_RECEIVED)?,
             received_count: field::read(field::U32, limits, reader, paths::TASK_RECEIVED_COUNT)?,
             output: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_OUTPUT)?,
+            charter_gave: field::read(field::Optional { item: field::Nested }, limits, reader, paths::TASK_CHARTER_GAVE)?,
         })
     }
 }
@@ -54581,7 +54655,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1185;
+    pub const ENCODED_AT_ZERO: u64 = 1190;
 }
 
 impl Record for Escalation {
@@ -55128,7 +55202,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1186;
+    pub const ENCODED_AT_ZERO: u64 = 1191;
 }
 
 impl Record for Card {
@@ -55224,7 +55298,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1687;
+    pub const ENCODED_AT_ZERO: u64 = 1692;
 }
 
 impl Record for InboxEntry {
@@ -56035,7 +56109,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1281;
+    pub const ENCODED_AT_ZERO: u64 = 1286;
 }
 
 impl Record for EndedValueTask {
@@ -57075,7 +57149,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1293;
+    pub const ENCODED_AT_ZERO: u64 = 1298;
 }
 
 impl Record for EndedValueEscalation {
@@ -57253,7 +57327,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1294;
+    pub const ENCODED_AT_ZERO: u64 = 1299;
 }
 
 impl Record for EndedValue {
@@ -57324,7 +57398,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1331;
+    pub const ENCODED_AT_ZERO: u64 = 1336;
 }
 
 impl Record for Ended {
@@ -78570,7 +78644,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1332;
+    pub const ENCODED_AT_ZERO: u64 = 1337;
 }
 
 impl Record for ReadValue {
@@ -79010,7 +79084,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1182;
+    pub const ENCODED_AT_ZERO: u64 = 1187;
 }
 
 impl Record for DeliveryValue {
@@ -79565,6 +79639,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ChangeSettings", nodes: ChangeSettings::SHAPE },
     skein_codec::bounds::Declaration { name: "Charter", nodes: Charter::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterDocument", nodes: CharterDocument::SHAPE },
+    skein_codec::bounds::Declaration { name: "CharterGave", nodes: CharterGave::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterLater", nodes: CharterLater::SHAPE },
     skein_codec::bounds::Declaration { name: "CharterPart", nodes: CharterPart::SHAPE },
     skein_codec::bounds::Declaration { name: "Chip", nodes: Chip::SHAPE },

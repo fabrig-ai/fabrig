@@ -34,6 +34,17 @@ pub struct LlmChoice {
     pub later: Option<LlmLater>,
 }
 
+/// Which shown members of the task's resolved LLM choice came from its charter
+/// (jig/docs/design/client/domain/contract/documents.md, 1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "each shown LLM member has independent charter provenance")]
+pub struct CharterGave {
+    pub main: bool,
+    pub subagents: bool,
+    pub later_main: bool,
+    pub later_subagents: bool,
+}
+
 /// A model the party may choose in a project, with what configuration gives it.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MeModel {

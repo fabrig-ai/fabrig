@@ -308,17 +308,28 @@ fn has_speed(speeds: &[jig_domain_core_vocabulary::Speed], name: &[u8]) -> bool 
 }
 
 /// A task document already names each resolved effort; only the model number needs translation.
+/// Its charter marks travel with the choice that is shown.
 pub(super) fn task_choice(
     value: Option<&d::task_tree::TaskLlm>,
     models: &[Model],
-) -> Result<Option<w::LlmChoice>, w::Problem> {
-    let Some(value) = value else { return Ok(None) };
+) -> Result<(Option<w::LlmChoice>, Option<w::CharterGave>), w::Problem> {
+    let Some(value) = value else { return Ok((None, None)) };
     let first = task_group(&value.first, models)?;
-    let later = match &value.later {
-        Some(later) => Some(task_group(later, models)?),
-        None => None,
+    let (later, later_main, later_subagents) = match &value.later {
+        Some(later) => (Some(task_group(later, models)?), later.charter_main, later.charter_subagents),
+        None => (None, false, false),
     };
-    Ok(Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }))
+    let main = value.first.charter_main;
+    let subagents = value.first.charter_subagents;
+    let charter_gave = if main || subagents || later_main || later_subagents {
+        Some(w::CharterGave { main, subagents, later_main, later_subagents })
+    } else {
+        None
+    };
+    Ok((
+        Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }),
+        charter_gave,
+    ))
 }
 
 fn task_group(value: &d::task_tree::TaskLlmGroup, models: &[Model]) -> Result<w::LlmLater, w::Problem> {

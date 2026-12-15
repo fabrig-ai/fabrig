@@ -4845,6 +4845,28 @@ pub fn output_frontier_to_domain(record: jig_client_protocol_wire::v44::OutputFr
     }
 }
 
+#[must_use]
+pub fn charter_gave_to_record(value: &jig_client_domain::contract::CharterGave) -> jig_client_protocol_wire::v44::CharterGave {
+    let jig_client_domain::contract::CharterGave { main: field_000000, subagents: field_000001, later_main: field_000002, later_subagents: field_000003 } = value;
+    jig_client_protocol_wire::v44::CharterGave {
+        main: *field_000000,
+        subagents: *field_000001,
+        later_main: *field_000002,
+        later_subagents: *field_000003
+    }
+}
+
+#[must_use]
+pub fn charter_gave_to_domain(record: jig_client_protocol_wire::v44::CharterGave) -> jig_client_domain::contract::CharterGave {
+    let jig_client_protocol_wire::v44::CharterGave { main: field_000000, subagents: field_000001, later_main: field_000002, later_subagents: field_000003 } = record;
+    jig_client_domain::contract::CharterGave {
+        main: field_000000,
+        subagents: field_000001,
+        later_main: field_000002,
+        later_subagents: field_000003
+    }
+}
+
 pub fn live_call_to_domain(record: jig_client_protocol_wire::v44::LiveCall, context: &crate::Limits) -> Result<jig_client_domain::contract::LiveCall, jig_client_protocol_wire::v44::Problem> {
     Ok(match record {
         jig_client_protocol_wire::v44::LiveCall::Decoded(held) => jig_client_domain::contract::LiveCall::Decoded({

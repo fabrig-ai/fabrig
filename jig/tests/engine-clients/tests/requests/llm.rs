@@ -312,6 +312,32 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
 }
 
 #[test]
+fn a_task_naming_only_subagents_shows_its_charter_main_to_the_client() {
+    let (mut peer, mut world, bearer) = member_setup(372);
+    let mut llm = choice((b"scripted", None), &[(b"scripted", Some(b"high"))]);
+    llm.main = None;
+    let socket = peer.post(b"/jig/v1/request", keyed([62; 16], &create(llm)), Some(&bearer));
+    assert_eq!(route_real_core(&mut peer, &mut world), [[62; 16]]);
+    let w::Final::Done(done) = final_answer(&peer, socket) else { panic!("done") };
+    let w::Outcome::Document(owner) = done.outcome else { panic!("owner outcome") };
+    let w::DocumentOutcome::Created(created) = owner.value else { panic!("created: {:?}", owner.value) };
+
+    let shown = read_value(&mut peer, &mut world, &bearer, created.first);
+    let w::ReadValue::Task(wire) = shown else { panic!("task document: {shown:?}") };
+    assert_eq!(
+        wire.charter_gave,
+        Some(w::CharterGave { main: true, subagents: false, later_main: false, later_subagents: false })
+    );
+    let bounds = jig_client_kit::test::limits().client;
+    let link = jig_client_protocol_link::Limits::new(bounds.domain, bounds.exchanges).unwrap();
+    let client = jig_client_protocol_link::translate::documents::task(wire, &link).expect("whole task decodes");
+    assert_eq!(
+        client.charter_gave,
+        Some(c::CharterGave { main: true, subagents: false, later_main: false, later_subagents: false })
+    );
+}
+
+#[test]
 fn a_held_effort_reaches_the_provider_and_the_task_document_after_removal() {
     use jig_core_kit::fixtures::finish_chat;
     use jig_domain_core::settings as s;

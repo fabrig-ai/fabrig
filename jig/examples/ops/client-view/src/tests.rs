@@ -367,6 +367,7 @@ fn task() -> Task {
         dependency_facts: List::with_capacity(0),
         unread: List::with_capacity(0),
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
         settings: None,
         llm: None,

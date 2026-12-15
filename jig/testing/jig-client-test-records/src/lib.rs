@@ -141,6 +141,7 @@ pub fn task_record() -> w::Task {
         dependency_facts: List::with_capacity(0),
         unread: List::with_capacity(0),
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
         settings: Some(w::TaskSettings { task: 1, run: None, newest: 1 }),
         llm: None,

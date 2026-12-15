@@ -355,6 +355,38 @@ fn me_carries_named_charters() {
 }
 
 #[test]
+fn a_task_from_the_previous_layout_has_no_charter_marks() {
+    use crate::{self as w, Record as _};
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    const APPENDED: &str = " charter_gave: option CharterGave = none }";
+    assert!(w::CLIENT_SCHEMA.contains(APPENDED), "Task appends charter marks defaulting to none");
+    let previous = w::CLIENT_SCHEMA.replacen(APPENDED, " }", 1);
+    let previous = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let before = previous.root(b"Task", None).unwrap();
+    let after = current.root(b"Task", None).unwrap();
+    let plan = Plan::between(Mode::Read, &previous, before, &[], &current, after, &[]).expect("Task gains a default");
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let limits = super::fixtures::limits();
+    let task = super::fixtures::task(&limits);
+    let bytes = super::fixtures::encoded(&task);
+    // The old layout ends before the trailing option tag.
+    let (&tag, previous_bytes) = bytes.split_last().expect("Task has a trailing option");
+    assert_eq!(tag, 0);
+    let mut converted = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    plan.convert(previous_bytes, &mut converted, &mut work).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    assert_eq!(w::Task::decode(&limits, &mut reader), Ok(task));
+    assert_eq!(reader.remaining(), 0);
+}
+
+#[test]
 fn a_run_state_from_the_previous_layout_defaults_to_no_background_commands() {
     use crate::{self as w, Record as _};
     use skein_codec::{

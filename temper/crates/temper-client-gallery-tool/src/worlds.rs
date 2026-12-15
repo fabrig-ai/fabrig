@@ -4589,6 +4589,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         context: None,
         llm: None,
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
     }
 }
