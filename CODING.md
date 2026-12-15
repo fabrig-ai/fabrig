@@ -25,6 +25,7 @@ how they apply here.
 ## 2. Tests
 
 - After each change, run the narrowest test that checks it in the package that holds it with `tools/tiers/test -p PKG --test BIN -E 'test(=NAME)'`, or use `--lib` for a library test. Run a new or failing test on its own. Add `--profile fuzzy` only for a fuzzy test. The tool takes nextest's arguments, counts each test where available and prints the layer's allowance in its `budgets:` lines once main's counts are fetched. A filter alone still builds every test binary of the package.
+- When you add or rename a test environment variable, declare it in the owning crate's `reference/*-env.md` with `- **Set:** test`. Run `tools/tiers/test -p fabrig-boundary --test repository -E 'test(=cli_names::every_name_is_declared)'` before delivery and before running a wider suite.
 - Run `cargo clippy -p PKG --all-targets -- -D warnings` on the Rust code you changed while errors or lints last. If you changed a repository tool, run its own Python tests with `python3 -I -B`.
 - Development builds and tests set `TEMPER_INTERNAL_BUNDLE=none`: without it, a build of `temper` builds the browser's bundle for wasm32 in a nested cargo (`temper/docs/design/client/web/bundle.md`, 1).
 - Check the count: a run that selected nothing proves nothing (nextest exits 4).
