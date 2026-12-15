@@ -24,6 +24,7 @@
 - `pages/waiting.md`: what a chat waits on: the row above its box, the list Ctrl-g and `/waiting` open, and their facts.
 - `pages/paste.md`: a paste into the box, its placeholder and the message it stands in.
 - `pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
+- `pages/change.md`: a change's page: its step, its pull request or none, its changes, its head's checks and its landing.
 - `pages/design-session.md`: an Ask temper chat's pane and its reply choices.
 
 ## 1. The TUI: `temper [ADDRESS]`

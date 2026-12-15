@@ -84,8 +84,7 @@ place (jig's `domain/engine/overlays.md`).
   such a rule's CI would hold every merge into a goal's branch. So the
   case's project's home holds its own rule 1 in its `.temper/landing.toml`,
   main's rule naming a branch (`branch`, exactly `main`, as above:
-  `../landing-file.md`, 3), in place of the stock's rule 1 over every
-  branch, whose CI would hold every merge into a goal's branch
+  `../landing-file.md`, 3), in place of the stock's rules
   (`stock-settings.md`, 1).
   `temper/crates/temper-docs/reference/landing.json` is the document's
   `application.landing` (`engine.md`), which the walk's document carries:

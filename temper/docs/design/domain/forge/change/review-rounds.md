@@ -10,7 +10,7 @@ Stock Change and this repository's Change set `[tasks.review] max_verdicts = 1`.
 
 ## 2. Which rule
 
-A capped review shares no floor review. The stock's rule 1 asks no gate (`../../../protocol/configuration/stock-settings.md`, 1), so where the home supplies no landing rules a `change` is reviewed by its named gate alone, at that gate's identity, once. No explicit project or deployment review shares a capped review, even if its number or words equal the named gate's: each requirement keeps its source, and a floor gate beside the capped one is due and reviewed apart. Uncapped sharing (`../../ways/README.md`, 7) does not change. Scheduling, review briefs and landing judgement use the same identities.
+A capped review shares no floor review. The stock's rules ask no gate (`../../../protocol/configuration/stock-settings.md`, 1), so where the home supplies no landing rules a `change` is reviewed by its named gate alone, at that gate's identity, once. No explicit project or deployment review shares a capped review, even if its number or words equal the named gate's: each requirement keeps its source, and a floor gate beside the capped one is due and reviewed apart. Uncapped sharing (`../../ways/README.md`, 7) does not change. Scheduling, review briefs and landing judgement use the same identities.
 
 A change's capped progress is kept by the named gate's identity (3), so a live change carries it over a start whatever the rules it held before.
 

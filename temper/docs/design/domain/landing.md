@@ -124,7 +124,8 @@ producing ─► opening ─► gating ─► ready ─► in its landing ─►
 - **Producing and opening** are `forge/README.md`'s 8.2, steps 1 and 2. No CI
   runs on a pushed head: the project's gate workflows are dispatch-only
   (`landing-proof.md`, section 2), and the change has no checking step.
-- **Ready:** its head pushed and its pull request open; every blocking
+- **Ready:** its head pushed and its pull request open, where it has one
+  (`forge/change/direct.md`, 4); every blocking
   judgement gate the landing rules and the change ask for (a review, a
   person's approval: `forge/change/gates.md`, 1) holds at its head; and its task
   is not kept by a dependency. A review runs as soon as the head is
@@ -398,6 +399,11 @@ Three kinds join `forge/effects.md`'s section 1, each a row of its own:
 - **A full outbox is a wait:** a landing's write that finds no room
   waits in the outbox's line, at the step its decision started from,
   and decides again when asked (`forge/room.md`, 3), never a hold.
+- **A landing whose branch asks no pull request** opens none, and its
+  turn moves the branch by the land job's push, fast-forward and leased,
+  in place of kind 4's merge or kind 19's update; the rules are judged
+  for each member in the decision that delegates it
+  (`forge/change/direct.md`, 4).
 - **The landing rules govern kind 19 as they govern kind 4,** the merge
   (`forge/change/gates.md`, 2): each requirement judged at the candidate, CI being
   the test gates by receipt.

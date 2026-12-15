@@ -57,6 +57,8 @@ What the connector makes of a change for the client's panel
 - **Kept as long as its record:** the record outlives the task's end, so
   a landed or cancelled change still has its panel, until a new change
   needs its room (`records.md`, section 1).
+- **With no pull request,** and for every change its head's checks: as
+  `direct.md`, 7 says.
 - **Its rules and its charter:** what the landing rules wait on at its
   head, the rule and criterion its last verdict named (`gates.md`, 2), and the
   forge's charter it was made with (`gates.md`, 3).

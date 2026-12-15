@@ -360,7 +360,7 @@ any member it doesn't know.
 |---|---|
 | `core` | `engine`, by `jig-protocol-config`, with the deployment's id and seed; an omitted `agent_kind_marks` takes temper's stock map (below) |
 | `landings` | `application.landing`'s `projects` |
-| `kinds_stock` | not configured: the stock defaults of temper's kinds (`stock-settings.md`, 1), which the root gives the forge at each start (`settings-kinds.md`, 1); the retired kinds have none, and the stock's rule 1 is held in code, never stored |
+| `kinds_stock` | not configured: the stock defaults of temper's kinds (`stock-settings.md`, 1), which the root gives the forge at each start (`settings-kinds.md`, 1); the retired kinds have none, and the stock's rules are held in code, never stored |
 | `forge.writers` | not configured: each forge's writer comes from its connect, its user as the routing tells the root (../credentials.md, section 5) |
 | `forge.namespace` | not configured: the root derives it from the deployment's id |
 | `identities` | not configured: each kept forge's `GitIdentity { forge, credential }`, its credential the forge's number, comes with its record (../forge/engine.md, 1) |

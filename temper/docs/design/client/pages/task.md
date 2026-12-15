@@ -193,7 +193,18 @@ supplies it: the page computes none (jig's `client/domain/contract/documents.md`
   its state and who asked, as `goal.md`, 2's; then a line naming its pull
   request, "PR #N · OWNER/NAME · BRANCH → LANDING", or "No pull
   request yet · OWNER/NAME · BRANCH → LANDING" before one is opened,
-  the repository, its branch and its landing branch as supplied.
+  the repository, its branch and its landing branch as supplied; a
+  change with no pull request (`../../domain/forge/change/direct.md`)
+  says "No pull request · OWNER/NAME · BRANCH → LANDING".
+- **A change with no pull request** shows, beneath its steps, its head's
+  checks ("Finish hook passed at 89abcde.", "No finish hook at
+  89abcde.", "No finish ran at 89abcde."), its changed
+  files as the panel names them with "View its changes ↗", an external
+  link to the forge's comparison of its base and head in place of "View
+  on forge ↗", or "Files not read yet." while it names none, and, landed,
+  "Squashed into LANDING as 0123456." or "Merged into …"; its steps leave
+  out "Opening" and "Checking" (`../../domain/forge/change/direct.md`,
+  7). A change with a pull request shows its head's checks too.
 - **The header, its panel not shown:** `goal.md`, 2's, its procedure's part
   saying where the panel is (jig's `client/domain/root.md`, section 6):
   "Loading the change from the forge." until its first delivery; "The

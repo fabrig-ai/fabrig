@@ -598,8 +598,8 @@ early, by these rules:
   landing and a cancelled change's deleted branch look alike on the
   forge, so the engine is asked.
 - **Done while kept.** The early producer's result is the change's head,
-  as any producer's: the change opens its pull request, and is checked
-  and gated as its rules ask, but is not ready until its last dependency
+  as any producer's: the change opens its pull request where it has one
+  (`direct.md`), is checked and gated as its rules ask, but is not ready until its last dependency
   is done (`../queues.md`). Its head carries its dependencies' work as they
   had pushed it, which their landings contain.
 - **A dependency started from stays.** Removing it would leave its

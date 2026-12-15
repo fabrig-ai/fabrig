@@ -498,7 +498,9 @@ so that what a page accepts is what lands:
   ```
 
   TITLE the change's title, HEAD its head at 12 hexadecimal digits, N its
-  pull request's number, and WHAT the first that holds:
+  pull request's number, and WHAT the first that holds (a change with no
+  pull request ends `Its head is HEAD, on BRANCH.`, BRANCH its own,
+  `change/direct.md`, 5):
   `.temper/ci.toml, which decides the project's gates and tiers`;
   ``temper's method in .temper/: PATHS``; ``.temper/: PATHS``; or, where
   the walk didn't read `.temper/` whole, `more than temper could read
@@ -559,7 +561,8 @@ so that what a page accepts is what lands:
 
 - **Either:** an approval on the forge (5), at the head or one its clean
   updates led through; or an owner's approval of the ask's state, at
-  exactly that head. A new head asks again.
+  exactly that head. A new head asks again. A change with no pull request
+  has the ask alone (`change/direct.md`, 5).
 - **Once:** jig admits an answer once, naming the task's revision, while
   the ask is live; one for an ask withdrawn is refused as ended, before
   it can sign or repair.

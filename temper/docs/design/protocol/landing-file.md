@@ -13,17 +13,19 @@ whose members it holds, are retired
 ## 1. In one page
 
 - **What it holds** (2 to 4): `[[rules]]`, the project's landing rules,
-  kind 2's `LandingRule` member for member but `sets`; `[landing]`, kind
+  kind 2's `LandingRule` member for member but `sets`, with
+  `pull_request`, whether a change into the rule's branches opens a pull
+  request (`../domain/forge/change/direct.md`, 2); `[landing]`, kind
   4's members by their names, `temper_dir_sign_off` as `sign_off`, but
-  `combine` and the two caps. Left out, each is the stock's: its rule 1,
-  and each member at its default.
+  `combine` and the two caps. Left out, each is the stock's: its rules 1
+  and 2, and each member at its default.
 - **A method file of the home** (`temper-dir.md`, 2 and 6): read from
   the project's home repository alone, kept in the home's revision with
   `ways.toml`, `ways/`, `charters/` and `areas.toml`, and refused in any
   other repository.
 - **Present, it is the project's landing:** a home whose last good
   revision holds it lands the project by the file, and by the stock's
-  for a part it leaves out; a home with none lands by the stock's rule 1
+  for a part it leaves out; a home with none lands by the stock's rules
   and landing (`../domain/landing-settings.md`, 1.5).
 - **The checks** (5): its form and format, then a rule's and
   `[landing]`'s checks with the deployment's figures; each fault
@@ -40,16 +42,18 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 | Key | Its value | Absent |
 |---|---|---|
 | `format` | a whole number from 1 (`temper-dir.md`, 7) | 1 |
-| `rules` | an array of tables, each a rule (3), at least one, in the rules' order | the stock's rule 1 alone |
+| `rules` | an array of tables, each a rule (3), at least one, in the rules' order | the stock's rules 1 and 2 |
 | `landing` | a table: how the project lands (4) | each member at its default |
 
-- **The stock asks no review:** the stock's rule 1 asks CI and up to
-  date on every branch, with no gate (`configuration/stock-settings.md`,
-  1), so a project with no rules of its own reviews only what its ways
-  name: `change`'s review, and none on a `land`.
+- **The stock asks no review:** the stock's rule 1 asks a pull request,
+  CI and up to date on `main`, and its rule 2 none of them on a goal's
+  branch, `temper/` open, each with no gate
+  (`configuration/stock-settings.md`, 1), so a project with no rules of
+  its own reviews only what its ways name: `change`'s review, and none on
+  a `land`.
 - **Every landing reviewed, written out:** a project that wants an
   agent's review on every landing names a rule with a review gate, and
-  its rules replace the stock's rule 1 whole, so its `land` is reviewed
+  its rules replace the stock's two whole, so its `land` is reviewed
   too. `../draft/project-as-code.md`, 4.1's text is that file: one rule,
   every branch (`branch`, open), enforced, CI, up to date and gate 1,
   an agent's review, blocking at a clean head, and each member at its
@@ -58,7 +62,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
   still reviewed once.
 - **No rule is no file's:** `rules = []` is a fault,
   ``.temper/landing.toml:3: `rules`: at least one rule; leave it out
-  for the stock's rule 1``, since a project holds the stock's rule 1
+  for the stock's rules``, since a project holds the stock's rules
   wherever it sets none (`../domain/forge/change/gates.md`, 3).
 - **An unknown key is a fault,** at any depth, naming its line, as in
   `ways.toml` (`temper-dir.md`, 3.1): ``.temper/landing.toml:9: unknown
@@ -81,11 +85,20 @@ Kind 2's `LandingRule` (`configuration/settings-kinds.md`, 1;
 | `enforce` | true or false | a fault |
 | `ci` | true or false | a fault |
 | `up_to_date` | true or false | a fault |
+| `pull_request` | true or false: whether a change into the rule's branches opens a pull request (`../domain/forge/change/direct.md`, 2) | true |
 | `gates` | an array of inline tables, each `number`, a whole number, the gate's; `blocking`, true or false; and `freshness`, `"exact"` or `"clean"` | none |
 | `approvals` | an array of inline tables, each `role`, a whole number, the role's; `people`, a whole number; and `freshness`, as a gate's | none |
 
 - **A rule's number** is its place in the file, from 1.
 - **Texts are UTF-8:** a segment's and a value's bytes are the text's.
+- **No pull request asks no CI and no update:** beside `pull_request =
+  false`, `ci = true` is a fault at `ci`'s line,
+  ``.temper/landing.toml:7: `ci`: a rule with pull_request = false asks
+  no CI; CI runs on pull requests``, and `up_to_date = true` one at its
+  own, ``.temper/landing.toml:8: `up_to_date`: a rule with pull_request
+  = false asks no update; an update is a pull request's``. A kind 1 rule
+  is refused in the same words, past the line
+  (`configuration/settings-kinds.md`, 1).
 - **`sets` is a fault,** in a landing rule's words
   (`configuration/settings-kinds.md`, 1): ``.temper/landing.toml:9:
   `sets`: a landing rule names no path set: rules by path are written
@@ -179,7 +192,7 @@ tree shows (11).
   `../draft/project-as-code.md` whole, its comments and `format = 1`
   included. Its reader's test reads it to the rule 2 writes out, every
   landing reviewed, and each member at its default, pinned, a rule
-  apart from the stock's rule 1, which asks no gate.
+  apart from the stock's rules, which ask no gate.
 
 ## 8. Upgrades
 
@@ -187,9 +200,13 @@ tree shows (11).
   `landing.toml` (`temper-dir.md`, 2: the rest of `.temper/` is not
   judged), so a file landed before the redeploy that carries this
   design changes nothing until that build reads the home at its start.
+- **`pull_request` needs no format:** a file written before it holds
+  none and reads it true, its rules asking a pull request as they did;
+  format 1 stays the newest (7), since an older build refuses the key as
+  unknown (2), as it refuses any key a later design adds.
 - **The kinds retire:** kinds 2 and 4 are retired, a stored value of
   either read by no one, and a project whose home holds no file lands by
-  the stock's rule 1 and landing (`configuration/settings-kinds.md`, 1;
+  the stock's rules and landing (`configuration/settings-kinds.md`, 1;
   `../domain/landing-settings.md`, 1.5;
   `../draft/project-as-code.md`, 4.3, steps 2 and 3).
 
@@ -199,7 +216,9 @@ Focused, in the reader's crate, with fuzzy where it says; the forge's
 part is `../domain/landing-settings.md`, 1.5's.
 
 - **Every form fault** of sections 2 to 4: a table of texts, each with
-  its words and line.
+  its words and line, `pull_request = false` beside `ci = true` and
+  beside `up_to_date = true` among them; a rule without `pull_request`
+  reads it true.
 - **Every member at its bound** reads, and one past each of its own
   bounds is a fault; each figure's check of 5, 2 with given figures, at
   the figure and one past it.

@@ -345,6 +345,12 @@ Under its project's queue, the default. Under its project's turn, a
 change has no checking step, and once ready its landing prepares,
 proves and lands it (`../../landing.md`, section 3).
 
+**A change with no pull request** (2026-12-14), one whose landing rules
+ask none as it is made, the stock's for a goal's branch, takes these
+steps but opening and checking, and lands by temper's own squash pushed
+to its branch, its land job in place of a merge (`direct.md`, 3). What
+below reads or writes its pull request, it doesn't.
+
 ```
 producing ─► opening ─► checking ─► gating ─► queued ─► first ─► landing ─► landed
                           ▲   │        │                  │
@@ -411,7 +417,7 @@ producing ─► opening ─► checking ─► gating ─► queued ─► firs
    where what is found is open; a closed one is no answer to it, and the
    change opens its own. **No step past it without its pull:** CI runs on
    pull requests, so a change reaches checking or gating only with its
-   pull request open. A change released from a hold at opening (its
+   pull request open; one made with none has no opening (`direct.md`, 3). A change released from a hold at opening (its
    branch moved or missing, 3) comes back to this step at the head it
    then reads: it opens its pull request, reopens its own, or finds the
    one already open, before it reads CI. A release of any other hold
