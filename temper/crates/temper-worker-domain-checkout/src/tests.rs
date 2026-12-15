@@ -616,7 +616,24 @@ fn a_reused_clone_fetches_without_cache_preparation_even_after_eviction() {
         );
     }
     h.one(Event::Release { hold: same });
-    let (_, op) = h.prepare(3, one(b"new"));
+    h.facts();
+    let mut land = one(b"old");
+    let repo = &mut land.repositories[0];
+    repo.start = Start::Land;
+    repo.admit = true;
+    repo.save = None;
+    repo.expected = Some(commit(1));
+    let client = Token::new(3);
+    let requests = h.step(Event::Prepare { client, spec: land });
+    let [Request::Held { hold, .. }, Request::Prepared { prepared: Prepared::Ready { workspace, .. }, .. }] =
+        requests.as_slice()
+    else {
+        panic!("a land job prepares its reused checkout without the ordinary start fetch: {requests:?}");
+    };
+    assert_eq!(*workspace, Token::new(0));
+    assert_eq!(h.facts().get(0), Some(&Fact::Held { client, cached: Cached::Reused }));
+    h.one(Event::Release { hold: *hold });
+    let (_, op) = h.prepare(4, one(b"new"));
     let Op::Fetch { at, .. } = op else { panic!("a reused clone fetches directly: {op:?}") };
     assert_eq!(at.workspace, Token::new(0), "still reuse the matching clone");
 }

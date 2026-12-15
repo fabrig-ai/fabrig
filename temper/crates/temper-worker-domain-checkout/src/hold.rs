@@ -744,14 +744,15 @@ pub(crate) fn prepare(
     };
     let id = domain.holds.insert(hold).expect("room for a hold for each workspace, and as many released");
     out.push(Request::Held { client, hold: id.token() });
-    if domain.active < env.limits.preparations {
+    let admitted = domain.active < env.limits.preparations;
+    if admitted {
         admit(domain, env, id, cached, out);
     } else {
         domain.holds.get_mut(id).expect("inserted above").state = State::Queued { cached };
         domain.queued.push(id);
         domain.facts.push(Fact::Queued { client });
     }
-    conclude(domain, env, id, false, out, mark);
+    conclude(domain, env, id, admitted, out, mark);
 }
 
 /// The first step is shared by prepares arriving with a free permit and
@@ -766,7 +767,7 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
         match cached {
             Cached::Reused | Cached::Kept => {
                 hold.holding.reuse = true;
-                if hold.holding.documents.is_some() {
+                if hold.holding.documents.is_some() || land_start(&hold.holding) {
                     stores_step(&mut hold.holding, &mut domain.cache, id, 0, false, env, out)
                 } else {
                     prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
@@ -803,7 +804,7 @@ fn admissions(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         };
         let mark = out.len();
         admit(domain, env, id, cached, out);
-        conclude(domain, env, id, false, out, mark);
+        conclude(domain, env, id, true, out, mark);
     }
 }
 

@@ -51,6 +51,10 @@ fn application(d: &mut Driver, sign_in: u64, number: u8, ask: forge::Ask, carry:
     }));
 }
 pub(super) fn start(d: &mut Driver, sign_in: u64) {
+    start_with_landing_file(d, sign_in, None);
+}
+
+fn start_with_landing_file(d: &mut Driver, sign_in: u64, landing_file: Option<&[u8]>) {
     let mut site = *start_acts(d, sign_in);
     let seed = laid::empty_seed();
     let header = d.store.header();
@@ -59,12 +63,19 @@ pub(super) fn start(d: &mut Driver, sign_in: u64) {
     site.adoption_facts = Some(
         temper_fake::laid::playground_adoption(domain, env, &repository, &site).expect("lay the fixture adoption"),
     );
+    let stand = d.forge.as_mut().expect("playground stand");
+    if let Some(file) = landing_file {
+        stand.advance_file(1, &site.landing, temper_protocol_temper_dir::LANDING_TOML, file);
+    }
+    let (domain, _) = stand.laying();
     let head = domain.branch(&repository, &site.landing).expect("landing branch");
+    let method_files =
+        if landing_file.is_some() { temper_fake::laid::method_files(domain, head) } else { Box::new([]) };
     let numbers = temper_engine_domain_settings::playground::laying::number(&seed, &header).at_site(site);
     let forged = temper_engine_domain_settings::playground::laying::Forged {
         home: skein_fake_forge_domain::commit_bytes(head),
         landing: skein_fake_forge_domain::commit_bytes(head),
-        method_files: Box::new([]),
+        method_files,
         changes: Box::new([]),
     };
     let rows = temper_engine_domain_settings::playground::laying::rows(&seed, &numbers, &forged, d.env.wall);

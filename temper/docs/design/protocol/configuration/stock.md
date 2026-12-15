@@ -62,8 +62,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   settings' warning (`brought charter 17, job 5 and job 6 to the
   deployment's rules, policy 1, 3 projects' policies and 12 live
   tasks`). A list at its bound takes what fits, in the stock's order,
-  and drops nothing. The stock rules and policy ceilings list 27 executors;
-  each funded role lists 25, including only its own role. A named
+  and drops nothing. The stock rules and policy ceilings list 28 executors;
+  each funded role lists 26, including only its own role. A named
   deployment's limits and kept lists need not match these stock counts.
   For each list it left lacking one, the same line names the list and the
   executors it lacks, with the bound that stopped it (`the deployment's rules lack job 7
@@ -433,8 +433,8 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   `core.policy_bytes` is below policy 1's encoding, or whose
   `authority.grants` is below the rules' grants, is refused at the
   start, naming the limit and the stock setting. Policy 1's complete
-  snapshot is 6,647 bytes, below `standard`'s 16,384-byte
-  `core.policy_bytes`. The rules and policy ceilings name 27 executors,
+  snapshot is 6,679 bytes, below `standard`'s 16,384-byte
+  `core.policy_bytes`. The rules and policy ceilings name 28 executors,
   which sets both the `authority.executors` and `tasks.executor_kinds`
   floors. `standard`, as used by init, holds 64 executor kinds at each
   limit and 48 charters in `tasks.charters`. A seeded project uses those

@@ -221,7 +221,7 @@ fn a_change_cold_without_direct_keeps_its_pull_request_route() {
     use temper_engine_domain_forge_change::State;
 
     let current = store_layout();
-    let before = current.replacen(" direct: bool = false", "", 1);
+    let before = current.replacen("record ChangeCold { direct: bool = false ", "record ChangeCold { ", 1);
     assert_ne!(before, current);
     let mut row = fixtures::change_row(State::Opening { requested: false });
     row.direct = true;

@@ -4293,7 +4293,7 @@ fn worst_changes_document(limits: &crate::limits::Limits) -> forge::Document {
 #[test]
 fn the_worst_small_changes_document_fits_its_decision() {
     // The base includes every queue's inline batch slice, not its owned rows.
-    const BASE_BYTES: usize = 204_824;
+    const BASE_BYTES: usize = 204_952;
     let limits = crate::limits::stock();
     let document = worst_changes_document(&limits);
     let bytes = document.owned_bytes();
