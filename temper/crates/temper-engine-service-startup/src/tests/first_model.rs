@@ -473,8 +473,9 @@ impl StockBox {
                 match expected {
                     Some(name) => {
                         let preview = preview.expect("usable template preview");
-                        assert_eq!(preview.choice.main.model.as_ref(), name);
-                        assert_eq!(preview.choice.main.effort.as_deref(), Some(b"high".as_slice()));
+                        let main = preview.choice.main.as_ref().expect("preview names a main model");
+                        assert_eq!(main.model.as_ref(), name);
+                        assert_eq!(main.effort.as_deref(), Some(b"high".as_slice()));
                         assert_eq!(preview.choice.account, None, "a preview reserves no account");
                     }
                     None => assert_eq!(preview, None),

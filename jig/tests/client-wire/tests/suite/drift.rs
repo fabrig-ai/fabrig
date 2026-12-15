@@ -94,19 +94,23 @@ fn the_previous_task_layout_defaults_received_questions() {
     let text = w::CLIENT_SCHEMA;
     let (before, rest) = text.split_once("\nrecord Task {").expect("task declaration");
     let (task, after) = rest.split_once('\n').expect("rest of the client text");
-    let (previous_fields, _) =
-        task.rsplit_once(" received: ").expect("task ends with received questions, count and output");
+    let previous_fields = task
+        .strip_suffix(concat!(
+            " received: list 32 Wait = [] received_count: u32 = 0",
+            " output: option OutputFrontier = none charter_gave: option CharterGave = none }",
+        ))
+        .expect("task ends with defaulted received questions, count, output and charter marks");
     let previous_text = format!("{before}\nrecord Task {{{previous_fields} }}\n{after}");
     let previous = skein_codec::schema::parse(previous_text.as_bytes()).expect("previous client layout");
     let current = skein_codec::schema::parse(text.as_bytes()).expect("current client layout");
     let root = |schema: &skein_codec::schema::Schema| schema.root(b"Task", None).expect("task root");
     let plan = skein_codec::layout::Plan::derive(&previous, root(&previous), &[], &current, root(&current), &[])
-        .expect("received questions, count and output have defaults");
+        .expect("received questions, count, output and charter marks have defaults");
 
     let task = jig_client_test_records::task_record();
     let bytes = task.encode(&w::CEILINGS).expect("task fits");
-    let (prior, defaults) = bytes.split_at(bytes.len() - 9);
-    assert_eq!(defaults, &[0; 9], "empty list, zero count and no frontier");
+    let (prior, defaults) = bytes.split_at(bytes.len() - 10);
+    assert_eq!(defaults, &[0; 10], "empty list, zero count, no frontier and no charter marks");
     let mut output = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
     let mut work = skein_codec::layout::Workspace::new();
     assert!(work.fit(&plan));
@@ -116,6 +120,7 @@ fn the_previous_task_layout_defaults_received_questions() {
     assert!(decoded.received.is_empty());
     assert_eq!(decoded.received_count, 0);
     assert_eq!(decoded.output, None);
+    assert_eq!(decoded.charter_gave, None);
 }
 
 #[test]

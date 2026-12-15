@@ -431,7 +431,7 @@ const JOURNAL: super::JournalSizes = super::JournalSizes { commits: 3, writes: 1
 // every commit that grows it, before the fill mark refuses new party work.
 // The snapshot ceiling bounds crash replay independently of commit sizing (jig/docs/design/protocol/store/README.md, 8).
 const STORE_KV: skein_kv::Limits = skein_kv::Limits {
-    value: 122_117_688,
+    value: 122_118_012,
     ops: 459_632,
     // 1 GiB values + 459,632 operations * (2,079 key + 9 framing) + 26 frame bytes.
     commit: 2_033_453_466,
@@ -440,8 +440,8 @@ const STORE_KV: skein_kv::Limits = skein_kv::Limits {
     budget: CORE.fill_mark,
     segment: 4_066_906_932,
     snapshot_after: 16_777_216,
-    chunk: 122_119_787,
-    page: skein_kv::Page { rows: 2, bytes: 122_119_767 },
+    chunk: 122_120_111,
+    page: skein_kv::Page { rows: 2, bytes: 122_120_091 },
     record: 103_389_955,
     logs: 64,
     key: 2079,

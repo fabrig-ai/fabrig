@@ -27,7 +27,7 @@ fn both_jig_profiles_have_usable_store_edges() {
     // for both sets of settings in a revision, the small profile's largest value.
     for (label, name, value, commit, ops) in [
         ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_721_476, 398_854_050, 62_461),
-        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_117_688, 2_033_451_378, 459_631),
+        ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_118_012, 2_033_451_378, 459_631),
     ] {
         let limits = name;
         let sizes = jig_protocol_store::sizes::check_commits(
