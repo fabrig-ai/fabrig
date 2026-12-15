@@ -1,9 +1,13 @@
 # keeping-up: status
 
-2026-12-12. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
+2026-12-15. Where the tree's code lags or departs from [keeping-up.md](keeping-up.md).
 
 
 
+
+- **Not yet:** 2, *Where a change waits, nothing falls back*: an update GitHub makes after it answers is looked for again only at its write's deadline, about `lifetime` later, whatever hints arrive (`skein/crates/skein-forge-client/src/outbox/retry.rs`, `not_found`) [in flight: change 40918].
+- **Not yet:** 2, *Where a change waits, nothing falls back* and *A checking change's pace*: a pull whose head's CI is no verdict is stretched to `fallback` while its repository hears (`skein/crates/skein-forge-client/src/keep/answer.rs`, `rest_resource`) [in flight: change 40920].
+- **Design departs:** 2, *Where a change waits, nothing falls back*: Free Ekanayaka's request of 2026-12-15 asks a change waiting on its CI to read at the hinted pace while deliveries arrive; its pull rests `poll` doubling to `poll_max`, unstretched, instead. Reading CI at `hinted` would break the checking change's pinned request budget (*A checking change's pace*), while `poll_max` still bounds a lost delivery's cost to 30 seconds, seconds and not minutes as asked. An update's look does read at `hinted` doubling to `poll`.
 
 - **Not yet:** 1: at `forge.client.resources` pull observations, a new
   pull observation gets no refusal; the connector saves no row and
