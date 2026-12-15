@@ -290,6 +290,9 @@ pub fn draft(
     }
     parameters.push(tasks::Parameter::Number { name: 14, value: 2 }).or(Err(spec))?;
     change::add_change_options(&mut parameters, &change).or(Err(spec))?;
+    let repository = forge.repository(target.repository).ok_or(b"catch-up repository is not adopted".as_slice())?;
+    let result_kind =
+        temper_engine_domain_translate::change_plan::change_result_kind(forge, repository, &target.branch, None);
     let event = match seed.delegate(
         target.holder,
         context,
@@ -302,7 +305,12 @@ pub fn draft(
             parameters: parameters.into_boxed(),
             inputs: Box::new([]),
         },
-        tasks::Contract::Change { connector, kind: 1, words: env.limits.tasks.result_bytes, choices: Box::new([]) },
+        tasks::Contract::Change {
+            connector,
+            kind: result_kind,
+            words: env.limits.tasks.result_bytes,
+            choices: Box::new([]),
+        },
     ) {
         Ok(event) => event,
         Err(why) => return Err(crate::landing::refusal_words(Some(why))),

@@ -375,6 +375,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
     }
 }

@@ -720,7 +720,12 @@ pub fn delegate_words(
         Delegate::Gate { number, head } => review_words(row, *number, head, parameters, required_bound, touched)?,
         Delegate::Repair(why) => repair_words_with_lists(row, why, failure, parameters, required_bound, false)?,
         Delegate::Resolve { .. } => resolution_words(None, parameters, required_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {
+        Delegate::Produce
+        | Delegate::Merge { .. }
+        | Delegate::Close
+        | Delegate::Head { .. }
+        | Delegate::Finish
+        | Delegate::Land { .. } => {
             return None;
         }
     };
@@ -731,7 +736,12 @@ pub fn delegate_words(
         Delegate::Gate { .. } => required,
         Delegate::Repair(why) => repair_words(row, why, failure, parameters, optional_bound)?,
         Delegate::Resolve { .. } => resolution_words(row.merge_result.as_deref(), parameters, optional_bound)?,
-        Delegate::Produce | Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {
+        Delegate::Produce
+        | Delegate::Merge { .. }
+        | Delegate::Close
+        | Delegate::Head { .. }
+        | Delegate::Finish
+        | Delegate::Land { .. } => {
             unreachable!("agent context")
         }
     };

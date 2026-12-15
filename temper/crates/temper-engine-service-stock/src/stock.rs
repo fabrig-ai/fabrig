@@ -1050,6 +1050,7 @@ fn grants() -> Box<[authority::Grant]> {
 const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Charter(17),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::LAND_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
@@ -1078,6 +1079,7 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(3),
     authority::Executor::Job(4),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::LAND_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),

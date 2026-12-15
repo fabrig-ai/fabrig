@@ -91,6 +91,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

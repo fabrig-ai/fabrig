@@ -31,6 +31,7 @@ pub(crate) mod connection_wait;
 mod copy_attention;
 pub(crate) mod copy_branch;
 mod copy_holdings;
+mod direct_land;
 pub(crate) mod handed_files;
 mod sent_files;
 pub use sent_files::WaitingPiece;
@@ -122,6 +123,8 @@ enum StepStage {
     Branch,
     Base,
     CloseLanding,
+    LandUpstream,
+    LandParents,
     Pull,
     Ci,
     ExecutionRun(u64),
@@ -172,6 +175,8 @@ pub(crate) struct PendingStep {
     base_read: Option<skein_forge::api::Commit>,
     review_base: Option<skein_forge::api::Commit>,
     close_landing: Option<skein_forge::api::Commit>,
+    land_upstream: Option<skein_forge::api::Commit>,
+    land: Option<change::DirectLand>,
     pull: Option<skein_forge::api::Pull>,
     pull_ci: bool,
     ci: change::Status,
@@ -3010,6 +3015,9 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         }
         Event::DelegateRefused { task, child } => delegate_refused(d, env, task, child, out),
         Event::DelegateAdmissionRefused { task, kind } => delegate_admission_refused(d, env, task, kind, out),
+        Event::LandVeto { task, refusal } => {
+            direct_land::veto(d, env, task, refusal, out);
+        }
         Event::DelegateResult {
             task,
             child,
@@ -3047,6 +3055,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             if let Some(row) = d.changes.get_mut(&task)
                 && (row.delegate == Some((child, change::Delegate::Close))
                     || row.delegate == Some((child, change::Delegate::Finish))
+                    || if let Some((job, change::Delegate::Land { .. })) = row.delegate { child == job } else { false }
                     || (written && row.delegate == Some((child, change::Delegate::Produce))))
                 && row.delegate_status == change::Status::Failed
             {
@@ -4911,7 +4920,6 @@ fn register_change(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, out: &
     }
     let repository = d.repositories.get(&row.repository).expect("adopted");
     let project = repository.project;
-    row.direct = !d.change_requires(&row, repository, crate::Touched::UNKNOWN).pull_request;
     if row.direct && row.change.state == (change::State::Opening { requested: false }) {
         row.change.state = change::State::Producing { requested: false };
     }
@@ -4991,6 +4999,7 @@ fn delegated(
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Merge { .. }
         | change::Delegate::Gate { .. } => {}
@@ -5031,6 +5040,7 @@ fn delegated(
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
@@ -5056,6 +5066,7 @@ fn delegate_base(d: &Domain, task: u64, kind: &change::Delegate) -> Option<skein
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Resolve { .. }
         | change::Delegate::Merge { .. }
@@ -5069,6 +5080,7 @@ fn merge_delegate(kind: &change::Delegate) -> bool {
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
@@ -5125,6 +5137,10 @@ fn delegate_admission_refused(
         return;
     }
     let asked = match (&kind, &row.change.state) {
+        (change::Delegate::Land { .. }, change::State::Landing { .. }) => true,
+        (change::Delegate::Merge { base, from }, change::State::Updating { base: at, from: head, .. }) => {
+            row.direct && base == at && *from == Some(*head)
+        }
         (change::Delegate::Produce | change::Delegate::Close, change::State::Producing { requested }) => *requested,
         (change::Delegate::Repair(why), change::State::Repairing { requested, why: current }) => {
             *requested && why == current
@@ -5145,9 +5161,11 @@ fn delegate_admission_refused(
         return;
     }
     let before = crate::panel::ready(row);
+    let owned = row.change.owns_turn;
     row.change.state = unasked(row, &kind);
     match kind {
         change::Delegate::Resolve { .. } | change::Delegate::Merge { .. } => {
+            row.change.owns_turn = false;
             row.change.state = change::State::Held {
                 was: Box::new(row.change.state.clone()),
                 hold: change::Hold::new(change::Cause::Failed, env.wall),
@@ -5156,17 +5174,26 @@ fn delegate_admission_refused(
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Gate { .. } => {}
     }
     row.delegate_status = change::Status::Unknown;
     let saved = row.clone();
+    wake_after_turn(d, &saved, owned);
     save_queue_change(d, env, before, saved, out);
 }
 
 fn unasked(row: &mut ChangeRow, kind: &change::Delegate) -> change::State {
     match (kind, &row.change.state) {
+        (change::Delegate::Land { .. }, change::State::Landing { head })
+        | (change::Delegate::Merge { .. }, change::State::Updating { from: head, .. }) => {
+            if let change::State::Updating { .. } = row.change.state {
+                row.change.updates = row.change.updates.saturating_sub(1);
+            }
+            change::State::First { head: *head, ready_since: row.change.ready_since.unwrap_or(row.change.since) }
+        }
         (change::Delegate::Produce | change::Delegate::Close, change::State::Producing { .. }) => {
             change::State::Producing { requested: false }
         }
@@ -5265,6 +5292,11 @@ fn delegate_result(
     // Its terminal still releases the procedure's conflict wait.
     d.procedure_wakes.insert(task, true).expect("one pending wake per change");
     let Some((expected, kind)) = &row.delegate else { return };
+    if let change::Delegate::Land { .. } = kind
+        && landed_commit(&row.change.state).is_some()
+    {
+        return;
+    }
     let writing = *kind == change::Delegate::Produce && written;
     let final_repair = capped_reviews::repair(row).is_some();
     if *expected != child
@@ -5272,6 +5304,7 @@ fn delegate_result(
             || crate::change_history::asked(kind).is_some()
             || merge_delegate(kind)
             || *kind == change::Delegate::Close
+            || kind.is_land()
             || writing)
             && (row.delegate_status == change::Status::Passed || row.delegate_status == change::Status::Failed))
     {
@@ -5301,6 +5334,7 @@ fn delegate_result(
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }
@@ -5336,6 +5370,7 @@ fn delegate_result(
         change::Delegate::Merge { .. }
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Resolve { .. } => {}
         change::Delegate::Produce | change::Delegate::Repair(_) | change::Delegate::Gate { .. } => row.delegate = None,
@@ -5349,6 +5384,7 @@ fn delegate_result(
             change::Delegate::Produce
             | change::Delegate::Close
             | change::Delegate::Head { .. }
+            | change::Delegate::Land { .. }
             | change::Delegate::Finish
             | change::Delegate::Gate { .. }
             | change::Delegate::Resolve { .. }
@@ -5356,6 +5392,7 @@ fn delegate_result(
         };
     row.delegate_no_test = no_test && crate::routing::repair_verdict(&kind, crate::REPAIR_NO_TEST);
     match kind {
+        change::Delegate::Land { tip, .. } => direct_land::ended(row, tip, status, lost, words),
         change::Delegate::Finish => unreachable!("the finish result is handled before other delegates"),
         change::Delegate::Close => {
             crate::close::clear_findings(row);
@@ -5393,7 +5430,9 @@ fn delegate_result(
         ),
         change::Delegate::Resolve { .. } => producer_result(row, false, failed, words),
     }
-    if cancelled {
+    if let change::Delegate::Land { .. } = kind {
+        // Its typed answer and failure account were taken above.
+    } else if cancelled {
         row.producer_failure = cancelled_delegate_words(&kind, child, words);
     } else if (failed || (no_change && !empty_repair))
         && let Some(account) = failed_delegate_words(row, &kind, child, no_change, words, base)
@@ -5516,7 +5555,10 @@ fn failed_delegate_words(
 ) -> Option<Box<[u8]>> {
     let (name, recovery): (&[u8], &[u8]) = match kind {
         // A producer's whole result already occupies the hold account's bound.
-        change::Delegate::Produce | change::Delegate::Close | change::Delegate::Finish => return None,
+        change::Delegate::Produce
+        | change::Delegate::Close
+        | change::Delegate::Finish
+        | change::Delegate::Land { .. } => return None,
         change::Delegate::Repair(_) => (b"repair", b"ask for a fresh repair"),
         change::Delegate::Resolve { .. } => (b"resolution", b"read the branch and base afresh"),
         change::Delegate::Merge { .. } => (b"merge job", b"read the branch and base afresh"),
@@ -5597,7 +5639,7 @@ fn cancelled_delegate_words(kind: &change::Delegate, child: u64, words: &[u8]) -
         change::Delegate::Repair(_) => b"repair",
         change::Delegate::Resolve { .. } => b"resolution",
         change::Delegate::Merge { .. } => b"merge job",
-        change::Delegate::Gate { .. } | change::Delegate::Finish => return None,
+        change::Delegate::Gate { .. } | change::Delegate::Finish | change::Delegate::Land { .. } => return None,
     };
     let number = skein_lib::Decimal::of(child);
     let separator: &[u8] = if words.is_empty() { b"" } else { b": " };
@@ -6121,6 +6163,8 @@ fn start_gather(d: &mut Domain, env: &Env<Limits>, input: StepInput, released: b
         base_read: None,
         review_base: None,
         close_landing: None,
+        land_upstream: None,
+        land: None,
         pull: None,
         pull_ci: false,
         ci: change::Status::Unknown,
@@ -6301,6 +6345,8 @@ fn judge_verified(
         base_read: Some(merge),
         review_base: None,
         close_landing: None,
+        land_upstream: None,
+        land: None,
         pull: None,
         pull_ci: false,
         ci: change::Status::Unknown,
@@ -6684,6 +6730,30 @@ fn step_read(
                     unreachable!("fresh read answer checked");
                 }
             }
+            let row = d.changes.get(&pending.task).expect("live step");
+            if row.direct
+                && let Some((_, change::Delegate::Land { tip, .. })) = row.delegate
+            {
+                let receipt = direct_land::receipt(d, row, &env.limits);
+                if let Some(change::DirectLand::Landed { commit, merged: None, .. }) = receipt {
+                    if commit == tip {
+                        pending.land = Some(change::DirectLand::Landed { commit, tip, merged: Some(true) });
+                    } else {
+                        pending.land = receipt;
+                        pending.stage = StepStage::LandParents;
+                        d.steps.insert(owner, pending).expect("replaces step");
+                        gather_read(
+                            d,
+                            env,
+                            owner,
+                            repository,
+                            skein_forge::api::Read::History { head: commit, page: 1 },
+                            out,
+                        );
+                        return;
+                    }
+                }
+            }
             if prepared && !preparing_head && pending.branch != accepted_head {
                 pending.branch = accepted_head;
                 finish_step(d, env, pending, out);
@@ -6721,6 +6791,32 @@ fn step_read(
                     None => skein_forge::api::Read::PullFor { head: branch, base },
                 }
             }
+        }
+        StepStage::LandUpstream => {
+            if let Ok(skein_forge::api::Answer::Commit(commit)) = result {
+                pending.land_upstream = Some(commit);
+                finish_step(d, env, pending, out);
+            } else {
+                wait_for_forge(d, env, &pending, Some(change_reads::retry_at(env)), out);
+            }
+            return;
+        }
+        StepStage::LandParents => {
+            let Some((_, change::Delegate::Land { tip, .. })) = row.delegate else {
+                restart_step(d, env, pending, out);
+                return;
+            };
+            let Some(change::DirectLand::Landed { commit, .. }) = pending.land else {
+                unreachable!("landed commit read")
+            };
+            let head = row.change.last_head.expect("landed member head");
+            if let Some(merged) = direct_land::was_merge(result, commit, tip, head) {
+                pending.land = Some(change::DirectLand::Landed { commit, tip, merged: Some(merged) });
+                finish_step(d, env, pending, out);
+            } else {
+                wait_for_forge(d, env, &pending, Some(change_reads::retry_at(env)), out);
+            }
+            return;
         }
         StepStage::CloseLanding => {
             let Some(landing) = d.close_base(repository, &base, &env.limits) else {
@@ -7136,7 +7232,8 @@ fn step_direct_ancestry(
         return;
     };
     let tip = pending.base_tip.expect("base read before ancestry");
-    if head == tip {
+    let checked = updating_base(&d.changes.get(&pending.task).expect("direct change").change.state).unwrap_or(tip);
+    if head == tip && tip == checked {
         pending.contains_base = change::Status::Passed;
         pending.contains_head = change::Status::Passed;
         step_paths(d, env, owner, pending, out);
@@ -7148,7 +7245,7 @@ fn step_direct_ancestry(
             env,
             owner,
             repository,
-            skein_forge::api::Read::Commits { before: head, after: tip, page: 1 },
+            skein_forge::api::Read::Commits { before: head, after: checked, page: 1 },
             out,
         );
     }
@@ -8287,6 +8384,11 @@ fn decide_step(
             recheck.taken = Some(attempt);
         }
     }
+    if let change::State::Landing { .. } = row.change.state
+        && let Some(change::DirectLand::Landed { commit, merged: Some(_), .. }) = pending.land
+    {
+        crate::verification::landed(d, commit, row.task, out);
+    }
     let mut facts = change_facts(d, env, &row, &pending, base_tip);
     facts.budgets = budgets;
     let mut heard = change_standing(d, env, &row, &pending);
@@ -8307,7 +8409,15 @@ fn decide_step(
         Some((_, change::Delegate::Close)) => pending.heard.delegate_live,
         Some(_) | None => false,
     };
-    if row.delegate_status == change::Status::Passed && !live_close && capped_reviews::repair(&row).is_none() {
+    let land_job = match &row.delegate {
+        Some((_, kind)) => kind.is_land(),
+        None => false,
+    };
+    if row.delegate_status == change::Status::Passed
+        && !live_close
+        && !land_job
+        && capped_reviews::repair(&row).is_none()
+    {
         row.delegate = None;
     }
     let mut reviewed = false;
@@ -8383,11 +8493,23 @@ fn decide_step(
         let acceptance_wait = wait_for_goal_acceptance(d, &row, &facts, &mut stepped);
         d.merge_withheld.remove(&row.task);
         if d.landing.held
-            && let change::Decision::Effect(change::Effect::Merge { .. }) = stepped.decision
+            && let change::Decision::Effect(change::Effect::Merge { .. })
+            | change::Decision::Delegate(change::Delegate::Land { .. }) = stepped.decision
         {
             d.merge_withheld.insert(row.task).expect("one withheld merge per bounded change");
             stepped.change = row.change.clone();
             stepped.decision = change::Decision::Wait { until: None };
+        }
+        if let change::Decision::Delegate(change::Delegate::Land { upstream: None, .. }) = stepped.decision
+            && let Some(branch) = direct_land::upstream(d, &row, &env.limits)
+        {
+            pending.stage = StepStage::LandUpstream;
+            d.sequence = d.sequence.checked_add(1).expect("owner ids fit");
+            let owner = Token::new(d.sequence | (1_u64 << 62));
+            arm_gather(d, env, &pending, out);
+            d.steps.insert(owner, pending).expect("one step per change");
+            gather_read(d, env, owner, row.repository, skein_forge::api::Read::Branch { branch }, out);
+            return;
         }
         d.review_requests.remove(&row.task);
         heard.review_request = None;
@@ -8438,6 +8560,18 @@ fn decide_step(
             crate::close::released(&mut row);
         }
         row.change = stepped.change;
+        if row.direct
+            && let change::State::Landing { .. } = effect_prior.state
+        {
+            if let Some(land @ change::DirectLand::Landed { merged: Some(_), .. }) = facts.land {
+                row.land = Some(land);
+            } else if let change::State::First { .. } | change::State::Resolving { .. } = row.change.state {
+                // A stale or conflicting answer has been consumed; only its next job can answer.
+                row.land = None;
+                row.delegate = None;
+                row.delegate_status = change::Status::Unknown;
+            }
+        }
         head_checks::taken(d, &mut row, &effect_prior, &env.limits, pending.drift.is_some());
         capped_reviews::keep_repair_step(&mut row, &effect_prior, &pending, &stepped.decision);
         if let change::Decision::ReplayJudgement(change::Replay::CloseRefused { .. }) = &stepped.decision {
@@ -8673,7 +8807,12 @@ fn decide_step(
                             crate::goal_plan::landed(d, &row);
                         }
                     }
-                    crate::landing_log::landed(d, env.wall, commit, row.task, Box::new([]), out);
+                    let signed = if row.direct { row.signed.clone() } else { Box::new([]) };
+                    crate::landing_log::landed(d, env.wall, commit, row.task, signed, out);
+                    if row.direct {
+                        landed::landed_room(d, env, commit, row.task, out);
+                        topics::direct_landed(d, env, &row, commit, out);
+                    }
                 }
                 if let Some(entry) = withdrawn {
                     withdraw(d, env, entry, out);
@@ -8728,12 +8867,14 @@ fn decide_step(
                     temper_dir::ask_owner(d, &row, &pending, until, out);
                     return;
                 }
-                let needs_evidence =
-                    if let change::Decision::Delegate(change::Delegate::Merge { from: None, .. }) = choice {
-                        true
-                    } else {
-                        hold_evidence
-                    };
+                let needs_evidence = if let change::Decision::Delegate(
+                    change::Delegate::Merge { from: None, .. } | change::Delegate::Land { .. },
+                ) = choice
+                {
+                    true
+                } else {
+                    hold_evidence
+                };
                 emit(
                     out,
                     Request::ChangeDecision {
@@ -9222,10 +9363,12 @@ fn change_facts(
         None => crate::Requires { ci: true, up_to_date: true, pull_request: true },
     };
     let temper_dir = temper_dir::fact(d, row, pending);
-    let updates = !row.direct && (requires.up_to_date || temper_dir == change::TemperDir::Update);
+    let updates = (!row.direct && requires.up_to_date) || temper_dir == change::TemperDir::Update;
     let window = crate::settle::window(d, row.task);
     change::Facts {
         direct: row.direct,
+        land: direct_land::facts(d, row, pending, &env.limits),
+        land_upstream: pending.land_upstream,
         // Also used for reports; change policy supplies the current switch before judging.
         budgets: Budgets::On,
         copy_holder: copy_repair::live_holder(d, row),
@@ -9291,7 +9434,11 @@ fn change_facts(
         },
         base_tip,
         base_read: pending.base_read.unwrap_or(base_tip),
-        contains_base: if updates { pending.contains_base } else { change::Status::Passed },
+        contains_base: if updates || (row.direct && matches_updating(&row.change.state)) {
+            pending.contains_base
+        } else {
+            change::Status::Passed
+        },
         contains_head: pending.contains_head,
         updates,
         temper_dir,
@@ -10076,6 +10223,7 @@ fn retire_failed_delegate(row: &mut ChangeRow) {
             change::Delegate::Produce
             | change::Delegate::Close
             | change::Delegate::Head { .. }
+            | change::Delegate::Land { .. }
             | change::Delegate::Finish
             | change::Delegate::Repair(_)
             | change::Delegate::Gate { .. },
@@ -10089,6 +10237,7 @@ fn retire_failed_delegate(row: &mut ChangeRow) {
     row.delegate_words = None;
     row.producer_failure = None;
     row.merge_result = None;
+    row.land = None;
 }
 
 fn failed_merge_hold(state: &change::State) -> bool {
@@ -12383,25 +12532,38 @@ pub(crate) fn record_branch_tip(
         crate::workflows::first_tip(d, env, resource.repository, &branch, commit, out);
         return;
     };
-    if before == commit || completed_branch(d, resource.repository, &branch) {
+    compare_landing(d, env, resource.repository, branch, before, commit, out);
+}
+
+/// The branch's old and new tips supply landing files for news and discovery.
+pub(crate) fn compare_landing(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    repository: skein_forge::api::Repository,
+    branch: Box<[u8]>,
+    before: skein_forge::api::Commit,
+    commit: skein_forge::api::Commit,
+    out: &mut Queue<Request>,
+) {
+    if before == commit || completed_branch(d, repository, &branch) {
         return;
     }
     let active = d.restore_phase == RestorePhase::Active && d.restart_fresh.is_none();
-    let read_temper = active && crate::temper_revision::watches_branch(d, resource.repository, &branch);
-    let read_repository = active && crate::repository_revision::watches_branch(d, resource.repository, &branch);
-    let topic = Topic::Landings { repository: resource.repository, branch: branch.clone() };
+    let read_temper = active && crate::temper_revision::watches_branch(d, repository, &branch);
+    let read_repository = active && crate::repository_revision::watches_branch(d, repository, &branch);
+    let topic = Topic::Landings { repository, branch: branch.clone() };
     let sequence = if d.landings.len() < env.limits.landings.max(env.limits.client.resources) {
         d.sequence.checked_add(1)
     } else {
         None
     };
     let Some(sequence) = sequence else {
-        crate::workflows::landed(d, env, resource.repository, &branch, commit, None, out);
+        crate::workflows::landed(d, env, repository, &branch, commit, None, out);
         if read_temper {
-            crate::temper_revision::landed(d, env, resource.repository, &branch, Some(commit));
+            crate::temper_revision::landed(d, env, repository, &branch, Some(commit));
         }
         if read_repository {
-            crate::repository_revision::landed(d, env, resource.repository, &branch, Some(commit));
+            crate::repository_revision::landed(d, env, repository, &branch, Some(commit));
         }
         publish(d, topic, News::Landing { before, after: commit, files: None }, out);
         return;
@@ -12416,7 +12578,7 @@ pub(crate) fn record_branch_tip(
         env,
         skein_forge_client::Event::Read {
             owner,
-            repository: resource.repository,
+            repository,
             read: skein_forge::api::Read::Compare { before, after: commit },
         },
         out,

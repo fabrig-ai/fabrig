@@ -215,10 +215,25 @@ pub fn fill_with_parameters(
         Some(parameters) => parameters,
         None => parameters(inputs, recipes, recipe, call)?,
     };
-    let member = work::fill(
+    let mut member = work::fill(
         recipe,
         MemberValues { call, charter, executor, authority, budget, llm, ignored, parameters, first: parent.is_none() },
     );
+    if executor
+        == (tasks::Executor::Procedure {
+            connector: inputs.connector,
+            code: temper_engine_domain_translate::CHANGE_CODE,
+        })
+        && let tasks::Contract::Change { kind, .. } = &mut member.delegate.contract
+    {
+        *kind = temper_engine_domain_translate::change_plan::recipe_change_result_kind(
+            inputs.forge,
+            call.project,
+            &member.delegate.spec,
+            recipe,
+        )
+        .ok_or(words(b"the change has no landing repository"))?;
+    }
     if let Some(bound) = bound {
         let person_start = match requester {
             Requester::Person(_) => parent.is_none(),

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x2a, 0xd8, 0x2f, 0x0d, 0x9a, 0x05, 0x55, 0x99, 0xc9, 0x48, 0x62, 0x11, 0x0b, 0x2e, 0x2f, 0xca, 0xbd, 0xd5, 0x23,
-    0x42, 0x6d, 0x02, 0x4b, 0x5f, 0x79, 0x3e, 0x30, 0x71, 0x17, 0x45, 0x7c, 0xf1,
+    0x5c, 0x6b, 0xe6, 0x39, 0x5b, 0x6a, 0x62, 0xd6, 0x35, 0xb5, 0xd0, 0x2f, 0x0a, 0x79, 0x36, 0xe6, 0x16, 0x94, 0x7f,
+    0xbf, 0x51, 0xa7, 0xfe, 0xa6, 0x72, 0xc3, 0xba, 0x9f, 0x77, 0x00, 0xcf, 0x47,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -4042,6 +4042,14 @@ pub mod paths {
     pub const MERGE_DELEGATE_BASE: Path = Path::new("MergeDelegate.base");
     pub const MERGE_DELEGATE_FROM: Path = Path::new("MergeDelegate.from");
     pub const MERGE_DELEGATE_TAIL: Path = Path::new("MergeDelegate (tail)");
+    pub const LAND_DELEGATE_TIP: Path = Path::new("LandDelegate.tip");
+    pub const LAND_DELEGATE_UPSTREAM: Path = Path::new("LandDelegate.upstream");
+    pub const LAND_DELEGATE_TAIL: Path = Path::new("LandDelegate (tail)");
+    pub const LAND_COMMIT_COMMIT: Path = Path::new("LandCommit.commit");
+    pub const LAND_COMMIT_TIP: Path = Path::new("LandCommit.tip");
+    pub const LAND_COMMIT_MERGED: Path = Path::new("LandCommit.merged");
+    pub const LAND_COMMIT_TAIL: Path = Path::new("LandCommit (tail)");
+    pub const DIRECT_LAND_TAG: Path = Path::new("DirectLand (tag)");
     pub const DELEGATE_TAG: Path = Path::new("Delegate (tag)");
     pub const DELEGATE_REF_TASK: Path = Path::new("DelegateRef.task");
     pub const DELEGATE_REF_REQUEST: Path = Path::new("DelegateRef.request");
@@ -5767,6 +5775,7 @@ pub mod paths {
     pub const CHANGE_HOT_COPY_LANDING_REPAIR: Path = Path::new("ChangeHot.copy_landing_repair");
     pub const CHANGE_HOT_CHECKS: Path = Path::new("ChangeHot.checks");
     pub const CHANGE_HOT_DIRECT_APPROVALS: Path = Path::new("ChangeHot.direct_approvals");
+    pub const CHANGE_HOT_LAND: Path = Path::new("ChangeHot.land");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -18951,6 +18960,189 @@ impl Record for MergeDelegate {
     }
 }
 
+// Type: LandDelegate.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandDelegate {
+    pub tip: [u8; 32],
+    pub upstream: Option<[u8; 32]>,
+}
+
+// Record: LandDelegate.
+impl LandDelegate {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 65;
+}
+
+impl Record for LandDelegate {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_DELEGATE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandDelegate")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandDelegate")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.tip, limits, out, paths::LAND_DELEGATE_TIP)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.upstream, limits, out, paths::LAND_DELEGATE_UPSTREAM)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            tip: field::read(field::Fixed::<32>, limits, reader, paths::LAND_DELEGATE_TIP)?,
+            upstream: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::LAND_DELEGATE_UPSTREAM)?,
+        })
+    }
+}
+
+// Type: LandCommit.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandCommit {
+    pub commit: [u8; 32],
+    pub tip: [u8; 32],
+    pub merged: Option<bool>,
+}
+
+// Record: LandCommit.
+impl LandCommit {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 66;
+}
+
+impl Record for LandCommit {
+    type Limits = Limits;
+    const TAIL: Path = paths::LAND_COMMIT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandCommit")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandCommit")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.commit, limits, out, paths::LAND_COMMIT_COMMIT)?;
+        field::write(field::Fixed::<32>, &self.tip, limits, out, paths::LAND_COMMIT_TIP)?;
+        field::write(field::Optional { item: field::Boolean }, &self.merged, limits, out, paths::LAND_COMMIT_MERGED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            commit: field::read(field::Fixed::<32>, limits, reader, paths::LAND_COMMIT_COMMIT)?,
+            tip: field::read(field::Fixed::<32>, limits, reader, paths::LAND_COMMIT_TIP)?,
+            merged: field::read(field::Optional { item: field::Boolean }, limits, reader, paths::LAND_COMMIT_MERGED)?,
+        })
+    }
+}
+
+// Type: DirectLand.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum DirectLand {
+    Landed(LandCommit),
+    Conflict,
+    Stale,
+    Lost,
+    Failed,
+}
+
+// Record: DirectLand.
+impl DirectLand {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("LandCommit"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 67;
+}
+
+impl Record for DirectLand {
+    type Limits = Limits;
+    const TAIL: Path = paths::DIRECT_LAND_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DirectLand")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DirectLand")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landed(value) => { field::put(out, &[0], paths::DIRECT_LAND_TAG)?; value.write(limits, out) },
+            Self::Conflict => field::put(out, &[1], paths::DIRECT_LAND_TAG),
+            Self::Stale => field::put(out, &[2], paths::DIRECT_LAND_TAG),
+            Self::Lost => field::put(out, &[3], paths::DIRECT_LAND_TAG),
+            Self::Failed => field::put(out, &[4], paths::DIRECT_LAND_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::DIRECT_LAND_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landed(LandCommit::read(limits, reader)?)),
+            1 => Ok(Self::Conflict),
+            2 => Ok(Self::Stale),
+            3 => Ok(Self::Lost),
+            4 => Ok(Self::Failed),
+            5..=u8::MAX => Err(Problem { path: paths::DIRECT_LAND_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: Delegate.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Delegate {
@@ -18962,6 +19154,7 @@ pub enum Delegate {
     Close,
     Finish,
     Head(Commit),
+    Land(LandDelegate),
 }
 
 // Record: Delegate.
@@ -18975,7 +19168,8 @@ impl Delegate {
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("Commit"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("LandDelegate"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -19013,6 +19207,7 @@ impl Record for Delegate {
             Self::Close => field::put(out, &[5], paths::DELEGATE_TAG),
             Self::Finish => field::put(out, &[6], paths::DELEGATE_TAG),
             Self::Head(value) => { field::put(out, &[7], paths::DELEGATE_TAG)?; value.write(limits, out) },
+            Self::Land(value) => { field::put(out, &[8], paths::DELEGATE_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -19027,7 +19222,8 @@ impl Record for Delegate {
             5 => Ok(Self::Close),
             6 => Ok(Self::Finish),
             7 => Ok(Self::Head(Commit::read(limits, reader)?)),
-            8..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Land(LandDelegate::read(limits, reader)?)),
+            9..=u8::MAX => Err(Problem { path: paths::DELEGATE_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -48164,6 +48360,7 @@ pub struct ChangeHot {
     pub copy_landing_repair: Option<CopyLandingRepair>,
     pub checks: Option<HeadChecks>,
     pub direct_approvals: Option<DirectApprovals>,
+    pub land: Option<DirectLand>,
 }
 
 // Record: ChangeHot.
@@ -48270,11 +48467,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 97 },
         skein_codec::bounds::Node::Named("DirectApprovals"),
         skein_codec::bounds::Node::Option { item: 99 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100] },
+        skein_codec::bounds::Node::Named("DirectLand"),
+        skein_codec::bounds::Node::Option { item: 101 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100, 102] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2481;
+    pub const ENCODED_AT_ZERO: u64 = 2549;
 }
 
 impl Record for ChangeHot {
@@ -48357,6 +48556,7 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Nested }, &self.copy_landing_repair, limits, out, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?;
         field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::CHANGE_HOT_CHECKS)?;
         field::write(field::Optional { item: field::Nested }, &self.direct_approvals, limits, out, paths::CHANGE_HOT_DIRECT_APPROVALS)?;
+        field::write(field::Optional { item: field::Nested }, &self.land, limits, out, paths::CHANGE_HOT_LAND)?;
         Ok(())
     }
 
@@ -48420,6 +48620,7 @@ impl Record for ChangeHot {
             copy_landing_repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?,
             checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHECKS)?,
             direct_approvals: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_DIRECT_APPROVALS)?,
+            land: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_LAND)?,
         })
     }
 }
@@ -55979,7 +56180,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2482;
+    pub const ENCODED_AT_ZERO: u64 = 2550;
 }
 
 impl Record for Value {
@@ -56162,7 +56363,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2484;
+    pub const ENCODED_AT_ZERO: u64 = 2552;
 }
 
 impl Record for Row {
@@ -56375,6 +56576,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Device", nodes: Device::SHAPE },
     skein_codec::bounds::Declaration { name: "Dial", nodes: Dial::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectApprovals", nodes: DirectApprovals::SHAPE },
+    skein_codec::bounds::Declaration { name: "DirectLand", nodes: DirectLand::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryAnswer", nodes: DirectoryAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryEntry", nodes: DirectoryEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryKind", nodes: DirectoryKind::SHAPE },
@@ -56588,6 +56790,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "KeptState", nodes: KeptState::SHAPE },
     skein_codec::bounds::Declaration { name: "Kind", nodes: Kind::SHAPE },
     skein_codec::bounds::Declaration { name: "Kinds", nodes: Kinds::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandCommit", nodes: LandCommit::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandDelegate", nodes: LandDelegate::SHAPE },
     skein_codec::bounds::Declaration { name: "LandRefusal", nodes: LandRefusal::SHAPE },
     skein_codec::bounds::Declaration { name: "LandRefused", nodes: LandRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "Landed", nodes: Landed::SHAPE },

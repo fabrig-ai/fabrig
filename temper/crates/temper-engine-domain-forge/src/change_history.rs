@@ -139,6 +139,7 @@ pub(crate) fn asked(kind: &change::Delegate) -> Option<(history::Ask, Option<u16
         change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Merge { .. } => None,
     }
@@ -165,6 +166,7 @@ pub(crate) fn delegated(
         | change::Delegate::Produce
         | change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Merge { .. } => row.change.last_head,
     };

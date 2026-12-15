@@ -279,7 +279,9 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     if step.temper_dir.force.is_some() || step.woken {
         return false;
     }
-    let landing = if let change::Decision::Effect(change::Effect::Merge { .. }) = decision {
+    let landing = if let change::Decision::Delegate(change::Delegate::Land { .. }) = decision {
+        true
+    } else if let change::Decision::Effect(change::Effect::Merge { .. }) = decision {
         !d.landing.held
     } else if let change::Decision::Ready = decision {
         row.direct || row.change.way == change::Way::Turn

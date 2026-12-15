@@ -1089,6 +1089,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

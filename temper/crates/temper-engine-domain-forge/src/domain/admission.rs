@@ -410,6 +410,8 @@ pub(super) fn read_failed(
         | StepStage::Reviews(_)
         | StepStage::FollowCheck(_)
         | StepStage::TemperProbe
+        | StepStage::LandUpstream
+        | StepStage::LandParents
         | StepStage::TemperDir
         | StepStage::PreparedSource
         | StepStage::PreparedPaths

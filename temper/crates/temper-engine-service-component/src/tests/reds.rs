@@ -185,6 +185,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

@@ -165,6 +165,8 @@ fn observe_pull(d: &mut Domain) {
         base_read: Some(FIRST),
         review_base: None,
         close_landing: None,
+        land: None,
+        land_upstream: None,
         pull: Some(pull),
         ci: change::Status::Passed,
         base_ci: change::Status::Passed,

@@ -975,6 +975,9 @@ fn step_made(
                     recipe: delegate.recipe,
                 },
             );
+            if let Some(signed) = delegate.signed {
+                super::forge_event(domain, env, decision, forge::Event::Signed { task, signed });
+            }
             if let Some(row) = domain.forge.change(task)
                 && row.child_recipe(child).is_some()
             {

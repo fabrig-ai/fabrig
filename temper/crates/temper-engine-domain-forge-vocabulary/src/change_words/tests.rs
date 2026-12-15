@@ -1447,6 +1447,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }
@@ -1569,7 +1570,8 @@ fn word_parameters(
         | Delegate::Merge { .. }
         | Delegate::Close
         | Delegate::Head { .. }
-        | Delegate::Finish => {}
+        | Delegate::Finish
+        | Delegate::Land { .. } => {}
     }
     parameters.into_boxed()
 }
@@ -1676,7 +1678,11 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                         assert!(before.ends_with(b"merge result"));
                     }
                     Delegate::Produce => {}
-                    Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {
+                    Delegate::Merge { .. }
+                    | Delegate::Close
+                    | Delegate::Head { .. }
+                    | Delegate::Finish
+                    | Delegate::Land { .. } => {
                         unreachable!()
                     }
                 }
@@ -1797,7 +1803,8 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
             | change::Delegate::Merge { .. }
             | change::Delegate::Close
             | change::Delegate::Head { .. }
-            | change::Delegate::Finish => unreachable!(),
+            | change::Delegate::Finish
+            | change::Delegate::Land { .. } => unreachable!(),
         };
         let context =
             super::change_context(row.task, request.0, request.1, &row.questions, false, room - required.len())

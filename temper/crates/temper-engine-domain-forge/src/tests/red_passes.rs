@@ -83,6 +83,8 @@ fn merged_pull() -> PendingStep {
         base_read: Some(FIRST),
         review_base: None,
         close_landing: None,
+        land: None,
+        land_upstream: None,
         pull: Some(skein_forge::api::Pull {
             number: 1,
             head: b"temper/51".as_slice().into(),

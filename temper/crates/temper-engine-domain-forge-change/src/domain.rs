@@ -10,9 +10,10 @@ use jig_domain_contract::settings::Budgets;
 use skein_lib::{Decimal, Duration, List, Wall, bytes::copy_of};
 
 use crate::{
-    Ask, AuthorityHold, AuthorityLack, Cause, Change, CloseOutdated, Decision, Delegate, Early, Effect, EffectResult,
-    Facts, Freshness, Gate, GateFailure, GateKind, Handed, Heard, Hold, Judged, Limits, PendingKind, Pull, Recheck,
-    Repair, Replay, ReviewEvidence, StartedFrom, State, Status, Stepped, TemperDir, Took, Verification, Wait, Way,
+    Ask, AuthorityHold, AuthorityLack, Cause, Change, CloseOutdated, Commit, Decision, Delegate, DirectLand, Early,
+    Effect, EffectResult, Facts, Freshness, Gate, GateFailure, GateKind, Handed, Heard, Hold, Judged, Limits,
+    PendingKind, Pull, Recheck, Repair, Replay, ReviewEvidence, StartedFrom, State, Status, Stepped, TemperDir, Took,
+    Verification, Wait, Way,
 };
 
 /// Total review attempts at one head before holding the change.
@@ -261,6 +262,12 @@ fn head_may_end(state: &State, written: bool) -> bool {
 }
 
 fn settle_landed(change: &Change, facts: &Facts, standing: &Heard, now: Wall) -> Option<Stepped> {
+    if facts.direct
+        && let State::Landing { .. } = change.state
+        && let Some(DirectLand::Landed { commit, merged: Some(_), .. }) = facts.land
+    {
+        return Some(record_landed(change, commit, facts, standing, now));
+    }
     // Take the landing's durable prefix before any other queued ask or forge read.
     if change.way == Way::Turn
         && let Some(Handed { number, ask: Ask::Landed { prefix }, .. }) = facts.ask
@@ -865,7 +872,12 @@ fn reenter(
     {
         return hold(change, Cause::Authority(AuthorityHold { released: true, ..current }), now);
     }
-    let was = if why == Cause::Failed
+    let was = if facts.direct
+        && why == Cause::Failed
+        && let State::Updating { from, .. } = change.state
+    {
+        gating_at(from)
+    } else if why == Cause::Failed
         && (standing.effect == EffectResult::Failed || standing.effect == EffectResult::None)
         && let State::Landing { head } = change.state
     {
@@ -1249,6 +1261,7 @@ fn producing(
                     Delegate::Produce
                     | Delegate::Close
                     | Delegate::Head { .. }
+                    | Delegate::Land { .. }
                     | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }
@@ -1792,7 +1805,9 @@ fn temper_gate(change: &Change, head: [u8; 32], facts: &Facts, now: Wall, limits
     };
     let mut change = change.clone();
     change.owns_turn = false;
-    if let (Way::Queue, TemperDir::AwaitingOwner { .. }) = (change.way, facts.temper_dir) {
+    if !facts.direct
+        && let (Way::Queue, TemperDir::AwaitingOwner { .. }) = (change.way, facts.temper_dir)
+    {
         if let State::First { ready_since, .. } = change.state {
             change.state = State::Queued { head, ready_since };
         }
@@ -1910,7 +1925,9 @@ fn gating(mut change: Change, head: [u8; 32], asked: &[u64], facts: &Facts, now:
         change.owns_turn = false;
         return Stepped { took: None, change, decision: Decision::Wait { until: None } };
     }
-    let decision = if let (Way::Queue, TemperDir::AwaitingOwner { until }) = (change.way, facts.temper_dir) {
+    let decision = if !facts.direct
+        && let (Way::Queue, TemperDir::AwaitingOwner { until }) = (change.way, facts.temper_dir)
+    {
         // Keep its first ready time while it waits out of the queue.
         change.owns_turn = false;
         Decision::WaitForOwner { until }
@@ -2091,9 +2108,20 @@ fn first(
         change.owns_turn = false;
         return Stepped { took: None, change, decision: Decision::None };
     }
-    // The branch-write landing job takes over this wait.
     if facts.direct {
-        return Stepped { took: None, change, decision: Decision::Wait { until: None } };
+        if standing.delegate_live {
+            return Stepped { took: None, change, decision: Decision::Wait { until: None } };
+        }
+        if facts.temper_dir == TemperDir::Update {
+            return direct_update(change, head, facts, ready_since, now, limits);
+        }
+        change.state = State::Landing { head };
+        change.since = now;
+        return Stepped {
+            took: None,
+            change,
+            decision: Decision::Delegate(Delegate::Land { tip: facts.base_tip, upstream: facts.land_upstream }),
+        };
     }
     if facts.base_ci.head == facts.base_tip && facts.base_ci.status == Status::Failed {
         return if facts.queue_repair_active {
@@ -2125,6 +2153,27 @@ fn first(
     }
 }
 
+fn direct_update(
+    mut change: Change,
+    head: Commit,
+    facts: &Facts,
+    ready_since: Wall,
+    now: Wall,
+    limits: &Limits,
+) -> Stepped {
+    if change.updates >= limits.updates {
+        return hold(change, Cause::Updates, now);
+    }
+    if !facts.merge_job {
+        return hold(change, Cause::Failed, now);
+    }
+    let base = facts.base_tip;
+    change.updates = change.updates.checked_add(1).expect("update count below limit");
+    change.state = State::Updating { from: head, base, ready_since };
+    change.since = now;
+    Stepped { took: None, change, decision: Decision::Delegate(Delegate::Merge { base, from: Some(head) }) }
+}
+
 #[expect(clippy::too_many_arguments, reason = "the pending update keeps both heads and the ready time")]
 fn updating(
     mut change: Change,
@@ -2136,6 +2185,24 @@ fn updating(
     now: Wall,
     limits: &Limits,
 ) -> Stepped {
+    if facts.direct {
+        return match standing.delegate {
+            Status::Failed => hold(change, Cause::Failed, now),
+            Status::Passed => {
+                let Some(head) = facts.branch else { return waiting(change, facts, now, limits) };
+                if facts.contains_base == Status::Passed && head != from {
+                    let mut stepped = updated(change, from, head, now, limits);
+                    if stepped.decision == Decision::None {
+                        stepped.change.state = gating_at(head);
+                    }
+                    stepped
+                } else {
+                    resolving_due(change, base, facts, standing, now, limits)
+                }
+            }
+            Status::Pending | Status::Unknown => waiting_on_agent(change, facts, standing, now, limits),
+        };
+    }
     match standing.effect {
         EffectResult::Stale => stale_update(change, facts, now, limits),
         EffectResult::Conflict => conflict_due(change, base, from, facts, standing, now, limits),
@@ -2261,7 +2328,11 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             Status::Failed => match facts.branch {
                 Some(head) => {
                     let ready_since = change.ready_since.unwrap_or(now);
-                    return update_due(change, head, facts.base_tip, ready_since, now, limits);
+                    return if facts.direct {
+                        direct_update(change, head, facts, ready_since, now, limits)
+                    } else {
+                        update_due(change, head, facts.base_tip, ready_since, now, limits)
+                    };
                 }
                 None => return waiting(change, facts, now, limits),
             },
@@ -2593,6 +2664,7 @@ fn waiting_producer(
                 Delegate::Produce
                 | Delegate::Close
                 | Delegate::Head { .. }
+                | Delegate::Land { .. }
                 | Delegate::Finish
                 | Delegate::Repair(_)
                 | Delegate::Gate { .. },
@@ -2621,6 +2693,7 @@ fn resolving(
                 Delegate::Produce
                 | Delegate::Close
                 | Delegate::Head { .. }
+                | Delegate::Land { .. }
                 | Delegate::Finish
                 | Delegate::Repair(_)
                 | Delegate::Resolve { .. }
@@ -2646,7 +2719,12 @@ fn delegated(
         change.state = match delegate {
             Delegate::Repair(ref why) => State::Repairing { requested: true, why: why.clone() },
             Delegate::Resolve { base } | Delegate::Merge { base, .. } => State::Resolving { requested: true, base },
-            Delegate::Produce | Delegate::Close | Delegate::Head { .. } | Delegate::Finish | Delegate::Gate { .. } => {
+            Delegate::Produce
+            | Delegate::Close
+            | Delegate::Head { .. }
+            | Delegate::Finish
+            | Delegate::Land { .. }
+            | Delegate::Gate { .. } => {
                 unreachable!("delegated phase has one kind")
             }
         };
@@ -2711,6 +2789,20 @@ fn contained_landing_at(change: &Change, was: &State, facts: &Facts, standing: &
 }
 
 fn landing(change: Change, head: [u8; 32], facts: &Facts, standing: &Heard, now: Wall, limits: &Limits) -> Stepped {
+    if facts.direct {
+        return match facts.land {
+            Some(DirectLand::Stale | DirectLand::Lost) => {
+                let mut next = change;
+                next.state = State::First { head, ready_since: next.ready_since.unwrap_or(now) };
+                Stepped { took: None, change: next, decision: Decision::Wait { until: Some(now) } }
+            }
+            Some(DirectLand::Conflict) => conflict_due(change, facts.base_tip, head, facts, standing, now, limits),
+            Some(DirectLand::Failed) => hold(change, Cause::Failed, now),
+            Some(DirectLand::Landed { .. }) | None => {
+                Stepped { took: None, change, decision: Decision::Wait { until: None } }
+            }
+        };
+    }
     if let Some(stepped) = contained_landing(&change, facts, standing, now) {
         return stepped;
     }
@@ -2873,13 +2965,14 @@ fn missing(standing: &Heard, delegate: &Delegate, written: bool, budgets: Budget
         | Delegate::Produce
         | Delegate::Close
         | Delegate::Head { .. }
+        | Delegate::Land { .. }
         | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }
         | Delegate::Merge { .. } => {}
     }
 
-    let writes = written && *delegate == Delegate::Produce;
+    let writes = (written && *delegate == Delegate::Produce) || delegate.is_land();
     let judges_spend = !writes && budgets == Budgets::On;
     if let Some(why) = standing.lacking
         && (judges_spend || why.lack != AuthorityLack::Spend)
@@ -2896,6 +2989,7 @@ fn missing(standing: &Heard, delegate: &Delegate, written: bool, budgets: Budget
         Delegate::Produce
         | Delegate::Close
         | Delegate::Head { .. }
+        | Delegate::Land { .. }
         | Delegate::Finish
         | Delegate::Repair(_)
         | Delegate::Resolve { .. }

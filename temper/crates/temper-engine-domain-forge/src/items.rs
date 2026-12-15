@@ -263,6 +263,7 @@ impl Domain {
                 }
 
                 change::Delegate::Finish => return self.finish_item(row.task, seed.task),
+                change::Delegate::Land { .. } => return None,
                 change::Delegate::Close => {
                     let start = match row.close_at {
                         Some(at) => Start::Commit(at.branch),
@@ -363,6 +364,7 @@ impl Domain {
             Some((
                 _,
                 change::Delegate::Close
+                | change::Delegate::Land { .. }
                 | change::Delegate::Finish
                 | change::Delegate::Repair(_)
                 | change::Delegate::Resolve { .. }
@@ -506,6 +508,7 @@ fn head_job(inherited: Option<(&crate::ChangeRow, &change::Delegate)>) -> bool {
             _,
             change::Delegate::Produce
             | change::Delegate::Close
+            | change::Delegate::Land { .. }
             | change::Delegate::Finish
             | change::Delegate::Repair(_)
             | change::Delegate::Resolve { .. }

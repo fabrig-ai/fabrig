@@ -48,28 +48,43 @@ by = "{mode}"
     )
 }
 
-fn project(way: Way, review: bool, repository_goal: bool) -> (World, engine::Assignment) {
-    let mut world = World::configured_limits(
+fn configured(way: Way) -> World {
+    World::configured_limits(
         true,
         true,
         true,
         STEPS,
         Gate::default(),
         None,
-        goal_branch::with_goals(StoryLimits { turn: way == Way::Turn, ..StoryLimits::default() }),
+        goal_branch::with_goals(StoryLimits {
+            turn: way == Way::Turn,
+            land_job: true,
+            goal_report_words: Some(512),
+            result_bytes: Some(512),
+            person_executor: true,
+            merge_kind: true,
+            merge_authority: true,
+            ..StoryLimits::default()
+        }),
     )
-    .with_landing_deployment(Box::new([]));
+    .with_landing_deployment(Box::new([]))
+}
+
+fn project(way: Way, review: bool, repository_goal: bool) -> (World, engine::Assignment) {
+    let mut world = configured(way);
     world.configure_home_landing_file(PROJECT, file(way, review, false).as_bytes());
     let mut world =
         if repository_goal { goal_branch::direct_method(world, b"goal") } else { goal_branch::method(world) };
     if !repository_goal {
         goal_landing::project_plan(&mut world);
     }
-    start_project(world, way)
+    let (mut world, goal) = start_project(world, way);
+    world.root.hold_landings(true);
+    (world, goal)
 }
 
 pub(super) fn start_project(mut world: World, way: Way) -> (World, engine::Assignment) {
-    world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
+    hello(&mut world);
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     assert_eq!(world.root.forge().landing_way(PROJECT), way);
@@ -79,9 +94,28 @@ pub(super) fn start_project(mut world: World, way: Way) -> (World, engine::Assig
     (world, goal)
 }
 
+fn hello(world: &mut World) {
+    world.send(protocol::hello_with_jobs(
+        CHANNEL,
+        0,
+        3,
+        protocol::bounds(),
+        Box::new([]),
+        Box::new([
+            protocol::prepare_bound(),
+            protocol::merge_bound(),
+            temper_engine_service_vocabulary::limits::land_bound(),
+        ]),
+    ));
+}
+
 fn request(world: &mut World, goal: &engine::Assignment, input: &[u8]) -> (u64, engine::Assignment) {
+    request_at(world, goal, 94, input)
+}
+
+fn request_at(world: &mut World, goal: &engine::Assignment, call: u64, input: &[u8]) -> (u64, engine::Assignment) {
     world.forge_reads = Some(Vec::new());
-    let answer = mine(world, goal, 94, input);
+    let answer = mine(world, goal, call, input);
     let Some(engine::CallAnswer::Delegated(made)) = answer else { panic!("change admitted: {answer:?}") };
     let [change] = made.as_ref() else { panic!("one change") };
     let producer = questions::next_producer(world, change.task);
@@ -176,7 +210,7 @@ fn no_pull(world: &mut World, task: u64) {
 }
 
 #[test]
-fn a_direct_change_waits_at_first_after_gating_and_queuing() {
+fn a_direct_changes_route_is_pinned_before_gating_and_queuing() {
     let (mut world, goal) = project(Way::Queue, false, false);
     let (task, producer) = goal_change(&mut world, &goal);
     let head = push(&mut world, task, &producer);
@@ -201,8 +235,12 @@ fn a_direct_change_waits_at_first_after_gating_and_queuing() {
     assert_eq!(panel.step, forge_top::PanelStep::First);
     assert_eq!(panel.pull, None);
     assert!(!panel.ci_required);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let commit = push_landing(&mut world, &job, &request, b"added");
+    answer_landed(&mut world, &job, commit);
+    assert_landed(&mut world, task, commit, "squashed");
     no_pull_traffic(&world, head);
-    no_pull(&mut world, task);
     world.close();
 }
 
@@ -222,6 +260,11 @@ fn a_direct_review_runs_at_the_pushed_head_before_its_turn() {
     assert!(row(&world, task).verdicts.iter().any(|gate| gate.number == 1 && gate.status == Status::Passed));
     no_pull_traffic(&world, head);
     no_pull(&mut world, task);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let commit = push_landing(&mut world, &job, &request, b"added");
+    answer_landed(&mut world, &job, commit);
+    assert_landed(&mut world, task, commit, "squashed");
     world.close();
 }
 
@@ -237,6 +280,7 @@ fn a_direct_change_under_the_turn_is_ready_without_a_pull() {
     no_pull_traffic(&world, head);
     no_pull(&mut world, task);
     cancel_task(&mut world, task);
+    world.root.hold_landings(false);
     world.close();
 }
 
@@ -289,6 +333,11 @@ fn a_moved_direct_branch_holds_then_releases_to_gating_at_the_new_head() {
     no_pull_traffic(&world, old);
     no_pull_traffic(&world, head);
     no_pull(&mut world, task);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let commit = push_landing(&mut world, &job, &request, b"moved");
+    answer_landed(&mut world, &job, commit);
+    assert_landed(&mut world, task, commit, "squashed");
     world.close();
 }
 
@@ -307,6 +356,7 @@ fn a_cancelled_direct_change_deletes_its_branch_and_touches_no_pull() {
     });
     assert_eq!(cleanup.collect::<Vec<_>>(), [&ForgeWrite::DeleteBranch { branch }]);
     no_pull_traffic(&world, head);
+    world.root.hold_landings(false);
     world.close();
 }
 
@@ -332,6 +382,7 @@ fn a_contained_direct_head_ends_with_no_change_before_its_turn() {
     assert!(ended(&world, task).is_some(), "contained change ended");
     assert_eq!(world.fake.branch(REPO, &base), Some(descendant));
     no_pull_traffic(&world, head);
+    world.root.hold_landings(false);
     world.close();
 }
 
@@ -353,5 +404,351 @@ fn the_same_project_still_opens_a_pull_for_main() {
     assert_eq!(pull.base.as_ref(), MAIN);
     assert_eq!(pull.state, raw::State::Open);
     assert!(panel(&world, task).ci_required);
+    world.root.hold_landings(false);
+    world.close();
+}
+
+fn land_job(world: &mut World, task: u64) -> (host::JobAssignment, forge_top::jobs::LandRequest) {
+    let job = merge_job::next_job(world, task, false);
+    assert_eq!(job.kind.0, forge_top::LAND_KIND);
+    assert_eq!(live_task(world, job.run.raw()).requester, tasks::Party::Task(task));
+    let request = forge_top::jobs::land_request(&job.spec).expect("commandless landing request");
+    assert_eq!(request.branch, row(world, task).base);
+    let [item] = world.job_workspaces[&job.run.raw()].repositories.as_ref() else { panic!("one landing item") };
+    assert_eq!(item.push.as_deref(), Some(request.branch.as_ref()));
+    assert_eq!(item.expected, Some(request.tip));
+    (job, request)
+}
+
+fn answer(world: &mut World, job: &host::JobAssignment, result: &temper_protocol_worker_wire::v1::LandAnswer) {
+    use temper_protocol_worker_wire::v1::{CEILINGS, Record};
+    merge_job::finish_job(world, job, &result.encode(&CEILINGS).expect("bounded land result"));
+}
+
+fn push_landing(
+    world: &mut World,
+    job: &host::JobAssignment,
+    request: &forge_top::jobs::LandRequest,
+    path: &[u8],
+) -> u64 {
+    let tip = goal_branch::branch_tip(world, &request.branch);
+    assert_eq!(request.tip, translate::commit(tip));
+    let commit = world.worker_commit(tip, path, b"landed tree");
+    world.job_push(CHANNEL, job, &request.branch, commit, WRITER);
+    commit
+}
+
+fn answer_landed(world: &mut World, job: &host::JobAssignment, commit: u64) {
+    use temper_protocol_worker_wire::v1;
+    answer(world, job, &v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) }));
+}
+
+fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
+    let record = (0..STEPS)
+        .find_map(|_| {
+            let result = ended(world, task).cloned();
+            if result.is_none() {
+                world.tick();
+            }
+            result
+        })
+        .unwrap_or_else(|| panic!("change {task} at {:?}", row(world, task).change.state));
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Change { kind, resource, words, .. })) =
+        record.phase
+    else {
+        panic!("a branch result: {:?}", record.phase)
+    };
+    let row = row(world, task);
+    assert_eq!((kind, resource), (2, u64::from(row.repository.repository)));
+    let digits = forge_top::commit_text(&translate::commit(commit));
+    let digits = std::str::from_utf8(&digits).expect("commit text");
+    let branch = std::str::from_utf8(&row.base).expect("branch text");
+    let words = std::str::from_utf8(&words).expect("landing words");
+    assert_eq!(words.lines().next(), Some(digits));
+    assert!(
+        words.lines().any(|line| line == format!("Landed: {method} into {branch} as {}.", &digits[..12])),
+        "{words}"
+    );
+    assert!(!words.contains("pull request") && !words.contains("checks at "), "{words}");
+    assert_eq!(world.fake.branch(REPO, &row.base), Some(commit));
+    let log = world.root.forge().landing_log(row.repository).expect("landing log");
+    let logged =
+        log.landings.iter().find(|landing| landing.commit == translate::commit(commit)).expect("landed commit logged");
+    let change = logged.changes.iter().find(|change| change.task == task).expect("landed change logged");
+    assert_eq!(change.pull, None);
+    assert_eq!(change.signed, row.signed);
+    no_pull(world, task);
+}
+
+#[test]
+fn two_direct_changes_land_in_turn_with_member_messages_and_branch_results() {
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (first, head) = at_first(&mut world, &goal);
+    let (second, producer) = request_at(&mut world, &goal, 96, GOAL_CHANGE);
+    assert_ne!(first, second);
+    let next_head = push(&mut world, second, &producer);
+    early_start::finish(&mut world, &producer, b"Add another file");
+    state(&mut world, second, |state| matches!(state, State::Queued { .. }));
+    world.root.hold_landings(false);
+    let mut before = world.fake.branch(REPO, &row(&world, first).base).expect("goal tip");
+    for (task, head) in [(first, head), (second, next_head)] {
+        let (job, request) = land_job(&mut world, task);
+        assert_eq!(request.tip, translate::commit(before));
+        let forge_top::jobs::Land::Member(member) = &request.land else { panic!("member job") };
+        assert_eq!(member.change, task);
+        assert_eq!(member.head, translate::commit(head));
+        assert_eq!(member.combine, forge_top::jobs::LandCombine::Squash);
+        assert_eq!(member.upstream, Some(translate::commit(world.fake.branch(REPO, MAIN).expect("upstream tip"))));
+        assert!(member.head_trailers);
+        for message in [&member.message, &member.squash] {
+            assert!(contains(message, format!("Change: {task}").as_bytes()));
+            assert!(contains(message, b"Head:"));
+            assert!(!contains(message, b"Pull-request:"));
+        }
+        assert!(contains(&member.squash, format!("Goal: {}", goal.task).as_bytes()));
+        let commit = push_landing(&mut world, &job, &request, b"combined");
+        answer_landed(&mut world, &job, commit);
+        assert_landed(&mut world, task, commit, "squashed");
+        assert!(
+            world.forge_reads.as_ref().unwrap().iter().any(|(_, read)| *read
+                == Read::Compare { before: translate::commit(before), after: translate::commit(commit) })
+        );
+        before = commit;
+    }
+    no_pull_traffic(&world, head);
+    no_pull_traffic(&world, next_head);
+    world.close();
+}
+
+#[test]
+fn a_direct_land_conflict_resolves_then_lands_the_new_head() {
+    use temper_protocol_worker_wire::v1;
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, head) = at_first(&mut world, &goal);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let mut files = skein_lib::List::with_capacity(1);
+    files.push(b"added".as_slice().into()).unwrap();
+    answer(&mut world, &job, &v1::LandAnswer::Conflict(v1::Files { files }));
+    let merge = merge_job::next_job(&mut world, task, false);
+    assert_eq!(merge.kind.0, forge_top::MERGE_KIND);
+    assert!(!row(&world, task).change.owns_turn);
+    merge_job::finish_job(&mut world, &merge, br#"{"left":["added"]}"#);
+    let resolution = reviews::next_assignment(&mut world, 2);
+    assert_eq!(live_task(&world, resolution.task).requester, tasks::Party::Task(task));
+    let resolved = world.worker_commit(head, b"added", b"resolved");
+    world.run_push(&resolution, &row(&world, task).branch, resolved, WRITER);
+    merge_job::finish_resolution(&mut world, &resolution);
+    gated(&mut world, task, resolved);
+    let (job, next) = land_job(&mut world, task);
+    let forge_top::jobs::Land::Member(member) = &next.land else { panic!("resolved member") };
+    assert_eq!(member.head, translate::commit(resolved));
+    assert_eq!(next.tip, request.tip);
+    assert_eq!(row(&world, task).change.resolutions, 1);
+    let commit = push_landing(&mut world, &job, &next, b"resolved");
+    answer_landed(&mut world, &job, commit);
+    assert_landed(&mut world, task, commit, "squashed");
+    no_pull_traffic(&world, resolved);
+    world.close();
+}
+
+#[test]
+fn a_stale_direct_land_retries_at_the_goals_new_tip_with_its_turn() {
+    use temper_protocol_worker_wire::v1;
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, _) = at_first(&mut world, &goal);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    // Design can advance the branch before the job acquires its writer.
+    let tip = world.run_push_edit(&goal, &request.branch, b"design", b"new design", WRITER);
+    answer(&mut world, &job, &v1::LandAnswer::Stale(v1::LandStale { tip: Some(translate::commit(tip)) }));
+    let (retry, request) = land_job(&mut world, task);
+    assert_ne!(retry.run, job.run);
+    assert_eq!(request.tip, translate::commit(tip));
+    let change = row(&world, task).change;
+    assert!(change.owns_turn);
+    assert_eq!((change.updates, change.resolutions, change.repairs), (0, 0, 0));
+    let commit = push_landing(&mut world, &retry, &request, b"added");
+    answer_landed(&mut world, &retry, commit);
+    assert_landed(&mut world, task, commit, "squashed");
+    world.close();
+}
+
+#[test]
+fn a_lost_direct_land_answer_is_settled_from_its_push() {
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, _) = at_first(&mut world, &goal);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let commit = push_landing(&mut world, &job, &request, b"added");
+    world.send(engine::Event::Worker(engine::WorkerInput::Link { channel: CHANNEL, link: engine::Link::Lost }));
+    world.advance_to(world.env.now.saturating_add(world.env.limits.fleet.grace).saturating_add(Duration::from_secs(1)));
+    hello(&mut world);
+    assert_landed(&mut world, task, commit, "squashed");
+    assert!(world.jobs.is_empty(), "the readback made another job unnecessary");
+    world.close();
+}
+
+#[test]
+fn a_direct_land_job_failure_holds_then_release_lands() {
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, _) = at_first(&mut world, &goal);
+    world.root.hold_landings(false);
+    for _ in 0..=world.env.limits.tasks.retries.permanent.retries {
+        let (job, _) = land_job(&mut world, task);
+        let event = world.protocol.answer_job(
+            CHANNEL,
+            job.run.raw(),
+            job.attempt.raw(),
+            host::JobEnding::Failed {
+                failure: host::JobFailure::Undelivered(host::DeliveryOutcome::Refused),
+                detail: b"write refused".as_slice().into(),
+                work: host::Work { left: None, saved: None },
+            },
+        );
+        world.send(event);
+    }
+    held(&mut world, task, Cause::Failed);
+    assert_eq!(row(&world, task).producer_failure.as_deref(), Some(b"its land job failed: write refused".as_slice()));
+    assert!(!row(&world, task).change.owns_turn);
+    release(&mut world, &goal, task);
+    let (job, request) = land_job(&mut world, task);
+    let commit = push_landing(&mut world, &job, &request, b"added");
+    answer_landed(&mut world, &job, commit);
+    assert_landed(&mut world, task, commit, "squashed");
+    world.close();
+}
+
+#[test]
+fn a_legacy_goal_recipe_opens_a_pull_even_when_the_rule_asks_none() {
+    let (mut world, goal) = project(Way::Queue, false, false);
+    world.drain_cut();
+    let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Work(goal.task)));
+    let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Work(work)))) = world.store.rows.get(&key)
+    else {
+        panic!("the goal's work is saved")
+    };
+    let mut work = work.clone();
+    for recipe in &mut work.recipes.recipes {
+        recipe.kinds = Box::new([]);
+    }
+    world.store.seed(Box::new([Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Work(work)))]), Box::new([]));
+    world.restart_same();
+    world.until(Until::Ready);
+    world.root.hold_landings(true);
+    let (task, producer) = request(&mut world, &goal, GOAL_CHANGE);
+    let current = row(&world, task);
+    let repository = world.root.forge().repository(current.repository).expect("adopted repository");
+    assert!(!world.root.forge().held_requires(repository, &current.base, forge_top::Touched::UNKNOWN).pull_request);
+    assert!(!current.direct);
+    assert!(matches!(live_task(&world, task).contract, tasks::Contract::Change { kind: 1, .. }));
+    let head = push(&mut world, task, &producer);
+    early_start::finish(&mut world, &producer, b"Add a file");
+    state(&mut world, task, |state| matches!(state, State::First { .. }));
+    let pull = row(&world, task).pull.expect("a legacy recipe opened its pull request");
+    let raw::Answer::Pull(pull) = world.external(OWNER, raw::Op::Read(raw::Read::Pull { number: pull })) else {
+        panic!("open pull")
+    };
+    assert_eq!(pull.commit, head);
+    assert_eq!(pull.base, current.base);
+    cancel_task(&mut world, task);
+    world.root.hold_landings(false);
+    world.close();
+}
+
+#[test]
+fn a_direct_temper_edit_merges_its_base_before_owner_sign_off_and_landing() {
+    const CI: &[u8] = b".temper/ci.toml";
+    const EDIT: &[u8] = b"format = 1\n# Keep the gates.\n";
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, producer) = goal_change(&mut world, &goal);
+    let initial = row(&world, task);
+    let tip = goal_branch::branch_tip(&mut world, &initial.base);
+    let head = world.worker_commit(tip, CI, EDIT);
+    world.run_push(&producer, &initial.branch, head, WRITER);
+    let tip = world.run_push_edit(&goal, &initial.base, b"design", b"base advanced", WRITER);
+    early_start::finish(&mut world, &producer, b"Keep the gates");
+    let job = merge_job::next_job(&mut world, task, false);
+    assert_eq!(job.kind.0, forge_top::MERGE_KIND);
+    assert!(matches!(row(&world, task).change.state, State::Updating { from, base, .. }
+        if from == translate::commit(head) && base == translate::commit(tip)));
+    let files = world.files_with(tip, &[(CI, EDIT)]);
+    let merged = fake::merge_commit(&mut world.fake, &world.fake_env.limits, head, tip, files, b"Take the base")
+        .expect("clean merge onto change branch");
+    world.job_push(CHANNEL, &job, &initial.branch, merged, WRITER);
+    merge_job::finish_job(&mut world, &job, br#"{"settled":[".temper/ci.toml"],"left":[]}"#);
+    gated(&mut world, task, merged);
+    world.root.hold_landings(false);
+    let ask = (0..STEPS)
+        .find_map(|_| {
+            let ask = row(&world, task).owner_ask;
+            if ask.is_none() {
+                world.tick();
+            }
+            ask
+        })
+        .expect("asks for sign-off on the updated head");
+    assert_eq!(ask.head, translate::commit(merged));
+    assert!(world.jobs.is_empty(), "the unchecked head cannot land");
+    owner_ask::approve(&mut world, ask.task);
+    let (job, request) = land_job(&mut world, task);
+    assert_eq!(request.tip, translate::commit(tip));
+    let forge_top::jobs::Land::Member(member) = &request.land else { panic!("land member") };
+    assert_eq!(member.head, ask.head);
+    let signed = row(&world, task).signed;
+    assert_eq!(signed.len(), 1);
+    assert_eq!(signed[0].head, ask.head);
+    let landed = push_landing(&mut world, &job, &request, CI);
+    answer_landed(&mut world, &job, landed);
+    assert_landed(&mut world, task, landed, "squashed");
+    no_pull_traffic(&world, head);
+    no_pull_traffic(&world, merged);
+    world.close();
+}
+
+#[test]
+fn a_lost_direct_land_with_a_refused_push_reads_a_new_lease() {
+    let (mut world, goal) = project(Way::Queue, false, false);
+    let (task, _) = at_first(&mut world, &goal);
+    world.root.hold_landings(false);
+    let (job, request) = land_job(&mut world, task);
+    let tip = goal_branch::branch_tip(&mut world, &request.branch);
+    let attempted = world.worker_commit(tip, b"added", b"not pushed");
+    let tag = world.job_workspaces[&job.run.raw()].repositories[0].tag;
+    let admitted =
+        world.ask_push((CHANNEL, job.run.raw(), job.attempt.raw()), tag, &request.branch, Some(tip), attempted);
+    assert_eq!(admitted, Some(temper_protocol_worker_wire::v1::Answer::Admitted));
+    let name = forge_top::branch_name(row(&world, task).repository, &request.branch);
+    let write = world.root.forge().nearest_write(&name).expect("admitted push record").order;
+    let design = world.run_push_edit(&goal, &request.branch, b"design", b"the old lease no longer takes", WRITER);
+    world.send(engine::Event::Worker(engine::WorkerInput::Link { channel: CHANNEL, link: engine::Link::Lost }));
+    world.advance_to(world.env.now.saturating_add(world.env.limits.fleet.grace).saturating_add(Duration::from_secs(1)));
+    for _ in 0..STEPS {
+        if world.root.forge().write_entry(&name, write).is_none() {
+            break;
+        }
+        world.tick();
+    }
+    let candidate = translate::commit(attempted);
+    let readback = world
+        .forge_reads
+        .as_ref()
+        .unwrap()
+        .iter()
+        .filter(|(_, read)| matches!(read, Read::Commits { after, .. } if *after == candidate))
+        .count();
+    assert_eq!(
+        world.root.forge().write_entry(&name, write),
+        None,
+        "the branch read disproves the lost lease, {readback} ancestry reads"
+    );
+    hello(&mut world);
+    let (retry, request) = land_job(&mut world, task);
+    assert_ne!(retry.run, job.run);
+    assert_eq!(request.tip, translate::commit(design));
+    assert!(row(&world, task).change.owns_turn);
+    let commit = push_landing(&mut world, &retry, &request, b"added");
+    answer_landed(&mut world, &retry, commit);
+    assert_landed(&mut world, task, commit, "squashed");
     world.close();
 }

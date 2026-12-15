@@ -247,6 +247,9 @@ enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { com
 record RepairValue stands for why
 record DelegateGate
 record MergeDelegate
+record LandDelegate
+record LandCommit
+enum DirectLand = c::DirectLand
 enum Delegate = c::Delegate { repair tuple, resolve { commit = base }, head { commit = before } }
 record DelegateRef by hand
 record Producing

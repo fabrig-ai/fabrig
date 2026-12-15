@@ -1618,6 +1618,7 @@ pub struct ChangeRow {
     pub close: Option<Box<[u8]>>,
     /// The last merge job's result, at most 512 bytes (temper/docs/design/domain/forge/change/repairs.md).
     pub merge_result: Option<Box<[u8]>>,
+    pub land: Option<change::DirectLand>,
     /// Open intervals and the last event (landing-history.md, 3.2).
     pub history: Option<crate::history::ChangeHistory>,
 }
@@ -1789,6 +1790,7 @@ pub struct ChangeHot {
     pub questions: change::Questions,
     pub follow_check: Option<FollowCheck>,
     pub merge_result: Option<Box<[u8]>>,
+    pub land: Option<change::DirectLand>,
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
@@ -1901,6 +1903,7 @@ impl ChangeRow {
             catch_up,
             close,
             merge_result,
+            land,
             history,
         } = self;
         (
@@ -1995,6 +1998,7 @@ impl ChangeRow {
                 questions,
                 follow_check,
                 merge_result,
+                land,
                 history,
             },
         )
@@ -2094,6 +2098,7 @@ impl ChangeRow {
             questions,
             follow_check,
             merge_result,
+            land,
             history,
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
@@ -2186,6 +2191,7 @@ impl ChangeRow {
             catch_up,
             close,
             merge_result,
+            land,
             history,
         }
     }
@@ -3861,6 +3867,11 @@ pub enum Event {
     DelegateAdmissionRefused {
         task: u64,
         kind: change::Delegate,
+    },
+    /// Reconsider an unsent direct landing after its requirements wait or refuse.
+    LandVeto {
+        task: u64,
+        refusal: Option<Box<[u8]>>,
     },
     /// A proposed child was refused by tasks before creation; keep a releasable state.
     DelegateRefused {

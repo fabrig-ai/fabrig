@@ -443,10 +443,12 @@ fn a_direct_queue_waits_outside_and_a_new_head_asks_again() {
     assert_eq!(direct::panel(&world, change).approvals[0].remaining, Some(2));
     approve(&mut world, first, fresh.task, 108);
     let next = rule_ask(&mut world, change, fresh.task, new);
+    world.root.hold_landings(true);
     approve(&mut world, second, next.task, 110);
     direct::queued_first(&mut world, change, new);
     direct::no_pull_traffic(&world, new);
     cancel_task(&mut world, change);
+    world.root.hold_landings(false);
     world.close();
 }
 

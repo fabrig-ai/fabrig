@@ -635,6 +635,8 @@ pub struct CopyRepairPin {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
     pub direct: bool,
+    pub land: Option<DirectLand>,
+    pub land_upstream: Option<Commit>,
     pub budgets: jig_domain_contract::settings::Budgets,
     /// The live holder of the copy that handed over this change.
     pub copy_holder: Option<u64>,
@@ -807,6 +809,16 @@ pub struct Heard {
     pub cancelled: bool,
 }
 
+/// Readback of the queue's branch-write job (temper/docs/design/domain/forge/change/direct.md, 3).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum DirectLand {
+    Landed { commit: Commit, tip: Commit, merged: Option<bool> },
+    Conflict,
+    Stale,
+    Lost,
+    Failed,
+}
+
 /// The delegate the top should create in the same decision.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Delegate {
@@ -822,10 +834,29 @@ pub enum Delegate {
     Gate { number: u64, head: Commit },
     /// Merge `base` into the head `from`, absent for a catch-up (temper/docs/design/domain/forge/change/repairs.md).
     Merge { base: Commit, from: Option<Commit> },
+    /// Combine the current head onto the landing branch at its leased tip.
+    Land { tip: Commit, upstream: Option<Commit> },
     /// Check the accepted offer before making the change branch.
     Finish,
     /// Prepare on the change's branch at `before`, at the row's pinned source and base.
     Head { before: Commit },
+}
+
+impl Delegate {
+    #[must_use]
+    pub const fn is_land(&self) -> bool {
+        match self {
+            Self::Land { .. } => true,
+            Self::Produce
+            | Self::Close
+            | Self::Repair(_)
+            | Self::Resolve { .. }
+            | Self::Gate { .. }
+            | Self::Merge { .. }
+            | Self::Finish
+            | Self::Head { .. } => false,
+        }
+    }
 }
 
 /// The effect the top should commit after checking authority.

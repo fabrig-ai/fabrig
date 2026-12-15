@@ -124,6 +124,7 @@ impl Inputs<'_> {
             | forge_change::Delegate::Merge { .. }
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish => false,
         };
         if !asking {
@@ -182,6 +183,7 @@ impl Inputs<'_> {
                 | forge_change::Delegate::Merge { .. }
                 | forge_change::Delegate::Close
                 | forge_change::Delegate::Head { .. }
+                | forge_change::Delegate::Land { .. }
                 | forge_change::Delegate::Finish => &row.branch,
             };
             (row.base.clone(), branch.into())
@@ -193,6 +195,7 @@ impl Inputs<'_> {
             forge_change::Delegate::Produce
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish
             | forge_change::Delegate::Gate { .. }
             | forge_change::Delegate::Resolve { .. }
@@ -229,6 +232,7 @@ impl Inputs<'_> {
             forge_change::Delegate::Merge { .. }
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish => {
                 return None;
             }

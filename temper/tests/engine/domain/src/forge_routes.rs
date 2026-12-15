@@ -369,6 +369,7 @@ pub struct StoryLimits {
     pub close_kind: Option<bool>,
     pub prepare_job: bool,
     pub head_job: bool,
+    pub land_job: bool,
     pub write_job: bool,
     pub publish_job: bool,
     pub trial_job: bool,
@@ -1915,7 +1916,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
             store_limits = *limits;
         }
         store_limits
@@ -2155,6 +2156,11 @@ impl World {
         if timing.trial_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
         }
+        if timing.land_job {
+            // Lost land answers exercise write readback, not a resubmitted lease.
+            limits.tasks.retries.lost.retries = 0;
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::land_bound());
+        }
         if timing.head_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
         }
@@ -2168,7 +2174,7 @@ impl World {
                 temper_engine_service_vocabulary::limits::publish_ways_bound(),
             );
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
             bootstrap = if timing.write_job || timing.publish_job {

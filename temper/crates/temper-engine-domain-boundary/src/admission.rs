@@ -157,6 +157,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::QueueRepairStarted { .. }
             | forge::Event::Delegated { .. }
             | forge::Event::DelegateAdmissionRefused { .. }
+            | forge::Event::LandVeto { .. }
             | forge::Event::DelegateRefused { .. }
             | forge::Event::WaitsRefused { .. }
             | forge::Event::DelegateResult { .. }

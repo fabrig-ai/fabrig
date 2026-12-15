@@ -255,7 +255,10 @@ pub fn changed_charter(
         Some(Delegate::Produce | Delegate::Repair(_) | Delegate::Resolve { .. }) => {
             (b"producer", row.producing_charter, &row.producing_llm)
         }
-        Some(Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish) | None => {
+        Some(
+            Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish | Delegate::Land { .. },
+        )
+        | None => {
             return None;
         }
     };

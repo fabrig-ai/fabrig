@@ -30,6 +30,7 @@ pub struct Setup<'a> {
     pub base: Box<[u8]>,
     pub text: Option<Box<[u8]>>,
     pub llm: ChangeLlm,
+    pub direct: bool,
 }
 
 pub fn prepare(
@@ -39,7 +40,7 @@ pub fn prepare(
     member: &mut Delegate,
     setup: Setup<'_>,
 ) -> Result<(), ChangeRefused> {
-    let Setup { task, context, change, repository, base, text, llm } = setup;
+    let Setup { task, context, change, repository, base, text, llm, direct } = setup;
     if change.branch.is_some() {
         return Err(ChangeRefused::Words(MINE.into()));
     }
@@ -83,6 +84,14 @@ pub fn prepare(
         return Err(ChangeRefused::Refusal(why));
     }
     member.spec.parameters = parameters.into_boxed();
+    if let tasks::Contract::Change { kind, .. } = &mut member.contract {
+        let way = temper_engine_domain_ways::work::change::change_text(&member.spec.parameters, forge::WAY_CHANGE);
+        *kind = if direct {
+            temper_engine_domain_translate::change_plan::change_result_kind(forge, repository, &base, way)
+        } else {
+            1
+        };
+    }
     Ok(())
 }
 

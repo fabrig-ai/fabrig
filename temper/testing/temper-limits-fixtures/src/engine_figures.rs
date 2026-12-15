@@ -1,7 +1,7 @@
 //! The small engine figures used by typed worlds.
 
 // The stock delegation ceiling: ten charters, six procedures, eight jobs and three roles.
-const STOCK_EXECUTORS: u64 = 27;
+const STOCK_EXECUTORS: u64 = 28;
 
 #[must_use]
 pub fn over(base: &jig_protocol_config::Limits) -> jig_protocol_config::Limits {

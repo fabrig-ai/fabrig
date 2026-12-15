@@ -313,7 +313,8 @@ pub fn delegate(
         forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => None,
+        | forge_change::Delegate::Finish
+        | forge_change::Delegate::Land { .. } => None,
     }
 }
 

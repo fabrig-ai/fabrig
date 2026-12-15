@@ -40,6 +40,13 @@ impl Domain {
             return None;
         }
         let head = row.change.last_head?;
+        if row.frozen()
+            && let Some(change::DirectLand::Landed { tip, merged: Some(_), .. }) = row.land
+        {
+            // A settled direct landing compares with its kept lease, not the live cache or a later tip.
+            let pair = crate::tree_reads::Pair { repository: row.repository, before: tip, after: head };
+            return Some(empty_comparison(pair.with_merge_base(row.checks, None, None).before));
+        }
         if let Some(kept) = self.panel_compares.get(&row.task)
             && kept.head == head
         {

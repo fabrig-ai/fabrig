@@ -208,6 +208,14 @@ fn delegate(
     .delegate;
     member.recipes = Some(Box::new(resolved.recipes.clone()));
     member.spec = describe(forge, env, row, core::slice::from_ref(entry), member.spec)?;
+    if let tasks::Contract::Change { kind, .. } = &mut member.contract {
+        *kind = temper_engine_domain_translate::change_plan::recipe_change_result_kind(
+            forge,
+            row.project,
+            &member.spec,
+            recipe,
+        )?;
+    }
     Some(member)
 }
 

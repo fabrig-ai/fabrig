@@ -177,6 +177,8 @@ fn a_pull_seen_merged_is_logged() {
         base_read: Some(FIRST),
         review_base: None,
         close_landing: None,
+        land: None,
+        land_upstream: None,
         pull: Some(pull),
         ci: change::Status::Passed,
         base_ci: change::Status::Passed,

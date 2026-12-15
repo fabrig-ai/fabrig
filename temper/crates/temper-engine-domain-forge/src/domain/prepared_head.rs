@@ -112,6 +112,8 @@ pub(super) fn answered(
         | StepStage::PanelCompare(_)
         | StepStage::Paths
         | StepStage::TemperProbe
+        | StepStage::LandUpstream
+        | StepStage::LandParents
         | StepStage::TemperDir => unreachable!("a prepared-head read"),
     }
 }

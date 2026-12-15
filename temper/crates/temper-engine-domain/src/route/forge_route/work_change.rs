@@ -94,7 +94,12 @@ pub(in crate::route) fn standing(
         let llm = tool_values(domain, binding, &context, change, &mut recipe, &mut ignored)?;
         let text = if change.producer.is_some() { Some(dir::write_change(&recipe)) } else { None };
         let base = destination(domain, env, None, &repository, recipe.into)?;
-        let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm };
+        let direct = if let Some(name) = &member.recipe {
+            work.named(name).expect("resolved start recipe").kinds.contains(&2)
+        } else {
+            true
+        };
+        let setup = Setup { task, context: &context, change, repository: &repository, base, text, llm, direct };
         prepare(domain, env, &mut member, setup)?;
         let earlier = changes.get(..index).expect("earlier changes in the same call");
         member.dependencies = temper_engine_domain_procedures::change::change_dependencies(change, earlier)?;

@@ -329,6 +329,7 @@ fn pull_reason(
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. } => None,
     }
@@ -355,6 +356,7 @@ fn direct_reason(task: u64, head: forge::BriefCommit, delegate: &forge_change::D
         | forge_change::Delegate::Produce
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. } => None,
     }

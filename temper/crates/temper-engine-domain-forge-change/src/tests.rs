@@ -68,6 +68,8 @@ fn released(change: &Change, now: Wall) -> Change {
 pub(super) fn facts() -> Facts {
     Facts {
         direct: false,
+        land: None,
+        land_upstream: None,
         budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         copy_repair: None,

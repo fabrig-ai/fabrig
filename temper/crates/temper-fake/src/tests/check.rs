@@ -314,6 +314,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }))

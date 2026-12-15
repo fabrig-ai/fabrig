@@ -228,6 +228,15 @@ impl ChangeResult {
         words
     }
 
+    /// The verdicts and repairs of a landing without CI (forge/change/direct.md, 3).
+    #[must_use]
+    pub fn direct_words(&self, bound: u32) -> ResultText {
+        let mut words = ResultText::empty();
+        self.repair_words(&mut words, bound);
+        self.review_words(&mut words, bound);
+        words
+    }
+
     /// Result suffix, including only checks read at the head that landed.
     #[must_use]
     pub fn words(&self, head: &Commit, bound: u32) -> ResultText {

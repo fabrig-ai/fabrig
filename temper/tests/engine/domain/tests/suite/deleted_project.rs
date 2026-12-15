@@ -246,6 +246,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
     }))
 }

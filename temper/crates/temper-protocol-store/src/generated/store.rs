@@ -3821,6 +3821,51 @@ pub fn repair_to_domain(record: crate::v25::Repair) -> temper_engine_domain_forg
     }
 }
 
+#[must_use]
+pub fn direct_land_to_record(value: &temper_engine_domain_forge_change::DirectLand) -> crate::v25::DirectLand {
+    match value {
+        temper_engine_domain_forge_change::DirectLand::Landed { commit: field_000000, tip: field_000001, merged: field_000002 } => crate::v25::DirectLand::Landed(crate::v25::LandCommit {
+            commit: *field_000000,
+            tip: *field_000001,
+            merged: match field_000002 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
+        }),
+        temper_engine_domain_forge_change::DirectLand::Conflict => crate::v25::DirectLand::Conflict,
+        temper_engine_domain_forge_change::DirectLand::Stale => crate::v25::DirectLand::Stale,
+        temper_engine_domain_forge_change::DirectLand::Lost => crate::v25::DirectLand::Lost,
+        temper_engine_domain_forge_change::DirectLand::Failed => crate::v25::DirectLand::Failed,
+    }
+}
+
+#[must_use]
+pub fn direct_land_to_domain(record: crate::v25::DirectLand) -> temper_engine_domain_forge_change::DirectLand {
+    match record {
+        crate::v25::DirectLand::Landed(held) => {
+            let crate::v25::LandCommit { commit: field_000000, tip: field_000001, merged: field_000002 } = held;
+            temper_engine_domain_forge_change::DirectLand::Landed {
+                commit: field_000000,
+                tip: field_000001,
+                merged: match field_000002 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
+            }
+        },
+        crate::v25::DirectLand::Conflict => temper_engine_domain_forge_change::DirectLand::Conflict,
+        crate::v25::DirectLand::Stale => temper_engine_domain_forge_change::DirectLand::Stale,
+        crate::v25::DirectLand::Lost => temper_engine_domain_forge_change::DirectLand::Lost,
+        crate::v25::DirectLand::Failed => temper_engine_domain_forge_change::DirectLand::Failed,
+    }
+}
+
 pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -> Result<crate::v25::Delegate, crate::v25::Problem> {
     Ok(match value {
         temper_engine_domain_forge_change::Delegate::Produce => crate::v25::Delegate::Produce,
@@ -3846,6 +3891,16 @@ pub fn delegate_to_record(value: &temper_engine_domain_forge_change::Delegate) -
         temper_engine_domain_forge_change::Delegate::Finish => crate::v25::Delegate::Finish,
         temper_engine_domain_forge_change::Delegate::Head { before: field_000000 } => crate::v25::Delegate::Head(crate::v25::Commit {
             commit: *field_000000
+        }),
+        temper_engine_domain_forge_change::Delegate::Land { tip: field_000000, upstream: field_000001 } => crate::v25::Delegate::Land(crate::v25::LandDelegate {
+            tip: *field_000000,
+            upstream: match field_000001 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            }
         }),
     })
 }
@@ -3893,6 +3948,19 @@ pub fn delegate_to_domain(record: crate::v25::Delegate) -> temper_engine_domain_
             let crate::v25::Commit { commit: field_000000 } = held;
             temper_engine_domain_forge_change::Delegate::Head {
                 before: field_000000
+            }
+        },
+        crate::v25::Delegate::Land(held) => {
+            let crate::v25::LandDelegate { tip: field_000000, upstream: field_000001 } = held;
+            temper_engine_domain_forge_change::Delegate::Land {
+                tip: field_000000,
+                upstream: match field_000001 {
+                    Some(item) => {
+                        let converted = item;
+                        Some(converted)
+                    }
+                    None => None,
+                }
             }
         },
     }

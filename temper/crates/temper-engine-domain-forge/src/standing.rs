@@ -416,13 +416,13 @@ impl Domain {
                 continue;
             }
             if up_to_date {
-                if rule.up_to_date {
+                if !row.direct && rule.up_to_date {
                     criteria.push(Criterion::UpToDate).ok()?;
                     break;
                 }
                 continue;
             }
-            if rule.ci {
+            if !row.direct && rule.ci {
                 criteria.push(Criterion::Ci).ok()?;
             }
             for gate in &rule.gates {
