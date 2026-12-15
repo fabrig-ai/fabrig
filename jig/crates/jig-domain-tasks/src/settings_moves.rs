@@ -14,13 +14,14 @@ pub(crate) fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], mo
     if version.models.is_none() {
         return false;
     }
-    let Some(choice) = task.llm() else {
-        let allowed = match moves {
-            Some(moves) => moves.models(task.authority.models),
-            None => task.authority.models,
-        };
-        return version.denied_order(allowed).is_none();
+    let allowed = match moves {
+        Some(moves) => moves.models(task.authority.models),
+        None => task.authority.models,
     };
+    if version.denied_main(allowed, task.llm()).is_some() {
+        return false;
+    }
+    let Some(choice) = task.llm() else { return true };
     let Some(names) = task.effort_names() else { return false };
     for group in choice.groups().into_iter().flatten() {
         for chosen in group.selections() {

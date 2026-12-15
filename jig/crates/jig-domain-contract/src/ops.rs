@@ -1375,6 +1375,28 @@ pub struct LlmChoice {
 }
 
 impl LlmChoice {
+    /// A later group with no named members is absent (domain/tasks/models.md, 1).
+    #[must_use]
+    pub fn named_later(&self) -> Option<&LlmLater> {
+        let later = self.later.as_ref()?;
+        if later.main.is_some() || later.subagents.is_some() { Some(later) } else { None }
+    }
+
+    #[must_use]
+    pub fn names_member_or_account(&self) -> bool {
+        self.account.is_some() || self.main.is_some() || self.subagents.is_some() || self.named_later().is_some()
+    }
+
+    /// Canonical retained intent; an explicitly empty sub-agent list still names a member.
+    #[must_use]
+    pub fn normalized(choice: Option<Self>) -> Option<Self> {
+        let mut choice = choice?;
+        if choice.named_later().is_none() {
+            choice.later = None;
+        }
+        if choice.names_member_or_account() { Some(choice) } else { None }
+    }
+
     /// Each later member falls back to the corresponding first member before it is left to the charter.
     #[must_use]
     pub fn for_run(&self, first: bool, resumes: bool) -> LlmGroup<'_> {

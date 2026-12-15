@@ -91,6 +91,40 @@ fn a_given_choice_keeps_low_despite_the_models_default() {
     assert_eq!(core.chosen_policy(TASK).model.effort.as_deref(), Some(b"low".as_slice()));
 }
 
+#[test]
+fn a_clear_takes_charter_members_on_the_next_run() {
+    let mut core = task_with_default(Some(chosen(0)), Some("high"), Some("medium"));
+    let limits = limits();
+    let policy = core.chosen_policy(TASK);
+    assert_eq!(policy.model.effort.as_deref(), Some(b"low".as_slice()));
+    assert!(policy.alternatives.is_empty());
+
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Amend {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(1)),
+            by: tasks::Party::Person(1),
+            places: Box::default(),
+            operation: tasks::Amend {
+                funder: None,
+                task: TASK,
+                message: 1,
+                stop_run: false,
+                amendment: Box::new(tasks::Amendment {
+                    llm: Some(tasks::LlmChoice { account: None, main: None, subagents: None, later: None }),
+                    ..fixtures::unchanged(b"use the charter")
+                }),
+            },
+        },
+    );
+    assert!(core.tasks.task(TASK).unwrap().llm().is_none());
+    let policy = core.chosen_policy(TASK);
+    assert_eq!(policy.model.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(policy.alternatives[0].effort.as_deref(), Some(b"medium".as_slice()));
+}
+
 fn chosen(effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
@@ -182,6 +216,31 @@ fn members_and_template_members_naming_no_choice_keep_none() {
     assert_eq!(given.llm, Some(chosen(1)), "a given choice is kept");
     assert_eq!(procedure.llm, None, "a procedure runs no model");
     assert_eq!(procedure.recurring.unwrap().batch.first().unwrap().llm, None);
+}
+
+#[test]
+fn a_recurring_member_checks_the_later_main_it_leaves() {
+    use super::first_usable::{fixture, install_charter, with_later};
+
+    let (mut core, limits) = fixture(false);
+    let charter = with_later(&core, 1);
+    install_charter(&mut core, &limits, charter);
+    let mut member = new_row(&core, 1, FUNDER, None);
+    member.authority.models = tasks::Models::Named(1);
+    member.llm = Some(tasks::LlmChoice { main: None, ..chosen(0) });
+    let mut procedure = new_row(&core, 2, FUNDER, None);
+    procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    procedure.recurring = Some(Box::new(tasks::RecurringTemplate {
+        key: 1,
+        batch: Box::new([member]),
+        overlap: tasks::RecurringOverlap::Skip,
+    }));
+    assert_eq!(
+        core.resolve_llm(&limits, core::slice::from_ref(&procedure), &[]),
+        Err(tasks::Problem::new(Some(2), tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority })),
+    );
+    procedure.recurring.as_mut().unwrap().batch[0].llm = Some(chosen(0));
+    assert_eq!(core.resolve_llm(&limits, &[procedure], &[]), Ok(()));
 }
 
 #[test]

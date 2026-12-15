@@ -330,6 +330,70 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
 }
 
 #[test]
+fn restore_checks_the_held_phases_and_names_of_a_partial_choice() {
+    use crate::{CharterModels, EffortLevels, LlmChoice, ModelEffort, Models};
+
+    const A1: u8 = 0;
+    const A2: u8 = 1;
+    const B1: u8 = 2;
+    const B2: u8 = 3;
+    const FIRST: u64 = 1 << A1;
+    const BOTH: u64 = FIRST | (1 << B1);
+    let subagent = ModelEffort { model: A2, effort: Some(0), speed: None };
+    let denied = ModelEffort { model: B1, effort: None, speed: None };
+    let efforts =
+        [EffortLevels::empty(), crate::tests::effort_levels(&[b"low"]), EffortLevels::empty(), EffortLevels::empty()];
+    let held = CharterModels {
+        number: 1,
+        resumes: false,
+        revision: 1,
+        models: Some(Box::new([A1, A2])),
+        later: Some(Box::new([B1, B2])),
+        extra: Box::new([B1, B2]),
+        efforts: efforts.clone().into(),
+        speeds: Box::default(),
+    };
+    let newest = CharterModels { revision: 2, later: None, ..held.clone() };
+    for (models, chosen, fault) in [
+        (FIRST, subagent, Some((denied, Why::Charter))),
+        (
+            BOTH,
+            ModelEffort { effort: Some(1), ..subagent },
+            Some((ModelEffort { effort: Some(1), ..subagent }, Why::Effort)),
+        ),
+        (BOTH, subagent, None),
+    ] {
+        let mut source = one_task();
+        let stored = source.stored.get_mut(&Key::Live(DUE)).unwrap();
+        let row = live(stored);
+        row.authority.models = Models::Named(models | (1 << A2));
+        let choice = LlmChoice { account: None, main: None, subagents: Some(Box::new([chosen])), later: None };
+        row.agent_mut().unwrap().llm = Some(choice.clone());
+        let mut restored = cold(&source);
+        restored.send(Event::Charters {
+            newest: 2,
+            charters: Box::new([held.clone(), newest.clone()]),
+            catalogue: crate::tests::catalogue_with(efforts.clone().into()),
+        });
+        let checked = restored.send(Event::Check);
+        if let Some((chosen, why)) = fault {
+            refusal(&checked, Refusal::Restore);
+            assert_eq!(
+                restored.domain.restore_failure(),
+                Some(RestoreFailure { key: Key::Live(DUE), cause: C::LlmChoice { chosen, why } })
+            );
+        } else {
+            assert_eq!(restored.domain.restore_failure(), None);
+            restored.send(Event::Restored);
+            assert!(restored.domain.ready());
+            let row = restored.domain.task(DUE).unwrap();
+            assert_eq!(row.llm(), Some(&choice));
+            assert_eq!(row.effort_names(), Some(&[saved(A2, Some(0), Some(b"low"), false)][..]));
+        }
+    }
+}
+
+#[test]
 fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
     use crate::tests::effort_levels;
     const BASE: u32 = 1;

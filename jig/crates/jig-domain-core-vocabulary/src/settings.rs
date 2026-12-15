@@ -566,7 +566,8 @@ impl Current {
                 .expect("default charter bound");
             assert!(previous.is_none(), "unique default charter");
         }
-        for template in defaults.templates {
+        for mut template in defaults.templates {
+            templates::normalize(&mut template);
             let previous = values
                 .insert(
                     Setting::Template(template.number),

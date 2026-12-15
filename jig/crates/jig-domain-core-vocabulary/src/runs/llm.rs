@@ -9,7 +9,7 @@ use skein_lib::List;
 /// Check a choice's models, efforts and speeds against the charter's policy, without
 /// allocating its models. Templates use these before publishing their retained choice.
 pub fn takes(models: &[Model], policy: &RunPolicy, choice: &tasks::LlmChoice) -> bool {
-    if policy.resume && choice.later.is_some() {
+    if policy.resume && choice.named_later().is_some() {
         return false;
     }
     for group in choice.groups().into_iter().flatten() {

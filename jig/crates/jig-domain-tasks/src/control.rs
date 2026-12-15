@@ -253,8 +253,7 @@ pub(crate) struct AmendPlan {
     pub(crate) number: u64,
     pub(crate) message: u64,
     pub(crate) amendment: Amendment,
-    /// A replacement by meaning; an equal request retains the old choice and its tokens.
-    pub(crate) effort_names: Option<Box<[crate::SavedEffort]>>,
+    pub(crate) llm_edit: LlmEdit,
     pub(crate) cadence: Option<crate::CadenceState>,
     pub(crate) binding: Option<crate::CharterBinding>,
     pub(crate) end_rules: Option<crate::SessionEnd>,
@@ -268,6 +267,22 @@ pub(crate) struct AmendPlan {
     pub(crate) waiting_on: Box<[u64]>,
     pub(crate) added: Box<[crate::Added]>,
     pub(crate) met: Option<u64>,
+}
+
+/// A replacement by meaning; an equal request retains the old choice and its tokens.
+pub(crate) enum LlmEdit {
+    Keep,
+    Clear,
+    Set(Box<[crate::SavedEffort]>),
+}
+
+impl LlmEdit {
+    const fn replaces(&self) -> bool {
+        match self {
+            Self::Keep => false,
+            Self::Clear | Self::Set(_) => true,
+        }
+    }
 }
 
 pub(crate) enum AmendmentOrigin {
@@ -741,7 +756,12 @@ fn check_amend_fields(
     } else if stop_run {
         return Err(Refusal::State);
     }
-    let effort_names = check_llm(domain, &old, &amendment, binding.as_ref())?;
+    if let Some(choice) = &mut amendment.llm
+        && choice.named_later().is_none()
+    {
+        choice.later = None;
+    }
+    let llm_edit = check_llm(domain, &old, &amendment, binding.as_ref())?;
     let funding = match funder {
         Some(destination) if destination != old.funder => {
             let budget = match &amendment.authority {
@@ -786,7 +806,7 @@ fn check_amend_fields(
             None => false,
         }
         || match &amendment.llm {
-            Some(llm) => effort_names.is_some() || crate::llm::replaces_account(old.kept_account, llm),
+            Some(llm) => llm_edit.replaces() || crate::llm::replaces_account(old.kept_account, llm),
             None => false,
         };
     let address_changed = match amendment.addressed {
@@ -806,7 +826,7 @@ fn check_amend_fields(
         return Err(Refusal::State);
     }
     let attempt = if stop_run { crate::run::run_attempt(&old.phase) } else { None };
-    let llm_changed = old.flags.conversation && crate::run::run_attempt(&old.phase).is_some() && effort_names.is_some();
+    let llm_changed = old.flags.conversation && crate::run::run_attempt(&old.phase).is_some() && llm_edit.replaces();
     let name_only = amendment.name.is_some()
         && amendment.spec_fields_omitted()
         && amendment.tracked.is_none()
@@ -869,7 +889,7 @@ fn check_amend_fields(
         number,
         message,
         amendment,
-        effort_names,
+        llm_edit,
         cadence,
         binding,
         end_rules,
@@ -937,7 +957,7 @@ fn check_llm(
     old: &crate::CompoundTask<'_>,
     amendment: &Amendment,
     binding: Option<&crate::CharterBinding>,
-) -> Result<Option<Box<[crate::SavedEffort]>>, Refusal> {
+) -> Result<LlmEdit, Refusal> {
     use crate::llm::{ChoiceSource, check};
 
     let authority = amendment.authority.as_ref().unwrap_or(old.authority);
@@ -946,28 +966,23 @@ fn check_llm(
         None => (old.executor, old.settings.task),
     };
     if let Some(choice) = &amendment.llm {
-        check(domain, executor, revision, authority, choice, ChoiceSource::Fresh)?;
-        let crate::Executor::Agent { .. } = executor else { return Ok(None) };
+        check(domain, executor, revision, authority, Some(choice), ChoiceSource::Fresh)?;
+        let crate::Executor::Agent { .. } = executor else { return Ok(LlmEdit::Keep) };
+        if !choice.names_member_or_account() {
+            return if old.llm.is_some() { Ok(LlmEdit::Clear) } else { Ok(LlmEdit::Keep) };
+        }
         let names = crate::llm::bind(domain, choice);
         if let (Some(kept), Some(kept_names)) = (old.llm, old.effort_names)
             && crate::llm::same_choice(kept, kept_names, choice, &names)
         {
-            return Ok(None);
+            return Ok(LlmEdit::Keep);
         }
-        return Ok(Some(names));
+        return Ok(LlmEdit::Set(names));
     }
-    if (binding.is_some() || authority.models != old.authority.models)
-        && let Some(choice) = old.llm
-    {
-        check(domain, executor, revision, authority, choice, ChoiceSource::Kept(old.effort_names))?;
-        return Ok(None);
+    if binding.is_some() || authority.models != old.authority.models || old.llm.is_none() {
+        check(domain, executor, revision, authority, old.llm, ChoiceSource::Kept(old.effort_names))?;
     }
-    if old.llm.is_none()
-        && let crate::Executor::Agent { charter } = executor
-    {
-        domain.check_default_llm(charter, revision, authority.models)?;
-    }
-    Ok(None)
+    Ok(LlmEdit::Keep)
 }
 
 #[expect(clippy::too_many_lines, reason = "one committed amendment applies its fields, queue transition and history")]
@@ -983,7 +998,7 @@ pub(crate) fn apply_amend(
         number,
         message,
         mut amendment,
-        effort_names,
+        llm_edit,
         cadence,
         binding,
         end_rules,
@@ -1073,16 +1088,23 @@ pub(crate) fn apply_amend(
     if let Some(cadence) = cadence {
         task.record.agent_mut().expect("cadence admitted for a standing agent").cadence = Some(cadence);
     }
-    let replaced_choice = effort_names.is_some();
+    let replaced_choice = llm_edit.replaces();
     if let Some(llm) = amendment.llm
         && let Some(agent) = task.record.agent_mut()
     {
         if crate::llm::replaces_account(agent.kept_account, &llm) {
             agent.kept_account = None;
         }
-        if let Some(names) = effort_names {
-            agent.llm = Some(llm);
-            agent.effort_names = Some(names);
+        match llm_edit {
+            LlmEdit::Keep => {}
+            LlmEdit::Clear => {
+                agent.llm = None;
+                agent.effort_names = None;
+            }
+            LlmEdit::Set(names) => {
+                agent.llm = Some(llm);
+                agent.effort_names = Some(names);
+            }
         }
         agent.llm_changed |= llm_changed;
     }

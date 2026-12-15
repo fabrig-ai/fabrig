@@ -2295,11 +2295,11 @@ pub(crate) fn make_admitted(
                     Some(Some(binding)) => Some(binding.scope.clone()),
                     Some(None) | None => None,
                 };
-                agent.effort_names = match &new.llm {
+                agent.llm = crate::LlmChoice::normalized(new.llm);
+                agent.effort_names = match &agent.llm {
                     Some(choice) => Some(crate::llm::bind(domain, choice)),
                     None => None,
                 };
-                agent.llm = new.llm;
                 agent.cadence = match new.cadence {
                     Some(cadence) => Some(crate::CadenceState { cadence, last_turn: env.wall }),
                     None => None,
@@ -2307,7 +2307,10 @@ pub(crate) fn make_admitted(
             }
             crate::ExecutorPart::Procedure(_) | crate::ExecutorPart::Person(_) | crate::ExecutorPart::Job(_) => {}
         }
-        if let Some(template) = new.recurring {
+        if let Some(mut template) = new.recurring {
+            for member in &mut template.batch {
+                member.llm = crate::LlmChoice::normalized(member.llm.take());
+            }
             let crate::ExecutorPart::Procedure(procedure) = &mut part else {
                 unreachable!("recurring template was admitted for a procedure");
             };

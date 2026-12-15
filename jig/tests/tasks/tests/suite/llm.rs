@@ -83,6 +83,154 @@ fn refused(reply: &Reply, model: u8, why: LlmFault) {
     );
 }
 
+const A1: u8 = 0;
+const A2: u8 = 1;
+const B1: u8 = 2;
+const B2: u8 = 3;
+const FIRST_ONLY: u64 = 1 << A1;
+const LATER_ONLY: u64 = 1 << B1;
+const BOTH: u64 = FIRST_ONLY | LATER_ONLY;
+
+fn blank_choice() -> LlmChoice {
+    LlmChoice { account: None, main: None, subagents: None, later: None }
+}
+
+fn with_phases(world: &mut World, newest: u32, later: Option<[u8; 2]>, resumes: bool) {
+    let catalogue = jig_tasks_world::catalogue();
+    let mut charter = jig_tasks_world::charters()[0].clone();
+    charter.revision = newest;
+    charter.models = Some(Box::new([A1, A2]));
+    charter.later = later.map(Box::<[u8]>::from);
+    charter.extra = Box::new([B1, B2]);
+    charter.efforts = catalogue.iter().map(|row| row.efforts.clone()).collect();
+    charter.resumes = resumes;
+    let charters = if newest == 1 {
+        Box::<[_]>::from([charter])
+    } else {
+        Box::<[_]>::from([jig_tasks_world::charters()[0].clone(), charter])
+    };
+    world.send(Event::Charters { newest, charters, catalogue });
+}
+
+#[test]
+fn batch_and_amendment_check_the_phases_left_to_the_charter() {
+    let main = effort(A1, Some(0));
+    let subagent = LlmChoice { subagents: Some(Box::new([main])), ..blank_choice() };
+    let later_main = |chosen| Some(LlmLater { main: Some(chosen), subagents: None });
+    let later_first = LlmChoice { later: later_main(main), ..blank_choice() };
+    let cases = [
+        (FIRST_ONLY, None, Some(B1)),
+        (FIRST_ONLY, Some(LlmChoice { main: Some(main), ..blank_choice() }), None),
+        (FIRST_ONLY, Some(subagent.clone()), Some(B1)),
+        (FIRST_ONLY, Some(later_first.clone()), None),
+        (FIRST_ONLY, Some(LlmChoice { main: Some(main), ..later_first }), None),
+        (LATER_ONLY, None, Some(A1)),
+        (LATER_ONLY, Some(LlmChoice { later: later_main(effort(B1, Some(0))), ..blank_choice() }), Some(A1)),
+    ];
+    for (models, choice, denied) in cases {
+        let mut world = World::new(77, LIMITS);
+        with_phases(&mut world, 1, Some([B1, B2]), false);
+        let allowed_main = if models == FIRST_ONLY { main } else { effort(B1, Some(0)) };
+        let original = LlmChoice { main: Some(allowed_main), ..blank_choice() };
+        assert_eq!(world.make(LLM_REQUESTER, vec![chosen(1, models, original.clone())]), Reply::Made(vec![1]));
+        let new = tasks::New { llm: choice.clone(), authority: allowing(models), ..task(2, &[]) };
+        let made = world.make(LLM_REQUESTER, vec![new]);
+        let amended = amend(&mut world, 1, None, Some(choice.clone().unwrap_or_else(blank_choice)));
+        if let Some(model) = denied {
+            refused(&made, model, LlmFault::Authority);
+            refused(&amended, model, LlmFault::Authority);
+            assert_eq!(world.record(1).llm(), Some(&original));
+        } else {
+            assert_eq!(made, Reply::Made(vec![2]));
+            assert_eq!(amended, Reply::Done);
+            assert_eq!(world.record(1).llm(), choice.as_ref());
+            assert_eq!(world.record(2).llm(), choice.as_ref());
+        }
+    }
+
+    let mut world = World::new(78, LIMITS);
+    with_phases(&mut world, 1, None, false);
+    assert_eq!(world.make(LLM_REQUESTER, vec![chosen(1, FIRST_ONLY, subagent.clone())]), Reply::Made(vec![1]));
+    assert_eq!(amend(&mut world, 1, None, Some(blank_choice())), Reply::Done);
+    assert_eq!(amend(&mut world, 1, None, Some(subagent)), Reply::Done);
+}
+
+#[test]
+fn batch_and_amendment_keep_normal_choices_and_record_a_clear() {
+    let mut world = World::new(79, LIMITS);
+    let empty_later = Some(LlmLater { main: None, subagents: None });
+    let empty = LlmChoice { later: empty_later.clone(), ..blank_choice() };
+    let no_subagents = LlmChoice { subagents: Some(Box::new([])), ..blank_choice() };
+    let with_empty_later = LlmChoice { later: empty_later, ..no_subagents.clone() };
+    let account = LlmChoice { account: Some(42), ..blank_choice() };
+    assert_eq!(
+        world.make(
+            LLM_REQUESTER,
+            vec![chosen(1, FIRST_ONLY, empty.clone()), chosen(2, FIRST_ONLY, with_empty_later.clone())]
+        ),
+        Reply::Made(vec![1, 2]),
+    );
+    assert_eq!(world.record(1).llm(), None);
+    assert_eq!(world.record(1).effort_names(), None);
+    assert_eq!(world.record(2).llm(), Some(&no_subagents));
+    assert_eq!(amend(&mut world, 1, None, Some(with_empty_later)), Reply::Done);
+    assert_eq!(world.record(1).llm(), Some(&no_subagents));
+    assert_eq!(amend(&mut world, 1, None, Some(account.clone())), Reply::Done);
+    assert_eq!(world.record(1).llm(), Some(&account));
+    assert_eq!(amend(&mut world, 1, None, None), Reply::Done);
+    assert_eq!(world.record(1).llm(), Some(&account));
+    assert_eq!(amend(&mut world, 1, None, Some(empty)), Reply::Done);
+    assert_eq!(world.record(1).llm(), None);
+    assert_eq!(world.record(1).effort_names(), None);
+    let revision = world.record(1).revision;
+    let cleared = tasks::DecidedLlm { account: None, main: None, subagents: None, later: None };
+    assert!(world.records.values().any(|row| matches!(
+        row,
+        tasks::Stored::Activity(row) if row.task == 1 && row.line == tasks::Line::Decided {
+            revision, proposal: None, llm: Some(Box::new(cleared.clone())),
+        }
+    )));
+    world.restart();
+    assert_eq!(world.record(1).llm(), None);
+    assert_eq!(world.record(2).llm(), Some(&no_subagents));
+}
+
+#[test]
+fn whole_choice_refusals_name_the_first_named_model_or_the_charter_default() {
+    let mut world = World::new(80, LIMITS);
+    with_phases(&mut world, 1, None, true);
+    let named = LlmChoice {
+        later: Some(LlmLater { main: None, subagents: Some(Box::new([effort(B1, Some(0))])) }),
+        ..blank_choice()
+    };
+    refused(&world.make(LLM_REQUESTER, vec![chosen(1, BOTH, named.clone())]), B1, LlmFault::Charter);
+    let procedure = Executor::Procedure { connector: 1, code: 1 };
+    refused(&world.make(LLM_REQUESTER, vec![chosen_for(1, BOTH, named, procedure)]), B1, LlmFault::Procedure);
+    let no_model = LlmChoice { later: Some(LlmLater { main: None, subagents: Some(Box::new([])) }), ..blank_choice() };
+    refused(&world.make(LLM_REQUESTER, vec![chosen(1, BOTH, no_model.clone())]), A1, LlmFault::Charter);
+    assert_eq!(world.make(LLM_REQUESTER, vec![chosen_for(1, BOTH, no_model, procedure)]), Reply::Made(vec![1]));
+    assert_eq!(world.record(1).llm(), None);
+    let empty_later = LlmChoice { later: Some(LlmLater { main: None, subagents: None }), ..blank_choice() };
+    assert_eq!(world.make(LLM_REQUESTER, vec![chosen(2, FIRST_ONLY, empty_later)]), Reply::Made(vec![2]));
+    assert_eq!(world.record(2).llm(), None);
+}
+
+#[test]
+fn a_revision_move_checks_the_later_main_left_to_the_new_charter() {
+    let mut world = World::new(81, LIMITS);
+    let left = LlmChoice { subagents: Some(Box::new([])), ..blank_choice() };
+    assert_eq!(
+        world.make(LLM_REQUESTER, vec![chosen(1, FIRST_ONLY, left.clone()), chosen(2, BOTH, left.clone())]),
+        Reply::Made(vec![1, 2]),
+    );
+    with_phases(&mut world, 2, Some([B1, B2]), false);
+    world.send(Event::MoveToNewest { from: None });
+    assert_eq!(world.record(1).settings.task, 1);
+    assert_eq!(world.record(2).settings.task, 2);
+    assert_eq!(world.record(1).llm(), Some(&left));
+    assert_eq!(world.record(2).llm(), Some(&left));
+}
+
 #[test]
 fn a_choice_is_kept_through_a_restart_amended_and_given_to_a_delegate() {
     let mut world = World::new(71, LIMITS);

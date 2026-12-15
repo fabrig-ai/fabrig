@@ -31,7 +31,7 @@ pub(crate) struct ResolvedLlm {
 impl Core {
     /// Check each agent task's named or omitted choice (domain/tasks/README.md, section 3),
     /// and the members of a recurring task's template, which tasks makes each occurrence from.
-    /// A task given none must have an authorized main in each order it can take.
+    /// Each order supplying a main must have an authorized model.
     #[expect(clippy::result_large_err, reason = "the refusal keeps tasks' exact problem for the creator")]
     pub(crate) fn resolve_llm(
         &self,
@@ -78,21 +78,28 @@ impl Core {
                 return Ok(());
             }
         };
-        if let Some(choice) = &new.llm {
-            if choice.account.is_some() {
-                let payer = occurrence_payer
-                    .or(self.tasks.prospective_payer(new.funder, links))
-                    .ok_or(tasks::Problem::new(Some(number), tasks::Refusal::Funding))?;
-                if let Err(why) = self.account_preference(Some(choice), payer, new.project, None) {
-                    return Err(tasks::Problem::new(Some(number), why));
-                }
+        if let Some(choice) = &new.llm
+            && choice.account.is_some()
+        {
+            let payer = occurrence_payer
+                .or(self.tasks.prospective_payer(new.funder, links))
+                .ok_or(tasks::Problem::new(Some(number), tasks::Refusal::Funding))?;
+            if let Err(why) = self.account_preference(Some(choice), payer, new.project, None) {
+                return Err(tasks::Problem::new(Some(number), why));
             }
-            return Ok(());
         }
-        if let Err(why) = self.tasks.check_default_llm(charter, self.tasks.newest(), new.authority.models) {
-            return Err(tasks::Problem::new(Some(number), why));
+        // Tasks checks a supplied choice at admission. Recurring members have no task yet.
+        let checked = match &new.llm {
+            Some(choice) if occurrence_payer.is_some() => {
+                self.tasks.check_left_main(charter, self.tasks.newest(), new.authority.models, Some(choice))
+            }
+            Some(_) => Ok(()),
+            None => self.tasks.check_default_llm(charter, self.tasks.newest(), new.authority.models),
+        };
+        match checked {
+            Ok(()) => Ok(()),
+            Err(why) => Err(tasks::Problem::new(Some(number), why)),
         }
-        Ok(())
     }
 
     fn llm_policy(&self, charter: u32, revision: u32) -> Option<&RunPolicy> {
