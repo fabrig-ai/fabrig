@@ -12,6 +12,7 @@ pub(crate) mod find;
 pub(crate) mod queue;
 pub(crate) mod retry;
 pub(crate) mod stop;
+mod update;
 use crate::calls::{self, Owner};
 use crate::domain::{Alarm, Domain};
 use crate::{
@@ -38,6 +39,7 @@ struct Writing {
     clock: Time,
     state: State,
     look: queue::Look,
+    update: Option<update::Look>,
     items: Option<crate::paging::Items>,
     uncertain: bool,
     restart_checked: bool,
@@ -228,6 +230,8 @@ pub(crate) fn make(d: &mut Domain, env: &Env<Limits>, entry: Entry, again: bool,
         Phase::Clock
     };
     let again = again && !entry.queued;
+    let update =
+        if let Write::Update { .. } = entry.effect.write { Some(update::Look::new(&env.limits)) } else { None };
     d.outbox
         .entries
         .insert(
@@ -238,6 +242,7 @@ pub(crate) fn make(d: &mut Domain, env: &Env<Limits>, entry: Entry, again: bool,
                 clock: Time::ZERO,
                 state: State::Due(phase),
                 look: queue::Look::new(env.now),
+                update,
                 items: None,
                 uncertain,
                 restart_checked: !uncertain,
@@ -445,25 +450,52 @@ pub(crate) fn sent(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Que
             let expires = Wall::from_nanos(env.wall.as_nanos().saturating_add(span.as_nanos()));
             w.entry.attempt =
                 Some(Attempt { sent: env.now, deadline: env.now.saturating_add(span), wall: env.wall, expires });
+            if let Some(look) = &mut w.update {
+                look.reset(&env.limits);
+            }
             out.push(Request::Progress { entry: w.entry.clone() });
+        }
+        Phase::Find { .. } | Phase::AfterUpdate => {
+            if let Some(look) = &mut w.update {
+                look.before_deadline = retry::remaining(&w.entry, d.outbox.clock, env) != Duration::ZERO;
+            }
         }
         Phase::Clock
         | Phase::Check
         | Phase::CheckBase { .. }
         | Phase::Queued
-        | Phase::Find { .. }
         | Phase::DispatchRuns { .. }
         | Phase::Ancestry { .. }
-        | Phase::AfterUpdate
         | Phase::AfterMerge { .. } => {}
     }
 }
 pub(crate) fn due(d: &mut Domain, number: u64) {
     let w = d.outbox.entries.get_mut(&number).expect("entry alarm belongs to retained entry");
+    if let Some(look) = &mut w.update {
+        look.waiting = None;
+    }
     w.state = match core::mem::replace(&mut w.state, State::Due(Phase::Clock)) {
         State::Waiting(phase) => State::Due(phase),
         State::Due(_) | State::Busy(_) => unreachable!("entry alarm fires while waiting"),
     };
+}
+pub(crate) fn hinted(d: &mut Domain, env: &Env<Limits>, hint: &api::Hint) {
+    let at = env.now.saturating_add(env.limits.hinted);
+    let mut after = core::ops::Bound::Unbounded;
+    for _ in 0..d.outbox.entries.len() {
+        let Some((&number, _)) = d.outbox.entries.range((after, core::ops::Bound::Unbounded)).next() else {
+            break;
+        };
+        after = core::ops::Bound::Excluded(number);
+        let w = d.outbox.entries.get_mut(&number).expect("bounded entry remains");
+        if w.entry.repository != hint.repository {
+            continue;
+        }
+        let phase = if w.entry.queued { queue::hint(w, &hint.change, at) } else { update::hint(w, &hint.change, at) };
+        if let Some(phase) = phase {
+            wait(d, number, phase, at);
+        }
+    }
 }
 fn check_phase(entry: &Entry) -> Phase {
     match entry.effect.condition {

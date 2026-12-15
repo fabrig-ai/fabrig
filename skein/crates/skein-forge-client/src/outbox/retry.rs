@@ -163,10 +163,18 @@ fn write_uncertain(d: &mut Domain, number: u64, out: &mut Queue<Request>) {
     w.awaiting_outcome = false;
     w.entry.failures = w.entry.failures.saturating_add(1);
     let phase = super::find(&w.entry);
-    let task = w.entry.task;
     out.push(Request::Progress { entry: w.entry.clone() });
-    out.push(Request::Outcome { entry: number, task, outcome: Outcome::Uncertain });
+    report_uncertain(w, out);
     super::next(d, number, phase);
+}
+fn report_uncertain(w: &mut super::Writing, out: &mut Queue<Request>) {
+    let report = match &mut w.update {
+        Some(look) => look.report_uncertain(),
+        None => true,
+    };
+    if report {
+        out.push(Request::Outcome { entry: w.entry.number, task: w.entry.task, outcome: Outcome::Uncertain });
+    }
 }
 fn backoff(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, out: &mut Queue<Request>) {
     let w = d.outbox.entries.get_mut(&number).expect("retry belongs to retained entry");
@@ -185,6 +193,7 @@ fn backoff(d: &mut Domain, env: &Env<Limits>, number: u64, phase: Phase, out: &m
     }
     let jitter = d.rng.below(delay.as_nanos());
     let delay = delay.saturating_add(Duration::from_nanos(jitter)).min(env.limits.backoff_max);
+    let phase = if let Some(look) = &mut w.update { look.retry(&w.entry, phase) } else { phase };
     out.push(Request::Progress { entry: w.entry.clone() });
     super::wait(d, number, phase, env.now.saturating_add(delay));
 }
@@ -269,7 +278,7 @@ fn retain_uncertain(
     }
     Some(phase)
 }
-fn remaining(entry: &Entry, clock: RecoveryClock, env: &Env<Limits>) -> Duration {
+pub(super) fn remaining(entry: &Entry, clock: RecoveryClock, env: &Env<Limits>) -> Duration {
     let attempt = entry.attempt.expect("uncertain entry has an attempt");
     match clock {
         RecoveryClock::Monotonic => attempt.deadline.saturating_since(env.now),
@@ -277,14 +286,20 @@ fn remaining(entry: &Entry, clock: RecoveryClock, env: &Env<Limits>) -> Duration
     }
 }
 pub(super) fn not_found(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mut Queue<Request>) {
-    let writing = d.outbox.entries.get_mut(&number).expect("find owns entry");
-    let first = !writing.restart_checked;
-    let task = writing.entry.task;
-    writing.restart_checked = true;
-    writing.items = None;
-    let w = d.outbox.entries.get(&number).expect("find owns entry");
+    let w = d.outbox.entries.get_mut(&number).expect("find owns entry");
+    let first = !w.restart_checked || w.update.is_some();
+    w.restart_checked = true;
+    w.items = None;
     let left = remaining(&w.entry, d.outbox.clock, env);
-    if left == Duration::ZERO {
+    let before_deadline = match &w.update {
+        Some(look) => look.before_deadline,
+        None => false,
+    };
+    if left == Duration::ZERO && before_deadline {
+        // A pre-deadline pull cannot prove absence at the deadline.
+        let phase = super::find(&w.entry);
+        super::next(d, number, phase);
+    } else if left == Duration::ZERO {
         if w.withdrawn {
             super::finish(d, env, number, Outcome::Withdrawn, out);
         } else if recovery(&w.entry.effect.write) == Recovery::Unrecoverable && !w.again {
@@ -298,11 +313,13 @@ pub(super) fn not_found(d: &mut Domain, env: &Env<Limits>, number: u64, out: &mu
         }
     } else {
         let phase = super::find(&w.entry);
-        super::wait(d, number, phase, env.now.saturating_add(left));
+        let at = if let Some(look) = &mut w.update { look.next(env, left) } else { env.now.saturating_add(left) };
+        super::wait(d, number, phase, at);
     }
     // The first completed find wakes this entry's owner independently of the
     // other lanes (skein/docs/design/forge/client.md, 8).
-    if first && d.outbox.entries.contains_key(&number) {
-        out.push(Request::Outcome { entry: number, task, outcome: Outcome::Uncertain });
+    if first && let Some(w) = d.outbox.entries.get_mut(&number) {
+        w.awaiting_outcome = false;
+        report_uncertain(w, out);
     }
 }

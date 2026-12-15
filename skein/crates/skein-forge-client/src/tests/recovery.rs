@@ -8,9 +8,13 @@ use skein_lib::{Duration, List, Token, Wall};
 
 fn start_update(style: api::UpdateStyle) -> writing::Harness {
     let mut h = writing::Harness::new();
+    start_update_in(&mut h, style);
+    h
+}
+
+fn start_update_in(h: &mut writing::Harness, style: api::UpdateStyle) {
     h.make(1, Write::Update { number: 9, style }, Condition::Update { head: [1; 32], base: [2; 32] });
     h.clock();
-    h
 }
 
 fn updating(style: api::UpdateStyle) -> writing::Harness {
@@ -34,17 +38,18 @@ fn look_update(h: &mut writing::Harness, head: [u8; 32], found: bool) {
     read_update_pull(h, writing::pull(head));
     let compare = h.one();
     assert_eq!(compare.op, Op::Read(Read::Commits { before: head, after: [2; 32], page: 1 }));
-    h.answer(
-        compare,
-        Ok(Answer::Commits {
-            commits: if found {
-                Box::new([])
-            } else {
-                Box::new([api::CommitMessage { time: 0, id: [2; 32], parents: Box::new([]), message: Box::new([]) }])
-            },
-            more: false,
-        }),
-    );
+    h.answer(compare, Ok(update_ancestry(found)));
+}
+
+fn update_ancestry(found: bool) -> Answer {
+    Answer::Commits {
+        commits: if found {
+            Box::new([])
+        } else {
+            Box::new([api::CommitMessage { time: 0, id: [2; 32], parents: Box::new([]), message: Box::new([]) }])
+        },
+        more: false,
+    }
 }
 
 fn lose_update(h: &mut writing::Harness, style: api::UpdateStyle) {
@@ -55,13 +60,171 @@ fn lose_update(h: &mut writing::Harness, style: api::UpdateStyle) {
 
 fn miss_update(h: &mut writing::Harness) {
     look_update(h, [1; 32], false);
-    let deadline = h.store.get(&1).expect("uncertain update").attempt.expect("saved attempt").deadline;
-    assert_eq!(h.domain.next_deadline(), Some(deadline));
-    assert!(h.send().is_none(), "wait for the original attempt's deadline");
-    h.env.wall = Wall::from_nanos(deadline.as_nanos());
-    h.fire(deadline.as_nanos().checked_div(at(1).as_nanos()).expect("positive fixture second"));
-    look_update(h, [1; 32], false);
+    let attempt = h.store.get(&1).expect("uncertain update").attempt.expect("saved attempt");
+    let mut due = attempt.sent;
+    for seconds in [1, 2, 4, 5] {
+        due = due.saturating_add(Duration::from_secs(seconds)).min(attempt.deadline);
+        assert_eq!(h.domain.next_deadline(), Some(due));
+        assert!(h.send().is_none(), "only read when the next look is due");
+        h.env.wall = Wall::from_nanos(due.as_nanos());
+        h.fire_at(due);
+        look_update(h, [1; 32], false);
+    }
+    assert_eq!(due, attempt.deadline);
     assert!(!h.outcomes.as_slice().contains(&(1, Outcome::Held)));
+}
+
+fn accept_update(h: &mut writing::Harness) {
+    let write = h.one();
+    assert_eq!(write.op, Op::Write(Write::Update { number: 9, style: api::UpdateStyle::Merge }));
+    h.answer(write, Ok(Answer::Done));
+    assert!(h.outcomes.is_empty(), "the answer alone does not establish a result");
+}
+
+fn accepted_update() -> writing::Harness {
+    let mut h = updating(api::UpdateStyle::Merge);
+    accept_update(&mut h);
+    h
+}
+
+fn waiting_update() -> writing::Harness {
+    let mut h = accepted_update();
+    look_update(&mut h, [1; 32], false);
+    h
+}
+
+fn update_hint(h: &mut writing::Harness, change: Change) {
+    h.step(Event::Hint { hint: api::Hint { repository: REPO, change, key: None } });
+}
+
+fn late_update_found(h: &mut writing::Harness) {
+    look_update(h, [3; 32], true);
+    assert_eq!(
+        h.outcomes.as_slice(),
+        &[(1, Outcome::Uncertain), (1, Outcome::Made { made: Made::Updated([3; 32]), found: true })]
+    );
+    assert_eq!(h.writes, 1);
+    assert!(h.store.is_empty());
+    assert!(h.domain.next_deadline().is_none());
+    assert!(h.send().is_none());
+}
+
+#[test]
+fn a_late_update_is_found_after_an_item_or_head_branch_hint() {
+    for change in [Change::BranchMoved { branch: Box::from(&b"topic"[..]), head: [3; 32], actor: 1 }, Change::Item(9)] {
+        let mut h = waiting_update();
+        h.fire(101);
+        look_update(&mut h, [1; 32], false);
+        h.fire(103);
+        look_update(&mut h, [1; 32], false);
+        // The forge makes it at 103 just after this read. At 104 the next timed look is at 107.
+        h.fire(104);
+        for unrelated in [Change::Item(10), Change::Branch(Box::from(&b"main"[..])), Change::Commit([3; 32])] {
+            update_hint(&mut h, unrelated);
+            assert_eq!(h.domain.next_deadline(), Some(at(107)));
+        }
+        update_hint(&mut h, change);
+        assert_eq!(h.domain.next_deadline(), Some(at(105)));
+        assert!(h.send().is_none());
+        h.fire(105);
+        late_update_found(&mut h);
+    }
+}
+
+#[test]
+fn a_late_update_is_found_by_timed_reads_without_a_delivery() {
+    let mut h = accepted_update();
+    let saved = h.store.get(&1).expect("saved attempt").clone();
+    look_update(&mut h, [1; 32], false);
+    assert_eq!(h.outcomes.as_slice(), &[(1, Outcome::Uncertain)]);
+    assert_eq!(h.domain.next_deadline(), Some(at(101)));
+    h.fire(101);
+    look_update(&mut h, [1; 32], false);
+    assert_eq!(h.outcomes.as_slice(), &[(1, Outcome::Uncertain)]);
+    assert_eq!(h.store.get(&1), Some(&saved), "another look is not a new attempt");
+    assert_eq!(h.domain.next_deadline(), Some(at(103)));
+    h.fire(103);
+    late_update_found(&mut h);
+}
+
+#[test]
+fn a_hearing_repository_does_not_stretch_an_updates_poll_cadence() {
+    let mut h = writing::Harness::new();
+    h.env.limits.fallback = Duration::from_secs(120);
+    h.env.limits.lifetime = Duration::from_secs(60);
+    h.domain = configured(&h.env.limits);
+    let mut row = fixture::live();
+    row.watch = kept::watch(Resource { repository: REPO, what: What::Repository }, false);
+    h.step(Event::Restore { record: Stored::Live(row) });
+    h.step(Event::Restore { record: Stored::Repository(fixture::repository()) });
+    h.step(Event::Restored { clock: RecoveryClock::Monotonic });
+    update_hint(&mut h, Change::Item(10));
+    assert_eq!(h.domain.poll_at(&h.env.limits, h.env.now, REPO, h.env.limits.poll), at(220));
+    assert!(h.send().is_none(), "the repository watch reads nothing on its own");
+    start_update_in(&mut h, api::UpdateStyle::Merge);
+    check_update(&mut h);
+    accept_update(&mut h);
+    look_update(&mut h, [1; 32], false);
+    for second in [101, 103, 107, 112] {
+        assert_eq!(h.domain.next_deadline(), Some(at(second)));
+        h.fire(second);
+        look_update(&mut h, [1; 32], false);
+    }
+    assert_eq!(h.domain.next_deadline(), Some(at(117)));
+    h.fire(117);
+    late_update_found(&mut h);
+}
+
+#[test]
+fn a_hint_during_ancestry_waits_for_the_find_in_flight() {
+    for compare_sent in [true, false] {
+        let mut h = waiting_update();
+        h.fire(101);
+        read_update_pull(&mut h, writing::pull([1; 32]));
+        let sent = if compare_sent { Some(h.one()) } else { None };
+        h.fire(102);
+        update_hint(&mut h, Change::Branch(Box::from(&b"topic"[..])));
+        let ancestry = match sent {
+            Some(ancestry) => ancestry,
+            None => h.one(),
+        };
+        assert_eq!(ancestry.op, Op::Read(Read::Commits { before: [1; 32], after: [2; 32], page: 1 }));
+        h.fire(104);
+        assert!(h.send().is_none(), "a hint cannot start a second proof before the first returns");
+        h.answer(ancestry, Ok(update_ancestry(false)));
+        assert_eq!(h.domain.next_deadline(), Some(at(104)), "the in-flight hint is already due");
+        h.fire(104);
+        late_update_found(&mut h);
+    }
+}
+
+#[test]
+fn a_failed_update_find_waits_for_backoff_and_reads_the_pull_again() {
+    let mut h = waiting_update();
+    h.env.limits.backoff = Duration::from_secs(6);
+    h.env.limits.backoff_max = h.env.limits.backoff;
+    h.fire(101);
+    read_update_pull(&mut h, writing::pull([1; 32]));
+    let ancestry = h.one();
+    assert_eq!(ancestry.op, Op::Read(Read::Commits { before: [1; 32], after: [2; 32], page: 1 }));
+    h.answer(ancestry, Err(Error::Unavailable));
+    assert_eq!(h.outcomes.as_slice(), &[(1, Outcome::Uncertain)]);
+    h.fire(102);
+    update_hint(&mut h, Change::Item(9));
+    assert_eq!(h.domain.next_deadline(), Some(at(107)));
+    assert!(h.send().is_none());
+    h.fire(107);
+    late_update_found(&mut h);
+}
+
+#[test]
+fn a_find_started_before_the_deadline_cannot_stand_in_for_the_final_find() {
+    let mut h = accepted_update();
+    read_update_pull(&mut h, writing::pull([1; 32]));
+    let ancestry = h.one();
+    h.fire(112);
+    h.answer(ancestry, Ok(update_ancestry(false)));
+    late_update_found(&mut h);
 }
 
 #[test]
@@ -210,8 +373,8 @@ fn a_held_update_remade_is_looked_for_first() {
                     Some(&(1, Outcome::Made { made: Made::Updated([3; 32]), found: true }))
                 );
             } else {
-                assert_eq!(h.domain.next_deadline(), Some(saved.attempt.expect("saved deadline").deadline));
-                h.fire(111);
+                assert_eq!(h.domain.next_deadline(), Some(at(101)));
+                h.fire_at(saved.attempt.expect("saved deadline").deadline);
                 look_update(&mut h, [1; 32], false);
                 check_update(&mut h);
                 lose_update(&mut h, style);
