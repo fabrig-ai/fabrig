@@ -502,7 +502,7 @@ fn a_released_project_erases_its_rules() {
     let other = item(2, 2, 1, Edit::Set(rule(true)));
     restore(&mut d, &other, SettingSlot::Change);
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    assert_eq!(project_rules(&d, 1).len(), 1);
+    assert_eq!(project_rules(&d, 1).as_ref(), Held::stock_project(1));
     let sent =
         outputs(&mut d, Event::Ask(contract::Ask::Lifecycle(contract::lifecycle::Ask::ReleaseProject { project: 1 })));
     assert_eq!(
@@ -514,10 +514,10 @@ fn a_released_project_erases_its_rules() {
             project_released(1),
         ]
     );
-    assert_eq!(project_rules(&d, 1)[0].rule, crate::settings::stock_project_rule());
+    assert_eq!(project_rules(&d, 1).as_ref(), Held::stock_project(1));
     assert!(d.proposal_settings(7).is_empty());
     assert_eq!(d.setting(1, 0, 2), Some(&rule(false)));
-    assert_eq!(project_rules(&d, 2).len(), 1);
+    assert_eq!(project_rules(&d, 2).as_ref(), Held::stock_project(2));
     assert_eq!(d.charters(), ForgeCharters { change: 2, review: 4 });
 }
 
@@ -531,13 +531,12 @@ fn restored_rows_are_held_at_the_end_of_the_restore() {
     restore(&mut d, &item(3, 0, 1, Edit::Set(charter(6))), SettingSlot::Change);
     restore(&mut d, &item(3, 0, 2, Edit::Set(charter(4))), SettingSlot::Default);
     restore(&mut d, &item(3, 0, 2, Edit::Set(charter(8))), SettingSlot::Proposal(7));
-    assert_eq!(project_rules(&d, 1)[0].rule, crate::settings::stock_project_rule());
+    assert_eq!(project_rules(&d, 1).as_ref(), Held::stock_project(1));
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     for held in d.landing_rules(1) {
         assert_ne!(held.scope, 0);
     }
-    assert_eq!(project_rules(&d, 1).len(), 1);
-    assert_eq!(project_rules(&d, 1)[0].number, 1);
+    assert_eq!(project_rules(&d, 1).as_ref(), Held::stock_project(1));
     assert_eq!(d.charters(), ForgeCharters { change: 6, review: 4 });
     d.give_settings_defaults(stock());
     assert_eq!(d.charters().change, 6, "stored changes override current stock");

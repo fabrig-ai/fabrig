@@ -156,7 +156,7 @@ pub(super) fn push_files(
     fake::commit_bytes(head)
 }
 
-fn push(
+pub(super) fn push(
     d: &mut Driver,
     attempt: (Token, u64, u64),
     checkout: &engine::ForgeRepository,

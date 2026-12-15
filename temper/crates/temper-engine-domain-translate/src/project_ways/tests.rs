@@ -42,14 +42,13 @@ fn a_waiting_deployment_rule_previews_only_the_branch_it_covers() {
     let mut project = inputs();
     // Use a project approval only in the pending deployment rule; its last
     // path segment determines whether the normal path matcher draws it.
-    let mut proposed = stock_project_rule();
-    proposed.pattern.last = forge::GateLast::Exact(b"main".as_slice().into());
+    let [mut proposed, _goal] = stock_project_rule();
     proposed.approvals = Box::new([RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]);
-    let held = Held::stock_project(5);
+    let [main, goal] = Held::stock_project(5);
     let item = ways::Item { kind: 1, scope: 0, number: 2, edit: ways::Edit::Set(Value::Rule(proposed.clone())) };
     project.roles = Box::new([ways::Role { number: 0, name: b"owner".as_slice().into(), holders: 1, yours: true }]);
-    project.rules = super::preview_rules(Box::new([held.clone()]), &[item]);
-    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed }, held]);
+    project.rules = super::preview_rules(Box::new([main.clone(), goal.clone()]), &[item]);
+    assert_eq!(project.rules.as_ref(), &[Held { scope: 0, number: 2, rule: proposed }, main, goal]);
     assert!(ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
     project.branch = b"other".as_slice().into();
     assert!(!ways::derive(&project).stops.iter().any(|stop| stop.words.as_ref() == b"you approve"));
@@ -443,8 +442,11 @@ max_verdicts = 1
         GalleryFile { path: LANDING, text: b"[landing]\nby = 'queue'\n" },
     ];
     let mut inputs = inputs();
-    // The gallery replaces the entire home file, not just its method.
-    inputs.rules = Box::new([Held::stock_project(PROJECT)]);
+    // The gallery replaces the whole home file, including its goal branch's CI rule.
+    let [_main, mut home] = Held::stock_project(PROJECT);
+    home.rule.ci = true;
+    home.rule.pull_request = true;
+    inputs.rules = Box::new([home]);
     let reviewer = FloorReviewer {
         name: Some(b"reviewer".as_slice().into()),
         instructions: REVIEWER.into(),
@@ -452,6 +454,8 @@ max_verdicts = 1
     };
     let entry = GalleryEntry { name: b"change", kind: GalleryKind::Way, line: b"", needs: None, files: FILES };
     let tree = [(b".temper/charters/reviewer.md".as_slice(), CHARTER)];
+    let file = temper_protocol_temper_dir::read_landing_file(FILES[1].text).unwrap();
+    assert_eq!(rows::file_rules(&inputs.rules, file.rules).as_ref(), Held::stock_project(PROJECT));
     let path = rows::row(&entry, &tree, &stock_ways_toml(), Some(&reviewer), &inputs, PREVIEW).path.unwrap();
     let reviews: Box<[_]> = path.stops.iter().filter(|stop| stop.step == ways::Step::Review).collect();
     let [review] = reviews.as_ref() else { panic!("expected one review: {reviews:?}") };

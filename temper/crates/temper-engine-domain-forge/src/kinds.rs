@@ -697,7 +697,7 @@ impl Domain {
     }
 
     /// Every rule a merge into a repository of `project` meets: the deployment's,
-    /// then the home's file rules or the stock's rule 1.
+    /// then the home's file rules or the stock's rules.
     #[must_use]
     pub fn landing_rules(&self, project: u32) -> Box<[settings::Held]> {
         with_file_rules(&self.held_rules, project, self.file_rules(project))
@@ -915,7 +915,9 @@ fn with_file_rules(held: &settings::HeldRules, project: u32, file: Option<&[sett
             result.push(rule.clone()).expect("bounded file rules");
         }
     } else if project != 0 {
-        result.push(settings::Held::stock_project(project)).expect("stock rule 1");
+        for rule in settings::Held::stock_project(project) {
+            result.push(rule).expect("stock project rules");
+        }
     }
     result.into_boxed()
 }

@@ -1069,11 +1069,9 @@ fn landing_rule_projects() -> (World, u32) {
     (world, other)
 }
 
-fn assert_stock_rule(world: &World, project: u32) {
+fn assert_stock_rules(world: &World, project: u32) {
     let rules = world.driver.root.forge().landing_rules(project);
-    let [held] = rules.as_ref() else { panic!("one rule for project {project}: {rules:?}") };
-    assert_eq!((held.scope, held.number), (project, 1));
-    assert_eq!(held.rule, temper_engine_domain_forge::settings::stock_project_rule());
+    assert_eq!(rules.as_ref(), temper_engine_domain_forge::settings::Held::stock_project(project));
 }
 
 fn read_home_rule(world: &mut World, run: &engine::Assignment, completion: u32) -> (String, serde_json::Value) {
@@ -1084,10 +1082,10 @@ fn read_home_rule(world: &mut World, run: &engine::Assignment, completion: u32) 
     (heading, value)
 }
 
-fn stock_rule() -> serde_json::Value {
+fn home_rule(up_to_date: bool) -> serde_json::Value {
     serde_json::json!({
         "pattern":{"segments":["6272616e6368"],"last":{"open":""}},
-        "enforce":true,"ci":true,"up_to_date":true,
+        "enforce":true,"ci":true,"up_to_date":up_to_date,"pull_request":true,
         "gates":[],"approvals":[]
     })
 }
@@ -1129,20 +1127,20 @@ const HOME_RULE: &[u8] =
     b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\nenforce = true\nci = true\n";
 
 #[test]
-fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
+fn the_stock_gives_each_project_two_rules_and_reset_restores_them() {
     use serde_json::json;
     let (mut world, other) = landing_rule_projects();
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-    let stock = stock_rule();
+    let mut stock = home_rule(true);
+    stock["pattern"]["last"] = json!({"exact":"6d61696e"});
     let stock_heading = format!("landing-rule 1 --project {PROJECT}, from stock");
-    let mut changed = stock.clone();
-    changed["up_to_date"] = json!(false);
+    let changed = home_rule(false);
     let mut reset_heading = None;
     for step in 0..4 {
         let (heading, expected) = match step {
             1 => (land_rule_file(&mut world, &[HOME_RULE, b"up_to_date = false\n"].concat()), &changed),
             2 => {
-                // A revision without a rule resets the project's effective rule to stock.
+                // A revision without rules restores both stock rules.
                 let heading = land_rule_file(&mut world, b"[landing]\n");
                 reset_heading = Some(heading.clone());
                 (heading, &stock)
@@ -1156,7 +1154,10 @@ fn the_stock_gives_each_project_rule_one_and_reset_restores_it() {
         let completion = 1 + step * 20;
         let (read_heading, read_value) = read_home_rule(&mut world, &run, completion);
         assert_eq!((read_heading, &read_value), (heading, expected));
-        assert_stock_rule(&world, other);
+        if step != 1 {
+            assert_stock_rules(&world, PROJECT);
+        }
+        assert_stock_rules(&world, other);
         let (body, error) = host_tool(
             &mut world.driver,
             &run,
@@ -1177,8 +1178,8 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
 
     let (mut world, other) = landing_rule_projects();
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
-    assert_stock_rule(&world, other);
-    let stock = stock_rule();
+    assert_stock_rules(&world, other);
+    let rule = home_rule(true);
     let heading = land_rule_file(&mut world, &[HOME_RULE, b"up_to_date = true\n"].concat());
     // The producer defaults to 2. First replace stock, then check the final edit
     // is a change rather than falling back to stock.
@@ -1189,7 +1190,7 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
             restart_stock_world(&mut world, &run);
         }
         assert_eq!(world.head().number, 3);
-        assert_eq!(read_home_rule(&mut world, &run, completion), (heading.clone(), stock.clone()));
+        assert_eq!(read_home_rule(&mut world, &run, completion), (heading.clone(), rule.clone()));
         let (text, _) = settings_whole(
             &mut world.driver,
             &run,
@@ -1200,7 +1201,7 @@ fn a_projects_changed_rule_and_charter_are_read_after_a_restart() {
         assert_eq!(lines.next(), Some("forge-charter 1, revision 3"));
         assert_eq!(lines.next(), Some("2"));
         assert!(lines.any(|line| line.contains("changed at revision 3")), "{text}");
-        assert_stock_rule(&world, other);
+        assert_stock_rules(&world, other);
     }
 }
 
@@ -1297,16 +1298,11 @@ fn an_asking_chat_reads_each_address() {
         ),
         (
             "settings landing-rule 2",
-            "see settings landing-rule 2: not read: no such setting. This says nothing about the settings: see settings lists them.",
-            "see settings lists them.",
-            true,
-        ),
-        (
+            "see settings landing-rule 2: not read: the deployment has no landing rule 2; this project's is settings landing-rule 2 project",
             "settings landing-rule 2 project",
-            "see settings landing-rule 2 project: not read: no such setting. This says nothing about the settings: see settings lists them.",
-            "see settings lists them.",
             true,
         ),
+        ("settings landing-rule 2 project", "landing-rule 2 --project 1, from stock", "\"pull_request\":false", false),
         (
             "settings landing-rule 1 1",
             "see: no address settings landing-rule 1 1; addresses: ",
@@ -1368,7 +1364,20 @@ fn an_asking_chat_reads_each_address() {
             assert!(end <= usize::try_from(temper_engine_smith::SEE_PART).unwrap());
         }
         assert_eq!(world.driver.store.rows, before, "{address} commits nothing");
-        if address == "settings landing-rule 1 project" {
+        if matches!(address, "settings landing-rule 1 project" | "settings landing-rule 2 project") {
+            let rule: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+            let main = address == "settings landing-rule 1 project";
+            assert_eq!(
+                rule["pattern"],
+                if main {
+                    json!({"segments":["6272616e6368"], "last":{"exact":"6d61696e"}})
+                } else {
+                    json!({"segments":["6272616e6368", "74656d706572"], "last":{"open":""}})
+                }
+            );
+            assert_eq!(rule["ci"], main);
+            assert_eq!(rule["up_to_date"], main);
+            assert_eq!(rule["pull_request"], main);
             assert!(text.ends_with("see: settings landing · settings · help landing-rule\n"), "{text}");
         }
         if address == "settings" {
@@ -1881,7 +1890,11 @@ fn assert_submitted_settings(world: &mut World, run: &engine::Assignment, settin
             .next()
             .expect("setting value")
             .expect("setting JSON before application status");
-        assert_eq!(value, item["set"], "whole value: {}", item["setting"]);
+        let mut expected = item["set"].clone();
+        if item["setting"]["kind"] == "landing-rule" && expected.get("pull_request").is_none() {
+            expected["pull_request"] = json!(true);
+        }
+        assert_eq!(value, expected, "whole value: {}", item["setting"]);
     }
 }
 
@@ -2565,7 +2578,7 @@ fn an_asking_chat_is_refused_an_unsatisfiable_approval_at_the_call() {
     let mut items = approval_items(&mut world, &run, 40, 2, 1);
     // A deployment rule also reaches project 2, whose people this chat cannot read.
     items[0]["setting"] = serde_json::json!({"kind":"landing-rule","number":1});
-    items[0]["set"]["pattern"]["segments"] = serde_json::json!(["666f726765"]);
+    items[0]["set"]["pattern"] = serde_json::json!({"segments":["666f726765"], "last":{"open":""}});
     let proposal = propose(&mut world.driver, &run, 41, 1, &items);
     world.ask(
         world.owner,

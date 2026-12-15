@@ -2091,7 +2091,7 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock.md: both forge charters and each charter's words; the project rule is not a setting.
+    // protocol/configuration/stock-settings.md, 1: the project rules are not settings.
     const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
@@ -2106,20 +2106,43 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
     );
     assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
-        settings::stock_project_rule(),
-        settings::LandingRule {
-            sets: Box::new([]),
-            pattern: forge::GatePattern {
-                segments: Box::new([b"branch".as_slice().into()]),
-                last: forge::GateLast::Open(Box::default()),
+        settings::Held::stock_project(7),
+        [
+            settings::Held {
+                scope: 7,
+                number: 1,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: forge::GateLast::Exact(b"main".as_slice().into()),
+                    },
+                    enforce: true,
+                    ci: true,
+                    up_to_date: true,
+                    pull_request: true,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
             },
-            enforce: true,
-            ci: true,
-            up_to_date: true,
-            pull_request: true,
-            gates: Box::default(),
-            approvals: Box::default(),
-        }
+            settings::Held {
+                scope: 7,
+                number: 2,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+                        last: forge::GateLast::Open(Box::default()),
+                    },
+                    enforce: true,
+                    ci: false,
+                    up_to_date: false,
+                    pull_request: false,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
+            },
+        ]
     );
     for (item, kind, number, value) in
         [(&stock[0], 3, 1, settings::Value::Charter(2)), (&stock[1], 3, 2, settings::Value::Charter(4))]

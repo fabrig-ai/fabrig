@@ -384,6 +384,8 @@ pub struct StoryLimits {
     pub delegation_depth: Option<u32>,
     pub landing_attempts: Option<u8>,
     pub landing_deployment: Option<Box<[engine::LandingRule]>>,
+    /// Leave the home without the fixture's landing file so it reads the stock rules.
+    pub omit_landing_fixture: bool,
     pub project_landing: Option<(u32, temper_landing_fixtures::ProjectLanding)>,
     pub project_policy: Option<jig_domain_core::ConfiguredPolicy>,
     pub settings_owner: Option<people::IdentityKey>,
@@ -2017,7 +2019,7 @@ impl World {
             .collect();
         let mut library = tree.clone();
         for (project, files) in &landing_files {
-            if *project == 1 {
+            if *project == 1 && !timing.omit_landing_fixture {
                 tree.push(raw::File {
                     path: temper_protocol_temper_dir::LANDING_TOML.into(),
                     content: files.landing_file(),

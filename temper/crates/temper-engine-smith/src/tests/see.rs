@@ -661,16 +661,8 @@ fn landing_names_the_file_in_force_after_the_listing() {
 
 #[test]
 fn project_landing_rule_names_the_file_in_its_heading() {
-    use temper_engine_domain_forge::settings::{Held, LandingRule, stock_project_rule};
-
-    let answer = SeeAnswer::LandingRule {
-        rule: Box::new(Held {
-            scope: 7,
-            number: 2,
-            rule: LandingRule { pull_request: false, ci: false, up_to_date: false, ..stock_project_rule() },
-        }),
-        commit: file_commit(),
-    };
+    let [_main, goal] = temper_engine_domain_forge::settings::Held::stock_project(7);
+    let answer = SeeAnswer::LandingRule { rule: Box::new(goal), commit: file_commit() };
     let (text, error) = rendered("settings landing-rule 2 project", 0, answer, SEE_PART);
     assert!(!error, "{text}");
     let (heading, _) = text.split_once('\n').expect("rule heading");

@@ -36,6 +36,15 @@ fn requires_every_wait_where_no_rule_covers_the_branch() {
 }
 
 #[test]
+fn stock_requires_waits_on_main_and_uncovered_branches_but_not_on_goals() {
+    let d = domain();
+    let repository = adopted();
+    for (branch, expected) in [(b"temper/7/g7".as_slice(), DIRECT), (MAIN, ALL), (b"develop", ALL)] {
+        assert_eq!(d.requires(&repository, branch, Touched::UNKNOWN), expected, "{branch:?}");
+    }
+}
+
+#[test]
 fn a_pull_request_is_asked_by_any_covering_rule() {
     let mut d = domain();
     let repository = adopted();

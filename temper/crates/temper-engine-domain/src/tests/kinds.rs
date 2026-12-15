@@ -914,7 +914,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         }),
     };
     assert_eq!(domain.forge.setting(1, 0, 1), Some(&expected));
-    assert_eq!(domain.forge.landing_rules(PROJECT).last().unwrap().rule, settings::stock_project_rule());
+    assert!(domain.forge.landing_rules(PROJECT).ends_with(&settings::Held::stock_project(PROJECT)));
     assert_eq!(
         domain.forge.setting(3, 0, 1),
         Some(&settings::SizedValue { size: CHARTER_BYTES, value: settings::Value::Charter(1) })

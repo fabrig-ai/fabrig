@@ -75,6 +75,15 @@ pub(super) fn connect_worker(d: &mut Driver, slots: u32) {
 }
 
 pub(super) fn connect_worker_for(d: &mut Driver, slots: u32, valid: Duration) {
+    connect_worker_with_jobs(d, slots, valid, Box::new([]));
+}
+
+pub(super) fn connect_worker_with_jobs(
+    d: &mut Driver,
+    slots: u32,
+    valid: Duration,
+    jobs: Box<[jig_domain_link::JobBound]>,
+) {
     use temper_engine_domain_world::protocol;
     let model = stock::box_model();
     let mut bounds = jig_test_profile::fixtures::bounds();
@@ -88,7 +97,7 @@ pub(super) fn connect_worker_for(d: &mut Driver, slots: u32, valid: Duration) {
         output: model.output,
     }]);
     d.send(engine::Event::Credential { number: 1, generation: 1, valid });
-    d.send(protocol::hello_with(CHANNEL, 0, slots, bounds, Box::new([])));
+    d.send(protocol::hello_with_jobs(CHANNEL, 0, slots, bounds, Box::new([]), jobs));
     d.settle();
 }
 

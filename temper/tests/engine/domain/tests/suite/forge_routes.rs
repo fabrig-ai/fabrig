@@ -238,6 +238,7 @@ mod repair_green;
 mod resolution_head;
 mod resolution_release;
 mod stall_hold;
+mod stock_goal;
 
 #[path = "forge_routes/result.rs"]
 mod result;

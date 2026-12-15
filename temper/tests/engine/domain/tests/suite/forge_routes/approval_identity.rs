@@ -1309,7 +1309,7 @@ fn waiting_approval_with_client(concurrent: bool, project_approval: bool) -> (Wo
     }
     forge_with_only_temper(&mut world);
     if project_approval {
-        let mut rule = settings::stock_project_rule();
+        let [mut rule, _goal] = settings::stock_project_rule();
         rule.approvals =
             Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]);
         let file = temper_landing_fixtures::rule_text(&[rule]);

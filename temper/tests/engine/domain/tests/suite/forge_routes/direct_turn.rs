@@ -87,7 +87,7 @@ fn ready_change(world: &mut World, goal: &engine::Assignment, request: u64, inpu
     task
 }
 
-fn land_job(world: &mut World) -> (host::JobAssignment, forge_top::jobs::LandRequest, u64) {
+pub(super) fn land_job(world: &mut World) -> (host::JobAssignment, forge_top::jobs::LandRequest, u64) {
     for _ in 0..STEPS {
         if let Some(position) = world.jobs.iter().position(|job| job.kind.0 == forge_top::LAND_KIND) {
             let job = world.jobs.remove(position);
@@ -121,7 +121,7 @@ fn candidate(world: &World, landing_task: u64) -> u64 {
     world.fake.branch(REPO, &row.landing.members[top].branch).expect("pushed candidate")
 }
 
-fn move_train(world: &mut World, job: &host::JobAssignment, branch: &[u8], commit: u64) {
+pub(super) fn move_train(world: &mut World, job: &host::JobAssignment, branch: &[u8], commit: u64) {
     world.job_push(CHANNEL, job, branch, commit, WRITER);
     answer(world, job, &v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) }));
 }

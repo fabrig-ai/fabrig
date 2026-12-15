@@ -113,22 +113,37 @@ pub struct LandingRule {
     pub pull_request: bool,
 }
 
-/// The stock's project rule 1 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+/// The stock's project rules 1 and 2 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
 #[must_use]
-pub fn stock_project_rule() -> LandingRule {
-    LandingRule {
-        sets: Box::default(),
-        pattern: GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: crate::GateLast::Open(Box::default()),
+pub fn stock_project_rule() -> [LandingRule; 2] {
+    [
+        LandingRule {
+            sets: Box::default(),
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: crate::GateLast::Exact(b"main".as_slice().into()),
+            },
+            enforce: true,
+            ci: true,
+            up_to_date: true,
+            pull_request: true,
+            gates: Box::default(),
+            approvals: Box::default(),
         },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        pull_request: true,
-        gates: Box::default(),
-        approvals: Box::default(),
-    }
+        LandingRule {
+            sets: Box::default(),
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+                last: crate::GateLast::Open(Box::default()),
+            },
+            enforce: true,
+            ci: false,
+            up_to_date: false,
+            pull_request: false,
+            gates: Box::default(),
+            approvals: Box::default(),
+        },
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1057,8 +1072,9 @@ pub struct Held {
 
 impl Held {
     #[must_use]
-    pub fn stock_project(scope: u32) -> Self {
-        Self { scope, number: 1, rule: stock_project_rule() }
+    pub fn stock_project(scope: u32) -> [Self; 2] {
+        let [main, goal] = stock_project_rule();
+        [Self { scope, number: 1, rule: main }, Self { scope, number: 2, rule: goal }]
     }
 }
 
@@ -1068,7 +1084,7 @@ pub struct HeldRules {
     pub deployment: Box<[Held]>,
     pub every_project: Box<[Held]>,
     pub projects: skein_lib::Map<u32, Box<[Held]>>,
-    /// A home's rules replace the whole project scope, including the stock's rule 1.
+    /// A home's rules replace the whole project scope, including the stock's rules.
     pub file_projects: skein_lib::Map<u32, Box<[Held]>>,
 }
 
