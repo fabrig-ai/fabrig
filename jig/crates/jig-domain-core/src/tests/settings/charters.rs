@@ -183,6 +183,48 @@ pub(super) fn phases() -> (Config, Limits) {
 }
 
 #[test]
+fn newest_and_held_charters_count_only_their_named_order_prefixes() {
+    let (mut config, limits) = phases();
+    let catalogue = &mut config.defaults.models;
+    catalogue[3].withdrawn = true;
+    let charter = &mut config.defaults.charters[0];
+    charter.rest = true;
+    charter.policy.alternatives = Box::new([catalogue[2].model.clone(), catalogue[3].model.clone()]);
+    let (resolved, _, named) = charters::with_named_orders(charter, catalogue, &limits);
+    let resolved = resolved.unwrap();
+    assert_eq!(resolved.policy.order(false).1.len(), 2, "the first order takes the rest");
+    assert_eq!(resolved.policy.order(true).1.len(), 2, "the later order takes the rest");
+    assert_eq!(named, s::NamedOrders { first: 2, later: Some(1) });
+
+    let mut core = core_with_config(config, &limits);
+    assert_eq!(core.named_orders_at(1, 1), Some(named));
+
+    let items = [Item {
+        setting: Setting::Charter(1),
+        edit: Edit::Set(Value::Overlay(Box::new(Overlay {
+            alternatives: Some(Box::default()),
+            later: Some(None),
+            ..Overlay::empty()
+        }))),
+    }];
+    let plan = core.settings.held_revisions().plan(core.settings.current(), &items, 2, Some(1), &limits);
+    let mut out = Queue::uncapped();
+    assert!(core.settings.retain_versions(&plan, &mut out));
+    core.settings.hold_current_head();
+    let current = core.settings.current_mut();
+    drop(s::apply(current, &items, 2));
+    charters::rebuild(current, &limits);
+    current.head.number = 2;
+
+    let charter = current.made_charter(1, false, &[]).unwrap();
+    let catalogue = s::catalogue::entries(current);
+    let (_, _, overlaid) = charters::with_named_orders(&charter, &catalogue, &limits);
+    assert_eq!(overlaid, s::NamedOrders { first: 1, later: None });
+    assert_eq!(core.named_orders_at(1, 2), Some(overlaid));
+    assert_eq!(core.named_orders_at(1, 1), Some(named));
+}
+
+#[test]
 fn charter_phase_readers_distinguish_inherited_empty_and_unused_lists() {
     let (mut config, _) = phases();
     let policy = &mut config.defaults.charters[0].policy;

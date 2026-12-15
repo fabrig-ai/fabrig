@@ -1,5 +1,5 @@
 //! Configured charter values and resolution (domain/engine/executors.md, 1).
-use super::{CatalogueModel, NamedOrders};
+use super::{CatalogueModel, Current, NamedOrders, Setting};
 use crate::limits::PolicyBytes;
 use crate::{Limits, Model};
 use alloc::boxed::Box;
@@ -64,6 +64,45 @@ pub fn with_named_orders(
         }
     }
     if orders_hold(&value) { (Some(value), omitted, named) } else { (None, omitted, named) }
+}
+
+impl Current {
+    /// Count named models in the cached resolution, without reassembling the charter or catalogue.
+    #[must_use]
+    pub fn named_orders(&self, number: u32) -> Option<NamedOrders> {
+        let resolved = &self.resolved.get(&number)?.policy;
+        let setting = Setting::Charter(number);
+        let overlay = self.overlay(setting);
+        let policy = if overlay.is_some() { self.default_value(setting)? } else { self.value(setting)? };
+        let policy = &policy.as_charter()?.policy;
+        let (mut main, mut alternatives) = policy.order(false);
+        let mut later = policy.later.as_deref();
+        if let Some(overlay) = overlay {
+            main = overlay.model.as_ref().unwrap_or(main);
+            alternatives = overlay.alternatives.as_deref().unwrap_or(alternatives);
+            if let Some(phase) = &overlay.later {
+                later = phase.as_deref();
+            }
+        }
+        let first = named_prefix((main, alternatives), resolved.order(false));
+        let later = match later {
+            Some(phase) => Some(named_prefix((&phase.model, &phase.alternatives), resolved.order(true))),
+            None => None,
+        };
+        Some(NamedOrders { first, later })
+    }
+}
+
+// Resolution leaves surviving named models first, then appends only other names.
+fn named_prefix((main, alternatives): (&Model, &[Model]), (head, tail): (&Model, &[Model])) -> u8 {
+    let mut count = 0_u8;
+    for model in core::iter::once(head).chain(tail) {
+        if model.name != main.name && !names(alternatives, &model.name) {
+            break;
+        }
+        count = count.checked_add(1).expect("bounded models");
+    }
+    count
 }
 
 fn order_count((main, alternatives): (&Model, &[Model])) -> u8 {
