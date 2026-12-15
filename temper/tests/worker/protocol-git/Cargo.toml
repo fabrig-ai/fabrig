@@ -19,6 +19,7 @@ skein-world.workspace = true
 temper-worker-domain-checkout.workspace = true
 temper-worker-protocol-git.workspace = true
 temper-worker-inspect.workspace = true
+skein-scratch.workspace = true
 
 [dev-dependencies]
 jig-domain-fleet.workspace = true

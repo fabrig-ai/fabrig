@@ -1,10 +1,8 @@
 use super::*;
-use std::path::PathBuf;
 
 fn retried_total() -> AttemptResult {
-    let mut result =
-        crate::read_result(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json"))
-            .expect("result fixture");
+    let mut result = crate::read_result(&skein_scratch::paths::package().join("tests/recorded/results/attempt.json"))
+        .expect("result fixture");
     let total = result.tokens.iter_mut().find(|record| record.role == ScopeKind::Total).expect("total");
     total.usage.fresh = Measure::LowerBound { value: 10, missing: vec!["root: response-3: retried failure".into()] };
     total.usage.cache_read =
@@ -61,7 +59,7 @@ fn pricing_a_total_with_another_gap_stays_unavailable() {
 }
 
 fn startup_refusal_result() -> AttemptResult {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let mut result = crate::read_result(&root.join("tests/recorded/results/attempt.json")).expect("fixture");
     result.tokens.clear();
     result.identity.agent = crate::Agent::Smith;
@@ -158,7 +156,7 @@ const BLOCK_REPETITIONS: u32 = 2;
 const BLOCK_SEED: u64 = 71;
 
 fn block_requests() -> (crate::Suite, Vec<Request>) {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let mut suite = crate::read_suite(&root.join("tests/recorded/suites/sample.toml")).expect("suite");
     suite.design = Design::Interleaved;
     suite.repetitions = BLOCK_REPETITIONS;
@@ -212,7 +210,7 @@ fn incomplete_repetition_blocks_refuse_before_dispatch() {
 }
 
 fn token_result() -> AttemptResult {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let mut result = crate::read_result(&root.join("tests/recorded/results/attempt.json")).expect("result");
     let total = result.tokens.iter_mut().find(|record| record.role == ScopeKind::Total).expect("total");
     total.usage.fresh = Measure::Observed { value: 10 };

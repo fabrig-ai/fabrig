@@ -173,7 +173,7 @@ mod cache_pair_tests {
 
     #[test]
     fn a_codex_outcome_half_keeps_only_outcome_checks_deciding() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &skein_scratch::paths::package();
         let task = crate::read_task(&root.join("tasks/probes/smoke-tools/task.toml")).expect("task");
         let mut neutral = Neutral::default();
         neutral.task(&task, crate::Agent::Codex);

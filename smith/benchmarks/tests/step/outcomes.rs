@@ -17,7 +17,7 @@ fn a_task_without_deciding_checks_is_refused() {
 }
 
 fn graded_attempt() -> smith_bench::AttemptResult {
-    let recorded = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json");
+    let recorded = skein_scratch::paths::package().join("tests/recorded/results/attempt.json");
     let mut result = smith_bench::read_result(&recorded).expect("recorded attempt");
     result.identity.task = "fixtures/01-backoff".into();
     result.outcome.end = End::Completed;

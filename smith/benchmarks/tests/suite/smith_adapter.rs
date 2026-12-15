@@ -115,7 +115,7 @@ fn a_terminal_person_closes_after_main_acceptance_and_drains_the_final_file_reco
 #[cfg(target_os = "linux")]
 #[test]
 fn the_current_source_arm_selects_the_chat_face() {
-    let project = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let project = &skein_scratch::paths::package();
     let repository = project.parent().expect("repository");
     let output = std::process::Command::new("git")
         .args(["-C", repository.to_str().expect("path"), "rev-parse", "HEAD"])

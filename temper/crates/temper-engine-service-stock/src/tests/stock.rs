@@ -38,7 +38,7 @@ fn without_projects() -> Box<[u8]> {
 // temper/docs/design/draft/waits-and-proofs.md, 11.
 #[test]
 fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     for directory in ["charters", "src/stock"] {
         for entry in std::fs::read_dir(root.join(directory)).unwrap() {
             let path = entry.unwrap().path();

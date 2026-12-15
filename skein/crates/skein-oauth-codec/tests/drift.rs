@@ -21,10 +21,7 @@ mod tests {
             fs::create_dir_all(path.parent().expect("output has a parent")).expect("output directory");
             fs::write(path, bytes).expect("write generated output");
         } else if let Err(path) = compare(path, bytes) {
-            #[expect(clippy::disallowed_macros, reason = "Cargo provides the integration test scratch directory")]
-            let made = Path::new(env!("CARGO_TARGET_TMPDIR"))
-                .join("oauth-drift")
-                .join(path.file_name().expect("output has a name"));
+            let made = paths::target_tmp().join("oauth-drift").join(path.file_name().expect("output has a name"));
             fs::create_dir_all(made.parent().expect("output parent")).expect("failure directory");
             fs::write(&made, bytes).expect("write generated output for inspection");
             panic!("{} drifted; output at {}; {REGENERATE}", path.display(), made.display());

@@ -171,7 +171,7 @@ fn a_failed_deciding_contract_check_is_no_model_deviation() {
 
 #[test]
 fn a_block_whose_prompt_digest_differs_gates_nothing() {
-    let repository = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repository = &skein_scratch::paths::package();
     let mut task = smith_bench::read_task(&repository.join("tasks/probes/smoke-tools/task.toml")).expect("task");
     task.calibration = Some(common::calibration(&task));
     assert!(task.calibrated().expect("unchanged inputs"));

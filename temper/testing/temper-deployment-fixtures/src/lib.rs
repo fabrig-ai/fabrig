@@ -39,7 +39,7 @@ pub fn prepare_log(bytes: &[u8]) -> Box<[u8]> {
 /// The kept deployment at the store floor.
 #[must_use]
 pub fn floor() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("floor")
+    skein_scratch::paths::tree().join("testing/temper-deployment-fixtures/floor")
 }
 
 #[must_use]

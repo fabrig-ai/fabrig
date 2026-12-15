@@ -10,7 +10,7 @@ fn drawn_unit_signals_and_older_layouts_keep_the_worlds_rules() {
     for kind in SIMULATED {
         sweep.configure(kind);
     }
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/dev");
+    let directory = skein_scratch::paths::package().join("golden/dev");
     for seed in [5] {
         eprintln!("one-process restarts seed {seed}");
         let outcome = restarts::drawn(seed, &directory);

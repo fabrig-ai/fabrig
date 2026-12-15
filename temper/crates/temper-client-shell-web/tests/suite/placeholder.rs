@@ -1,8 +1,8 @@
 //! The first paint's inputs (client/web/look.md).
-use std::{fs, path::Path};
+use std::fs;
 
 fn input(name: &str) -> String {
-    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(name)).expect("placeholder input exists")
+    fs::read_to_string(skein_scratch::paths::package().join(name)).expect("placeholder input exists")
 }
 
 #[test]

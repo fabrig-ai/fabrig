@@ -11,7 +11,7 @@ const CHAT_FILE: &str = "chat.md";
 
 #[test]
 fn the_stock_directory_holds_seven_files_and_supplies_three_charters() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("charters");
+    let directory = skein_scratch::paths::package().join("charters");
     let mut names = alloc::collections::BTreeSet::new();
     for entry in std::fs::read_dir(&directory).unwrap() {
         let entry = entry.unwrap();

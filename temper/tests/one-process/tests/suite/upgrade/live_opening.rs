@@ -6,7 +6,7 @@ use temper_one_process_world::testing::{Rehearsal, USER};
 use temper_shell::directories::Directories;
 
 pub(super) fn settled(in_data: bool) -> Machine {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled");
+    let directory = skein_scratch::paths::package().join("golden/settled");
     let manifest = std::fs::read_to_string(directory.join("modes.txt")).expect("settled manifest");
     let mut contents = Vec::new();
     for line in manifest.lines() {
