@@ -317,6 +317,21 @@ impl<'a> Change<'a> {
     }
 
     #[must_use]
+    pub fn direct(self) -> bool {
+        self.panel.direct
+    }
+
+    #[must_use]
+    pub fn checks(self) -> Option<&'a w::HeadChecks> {
+        self.panel.checks.as_ref()
+    }
+
+    #[must_use]
+    pub fn compare(self) -> Option<&'a w::Compare> {
+        self.panel.compare.as_ref()
+    }
+
+    #[must_use]
     pub fn slots(self) -> Slots {
         slot(&self.panel.step)
     }

@@ -290,7 +290,7 @@ fn a_direct_gate_decision_pins_the_merge_base_before_offering_the_delegate() {
     }
     let (call, op) = fixtures::next_at(&mut domain, &clock);
     assert_eq!(op, Op::Read(Read::Compare { before: TIP, after: HEAD }));
-    let out = fixtures::answer_ordinary_at(
+    fixtures::answer_ordinary_at(
         &mut domain,
         &clock,
         call,
@@ -302,6 +302,22 @@ fn a_direct_gate_decision_pins_the_merge_base_before_offering_the_delegate() {
             files: Box::new([]),
             changed: 0,
             base: Some(BASE),
+        }),
+    );
+    let (call, op) = fixtures::next_at(&mut domain, &clock);
+    assert_eq!(op, Op::Read(Read::Compare { before: BASE, after: HEAD }));
+    let out = fixtures::answer_ordinary_at(
+        &mut domain,
+        &clock,
+        call,
+        Ok(Answer::Compare {
+            before: BASE,
+            after: HEAD,
+            behind: 0,
+            ahead: 1,
+            files: Box::new([PATH.into()]),
+            changed: 1,
+            base: None,
         }),
     );
     let mut offered = false;
@@ -318,6 +334,9 @@ fn a_direct_gate_decision_pins_the_merge_base_before_offering_the_delegate() {
     assert!(offered, "gate was not offered: {out:?}");
     let row = domain.change(CHANGE).unwrap();
     assert_eq!(domain.review_base(row, HEAD), Some(BASE));
+    let panel =
+        domain.panel(CHANGE, jig_domain_people::ApplicationScope::Project(5), clock.wall, &clock.limits).unwrap();
+    assert_eq!(panel.compare, Some(PanelCompare { base: BASE, files: Box::new([PATH.into()]), changed: 1 }));
 }
 
 #[test]

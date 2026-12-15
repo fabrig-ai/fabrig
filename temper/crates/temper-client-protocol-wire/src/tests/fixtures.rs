@@ -178,6 +178,9 @@ pub fn gates(count: u32) -> List<v1::Gate> {
 
 pub fn panel_parts() -> v1::ChangePanel {
     v1::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: v1::Way::Queue,
@@ -300,7 +303,31 @@ pub fn panel_rows() -> List<v1::ChangePanel> {
         }
         panels.push(parts).expect("panel rows");
     }
+    direct_panels(&mut panels);
     panels
+}
+
+fn direct_panels(panels: &mut List<v1::ChangePanel>) {
+    let head = [0x39; 32];
+    let base = [0x17; 32];
+    for (finish, from) in
+        [(v1::FinishCheck::Passed, Some(base)), (v1::FinishCheck::NoHook, Some(base)), (v1::FinishCheck::NotRun, None)]
+    {
+        let mut parts = panel_parts();
+        parts.head = Some(head);
+        parts.direct = true;
+        parts.checks = Some(v1::HeadChecks { head, finish, base: from });
+        parts.compare = Some(v1::Compare { base, address: field_bytes(16), files: paths(3, 10), changed: 5 });
+        panels.push(parts).expect("direct panel rows");
+    }
+}
+
+fn paths(count: u32, bytes: u32) -> List<Box<[u8]>> {
+    let mut files = List::with_capacity(count);
+    for _ in 0..count {
+        files.push(field_bytes(bytes)).expect("counted paths");
+    }
+    files
 }
 
 pub fn panel_at_bound(field: PanelBound, count: u32) -> Result<v1::ChangePanel, v1::Problem> {
@@ -310,6 +337,9 @@ pub fn panel_at_bound(field: PanelBound, count: u32) -> Result<v1::ChangePanel, 
         PanelBound::Address => {
             parts.pull = Some(v1::Pull { number: 23, address: field_bytes(count) });
         }
+        PanelBound::CompareAddress => bound_compare(&mut parts, count, 0, 0),
+        PanelBound::CompareFiles => bound_compare(&mut parts, 0, count, 1),
+        PanelBound::ComparePath => bound_compare(&mut parts, 0, 1, count),
         PanelBound::Ahead => {
             let mut ahead = List::with_capacity(count);
             for task in 1..=count {
@@ -363,9 +393,26 @@ pub fn panel_at_bound(field: PanelBound, count: u32) -> Result<v1::ChangePanel, 
     }
 }
 
+fn bound_compare(parts: &mut v1::ChangePanel, address: u32, files: u32, path: u32) {
+    let head = [2; 32];
+    let base = [3; 32];
+    parts.direct = true;
+    parts.head = Some(head);
+    parts.checks = Some(v1::HeadChecks { head, finish: v1::FinishCheck::Passed, base: Some(base) });
+    parts.compare = Some(v1::Compare {
+        base,
+        address: field_bytes(address),
+        files: paths(files, path),
+        changed: if files == 0 { 0 } else { u32::MAX },
+    });
+}
+
 #[derive(Clone, Copy, Debug)]
 pub enum PanelBound {
     Address,
+    CompareAddress,
+    CompareFiles,
+    ComparePath,
     Ahead,
     Gates,
     Approvals,
@@ -467,6 +514,9 @@ fn approval_lines(field: PanelBound, count: u32) -> List<v1::Approval> {
     let (lines, reviews) = match field {
         PanelBound::Counted => (1, count),
         PanelBound::Address
+        | PanelBound::CompareAddress
+        | PanelBound::CompareFiles
+        | PanelBound::ComparePath
         | PanelBound::Ahead
         | PanelBound::Gates
         | PanelBound::Approvals

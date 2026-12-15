@@ -93,7 +93,7 @@ pub use workspace::{DocumentEdit, DocumentsChange, EditedDocument};
 pub mod writes;
 pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written};
 
-pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
+pub use address::{PULL_ADDRESS_BYTES, compare_address, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
     AskedView, CardWhy, ChatCard, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
@@ -148,8 +148,8 @@ pub use limits::{
     TierLimits, valid,
 };
 pub use panel::{
-    MARKED, PANEL_AHEAD, PANEL_GATES, PANEL_NAME_BYTES, Panel, PanelApproval, PanelGate, PanelQuestion, PanelQuestions,
-    PanelSource, PanelStands, PanelStep, PanelUsed, PanelWait, ReviewFacts, ReviewRead, UnmappedReview,
+    MARKED, PANEL_AHEAD, PANEL_GATES, PANEL_NAME_BYTES, Panel, PanelApproval, PanelCompare, PanelGate, PanelQuestion,
+    PanelQuestions, PanelSource, PanelStands, PanelStep, PanelUsed, PanelWait, ReviewFacts, ReviewRead, UnmappedReview,
 };
 pub use reconcile::{MissingLink, Need, RecordKind};
 pub use red::{JobLog, RedNews, RedOn, many_remainder, red_news_words};

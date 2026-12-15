@@ -689,7 +689,11 @@ record CountedReview { person: u64 head: fixed 32 }
 record UnmappedReview { account: u64 head: fixed 32 verdict: Verdict }
 record Approval { scope: u32 number: u32 role: u32 freshness: RuleFreshness required: u32 read: ReviewRead counted: list 256 CountedReview remaining: option u32 refused: bool }
 record PanelSource { branch: bytes 1024 at: option fixed 32 kept: option fixed 32 }
-versioned record ChangePanel { task: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 head: option fixed 32 pull: option Pull step: Step hold: option Hold wait: option ChangeWait runs: option u64 ci: Ci gates: list 64 Gate approvals: list 8192 Approval unmapped_reviews: list 256 UnmappedReview repairs: Used resolutions: Used updates: Used way: Way in_landing: option u64 questions: Questions ci_required: bool source: option PanelSource signed: list 8 ChangesSigned = [] }
+# Comparison rows and paths take the forge answer's ceilings.
+record Compare { base: fixed 32 address: bytes 2048 files: list 1024 bytes 1048576 changed: u32 }
+enum FinishCheck { passed, no_hook, not_run }
+record HeadChecks { head: fixed 32 finish: FinishCheck base: option fixed 32 }
+versioned record ChangePanel { task: u64 forge: u16 owner: bytes 1024 name: bytes 1024 branch: bytes 1024 landing: bytes 1024 head: option fixed 32 pull: option Pull step: Step hold: option Hold wait: option ChangeWait runs: option u64 ci: Ci gates: list 64 Gate approvals: list 8192 Approval unmapped_reviews: list 256 UnmappedReview repairs: Used resolutions: Used updates: Used way: Way in_landing: option u64 questions: Questions ci_required: bool source: option PanelSource signed: list 8 ChangesSigned = [] direct: bool = false checks: option HeadChecks = none compare: option Compare = none }
 
 # Its outcome (client/forge/records.md and client/forge/family.md, 6).
 record Kinds { read: bool push: bool open: bool land: bool review: bool status: bool comment: bool issue: bool branch: bool }

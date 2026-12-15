@@ -13,6 +13,9 @@ const CHANGE_TASK: u64 = 2;
 pub(super) fn panel(step: w::Step) -> w::ChangePanel {
     let used = w::Used { used: 0, limit: 3 };
     w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,
@@ -263,6 +266,28 @@ fn change_calls_round_trip_and_reject_other_conditions() {
     }
 }
 #[test]
+fn change_show_json_carries_direct_checks_and_comparison() {
+    let mut root = f::signed_in(f::PARTY);
+    let mut parts = panel(w::Step::Gating);
+    let head = [0x11; 32];
+    let base = [0x22; 32];
+    parts.head = Some(head);
+    parts.pull = None;
+    parts.direct = true;
+    parts.checks = Some(w::HeadChecks { head, finish: w::FinishCheck::NoHook, base: Some(base) });
+    let mut files = List::with_capacity(2);
+    for path in [b"src/main.rs".as_slice(), b"README.md"] {
+        files.push(path.into()).unwrap();
+    }
+    let address = b"https://forge.example/compare".as_slice().into();
+    parts.compare = Some(w::Compare { base, address, files, changed: 4 });
+    let json = read_panel(&mut root, parts, true);
+    assert_eq!(json.status, 0);
+    contains(&json.stdout, br#""pull":null,"direct":true,"checks":{"head":"1111111111111111111111111111111111111111111111111111111111111111","finish":"no_hook","base":"2222222222222222222222222222222222222222222222222222222222222222"}"#);
+    contains(&json.stdout, br#""compare":{"base":"2222222222222222222222222222222222222222222222222222222222222222","address":"https://forge.example/compare","files":["src/main.rs","README.md"],"changed":4}"#);
+}
+
+#[test]
 fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
     let mut root = f::signed_in(f::PARTY);
     let text = read_panel(&mut root, panel(w::Step::Checking), false);
@@ -273,7 +298,7 @@ fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
     contains(&text.stdout, b"next: temper ctl DIR change show 2 --until landed\n");
     assert!(skein_lib::bytes::find(&text.stdout, b"signed:").is_none());
     let json = read_panel(&mut root, panel(w::Step::Checking), true);
-    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
+    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"direct":false,"checks":null,"compare":null,"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
     assert!(json.stdout.starts_with(expected));
     let mut document = skein_lib::Writer::new(expected.len() + 1);
     document.put(expected).unwrap();

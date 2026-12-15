@@ -903,6 +903,9 @@ fn invalid_change_watches_are_refused_unknown_without_the_root() {
 }
 fn panel() -> forge::Panel {
     forge::Panel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         landing_held: false,
         way: change::Way::Queue,
@@ -991,6 +994,9 @@ fn a_panel_encodes_and_decodes_back_whole() {
         gates.push(w::Gate { number, kind, blocks, verdict }).unwrap();
     }
     let expected = w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,
@@ -1140,6 +1146,55 @@ fn every_hold_and_ci_verdict_keeps_its_meaning_on_the_wire() {
         }
     }
 }
+#[test]
+fn a_direct_panels_comparison_uses_its_forge_address() {
+    use crate::settings::Kind;
+    const GIT: &[u8] = b"https://forge.example/git/";
+    const WEB: &[u8] = b"https://github.example/";
+    const BASE: [u8; 32] = [0x12; 32];
+    const HEAD: [u8; 32] = [0xab; 32];
+    const COMMITS: &[u8] = b"1212121212121212121212121212121212121212121212121212121212121212...abababababababababababababababababababababababababababababababab";
+    let long = [b'a'; 2048];
+    for (row, kind, mode, web, prefix) in [
+        ("GitHub", Kind::GitHub, forge::Mode::Connected, Some(WEB), b"https://github.example".as_slice()),
+        ("GitHub default", Kind::GitHub, forge::Mode::Connected, None, b"https://github.com".as_slice()),
+        ("Forgejo", Kind::Forgejo, forge::Mode::Owned, None, b"https://forge.example/git".as_slice()),
+        ("fake", Kind::Forgejo, forge::Mode::Fake, None, b"".as_slice()),
+        ("too long", Kind::GitHub, forge::Mode::Connected, Some(long.as_slice()), b"".as_slice()),
+    ] {
+        let mut forges = fixtures::forges();
+        let place = forges.get_mut(0).unwrap();
+        place.kind = kind;
+        place.mode = mode;
+        place.git = GIT.into();
+        place.web = match web {
+            Some(web) => Some(web.into()),
+            None => None,
+        };
+        let mut value = panel();
+        value.pull = None;
+        value.direct = true;
+        value.head = Some(HEAD);
+        value.checks = Some(forge::HeadChecks { head: HEAD, finish: forge::FinishCheck::Passed, base: Some(BASE) });
+        value.compare =
+            Some(forge::PanelCompare { base: BASE, files: Box::new([b"src/main.rs".as_slice().into()]), changed: 3 });
+        let got = decoded_panel(value, &fixtures::forge_table(&forges));
+        assert!(got.direct, "{row}");
+        assert_eq!(got.pull, None, "{row}");
+        assert_eq!(got.checks, Some(w::HeadChecks { head: HEAD, finish: w::FinishCheck::Passed, base: Some(BASE) }));
+        let compare = got.compare.unwrap();
+        let expected = if prefix.is_empty() {
+            Box::new([])
+        } else {
+            skein_lib::bytes::concat(&[prefix, b"/acme/shop/compare/", COMMITS])
+        };
+        assert_eq!(compare.address, expected, "{row}");
+        assert_eq!(compare.base, BASE, "{row}");
+        assert_eq!(compare.changed, 3, "{row}");
+        assert_eq!(compare.files.as_slice(), [Box::from(b"src/main.rs".as_slice())], "{row}");
+    }
+}
+
 #[test]
 fn a_panels_pull_address_uses_its_configured_forge_kind_and_base() {
     use crate::settings::Kind;

@@ -384,6 +384,27 @@ fn each_change_panel_round_trips_unchanged() {
 
 #[test]
 fn an_earlier_change_panel_defaults_to_no_sign_offs() {
+    let source = crate::CLIENT_SCHEMA;
+    let (prefix, suffix) = source.split_once(" source: option PanelSource signed:").unwrap();
+    let (_, after) = suffix.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" source: option PanelSource }", after.as_bytes()]);
+    let panel = fixtures::panel_at_bound(fixtures::PanelBound::Signed, 1).unwrap();
+    assert_eq!(round_trip_earlier_panel(&previous, &panel), fixtures::panel_parts());
+}
+
+#[test]
+fn an_earlier_change_panel_defaults_to_no_direct_facts() {
+    let (prefix, suffix) = crate::CLIENT_SCHEMA.split_once(" direct:").unwrap();
+    let (_, after) = suffix.split_once(" }").unwrap();
+    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }", after.as_bytes()]);
+    let rows = fixtures::panel_rows();
+    let panel = rows.last().unwrap();
+    assert!(panel.direct && panel.checks.is_some() && panel.compare.is_some());
+    let round_trip = round_trip_earlier_panel(&previous, panel);
+    assert_eq!(round_trip, v1::ChangePanel { direct: false, checks: None, compare: None, ..panel.clone() });
+}
+
+fn round_trip_earlier_panel(previous: &[u8], panel: &v1::ChangePanel) -> v1::ChangePanel {
     use skein_codec::{
         layout::{Mode, Plan, Workspace},
         schema,
@@ -391,25 +412,20 @@ fn an_earlier_change_panel_defaults_to_no_sign_offs() {
     use skein_lib::Buffer;
 
     const ROOM: u32 = 4096;
-    let source = crate::CLIENT_SCHEMA;
-    let (prefix, suffix) = source.split_once(" source: option PanelSource signed:").unwrap();
-    let (_, after) = suffix.split_once(" }").unwrap();
-    let previous = skein_lib::bytes::concat(&[prefix.as_bytes(), b" source: option PanelSource }", after.as_bytes()]);
-    let old = schema::parse(&previous).unwrap();
-    let new = schema::parse(source.as_bytes()).unwrap();
+    let old = schema::parse(previous).unwrap();
+    let new = schema::parse(crate::CLIENT_SCHEMA.as_bytes()).unwrap();
     let old_root = old.root(b"ChangePanel", None).unwrap();
     let new_root = new.root(b"ChangePanel", None).unwrap();
     let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
-    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("signed defaults to an empty list");
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).expect("added panel fields have defaults");
     let mut work = Workspace::new();
     let mut earlier = Buffer::with_capacity(ROOM);
     let mut current = Buffer::with_capacity(ROOM);
-    let panel = fixtures::panel_at_bound(fixtures::PanelBound::Signed, 1).unwrap();
     assert!(work.fit(&write_old));
-    write_old.convert(&crate::change_panel(&panel), &mut earlier, &mut work).unwrap();
+    write_old.convert(&crate::change_panel(panel), &mut earlier, &mut work).unwrap();
     assert!(work.fit(&read_old));
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
-    assert_eq!(crate::decode_change_panel(current.as_slice(), &v1::CEILINGS), Some(fixtures::panel_parts()));
+    crate::decode_change_panel(current.as_slice(), &v1::CEILINGS).unwrap()
 }
 
 #[test]
@@ -446,6 +462,9 @@ fn change_panel_bounds_accept_at_and_refuse_one_past() {
     let limits = fixtures::limits();
     for (field, path, bound) in [
         (fixtures::PanelBound::Address, v1::paths::PULL_ADDRESS, crate::ADDRESS_BYTES),
+        (fixtures::PanelBound::CompareAddress, v1::paths::COMPARE_ADDRESS, crate::ADDRESS_BYTES),
+        (fixtures::PanelBound::CompareFiles, v1::paths::COMPARE_FILES, limits.compare_files),
+        (fixtures::PanelBound::ComparePath, v1::paths::COMPARE_FILES, limits.compare_files_item),
         (fixtures::PanelBound::Ahead, v1::paths::QUEUED_AHEAD, crate::TASKS_AHEAD),
         (fixtures::PanelBound::Gates, v1::paths::CHANGE_PANEL_GATES, crate::GATES),
         (fixtures::PanelBound::Approvals, v1::paths::CHANGE_PANEL_APPROVALS, limits.change_panel_approvals),

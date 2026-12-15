@@ -2,11 +2,68 @@
 use crate::{ChangeRow, Domain, Limits};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::ApplicationScope;
+use skein_forge::api::{Answer, Error};
 use skein_lib::{List, Wall};
 use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::panel::*;
 
+#[derive(Debug, Hash)]
+pub(crate) struct KeptCompare {
+    pub(crate) head: [u8; 32],
+    pub(crate) tip: [u8; 32],
+    pub(crate) resolved: bool,
+    pub(crate) panel: PanelCompare,
+}
+
+pub(crate) fn compared(pair: crate::tree_reads::Pair, result: Result<Answer, Error>, rows: u32) -> PanelCompare {
+    let mut panel = empty_comparison(pair.before);
+    if let Ok(Answer::Compare { before, after, files, changed, .. }) = result
+        && before == pair.before
+        && after == pair.after
+        && !files.is_empty()
+        && files.len() <= skein_lib::usize_of(rows)
+        && let Ok(count) = u32::try_from(changed)
+    {
+        panel.files = files;
+        panel.changed = count;
+    }
+    panel
+}
+
+fn empty_comparison(base: [u8; 32]) -> PanelCompare {
+    PanelCompare { base, files: Box::new([]), changed: 0 }
+}
+
 impl Domain {
+    fn panel_compare(&self, row: &ChangeRow) -> Option<PanelCompare> {
+        if !row.direct {
+            return None;
+        }
+        let head = row.change.last_head?;
+        if let Some(kept) = self.panel_compares.get(&row.task)
+            && kept.head == head
+        {
+            return Some(if row.frozen() { empty_comparison(kept.panel.base) } else { kept.panel.clone() });
+        }
+        // The link can stand on its own before any comparison is read.
+        let tip = self.branch_head(&crate::tiers::name(row.repository, &row.base));
+        let base = match tip {
+            Some(before) if before == head => before,
+            Some(before) => {
+                crate::tree_reads::Pair { repository: row.repository, before, after: head }
+                    .with_merge_base(row.checks, None, None)
+                    .before
+            }
+            None => {
+                let checks = row.checks?;
+                if checks.head != head {
+                    return None;
+                }
+                checks.base?
+            }
+        };
+        Some(empty_comparison(base))
+    }
     fn panel_tiers(&self, verification: &crate::Verification) -> Box<[Box<[u8]>]> {
         let mut lines = List::with_capacity(u32::try_from(verification.tiers.len()).expect("admitted tiers"));
         for tier in &verification.tiers {
@@ -125,6 +182,9 @@ impl Domain {
                 None => None,
             },
             pull: if row.direct { None } else { row.pull },
+            direct: row.direct,
+            checks: row.checks,
+            compare: self.panel_compare(row),
             step,
             hold,
             wait: if row.room.is_some() { Some(PanelWait::OutboxRoom) } else { None },

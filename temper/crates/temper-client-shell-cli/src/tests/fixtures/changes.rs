@@ -18,6 +18,9 @@ impl Frame {
     pub(super) fn deliver_change(&mut self) {
         let used = f::Used { used: 0, limit: 3 };
         let panel = f::ChangePanel {
+            direct: false,
+            checks: None,
+            compare: None,
             wait: None,
             source: None,
             way: f::Way::Queue,

@@ -417,6 +417,7 @@ pub(super) fn read_failed(
         | StepStage::PreparedContains
         | StepStage::ReviewBase
         | StepStage::WalkBase
+        | StepStage::PanelCompare(_)
         | StepStage::Paths => {
             return false;
         }

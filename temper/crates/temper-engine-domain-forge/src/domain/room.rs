@@ -131,6 +131,7 @@ pub(super) fn drop_released(d: &mut Domain, task: u64, parts: bool, out: &mut Qu
     d.temper_dir_passes.remove(&task);
     d.temper_dir_probes.remove(&task);
     d.review_heads.remove(&task);
+    d.panel_compares.remove(&task);
     d.tree_walks.drop(crate::tree_reads::Scope::Change(task));
     d.review_requests.remove(&task);
     connection_wait::take(d, task);

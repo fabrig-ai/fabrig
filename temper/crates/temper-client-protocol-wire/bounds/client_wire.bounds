@@ -53,7 +53,7 @@ BranchPath: ceilings encoded=48474 decoded=55072; at_most(3) encoded=329 decoded
 Card: ceilings encoded=1289 decoded=1368; at_most(3) encoded=68 decoded=123
 CatchingUp: ceilings encoded=28 decoded=0; at_most(3) encoded=28 decoded=0
 ChangeFrom: ceilings encoded=268 decoded=256; at_most(3) encoded=15 decoded=3
-ChangePanel: ceilings encoded=84401705 decoded=84699136; at_most(3) encoded=1201 decoded=1224
+ChangePanel: ceilings encoded=1158149786 decoded=1158459392; at_most(3) encoded=1338 decoded=1284
 ChangePart: ceilings encoded=20892 decoded=21846; at_most(3) encoded=73 decoded=103
 ChangeStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 ChangeSubject: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
@@ -87,6 +87,7 @@ ClassSubject: ceilings encoded=38 decoded=32; at_most(3) encoded=9 decoded=3
 Cleared: ceilings encoded=262309 decoded=262656; at_most(3) encoded=58 decoded=57
 CloseFailures: ceilings encoded=20812 decoded=21760; at_most(3) encoded=33 decoded=57
 Combined: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
+Compare: ceilings encoded=1073748012 decoded=1073760256; at_most(3) encoded=68 decoded=60
 Connect: ceilings encoded=10855 decoded=10814; at_most(3) encoded=65 decoded=24
 ConnectRefused: ceilings encoded=6 decoded=0; at_most(3) encoded=6 decoded=0
 ConnectStopped: ceilings encoded=260 decoded=256; at_most(3) encoded=7 decoded=3
@@ -213,6 +214,7 @@ FindingsMilestone: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingsPiece: ceilings encoded=8 decoded=0; at_most(3) encoded=8 decoded=0
 FindingsSubject: ceilings encoded=13 decoded=0; at_most(3) encoded=13 decoded=0
 FindingsTriage: ceilings encoded=3 decoded=0; at_most(3) encoded=3 decoded=0
+FinishCheck: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 FirstAsk: ceilings encoded=2124 decoded=2112; at_most(3) encoded=21 decoded=9
 FirstEmpty: ceilings encoded=2058 decoded=2048; at_most(3) encoded=16 decoded=6
 FirstRepository: ceilings encoded=2135 decoded=2112; at_most(3) encoded=32 decoded=9
@@ -282,6 +284,7 @@ HandedFileLine: ceilings encoded=192 decoded=128; at_most(3) encoded=67 decoded=
 HandedFilePiece: ceilings encoded=65712 decoded=65664; at_most(3) encoded=54 decoded=6
 HandedFileRead: ceilings encoded=20 decoded=0; at_most(3) encoded=20 decoded=0
 HandedFileResult: ceilings encoded=65713 decoded=65664; at_most(3) encoded=55 decoded=6
+HeadChecks: ceilings encoded=66 decoded=0; at_most(3) encoded=66 decoded=0
 HeldAreas: ceilings encoded=916 decoded=1088; at_most(3) encoded=47 decoded=63
 HeldCombine: ceilings encoded=338 decoded=320; at_most(3) encoded=24 decoded=6
 HeldFaults: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
@@ -712,4 +715,4 @@ WorkPart: ceilings encoded=21089 decoded=22056; at_most(3) encoded=57 decoded=10
 WorkRefused: ceilings encoded=4612 decoded=4608; at_most(3) encoded=7 decoded=3
 WriteWays: ceilings encoded=1048479 decoded=1050718; at_most(3) encoded=83 decoded=174
 WrittenDefault: ceilings encoded=37 decoded=32; at_most(3) encoded=8 decoded=3
-family: ceilings encoded=1146487769 decoded=1159858615; at_most(3) encoded=4142 decoded=8664
+family: ceilings encoded=1158149786 decoded=1159858615; at_most(3) encoded=4142 decoded=8664

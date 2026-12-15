@@ -1128,6 +1128,7 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
         }
         None => out.null(),
     }
+    encode_direct(panel, out);
     encode_progress(panel, holds.sign_off_wait.as_ref(), out);
     out.key(b"ci_required");
     out.boolean(panel.ci_required);
@@ -1150,6 +1151,50 @@ fn encode(panel: &w::ChangePanel, digest: Option<Digest>, holds: &Holds, out: &m
     }
     out.object_end();
 }
+fn encode_direct(panel: &w::ChangePanel, out: &mut Encoder) {
+    out.key(b"direct");
+    out.boolean(panel.direct);
+    out.key(b"checks");
+    if let Some(checks) = &panel.checks {
+        out.object_start();
+        out.key(b"head");
+        out.string(&words::source_commit(&checks.head));
+        out.key(b"finish");
+        out.string(match checks.finish {
+            w::FinishCheck::Passed => b"passed",
+            w::FinishCheck::NoHook => b"no_hook",
+            w::FinishCheck::NotRun => b"not_run",
+        });
+        out.key(b"base");
+        match &checks.base {
+            Some(base) => out.string(&words::source_commit(base)),
+            None => out.null(),
+        }
+        out.object_end();
+    } else {
+        out.null();
+    }
+    out.key(b"compare");
+    if let Some(compare) = &panel.compare {
+        out.object_start();
+        out.key(b"base");
+        out.string(&words::source_commit(&compare.base));
+        out.key(b"address");
+        out.string(&compare.address);
+        out.key(b"files");
+        out.array_start();
+        for path in &compare.files {
+            out.string(path);
+        }
+        out.array_end();
+        out.key(b"changed");
+        out.unsigned(u64::from(compare.changed));
+        out.object_end();
+    } else {
+        out.null();
+    }
+}
+
 fn encode_progress(panel: &w::ChangePanel, wait: Option<&c::Wait>, out: &mut Encoder) {
     out.key(b"step");
     out.string(step(&panel.step));

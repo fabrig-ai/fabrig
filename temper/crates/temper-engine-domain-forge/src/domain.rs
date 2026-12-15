@@ -130,6 +130,7 @@ enum StepStage {
     Run(u64),
     Compare,
     ContainsHead,
+    PanelCompare(tree_reads::Pair),
     CatchUp,
     Reviews(u32),
     FollowCheck(crate::follow_check::ReadKind),
@@ -400,6 +401,7 @@ pub struct Domain {
     temper_dir_probes: Map<u64, temper_dir::Probed>,
     /// Comparison and review time per live change, unsaved and bounded like review facts.
     pub(crate) review_heads: Map<u64, ReviewHead>,
+    pub(crate) panel_compares: Map<u64, crate::panel::KeptCompare>,
     ci: Map<(skein_forge::api::Repository, skein_forge::api::Commit), CiState>,
     pub(crate) entries: Map<u64, Outboxed>,
     pub(crate) flights: Map<(u64, u64), ()>,
@@ -1363,6 +1365,7 @@ impl Domain {
             temper_dir_passes: Map::with_capacity(l.changes),
             temper_dir_probes: Map::with_capacity(l.changes),
             review_heads: Map::with_capacity(l.changes),
+            panel_compares: Map::with_capacity(l.changes),
             ci: Map::with_capacity(l.subscriptions),
             entries: Map::with_capacity(l.entries),
             flights: Map::with_capacity(l.entries),
@@ -6975,6 +6978,10 @@ fn step_read(
             finish_step(d, env, pending, out);
             return;
         }
+        StepStage::PanelCompare(pair) => {
+            panel_compared(d, env, owner, pending, pair, result, out);
+            return;
+        }
         StepStage::WalkBase => {
             walk_step(d, env, owner, pending, result.ok().as_ref(), out);
             return;
@@ -7141,7 +7148,105 @@ fn open_pull_at_head(pending: &PendingStep) -> bool {
     pull.state == skein_forge::api::State::Open && Some(pull.commit) == pending.branch
 }
 
-fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: PendingStep, out: &mut Queue<Request>) {
+fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, mut pending: PendingStep, out: &mut Queue<Request>) {
+    if let Some(row) = d.changes.get(&pending.task)
+        && let Some(tip) = step_pair(row, &pending)
+        && row.direct
+        && !pending.woken
+        && !pending.heard.cancelled
+        && pending.drift.is_none()
+    {
+        let pair = step_merge_base(row, &pending, tip, None);
+        if let Some(kept) = d.panel_compares.get(&pending.task)
+            && kept.head == tip.after
+        {
+            if kept.tip == tip.before && kept.resolved {
+                // The walk and the gate use the same base selection as the panel.
+                pending.review_base = Some(if contains_walk_base(row, &pending, tip) || pair.before != tip.before {
+                    pair.before
+                } else {
+                    kept.panel.base
+                });
+            }
+        } else {
+            read_panel_compare(d, env, owner, pending, pair, out);
+            return;
+        }
+    }
+    step_walk_or_finish(d, env, owner, pending, out);
+}
+
+fn read_panel_compare(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingStep,
+    pair: tree_reads::Pair,
+    out: &mut Queue<Request>,
+) {
+    pending.stage = StepStage::PanelCompare(pair);
+    d.steps.insert(owner, pending).expect("one step per change");
+    gather_read(d, env, owner, pair.repository, pair.comparison(), out);
+}
+
+fn panel_compared(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    mut pending: PendingStep,
+    asked: tree_reads::Pair,
+    result: Result<skein_forge::api::Answer, skein_forge::api::Error>,
+    out: &mut Queue<Request>,
+) {
+    use skein_forge::api::Answer;
+    if pending.woken {
+        finish_step(d, env, pending, out);
+        return;
+    }
+    let row = d.changes.get(&pending.task).expect("live comparison");
+    let tip = step_pair(row, &pending).expect("comparison has both endpoints");
+    let answer = match &result {
+        Ok(answer @ Answer::Compare { before, after, .. }) if *before == asked.before && *after == asked.after => {
+            Some(answer)
+        }
+        Ok(_) | Err(_) => None,
+    };
+    if asked == tip {
+        let pair = step_merge_base(row, &pending, tip, answer);
+        if pair != asked {
+            // A forge can name the merge base only after comparing to the tip.
+            // The panel's file list is read against that selected base.
+            pending.review_base = Some(pair.before);
+            read_panel_compare(d, env, owner, pending, pair, out);
+            return;
+        }
+    }
+    let resolved = pending.review_base.is_some()
+        || contains_walk_base(row, &pending, tip)
+        || asked != tip
+        || match &result {
+            Err(skein_forge::api::Error::TooLarge(_)) => true,
+            Ok(_) | Err(_) => answer.is_some(),
+        };
+    if resolved {
+        pending.review_base = Some(asked.before);
+    }
+    let panel = crate::panel::compared(asked, result, env.limits.client.rows);
+    let task = pending.task;
+    d.panel_compares
+        .insert(task, crate::panel::KeptCompare { head: asked.after, tip: tip.before, resolved, panel })
+        .expect("one comparison per change");
+    emit(out, Request::Marked { tasks: Box::new([task]) });
+    step_walk_or_finish(d, env, owner, pending, out);
+}
+
+fn step_walk_or_finish(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    pending: PendingStep,
+    out: &mut Queue<Request>,
+) {
     if let Some(row) = d.changes.get(&pending.task)
         && !pending.woken
         && step_pair(row, &pending).is_some()
@@ -7172,7 +7277,7 @@ fn start_step_walk(
 ) {
     let Some(row) = d.changes.get(&pending.task) else { return };
     let pair = step_pair(row, &pending).expect("walk has both endpoints");
-    if contains_walk_base(row, &pending, pair) {
+    if contains_walk_base(row, &pending, pair) || pending.review_base.is_some() {
         walk_step(d, env, owner, pending, None, out);
     } else {
         pending.stage = StepStage::WalkBase;
@@ -7195,10 +7300,9 @@ fn walk_step(
     }
     let Some(row) = d.changes.get(&pending.task) else { return };
     let tip = step_pair(row, &pending).expect("walk has both endpoints");
-    let pair = if contains_walk_base(row, &pending, tip) {
-        tip
-    } else {
-        tip.with_merge_base(row.checks, comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
+    let pair = match pending.review_base {
+        Some(before) => tree_reads::Pair { before, ..tip },
+        None => step_merge_base(row, &pending, tip, comparison),
     };
     let mut patterns = Set::with_capacity(u32::MAX);
     Domain::path_patterns(row, &mut patterns);
@@ -7207,6 +7311,19 @@ fn walk_step(
     let scope = tree_reads::Scope::Change(pending.task);
     d.steps.insert(owner, pending).expect("one step per change");
     tree_reads::start(d, env, owner, scope, pair, tree_reads::patterns(patterns), out);
+}
+
+fn step_merge_base(
+    row: &ChangeRow,
+    pending: &PendingStep,
+    tip: tree_reads::Pair,
+    comparison: Option<&skein_forge::api::Answer>,
+) -> tree_reads::Pair {
+    if contains_walk_base(row, pending, tip) {
+        tip
+    } else {
+        tip.with_merge_base(row.checks, comparison, tree_reads::pull_base(pending.pull.as_ref(), tip.after))
+    }
 }
 
 pub(crate) fn step_walked(
@@ -13536,6 +13653,10 @@ fn retain_terminal_ci(d: &mut Domain, row: &mut ChangeRow) {
     d.temper_dir_passes.remove(&row.task);
     d.temper_dir_probes.remove(&row.task);
     d.review_heads.remove(&row.task);
+    if let Some(kept) = d.panel_compares.get_mut(&row.task) {
+        kept.panel.files = Box::new([]);
+        kept.panel.changed = 0;
+    }
     d.tree_walks.drop(tree_reads::Scope::Change(row.task));
     let read = match d.panel_ci.get(&row.task) {
         Some(read) if Some(read.head) == row.change.last_head => Some(*read),
