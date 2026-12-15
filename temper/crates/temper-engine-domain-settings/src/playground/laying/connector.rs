@@ -317,6 +317,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         repair_tasks: Box::new([]),
         resolution_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         result,
         task,
         repository: site.repository,

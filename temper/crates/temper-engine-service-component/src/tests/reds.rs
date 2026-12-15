@@ -153,6 +153,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         gate_remarks: Box::new([]),

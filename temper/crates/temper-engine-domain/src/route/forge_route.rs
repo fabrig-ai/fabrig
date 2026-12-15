@@ -1988,7 +1988,7 @@ fn change_decision_from_read(
                 unreachable!("no-change decision retains its explanation")
             };
             ProcedureStep::new(StepEnd::Result(tasks::TaskResult::NoChange {
-                raised: Box::new([]),
+                raised: procedure_delegates::change_raised(&domain.forge, task, env.limits.tasks.result_bytes),
                 words: words.clone(),
             }))
         }

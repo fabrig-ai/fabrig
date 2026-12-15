@@ -558,6 +558,8 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
     }
     w::ChangeHot {
         child_recipes,
+        raised: value.raised.lines.clone(),
+        raised_cut: value.raised.cut,
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
@@ -719,6 +721,7 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
     }
     Ok(top::ChangeHot {
         child_recipes: child_recipes.into_boxed(),
+        raised: top::RaisedLines { lines: value.raised, cut: value.raised_cut },
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
