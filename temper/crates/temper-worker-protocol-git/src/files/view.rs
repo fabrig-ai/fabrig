@@ -386,6 +386,7 @@ fn read(op: Op, count: u32) -> Box<[u8]> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::List { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }

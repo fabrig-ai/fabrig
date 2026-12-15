@@ -76,6 +76,7 @@ use super::sync::{
 };
 use super::{process, terminal};
 use crate::calls::{AGAIN, LISTING, check_path_access, error};
+use crate::posix::links::read_target;
 use crate::{Config, OpenError, Wait};
 
 /// io's kernel, on io_uring: opened once, then submitted to and reaped from
@@ -746,6 +747,10 @@ fn prepare(
                 Err(errno) => Err(error(kind, errno, false)),
             });
         }
+        Op::ReadLink { dir, name, buf } => {
+            let read = read_target(dir.raw(), name, buf);
+            return Prepared::Done(read.map(Done::Count).map_err(|errno| error(kind, errno, false)));
+        }
         Op::Lock { fd } => {
             let locked = lock(*fd);
             return Prepared::Done(locked.map(|()| Done::Nothing).map_err(|errno| error(kind, errno, false)));
@@ -858,6 +863,7 @@ fn decode(flight: &mut Flight, res: i32, cancelled: bool) -> Result<Done, Error>
         | Op::Window { .. }
         | Op::Usage
         | Op::List { .. }
+        | Op::ReadLink { .. }
         | Op::Spawn { .. }
         | Op::Signal { .. }
         | Op::ReapWithUsage { .. } => {

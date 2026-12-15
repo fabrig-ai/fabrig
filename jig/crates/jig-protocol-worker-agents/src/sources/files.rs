@@ -177,6 +177,7 @@ fn cancel_target(kind: &mut kernel::Op, prefix: u64, tagging: bool) {
         | kernel::Op::Lock { .. }
         | kernel::Op::Stat { .. }
         | kernel::Op::HardLink { .. }
+        | kernel::Op::ReadLink { .. }
         | kernel::Op::Rename { .. }
         | kernel::Op::Remove { .. }
         | kernel::Op::MakeDirectory { .. }

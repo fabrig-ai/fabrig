@@ -380,6 +380,7 @@ fn old_file_step(rig: &mut Rig, submit: Submit, opened: &mut alloc::collections:
         | Op::Append { .. }
         | Op::Lock { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }

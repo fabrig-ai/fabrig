@@ -168,6 +168,9 @@
 //!   all of `names`, and the next `List` meets it again. Entries come in
 //!   no particular order, and one made or removed while a directory is
 //!   listed may or may not be seen.
+//! - **`ReadLink`** reads one link's target as bytes, without following it.
+//!   It runs at submit and completes at the next reap. Its `buf` holds at
+//!   least [`READ_LINK_MIN`] bytes so it can return the whole target.
 //! - **`Lock`** takes an exclusive `flock(LOCK_EX | LOCK_NB)` on a file
 //!   or directory, never a path-only descriptor. It runs at submit and
 //!   completes at the next reap: `Nothing` when taken or already held through
@@ -181,7 +184,7 @@
 //!   operation on sockets may, with the same outcomes (Cancelling, above):
 //!   none waits on a peer, but on a filesystem that can stall (NFS, FUSE)
 //!   one may wait long, and io's deadline gives up on it. A `Stat`,
-//!   `Rename`, `Remove`, `MakeDirectory`, `List` or `Lock` completes without one.
+//!   `Rename`, `Remove`, `MakeDirectory`, `List`, `Lock` or `ReadLink` completes without one.
 //! - **Only files and directories open.** An `Open` of anything else beneath
 //!   a root (a FIFO, a device, a socket) fails with `NotAFile`: the backend
 //!   opens without blocking and never as a controlling terminal
@@ -220,6 +223,7 @@
 //! | the socket operations, and `Close` | any, but `TooLate` and the files' errors below |
 //! | `Open` | `NotFound`, `Exists`, `NotADirectory`, `IsADirectory`, `Permission`, `NoSpace`, `ReadOnly`, `TooManyLinks`, `NameTooLong`, `Escape`, `NotAFile`, `TooManyOpenFiles` |
 //! | `Read` | `IsADirectory` |
+//! | `ReadLink` | `NotALink`, `NotFound`, `NotADirectory`, `Permission`, `NameTooLong` |
 //! | `Write`, `Append` | `NoSpace`, `ReadOnly` |
 //! | `Truncate` | `Permission`, `NoSpace`, `ReadOnly` |
 //! | `Sync` | `NoSpace` |
@@ -240,7 +244,8 @@
 //! - a record that is not [`Op::is_valid`];
 //! - a token already in flight;
 //! - a `Cancel` whose target is a `Cancel`, a `Truncate`, a `Stat`, a `Rename`, a `HardLink`, a
-//!   `Remove`, a `MakeDirectory`, a `List`, a `Lock`, a `Spawn`, a `Signal`, a `Usage` or a `Window`;
+//!   `Remove`, a `MakeDirectory`, a `List`, a `Lock`, a `ReadLink`, a `Spawn`,
+//!   a `Signal`, a `Usage` or a `Window`;
 //! - a `Wait` beside another on its pidfd, or a reap before a reported exit;
 //! - any operation on a pidfd after its reap, except its `Close`;
 //! - an operation on files ([`Op::is_file`]) on a socket's descriptor, or
@@ -363,6 +368,7 @@ pub struct Complete {
 /// | `Send` | `Done::Count`, bytes sent from `from`, at least 1 |
 /// | `Open` | `Done::Fd`, the file or directory opened |
 /// | `Read` | `Done::Count`, bytes read into `buf[..n]`, 0 at the end of the file |
+/// | `ReadLink` | `Done::Count`, the whole target in `buf[..n]`, without a terminator |
 /// | `Write`, `Append` | `Done::Count`, bytes written from `from`, at least 1 |
 /// | `Sync`, `Rename`, `HardLink`, `Remove`, `MakeDirectory` | `Done::Nothing` |
 /// | `Stat` | `Done::Stat`, the kind and size of what is open |
@@ -476,6 +482,12 @@ pub enum Op {
         to_dir: Fd,
         to: Box<[u8]>,
         no_replace: bool,
+    },
+    /// Reads the target of the link `name` in `dir` (runtime/kernel-files.md, 2).
+    ReadLink {
+        dir: Fd,
+        name: Box<[u8]>,
+        buf: Box<[u8]>,
     },
     /// Gives an existing entry a second name, without following symbolic links (runtime/kernel-files.md, 2).
     /// Both names pass [`is_name`] and hold at most [`LONGEST_NAME`] bytes.
@@ -904,6 +916,9 @@ impl Entry {
 /// holds at least this many bytes, so that one more entry always fits.
 pub const LONGEST_NAME: usize = 255;
 
+/// The minimum buffer length for a `ReadLink`, in bytes.
+pub const READ_LINK_MIN: usize = 4096;
+
 /// Whether `name` names one entry of a directory and nothing else: not
 /// empty, not `.` or `..`, and with no `/` and no NUL byte. A name of more
 /// than [`LONGEST_NAME`] bytes is one, which the kernel refuses with
@@ -1071,16 +1086,18 @@ pub enum Error {
     /// `Cancelled` when the kernel interrupted it.
     TooLate,
     /// `Open`: a directory on the path, or what it names without `Create`,
-    /// does not exist, or the path is empty. `Rename`, `Remove`: the entry
+    /// does not exist, or the path is empty. `Rename`, `Remove`, `ReadLink`: the entry
     /// does not exist. `Open`, `MakeDirectory`, `List`, `Rename`, `Remove`:
     /// the directory was removed while open (`ENOENT`).
     NotFound,
+    /// `ReadLink`: the entry is not a symbolic link (`EINVAL`).
+    NotALink,
     /// `Open` with `Create`, `MakeDirectory`, `Rename` with `no_replace`:
     /// the name is taken (`EEXIST`).
     Exists,
     /// `Open`: the root, or a name the path goes through, is not a
     /// directory; or it names something else `Directory` opens. `Rename`,
-    /// `Remove`, `MakeDirectory`, `List`: the descriptor is not a
+    /// `Remove`, `MakeDirectory`, `List`, `ReadLink`: the descriptor is not a
     /// directory's; `Rename` of a directory over something else; `Remove`
     /// with `directory` of something else (`ENOTDIR`).
     NotADirectory,
@@ -1095,7 +1112,8 @@ pub enum Error {
     /// or `Directory` opens may not be read, or the directory `Create` makes
     /// a file in may not be written. `Rename`, `Remove`, `MakeDirectory`: a
     /// directory an entry is made in, removed from or moved out of may not
-    /// be written, or searched; `Truncate`: no permission to cut (`EACCES`, `EPERM`).
+    /// be written, or searched; `ReadLink`: the directory may not be searched;
+    /// `Truncate`: no permission to cut (`EACCES`, `EPERM`).
     Permission,
     /// `Open` with `Create`, `Write`, `Truncate`, `Sync`, `Rename`, `MakeDirectory`: the
     /// filesystem, or the user's quota, is full (`ENOSPC`, `EDQUOT`). What
@@ -1110,7 +1128,7 @@ pub enum Error {
     /// `Rename`, `MakeDirectory`: the directory has as many links as its
     /// filesystem allows (`EMLINK`).
     TooManyLinks,
-    /// `Open`, `Rename`, `Remove`, `MakeDirectory`: a name longer than
+    /// `Open`, `Rename`, `Remove`, `MakeDirectory`, `ReadLink`: a name longer than
     /// [`LONGEST_NAME`] bytes, or a path of 4096 bytes or more
     /// (`ENAMETOOLONG`). `List`: the next name does not fit in all of its
     /// `names`, as a name longer than the longest may on some filesystems.
@@ -1151,6 +1169,7 @@ enum Files {
     Rename,
     RenameNoReplace,
     HardLink,
+    ReadLink,
     Remove,
     MakeDirectory,
     List,
@@ -1229,6 +1248,7 @@ impl Op {
     /// [`is_name`]; a `List` with room for an entry, `names` of at least
     /// [`LONGEST_NAME`] bytes, and both no longer than a count can say.
     /// A `HardLink` also bounds both names to [`LONGEST_NAME`] bytes.
+    /// A `ReadLink` takes an [`is_name`] and a buffer of at least [`READ_LINK_MIN`] bytes.
     /// A `Truncate` length fits `i64::MAX`; every other operation is valid as it stands.
     #[must_use]
     pub fn is_valid(&self) -> bool {
@@ -1262,6 +1282,7 @@ impl Op {
             Op::HardLink { from, to, .. } => {
                 is_name(from) && is_name(to) && from.len() <= LONGEST_NAME && to.len() <= LONGEST_NAME
             }
+            Op::ReadLink { name, buf, .. } => is_name(name) && buf.len() >= READ_LINK_MIN,
             Op::Remove { name, .. } => is_name(name),
             Op::MakeDirectory { name, mode, .. } => is_name(name) && *mode & !PERMISSIONS == 0,
             Op::List { entries, names, .. } => {
@@ -1310,6 +1331,7 @@ impl Op {
             | Op::Write { .. }
             | Op::Append { .. }
             | Op::List { .. }
+            | Op::ReadLink { .. }
             | Op::PipeRead { .. }
             | Op::PipeWrite { .. } => Shape::Count,
             Op::Bind { .. } => Shape::Bound,
@@ -1349,6 +1371,7 @@ impl Op {
             Op::Rename { no_replace: false, .. } => Some(Files::Rename),
             Op::Rename { no_replace: true, .. } => Some(Files::RenameNoReplace),
             Op::HardLink { .. } => Some(Files::HardLink),
+            Op::ReadLink { .. } => Some(Files::ReadLink),
             Op::Remove { .. } => Some(Files::Remove),
             Op::MakeDirectory { .. } => Some(Files::MakeDirectory),
             Op::List { .. } => Some(Files::List),
@@ -1503,7 +1526,7 @@ fn may_fail(op: &Op, error: Error) -> bool {
                 Way::In | Way::Out | Way::Given(_) | Way::Null | Way::Inherit => {}
             }
         }
-        return error != Error::TooLate && error != Error::Cancelled;
+        return error != Error::TooLate && error != Error::Cancelled && error != Error::NotALink;
     }
     match op.files() {
         Some(files) => fails_on_files(files, error),
@@ -1527,6 +1550,7 @@ fn fails_a_cancel(error: Error) -> bool {
         | Error::NoBufferSpace
         | Error::Cancelled
         | Error::NotFound
+        | Error::NotALink
         | Error::Exists
         | Error::NotADirectory
         | Error::IsADirectory
@@ -1558,6 +1582,7 @@ fn fails_a_cancel_only(error: Error) -> bool {
         | Error::NoBufferSpace
         | Error::Cancelled
         | Error::NotFound
+        | Error::NotALink
         | Error::Exists
         | Error::NotADirectory
         | Error::IsADirectory
@@ -1580,6 +1605,7 @@ fn fails_a_cancel_only(error: Error) -> bool {
 fn names_a_file(error: Error) -> bool {
     match error {
         Error::NotFound
+        | Error::NotALink
         | Error::Exists
         | Error::NotADirectory
         | Error::IsADirectory
@@ -1616,6 +1642,7 @@ fn fails_on_files(op: Files, error: Error) -> bool {
     match error {
         Error::NoBufferSpace | Error::InvalidArgument | Error::Reach(_) | Error::Other(_) => true,
         Error::Busy => op == Files::Lock,
+        Error::NotALink => op == Files::ReadLink,
         Error::TooManyOpenFiles | Error::Escape | Error::NotAFile => op == Files::Open,
         Error::NotFound | Error::NameTooLong => among(
             op,
@@ -1627,11 +1654,20 @@ fn fails_on_files(op: Files, error: Error) -> bool {
                 Files::Remove,
                 Files::MakeDirectory,
                 Files::List,
+                Files::ReadLink,
             ],
         ),
         Error::NotADirectory => among(
             op,
-            &[Files::Open, Files::Rename, Files::RenameNoReplace, Files::Remove, Files::MakeDirectory, Files::List],
+            &[
+                Files::Open,
+                Files::Rename,
+                Files::RenameNoReplace,
+                Files::Remove,
+                Files::MakeDirectory,
+                Files::List,
+                Files::ReadLink,
+            ],
         ),
         Error::Exists => among(op, &[Files::Open, Files::MakeDirectory, Files::RenameNoReplace, Files::HardLink]),
         Error::IsADirectory => {
@@ -1648,6 +1684,7 @@ fn fails_on_files(op: Files, error: Error) -> bool {
                 Files::HardLink,
                 Files::Remove,
                 Files::MakeDirectory,
+                Files::ReadLink,
             ],
         ),
         Error::NoSpace => among(
@@ -1760,6 +1797,7 @@ fn fits(op: &Op, done: &Done) -> bool {
             | Op::Stat { .. }
             | Op::Rename { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. }
@@ -1816,6 +1854,7 @@ fn binds(op: &Op, bound: &Addr) -> bool {
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
+        | Op::ReadLink { .. }
         | Op::Spawn { .. }
         | Op::Wait { .. }
         | Op::ReapWithUsage { .. }
@@ -1830,10 +1869,11 @@ fn binds(op: &Op, bound: &Addr) -> bool {
 }
 
 /// Whether a count fits the buffer of the operation it answers: `Recv`,
-/// `Send`, `Read`, `Write` and `List` have one.
+/// `Send`, `Read`, `Write`, `ReadLink` and `List` have one.
 fn counts(op: &Op, n: usize) -> bool {
     match op {
         Op::Recv { buf, .. } | Op::Read { buf, .. } | Op::PipeRead { buf, .. } => n <= buf.len(),
+        Op::ReadLink { buf, .. } => n > 0 && n < buf.len(),
         Op::Send { bytes, from, .. }
         | Op::Write { bytes, from, .. }
         | Op::Append { bytes, from, .. }
@@ -1910,6 +1950,7 @@ fn only_other(error: Error) -> bool {
         | Error::Cancelled
         | Error::TooLate
         | Error::NotFound
+        | Error::NotALink
         | Error::Exists
         | Error::NotADirectory
         | Error::IsADirectory

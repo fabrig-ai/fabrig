@@ -98,6 +98,7 @@ pub enum How {
 pub enum Op {
     Open { at: At, path: Box<[u8]>, how: How },
     Read { file: Handle, at: u64, most: u32 },
+    ReadLink { dir: Handle, name: Box<[u8]> },
     Write { file: Handle, at: u64, bytes: Box<[u8]> },
     Truncate { file: Handle, length: u64 },
     Sync { file: Handle },
@@ -145,6 +146,7 @@ pub enum Refusal {
     Invalid,
     BrokenPipe,
     Busy,
+    NotALink,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub struct Facts {

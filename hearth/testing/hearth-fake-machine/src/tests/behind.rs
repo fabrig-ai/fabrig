@@ -30,8 +30,23 @@ fn a_file_made_through_the_seam_reads_back_and_stats_as_laid() {
         "mode, ownership and length"
     );
 }
+#[test]
+fn a_link_read_behind_the_seam_returns_the_unresolved_target() {
+    let mut behind = fixtures::behind();
+    behind
+        .machine_mut()
+        .linux_mut()
+        .lay(&[Item::link(b"/srv/store/link", b"../absent\xff"), Item::file(b"/srv/store/file", 0o644, b"")]);
+    let dir = fixtures::directory(&mut behind, b"/srv/store");
+    let read = |name: &[u8]| Ask::ReadLink { dir, name: name.into() };
+    assert_eq!(answer(&mut behind, read(b"link")), Ok(Reply::Read(b"../absent\xff".as_slice().into())));
+    assert_eq!(answer(&mut behind, read(b"file")), Err(Error::NotALink));
+    assert_eq!(answer(&mut behind, read(b"absent")), Err(Error::NotFound));
+    assert_eq!(answer(&mut behind, Ask::Close { file: dir }), Ok(Reply::Done));
+}
 const REFUSALS: &[(Refusal, Error)] = &[
     (Refusal::NotFound, Error::NotFound),
+    (Refusal::NotALink, Error::NotALink),
     (Refusal::Exists, Error::Exists),
     (Refusal::NotADirectory, Error::NotADirectory),
     (Refusal::IsADirectory, Error::IsADirectory),

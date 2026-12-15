@@ -65,6 +65,9 @@ pub fn step(machine: &mut Machine, call: Call, answers: &mut Queue<Answer>) {
             Ok(()) => Ok(Reply::Done),
             Err(refusal) => Err(kernel_error(refusal)),
         },
+        Ask::ReadLink { dir, name } => {
+            machine.read_link(opened(dir), &name).map(|target| Reply::Read(Box::from(target))).map_err(kernel_error)
+        }
         Ask::Append { file, bytes } => done(machine.append(opened(file), &bytes)),
         Ask::Truncate { file, length } => done(machine.truncate(opened(file), length)),
         Ask::Sync { file } => {
@@ -211,6 +214,7 @@ pub const fn kernel_error(refusal: Refusal) -> Error {
     match refusal {
         Refusal::Held => Error::Busy,
         Refusal::NotFound => Error::NotFound,
+        Refusal::NotALink => Error::NotALink,
         Refusal::Exists => Error::Exists,
         Refusal::NotADirectory => Error::NotADirectory,
         Refusal::IsADirectory => Error::IsADirectory,

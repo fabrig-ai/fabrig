@@ -407,6 +407,7 @@ fn open_failed(error: kernel::Error, parent: bool) -> &'static [u8] {
         | kernel::Error::NoBufferSpace
         | kernel::Error::Cancelled
         | kernel::Error::TooLate
+        | kernel::Error::NotALink
         | kernel::Error::Exists
         | kernel::Error::NotEmpty
         | kernel::Error::NoSpace

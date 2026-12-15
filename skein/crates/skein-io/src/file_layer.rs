@@ -862,6 +862,7 @@ fn write_finished(complete: &Complete) -> bool {
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
@@ -1340,6 +1341,7 @@ fn list_parts(kind: Op) -> (Box<[crate::kernel::Entry]>, Box<[u8]>) {
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::Read { .. }

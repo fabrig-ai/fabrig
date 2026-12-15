@@ -222,6 +222,7 @@ impl Machine {
             | Op::Truncate { .. }
             | Op::Sync { .. }
             | Op::Stat { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }

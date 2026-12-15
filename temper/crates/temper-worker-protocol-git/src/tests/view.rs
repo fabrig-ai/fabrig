@@ -100,6 +100,7 @@ pub(super) fn copy(s: &mut Started, files: &[(&[u8], &[u8])], short: bool) -> Li
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::List { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }

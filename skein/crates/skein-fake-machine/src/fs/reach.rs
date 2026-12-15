@@ -210,7 +210,7 @@ fn rule_error(index: usize, refusal: Refusal) -> Error {
         Refusal::NameTooLong => 36,
         Refusal::Escape => 18,
         Refusal::NotAFile => 6,
-        Refusal::Beneath => 22,
+        Refusal::Beneath | Refusal::NotALink => 22,
     };
     Error::Reach(Unenforced::Rule { index: u32::try_from(index).expect("bounded reach rules"), errno })
 }

@@ -353,6 +353,7 @@ impl Task {
                     }
                 }
                 Op::HardLink { .. }
+                | Op::ReadLink { .. }
                 | Op::Lock { .. }
                 | Op::Socket { .. }
                 | Op::Bind { .. }
@@ -604,6 +605,7 @@ fn read_buffer(op: Op) -> Box<[u8]> {
         | Op::Sync { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
@@ -648,6 +650,7 @@ fn page(complete: kernel::Complete) -> Result<Box<[u8]>, Error> {
         | Op::Sync { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }

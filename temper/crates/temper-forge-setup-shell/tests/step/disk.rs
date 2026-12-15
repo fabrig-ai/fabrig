@@ -225,6 +225,7 @@ fn error(why: Refusal) -> io::Error {
         | Refusal::NameTooLong
         | Refusal::Escape
         | Refusal::NotAFile
+        | Refusal::NotALink
         | Refusal::Beneath => {
             panic!("unexpected fixture file refusal: {why:?}")
         }

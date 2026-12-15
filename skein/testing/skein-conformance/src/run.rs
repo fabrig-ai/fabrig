@@ -121,6 +121,7 @@ impl<'b, B: Backend> Run<'b, B> {
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
@@ -817,6 +818,7 @@ enum Summary {
     Sync { fd: Fd },
     Stat { fd: Fd },
     Lock { fd: Fd },
+    ReadLink { dir: Fd, name: usize, len: usize },
     HardLink { from_dir: Fd, from: usize, to_dir: Fd, to: usize },
     Rename { from_dir: Fd, from: usize, to_dir: Fd, to: usize, no_replace: bool },
     Remove { dir: Fd, name: usize, directory: bool },
@@ -863,6 +865,7 @@ impl Summary {
             Op::HardLink { from_dir, from, to_dir, to } => {
                 Summary::HardLink { from_dir: *from_dir, from: from.len(), to_dir: *to_dir, to: to.len() }
             }
+            Op::ReadLink { dir, name, buf } => Summary::ReadLink { dir: *dir, name: name.len(), len: buf.len() },
             Op::Remove { dir, name, directory } => {
                 Summary::Remove { dir: *dir, name: name.len(), directory: *directory }
             }
@@ -917,6 +920,7 @@ fn boxes_of(op: &Op) -> Vec<&[u8]> {
             boxes
         }
         Op::Open { path, .. } => vec![path],
+        Op::ReadLink { name, buf, .. } => vec![name, buf],
         Op::Rename { from, to, .. } | Op::HardLink { from, to, .. } => vec![from, to],
         Op::Remove { name, .. } | Op::MakeDirectory { name, .. } => vec![name],
         Op::List { names, .. } => vec![names],
@@ -963,6 +967,7 @@ fn entries_of(op: &Op) -> Option<&[Entry]> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
@@ -1007,6 +1012,7 @@ fn handed_back<P>(flight: &Flight<P>, complete: &Complete) {
         assert!(back.as_ptr().addr() == *address, "a buffer comes back in the Box it went down in");
         let untouched = match (&complete.kind, count) {
             (Op::Recv { .. } | Op::Read { .. } | Op::PipeRead { .. }, Some(n)) => back.get(n..) == held.get(n..),
+            (Op::ReadLink { buf, .. }, Some(n)) if core::ptr::eq(back, buf.as_ref()) => back.get(n..) == held.get(n..),
             (Op::List { entries, .. }, Some(n)) => names_untouched(held, back, entries.get(..n).unwrap_or_default()),
             _ => back == &**held,
         };

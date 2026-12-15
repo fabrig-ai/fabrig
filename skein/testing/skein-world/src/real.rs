@@ -1299,6 +1299,7 @@ impl<P: Host, R: Referee<P>> Running<P, R> {
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }

@@ -118,6 +118,7 @@ pub fn answer(behind: &mut Behind, ask: Ask) -> Result<Reply, Error> {
         }
         Ask::List { dir, most, room } => return behind.list(behind.handle(dir), most, room),
         Ask::Read { file, at, len } => Op::Read { file: behind.handle(file), at, most: len },
+        Ask::ReadLink { dir, name } => Op::ReadLink { dir: behind.handle(dir), name },
         Ask::Write { file, at, bytes } => Op::Write { file: behind.handle(file), at, bytes },
         Ask::Append { file, bytes } => {
             let file = behind.handle(file);
@@ -179,6 +180,7 @@ fn kind_of(kind: linux::Kind) -> Kind {
 pub(crate) const fn refusal(refusal: Refusal) -> Error {
     match refusal {
         Refusal::NotFound => Error::NotFound,
+        Refusal::NotALink => Error::NotALink,
         Refusal::Exists => Error::Exists,
         Refusal::NotADirectory => Error::NotADirectory,
         Refusal::IsADirectory => Error::IsADirectory,

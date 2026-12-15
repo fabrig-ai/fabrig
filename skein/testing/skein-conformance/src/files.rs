@@ -10,7 +10,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Debug;
 
-use skein_io::kernel::{Done, Error, Fd, Kind, Op, OpenHow, Stat};
+use skein_io::kernel::{Done, Error, Fd, Kind, Op, OpenHow, READ_LINK_MIN, Stat};
 
 use crate::run::{BRIEFLY, NAMES, Run, unexpected};
 pub use crate::run::{Entries, Shortness};
@@ -1476,6 +1476,55 @@ impl Check for PathMetadata {
         assert_eq!(self.stats[0].size, 1, "stat needs no content read");
         assert_eq!(self.stats[2].size, 4, "stat reports the link's target length");
         assert_eq!(self.parent_link, Err(Error::TooManyLinks), "parent links are never followed");
+    }
+}
+
+const ABSOLUTE_TARGET: &[u8] = b"/home/u/.local/share/claude/versions/2.1.347";
+const RELATIVE_TARGET: &[u8] = b"../lib/bin";
+
+/// The whole target and the count reported for each link, or its named error.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LinkReads([Result<(u32, Vec<u8>), Error>; 5]);
+
+/// Reads two links as laid, and distinguishes non-links from an absent entry (runtime/kernel-files.md, 2).
+pub fn read_link<B: Backend>(backend: &mut B) -> LinkReads {
+    let mut run = Run::new(backend);
+    let process = run.process();
+    let root = run.root(
+        process,
+        &[
+            Item::link(b"claude", ABSOLUTE_TARGET),
+            Item::link(b"bin", RELATIVE_TARGET),
+            Item::file(b"file", b"bytes"),
+            Item::directory(b"dir"),
+        ],
+    );
+    let answers = [b"claude".as_slice(), b"bin", b"file", b"dir", b"absent"].map(|name| {
+        let op = Op::ReadLink { dir: root, name: Box::from(name), buf: vec![0xa5; READ_LINK_MIN].into_boxed_slice() };
+        let answer = run.call(process, op);
+        let Op::ReadLink { buf, .. } = answer.kind else { unexpected("a link read's record", &answer.kind) };
+        match answer.result {
+            Ok(Done::Count(n)) => {
+                let target = buf.get(..skein_lib::usize_of(n)).expect("the count fits the buffer");
+                Ok((n, target.to_vec()))
+            }
+            Err(error) => Err(error),
+            Ok(done) => unexpected("a link read's count", &done),
+        }
+    });
+    run.close(process, root);
+    run.finish();
+    LinkReads(answers)
+}
+
+impl Check for LinkReads {
+    fn check(&self) {
+        let [absolute, relative, file, dir, missing] = &self.0;
+        assert_eq!(absolute, &Ok((44, ABSOLUTE_TARGET.to_vec())), "an absolute target is returned verbatim");
+        assert_eq!(relative, &Ok((10, RELATIVE_TARGET.to_vec())), "a relative target is returned verbatim");
+        assert_eq!(file, &Err(Error::NotALink), "a file is present but is not a link");
+        assert_eq!(dir, &Err(Error::NotALink), "a directory is present but is not a link");
+        assert_eq!(missing, &Err(Error::NotFound), "an absent name is not a non-link entry");
     }
 }
 

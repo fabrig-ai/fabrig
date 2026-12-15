@@ -122,6 +122,11 @@ pub enum Summary {
     Stat {
         fd: Fd,
     },
+    ReadLink {
+        dir: Fd,
+        name: Text,
+        len: usize,
+    },
     HardLink {
         from_dir: Fd,
         from: Text,
@@ -250,6 +255,7 @@ impl Summary {
             Op::HardLink { from_dir, from, to_dir, to } => {
                 Summary::HardLink { from_dir: *from_dir, from: Text::of(from), to_dir: *to_dir, to: Text::of(to) }
             }
+            Op::ReadLink { dir, name, buf } => Summary::ReadLink { dir: *dir, name: Text::of(name), len: buf.len() },
             Op::Remove { dir, name, directory } => {
                 Summary::Remove { dir: *dir, name: Text::of(name), directory: *directory }
             }
@@ -304,6 +310,7 @@ impl Summary {
             | Summary::Stat { .. }
             | Summary::Rename { .. }
             | Summary::HardLink { .. }
+            | Summary::ReadLink { .. }
             | Summary::Remove { .. }
             | Summary::MakeDirectory { .. }
             | Summary::List { .. } => true,
@@ -343,6 +350,7 @@ impl Summary {
             | Summary::Stat { .. }
             | Summary::Rename { .. }
             | Summary::HardLink { .. }
+            | Summary::ReadLink { .. }
             | Summary::Remove { .. }
             | Summary::MakeDirectory { .. }
             | Summary::List { .. } => false,
@@ -389,6 +397,7 @@ impl Summary {
             | Summary::Lock { fd }
             | Summary::Stat { fd }
             | Summary::Remove { dir: fd, .. }
+            | Summary::ReadLink { dir: fd, .. }
             | Summary::MakeDirectory { dir: fd, .. }
             | Summary::List { fd, .. }
             | Summary::Spawn { root: fd, .. }

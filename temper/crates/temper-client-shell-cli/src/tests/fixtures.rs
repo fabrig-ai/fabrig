@@ -763,6 +763,7 @@ impl Frame {
             Op::PipeRead { buf, .. } => Ok(self.pipe_read(buf)),
             Op::MakeDirectory { dir, name, .. } => self.make_charter_directory(*dir, name),
             Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Bind { .. }
             | Op::Listen { .. }
             | Op::Accept { .. }
@@ -1063,6 +1064,7 @@ fn mutates_file(op: &Op) -> bool {
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::MakeDirectory { .. }
     )
 }

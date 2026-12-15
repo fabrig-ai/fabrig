@@ -387,6 +387,7 @@ mod tests {
                     | Op::Lock { .. }
                     | Op::Stat { .. }
                     | Op::HardLink { .. }
+                    | Op::ReadLink { .. }
                     | Op::Rename { .. }
                     | Op::Remove { .. }
                     | Op::MakeDirectory { .. }

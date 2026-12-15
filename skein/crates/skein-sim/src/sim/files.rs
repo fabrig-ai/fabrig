@@ -118,6 +118,7 @@ impl Sim {
             Op::Open { .. } | Op::Read { .. } | Op::Write { .. } | Op::Append { .. } | Op::Sync { .. } => true,
             Op::Truncate { .. }
             | Op::Lock { .. }
+            | Op::ReadLink { .. }
             | Op::Stat { .. }
             | Op::Rename { .. }
             | Op::HardLink { .. }
@@ -164,6 +165,7 @@ impl Sim {
             | Ask::Stat { .. }
             | Ask::Rename { .. }
             | Ask::HardLink { .. }
+            | Ask::ReadLink { .. }
             | Ask::Remove { .. }
             | Ask::MakeDirectory { .. }
             | Ask::List { .. } => None,
@@ -195,6 +197,7 @@ impl Sim {
                 ..
             }
             | Op::Lock { .. }
+            | Op::ReadLink { .. }
             | Op::Stat { .. }
             | Op::List { .. } => (false, false, false),
             Op::Read { .. } => (false, false, true),
@@ -285,6 +288,7 @@ impl Sim {
                 let (from_dir, to_dir) = (self.handle(pid, *from_dir), self.handle(pid, *to_dir));
                 (Ask::HardLink { from_dir, from: from.clone(), to_dir, to: to.clone() }, 0)
             }
+            Op::ReadLink { dir, name, .. } => (Ask::ReadLink { dir: self.handle(pid, *dir), name: name.clone() }, 0),
             Op::Remove { dir, name, directory } => {
                 (Ask::Remove { dir: self.handle(pid, *dir), name: name.clone(), directory: *directory }, 0)
             }
@@ -350,6 +354,13 @@ impl Sim {
             (Op::Read { buf, .. }, Reply::Read(bytes)) => {
                 if bytes.len() > buf.len() || bytes.len() > usize_of(*len) {
                     Some(format!("{} bytes read, of {len} asked", bytes.len()))
+                } else {
+                    None
+                }
+            }
+            (Op::ReadLink { buf, .. }, Reply::Read(bytes)) => {
+                if bytes.is_empty() || bytes.len() >= buf.len() {
+                    Some(format!("a link target of {} bytes for {} bytes of room", bytes.len(), buf.len()))
                 } else {
                     None
                 }
@@ -427,6 +438,11 @@ impl Sim {
                 };
                 slots.copy_from_slice(read);
                 Done::Count(u32::try_from(n).expect("no more than asked"))
+            }
+            (Op::ReadLink { buf, .. }, Reply::Read(bytes)) => {
+                let slots = buf.get_mut(..bytes.len()).expect("answer checked that the target fits");
+                slots.copy_from_slice(&bytes);
+                Done::Count(u32::try_from(bytes.len()).expect("no more than the buffer holds"))
             }
             (Op::Write { .. }, Reply::Done) => Done::Count(len),
             (Op::Append { fd, .. }, Reply::Done) => {

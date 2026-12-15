@@ -44,6 +44,10 @@ pub(crate) fn error(kind: &Op, errno: i32, cancelled: bool) -> Error {
             libc::EINVAL => Error::InvalidArgument,
             other => file_error(kind, other),
         },
+        Op::ReadLink { .. } => match errno {
+            libc::ENOBUFS | libc::ENOMEM => Error::NoBufferSpace,
+            other => file_error(kind, other),
+        },
         Op::Window { .. } | Op::Usage | Op::Spawn { .. } | Op::Signal { .. } => Error::Other(errno),
         Op::ReadSignal { .. } => match errno {
             libc::ECANCELED => Error::Cancelled,
@@ -130,6 +134,7 @@ fn operation_error(kind: &Op, errno: i32) -> Error {
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
@@ -202,6 +207,14 @@ pub(crate) fn file_error(kind: &Op, errno: i32) -> Error {
             libc::ENOSPC | libc::EDQUOT => Some(Error::NoSpace),
             libc::EROFS => Some(Error::ReadOnly),
             libc::EMLINK => Some(Error::TooManyLinks),
+            libc::ENAMETOOLONG => Some(Error::NameTooLong),
+            _ => None,
+        },
+        Op::ReadLink { .. } => match errno {
+            libc::EINVAL => Some(Error::NotALink),
+            libc::ENOENT => Some(Error::NotFound),
+            libc::ENOTDIR => Some(Error::NotADirectory),
+            libc::EACCES | libc::EPERM => Some(Error::Permission),
             libc::ENAMETOOLONG => Some(Error::NameTooLong),
             _ => None,
         },
@@ -307,7 +320,7 @@ fn path_descriptors(operation: &Op) -> [Option<Fd>; 2] {
         | Op::PipeWrite { fd, .. } => [Some(*fd), None],
         Op::Open { root, .. } => [Some(*root), None],
         Op::Rename { from_dir, to_dir, .. } | Op::HardLink { from_dir, to_dir, .. } => [Some(*from_dir), Some(*to_dir)],
-        Op::Remove { dir, .. } | Op::MakeDirectory { dir, .. } => [Some(*dir), None],
+        Op::Remove { dir, .. } | Op::MakeDirectory { dir, .. } | Op::ReadLink { dir, .. } => [Some(*dir), None],
         Op::Spawn { spawn } => [Some(spawn.root), None],
         Op::Wait { pidfd, .. } | Op::ReapWithUsage { pidfd } | Op::Signal { pidfd, .. } => [Some(*pidfd), None],
     }

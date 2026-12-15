@@ -285,6 +285,7 @@ impl Store {
             | Op::Stat { .. }
             | Op::Rename { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. }

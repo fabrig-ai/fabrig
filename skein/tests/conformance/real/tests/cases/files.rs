@@ -136,6 +136,11 @@ fn a_no_replace_rename_refuses_a_taken_target_in_system_order() {
 }
 
 #[test]
+fn link_reads_return_whole_targets_without_following_them() {
+    on(BACKEND, skein_conformance::read_link);
+}
+
+#[test]
 fn a_hard_link_shares_bytes_counts_names_and_links_the_link_itself() {
     on(BACKEND, skein_conformance::hard_link);
 }

@@ -9,12 +9,13 @@ impl Machine {
         );
         self.changing.clear();
         let mut node = self.touched(pid, &op);
-        let reading = matches!(op, Op::Read { .. });
+        let reading = matches!(op, Op::Read { .. } | Op::ReadLink { .. });
         let writing = matches!(op, Op::Write { .. });
         let length = match &op {
             Op::Write { bytes, .. } => u64::try_from(bytes.len()).expect("write length fits"),
             Op::Open { .. }
             | Op::Read { .. }
+            | Op::ReadLink { .. }
             | Op::Truncate { .. }
             | Op::Sync { .. }
             | Op::Stat { .. }
@@ -71,7 +72,7 @@ impl Machine {
                     .ok()
                     .and_then(|found| found.node);
             }
-            Op::Remove { dir, path, .. } | Op::MakeDirectory { dir, path, .. } => {
+            Op::ReadLink { dir, name: path } | Op::Remove { dir, path, .. } | Op::MakeDirectory { dir, path, .. } => {
                 return self.resolve(pid, At::Beneath(*dir), path, How::PathNoFollow).ok().and_then(|found| found.node);
             }
             Op::Open { .. }

@@ -76,6 +76,7 @@ impl Sim {
             | Summary::Stat { .. }
             | Summary::Rename { .. }
             | Summary::HardLink { .. }
+            | Summary::ReadLink { .. }
             | Summary::Remove { .. }
             | Summary::MakeDirectory { .. }
             | Summary::List { .. } => None,
