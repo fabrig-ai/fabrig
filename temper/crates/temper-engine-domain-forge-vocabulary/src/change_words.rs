@@ -322,12 +322,18 @@ pub fn review_words(
     } else {
         (row.pull, row.branch.as_ref(), row.base.as_ref())
     };
-    let direct = review_base_parameter(parameters);
+    let comparison = review_base_parameter(parameters);
+    let direct = row.direct || comparison.is_some();
     let digits;
     let direct_base;
-    let (pull_opening, number, base) = if let Some(commit) = direct {
-        direct_base = commit_text(&commit.0);
-        (b"".as_slice(), b"".as_slice(), direct_base.as_ref())
+    let (pull_opening, number, base) = if direct {
+        let base = if let Some(commit) = comparison {
+            direct_base = commit_text(&commit.0);
+            direct_base.as_ref()
+        } else {
+            base
+        };
+        (b"".as_slice(), b"".as_slice(), base)
     } else {
         digits = skein_lib::Decimal::of(pull?);
         (b"\nPull request: #".as_slice(), digits.as_bytes(), base)
@@ -363,11 +369,7 @@ pub fn review_words(
     append(&mut words, b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. ");
     append(
         &mut words,
-        if direct.is_some() {
-            b"Its title, supporting evidence: "
-        } else {
-            b"Its pull request's title, supporting evidence: "
-        },
+        if direct { b"Its title, supporting evidence: " } else { b"Its pull request's title, supporting evidence: " },
     );
     append(&mut words, &row.title);
     Some(words.into_boxed())
@@ -701,9 +703,9 @@ pub fn delegate_words(
         tasks::Party::Task(_) | tasks::Party::Person(_) => false,
     };
     let direct = if let Delegate::Gate { .. } = kind {
-        review_base_parameter(parameters).is_some()
+        row.direct || review_base_parameter(parameters).is_some()
     } else {
-        kind != &Delegate::Produce && row.pull.is_none()
+        kind != &Delegate::Produce && row.direct
     };
     let opening = context_opening(row.task, revision, deployment, direct);
     if *kind == Delegate::Produce {

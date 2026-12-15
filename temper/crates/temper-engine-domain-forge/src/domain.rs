@@ -939,7 +939,7 @@ impl Domain {
         if let change::State::Judging { .. } = row.change.state {
             return brief::prefix_base(self, row, head);
         }
-        if row.pull.is_some() || row.change.last_head != Some(head) {
+        if !row.direct || row.change.last_head != Some(head) {
             return None;
         }
         let kept = self.review_heads.get(&row.task)?;
@@ -4895,7 +4895,12 @@ fn register_change(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, out: &
         );
         return;
     }
-    let project = d.repositories.get(&row.repository).expect("adopted").project;
+    let repository = d.repositories.get(&row.repository).expect("adopted");
+    let project = repository.project;
+    row.direct = !d.change_requires(&row, repository, crate::Touched::UNKNOWN).pull_request;
+    if row.direct && row.change.state == (change::State::Opening { requested: false }) {
+        row.change.state = change::State::Producing { requested: false };
+    }
     row.change.way = d.landing.way(project);
     row.project_capped_reviews();
     if row.change.capped_reviews.len() > skein_lib::usize_of(env.limits.change_policy.gates) {
@@ -6531,6 +6536,7 @@ fn step_read(
     let repository = row.repository;
     let branch = row.branch.clone();
     let base = row.base.clone();
+    let direct = row.direct;
     let pull_number = row.pull;
     let catch_up = row.catch_up;
     let preparing = row.change.state.clone();
@@ -6669,7 +6675,7 @@ fn step_read(
                 finish_step(d, env, pending, out);
                 return;
             }
-            if preparing_head && pull_number.is_none() && accepted_head.is_none() {
+            if preparing_head && (direct || (pull_number.is_none() && accepted_head.is_none())) {
                 prepared_head::begin(d, env, owner, pending, out);
                 return;
             }
@@ -6690,6 +6696,9 @@ fn step_read(
             } else if let Some(commit) = catch_up {
                 pending.stage = StepStage::CatchUp;
                 skein_forge::api::Read::Commits { before: pending.base_tip.expect("base read"), after: commit, page: 1 }
+            } else if direct {
+                step_direct_ancestry(d, env, owner, repository, pending, out);
+                return;
             } else {
                 pending.stage = StepStage::Pull;
                 pending.pull_ci = pull_ci && pull_number.is_some();
@@ -6721,6 +6730,10 @@ fn step_read(
             }
             if pending.branch.is_none() && !had_head {
                 finish_step(d, env, pending, out);
+                return;
+            }
+            if direct {
+                step_direct_ancestry(d, env, owner, repository, pending, out);
                 return;
             }
             pending.stage = StepStage::Pull;
@@ -7091,13 +7104,48 @@ fn prepared_checks(
     gather_read(d, env, owner, repository, skein_forge::api::Read::Checks { commit }, out);
 }
 
+// A direct change proves containment from the branches without reading either head's CI.
+fn step_direct_ancestry(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    owner: Token,
+    repository: skein_forge::api::Repository,
+    mut pending: PendingStep,
+    out: &mut Queue<Request>,
+) {
+    let Some(head) = pending.branch else {
+        finish_step(d, env, pending, out);
+        return;
+    };
+    let tip = pending.base_tip.expect("base read before ancestry");
+    if head == tip {
+        pending.contains_base = change::Status::Passed;
+        pending.contains_head = change::Status::Passed;
+        step_paths(d, env, owner, pending, out);
+    } else {
+        pending.stage = StepStage::Compare;
+        d.steps.insert(owner, pending).expect("one step per change");
+        gather_read(
+            d,
+            env,
+            owner,
+            repository,
+            skein_forge::api::Read::Commits { before: head, after: tip, page: 1 },
+            out,
+        );
+    }
+}
+
+fn open_pull_at_head(pending: &PendingStep) -> bool {
+    let Some(pull) = &pending.pull else { return false };
+    pull.state == skein_forge::api::State::Open && Some(pull.commit) == pending.branch
+}
+
 fn step_paths(d: &mut Domain, env: &Env<Limits>, owner: Token, pending: PendingStep, out: &mut Queue<Request>) {
     if let Some(row) = d.changes.get(&pending.task)
         && !pending.woken
         && step_pair(row, &pending).is_some()
-        && let Some(pull) = &pending.pull
-        && pull.state == skein_forge::api::State::Open
-        && Some(pull.commit) == pending.branch
+        && (row.direct || open_pull_at_head(&pending))
         && Domain::path_patterns(row, &mut Set::with_capacity(u32::MAX))
     {
         start_step_walk(d, env, owner, pending, out);
@@ -8161,7 +8209,7 @@ fn decide_step(
         }
         if let change::Decision::Delegate(change::Delegate::Gate { number, head }) = stepped.decision
             && number != change::FOLLOW_CHECK_GATE
-            && row.pull.is_none()
+            && row.direct
             && let change::State::Gating { .. } = stepped.change.state
             && let Some(pair) = step_pair(&row, &pending)
             && pair.after == head
@@ -8381,7 +8429,21 @@ fn decide_step(
             && (updating_base(&effect_prior.state) != Some(facts.base_tip)
                 || facts.temper_dir == change::TemperDir::Pending)
             && decision == change::Decision::None;
-        let decision = if reread_base { change::Decision::Wait { until: Some(env.wall) } } else { decision };
+        // The pushed head becomes the durable gate pin before a direct change
+        // asks a delegate, including when a branch observation supplied it.
+        let entered_direct_gates = if row.direct
+            && decision == change::Decision::None
+            && let change::State::Gating { head, .. } = row.change.state
+        {
+            if let change::State::Gating { head: prior, .. } = effect_prior.state { head != prior } else { true }
+        } else {
+            false
+        };
+        let decision = if reread_base || entered_direct_gates {
+            change::Decision::Wait { until: Some(env.wall) }
+        } else {
+            decision
+        };
         match decision {
             change::Decision::Wait { .. } if crate::follow_check::asked(&row).is_some() => {
                 drive_check(d, env, row, pending, None, out);
@@ -8554,6 +8616,9 @@ fn decide_step(
                         close_refusal,
                     },
                 );
+                if entered_direct_gates {
+                    wake_once(out, row.task);
+                }
                 if let Some(closer) = acceptance_wait {
                     wake_once(out, closer);
                 }
@@ -9004,6 +9069,7 @@ fn change_facts(
     let (verification_bound, wait) = d.change_verification_settings(row);
     let verification = d.change_verification(row.task);
     let pull = match &pending.pull {
+        Some(_) if row.direct => change::Pull::Missing,
         Some(pull) if pull.merged.is_some() => change::Pull::Merged { commit: pull.merged.expect("checked merged") },
         Some(pull) if pull.state == skein_forge::api::State::Closed => change::Pull::Closed,
         Some(pull) => change::Pull::Open { head: pull.commit },
@@ -9023,9 +9089,10 @@ fn change_facts(
         None => crate::Requires { ci: true, up_to_date: true, pull_request: true },
     };
     let temper_dir = temper_dir::fact(d, row, pending);
-    let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;
+    let updates = !row.direct && (requires.up_to_date || temper_dir == change::TemperDir::Update);
     let window = crate::settle::window(d, row.task);
     change::Facts {
+        direct: row.direct,
         // Also used for reports; change policy supplies the current switch before judging.
         budgets: Budgets::On,
         copy_holder: copy_repair::live_holder(d, row),
@@ -9063,12 +9130,18 @@ fn change_facts(
         settled_prefix: d.settled_prefix(row.task),
         landing: d.landing_of(row.task),
         branch: pending.branch,
-        titled: !row.title.is_empty() || row.pull.is_some(),
+        titled: !row.title.is_empty() || (!row.direct && row.pull.is_some()),
         expected_base: base_tip,
         pull,
         ci: change::Ci {
             head: pending.branch.unwrap_or([0; 32]),
-            status: if has_ci && requires.ci { pending.ci } else { change::Status::Passed },
+            status: if row.direct {
+                change::Status::Unknown
+            } else if has_ci && requires.ci {
+                pending.ci
+            } else {
+                change::Status::Passed
+            },
         },
         execution: match &pending.execution {
             Some(gather) => Some(gather.reading()),
@@ -9077,7 +9150,11 @@ fn change_facts(
         execution_outage: outage::execution_gap(d, row.repository.forge, row.change.clock, env.wall),
         base_ci: change::Ci {
             head: base_tip,
-            status: if !has_ci || !requires.ci || row.base_repair { change::Status::Passed } else { pending.base_ci },
+            status: if row.direct || !has_ci || !requires.ci || row.base_repair {
+                change::Status::Passed
+            } else {
+                pending.base_ci
+            },
         },
         base_tip,
         base_read: pending.base_read.unwrap_or(base_tip),
@@ -9438,6 +9515,17 @@ fn change_write(
     limits: &Limits,
 ) -> Option<skein_forge::api::Write> {
     match effect {
+        change::Effect::Open
+        | change::Effect::Reopen
+        | change::Effect::Retarget
+        | change::Effect::Rerun { .. }
+        | change::Effect::Prepare { .. }
+        | change::Effect::Update { .. }
+        | change::Effect::Merge { .. }
+            if row.direct =>
+        {
+            None
+        }
         change::Effect::Rerun { head } => Some(skein_forge::api::Write::Rerun { attempt: failed.job(head)? }),
         change::Effect::Open if row.pull.is_some() => None,
         change::Effect::Open => {
@@ -10078,7 +10166,9 @@ fn fence_release_reads(d: &mut Domain, env: &Env<Limits>, row: &ChangeRow, out: 
         },
         out,
     );
-    if let Some(number) = row.pull {
+    if !row.direct
+        && let Some(number) = row.pull
+    {
         child(
             d,
             env,
@@ -10118,7 +10208,9 @@ fn fresh_release_reads(d: &mut Domain, env: &Env<Limits>, row: &ChangeRow, out: 
             out,
         );
     }
-    if let Some(number) = row.pull {
+    if !row.direct
+        && let Some(number) = row.pull
+    {
         child(
             d,
             env,
@@ -10137,6 +10229,9 @@ fn fresh_release_reads(d: &mut Domain, env: &Env<Limits>, row: &ChangeRow, out: 
 // Cancellation never writes to a pull whose merge is already recorded (domain/forge/change/README.md, 4).
 fn cancellation_pull(d: &Domain, task: u64) -> Option<u64> {
     let change = d.changes.get(&task)?;
+    if change.direct {
+        return None;
+    }
     // Keep the possible close until the fresh pull and merge facts can judge it.
     if !repository_fresh(d, change.repository) {
         return change.pull;
@@ -12254,7 +12349,7 @@ fn wake_pull_changes(
     facts: bool,
 ) {
     for (_, row) in &d.changes {
-        if row.frozen() || row.repository != repository || row.pull != Some(pull.number) {
+        if row.direct || row.frozen() || row.repository != repository || row.pull != Some(pull.number) {
             continue;
         }
         if !facts {
@@ -12321,7 +12416,7 @@ pub(crate) fn pull_changed(
     }
     let mut changed = List::with_capacity(env.limits.changes);
     for (_, row) in &d.changes {
-        if !row.frozen() && row.repository == resource.repository && row.pull == Some(pull.number) {
+        if !row.direct && !row.frozen() && row.repository == resource.repository && row.pull == Some(pull.number) {
             // A cancelled change's release closes its own pull (8.6): no drift.
             let cancelling = match d.releases.get(&row.task) {
                 Some(release) => release.ending == ReleaseEnding::Cancelled,
@@ -12370,7 +12465,7 @@ pub(crate) fn pull_changed(
     if changed_pull {
         let mut rows = List::with_capacity(env.limits.changes);
         for (_, row) in &d.changes {
-            if row.repository == resource.repository && row.pull == Some(pull.number) {
+            if !row.direct && row.repository == resource.repository && row.pull == Some(pull.number) {
                 rows.push(row.clone()).expect("retained changes");
             }
         }

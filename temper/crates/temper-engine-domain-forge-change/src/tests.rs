@@ -67,6 +67,7 @@ fn released(change: &Change, now: Wall) -> Change {
 
 pub(super) fn facts() -> Facts {
     Facts {
+        direct: false,
         budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         copy_repair: None,
@@ -154,6 +155,23 @@ fn decide(change: &Change, facts: &Facts, heard: &Heard) -> crate::Stepped {
 
 fn reading(execution: Execution) -> Reading {
     Reading { execution, run: 7, attempt: 1 }
+}
+
+#[test]
+fn a_direct_first_waits_indefinitely_instead_of_updating_or_merging() {
+    let mut row = change(State::First { head: HEAD, ready_since: at(0) });
+    row.owns_turn = true;
+    for (contains_base, mergeable) in [
+        (Status::Failed, Status::Passed),
+        (Status::Passed, Status::Failed),
+        (Status::Passed, Status::Passed),
+        (Status::Passed, Status::Unknown),
+    ] {
+        let f = Facts { direct: true, contains_base, mergeable, ..facts() };
+        let stepped = step(&row, &f, &heard(), at(100), &LIMITS);
+        assert_eq!(stepped.decision, Decision::Wait { until: None });
+        assert_eq!(stepped.change, row);
+    }
 }
 
 #[test]
@@ -1444,6 +1462,23 @@ fn ci_and_gate_repairs_clear_clean_predecessors_when_due() {
         assert_eq!(due.decision, Decision::Delegate(Delegate::Repair(why.clone())));
         assert!(due.change.clean.is_empty(), "{why:?}");
     }
+}
+
+#[test]
+fn a_deleted_direct_branch_holds_then_recreates_and_gates_the_last_head() {
+    let mut row = change(State::First { head: HEAD, ready_since: at(0) });
+    row.owns_turn = true;
+    let missing =
+        Facts { direct: true, branch: None, pull: Pull::Missing, drift: Some(Cause::BranchMissing), ..facts() };
+    let held = decide(&row, &missing, &heard());
+    assert_eq!(held.decision, Decision::Hold(Cause::BranchMissing));
+    let lifted = decide(&held.change, &missing, &Heard { released: true, ..heard() });
+    assert_eq!(lifted.decision, Decision::Effect(Effect::CreateBranch { head: HEAD }));
+    assert_eq!(lifted.change.state, State::Recreating { head: HEAD });
+    let recreated = Facts { branch: Some(HEAD), drift: None, ..missing };
+    let gated = decide(&lifted.change, &recreated, &Heard { effect: EffectResult::Made, ..heard() });
+    assert_eq!(gated.decision, Decision::None);
+    assert_eq!(gated.change.state, State::Gating { head: HEAD, asked: Box::new([]) });
 }
 
 #[test]

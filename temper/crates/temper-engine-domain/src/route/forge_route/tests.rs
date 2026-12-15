@@ -4178,6 +4178,7 @@ fn producer_read() -> super::forge_change::Facts {
     use super::forge_change::{self, Ci, Pull, Status};
     use skein_lib::Duration;
     forge_change::Facts {
+        direct: false,
         budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         copy_repair: None,

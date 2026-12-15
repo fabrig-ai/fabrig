@@ -302,6 +302,11 @@ fn step_wait(d: &Domain, env: &Env<Limits>, row: &ChangeRow, phase: u32, observe
         Some(PolicyWait::PlainChecking { since: start }) => (false, start == since),
         None => (false, false),
     };
+    if row.direct
+        && let State::First { .. } = row.change.state
+    {
+        return unbounded(phase, since, None, Unbounded::Standing);
+    }
     if let State::Queued { .. } = row.change.state {
         let first = first_in_queue(d, row, env.wall, &env.limits);
         return behind(phase, since, if first == Some(row.task) { None } else { first });

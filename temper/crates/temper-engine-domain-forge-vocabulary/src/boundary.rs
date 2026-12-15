@@ -1499,6 +1499,8 @@ pub enum FinishCheck {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    /// Whether this change was made without a pull request.
+    pub direct: bool,
     /// Taken at registration; old rows without it use their restored project's wait.
     pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
@@ -1662,6 +1664,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub direct: bool,
     pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
@@ -1809,6 +1812,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            direct,
             landing_wait,
             work,
             settling,
@@ -1898,6 +1902,7 @@ impl ChangeRow {
         } = self;
         (
             ChangeCold {
+                direct,
                 landing_wait,
                 work,
                 opened_source,
@@ -1995,6 +2000,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            direct,
             landing_wait,
             work,
             opened_source,
@@ -2088,6 +2094,7 @@ impl ChangeRow {
         assert_eq!(cold_task, task, "change parts name one task");
         change.capped_reviews = recorded_reviews(way_policy.as_deref(), &change.capped_reviews);
         Self {
+            direct,
             landing_wait,
             work,
             settling,

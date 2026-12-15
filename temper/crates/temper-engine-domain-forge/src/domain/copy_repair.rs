@@ -348,7 +348,7 @@ pub(super) fn result(
     };
     match answer {
         crate::jobs::Finish::Passed(Some(commit)) if commit == update.commit => {
-            row.change = change::take_pushed_head(row.change, commit, env.wall).change;
+            row.change = change::take_pushed_head(row.change, commit, env.wall, row.direct).change;
             row.checks = Some(super::head_checks::finished(commit));
             let repair = row.copy_landing_repair.take();
             row.regate = if commit == update.head {
@@ -422,7 +422,7 @@ fn refuse(
         // Surrender gives the failure back to repair policy after a fresh branch read.
         row.change.state = change::State::WaitingCopy { holder: update.holder, head, why: repair.why };
     } else {
-        row.change = change::take_pushed_head(row.change.clone(), head, env.wall).change;
+        row.change = change::take_pushed_head(row.change.clone(), head, env.wall, row.direct).change;
     }
 }
 

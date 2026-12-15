@@ -52,7 +52,7 @@ CappedReview: ceilings encoded=57 decoded=0; at_most(3) encoded=57 decoded=0
 Change: ceilings encoded=217962 decoded=233024; at_most(3) encoded=1284 decoded=861
 ChangeCi: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
 ChangeClaim: ceilings encoded=527 decoded=512; at_most(3) encoded=18 decoded=3
-ChangeCold: ceilings encoded=3307728 decoded=3335084; at_most(3) encoded=1378 decoded=2196
+ChangeCold: ceilings encoded=3307729 decoded=3335084; at_most(3) encoded=1379 decoded=2196
 ChangeEnding: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 ChangeFailure: ceilings encoded=1048580 decoded=1048576; at_most(3) encoded=7 decoded=3
 ChangeFollows: ceilings encoded=32776 decoded=32768; at_most(3) encoded=104 decoded=96

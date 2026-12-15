@@ -255,7 +255,7 @@ fn a_round_without_a_pull_reviews_its_members_prefix_against_the_train_tip() {
 
 #[test]
 fn a_direct_gate_decision_pins_the_merge_base_before_offering_the_delegate() {
-    use skein_forge::api::{Check, CommitMessage, Op};
+    use skein_forge::api::{CommitMessage, Op};
     const GATE: u64 = 9;
     let mut domain = fixtures::adopted_domain();
     let clock = fixtures::gather_clock();
@@ -273,21 +273,14 @@ fn a_direct_gate_decision_pins_the_merge_base_before_offering_the_delegate() {
         eager: true,
     }]);
     outputs(&mut domain, Event::Change { row });
+    domain.changes.get_mut(&CHANGE).unwrap().direct = true;
     fixtures::settle_home_reads(&mut domain, &clock, TIP);
     step(&mut domain, &clock, fixtures::change_step(), &mut Queue::uncapped());
     let range = |id| Answer::Commits {
         commits: Box::new([CommitMessage { id, time: 0, parents: Box::new([]), message: Box::new([]) }]),
         more: false,
     };
-    for answer in [
-        Ok(Answer::Commit(HEAD)),
-        Ok(Answer::Commit(TIP)),
-        Err(Error::Missing),
-        Ok(fixtures::checks(Check::Passed)),
-        Ok(fixtures::checks(Check::Passed)),
-        Ok(range(TIP)),
-        Ok(range(HEAD)),
-    ] {
+    for answer in [Ok(Answer::Commit(HEAD)), Ok(Answer::Commit(TIP)), Ok(range(TIP)), Ok(range(HEAD))] {
         let out = fixtures::answer_next_at(&mut domain, &clock, answer);
         for request in &out {
             assert!(!matches!(request, Request::ChangeDecision { .. }));

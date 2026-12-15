@@ -288,6 +288,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
     let mut result = forge::ChangeResult::empty();
     result.head = Some(head);
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: Some(forge::WorkLanding { piece: forge::ChangeFrom { task, title: title.into() }, inside: None }),
         settling: false,

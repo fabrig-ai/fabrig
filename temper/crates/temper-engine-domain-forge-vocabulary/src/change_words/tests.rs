@@ -476,6 +476,7 @@ fn a_review_never_starts_with_a_cut_pull_identity() {
 #[test]
 fn a_direct_review_names_both_commits_before_lens_verdict_and_title() {
     let (mut row, gate) = lensed_review();
+    row.direct = true;
     row.pull = None;
     let parameters =
         [super::tasks::Parameter::Bytes { name: super::REVIEW_BASE_PARAMETER, value: COMMITS[0].1.into() }];
@@ -1335,6 +1336,7 @@ fn preservation_words_yield_to_the_current_request_and_answers() {
 fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
     use super::{forge, forge_change as change};
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,

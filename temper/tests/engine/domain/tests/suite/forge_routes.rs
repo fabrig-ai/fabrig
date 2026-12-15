@@ -217,6 +217,7 @@ pub(crate) mod merge_job;
 mod plain_change;
 
 mod contained_landing;
+mod direct_change;
 #[path = "forge_routes/held_change.rs"]
 mod held_change;
 #[path = "forge_routes/landing.rs"]

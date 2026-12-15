@@ -334,8 +334,8 @@ pub fn change_names(forge: &forge::Domain, limits: &Limits, row: &forge::ChangeR
         forge: row.repository.forge,
         repository: row.repository.repository,
         what: match row.pull {
-            Some(number) => forge::What::Pull(number),
-            None => branch_what(&row.base, limits.forge.name_bytes)?,
+            Some(number) if !row.direct => forge::What::Pull(number),
+            Some(_) | None => branch_what(&row.base, limits.forge.name_bytes)?,
         },
     };
     Some(if row.change.last_head.is_some() || forge.branch_head(&branch).is_some() {

@@ -3170,6 +3170,13 @@ impl World {
         self.restart_same();
     }
 
+    /// Install a home file with explicitly written rules before adoption.
+    pub fn configure_home_landing_file(&mut self, project: u32, body: &[u8]) {
+        assert_eq!(self.env.now, Time::ZERO);
+        assert!(self.root.forge().home(project).is_none(), "the home file precedes adoption");
+        self.stage_fixture_landing(project, body.into());
+    }
+
     fn write_fixture_landing(&mut self, project: u32) {
         let body = self.landing_files.get(&project).expect("project files").landing_file();
         self.stage_fixture_landing(project, body);

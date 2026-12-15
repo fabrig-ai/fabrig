@@ -216,6 +216,23 @@ fn a_change_layout_without_source_or_kept_defaults_both_to_none() {
 }
 
 #[test]
+fn a_change_cold_without_direct_keeps_its_pull_request_route() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+
+    let current = store_layout();
+    let before = current.replacen(" direct: bool = false", "", 1);
+    assert_ne!(before, current);
+    let mut row = fixtures::change_row(State::Opening { requested: false });
+    row.direct = true;
+    let stored = fixtures::change_cold(row.clone());
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(&crate::records::encode(&stored), &bounds), Ok(stored.clone()));
+    row.direct = false;
+    assert_eq!(read_earlier_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+}
+
+#[test]
 fn a_change_cold_without_gate_models_defaults_them_to_none() {
     use super::fixtures;
     use temper_engine_domain_forge_change::State;
@@ -1995,6 +2012,7 @@ fn documents_and_change_rows_from_before_offer_documents_read_without_a_source_o
             b"change_cold".as_slice(),
             d::Stored::ChangeCold(Box::new(cold.clone())),
             d::Stored::ChangeCold(Box::new(d::ChangeCold {
+                direct: false,
                 landing_wait: None,
                 work: None,
                 handed_documents: Some(d::HandedDocuments { task: 10, commit: [4; 32] }),

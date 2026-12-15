@@ -325,6 +325,7 @@ pub fn start(
         let claims = forge.body_claims(context.project, provider, &body);
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
+                direct: false,
                 landing_wait: None,
                 work: forge::WorkLanding::from_context(context),
                 settling: false,

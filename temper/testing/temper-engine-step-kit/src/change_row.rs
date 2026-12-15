@@ -4,6 +4,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
     use temper_engine_domain_forge as forge;
     use temper_engine_domain_forge_change as change;
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
