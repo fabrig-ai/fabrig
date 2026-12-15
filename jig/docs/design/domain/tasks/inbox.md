@@ -11,7 +11,7 @@ and read.
   committing what it read leaves it for the next.
 - **Bounded, with every message admitted at one entrance.** An inbox
   holds at most a configured number of messages and bytes, and every
-  kind of message is admitted in one of three ways:
+  kind of message is admitted in one of four ways:
   - *room kept:* one result from each live delegate, one answer to each
     open question it asked, one notice with up to 256 bytes of answer
     words for each question it received for its person, one notice of
