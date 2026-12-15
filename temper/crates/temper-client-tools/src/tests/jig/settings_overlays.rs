@@ -286,6 +286,115 @@ fn stacked_overlays_join_and_conflicts_name_both_files_and_items() {
     let answer = root.answer(call).expect("bad file");
     assert!(String::from_utf8_lossy(&answer.stderr).contains("settings file bad.json item 1: oops: unknown member"));
 }
+fn overlay_phases(later: Option<&str>, subagent: Option<&str>) -> serde_json::Value {
+    let base = serde_json::from_slice::<serde_json::Value>(&charter_file("[]")).expect("charter file");
+    let mut model = base["items"][0]["set"]["model"].clone();
+    let mut literal = serde_json::json!({});
+    if let Some(name) = later {
+        model["name"] = name.into();
+        literal["later"] = serde_json::json!({"model": model, "alternatives": [], "subagents": []});
+    }
+    if let Some(name) = subagent {
+        model["name"] = name.into();
+        literal["subagents"] = serde_json::json!([model]);
+    }
+    literal
+}
+
+#[test]
+fn stacking_overlays_keeps_omitted_phase_members_and_takes_null() {
+    let first = overlay_phases(Some("first-later"), Some("first-subagent"));
+    let a = file(5, &first.to_string());
+    for (second, clear) in [(r#"{"shell":true}"#, false), (r#"{"later":null}"#, true)] {
+        let b = file(5, second);
+        let (root, call) = submit(vec![input("a.json", &a, vec![]), input("b.json", &b, vec![])]);
+        let items = &change(&root, call).items;
+        assert_eq!(items.len(), 1);
+        let joined = overlay(items.get(0).expect("joined overlay"));
+        assert_eq!(joined.subagents, Some(Some(list([phase_model("first-subagent")]))));
+        let later = joined.later.as_ref().expect("later replaced");
+        if clear {
+            assert!(later.is_none());
+        } else {
+            assert_eq!(later.as_ref().expect("kept later").model, phase_model("first-later"));
+        }
+    }
+}
+
+#[test]
+fn shown_phase_overlays_distinguish_omission_clearing_and_replacement() {
+    use settings_form::view::{SettingEdit, SettingSet, SettingValue};
+
+    let (setting, c::SettingValue::Charter(mut default)) = values().remove(0) else { panic!("charter") };
+    default.subagents = Some(list([phase_model("default-subagent")]));
+    default.later =
+        Some(c::CharterLater { model: phase_model("default-later"), alternatives: list([]), subagents: None });
+    let replacement = overlay_phases(Some("replacement-later"), Some("replacement-subagent"));
+    for (mut literal, replaces) in [
+        (serde_json::json!({}), "model"),
+        (serde_json::json!({"later": null}), "model, later"),
+        (serde_json::json!({"subagents": null}), "model, subagents"),
+        (replacement.clone(), "model, subagents, later"),
+    ] {
+        let first = overlay_phases(Some("replacement-main"), None);
+        literal["model"] = first["later"]["model"].clone();
+        let bytes = file(3, &literal.to_string());
+        let form = settings_form::file::decode(&bytes, &settings_form::Limits::standard()).expect("overlay form");
+        let SettingEdit::Set(SettingSet { value: SettingValue::Overlay(expected) }) = &form.get(0).expect("item").edit
+        else {
+            panic!("overlay form item");
+        };
+        let wire = settings_form::wire::wire_overlay(expected);
+        assert_eq!(settings_form::wire::restore_overlay(&wire).expect("wire overlay"), **expected);
+
+        let (root, call) = submit(vec![input("overlay.json", &bytes, vec![])]);
+        let v = overlay(change(&root, call).items.get(0).expect("overlay")).clone();
+        let want_later = literal.get("later").map(|v| {
+            (!v.is_null()).then(|| c::CharterLater {
+                model: phase_model("replacement-later"),
+                alternatives: list([]),
+                subagents: Some(list([])),
+            })
+        });
+        let want_subagents =
+            literal.get("subagents").map(|v| (!v.is_null()).then(|| list([phase_model("replacement-subagent")])));
+        assert_eq!(v.later, want_later);
+        assert_eq!(v.subagents, want_subagents);
+
+        // The jig read supplies the effective value and the stored overlay separately.
+        let mut effective = default.clone();
+        effective.model = v.model.clone().expect("model override");
+        effective.subagents = want_subagents.unwrap_or_else(|| default.subagents.clone());
+        effective.later = want_later.unwrap_or_else(|| default.later.clone());
+        let doc = c::ReadValue::Setting(Box::new(c::SettingDocument {
+            project: None,
+            setting,
+            revision: 5,
+            value: Some(c::SettingValue::Charter(effective)),
+            overlay: Some(Box::new(v.clone())),
+            application: None,
+            proposed: None,
+        }));
+        let text = read(&["settings", "show", "charter", "3"], doc.clone());
+        assert!(String::from_utf8_lossy(&text.stdout).contains(&format!("\noverlay replaces: {replaces}\n")));
+        let json = read(&["settings", "show", "charter", "3", "--json"], doc);
+        let shown: serde_json::Value = serde_json::from_slice(&json.stdout).expect("JSON show");
+        for (member, fallback, replaced) in
+            [("subagents", "default-subagent", "replacement-subagent"), ("later", "default-later", "replacement-later")]
+        {
+            assert_eq!(shown["overlay"].get(member), literal.get(member));
+            let effective = shown["value"].get(member);
+            match literal.get(member) {
+                None => assert!(effective.expect("default").to_string().contains(fallback)),
+                Some(v) if v.is_null() => assert!(effective.is_none(), "cleared {member}"),
+                Some(_) => assert!(effective.expect("replacement").to_string().contains(replaced)),
+            }
+        }
+        let (root, call) = submit(vec![input("copied.json", &file(3, &shown["overlay"].to_string()), vec![])]);
+        assert_eq!(overlay(change(&root, call).items.get(0).expect("copied")), &v);
+    }
+}
+
 #[test]
 fn shown_overlay_marks_and_literal_json_apply_back_and_inventory_origin() {
     let (root, call) = submit(vec![input(

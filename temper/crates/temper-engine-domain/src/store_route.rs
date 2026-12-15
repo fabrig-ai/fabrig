@@ -324,6 +324,9 @@ pub(crate) fn observe_row(domain: &mut Domain, env: &Env<Limits>, row: &jig_doma
     use jig_domain_core::{CoreRecord, Record};
     use jig_domain_core_vocabulary::settings;
 
+    if let Some(rehearsal) = &mut domain.rehearsal {
+        rehearsal.restored(row);
+    }
     // Forge restoration checks the held set before the settings Revision notice at open.
     if let Record::Core(CoreRecord::Settings(settings::Record::ProjectCharters(set))) = row {
         domain.work_settings.keep(set.clone());

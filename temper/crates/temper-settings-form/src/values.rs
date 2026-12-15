@@ -18,6 +18,8 @@ pub fn encode_overlay(value: &c::Overlay, out: &mut Encoder) {
         b"rest",
         b"model",
         b"alternatives",
+        b"subagents",
+        b"later",
         b"inspect",
         b"modify",
         b"shell",
@@ -74,11 +76,25 @@ fn encode_overlay_member(name: &[u8], overlay: &c::Overlay, out: &mut Encoder) {
         b"alternatives" => {
             if let Some(value) = &overlay.alternatives {
                 out.key(name);
-                out.array_start();
-                for value in value {
-                    encode_setting_model(value, out);
+                encode_models(value.as_slice(), out);
+            }
+        }
+        b"subagents" => {
+            if let Some(value) = &overlay.subagents {
+                out.key(name);
+                match value {
+                    Some(models) => encode_models(models.as_slice(), out),
+                    None => out.null(),
                 }
-                out.array_end();
+            }
+        }
+        b"later" => {
+            if let Some(value) = &overlay.later {
+                out.key(name);
+                match value {
+                    Some(later) => encode_charter_later(later, out),
+                    None => out.null(),
+                }
             }
         }
         b"inspect" => {
@@ -250,6 +266,28 @@ pub(super) fn encode_setting_name(name: Option<&[u8]>, out: &mut Encoder) {
     }
 }
 
+fn encode_models(models: &[c::SettingModel], out: &mut Encoder) {
+    out.array_start();
+    for model in models {
+        encode_setting_model(model, out);
+    }
+    out.array_end();
+}
+fn encode_subagents(value: Option<&skein_lib::List<c::SettingModel>>, out: &mut Encoder) {
+    if let Some(models) = value {
+        out.key(b"subagents");
+        encode_models(models.as_slice(), out);
+    }
+}
+fn encode_charter_later(value: &c::CharterLater, out: &mut Encoder) {
+    out.object_start();
+    out.key(b"model");
+    encode_setting_model(&value.model, out);
+    out.key(b"alternatives");
+    encode_models(value.alternatives.as_slice(), out);
+    encode_subagents(value.subagents.as_ref(), out);
+    out.object_end();
+}
 pub fn encode_charter(value: &c::Charter, out: &mut Encoder) {
     out.object_start();
     encode_setting_name(value.name.as_deref(), out);
@@ -274,11 +312,12 @@ pub fn encode_charter(value: &c::Charter, out: &mut Encoder) {
     out.key(b"model");
     encode_setting_model(&value.model, out);
     out.key(b"alternatives");
-    out.array_start();
-    for value in &value.alternatives {
-        encode_setting_model(value, out);
+    encode_models(value.alternatives.as_slice(), out);
+    encode_subagents(value.subagents.as_ref(), out);
+    if let Some(later) = &value.later {
+        out.key(b"later");
+        encode_charter_later(later, out);
     }
-    out.array_end();
     out.key(b"inspect");
     out.boolean(value.inspect());
     out.key(b"modify");

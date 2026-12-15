@@ -1,4 +1,5 @@
 //! A host's charter allowance and brief room (jig/docs/design/domain/engine/peers.md, 5.1).
+use super::wake_models;
 use crate::{Charter, ToolFamilies};
 use jig_domain_tasks::Reasons;
 use skein_lib::len_u64;
@@ -194,10 +195,11 @@ impl HostPart {
                 bytes = bytes.saturating_add(cost);
             }
         }
-        if policy.agents && !policy.alternatives.is_empty() {
+        let (_, [alternatives, subagents]) = wake_models(policy, wake);
+        let mut rest = alternatives.len().saturating_add(subagents.len());
+        if policy.agents && rest != 0 {
             bytes = bytes.saturating_add(self.text.alternatives_frame);
-            let mut rest = policy.alternatives.len();
-            for model in &policy.alternatives {
+            for model in alternatives.iter().chain(subagents) {
                 bytes =
                     bytes.saturating_add(len_u64(model.name.len())).saturating_add(self.text.alternative_name_frame);
                 rest = rest.saturating_sub(1);
@@ -211,11 +213,17 @@ impl HostPart {
         bytes
     }
 
-    fn common_fixed(&self, charter: &Charter, declarations: Cost) -> Cost {
+    fn fixed_on_wake(&self, charter: &Charter, declarations: Cost, wake: Reasons) -> Cost {
         let policy = &charter.policy;
         let mut bytes = len_u64(policy.instructions.len());
+        for part in &charter.parts {
+            if part.on.meets(wake) {
+                bytes = bytes.saturating_add(part_bytes(&part.instructions));
+            }
+        }
         let mut cost = self.fixed.plus(declarations);
-        for model in core::iter::once(&policy.model).chain(policy.alternatives.iter()) {
+        let (main, [alternatives, subagents]) = wake_models(policy, wake);
+        for model in core::iter::once(main).chain(alternatives).chain(subagents) {
             bytes = bytes.saturating_add(len_u64(model.name.len()));
             if let Some(effort) = &model.effort {
                 bytes = bytes.saturating_add(len_u64(effort.len()));
@@ -232,15 +240,18 @@ impl HostPart {
                 bytes = bytes.saturating_add(len_u64(name.len()));
             }
         }
-        for _ in &policy.alternatives {
+        for _ in alternatives.iter().chain(subagents) {
             cost = cost.plus(self.model);
         }
         cost.plus(Cost { rendered: 0, owned: bytes, encoded: bytes })
     }
 
     fn fixed_refusal(&self, charter: &Charter, declarations: Cost) -> Option<Fixed> {
-        let common = self.common_fixed(charter, declarations);
-        let [owned, encoded] = largest_wakes(charter, common);
+        let [first, later] = WAKES;
+        let first = (first, self.fixed_on_wake(charter, declarations, first));
+        let later = (later, self.fixed_on_wake(charter, declarations, later));
+        let owned = largest((first.0, first.1.owned), (later.0, later.1.owned));
+        let encoded = largest((first.0, first.1.encoded), (later.0, later.1.encoded));
         let measures = [(Measure::Owned, owned, self.floor.owned), (Measure::Encoded, encoded, self.floor.encoded)];
         for (measure, (wake, bytes), _) in measures {
             if bytes > self.allowance {
@@ -272,25 +283,6 @@ fn part_bytes(instructions: &[u8]) -> u64 {
 const WAKES: [Reasons; 2] =
     [Reasons(Reasons::ALL.0 & !Reasons::NOTHING_AWAITED.0), Reasons(Reasons::ALL.0 & !Reasons::FIRST.0)];
 
-fn largest_wakes(charter: &Charter, common: Cost) -> [(Reasons, u64); 2] {
-    let [first, _] = WAKES;
-    let mut owned = (first, common.owned);
-    let mut encoded = (first, common.encoded);
-    for wake in WAKES {
-        let mut bytes = 0_u64;
-        for part in &charter.parts {
-            if part.on.meets(wake) {
-                bytes = bytes.saturating_add(part_bytes(&part.instructions));
-            }
-        }
-        let owned_bytes = common.owned.saturating_add(bytes);
-        let encoded_bytes = common.encoded.saturating_add(bytes);
-        if owned_bytes > owned.1 {
-            owned = (wake, owned_bytes);
-        }
-        if encoded_bytes > encoded.1 {
-            encoded = (wake, encoded_bytes);
-        }
-    }
-    [owned, encoded]
+fn largest(first: (Reasons, u64), later: (Reasons, u64)) -> (Reasons, u64) {
+    if later.1 > first.1 { later } else { first }
 }

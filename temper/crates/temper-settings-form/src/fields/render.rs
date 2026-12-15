@@ -74,7 +74,7 @@ fn write(forms: &[Form], fields: &[Field], limits: &Limits, out: &mut Text) {
                     out.put(b"`");
                 }
             }
-            out.put(b".\n\n");
+            out.put(b". Omitted follows the default; null clears nullable replacements.\n\n");
         }
         for field in fields {
             if field.shape != form.shape {

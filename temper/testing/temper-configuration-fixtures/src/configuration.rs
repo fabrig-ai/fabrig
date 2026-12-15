@@ -123,7 +123,7 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     value.temper_over("forge.client.answer_bytes", 65_536_u64);
     value.temper_over("forge.client.op_bytes", 512_u64);
     value.temper_over("forge_component.body_bytes", 16_384_u64);
-    value.temper_over("root.journal.run_bytes", 32_768_u64);
+    value.temper_over("root.journal.run_bytes", 36_864_u64);
     value.temper_over("forge.name_bytes", 64_u64);
     value.temper_over("forge.judge_projects", 3_u64);
     value.temper_over("forge.landing_members", 3_u64);
@@ -154,7 +154,7 @@ pub fn use_stock(value: &mut temper_playground::documents::Configuration) {
     }
     temper_playground::documents::settings::strip_models(value);
     value.jig_over("authority.roles", 4);
-    value.jig_over("core.run_bytes", 32_768);
+    value.jig_over("core.run_bytes", 36_864);
     value.jig_over("tasks.charters", charters);
     value.jig_over("core.templates", 7);
     value.jig_over("authority.executors", executors);
@@ -180,7 +180,7 @@ pub fn cluster_limits(value: &mut temper_playground::documents::Configuration, t
         ("core.load_slots", 8),
         ("core.policy_bytes", 8192),
         ("core.resume_bytes", 4_194_304),
-        ("core.run_bytes", 32_768),
+        ("core.run_bytes", 36_864),
         ("core.templates", 7),
         ("documents.chips", 2),
         ("documents.lines", 12),

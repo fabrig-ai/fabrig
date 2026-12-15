@@ -1,10 +1,22 @@
 //! Charter room in codec-independent sizes (jig/docs/design/domain/engine/peers.md, 5.1).
 use crate::{self as core, engine::party, settings};
 use alloc::boxed::Box;
+use jig_domain_tasks::Reasons;
 use skein_lib::{Decimal, List, ReplyTo, len_u64};
 
 mod host_part;
+#[cfg(test)]
+mod tests;
 pub use host_part::{Cost, DeclarationOverride, Fixed, HostPart, Measure, Refusal, Rendered, RenderedText};
+
+/// The judged main and alternative lists on a wake (domain/tasks/models.md, 6).
+/// An alternative in both lists is counted twice.
+#[must_use]
+pub fn wake_models(policy: &core::RunPolicy, wake: Reasons) -> (&core::Model, [&[core::Model]; 2]) {
+    let later = policy.takes_later(wake.meets(Reasons::FIRST));
+    let (main, alternatives) = policy.order(later);
+    (main, [alternatives, policy.phase_subagents(later).unwrap_or(&[])])
+}
 
 /// Encoded parts and their ceilings, supplied by the application's charter protocol.
 #[derive(Clone, Hash, Debug)]
@@ -115,9 +127,13 @@ impl Room {
         models: &[settings::CatalogueModel],
         added: Option<&[u8]>,
     ) -> Option<u64> {
-        let mut widest = self.model_bound(&charter.policy.model)?;
-        for model in &charter.policy.alternatives {
-            widest = widest.max(self.model_bound(model)?);
+        let mut widest = 0;
+        let mut named = 0_u32;
+        for list in charter.policy.model_lists() {
+            for model in list {
+                widest = widest.max(self.model_bound(model)?);
+                named = named.checked_add(1)?;
+            }
         }
         let mut offered = 0_u32;
         for row in models {
@@ -133,7 +149,6 @@ impl Room {
             // Model additions start at standard speed with no efforts.
             widest = widest.max(self.model.bound(count(name), 0, 0, 0, 0)?);
         }
-        let named = u32::try_from(charter.policy.alternatives.len()).ok()?.checked_add(1)?;
         let allowed = if charter.rest { named.max(self.alternatives.checked_add(1)?) } else { named };
         // A task's subagents can name its main model again. Count the main
         // once, then the widest choice for every allowed subagent.
@@ -361,12 +376,14 @@ fn count(bytes: &[u8]) -> u32 {
 }
 
 fn offers(charter: &core::Charter, name: &[u8]) -> bool {
-    if charter.rest || charter.policy.model.name.as_ref() == name {
+    if charter.rest {
         return true;
     }
-    for model in &charter.policy.alternatives {
-        if model.name.as_ref() == name {
-            return true;
+    for list in charter.policy.model_lists() {
+        for model in list {
+            if model.name.as_ref() == name {
+                return true;
+            }
         }
     }
     false

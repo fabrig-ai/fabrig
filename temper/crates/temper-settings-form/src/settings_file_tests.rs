@@ -69,7 +69,7 @@ fn a_settings_file_refuses_one_past_the_alternatives_ceiling() {
     let bytes = render_charter(&charter_with_alternatives(CHARTER_ALTERNATIVES + 1));
     assert_eq!(
         file::decode(&bytes, &Limits::standard()).unwrap_err().as_ref(),
-        b"settings file item 1: charter_alternatives: at most 63"
+        b"settings file item 1: charter.alternatives: at most 63"
     );
 }
 
@@ -152,6 +152,104 @@ fn a_shown_charter_with_a_wake_policy_applies_unchanged() {
         assert_eq!(charter(&printed), value);
     }
 }
+const MODEL: &[u8] = br#"{"dialect":1,"endpoint":1,"program":null,"name":"phase-model","window":8192,"output":1024,"input_price":1,"cached_price":1,"cache_write_price":null,"output_price":1,"price_unit":1000,"efforts":[],"effort":null}"#;
+const BAD_EFFORT: &[u8] = br#"{"dialect":1,"endpoint":1,"program":null,"name":"phase-model","window":8192,"output":1024,"input_price":1,"cached_price":1,"cache_write_price":null,"output_price":1,"price_unit":1000,"efforts":[],"effort":9}"#;
+
+#[test]
+fn a_shown_charter_with_both_model_phases_applies_unchanged() {
+    let value = charter(&charter_file(&joined(&[
+        br#", "subagents":["#,
+        MODEL,
+        br#"], "later":{"model":"#,
+        MODEL,
+        br#", "alternatives":["#,
+        MODEL,
+        br#"], "subagents":["#,
+        MODEL,
+        b"]}",
+    ])));
+    let later = value.later.as_ref().expect("later phase");
+    assert_eq!(later.model.name.bytes(), b"phase-model");
+    assert_eq!(later.alternatives.get(0).expect("later alternative"), &later.model);
+    for subagents in [&value.subagents, &later.subagents] {
+        assert_eq!(subagents.as_ref().expect("subagents named").as_slice(), core::slice::from_ref(&later.model));
+    }
+    let wire = crate::wire::settings_wire_charter(&value);
+    assert_eq!(crate::wire::settings_restore_charter(&wire).expect("wire charter"), value);
+    assert_eq!(charter(&render_charter(&value)), value);
+
+    let absent = charter(&charter_file(b""));
+    assert_eq!(charter(&charter_file(br#", "subagents":null, "later":null"#)), absent);
+    for member in [b"".as_slice(), br#", "subagents":null"#] {
+        let minimal = charter(&charter_file(&joined(&[br#", "later":{"model":"#, MODEL, member, b"}"])));
+        assert!(minimal.subagents.is_none());
+        let later = minimal.later.as_ref().expect("later phase");
+        assert!(later.alternatives.is_empty());
+        assert!(later.subagents.is_none());
+        assert!(skein_lib::bytes::find(&render_charter(&minimal), br#""subagents":"#).is_none());
+    }
+    let empty = charter(&charter_file(br#", "subagents":[]"#));
+    assert!(empty.subagents.as_ref().expect("explicit list").is_empty());
+    assert_eq!(charter(&render_charter(&empty)), empty);
+}
+
+#[test]
+fn charter_phase_refusals_name_the_nested_member_and_index() {
+    for (members, expected) in [
+        (br#", "later":{}"#.as_slice().into(), b"charter.later.model: missing member".as_slice()),
+        (
+            joined(&[br#", "later":{"model":"#, MODEL, br#", "alternatives":["#, BAD_EFFORT, b"]}"]),
+            b"charter.later.alternatives[0].effort: expected string",
+        ),
+        (
+            joined(&[br#", "later":{"model":"#, MODEL, br#", "subagents":["#, MODEL, b",", BAD_EFFORT, b"]}"]),
+            b"charter.later.subagents[1].effort: expected string",
+        ),
+        (
+            joined(&[br#", "subagents":["#, MODEL, b",", MODEL, b"]"]),
+            br#"charter.subagents[1].name: "phase-model" twice"#,
+        ),
+        (
+            joined(&[br#", "later":{"model":"#, MODEL, br#", "alternatives":["#, MODEL, b",", MODEL, b"]}"]),
+            br#"charter.later.alternatives[1].name: "phase-model" twice"#,
+        ),
+        (
+            joined(&[br#", "later":{"model":"#, MODEL, br#", "subagents":["#, MODEL, b",", MODEL, b"]}"]),
+            br#"charter.later.subagents[1].name: "phase-model" twice"#,
+        ),
+    ] {
+        let error = file::decode(&charter_file(&members), &Limits::standard()).expect_err("malformed charter");
+        assert_eq!(error, joined(&[b"settings file item 1: ", expected]));
+    }
+    let overlay = joined(&[
+        br#"{"items":[{"setting":{"kind":"charter","number":5},"overlay":{"later":{"model":"#,
+        MODEL,
+        br#", "subagents":["#,
+        BAD_EFFORT,
+        b"]}}}]}",
+    ]);
+    assert_eq!(
+        file::decode(&overlay, &Limits::standard()).unwrap_err().as_ref(),
+        b"settings file item 1: overlay.later.subagents[0].effort: expected string"
+    );
+}
+
+#[test]
+fn each_charter_phase_list_uses_the_alternatives_bound() {
+    let mut limits = Limits::standard();
+    limits.settings.charter_alternatives = 1;
+    for (prefix, suffix, path) in [
+        (br#", "subagents":["#.as_slice().into(), b"]".as_slice(), b"charter.subagents".as_slice()),
+        (joined(&[br#", "later":{"model":"#, MODEL, br#", "alternatives":["#]), b"]}", b"charter.later.alternatives"),
+        (joined(&[br#", "later":{"model":"#, MODEL, br#", "subagents":["#]), b"]}", b"charter.later.subagents"),
+    ] {
+        let _items = file::decode(&charter_file(&joined(&[&prefix, MODEL, suffix])), &limits).expect("list at bound");
+        let error = file::decode(&charter_file(&joined(&[&prefix, MODEL, b",", MODEL, suffix])), &limits)
+            .expect_err("list past bound");
+        assert_eq!(error, joined(&[b"settings file item 1: ", path, b": at most 1"]));
+    }
+}
+
 fn encode_file(value: &c::Charter, out: &mut Encoder) {
     out.object_start();
     out.key(b"items");

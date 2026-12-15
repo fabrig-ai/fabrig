@@ -214,6 +214,53 @@ pub(crate) fn proposal(
     proposal_items(name.completion, name.position, against, reason, items, configured, more)
 }
 
+#[cfg(test)]
+mod proposal_tests {
+    use super::*;
+
+    #[test]
+    fn propose_settings_sends_both_charter_phases_to_jig() {
+        let bytes = br#"{
+            "against": 1,
+            "reason": "Choose a later coordinator model",
+            "items": [{
+                "setting": {"kind": "charter", "number": 5},
+                "set": {
+                    "number": 5, "instructions": "coordinate", "waiting": 1, "resume": false,
+                    "turns": 2, "time": 2, "reserve_turns": 1, "reserve_time": 1,
+                    "model": {"dialect": 1, "endpoint": 1, "program": null, "name": "first", "window": 8192,
+                        "output": 1024, "input_price": 1, "cached_price": 1, "cache_write_price": null,
+                        "output_price": 1, "price_unit": 1000, "efforts": ["high"], "effort": "high"},
+                    "alternatives": [], "subagents": [],
+                    "later": {
+                        "model": {"dialect": 1, "endpoint": 1, "program": null, "name": "next", "window": 8192,
+                            "output": 1024, "input_price": 1, "cached_price": 1, "cache_write_price": null,
+                            "output_price": 1, "price_unit": 1000, "efforts": ["medium"], "effort": "medium"},
+                        "subagents": []
+                    },
+                    "inspect": true, "modify": false, "shell": false, "agents": false,
+                    "call_timeout": 1, "hosts": "both", "spend": 100, "documents": []
+                }
+            }]
+        }"#;
+        let name = run::CallName { activation: 7, completion: 2, position: 1 };
+        let Decoded::Call(call) = proposal(name, bytes, &[], &[]).expect("agent proposal") else {
+            panic!("proposal sent to jig");
+        };
+        let engine::Tool::ProposeSettings { items, .. } = call.tool else { panic!("settings tool") };
+        let [item] = items.as_ref() else { panic!("one item") };
+        assert_eq!(item.setting, s::Setting::Charter(5));
+        let s::Edit::Set(s::Value::Charter(charter)) = &item.edit else { panic!("whole charter") };
+        assert_eq!(charter.policy.model.name.as_ref(), b"first");
+        assert_eq!(charter.policy.subagents.as_deref(), Some([].as_slice()));
+        let later = charter.policy.later.as_ref().expect("later sent to jig");
+        assert_eq!(later.model.name.as_ref(), b"next");
+        assert_eq!(later.model.effort.as_deref(), Some(b"medium".as_slice()));
+        assert!(later.alternatives.is_empty());
+        assert_eq!(later.subagents.as_deref(), Some([].as_slice()));
+    }
+}
+
 /// Decode an authorized, revision-checked note's whole settings file through
 /// the same parser and validation as inline proposals (domain/agent/agents.md, 1).
 pub fn settings_note(call: engine::Call, bytes: &[u8], configured: &[s::CatalogueModel]) -> Result<Decoded, Problem> {

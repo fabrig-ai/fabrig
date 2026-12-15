@@ -21,7 +21,12 @@ setting's value kept over a charter's default, is jig's
     gives it and each optional: a member named replaces the default's
     whole, a member left out follows it (jig's
     `domain/engine/overlays.md`, 1). So `"shell": true` turns the shell
-    on and `"documents": []` leaves none;
+    on and `"documents": []` leaves none. `subagents` and `later` may
+    also be named `null`, which clears the default's: `"later": null`
+    leaves the charter one phase and `"subagents": null` gives its runs'
+    sub-agents as its order's others, so an overlay of `model` and
+    `alternatives` alone keeps the default's `later`
+    (`../../draft/charter-models.md`, 6);
   - *the text it adds:* either `charters`, a nonempty list of
     directories, each a set of charter files (2), or the text itself,
     `instructions`, a string, and `parts`, a list in a charter's `parts`
@@ -111,7 +116,8 @@ setting's value kept over a charter's default, is jig's
   in the order given, joined as directories are (2); its fields each
   file's over the earlier files', member by member, so a later file's
   `model` wins and an earlier file's `shell` stands where the later
-  names none. So a deployment adds lines of its own over a public set
+  names none, and a later file's `"later": null` is a member it names,
+  clearing an earlier file's `later`. So a deployment adds lines of its own over a public set
   without copying it: `settings apply fabrig/settings.json
   ours/settings.json` lays both sets' text over the stock's, fabrig's
   first.
@@ -135,14 +141,19 @@ setting's value kept over a charter's default, is jig's
   replaces: model, shell, turns`, or `overlay replaces: nothing`; a line
   for its instructions, `overlay adds: 1840 bytes of instructions` or
   `overlay adds: no instructions`; and each of its parts' lines ending
-  `; overlay`, `parts[4]: on first; 312 bytes; overlay`.
+  `; overlay`, `parts[4]: on first; 312 bytes; overlay`. An overlay
+  naming `subagents` or `later`, `null` among them, lists it among the
+  members it replaces, and a charter as its runs read it that has a
+  `later` and resumes adds `later: not taken: its runs resume`
+  (`tools-acts.md`, 1).
 - **The inventory,** `settings show`, gives an overlaid charter's origin
   as `overlay`, beside `default` and `change`.
 - **With `--json`:** `{"setting": SETTING, "revision": R, "value":
   CHARTER, "overlay": OVERLAY}`, CHARTER the charter as its runs read it
   and OVERLAY the overlay whole in its item's literal form: the members
   it replaces, `instructions` where it has some and `parts` where it has
-  any, never `charters`, naming no directory. So `{"items": [{"setting":
+  any, never `charters`, naming no directory; a `subagents` or `later`
+  it clears prints as `null`, so it applies back as shown. So `{"items": [{"setting":
   SETTING, "overlay": OVERLAY}]}` applies it back anywhere, as an
   overlay that takes a later default. A charter with no overlay prints
   no `overlay` member.

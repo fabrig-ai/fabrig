@@ -285,22 +285,47 @@ fn encoded(charter: &run::Charter, endpoints: &smith_protocol_translate::Endpoin
         .unwrap()
 }
 
+fn judged_policy(stock: &engine::RunPolicy, wake: Wake) -> engine::RunPolicy {
+    // The host receives one main and one list of alternatives, with the phase already selected.
+    let mut policy = stock.clone();
+    if wake == Wake::Later
+        && !policy.resume
+        && let Some(later) = policy.later.take()
+    {
+        policy.model = later.model;
+        policy.alternatives = later.alternatives;
+        if later.subagents.is_some() {
+            policy.subagents = later.subagents;
+        }
+    }
+    if let Some(subagents) = policy.subagents.take() {
+        let len = policy.alternatives.len().checked_add(subagents.len()).unwrap();
+        let mut alternatives = skein_lib::List::with_capacity(u32::try_from(len).unwrap());
+        for model in core::mem::replace(&mut policy.alternatives, Box::new([])).into_iter().chain(subagents) {
+            alternatives.push(model).unwrap();
+        }
+        policy.alternatives = alternatives.into_boxed();
+    }
+    policy.later = None;
+    for model in core::iter::once(&mut policy.model).chain(&mut policy.alternatives) {
+        model.endpoint = 2;
+        model.dialect = 3;
+    }
+    policy
+}
+
 #[test]
 fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
     let endpoints = endpoints();
     let limits = measured_limits();
     let table = measure_host_part(Some(&limits), 65_536, &endpoints, &budgets());
-    for mut stock in stock_charters() {
-        for model in core::iter::once(&mut stock.policy.model).chain(&mut stock.policy.alternatives) {
-            model.endpoint = 2;
-            model.dialect = 3;
-        }
+    for stock in stock_charters() {
         assert_eq!(table.check(&stock), Ok(()), "charter {}", stock.number);
         for wake in WAKES {
             let reasons = wake.reasons();
             let mut assignment = largest();
             assignment.charter = stock.number;
-            assignment.run.policy = stock.policy.clone();
+            assignment.run.policy = judged_policy(&stock.policy, wake);
             let mut length = stock.policy.instructions.len();
             for part in &stock.parts {
                 if part.on.meets(reasons) {
@@ -316,7 +341,7 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
                 }
             }
             assignment.run.policy.instructions = instructions.finish();
-            assignment.run.sources = vec![Some(1); 1 + stock.policy.alternatives.len()].into_boxed_slice();
+            assignment.run.sources = vec![Some(1); 1 + assignment.run.policy.alternatives.len()].into_boxed_slice();
             assignment.run.carried_models =
                 engine::CarriedModels::Named { omitted: 0, more: stock.rest && stock.policy.agents };
             let mut measured = charter(&assignment);
@@ -324,9 +349,9 @@ fn fixed_costs_are_smiths_owned_and_encoded_measure_on_every_stock_wake() {
             // Measure the frame with its optional check bound present.
             measured.check_timeout = Some(skein_lib::Duration::from_secs(86_400));
             let cost = table.on_wake(&stock, reasons);
+            assert!(cost.rendered >= non_brief(&measured, &limits), "charter {} {wake:?}", stock.number);
             if stock.number == engine::room::COPY_CHAT_CHARTER {
                 // The table bounds both forms of `decided`, so the copy must fit with at least this much room.
-                assert!(cost.rendered >= non_brief(&measured, &limits));
                 assert!(u64::from(run::brief_room(&measured, None, &limits).unwrap()) >= engine::room::BRIEF_ROOM);
             }
             let owned = measured.owned_bytes().unwrap();

@@ -232,7 +232,20 @@ default; the document is `temper.json` in the configuration directory
   forge kept and not ended, by number, `forge {n} would catch up:
   {words}`, its `CatchingUp` at the opening in
   `../domain/forge/catching-up.md`, 5's words after "Catching up: ",
-  or `forge {n} would catch up: nothing` where every count is zero; then
+  or `forge {n} would catch up: nothing` where every count is zero; then,
+  by number, each charter whose overlay replaces its `model` or
+  `alternatives` and not its `later` while the default the start records
+  for it holds a `later` other than the store's last default for it does,
+  none among them (`configuration/stock.md`, 8;
+  `../draft/charter-models.md`, 8): `charter {n}: its overlay replaces
+  {members}; its later runs will take the new default's later: {models}`,
+  `{members}` those of `model` and `alternatives` it replaces, in
+  `FIELDS`' order, and `{models}` that `later`'s order, each `{name}
+  {effort}`, the effort left out where it names none, joined by `, `,
+  then `, then the rest` where the charter takes the rest; or, where the
+  overlaid charter's runs resume, `charter {n}: its overlay replaces
+  {members}; the new default's later is not taken: its runs resume`.
+  These lines change no exit. Then
   whether each worker may stay, by the opening the copy keeps of it,
   read before the check's own wires commit,
   and whether the workers may: yes when every worker the configuration
