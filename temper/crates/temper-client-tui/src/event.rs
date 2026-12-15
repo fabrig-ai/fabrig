@@ -17,6 +17,8 @@ pub enum Event {
     Accept { object: jig_client::contract::ObjectKey, revision: Option<jig_client::contract::Revision> },
     Leave,
     Back,
+    OpenChange { task: u64, known: bool },
+    CloseChange,
     Aside { object: jig_client::contract::ObjectKey },
     OffersAside { chat: u64, through: u32, refusal: Option<usize> },
     ShowOffers { chat: u64 },
@@ -123,13 +125,14 @@ pub enum Own {
     Send,
     Files,
     Web,
+    Change,
     Rename,
     Close,
     SignIn,
     Theme,
 }
 impl Own {
-    pub const ALL: [Own; 11] = [
+    pub const ALL: [Own; 12] = [
         Own::Talk,
         Own::Ask,
         Own::Project,
@@ -137,6 +140,7 @@ impl Own {
         Own::Send,
         Own::Files,
         Own::Web,
+        Own::Change,
         Own::Rename,
         Own::Close,
         Own::SignIn,
@@ -152,6 +156,7 @@ impl Own {
             | Self::Project
             | Self::Waiting
             | Self::Web
+            | Self::Change
             | Self::Rename
             | Self::Close
             | Self::SignIn
@@ -169,6 +174,7 @@ impl Own {
             Self::Send => b"/send",
             Self::Files => b"/files",
             Self::Web => b"/web",
+            Self::Change => b"/change",
             Self::Rename => b"/rename",
             Self::Close => b"/close",
             Self::SignIn => b"/sign-in",

@@ -38,20 +38,6 @@ pub enum Watched {
 /// A later document can recover a live change, or its landed result (client/forge/served.md, 2).
 #[must_use]
 pub fn refreshable(task: &c::Task, forge: u16) -> bool {
-    let procedure = match task.chip.executor {
-        c::ChipExecutor::Procedure { connector, kind } => connector == forge && kind == 2,
-        c::ChipExecutor::Job { .. }
-        | c::ChipExecutor::Agent { .. }
-        | c::ChipExecutor::Party { .. }
-        | c::ChipExecutor::Role { .. } => false,
-    };
-    let change = match task.result_contract {
-        c::TaskContractDocument::Change { connector, .. } => connector == forge,
-        c::TaskContractDocument::Job { .. }
-        | c::TaskContractDocument::Report { .. }
-        | c::TaskContractDocument::Verdict { .. }
-        | c::TaskContractDocument::Approval { .. } => false,
-    };
     let live = match task.chip.phase {
         c::Phase::Ended | c::Phase::Done | c::Phase::Failed | c::Phase::Cancelled => false,
         c::Phase::Waiting
@@ -66,8 +52,7 @@ pub fn refreshable(task: &c::Task, forge: u16) -> bool {
         | c::Phase::Held => true,
     };
     let ended = crate::delegation::facts(task).state;
-    procedure
-        && change
+    super::change::is_task(task, forge)
         && (live
             || ended == DelegationState::Landed
             || ended == DelegationState::Cleared

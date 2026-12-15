@@ -11,6 +11,7 @@ use skein_ui::{Act, Binding, Builder, EntryKind, NodeId, Patch, Role, Run, State
 use temper_client_domain::{Address, Domain, asked, pages::chat::document::Mode};
 use temper_client_view_words::words::{TimeForm, Word as Shared};
 
+pub(crate) mod change;
 pub(crate) mod chat;
 pub(crate) mod foot;
 pub(crate) mod pane;
@@ -108,6 +109,7 @@ pub struct View {
     files_seen: Option<chat::files::Watch>,
     downloads: Option<chat::files::Selection>,
     launchpad_first_shown: launchpad::FirstShown,
+    change_first_shown: Option<(u64, Wall)>,
     shown: u64,
     binds: Binds,
     escape: Option<Event>,
@@ -149,6 +151,7 @@ impl View {
             files_seen: None,
             downloads: None,
             launchpad_first_shown: launchpad::FirstShown::new(),
+            change_first_shown: None,
             shown: 0,
             binds: Binds { events: List::with_capacity(limits.bindings) },
             escape: None,
@@ -671,7 +674,11 @@ pub fn attended_chat(root: &Domain, tui: &Tui) -> Option<u64> {
 /// The drawn chat composer can take a local attachment (client/tui/host.md, 1).
 #[must_use]
 pub fn can_send_file(root: &Domain, tui: &Tui) -> bool {
-    if landing(root) || !conversation_drawn(root, tui) || root.pages().chat_name().is_some() {
+    if landing(root)
+        || change::page(root).is_some()
+        || !conversation_drawn(root, tui)
+        || root.pages().chat_name().is_some()
+    {
         return false;
     }
     let Address::Chat { .. } = root.pages().address() else { return false };
@@ -682,7 +689,10 @@ pub fn can_send_file(root: &Domain, tui: &Tui) -> bool {
 /// A drawn, own-copy chat can list handed files even if it takes no new messages.
 #[must_use]
 pub fn can_save_file(root: &Domain, tui: &Tui) -> bool {
-    !landing(root) && root.pages().chat_name().is_none() && attended_chat(root, tui).is_some()
+    !landing(root)
+        && change::page(root).is_none()
+        && root.pages().chat_name().is_none()
+        && attended_chat(root, tui).is_some()
 }
 
 /// The sign-in has not landed: the link is signed out, or `me` is not yet read.
@@ -704,6 +714,15 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     if view.built == Some((root_shown, revision)) && !ticked {
         return false;
     }
+    if !sign_in_drawn(root, tui)
+        && !refused(root, tui)
+        && let Some(page) = change::page(root)
+    {
+        draw_change(view, root, tui, page, wall, out);
+        view.built = Some((root_shown, revision));
+        return false;
+    }
+    view.change_first_shown = None;
     view.page = page_focus(root, tui);
     view.focus = view.page.clone();
     view.kept_work.clear_build();
@@ -883,6 +902,50 @@ pub fn build(view: &mut View, tui: &Tui, root: &Domain, wall: Wall, out: &mut Qu
     view.built = Some((root_shown, revision));
     start_ended
 }
+/// The change page is in front of the current screen without changing its reads or selection.
+fn draw_change(view: &mut View, root: &Domain, tui: &Tui, page: change::Page<'_>, wall: Wall, out: &mut Queue<Patch>) {
+    let number = page.number;
+    let since = match view.change_first_shown {
+        Some((current, since)) if current == number => since,
+        Some(_) | None => wall,
+    };
+    view.change_first_shown = Some((number, since));
+    view.shown = view.shown.wrapping_add(1);
+    view.page = Some(page_address(root, tui.address(), &Address::Task { task: number }));
+    view.focus.clone_from(&view.page);
+    view.back = Some(Event::CloseChange);
+    view.reply = Box::default();
+    view.show_offers = None;
+    view.row_event = None;
+    view.pane = None;
+    view.conversation = false;
+    view.downloads = None;
+    view.launchpad = None;
+    view.waiting_keys = None;
+    view.waiting_first = None;
+    view.waiting_up = false;
+    view.waiting_height = 0;
+    view.picked = None;
+    view.keys = None;
+    view.box_words = BoxWords::Other;
+    view.list_entry = false;
+    view.projects_open = false;
+    view.binds.events.clear();
+    let mut b = view.render.builder();
+    b.open(Role::Page);
+    view.tick = change::draw(&mut b, &view.words, root, tui, page, since, wall);
+    let foot = foot::change_page(root, tui, &view.words, wall);
+    foot::draw(&mut b, &foot, &view.words, &mut view.binds, None, false);
+    view.escape = Some(Event::CloseChange);
+    b.close();
+    view.render.finish(b, view.shown, out);
+}
+
+#[must_use]
+pub fn change_page(root: &Domain) -> Option<u64> {
+    Some(change::page(root)?.number)
+}
+
 fn draw_downloads(
     view: &mut View,
     root: &Domain,
@@ -1211,7 +1274,7 @@ pub fn event(view: &View, node: NodeId, act: Act) -> Option<Event> {
 #[must_use]
 pub fn offered(root: &Domain, _words: &Words) -> Box<[temper_client_domain::pages::terminal::Command]> {
     use temper_client_domain::pages::terminal::Command;
-    if landing(root) {
+    if landing(root) || change::page(root).is_some() {
         return Box::new([Command::Help, Command::Exit]);
     }
     let (task, in_copy) = if let Some(chat) = root.pages().chat() {
@@ -1490,6 +1553,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
     if landing(root) {
         return Box::new([Own::Theme]);
     }
+    if change::page(root).is_some() {
+        return Box::new([Own::Web]);
+    }
     let mut commands = List::with_capacity(u32::try_from(Own::ALL.len()).expect("own commands fit"));
     let box_ready = box_web_ready(root, tui);
     let sign_in = box_ready && tui.live_link().is_some();
@@ -1514,6 +1580,9 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
             commands.push(Own::Waiting).expect("chat commands counted");
         }
         commands.push(Own::Web).expect("chat commands counted");
+        if conversation_drawn(root, tui) && change::own(root).is_some() {
+            commands.push(Own::Change).expect("change command counted");
+        }
         if rename_target(root, tui).is_some() {
             commands.push(Own::Rename).expect("chat commands counted");
         }
@@ -1532,7 +1601,7 @@ pub fn offered_own(root: &Domain, tui: &Tui) -> Box<[Own]> {
                 Own::Close => picked_closable_chat(root, tui).is_some(),
                 Own::Talk => talk::available(root, project),
                 Own::Project => foot::lists::other_projects(root, tui).is_some(),
-                Own::Theme | Own::Waiting | Own::Send | Own::Files => false,
+                Own::Theme | Own::Waiting | Own::Send | Own::Files | Own::Change => false,
                 Own::SignIn => sign_in,
             };
             if offered {

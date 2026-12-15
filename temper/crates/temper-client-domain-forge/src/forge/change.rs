@@ -287,6 +287,27 @@ pub fn gate(gate: &w::Gate) -> Gate {
     };
     Gate { name, number: gate.number, verdict }
 }
+/// A task of the forge's change procedure, with either change result kind.
+#[must_use]
+pub fn is_task(task: &jig_client::contract::Task, forge: u16) -> bool {
+    use jig_client::contract::TaskContractDocument;
+    procedure(&task.chip, forge)
+        && if let TaskContractDocument::Change { connector, .. } = task.result_contract {
+            connector == forge
+        } else {
+            false
+        }
+}
+
+#[must_use]
+pub fn procedure(chip: &jig_client::contract::Chip, forge: u16) -> bool {
+    if let jig_client::contract::ChipExecutor::Procedure { connector, kind: 2 } = chip.executor {
+        connector == forge
+    } else {
+        false
+    }
+}
+
 /// A page owns only the panel for its own subject.
 #[must_use]
 pub fn for_task(panel: Option<&panel::Panel>, task: u64) -> Option<&panel::Panel> {
@@ -494,19 +515,20 @@ impl<'a> Change<'a> {
 }
 
 fn direct_landed(panel: &w::ChangePanel, merge: &[u8; 32]) -> Said {
-    (W::DirectLanded, Box::new([Hole::Name(copy_of(&panel.landing)), Hole::Name(copy_of(&short_commit(merge)))]))
+    (W::DirectLanded, Box::new([Hole::Name(copy_of(&panel.landing)), Hole::Name(short_commit(merge))]))
 }
 
 fn commit_line(word: W, commit: &[u8; 32]) -> Said {
-    (word, Box::new([Hole::Name(copy_of(&short_commit(commit)))]))
+    (word, Box::new([Hole::Name(short_commit(commit))]))
 }
 
+/// The first seven hexadecimal digits used on a change's panel.
 #[must_use]
-pub fn short_commit(commit: &[u8; 32]) -> [u8; 7] {
+pub fn short_commit(commit: &[u8; 32]) -> Box<[u8]> {
     let mut digits = [0; 7];
     for (i, digit) in digits.iter_mut().enumerate() {
         let byte = *commit.get(i / 2).expect("seven nibbles in 32 bytes");
         *digit = skein_lib::bytes::hex_digit(if i % 2 == 0 { byte >> 4_u8 } else { byte });
     }
-    digits
+    copy_of(&digits)
 }
