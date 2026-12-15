@@ -67,8 +67,9 @@ Configuration supplies provider membership and model choices; it gives no
 account a preferred number or an endpoint default.
 
 - **A task given no LLM choice takes the first model it can use.** Each
-  check of its run (tasks/README.md, section 3) takes, among its charter's
-  models, main then alternatives, within its authority:
+  check of its run (tasks/models.md, 7) takes, among its run's phase's
+  order (tasks/models.md, 6), main then alternatives, then the rest
+  where its charter takes it, within its authority:
   1. the first of the LLM provider of the account it keeps, while that
      account still serves its payer (or, for a key, its project), usable
      or not: **a task keeps what it's using,** so an account added later
@@ -79,10 +80,13 @@ account a preferred number or an endpoint default.
      shows (`../client/domain/contract/documents.md`, 1);
   3. else the first whose LLM provider has an account serving its payer,
      so that its wait names that account;
-  4. else the charter's first, its run waiting with no account to name,
-     and its document naming no model (`../client/domain/contract/documents.md`, 1).
+  4. else the order's first, its run waiting with no account to name,
+     and its document naming no model for that phase (`../client/domain/contract/documents.md`, 1).
 
-  The others stay its sub-agents' models, in their order. Nobody chooses:
+  Its sub-agents are its phase's: the list its charter gives that phase,
+  else the order's others, in their order. So a task keeps its account
+  across its phases where its later order has a model of that LLM
+  provider, and a later order with none chooses again. Nobody chooses:
   a deployment with one provider's account runs that provider's model. A
   task given a choice is never moved: it waits for what it was given,
   saying why.

@@ -160,7 +160,8 @@ its executor (`record.md`):
 - **Its references:** tasks it may message beyond its requester and its
   delegates (`messages.md`, 5).
 - **Its executor** (2) and, for an agent, its **charter**: the role's
-  instructions, the models it allows, in order, its resolution in the
+  instructions, the models it allows, its order, its sub-agents and its
+  later (`models.md`, 6), their resolution in the
   catalogue (../engine/settings-catalogue.md, 1), the tools, the outcome it must produce, its default wake policy
   and waiting time, whether a run resumes its transcript or starts
   fresh, and which hosts may run it (../engine/executors.md, 1); and its **parts**, in

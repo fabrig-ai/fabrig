@@ -273,7 +273,9 @@ Each is configured and bounds what enters or is retained:
   refusal's tasks, a verdict's fields and every other list the engine
   fills past that keep the wire's ceiling;
 - a charter's alternatives (`Charter.alternatives`, and `Overlay.alternatives`
-  when an overlay names them): no knob and never a window's rows. Each
+  when an overlay names them), and its other lists of models, its
+  `subagents` and its `later`'s `alternatives` and `subagents`, in a
+  charter and an overlay alike: no knob and never a window's rows. Each
   keeps the wire's ceiling, 63, which also bounds an engine's settings
   `alternatives`, since the engine's configuration refuses more
   (`../../../domain/engine/settings-catalogue.md`, section 1). A

@@ -17,12 +17,20 @@ its parts, `../tasks/messages.md`, 6.
   a default. A charter no default has, one a change added, takes none.
 - **The fields it replaces:** any of the charter's members but its
   number, its instructions, its parts and its wake policy, each named or
-  left out: `rest`, its main model, its alternatives, `inspect`,
+  left out: `rest`, its main model, its alternatives, its sub-agents
+  (`subagents`), its later (`later`), `inspect`,
   `modify`, `shell`, `agents`, its host families' `tools` mask, its
   hosts, its waiting time, whether its runs resume, a run's turns and
   time, the reserve of turns and time, a call's timeout, its spend and
   its documents. A field named replaces the default's whole (a list
   named empty leaves none); a field left out follows the default.
+  `subagents` and `later`, which a charter may hold as none
+  (`../tasks/models.md`, 6), may also be named none, which clears the
+  default's: so an overlay naming `later` none leaves the charter one
+  phase, one naming `subagents` none gives its runs' sub-agents as its
+  order's others, and an overlay of the main model and alternatives
+  alone changes the first phase's order and keeps the default's
+  `later`.
 - **The text it adds:** instructions, which may be empty, and parts, in
   order, which may be none, each in a charter's own shape
   (`../tasks/messages.md`, 6).
@@ -57,7 +65,8 @@ its parts, `../tasks/messages.md`, 6.
   file, say) sends the joined one.
 - **Checked whole:** the settings the change would leave are checked by
   `settings.md`, 1's one check, the overlaid charter as any charter: its
-  stored policy and parts within the journal's run bytes, its parts
+  stored policy, every list of its models counted, its `later`'s with
+  them (`settings-catalogue.md`, 1), and parts within the journal's run bytes, its parts
   within `tasks.charter_parts`, the default's and the overlay's counted
   together, no parts where its runs resume, its budgets above its
   reserve, its models configured, its documents within their bounds. A
@@ -138,7 +147,9 @@ its parts, `../tasks/messages.md`, 6.
 ## 7. Its forms
 
 - **One shape, every form:** the fields of 1, each present or absent,
-  then its instructions and its parts, as a charter's are. It is a new
+  `subagents` and `later` each absent, present none or present with a
+  value, an `option` around the charter member's own `option`, then its
+  instructions and its parts, as a charter's are. It is a new
   member of each union that carries a setting's value: the core's
   `settings::Value`, the client contract's `SettingValue` and its wire
   (`../../client/domain/contract/requests.md`, 2), the store's settings
@@ -150,7 +161,12 @@ its parts, `../tasks/messages.md`, 6.
   (`../../protocol/store/layouts.md`, 2). A charter with no overlay
   keeps its fields alone (`temper/docs/design/protocol/floor.md`, 6).
   Schema changes use defaults, former names or a written job, not a
-  version move (`../../protocol/store/layouts.md`, 4 and 6). The
+  version move (`../../protocol/store/layouts.md`, 4 and 6). A
+  charter's `subagents` and `later`, and an overlay's, are such fields,
+  none their default, so a store of the build before reads as charters
+  of one order whose sub-agents are its others; going back is not kept,
+  since a plan back drops an added field only at its default
+  (`skein/docs/design/data/codec/layouts.md`, 2). The
   client's wire follows its own version rule
   (`../../protocol/client/versions.md`, 1).
 - **Bounds:** an overlay's instructions and each part are bounded as a

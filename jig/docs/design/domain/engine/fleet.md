@@ -339,7 +339,7 @@ The fleet child domain knows the hosts and the runs they host:
   `jig_domain_core::settings::fleet_needs::configured(&Config, &Limits)`, for a
   validated configuration with the same limits used to construct the core.
   Its charter count must fit `limits.tasks.charters`, and each charter's
-  main model plus alternatives must fit a `u32`. This projection does not
+  offered models, every list's (`settings-catalogue.md`, 1), must fit a `u32`. This projection does not
   validate configuration. A root may check a prospective host at startup
   with `jig_domain_fleet::shortfall(&Needs, &Bounds, HostKind)`, the same
   checker used by hello admission. It returns the first shortfall for
