@@ -173,6 +173,16 @@ producing ─► gating ─► queued ─► first ─► landing ─► landed
   none as a round ends; it records no merge for a direct member; a member
   with a pull request of its own, made before this build, still has it
   recorded merged, or closed on GitHub (`../../landing-turn.md`, 1).
+- **Made below its goal:** a direct landing into a goal's branch is made
+  as that goal's child, seeded as a task's follows are (jig's
+  `domain/engine/peers.md`), not requested by the deployment
+  (`../../landing.md`, 3): jig lets a run write a branch only where it or
+  an ancestor holds it, and the goal holds its branch, so the goal's
+  hold covers the land job's push. It is funded and escalates as the
+  goal's other children do, as a direct change's land job is under the
+  queue. A direct landing into a branch no task holds takes that
+  branch's hold itself, as it holds its members' branches. A landing
+  asking a pull request stays the deployment's, as today.
 - **Its turn** (`../../landing-turn.md`, 1) moves the branch by the land
   job, given the round's proved prefix and the round's base as the tip:
   that commit pushed to the branch as a fast-forward, leased on the base,
