@@ -2269,6 +2269,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     // The charter's distinct model order and efforts are checked by the model-order and effort tests.
     expected.policy.model = coordinator.policy.model.clone();
     expected.policy.alternatives = coordinator.policy.alternatives.clone();
+    expected.policy.later = coordinator.policy.later.clone();
     expected.parts = coordinator.parts.clone();
     expected.policy.shell = false;
     expected.policy.resume = false;

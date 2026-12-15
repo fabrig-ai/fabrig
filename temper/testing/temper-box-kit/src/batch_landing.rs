@@ -227,7 +227,7 @@ pub fn compose_message_room(
     // The standard store holds the prepare job; keep only the story's engine bounds.
     let prepare = temper_service::limits::prepare_bound();
     value.jig = jig_protocol_config::stock();
-    value.jig_over("core.run_bytes", 32768);
+    value.jig_over("core.run_bytes", 36_864);
     value.jig_over("core.call_records", 8);
     value.jig_over("authority.projects", 3);
     value.jig_over("tasks.spec_bytes", prepare.spec);

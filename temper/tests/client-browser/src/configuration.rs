@@ -46,8 +46,8 @@ pub(crate) fn typed_documents(
     // Admit stock policy 1's fourteen grants and fifteen executor kinds.
     for (name, count) in [
         ("core.policy_bytes", 8192),
-        // Holds charter 5's resolved models, shared instructions and four parts.
-        ("core.run_bytes", 32_768),
+        // Holds charter 5's resolved models in both phases, shared instructions and four parts.
+        ("core.run_bytes", 36_864),
         ("authority.grants", 16),
         ("authority.executors", executors),
         ("tasks.authority_grants", 16),
