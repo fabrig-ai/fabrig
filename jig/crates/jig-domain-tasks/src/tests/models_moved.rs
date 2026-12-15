@@ -58,6 +58,8 @@ fn charter(revision: u32, model: u8, levels: &[&[u8]], speed: Option<Name<32>>) 
         revision,
         resumes: false,
         models: Some(Box::new([OTHER, model])),
+        later: None,
+        extra: Box::default(),
         efforts: Box::new([effort_levels(OTHER_LEVELS), effort_levels(levels)]),
         speeds,
     }

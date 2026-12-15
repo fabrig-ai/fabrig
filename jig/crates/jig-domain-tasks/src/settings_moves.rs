@@ -11,13 +11,15 @@ use skein_lib::{Env, List, Map, Name, Queue};
 pub(crate) fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], moves: Option<&ModelMoves>) -> bool {
     let Executor::Agent { charter } = task.executor() else { return false };
     let Some(version) = crate::llm::version(charters, charter, newest) else { return false };
-    let Some(models) = version.models.as_deref() else { return false };
+    if version.models.is_none() {
+        return false;
+    }
     let Some(choice) = task.llm() else {
         let allowed = match moves {
             Some(moves) => moves.models(task.authority.models),
             None => task.authority.models,
         };
-        return crate::llm::any_allowed(models, allowed);
+        return version.denied_order(allowed).is_none();
     };
     let Some(names) = task.effort_names() else { return false };
     for group in choice.groups().into_iter().flatten() {

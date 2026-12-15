@@ -24,7 +24,7 @@ impl Core {
     ) -> Option<tasks::LlmChoice> {
         let revision = self.tasks.newest();
         let policy = &self.charter_at(charter, revision)?.policy;
-        let mut choice = self.tasks.default_llm_at(charter, revision, models)?;
+        let mut choice = self.tasks.default_llm_at(charter, revision, models, false)?;
         choice.account = Some(account);
         let candidates = llm::candidates(&choice);
         let offer = self.offer(payer, project, models);

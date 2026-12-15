@@ -90,10 +90,14 @@ impl Core {
         let mut waiting = None;
         let mut host_wait = false;
         let mut login_wait = None;
-        let kinds = self.charter_of(task).hosts;
+        let charter = self.charter_of(task);
+        let kinds = charter.hosts;
+        let check_list = agent.llm.is_none()
+            && (agent.kept_account.is_none()
+                || charter.policy.takes_later(agent.run.reasons.meets(jig_domain_tasks::Reasons::FIRST)));
         let mut facts = List::with_capacity(self.host_fact_capacity());
         for account in &candidates {
-            if agent.llm.is_none() && agent.kept_account.is_none() && !self.account_allows(*account, &policy.model) {
+            if check_list && agent.kept_account != Some(*account) && !self.account_allows(*account, &policy.model) {
                 continue;
             }
             let mut tried = List::with_capacity(self.fleet.host_capacity());
