@@ -10,9 +10,10 @@ use jig_protocol_config as config;
 // includes eight aligned cache-lifetime bytes, a 16-byte speeds slice and a
 // 16-byte optional default speed name; stock owns no speed payload.
 // The coding instructions and the goal's coordinator part both include inherited-red guidance;
-// the goal's designer part, its shares and standing-rules bullets.
+// the goal's designer part, its shares and standing-rules bullets. The goal
+// also owns its later phase's resolved order.
 const CODING_CHARTER_BYTES: u64 = 13_884;
-const GOAL_CHARTER_BYTES: u64 = 30_807;
+const GOAL_CHARTER_BYTES: u64 = 32_892;
 
 /// Replace one engine override, keeping every other generated entry.
 pub(super) fn limited(document: &(impl fixtures::Input + ?Sized), name: &[u8], value: u64) -> fixtures::Start {

@@ -1318,6 +1318,58 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
 }
 
 #[test]
+fn only_the_goal_charter_has_a_later_order_and_no_stock_charter_names_subagents() {
+    let engine = engine(&generated());
+    let defaults = crate::stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
+    for charter in &defaults.charters {
+        assert!(charter.policy.subagents.is_none(), "charter {}", charter.number);
+        if charter.number == 5 {
+            assert!(charter.rest);
+            assert!(!charter.policy.resume);
+            let later = charter.policy.later.as_ref().unwrap();
+            assert!(later.subagents.is_none());
+            assert_eq!(later.model.name.as_ref(), b"claude-opus-5-5");
+            assert_eq!(later.model.effort.as_deref(), Some(b"high".as_slice()));
+            let [astra] = &*later.alternatives else { panic!("Astra is the only named alternative") };
+            assert_eq!(astra.name.as_ref(), b"gpt-6.2-astra");
+            assert_eq!(astra.effort.as_deref(), Some(b"high".as_slice()));
+            assert_eq!(astra.speed.as_deref(), Some(b"standard".as_slice()));
+        } else {
+            assert!(charter.policy.later.is_none(), "charter {}", charter.number);
+        }
+    }
+}
+
+#[test]
+fn the_goal_charter_later_order_uses_available_choices_and_efforts() {
+    let engine = engine(&generated());
+    for (withdrawn, expected) in
+        [(b"claude-opus-5-5".as_slice(), b"gpt-6.2-astra".as_slice()), (b"gpt-6.2-astra", b"claude-opus-5-5")]
+    {
+        let mut models = engine.llm.models.clone();
+        for row in &mut models {
+            if row.model.name.as_ref() == withdrawn {
+                row.withdrawn = true;
+            } else if row.model.name.as_ref() == expected {
+                row.model.efforts = Box::new([b"medium".as_slice().into(), b"xhigh".as_slice().into()]);
+                row.model.effort = Some(b"medium".as_slice().into());
+            }
+        }
+        let goal = |models| {
+            let defaults = crate::stock::with_models(models, engine.limits.core.tasks.result_bytes);
+            defaults.charters.into_iter().find(|row| row.number == 5).unwrap().policy.later
+        };
+        let later = goal(models.clone()).unwrap();
+        assert_eq!(later.model.name.as_ref(), expected);
+        assert_eq!(later.model.effort.as_deref(), Some(b"medium".as_slice()));
+        assert!(later.alternatives.is_empty());
+
+        models.iter_mut().find(|row| row.model.name.as_ref() == expected).unwrap().withdrawn = true;
+        assert!(goal(models).is_none());
+    }
+}
+
+#[test]
 fn the_goal_charter_pins_astras_effort_and_speed_not_its_catalogue_defaults() {
     let engine = engine(&generated());
     let mut defaults = crate::stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
@@ -2431,6 +2483,13 @@ fn all_deployments_have_six_active_models_and_the_playground_default_is_scripted
     for charter in &defaults.charters {
         assert_eq!(charter.policy.model.name.as_ref(), b"demo");
         assert!(charter.rest);
+        if charter.number == 5 {
+            let later = charter.policy.later.as_ref().unwrap();
+            assert_eq!(later.model.name.as_ref(), b"demo");
+            let [opus, astra] = &*later.alternatives else { panic!("demo precedes both later choices") };
+            assert_eq!(opus.name.as_ref(), b"claude-opus-5-5");
+            assert_eq!(astra.name.as_ref(), b"gpt-6.2-astra");
+        }
     }
 }
 
