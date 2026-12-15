@@ -2,7 +2,6 @@
 
 2026-12-15. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 3: a charter's sub-agents and later (`models.md`, 6) [in flight: change 41023].
 
 
 

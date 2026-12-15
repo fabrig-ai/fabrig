@@ -2,7 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [fleet.md](fleet.md).
 
-- **Not yet:** 5: the needs of every list's models [in flight: change 41023].
 
 
 

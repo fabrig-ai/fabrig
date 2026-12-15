@@ -2,7 +2,6 @@
 
 2026-12-15. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 11: a charter's `subagents` and `later` on the wire, in `Charter` and `Overlay` [in flight: change 41025].
 
 
 

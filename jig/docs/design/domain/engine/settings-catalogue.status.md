@@ -2,8 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
 
-- **Not yet:** 1: a charter's three lists, each resolved on its own, each list's bounds, and the models a charter offers in the fleet's needs [in flight: change 41023].
-- **Not yet:** 1: the tasks child checking a choice against every list's models [in flight: change 41026].
 
 
 - **Design departs:** 1: from the request of 2026-12-02 that an own

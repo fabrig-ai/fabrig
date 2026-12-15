@@ -2,7 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1: a task given no choice shown phase by phase [in flight: change 41026].
 
 
 
