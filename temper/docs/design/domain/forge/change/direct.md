@@ -200,7 +200,8 @@ producing ─► gating ─► queued ─► first ─► landing ─► landed
 - **A brief's change section** (`gates.md`, 1; `repairs-briefs.md`), for
   a direct change or a landing with no pull request, gives in place of
   the pull request's number, address, title, body and files: its branch,
-  its base commit and its head; its title and its producer's report, as
+  its base commit, the merge base as the tree walk takes it
+  (`../tree-walk.md`, 2), and its head; its title and its producer's report, as
   its record keeps them (`README.md`, 2, step 7); and its files and diff
   as the pull request's section gives them, each changed path with its
   contents at the base and at the head, read from the forge's commits,
@@ -259,10 +260,16 @@ producing ─► gating ─► queued ─► first ─► landing ─► landed
   it, `../../copies/offers.md`, 4), by no hook (an agent's `finish`
   delivered a tree holding none), or not at all (no finish ran at it:
   temper's merge made it, for an update, a catch-up or a resolution, or
-  another job, or a person pushed it). Whether
-  the tree holds the hook is read from the forge at the head, beside the
-  step's read of `.temper/` (`../temper-dir.md`, 4), never from a
-  repository. It is kept with its head, so a landed change keeps its own.
+  another job, or a person pushed it); and the head's merge base with its
+  landing branch, where its delivery read one. Both come from the
+  worker, which reads them as it delivers, the merge base being the one
+  a change's claims are read from, and sends them with the push's
+  admission (`../../worker/checkouts-push.md`, 1, *A change's claims ride
+  on it*); the engine reads no repository. The merge base is the tree
+  walk's second source (`../tree-walk.md`, 2), so briefs, the panel's
+  comparison and a change's walk read the change's own edits where the
+  forge names no merge base, as Forgejo's doesn't without a pull request.
+  Both are kept with their head, so a landed change keeps its own.
 - **Its panel** (`panel.md`, 1) carries `direct`, its head's checks and,
   for a direct change, its base commit, the forge's address of the
   comparison of its base and its head, and its changed files as the

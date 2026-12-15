@@ -96,6 +96,10 @@ This document holds checkout delivery and saving, split from [`checkouts.md`](ch
     `refs/temper/landing` and the commit to the commit, and sends them
     in `Admit`'s `claims`, which the engine judges before it admits
     (`../finding-proofs.md`, 3, 4 and 6). Every other push sends none.
+    Beside them it sends that merge base, and whether the commit's tree
+    holds `.temper/hooks/finish`, a file or a link, which the engine keeps
+    with the change's head (`../forge/change/direct.md`, 7); other pushes
+    send neither.
   - **A repository whose item doesn't ask** pushes as before, with no
     ask: an engine of the previous layout asks none.
 

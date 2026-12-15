@@ -202,7 +202,7 @@ supplies it: the page computes none (jig's `client/domain/contract/documents.md`
   files as the panel names them with "View its changes ↗", an external
   link to the forge's comparison of its base and head in place of "View
   on forge ↗", or "Files not read yet." while it names none, and, landed,
-  "Squashed into LANDING as 0123456." or "Merged into …"; its steps leave
+  "Landed into LANDING as 0123456."; its steps leave
   out "Opening" and "Checking" (`../../domain/forge/change/direct.md`,
   7). A change with a pull request shows its head's checks too.
 - **The header, its panel not shown:** `goal.md`, 2's, its procedure's part

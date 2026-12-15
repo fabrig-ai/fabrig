@@ -1,6 +1,6 @@
 # temper-dir: status
 
-2026-12-07. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
+2026-12-15. Where temper's code lags or departs from [temper-dir.md](temper-dir.md).
 
 
 
@@ -19,3 +19,4 @@
   owners' sign-off, on by default and covering hooks since the requester's
   word of 2026-11-30, walks where it is in force and either tip holds
   `.temper/` (section 5).
+- **Not yet:** 5.1 and 5.3: the owners' sign-off on a change with no pull request, its words and its approval in temper alone [in flight: change 41039].

@@ -1,6 +1,6 @@
 # landing-prepare: status
 
-2026-12-07. Where the tree's code lags or departs from [landing-prepare.md](landing-prepare.md).
+2026-12-15. Where the tree's code lags or departs from [landing-prepare.md](landing-prepare.md).
 
 
 - **Not yet:** 1.3: the project's
@@ -15,3 +15,4 @@
   every worker of an earlier build, whose prepare the request keeps
   landing. Nothing of a person's changes: a squash keeps its head's
   trailers, and no list of commits is read for them.
+- **Not yet:** 1.2: no `Pull-request:` trailer for a member with no pull request, and the land job's one member [in flight: change 41029].

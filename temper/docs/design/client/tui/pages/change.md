@@ -33,7 +33,7 @@ task page watches it, and redrawn at each delivery:
 ```
 change T15 · acme/app · temper/12/c15 into temper/12/g12
 Retry a short io_uring read once
-landed · squashed into temper/12/g12 as 0123456 · 12 min ago
+landed · into temper/12/g12 as 0123456 · 12 min ago
 
   no pull request · lands straight into its branch
   finish hook passed at 89abcde
@@ -67,7 +67,7 @@ landed · squashed into temper/12/g12 as 0123456 · 12 min ago
   none, the address standing alone. A change with a pull request names
   its pull request's address, where the forge shows its files.
 - **Its landing:** once landed, the branch it landed into, its commit at
-  7 digits, `squashed` or `merged`, and when; then its tiers as the web's
+  7 digits, and when; then its tiers as the web's
   page says them while it verifies, is red or is cleared.
 - **Long text** is cut at the row's end with `…`, as a list's rows are
   (`launchpad.md`, 5); the page scrolls with the conversation's keys

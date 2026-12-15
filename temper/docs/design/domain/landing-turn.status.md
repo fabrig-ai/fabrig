@@ -1,6 +1,6 @@
 # landing-turn: status
 
-2026-12-07. Where the tree's code lags or departs from [landing-turn.md](landing-turn.md).
+2026-12-15. Where the tree's code lags or departs from [landing-turn.md](landing-turn.md).
 
 
 - **Not yet:** 1: the turn's merge of a member reads no comparison of
@@ -11,3 +11,4 @@
 - **Departs:** 1: `turn` is refused for every repository on GitHub
   (`temper-engine-domain-forge/src/landing.rs`, `project_landing`), not only
   where temper cannot fast-forward main, because GitHub's turn is not built.
+- **Not yet:** 1: a turn with no pull request, by the land job [in flight: change 41038].

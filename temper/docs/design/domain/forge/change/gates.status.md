@@ -1,6 +1,6 @@
 # gates: status
 
-2026-12-13. Where the tree's code lags or departs from [gates.md](gates.md).
+2026-12-15. Where the tree's code lags or departs from [gates.md](gates.md).
 
 - **Not yet:** 1, *Asked for by the change, the project and the plan*: a change of no way keeps a gate only a rule asked for after the rule drops it, where the rules' gates are taken at each step (`temper-engine-domain-forge/src/standing.rs`, `step_gates`).
 
@@ -85,4 +85,7 @@
     on.
 
 - **Not yet:** 2: the pull request's size kept with the approval evidence at its head [in flight: change 534].
-
+- **Not yet:** 2: `Requires`' `pull_request` [in flight: change 41028].
+- **Not yet:** 2: requirements 5 and 6 judged at a land job's delegation for a change with no pull request [in flight: change 41037].
+- **Not yet:** 2: a change with no pull request's approvals asked and counted in temper [in flight: change 41039].
+- **Not yet:** 2 and 3: the stock's rules 1 and 2 [in flight: change 41043].
