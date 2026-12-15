@@ -199,6 +199,7 @@ fn census_pairs_with_writer_sized_payloads_fit_exact_decoded_bytes() {
     };
     task.spec.words = vec![b'w'; skein_lib::length::usize_of(limits.core.tasks.spec_bytes)].into_boxed_slice();
     task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
         words: vec![b'r'; skein_lib::length::usize_of(limits.core.tasks.result_bytes)].into_boxed_slice(),
     }));
     task.ended_at = Some(skein_lib::Wall::EPOCH);

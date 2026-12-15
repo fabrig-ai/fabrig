@@ -2943,6 +2943,7 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::ProducedTitle { task, child, title, report } => produced_title(d, task, child, &title, report, out),
+        Event::ProducedRaised { task, lines, bound } => produced_raised(d, task, &lines, bound, out),
         Event::JobHistory { task, job } => {
             if job.outcome.is_none()
                 && let Some(row) = d.changes.get(&task)
@@ -4887,6 +4888,13 @@ fn register_change(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, out: &
         crate::change_history::write(d, env.wall, &mut row, event, out);
     }
     save_queue_change(d, env, None, row, out);
+}
+
+fn produced_raised(d: &mut Domain, task: u64, lines: &[u8], bound: u32, out: &mut Queue<Request>) {
+    let Some(row) = d.changes.get_mut(&task) else { return };
+    row.raised.add(lines, bound);
+    let saved = row.clone();
+    save_change_parts(d, out, saved);
 }
 
 fn produced_title(d: &mut Domain, task: u64, child: u64, title: &[u8], report: Box<[u8]>, out: &mut Queue<Request>) {

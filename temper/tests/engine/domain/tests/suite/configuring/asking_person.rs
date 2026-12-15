@@ -262,7 +262,7 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
         ended.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Format checked.".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Format checked.".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -327,6 +327,7 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"CSV export implemented".as_slice().into()),
                 connector: 1,
                 kind: 2,

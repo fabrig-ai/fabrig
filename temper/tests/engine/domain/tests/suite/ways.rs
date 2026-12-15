@@ -717,7 +717,10 @@ fn close_view_chat(driver: &mut Driver, run: &engine::Assignment, owner: u64, pr
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPLY.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPLY.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();

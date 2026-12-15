@@ -37,7 +37,12 @@ fn start_result_followup(w: &mut World) {
         w.terminal_cause(
             1,
             End::FinishedWithFollowups {
-                result: TaskResult::Verdict { fields: Box::new([]), code: 7, words: Box::new([1]) },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    fields: Box::new([]),
+                    code: 7,
+                    words: Box::new([1])
+                },
                 followups: ResultFollowups::Proposal(Box::new(proposal)),
             },
             Cause::Priced { cumulative: 0 },
@@ -153,7 +158,12 @@ fn an_authorized_verdict_makes_followups_in_its_result_commit_and_waits_for_them
         w.terminal_cause(
             1,
             End::FinishedWithFollowups {
-                result: TaskResult::Verdict { fields: Box::new([]), code: 7, words: Box::new([1]) },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    fields: Box::new([]),
+                    code: 7,
+                    words: Box::new([1])
+                },
                 followups: ResultFollowups::Delegates(Box::new([child])),
             },
             Cause::Priced { cumulative: 0 },
@@ -194,7 +204,12 @@ fn a_verdict_cannot_make_followups_its_contract_did_not_allow() {
         w.terminal_cause(
             1,
             End::FinishedWithFollowups {
-                result: TaskResult::Verdict { fields: Box::new([]), code: 7, words: Box::new([1]) },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    fields: Box::new([]),
+                    code: 7,
+                    words: Box::new([1])
+                },
                 followups: ResultFollowups::Delegates(Box::new([child])),
             },
             Cause::Priced { cumulative: 0 },
@@ -229,7 +244,7 @@ fn a_plan_of_reports_a_choice_and_procedure_tasks_runs_in_dependency_order() {
     w.terminal(
         2,
         End::Finished {
-            result: TaskResult::Verdict { fields: Box::new([]), code: 1, words: Box::new([9]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 1, words: Box::new([9]) },
             cancel_delegates: false,
         },
     );
@@ -244,6 +259,7 @@ fn a_plan_of_reports_a_choice_and_procedure_tasks_runs_in_dependency_order() {
         step: 1,
         read: None,
         decision: jig_domain_tasks::ProcedureDecision::new(jig_domain_tasks::StepEnd::Result(TaskResult::Report {
+            raised: Box::new([]),
             words: Box::new([8]),
         })),
     });
@@ -381,7 +397,7 @@ fn dependency_order_negative_verdict_starts_but_failure_holds() {
         let result = if fail {
             TaskResult::Failure { reason: Box::new([1]) }
         } else {
-            TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) }
+            TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) }
         };
         w.terminal(1, End::Finished { result, cancel_delegates: false });
         assert!(!w.activations.contains(&2));
@@ -644,7 +660,13 @@ fn held_running_task_waits_for_terminal_and_retains_its_hold() {
     w.claim_task(1);
     w.send(Event::HoldTask { task: 1, why: Hold::Stopped });
     assert!(w.stops.contains(&(1, 1)));
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
+    );
     assert!(w.closing.is_empty());
     assert!(matches!(w.record(1).phase, Phase::Held { was: Was::Closing(_), .. }));
     let before = w.records.clone();
@@ -671,7 +693,10 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
     w.claim_task(2);
     w.make(Party::Task(2), vec![task(3, &[])]);
     w.claim_task(3);
-    let finish = End::Finished { result: TaskResult::Report { words: Box::new([9]) }, cancel_delegates: false };
+    let finish = End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([9]) },
+        cancel_delegates: false,
+    };
     assert_eq!(w.terminal(1, finish), Reply::Acknowledged(jig_domain_tasks::Accepted::New));
     assert_eq!(w.record(1).phase, Phase::Active(Active::Idle));
     assert_eq!(w.record(1).delegates.as_ref(), [2]);
@@ -699,9 +724,21 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
     });
     w.claim(1, 4);
     w.observe(jig_tasks_world::referee::Seen::Cancelled { task: 2 });
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
+    );
     assert!(w.closing.is_empty());
-    w.terminal(3, End::Finished { result: TaskResult::Report { words: Box::new([9]) }, cancel_delegates: false });
+    w.terminal(
+        3,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([9]) },
+            cancel_delegates: false,
+        },
+    );
     w.terminal(2, End::Parked);
     assert_eq!(w.closing.iter().copied().collect::<Vec<_>>(), [3]);
     w.settle(3);
@@ -710,7 +747,7 @@ fn corrected_finish_cancels_delegates_and_closes_deepest_first() {
     assert!(w.closing.contains(&1));
     w.settle(1);
     assert!(
-        matches!(w.results.get(&3),Some(Ending::Cancelled { result:Some(TaskResult::Report { words }),.. }) if words.as_ref()==[9])
+        matches!(w.results.get(&3),Some(Ending::Cancelled { result:Some(TaskResult::Report { words , .. }),.. }) if words.as_ref()==[9])
     );
     assert!(matches!(w.results.get(&1), Some(Ending::Done(_))));
     w.referee.assert_passed(7);
@@ -726,7 +763,13 @@ fn a_cancel_closes_a_tree_of_three_levels_deepest_first_with_runs_live_and_effec
     w.make(Party::Task(2), vec![task(3, &[])]);
     w.claim_task(3);
 
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
+    );
     assert!(w.stops.contains(&(2, 2)) && w.stops.contains(&(3, 3)));
     w.terminal(3, End::Parked);
     w.terminal(2, End::Parked);
@@ -781,7 +824,7 @@ fn invalid_results_spend_invalid_tries_and_refused_held_closing_make_is_atomic()
     w.terminal(
         1,
         End::Finished {
-            result: TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) },
             cancel_delegates: false,
         },
     );
@@ -816,7 +859,13 @@ fn cancelling_unfinished_dependency_siblings_finishes_in_either_settlement_order
         w.claim_task(2);
         w.observe(jig_tasks_world::referee::Seen::Cancelled { task: 2 });
         w.observe(jig_tasks_world::referee::Seen::Cancelled { task: 3 });
-        w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
+        w.terminal(
+            1,
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: true,
+            },
+        );
         w.terminal(2, End::Parked);
         assert!(w.closing.contains(&2) && w.closing.contains(&3));
         for task in order {
@@ -879,14 +928,20 @@ fn open_task() -> jig_domain_tasks::New {
 #[test]
 fn open_discards_every_raw_finish_before_result_judgment() {
     let ends = [
-        End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
         End::Finished { result: TaskResult::Failure { reason: Box::new([1]) }, cancel_delegates: false },
         End::Finished {
-            result: TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) },
             cancel_delegates: false,
         },
         End::Finished {
-            result: TaskResult::Report { words: vec![1; skein_lib::length::usize_of(LIMITS.result_bytes) + 1].into() },
+            result: TaskResult::Report {
+                raised: Box::new([]),
+                words: vec![1; skein_lib::length::usize_of(LIMITS.result_bytes) + 1].into(),
+            },
             cancel_delegates: false,
         },
         End::FinishedWithFollowups {
@@ -937,7 +992,10 @@ fn open_park_keeps_saved_charge_and_delegates_then_cancel_wins() {
         task: 1,
         attempt: 1,
         cause: Cause::Priced { cumulative: 3 },
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
         saved: Some(saved.clone()),
         stopped: jig_domain_tasks::RunStop::empty(),
     });
@@ -969,7 +1027,10 @@ fn open_still_refuses_bad_saved_work_before_normalizing_a_finish() {
         task: 1,
         attempt: 1,
         cause: Cause::Priced { cumulative: 0 },
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         saved: Some(
             vec![
                 jig_domain_tasks::SavedResource { connector: 1, path: Box::new([]) };

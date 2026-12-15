@@ -70,6 +70,7 @@ fn a_verdict_message_names_its_code_even_without_reason_words() {
         (b"".as_slice(), b"Result from task 3:\nverdict 2".as_slice()),
     ] {
         let mut word = fixtures::word(MessageKind::Result(jig_domain_tasks::ResultKind::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::new([]),
         }));

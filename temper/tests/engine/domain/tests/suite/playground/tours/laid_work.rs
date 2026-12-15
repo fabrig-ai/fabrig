@@ -249,7 +249,11 @@ impl Walk {
         );
         assert!(!error, "goal report: {}", String::from_utf8_lossy(&body));
         let run = arrival::assignment(&self.driver, |run| run.task == goal);
-        arrival::finish_run(&mut self.driver, &run, tasks::TaskResult::Report { words: report.as_bytes().into() });
+        arrival::finish_run(
+            &mut self.driver,
+            &run,
+            tasks::TaskResult::Report { raised: Box::new([]), words: report.as_bytes().into() },
+        );
         let landing = self.until(&format!("goal T{goal} creates its main change"), |d| {
             d.root
                 .forge()
@@ -355,7 +359,11 @@ fn active_child(d: &Driver, task: u64, charter: u32) -> Option<engine::Assignmen
 }
 
 fn review(d: &mut Driver, run: &engine::Assignment, code: u32, words: &[u8]) {
-    arrival::finish_run(d, run, tasks::TaskResult::Verdict { code, fields: Box::new([]), words: words.into() });
+    arrival::finish_run(
+        d,
+        run,
+        tasks::TaskResult::Verdict { raised: Box::new([]), code, fields: Box::new([]), words: words.into() },
+    );
 }
 
 #[test]

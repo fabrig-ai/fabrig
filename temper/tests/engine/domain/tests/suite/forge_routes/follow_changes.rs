@@ -616,6 +616,7 @@ pub(crate) fn produce(world: &mut World, change: u64, producer: &engine::Assignm
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Port handoff".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -643,6 +644,7 @@ pub(crate) fn approve_review(world: &mut World, change: u64) -> bool {
             0,
             tasks::End::Finished {
                 result: tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
                     code: 1,
                     fields: Box::new([]),
                     words: b"Approved".as_slice().into(),

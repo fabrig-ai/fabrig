@@ -465,7 +465,7 @@ fn bytes(result: &TaskResult) -> usize {
     match result {
         TaskResult::Job { bytes } => bytes.len(),
         TaskResult::Change { title, words, .. } => title.words.len().max(words.len()),
-        TaskResult::NoChange { words } | TaskResult::Report { words } | TaskResult::Verdict { words, .. } => {
+        TaskResult::NoChange { words, .. } | TaskResult::Report { words, .. } | TaskResult::Verdict { words, .. } => {
             words.len()
         }
         TaskResult::Approved { state, words } => state.len() + words.as_ref().map_or(0, |words| words.len()),

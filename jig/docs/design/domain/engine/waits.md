@@ -175,7 +175,7 @@ A closed set, so that every view, test and tool reads the same names.
   line's first wait stays none and what it waits on stays *nothing*
   (`views.md`, 3); its nearest bound counts them. An ended task has none.
 - **Passed up, still one wait:** a question passed up
-  (`../tasks/messages.md`, 2) is one wait of its asker's, at its current
+  (`../tasks/inbox.md`, 1) is one wait of its asker's, at its current
   holder, since its arrival there: a `question` wait while a task holds
   it, a `party` wait while a party does. A person task offered to its
   next holder (`../people/README.md`, 7) is one `party` wait, at that
@@ -275,7 +275,7 @@ A closed set, so that every view, test and tool reads the same names.
   *overdue*.
 - **Taking the outcome:** jig's kinds' outcomes are taken where their
   owners say: a hold, and a question's pass up, by the core's bound alarm
-  (`../tasks/lifecycle-holds.md`, 1; `../tasks/messages.md`, 2); a
+  (`../tasks/lifecycle-holds.md`, 1; `../tasks/inbox.md`, 1); a
   resource's hold, an escalation's and a proposal's pass up, and a
   person task's offer, by their own clocks (`../tasks/holds.md`, 2;
   `../tasks/proposals.md`; `../people/README.md`, 7). An *overdue* wait

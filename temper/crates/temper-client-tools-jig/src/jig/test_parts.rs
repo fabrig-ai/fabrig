@@ -75,6 +75,7 @@ pub(crate) fn tools() -> [&'static Tool; ROWS] {
     let mut tools = [&rows::HELP; ROWS];
     *tools.get_mut(usize::from(rows::TASK_RUNS_AT)).expect("task runs row") = &rows::TASK_RUNS;
     *tools.get_mut(usize::from(rows::TASK_AT)).expect("task show row") = &rows::TASK;
+    *tools.get_mut(usize::from(rows::TASK_TEXT_AT)).expect("task text row") = &rows::TASK_TEXT;
     *tools.get_mut(usize::from(rows::SETTINGS_AT)).expect("inventory row") = &rows::SETTINGS;
     *tools.get_mut(usize::from(rows::SETTING_AT)).expect("setting row") = &rows::SETTING;
     tools

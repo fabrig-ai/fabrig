@@ -599,7 +599,7 @@ enum ReleaseEffect { judged, run_again, uncertain }
 record EffectRelease { what: ReleaseEffect }
 record EffectMove { reservation: u64 }
 enum Effect { release: EffectRelease, cancel: Impact, move_task: EffectMove }
-record ResultDocument { task: Chip ending: Ending value: option ResultValue at: option u64 details: option ResultDetails acts: bytes 16777216 }
+record ResultDocument { task: Chip ending: Ending value: option ResultValue at: option u64 details: option ResultDetails acts: bytes 16777216 raised: text 524288 = "" }
 record ObjectKeyTask { value: u64 }
 record ObjectKeyProposal { value: ProposalKey }
 record ObjectKeyEscalation { value: u64 }

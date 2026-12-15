@@ -368,7 +368,10 @@ fn proof_capacity_failures_keep_the_outer_key() {
                     attempt: 1,
                     cumulative: 0,
                     end: tasks::End::Finished {
-                        result: tasks::TaskResult::Report { words: vec![b'x'; size(limit + 1)].into_boxed_slice() },
+                        result: tasks::TaskResult::Report {
+                            raised: Box::new([]),
+                            words: vec![b'x'; size(limit + 1)].into_boxed_slice(),
+                        },
                         cancel_delegates: false,
                     },
                 }));
@@ -495,6 +498,7 @@ fn a_proof_at_all_payload_bounds_is_retained() {
         cumulative: 0,
         end: tasks::End::Finished {
             result: tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: vec![b'x'; size(limits.tasks.result_bytes * 2)].into_boxed_slice(),
             },
             cancel_delegates: false,

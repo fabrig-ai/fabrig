@@ -62,7 +62,10 @@ fn task_documents_merge_unrecorded_and_inbox_directing_words() {
     let task = task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     assert_eq!(task.unread.len(), 1);
     assert_eq!(task.unread.get(0).unwrap().by, tasks::Party::Task(3));
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     assert!(task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap().unread.is_empty());
     row.phase = tasks::Phase::Waiting;
     row.inbox = Box::new([]);

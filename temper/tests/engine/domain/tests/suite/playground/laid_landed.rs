@@ -637,7 +637,7 @@ fn a_laid_person_change_and_its_agents_are_ended() {
     assert!(matches!(ending(&driver, build), t::TaskResult::Change { .. }));
     assert_eq!(
         *ending(&driver, review),
-        t::TaskResult::Verdict { code: 1, fields: Box::new([]), words: APPROVED.into() }
+        t::TaskResult::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]), words: APPROVED.into() }
     );
     transcript(&driver, build, BUILD_TURN);
     transcript(&driver, review, REVIEW_TURN);
@@ -683,7 +683,7 @@ fn a_laid_goal_keeps_its_report_and_closer_chain() {
     let change = task(&numbers, b"snap/change");
     let build = task(&numbers, b"snap/change/build");
     let branch = numbers.branch(GOAL).unwrap();
-    let report = t::TaskResult::Report { words: REPORT.into() };
+    let report = t::TaskResult::Report { raised: Box::new([]), words: REPORT.into() };
     assert_eq!(ending(&driver, goal), &report);
     let note = numbers.note(GOAL).unwrap();
     let scope = core::notes::Scope::Goal { project: PROJECT, goal };

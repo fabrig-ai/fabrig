@@ -646,7 +646,10 @@ fn retain_report(driver: &mut Driver, run: &engine::Assignment, expected: &[u8])
         child,
         producer.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: expected.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: expected.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -1028,6 +1031,7 @@ fn implementation_land(world: &mut PersonWorld, change: u64, producer: &engine::
         producer,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Implementation".as_slice().into()),
                 connector: 1,
                 kind: 2,
@@ -1046,6 +1050,7 @@ fn implementation_land(world: &mut PersonWorld, change: u64, producer: &engine::
                 &gate,
                 tasks::End::Finished {
                     result: tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
                         code: 1,
                         fields: Box::new([]),
                         words: b"approved".as_slice().into(),
@@ -1705,7 +1710,10 @@ fn reference_person_answer(
         .iter()
         .find(|word| word.from == tasks::Party::Task(person) && matches!(word.kind, tasks::MessageKind::Result(_)))
         .expect("marked person result wakes its requester");
-    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 1, fields: Box::new([]) }));
+    assert_eq!(
+        result.kind,
+        tasks::MessageKind::Result(tasks::ResultKind::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]) })
+    );
     assert_eq!(result.words.as_ref(), b"Keep the design.");
     let input = format!(r#"{{"target":{change},"form":"answer","question":{question},"words":"Keep the design."}}"#);
     let call = person_tool(&resumed, 73, b"message", input.as_bytes());

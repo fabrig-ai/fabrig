@@ -128,6 +128,70 @@ fn a_marked_nonlast_success_wakes_under_either_policy() {
     }
 }
 
+fn finish_report(world: &mut World, raised: &[u8]) {
+    world.claim(WORK, FIRST);
+    assert_eq!(
+        world.terminal(
+            WORK,
+            End::Finished {
+                result: tasks::TaskResult::Report { words: b"finished".as_slice().into(), raised: raised.into() },
+                cancel_delegates: false,
+            },
+        ),
+        Reply::Acknowledged(tasks::Accepted::New),
+    );
+    world.settle(WORK);
+}
+
+#[test]
+fn a_raised_success_wakes_and_is_claimed_under_never() {
+    const RAISED: &[u8] = b"x";
+    const RUN_BUDGET: u64 = 100;
+    let mut world = two_workers(ResultsWake::Never, false);
+    park(&mut world);
+    finish_report(&mut world, RAISED);
+
+    let delivered = result(&world, WORK);
+    assert_eq!(delivered.raised(), RAISED);
+    assert_eq!(world.record(TASK).phase, DUE);
+    let context = &world.contexts[&TASK];
+    assert!(context.inbox.contains(delivered));
+    let reasons = context.reasons;
+    assert_eq!(response(&mut world, |reply_to| Event::Prepare { reply_to, task: TASK }), Reply::Done);
+    assert_eq!(
+        response(&mut world, |reply_to| Event::Claim {
+            sources: None,
+            fresh: None,
+            reply_to,
+            task: TASK,
+            attempt: NEXT,
+            budget: RUN_BUDGET,
+            session_end: None,
+            resumed: false,
+            account: None,
+            writes: Box::new([]),
+            reasons,
+            offered: reasons,
+        }),
+        Reply::Done,
+    );
+    let claimed = world.record(TASK);
+    assert_eq!(claimed.phase, Phase::Active(Active::Claimed { attempt: NEXT }));
+    assert!(claimed.run().expect("claimed run").reasons.contains(Reasons::RESULT));
+}
+
+#[test]
+fn a_success_without_raised_lines_waits_under_never() {
+    let mut world = two_workers(ResultsWake::Never, false);
+    park(&mut world);
+    let before = world.activations(TASK);
+    finish_report(&mut world, b"");
+
+    assert_eq!(world.record(TASK).phase, IDLE);
+    assert_eq!(world.activations(TASK), before);
+    assert_eq!(result(&world, WORK).raised(), []);
+}
+
 #[test]
 fn clearing_a_live_mark_restores_the_ordinary_policy() {
     let mut world = two_workers(ResultsWake::LastOrFailure, true);

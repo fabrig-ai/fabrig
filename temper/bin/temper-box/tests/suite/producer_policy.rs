@@ -5,6 +5,7 @@ use temper_engine_domain as engine;
 
 fn assignment(charter: &engine::Charter, ended_by: tasks::EndedBy) -> engine::Assignment {
     engine::Assignment {
+        requester: tasks::Party::Person(1),
         confined: false,
         in_work: false,
         task: 1,

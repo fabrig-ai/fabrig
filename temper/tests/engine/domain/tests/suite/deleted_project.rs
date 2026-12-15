@@ -199,6 +199,7 @@ fn ended_change(repository: Repository) -> forge::Stored {
         ending: Some(forge::Ending::NoChange),
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         priority: 0,

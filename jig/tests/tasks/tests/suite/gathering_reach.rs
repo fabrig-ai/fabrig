@@ -209,7 +209,7 @@ fn a_task_defers_a_question_until_its_gatherings_delegate_ends() {
     );
     assert_eq!(cancel_by(&mut world, Party::Task(A), X), Reply::Done);
     world.settle(X);
-    finish(&mut world, A, t::TaskResult::Report { words: b"done".as_slice().into() });
+    finish(&mut world, A, t::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
     let line = world.record(C).question_lines.iter().find(|line| line.message == QUESTION).expect("held question");
     let deferral = line.holding.as_ref().and_then(|holding| holding.deferral.as_ref()).expect("deferral");
     assert!(deferral.met.is_some());
@@ -317,7 +317,7 @@ fn an_ended_gathering_no_longer_gives_reach_to_a_former_delegate() {
     assert_eq!(cancel_by(&mut world, STEER, B), Reply::Done);
     assert_eq!(cancel_by(&mut world, Party::Task(A), X), Reply::Done);
     world.settle(X);
-    finish(&mut world, A, t::TaskResult::Report { words: b"done".as_slice().into() });
+    finish(&mut world, A, t::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
     for task in [D, B, G] {
         world.settle(task);
     }

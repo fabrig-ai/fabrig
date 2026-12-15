@@ -15,6 +15,8 @@ use temper_engine_domain_limits::Limits;
 use temper_engine_domain_translate::change_delegate::{JobRoom, close_authority, review_llm};
 use temper_engine_domain_translate::{CHANGE_CODE, CHANGE_RESULT_ENVELOPE_BYTES};
 
+const PRODUCING_CHANGE_KIND: u16 = 2;
+
 /// jig owns both the descendant ledger and remaining spend; take a fresh snapshot.
 #[must_use]
 pub fn change_authority_lack(forge: &forge::Domain, task: u64) -> Option<forge_change::AuthorityHold> {
@@ -426,11 +428,14 @@ pub fn cancel_moved_change_delegate(forge: &forge::Domain, task: u64, head: [u8;
 
 #[must_use]
 pub fn change_result_bound(forge: &forge::Domain, task: u64) -> u32 {
+    change_contract_words(forge, task)
+        .saturating_sub(u32::try_from(CHANGE_RESULT_ENVELOPE_BYTES).expect("result envelope fits u32"))
+}
+
+fn change_contract_words(forge: &forge::Domain, task: u64) -> u32 {
     match forge.task_context(task) {
         Some(row) => match row.contract {
-            tasks::Contract::Change { words, .. } => {
-                words.saturating_sub(u32::try_from(CHANGE_RESULT_ENVELOPE_BYTES).expect("result envelope fits u32"))
-            }
+            tasks::Contract::Change { words, .. } => words,
             tasks::Contract::Job { .. }
             | tasks::Contract::Approval { .. }
             | tasks::Contract::Report { .. }
@@ -438,6 +443,36 @@ pub fn change_result_bound(forge: &forge::Domain, task: u64) -> u32 {
         },
         None => 0,
     }
+}
+
+/// Read raised lines from the once-written terminal, not a replayable inbox
+/// prefix. The producing contract is shared by production, repairs and
+/// resolutions; a gate has a verdict contract even when it runs on an agent.
+#[must_use]
+pub fn produced_raised(
+    forge: &forge::Domain,
+    connector: u16,
+    result_bytes: u32,
+    row: &tasks::TaskRecord,
+) -> Option<forge::Event> {
+    let tasks::Party::Task(task) = row.requester else { return None };
+    if let tasks::Contract::Change { connector: producing_connector, kind: PRODUCING_CHANGE_KIND, .. } = row.contract
+        && producing_connector == connector
+        && let tasks::Phase::Ended(tasks::Ending::Done(result)) = &row.phase
+        && !result.raised().is_empty()
+        && forge.change(task).is_some()
+    {
+        let bound = change_contract_words(forge, task).min(result_bytes);
+        Some(forge::Event::ProducedRaised { task, lines: result.raised().into(), bound })
+    } else {
+        None
+    }
+}
+
+#[must_use]
+pub fn change_raised(forge: &forge::Domain, task: u64, result_bytes: u32) -> Box<[u8]> {
+    let row = forge.change(task).expect("change result has a retained row");
+    row.raised.result(change_contract_words(forge, task).min(result_bytes))
 }
 
 #[expect(clippy::manual_find, reason = "scan the offered delegates without callbacks")]
@@ -507,7 +542,7 @@ pub fn finish_change_step(
         task,
         merge,
         pull,
-        change_result_bound(forge, task),
+        env.limits.tasks.result_bytes,
     )))
 }
 
@@ -518,9 +553,11 @@ pub fn landed_change(
     task: u64,
     merge: &[u8; 32],
     pull: u64,
-    bound: u32,
+    result_bytes: u32,
 ) -> tasks::TaskResult {
+    let bound = change_result_bound(forge, task);
     tasks::TaskResult::Change {
+        raised: change_raised(forge, task, result_bytes),
         connector,
         kind: 1,
         resource: pull,
@@ -834,7 +871,7 @@ pub fn change_delegate(
     };
     let change_contract = tasks::Contract::Change {
         connector: config.forge_connector,
-        kind: 2,
+        kind: PRODUCING_CHANGE_KIND,
         words: env.limits.tasks.result_bytes,
         choices,
     };
@@ -1046,7 +1083,7 @@ fn terminal(
     use forge_change::Status::{Failed, Passed};
     match ending {
         tasks::Ending::Done(result) => match result {
-            tasks::TaskResult::Change { words, .. } | tasks::TaskResult::Report { words } => {
+            tasks::TaskResult::Change { words, .. } | tasks::TaskResult::Report { words, .. } => {
                 (Passed, false, false, false, false, false, words.clone())
             }
             tasks::TaskResult::Verdict { code: 1, words, .. } => (
@@ -1064,7 +1101,7 @@ fn terminal(
                 (Passed, false, false, true, false, false, words.clone())
             }
             tasks::TaskResult::Verdict { words, .. } => (Failed, false, false, false, false, false, words.clone()),
-            tasks::TaskResult::NoChange { words } => (Passed, true, false, false, false, false, words.clone()),
+            tasks::TaskResult::NoChange { words, .. } => (Passed, true, false, false, false, false, words.clone()),
             tasks::TaskResult::Failure { reason } => (Failed, false, false, false, true, false, reason.clone()),
             tasks::TaskResult::Job { bytes } => (Passed, false, false, false, false, false, bytes.clone()),
             tasks::TaskResult::Approved { words, .. } => {
@@ -1086,6 +1123,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_repair_flake_keeps_its_words_and_is_not_a_failure() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: forge::REPAIR_FLAKE,
             fields: Box::new([]),
             words: b"test a::t x passed again".as_slice().into(),
@@ -1108,6 +1146,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_repair_no_test_keeps_its_words_and_is_not_a_failure() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: forge::REPAIR_NO_TEST,
             fields: Box::new([]),
             words: b"the build failed before tests".as_slice().into(),
@@ -1133,6 +1172,7 @@ mod recovered_tests {
     #[test]
     fn a_recovered_negative_verdict_is_still_negative() {
         let ending = tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::new([]),
             words: b"Needs a repair".as_slice().into(),

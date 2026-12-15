@@ -411,7 +411,7 @@ fn priced_allocation()
     w.terminal_cause(
         1,
         End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: Box::new([1]) },
+            result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
             cancel_delegates: false,
         },
         Cause::Priced { cumulative: 7 },

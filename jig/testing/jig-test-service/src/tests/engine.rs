@@ -1051,7 +1051,7 @@ fn completions_pass_a_held_call_in_order() {
             read: None,
             refused: Box::new([]),
             end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: PASS_RESULT.into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: PASS_RESULT.into() },
                 cancel_delegates: false,
             },
         },

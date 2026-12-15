@@ -609,7 +609,7 @@ fn a_restart_starts_nothing() {
         run.attempt,
         1,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Word".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Word".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

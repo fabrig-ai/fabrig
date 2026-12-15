@@ -708,7 +708,7 @@ impl StockBox {
         let end = match assignment.run.ended_by {
             tasks::EndedBy::Requester | tasks::EndedBy::Standing => tasks::End::Parked,
             tasks::EndedBy::Result | tasks::EndedBy::Closer(_) => tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
                 cancel_delegates: false,
             },
         };

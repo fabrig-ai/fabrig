@@ -15,6 +15,7 @@ requester concludes, `gatherings.md`. What
 is still open is listed in `README.md`, section 8.
 
 - [`record.md`](record.md): a task's record, its common fields and one part for its executor, and how it is stored.
+- [`inbox.md`](inbox.md): a task's durable inbox, how messages are admitted and held, and what runs read.
 - [`models.md`](models.md): an agent task's LLM choice and the LLM account its runs keep.
 - [`lifecycle-holds.md`](lifecycle-holds.md): failures and placed holds.
 - [`lifecycle-endings.md`](lifecycle-endings.md): added dependencies and ending a task.
@@ -473,7 +474,7 @@ worst case (../engine/README.md, section 7):
   schema's ceiling), never from a result's bytes, so a result's byte
   bound may grow without moving what the store can hold of a verdict;
 - messages and bytes per inbox, and a message's bytes, within what a run
-  reads (`messages.md`, 2);
+  reads (`inbox.md`, 1);
 - subscriptions, references, holds and saved resources per task; an
   `introduce` that needs a new place past `tasks.references` is refused
   `Busy`, with cause `References` and the bound. A move that needs such

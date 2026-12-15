@@ -281,6 +281,7 @@ fn a_turn_preparation_waits_for_its_producers_final_head() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -439,7 +440,12 @@ pub(crate) fn displaced_producer_in(configured: World) -> (World, u64, engine::A
     super::super::reviews::finish_review(
         &mut world,
         &gate,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     (world, task, producer, head, base, assignments)
 }

@@ -93,7 +93,7 @@ fn a_subtrees_spend_rolls_up_to_its_goal() {
         delegate.attempt,
         3,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -108,7 +108,7 @@ fn a_subtrees_spend_rolls_up_to_its_goal() {
         owner.attempt,
         2,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"subtree done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"subtree done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -153,20 +153,27 @@ fn an_introduced_ancestor_cancels_a_run_before_its_owner_reports() {
         owner.attempt,
         1,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"nothing running".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"nothing running".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
     );
     driver.settle();
-    finish_task(&mut driver, &director, tasks::TaskResult::Report { words: b"checked".as_slice().into() });
+    finish_task(
+        &mut driver,
+        &director,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"checked".as_slice().into() },
+    );
     let ended = ended_task(&driver, delegate.task);
     assert!(matches!(&ended.phase, tasks::Phase::Ended(tasks::Ending::Cancelled { by, reason, .. })
         if *by == tasks::Party::Task(director.task) && reason.as_ref() == REASON));
     for (task, report) in [(owner.task, b"nothing running".as_slice()), (director.task, b"checked".as_slice())] {
         assert_eq!(
             ended_task(&driver, task).phase,
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report.into() }))
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: report.into()
+            }))
         );
     }
     for task in [director.task, owner.task, delegate.task] {

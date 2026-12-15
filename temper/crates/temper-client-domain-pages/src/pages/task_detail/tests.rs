@@ -388,6 +388,7 @@ fn subject_end_keeps_facts_until_joined_result_arrives() {
     let mut ended = live;
     f::phase(&mut ended, c::ChipPhase::Ended);
     let result = Box::new(c::Result {
+        raised: c::Text::empty(),
         task: ended.chip.clone(),
         ending: c::Ending::Failed { reason: Some(text(b"worker failed")) },
         value: None,

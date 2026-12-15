@@ -107,7 +107,7 @@ jig's `domain/engine/waits.md`.
   (`../../protocol/configuration/stock.md`, 3); where none, *kept*, as
   every other line of its work. A waking line merged with the copy's
   other news past the inbox's room keeps its wake (jig's
-  `domain/tasks/messages.md`, 2, *merged*), and its holding keeps its
+  `domain/tasks/inbox.md`, 1, *merged*), and its holding keeps its
   words.
 - **Refused, cancelled or failed** each ends the change unlanded, so
   each wakes a chat that asked. A red CI or a review asking for changes

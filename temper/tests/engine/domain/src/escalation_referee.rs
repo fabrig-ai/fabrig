@@ -424,13 +424,14 @@ impl Referee {
                     if terminal.cumulative != 2
                         || terminal.end
                             != (tasks::End::Finished {
-                                result: tasks::TaskResult::Report { words: REPORT.into() },
+                                result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
                                 cancel_delegates: false,
                             })
                         || record.numbers.spent != 5
                         || record.run_spent() != 2
                         || record.phase
                             != tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                                raised: Box::new([]),
                                 words: REPORT.into(),
                             }))
                     {
@@ -684,7 +685,10 @@ impl Referee {
         let expected_end = if index == 0 {
             tasks::End::Failed(tasks::Class::Run)
         } else {
-            tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false }
+            tasks::End::Finished {
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+                cancel_delegates: false,
+            }
         };
         let expected_cumulative = if index == 0 { 3 } else { 2 };
         if !matches!(rows.get(&Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::Terminal { task: number, attempt }))), Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(terminal)))) if terminal.task == number && terminal.attempt == attempt && terminal.cumulative == expected_cumulative && terminal.end == expected_end)
@@ -770,7 +774,7 @@ impl Referee {
             return Err("rejected chat reopened or lost bounded reason");
         }
         if succeeds {
-            if !matches!(record.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { ref words })) if words.as_ref() == REPORT)
+            if !matches!(record.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { ref words , .. })) if words.as_ref() == REPORT)
             {
                 return Err("success did not end with actual report");
             }

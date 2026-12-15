@@ -164,7 +164,12 @@ fn only_an_unreadable_result_keeps_its_reason_on_the_attempt_end() {
         start(&mut h, 1, 11);
         let outcome = if invalid_result.is_some() {
             End::Finished {
-                result: TaskResult::Verdict { code: 0, fields: Box::new([]), words: Box::new([]) },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 0,
+                    fields: Box::new([]),
+                    words: Box::new([]),
+                },
                 cancel_delegates: false,
             }
         } else {
@@ -264,7 +269,7 @@ fn a_result_ended_conversation_parks_until_its_requester_speaks() {
 #[test]
 fn a_result_ended_conversations_finish_parks_the_attempt() {
     for result in [
-        crate::TaskResult::Report { words: b"One more thing".as_slice().into() },
+        crate::TaskResult::Report { raised: Box::new([]), words: b"One more thing".as_slice().into() },
         crate::TaskResult::Failure { reason: b"Could not make the edit".as_slice().into() },
     ] {
         let mut h = running_result_conversation();
@@ -346,7 +351,8 @@ fn a_change_verdict_ends_done_without_a_resource() {
     h.make([new].into());
     claim(&mut h, 1, 10);
     start(&mut h, 1, 11);
-    let result = TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"flaky".as_slice().into() };
+    let result =
+        TaskResult::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]), words: b"flaky".as_slice().into() };
     end(&mut h, 1, 12, End::Finished { result: result.clone(), cancel_delegates: false });
     h.send(Event::EffectsSettled { task: 1 });
     let out = h.send(Event::Settled { task: 1 });
@@ -418,7 +424,10 @@ fn phases_keep_two_attempts_not_milestones_and_restart_keeps_the_open_attempt() 
                 &mut h,
                 2,
                 22,
-                End::Finished { result: crate::TaskResult::Report { words: Box::new([]) }, cancel_delegates: false }
+                End::Finished {
+                    result: crate::TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+                    cancel_delegates: false
+                }
             )),
             1
         );
@@ -604,4 +613,46 @@ fn timeline_first_start_is_accepted_once_not_claimed_or_retried() {
         }
     }
     assert!(heard);
+}
+
+#[test]
+fn a_parked_report_keeps_raised_lines_after_restore() {
+    const RAISED: &[u8] = b"a\nb";
+    let mut h = Harness::new();
+    h.domain.set_kept_starts(Box::new([crate::KeptStart { connector: 1, code: 1 }]));
+    let mut new = task(1, &[]);
+    new.flags.ended_by = crate::EndedBy::Closer(crate::Closer { connector: 1, code: 1 });
+    new.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Procedure(1)]);
+    h.make([new].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    let result = crate::TaskResult::Report { words: b"Done.".as_slice().into(), raised: RAISED.into() };
+    end(&mut h, 1, 12, End::Finished { result: result.clone(), cancel_delegates: false });
+    assert_eq!(h.domain.task(1).unwrap().parked_result(), Some(&result));
+    h.restart();
+    let parked = h.domain.task(1).unwrap().parked_result().expect("parked result restored");
+    assert_eq!(parked.raised(), RAISED);
+}
+
+#[test]
+fn a_cancel_keeps_raised_lines_in_its_partial_report() {
+    const RAISED: &[u8] = b"a\nb";
+    let mut h = Harness::new();
+    h.make([task(1, &[])].into());
+    claim(&mut h, 1, 10);
+    start(&mut h, 1, 11);
+    h.send(Event::Cancel {
+        reply_to: to(),
+        by: crate::Party::Person(9),
+        operation: crate::Cancel { task: 1, reason: b"Stop".as_slice().into(), grace: None, message: None },
+    });
+    let result = crate::TaskResult::Report { words: b"Partial.".as_slice().into(), raised: RAISED.into() };
+    end(&mut h, 1, 12, End::Finished { result, cancel_delegates: false });
+    h.send(Event::EffectsSettled { task: 1 });
+    h.send(Event::Settled { task: 1 });
+    let Stored::Ended(row) = &h.stored[&Key::Ended(1)] else { panic!("ended task") };
+    let Phase::Ended(crate::Ending::Cancelled { result: Some(partial), .. }) = &row.phase else {
+        panic!("cancellation with a partial report: {:?}", row.phase);
+    };
+    assert_eq!(partial.raised(), RAISED);
 }

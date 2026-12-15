@@ -18,6 +18,7 @@ pub(crate) fn answer_producer(world: &mut World, producer: &engine::Assignment) 
         ANSWER,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: CONNECTOR,
                 kind: CHANGE_KIND,

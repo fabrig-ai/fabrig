@@ -11,7 +11,7 @@ use jig_protocol_config as config;
 // 16-byte optional default speed name; stock owns no speed payload.
 // The coding instructions and the goal's coordinator part both include inherited-red guidance;
 // the goal's designer part, its shares and standing-rules bullets.
-const CODING_CHARTER_BYTES: u64 = 13_884;
+const CODING_CHARTER_BYTES: u64 = 14_188;
 const GOAL_CHARTER_BYTES: u64 = 30_807;
 
 /// Replace one engine override, keeping every other generated entry.

@@ -445,7 +445,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
         reply_to: to(),
         task: 1,
         person: 10,
-        result: TaskResult::Report { words: Box::new([1]) },
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
     });
     assert!(
         out.iter().any(|request| match request {
@@ -463,7 +463,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
         reply_to: to(),
         task: 2,
         person: 10,
-        result: TaskResult::Report { words: Box::new([1]) },
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
     });
     assert!(
         out.iter().any(|request| match request {
@@ -2369,7 +2369,7 @@ fn a_need_answer_keeps_the_title_at_its_write() {
         reply_to: to(),
         task: TASK,
         person: ANSWERER,
-        result: TaskResult::Report { words: b"Checked".as_slice().into() },
+        result: TaskResult::Report { raised: Box::new([]), words: b"Checked".as_slice().into() },
     });
     let answer = h.stored.values().find_map(|row| {
         let Stored::Timeline(fact) = row else { return None };

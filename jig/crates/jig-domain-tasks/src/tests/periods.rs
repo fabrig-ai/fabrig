@@ -92,7 +92,7 @@ fn end_person(test: &mut Harness) -> Box<[Request]> {
         reply_to: to(),
         task: 7,
         person: 10,
-        result: TaskResult::Report { words: Box::new([1]) },
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
     });
     out.extend(test.send(Event::EffectsSettled { task: 7 }));
     out.extend(test.send(Event::Settled { task: 7 }));

@@ -102,7 +102,12 @@ fn an_ungranted_triagers_stock_change_waits_for_its_own_landing_run() {
     super::super::super::reviews::finish_review(
         &mut world,
         &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Reviewed".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"Reviewed".as_slice().into(),
+        },
     );
     until(&mut world, LANDING_TICKS, "repair change ends", |world| goal_landing::ended(world, root).is_some());
     assert!(matches!(row(&world, number).repair.as_ref().unwrap().judging, Some(forge::RepairJudging::Landing(_))));

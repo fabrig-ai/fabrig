@@ -10,7 +10,7 @@ and when it is heard. Written from
 `temper/docs/design/draft/hint-backstop.md`, 4, 5 and 9. A holding, its
 receipt and its reminder are `holdings.md`'s. A question's credit, its
 answer and its end are `lifecycle-endings.md`, 1; its pass-up at its
-bound `messages.md`, 2; the walk that judges a question's reminder at a
+bound `inbox.md`, 1; the walk that judges a question's reminder at a
 park is the stuck check's (`stuck.md`, 5); what those waiting see of a
 deferral, on the asker's wait and among the holder's received
 questions, is `../engine/waits.md`, 2 and 4.
@@ -22,7 +22,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   its own heard fact, reminder and deferral.
 - **Heard** (2) is exact: a committed fence of the holder's attempt took
   the question's word or entry by its offered number. A question never
-  heard keeps the inbox's rules (`messages.md`, 2 and 3).
+  heard keeps the inbox's rules (`inbox.md`, 1, and `messages.md`, 3).
 - **Deferring** (3): `message`'s `defer` form names a question the task
   holds, or any other holding by its subject, and a connector's `defer`
   one of its holdings on the holder's behalf, with what it waits for (the answer to a question the task
@@ -49,7 +49,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   - *at its first holder,* the task it was asked of, while it has not
     passed on: kept on the question's position at that task
     (`../../protocol/store/README.md`, 10.7);
-  - *at a task it was passed up to* (`messages.md`, 2, *A question left
+  - *at a task it was passed up to* (`inbox.md`, 1, *A question left
     past its bound passes up*): kept on its asker's offer of it, whose
     relay names the holder's entry number. A fence takes the entry by
     that number; the acts name the question by its own.
@@ -58,14 +58,14 @@ questions, is `../engine/waits.md`, 2 and 4.
   a role, keeps none: a party answers in its inbox and defers nothing.
   Once the question passes on, the holding it left is a **former
   holding**: it wakes, quiets and reminds nothing, and its holder that
-  was the first keeps only its right to answer (`messages.md`, 2) and
+  was the first keeps only its right to answer (`inbox.md`, 1) and
   its waiting section's line (`../engine/briefs.md`, 1.2). A delivery
   of it still waiting in a former holder's inbox, never heard, keeps the
   inbox's rules there.
 - **Heard.** A question is heard in its holding once a committed fence
   of an attempt of its holder takes the question's word, at its first
   holder, or its passed-up entry, at a task it was passed up to, by its
-  number among the attempt's exact offers (`messages.md`, 2, *Carried
+  number among the attempt's exact offers (`inbox.md`, 1, *Carried
   whole and read oldest first*). The tasks child records it in that
   fence's own decision, with the attempt and the fence's wall instant
   as its receipt (`holdings.md`, 4). A start list cut short, an offer
@@ -76,7 +76,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   heard passed-up entry is no longer carried as an entry.
 - **Unheard,** a question is judged as every other message: its waiting
   delivery wakes the task when the run ends, as its kind's policy says
-  (`messages.md`, 2, *Refused or unread, a message stays*, and 3). This
+  (`inbox.md`, 1, *Refused or unread, a message stays*; `messages.md`, 3). This
   document changes nothing for it, but that the deferral (4) quiets it
   too.
 - **Restored from an earlier build:** a seen fact with no receipt is
@@ -269,7 +269,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   met deferral, and the reminder of a heard holding left owed
   (`holdings.md`, 6). Each is kept on its holding until a fence takes
   it, and reaches runs as an entry read as a passed-up question is
-  (`messages.md`, 2, *Entries are read as messages are*): projected,
+  (`inbox.md`, 1, *Entries are read as messages are*): projected,
   taking no inbox room, waking the task on arrival.
 - **Numbered by the core** in the decision that makes it, a fresh
   message number, as a nothing-awaited notice's is (`lifecycle.md`, 2).
@@ -308,7 +308,7 @@ questions, is `../engine/waits.md`, 2 and 4.
 ### 6.1 Unmoved by a deferral
 
 - **Unmoved.** A deferral moves no bound. Its question passes up at its
-  bound as `messages.md`, 2 says, `waits.question` at a task and
+  bound as `inbox.md`, 1 says, `waits.question` at a task and
   `waits.party` at a party, each capped by the asker's deadline
   (`../engine/waits.md`, 5), unless its escalation link holds it (6.2).
 - **Passed up, a fresh holding.** The holding it leaves becomes a
@@ -323,7 +323,7 @@ questions, is `../engine/waits.md`, 2 and 4.
   *Overdue at the last holder*). A deferral there still quiets its
   wakes, and no alarm follows.
 - **Settled or ended.** The first answer, by its first holder or its
-  current one, settles it (`messages.md`, 2) and disarms its holding's
+  current one, settles it (`inbox.md`, 1) and disarms its holding's
   condition in that decision. A question ending unanswered, or its
   holder ending, ends its holding the same way.
 - **Moved.** A move that gives a question a new first holder
@@ -357,7 +357,7 @@ on beside it, so a person is never asked both.
   a link replaces the one before.
 - **Held while it stands:** neither of the core's alarms offers the
   question on, the bound's offer at its holder nor the asker's wait
-  (`messages.md`, 2; `../engine/waits.md`, 5). The holder's own
+  (`inbox.md`, 1; `../engine/waits.md`, 5). The holder's own
   question, or its person task, carries the wait up the chain under its
   own bound. The asker's deadline still caps the asker's wait, as
   today: where the asker has one, the question is offered on at it.

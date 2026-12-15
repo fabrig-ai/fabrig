@@ -88,7 +88,12 @@ fn late_open_landed_change_keeps_its_final_panel() {
     finish_review(
         &mut world,
         delegate.expect("blocking review task"),
-        jig_domain_tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        jig_domain_tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..150 {
         tick(&mut world);
@@ -146,6 +151,7 @@ fn reject_review(world: &mut ClientWorld, delegate: u64) {
         world,
         delegate,
         jig_domain_tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             fields: Box::new([]),
             words: b"repair the diff".as_slice().into(),
@@ -331,7 +337,12 @@ fn ci_failure_is_read_into_the_panel_and_names_its_repair() {
     finish_review(
         &mut world,
         delegate,
-        jig_domain_tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        jig_domain_tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..150 {
         tick(&mut world);

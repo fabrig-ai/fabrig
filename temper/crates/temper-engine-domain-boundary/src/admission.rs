@@ -198,6 +198,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::Restored { .. }
             | forge::Event::CatchUp
             | forge::Event::ProducedTitle { .. }
+            | forge::Event::ProducedRaised { .. }
             | forge::Event::Follow { .. }
             | forge::Event::FollowChangeAmended { .. }
             | forge::Event::FollowAct { .. }

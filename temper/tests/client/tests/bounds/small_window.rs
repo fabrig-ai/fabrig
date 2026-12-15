@@ -242,7 +242,7 @@ fn a_whole_word_heard_is_received_by_each_shell() {
         forced: false,
         number: 19,
         from: t::Party::Task(11),
-        kind: t::MessageKind::Result(t::ResultKind::Report),
+        kind: t::MessageKind::Result(t::ResultKind::Report { raised: Box::new([]) }),
         words: text.clone(),
         at: Wall::EPOCH,
         hits: 1,

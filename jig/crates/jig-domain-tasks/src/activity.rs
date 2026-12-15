@@ -202,7 +202,8 @@ pub(crate) fn message(task: &mut TaskRecord, word: &Word, bound: u32, out: &mut 
 pub fn line_bytes_limit(limits: &crate::Limits) -> Option<u64> {
     let caller = u64::from(crate::VERDICT_FIELDS.min(limits.result_bytes))
         .checked_mul(u64::try_from(size_of::<crate::ResultField>()).ok()?)?
-        .checked_add(u64::from(limits.message_bytes.max(limits.result_bytes)))?;
+        .checked_add(u64::from(limits.message_bytes.max(limits.result_bytes)))?
+        .checked_add(u64::from(limits.result_bytes))?;
     let notice = len_u64(crate::ANSWER_NOTICE_BYTES);
     let cut = u64::from(crate::RunStop::COMMANDS)
         .checked_mul(len_u64(size_of::<Box<[u8]>>()).checked_add(u64::from(crate::RunStop::DESCRIPTION_BYTES))?)?;

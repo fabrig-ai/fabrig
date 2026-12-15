@@ -413,7 +413,7 @@ fn a_finished_goals_page_shows_its_report() {
     else {
         panic!("ended goal retained");
     };
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &row.phase else {
         panic!("goal finished with a report");
     };
     let words = words.clone();
@@ -622,6 +622,7 @@ fn report_goal(front: &mut Joint, goal: &temper_engine_domain::Assignment) {
         0,
         jig_domain_tasks::End::Finished {
             result: jig_domain_tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"The local goal wrote its report.".as_slice().into(),
             },
             cancel_delegates: false,

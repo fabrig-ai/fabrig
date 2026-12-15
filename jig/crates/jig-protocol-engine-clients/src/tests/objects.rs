@@ -187,6 +187,22 @@ fn an_ended_task_keeps_its_ending() {
     );
 }
 #[test]
+fn an_ended_tasks_result_carries_raised_lines_to_the_wire() {
+    let mut source = fixtures::ended_task();
+    let reads::EndedValue::Task { result, .. } = &mut source.value else { panic!("ended task fixture") };
+    let words = d::Text { bytes: b"Done.".as_slice().into(), cut: false };
+    result.ending = d::Ending::Done(d::ResultValue::Report(words));
+    result.raised = b"a\nb".as_slice().into();
+    let answer = reads::Answer::Ended(Box::new(source));
+    let w::ReadValue::Ended(value) =
+        translate::document(&answer, &[], &crate::Private::none(), &fixtures::wire_limits()).unwrap()
+    else {
+        panic!("ended read")
+    };
+    let w::EndedValue::Task(value) = value.value else { panic!("ended task") };
+    assert_eq!(value.result.raised.as_ref(), b"a\nb");
+}
+#[test]
 fn a_project_document_becomes_its_record() {
     let answer = reads::Answer::Document(Box::new(d::Document::Project(Box::new(fixtures::project_document()))));
     assert_eq!(

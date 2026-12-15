@@ -636,6 +636,7 @@ fn a_reply_card_names_its_task_after_the_task_ends() {
     };
     task.chip.phase = c::Phase::Ended;
     let result = c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending: c::Ending::Done,
         value: None,
@@ -716,6 +717,7 @@ fn loaded_task_held_and_result_titles_keep_the_title_token() {
         (
             c::Read::Result { task: fixtures::INBOX_TASK },
             c::ReadValue::Result(Box::new(c::Result {
+                raised: c::Text::empty(),
                 task: task.chip.clone(),
                 ending: c::Ending::Done,
                 value: None,
@@ -899,6 +901,7 @@ fn result_updates_name_the_ending_and_show_only_the_first_nonempty_result_line()
         chip.task = fixtures::INBOX_TASK;
         chip.title = c::DocumentText::complete(c::Text::new(Box::from(*b"Ship update"), 32).unwrap());
         let result = c::Result {
+            raised: c::Text::empty(),
             task: chip,
             ending,
             value,

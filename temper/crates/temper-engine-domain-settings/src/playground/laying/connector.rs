@@ -317,6 +317,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         repair_tasks: Box::new([]),
         resolution_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         result,
         task,
         repository: site.repository,
@@ -524,7 +525,7 @@ pub(super) fn settled(
         Some(change::CloseAt { branch: facts.head, landing: facts.base, asked: true, refused: None, outdated: None });
     change.effect = change::EffectResult::None;
     save_change(lay, change);
-    t::TaskResult::NoChange { words }
+    t::TaskResult::NoChange { raised: Box::new([]), words }
 }
 
 pub(super) fn goal_landing(
@@ -571,6 +572,7 @@ fn landed_change(
     let title = t::ChangeTitle::new(forge::text::fit(&change.title, bound, b"..."));
     save_change(lay, change);
     t::TaskResult::Change {
+        raised: Box::new([]),
         connector,
         kind,
         resource: facts.pull,

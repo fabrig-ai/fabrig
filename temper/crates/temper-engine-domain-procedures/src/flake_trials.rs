@@ -339,7 +339,7 @@ pub fn start(
 }
 
 fn finished() -> StepEnd {
-    StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })
+    StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) })
 }
 
 fn member(

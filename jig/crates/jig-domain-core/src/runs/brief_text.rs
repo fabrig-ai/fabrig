@@ -601,8 +601,8 @@ fn result_label(kind: &tasks::ResultKind) -> &'static [u8] {
     match kind {
         tasks::ResultKind::Approved { .. } => b"approved",
         tasks::ResultKind::Job => b"job",
-        tasks::ResultKind::NoChange => b"no change",
-        tasks::ResultKind::Report => b"report",
+        tasks::ResultKind::NoChange { .. } => b"no change",
+        tasks::ResultKind::Report { .. } => b"report",
         tasks::ResultKind::Verdict { .. } => b"verdict",
         tasks::ResultKind::Change { .. } => b"change",
         tasks::ResultKind::Failed => b"failed",
@@ -621,8 +621,8 @@ fn waited_line(added: &tasks::Added, kind: &tasks::ResultKind) -> Box<[u8]> {
         tasks::ResultKind::Cancelled => b"cancelled".as_slice(),
         tasks::ResultKind::Approved { .. }
         | tasks::ResultKind::Job
-        | tasks::ResultKind::NoChange
-        | tasks::ResultKind::Report
+        | tasks::ResultKind::NoChange { .. }
+        | tasks::ResultKind::Report { .. }
         | tasks::ResultKind::Verdict { .. }
         | tasks::ResultKind::Change { .. } => b"done".as_slice(),
     };

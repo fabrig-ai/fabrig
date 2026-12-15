@@ -20,7 +20,7 @@ fn finished(run: &Run) {
         run.terminals.iter().any(|answer| matches!(
             &answer.end,
             jig_domain_tasks::End::Finished {
-                result: jig_domain_tasks::TaskResult::Report { words }, ..
+                result: jig_domain_tasks::TaskResult::Report { words , .. }, ..
             } if words.as_ref() == b"Hello"
         )),
         "{run:?}"

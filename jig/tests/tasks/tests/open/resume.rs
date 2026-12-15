@@ -107,7 +107,8 @@ fn twins(resume: impl Fn(&mut World), expected: Resume, wake: fn(&mut World)) {
                 run_ended(&w, NEXT_ATTEMPT, EndKind::Parked);
             }
             Finish::Ends => {
-                let ending = Ending::Done(TaskResult::Report { words: b"done".as_slice().into() });
+                let ending =
+                    Ending::Done(TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
                 w.settle(CHAT);
                 assert_eq!(w.results[&CHAT], ending);
                 let Stored::Ended(row) = &w.records[&Key::Ended(CHAT)] else { panic!("finite ended record") };

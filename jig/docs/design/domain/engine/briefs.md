@@ -114,7 +114,7 @@ late:
 
 A brief has no inbox section. The messages waiting in the task's inbox
 that the run is offered go with the assignment as its start's messages,
-and the run reads them as messages, whole (`executors.md`, 1; ../tasks/messages.md, 2 and 6).
+and the run reads them as messages, whole (`executors.md`, 1; ../tasks/inbox.md, 1, and ../tasks/messages.md, 6).
 Nor has it a section for its charter's parts: they are its instructions
 (`executors.md`, 1, step 4).
 
@@ -210,7 +210,7 @@ on.
 
 A question a delegate asks stays open until it is answered or ends
 (../tasks/lifecycle-endings.md, 1), but its message is taken from the inbox
-by the turn that reads it (../tasks/messages.md, 2). A run that reads
+by the turn that reads it (../tasks/inbox.md, 1). A run that reads
 a question and ends without answering it would leave the next run
 nothing to go on, so every brief shows the open questions:
 
@@ -272,7 +272,7 @@ park and then every 30 minutes (../tasks/lifecycle.md, 2;
 A words message a task keeps, and an answer to a question it asked, is
 taken from its inbox by the turn that reads it, and stays kept, beside
 the task's other unrecorded words and answers, until a run records it
-(../tasks/messages.md, 2). So that a run that read it and ended, parked
+(../tasks/inbox.md, 1). So that a run that read it and ended, parked
 or stopped, without recording it leaves the next run something to go
 on, every brief shows them:
 
@@ -305,7 +305,7 @@ on, every brief shows them:
   Also add a /ready endpoint beside /health.
   ```
 
-  A delegate's kept failed result (../tasks/messages.md, 2) comes after
+  A delegate's kept failed result (../tasks/inbox.md, 1) comes after
   the answers, under the line
   `Results of your delegates, not yet recorded, oldest first:`, each one
   line and then the result's words whole:

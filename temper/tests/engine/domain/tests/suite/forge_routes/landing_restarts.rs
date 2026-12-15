@@ -161,7 +161,7 @@ fn a_restart_between_a_shared_release_and_its_steps_keeps_one_cohort() {
     goal_landing::finish_run(
         &mut world,
         &latch,
-        tasks::TaskResult::Report { words: b"Release both".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Release both".as_slice().into() },
     );
     for _ in 0..PAIR_TICKS {
         world.tick();
@@ -1727,7 +1727,7 @@ fn four_goals_land_together_after_loading_batch_four() {
     goal_landing::finish_run(
         &mut world,
         &latch_run,
-        tasks::TaskResult::Report { words: b"Ready together".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready together".as_slice().into() },
     );
     let landing = await_prepare(&mut world);
     let job = &world.jobs[0];

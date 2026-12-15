@@ -418,6 +418,7 @@ pub fn start(
                 ending: None,
                 repair_tasks: Box::new([]),
                 child_recipes: Box::new([]),
+                raised: forge::RaisedLines::default(),
                 resolution_tasks: Box::new([]),
                 result: forge::ChangeResult::empty(),
                 gate_remarks: Box::new([]),
@@ -695,6 +696,10 @@ pub fn change_results(
             change_delegate_status(&word.kind, kind)
         };
         if let Some((status, failed, cancelled)) = status {
+            let mut no_change = false;
+            if let tasks::MessageKind::Result(tasks::ResultKind::NoChange { .. }) = word.kind {
+                no_change = true;
+            }
             work.push(Work::Forge(forge::Event::DelegateResult {
                 ended_at: match recovered {
                     Some((recovered, at)) if recovered == child => at,
@@ -704,7 +709,7 @@ pub fn change_results(
                 child,
                 status,
                 review_verdict: matches_review_verdict(&word.kind, kind),
-                no_change: word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange),
+                no_change,
                 flake: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
                     code == forge::REPAIR_FLAKE && repair_verdict(kind, code)
                 } else {

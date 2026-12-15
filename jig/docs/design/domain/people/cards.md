@@ -45,20 +45,20 @@ generic, any holder's, and `../tasks/deferrals.md`, 6.2's.
   executor is an agent under a listed charter. Every question asked of
   it, passed to it (`../tasks/messages.md`, 5, *A message for a task
   that can never read it passes up*) or offered to it past a bound
-  (`../tasks/messages.md`, 2) is the conversation's, whoever asked it: a
+  (`../tasks/inbox.md`, 1) is the conversation's, whoever asked it: a
   delegate, a task holding a reference to it, or a procedure's step
   (`../connectors-procedures.md`, 1.3).
 - **Its person's inbox holds none of them,** under `person_answers` too
   (`README.md`, 5): the list carves the listed conversations out of the
   switch, which still governs every other question it governs. The
   question wakes the conversation and is offered to its runs
-  (`../tasks/messages.md`, 2 and 6). Its person can't answer it by its
+  (`../tasks/inbox.md`, 1, and `../tasks/messages.md`, 6). Its person can't answer it by its
   number: their `Answer` naming it is refused as for any question not
   in their inbox (`acts.md`, 1). It reaches them only offered past the
-  conversation's bound (`../tasks/messages.md`, 2), when they answer it
+  conversation's bound (`../tasks/inbox.md`, 1), when they answer it
   as its holder, or made theirs by the close (5).
 - **The run's own answer,** `message` in the answer form, is admitted as
-  any holder's (`../tasks/messages.md`, 2, *Who may answer*).
+  any holder's (`../tasks/inbox.md`, 1, *Who may answer*).
 - **A host-tool call naming a question** (`Decoded::Staged`'s
   `answers`) is handed to the application with it, `Answering { question,
   asker, words }`, the asker's context and the question's words as its

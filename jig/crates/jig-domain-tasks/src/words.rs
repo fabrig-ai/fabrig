@@ -1,4 +1,4 @@
-//! Messages retained as holdings beyond their run's fence (jig/docs/design/domain/tasks/messages.md, 2).
+//! Messages retained as holdings beyond their run's fence (jig/docs/design/domain/tasks/inbox.md, 1).
 use crate::deferrals::{self, UntilCheck};
 use crate::domain::{Domain, entrance, publish, record as task_record, refused, task_mut};
 use crate::questions::holdings::{met_cause, pace};
@@ -32,7 +32,7 @@ impl KeptMessage {
 }
 
 /// Whether words direct this task: a person's, or its requester task's
-/// (jig/docs/design/domain/tasks/messages.md, 2). This does not test whether the task keeps words.
+/// (jig/docs/design/domain/tasks/inbox.md, 1). This does not test whether the task keeps words.
 #[must_use]
 pub fn directing_words(record: &TaskRecord, word: &Word) -> bool {
     word.kind == MessageKind::Words

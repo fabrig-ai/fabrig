@@ -311,7 +311,7 @@
 - **The deployment's message bound** holds every kind of message a
   task's inbox admits, as a run renders it with its sender's label: a
   party's words and questions by the people child's bound, which is at
-  most it, and every other kind by its own (`../domain/tasks/messages.md`, 2;
+  most it, and every other kind by its own (`../domain/tasks/inbox.md`, 1;
   `../domain/people/acts.md`, 1). Whether a host's agent takes messages that
   large, and runs the engine's charters, is the fleet's to check at its
   hello, never configuration's (`../domain/engine/fleet.md`).

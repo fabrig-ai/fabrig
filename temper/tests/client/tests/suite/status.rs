@@ -500,7 +500,10 @@ fn a_plans_project_has_its_brief_on_a_return_past_the_sitting() {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         temper_engine_domain::Parts::none(),
     );
     story.pump();
@@ -685,7 +688,7 @@ fn all_home_looks_per_entry_and_joins_both_status_procedures_briefs() {
             run.attempt,
             0,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: report.into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: report.into() },
                 cancel_delegates: false,
             },
             temper_engine_domain::Parts::none(),

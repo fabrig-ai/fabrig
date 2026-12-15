@@ -110,7 +110,11 @@ fn cancel_task_with_key(world: &mut World, task: u64, key: u8) {
     request_cancel(world, task, key);
     if let Some(run) = run {
         // The scripted worker drains its cancelled run and returns its racing result.
-        goal_landing::finish_run(world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+        goal_landing::finish_run(
+            world,
+            &run,
+            tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+        );
     }
     for _ in 0..CANCEL_TICKS {
         world.tick();
@@ -364,6 +368,7 @@ fn a_merge_asked_while_kept_is_refused_naming_the_pending() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -439,7 +444,7 @@ fn a_merge_asked_while_kept_is_refused_naming_the_pending() {
         e.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"e done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"e done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -516,6 +521,7 @@ fn a_pushed_change_is_recovered_before_its_worker_reports_the_head() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -576,6 +582,7 @@ fn a_change_whose_ci_never_reports_is_stalled_and_held() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -648,6 +655,7 @@ fn a_change_whose_ci_takes_minutes_lands_without_being_held() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -748,6 +756,7 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -827,7 +836,12 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
         gate.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: Box::from(&b"approved"[..]) },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: Box::from(&b"approved"[..]),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -863,6 +877,7 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
             heard(
                 producer.task,
                 tasks::ResultKind::Change {
+                    raised: Box::new([]),
                     connector: 0,
                     kind: 2,
                     resource: temper_engine_domain_forge::tag(forge_world::REPO.forge, forge_world::REPO.repository)
@@ -871,7 +886,7 @@ fn check_gate_landing(no_ci: bool, owner_gate: bool, stopped: bool) {
             "the change hears its coder"
         );
         assert!(
-            heard(gate.task, tasks::ResultKind::Verdict { code: 1, fields: Box::new([]) }),
+            heard(gate.task, tasks::ResultKind::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]) }),
             "the change hears the released review's pass"
         );
     }
@@ -935,6 +950,7 @@ fn check_gate_repair(no_ci: bool) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -960,6 +976,7 @@ fn check_gate_repair(no_ci: bool) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 2,
                 fields: Box::new([]),
                 words: Box::from(&b"Please fix the unsafe edge"[..]),
@@ -994,6 +1011,7 @@ fn check_gate_repair(no_ci: bool) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1020,6 +1038,7 @@ fn check_gate_repair(no_ci: bool) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([]),
                 words: Box::from(&b"Approved revision"[..]),
@@ -1096,6 +1115,7 @@ fn start_failed_ci(world: &mut World, producer: &engine::Assignment, branch: &[u
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1414,6 +1434,7 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1472,7 +1493,12 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once() {
         assignment.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: Box::from(&b"approved"[..]) },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: Box::from(&b"approved"[..]),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -1543,6 +1569,7 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once_and_merges() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1629,7 +1656,12 @@ fn a_review_whose_forge_reads_take_seconds_is_prepared_once_and_merges() {
         assignment.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: Box::from(&b"approved"[..]) },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: Box::from(&b"approved"[..]),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -1703,6 +1735,7 @@ fn a_large_conflicting_pull_is_sized_before_its_brief_deadline() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1780,6 +1813,7 @@ fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1827,6 +1861,7 @@ fn a_conflicting_update_is_resolved_from_a_merge_in_progress() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1877,6 +1912,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1988,6 +2024,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -2048,6 +2085,7 @@ fn an_approval_carries_over_a_clean_update_and_is_asked_again_after_a_repair() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -2145,6 +2183,7 @@ fn a_worker_frozen_past_its_grace_resumes_with_a_push_in_hand_and_lands_nothing_
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -2692,7 +2731,7 @@ fn a_goal_ending_while_its_issue_is_opening_eventually_closes_that_issue() {
         goal.attempt,
         1,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(&b"done"[..]) },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"done"[..]) },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2859,7 +2898,7 @@ fn finish_subscription_batch(world: &mut World, goal: &engine::Assignment) {
         current.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -4116,6 +4155,7 @@ fn a_tracked_goals_changes_install_their_landing_topic_alone_without_agent_calls
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -4561,7 +4601,10 @@ fn settling_places_no_run_and_answers_a_call_busy() {
         assignment.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"ended while settling".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"ended while settling".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -4650,6 +4693,7 @@ fn a_stop_waits_for_a_sent_merge_to_be_proved() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

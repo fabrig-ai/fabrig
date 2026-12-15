@@ -155,7 +155,7 @@
     `tasks.inbox_messages`: each words message from a person, or from
     its requester where that is a task, that no run has recorded, still
     in its inbox (`seen: false`) or kept unrecorded past a run's read
-    (`seen: true`, `../../../domain/tasks/messages.md`, 2), as
+    (`seen: true`, `../../../domain/tasks/inbox.md`, 1), as
     `UnreadWords { message: u64, by: Requester, at: Wall, seen: bool,
     head: Text, bytes: u32 }`, `head` its words cut at a character's
     edge to `UNREAD_HEAD_BYTES`, 256, and `bytes` their whole length, so

@@ -90,6 +90,7 @@ fn change_row() -> top::ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: top::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([]),

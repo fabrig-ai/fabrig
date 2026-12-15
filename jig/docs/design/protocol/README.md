@@ -363,8 +363,8 @@ What the protocol layer relies on from jig's domain is designed there:
 - **what smith gives** (`needs.md`, section 2): windows, and resuming from the
   current one (`../domain/engine/executors-transcripts.md`, 1); the start's messages
   (`../domain/engine/executors.md`, 1; `../domain/hosts/README.md`, section 7), and
-  messages refused or unread kept in the inbox (`../domain/tasks/messages.md`,
-  2 and 3); refusals carried with turns (`../domain/hosts/hub.md`, 4);
+  messages refused or unread kept in the inbox (`../domain/tasks/inbox.md`, 1,
+  and `../domain/tasks/messages.md`, 3); refusals carried with turns (`../domain/hosts/hub.md`, 4);
   the hello's agent bounds checked (`../domain/engine/fleet.md`);
   no run placed that smith would refuse for its budget
   (`../domain/authority-budgets.md`, section 1);

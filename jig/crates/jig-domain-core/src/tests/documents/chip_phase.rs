@@ -45,7 +45,7 @@ fn chip_owner_facts_keep_readiness_retry_hold_and_ending_clocks_distinct() {
         by: tasks::Party::Person(1),
         at: Wall::from_nanos(70),
         reason: Box::from(&b"stopped"[..]),
-        result: Some(tasks::TaskResult::Report { words: Box::from(&b"partial"[..]) }),
+        result: Some(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"partial"[..]) }),
     });
     row.ended_at = Some(Wall::from_nanos(71));
     let chip = chip_from_row(&limits, &row).unwrap();
@@ -70,7 +70,10 @@ fn chip_resource_keys_are_whole_and_oversized_keys_refuse_the_document() {
     assert_eq!(path.get(0).unwrap().as_ref(), b"whole");
     limits.documents.text_bytes = 4;
     assert_eq!(chip_from_row(&limits, &row), Err(Missing::TooLarge));
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     assert!(
         chip_from_row(&limits, &row).unwrap().details.resources.is_empty(),
         "ended chip keeps its ending rather than querying old holdings"

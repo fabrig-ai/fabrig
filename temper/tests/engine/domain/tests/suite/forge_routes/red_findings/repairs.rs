@@ -650,7 +650,10 @@ fn report_repair_goal(world: &mut World, goal: &engine::Assignment, report: &[u8
         goal.task,
         goal.attempt,
         5,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: report.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: report.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     let engine::Event::Worker(engine::WorkerInput::Link {
@@ -988,7 +991,12 @@ fn approve_repair_gate(world: &mut World, change: u64, reviewed: &mut Option<u64
         reviews::finish_review(
             world,
             &run,
-            tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+            tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"Approved".as_slice().into(),
+            },
         );
         *reviewed = Some(gate_task);
     }

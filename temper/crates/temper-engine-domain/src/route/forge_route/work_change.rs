@@ -239,7 +239,10 @@ mod tests {
         holder.recipe = None;
         holder.recipes = None;
         holder.work_root = None;
-        holder.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+        holder.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: Box::new([]),
+        }));
         domain.forge.restore_begin(env.wall);
         for record in [
             forge::Stored::Repository(repository),

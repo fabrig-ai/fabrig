@@ -62,7 +62,7 @@ fn a_no_change_completion_cancels_its_live_delegate() {
             break;
         }
     }
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words })) =
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words, .. })) =
         &ended(&world, task).expect("delegate terminal wakes no-change completion").phase
     else {
         panic!("change must offer its no-change result")

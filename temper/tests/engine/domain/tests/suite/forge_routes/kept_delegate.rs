@@ -76,7 +76,11 @@ fn a_landing_meets_the_kept_delegates_added_dependency_before_its_only_run() {
     assert!(
         run.messages.iter().any(|word| word.kind == tasks::MessageKind::Met { dependency: change, removed: false })
     );
-    goal_landing::finish_run(&mut world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &run,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     for _ in 0..STEPS {
         world.tick();
         if goal_landing::ended(&world, kept).is_some() {

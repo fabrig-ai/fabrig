@@ -83,12 +83,13 @@ pub fn start(
     let mut charter = charter_with_history(assignment, transcript.is_some());
     temper_protocol_brief::fit_brief(&mut charter, workspace.as_ref(), limits);
     let mut messages = List::with_capacity(assignment.messages.len().try_into().expect("bounded start messages"));
+    let bound = skein_lib::usize_of(limits.message_bytes.saturating_sub(2)); // Smith adds `: `.
     for word in &assignment.messages {
         messages
             .push(run::Message {
                 name: Token::new(word.number),
                 label: engine::inbox_sender(word),
-                text: engine::inbox_words(assignment.task, word),
+                text: engine::inbox_words_bounded(assignment.task, word, bound),
                 finish_requested: tasks::finish_requested(word),
             })
             .expect("bounded start messages");
@@ -208,6 +209,17 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
         hooks: Some(bytes::copy_of(b".temper/hooks")),
     });
     let mut charter = jig_protocol_charter::charter(charter).expect("bounded charter");
+    if offers_raised(assignment) {
+        jig_protocol_charter::add_optional_finish_field(
+            &mut charter,
+            crate::finish::RAISED,
+            4_096,
+            b"What you built or found that your requester must judge before your work goes on: one line each, \
+              naming the document and section or the place. Leave it out when there is nothing, or when your \
+              instructions don't ask for it.",
+        )
+        .expect("bounded finish fields");
+    }
     charter.more = if more { Some(bytes::copy_of(MORE_LINE)) } else { None };
     for repository in &assignment.workspace.repositories {
         if repository.copy.is_some() {
@@ -217,6 +229,17 @@ fn charter_with_history(assignment: &engine::Assignment, resumed: bool) -> run::
     }
     charter.grants.contract = crate::wire::VERSION;
     charter
+}
+
+// Only a task requester reads a run's raised lines directly (temper/docs/design/domain/agent/charter.md, 3).
+fn offers_raised(assignment: &engine::Assignment) -> bool {
+    match assignment.requester {
+        tasks::Party::Task(_) => match assignment.run.ended_by {
+            tasks::EndedBy::Result | tasks::EndedBy::Requester | tasks::EndedBy::Standing => true,
+            tasks::EndedBy::Closer(_) => false,
+        },
+        tasks::Party::Person(_) | tasks::Party::Deployment { .. } => false,
+    }
 }
 
 /// Add a copy's exit selector and wake request to its delivery grant, not its result contract.

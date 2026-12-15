@@ -139,7 +139,11 @@ fn a_report_only_tester_keeps_its_named_input_and_narrow_authority() {
     let (mut driver, parent) = batch_fixture_with(2, 1);
     let source = batch(&mut driver, &parent, 70, Box::new([plain_delegate(b"M1 report")]))[0];
     let source_run = assigned_task(&driver, source);
-    finish_task(&mut driver, &source_run, tasks::TaskResult::Report { words: b"M1 report ready".as_slice().into() });
+    finish_task(
+        &mut driver,
+        &source_run,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"M1 report ready".as_slice().into() },
+    );
     let mut tester = plain_delegate(TESTER_SPEC);
     tester.spec.inputs = Box::new([source]);
     let task = batch(&mut driver, &parent, 71, Box::new([tester]))[0];
@@ -172,7 +176,7 @@ fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
         let number = live(&driver, run.task).turn() + 1;
         turn(&mut driver, run, number, 0);
         driver.settle();
-        finish_task(&mut driver, run, tasks::TaskResult::Report { words: words.into() });
+        finish_task(&mut driver, run, tasks::TaskResult::Report { raised: Box::new([]), words: words.into() });
     }
     for (task, requester, words) in [
         (director.task, tasks::Party::Person(1), b"director".as_slice()),
@@ -216,7 +220,10 @@ fn finished_subtree_documents_keep_parents_results_and_complete_activity() {
         assert_eq!(row.executor(), tasks::Executor::Agent { charter: 1 });
         assert_eq!(
             row.phase,
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: words.into() }))
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: words.into()
+            }))
         );
         assert!(row.delegates.is_empty());
         assert!(driver.store.rows.values().any(|record| matches!(record,

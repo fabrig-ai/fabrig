@@ -125,7 +125,7 @@ impl WalkingReferee {
                 } else {
                     writes.iter().any(|write| matches!(write,
                         Write::Save(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::Terminal(proof)))) if proof.task == record.number && proof.attempt == record.attempt && proof.cumulative == FINAL_SPEND
-                            && proof.end == (tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false })))
+                            && proof.end == (tasks::End::Finished { result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() }, cancel_delegates: false })))
                 };
                 if record.numbers.spent != FINAL_SPEND || !posted {
                     return Err("terminal and funding posting are not one transaction");
@@ -370,7 +370,7 @@ impl WalkingReferee {
             return Err("result before durable ended record");
         };
         let committed = match &record.phase {
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report }))
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report, .. }))
                 if self.story == Story::Report =>
             {
                 report
@@ -458,7 +458,7 @@ impl WalkingReferee {
             || terminal.cumulative != FINAL_SPEND
             || terminal.end
                 != (tasks::End::Finished {
-                    result: tasks::TaskResult::Report { words: REPORT.into() },
+                    result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
                     cancel_delegates: false,
                 })
         {

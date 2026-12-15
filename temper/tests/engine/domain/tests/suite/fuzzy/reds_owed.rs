@@ -187,6 +187,7 @@ fn run(seed: u64) -> (Vec<forge::Finding>, Vec<Vec<(u64, u32)>>) {
         retained.ended_at = Some(Wall::EPOCH);
         retained.phase =
             jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: Box::new([]),
             }));
         milestone_rows.push(Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Summary(Box::new(

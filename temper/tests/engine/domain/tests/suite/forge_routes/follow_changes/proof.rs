@@ -81,6 +81,7 @@ pub(crate) fn port(world: &mut World, change: u64, producer: &engine::Assignment
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Port handoff".as_slice().into()),
                 connector: 0,
                 kind: 2,

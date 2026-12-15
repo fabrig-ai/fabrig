@@ -58,7 +58,12 @@ fn a_verdict_result_admits_the_schema_field_ceiling() {
     world.settle(1);
     assert_eq!(
         world.results[&1],
-        tasks::Ending::Done(TaskResult::Verdict { code: 2, words: Box::new([]), fields: fields.into_boxed_slice() })
+        tasks::Ending::Done(TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            words: Box::new([]),
+            fields: fields.into_boxed_slice()
+        })
     );
 }
 
@@ -86,7 +91,12 @@ fn answer(world: &mut World, fields: Vec<ResultField>) -> Reply {
         reply_to,
         task: 1,
         person: PERSON,
-        result: TaskResult::Verdict { code: 2, words: Box::new([]), fields: fields.into_boxed_slice() },
+        result: TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            words: Box::new([]),
+            fields: fields.into_boxed_slice(),
+        },
     });
     world.replies.last_key_value().expect("person answer replied").1.clone()
 }
@@ -133,6 +143,11 @@ fn verdict_answers_require_every_closed_machine_field_once_within_its_cap() {
     world.settle(1);
     assert_eq!(
         world.results[&1],
-        tasks::Ending::Done(TaskResult::Verdict { code: 2, words: Box::new([]), fields: fields.into_boxed_slice() })
+        tasks::Ending::Done(TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            words: Box::new([]),
+            fields: fields.into_boxed_slice()
+        })
     );
 }

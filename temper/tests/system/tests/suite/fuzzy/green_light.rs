@@ -235,7 +235,7 @@ fn check_landing(world: &mut World, checkpoint: usize, person: &Value) {
         .expect("goal hears the change's merge id");
     assert_eq!(delivered_id, merge_id);
     let pull_name = format!("Pull request #{pull}");
-    let TaskResult::Report { words: report } = done(world, GOAL) else { panic!("goal reports") };
+    let TaskResult::Report { words: report, .. } = done(world, GOAL) else { panic!("goal reports") };
     let report = utf8(report);
     for name in [merge_id.as_str(), pull_name.as_str(), "merged into main"] {
         assert!(report.contains(name), "goal's report must name {name}: {report}");

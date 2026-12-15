@@ -160,7 +160,10 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -263,6 +266,7 @@ fn met_before_the_live_run_answers_allows_that_run_to_finish() {
     assert_eq!(
         row.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"completed after Met".as_slice().into()
         })),
         "the live run may end done once Met"

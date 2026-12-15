@@ -228,6 +228,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: Box::new([]),
             })),
         }),
@@ -315,7 +316,7 @@ fn settling_leaves_a_queued_job_unplaced_when_the_host_frees_its_slot() {
         read: None,
         refused: Box::new([]),
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"free the slot".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"free the slot".as_slice().into() },
             cancel_delegates: false,
         },
     });

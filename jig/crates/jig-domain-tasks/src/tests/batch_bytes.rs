@@ -65,7 +65,7 @@ fn followups_past_the_batch_bytes_are_invalid() {
     let held = bytes(&batch);
     let contract =
         Contract::Verdict { choices: Box::new([Verdict { code: 7, fields: Box::new([]), words: 32, followups: 2 }]) };
-    let result = TaskResult::Verdict { code: 7, fields: Box::new([]), words: Box::new([]) };
+    let result = TaskResult::Verdict { raised: Box::new([]), code: 7, fields: Box::new([]), words: Box::new([]) };
     let proposal = Proposal {
         number: 100,
         proposer: 9,

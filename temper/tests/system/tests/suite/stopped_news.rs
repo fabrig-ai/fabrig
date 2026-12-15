@@ -116,10 +116,11 @@ fn only_the_first_query_after_release_carries_both_endings() {
     root.settle();
     // Their already-completed answers cross cancellation while the owner stays held.
     for (run, result) in [
-        (implementer, tasks::TaskResult::Report { words: REPORT.into() }),
+        (implementer, tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() }),
         (
             change,
             tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"h1".as_slice().into()),
                 connector: 1,
                 kind: 2,

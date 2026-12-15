@@ -373,7 +373,7 @@ fn added_dependency_lines_name_the_time_party_and_outcome() {
     for (party, kind, expected) in [
         (
             tasks::Party::Task(4),
-            tasks::ResultKind::Report,
+            tasks::ResultKind::Report { raised: Box::new([]) },
             b"waited for task 12, added 99 by task 4: done\ntask 12: report\nresult\n\n".as_slice(),
         ),
         (

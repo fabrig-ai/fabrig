@@ -63,6 +63,7 @@ fn finish(world: &mut World, producer: &engine::Assignment) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Add prerequisite".as_slice().into()),
                 connector: 0,
                 kind: 2,

@@ -416,6 +416,7 @@ fn ended_task() -> Answer {
     });
     value.chip.details.ending = Some(ending.clone());
     let result = d::ResultDoc {
+        raised: Box::default(),
         acts: List::uncapped(),
         task: value.chip.clone(),
         contract: value.contract.clone(),

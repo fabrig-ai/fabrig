@@ -37,6 +37,8 @@ pub struct Assignment {
     pub charter: u32,
     /// Root-owned charter policy and task result contract for this activation.
     pub run: Box<RunCharter>,
+    /// The task's requester at claim.
+    pub requester: tasks::Party,
     /// Whether this task belongs to a work with recorded recipes.
     pub in_work: bool,
     /// Owned task, attempt and transcript-tail sections, at most brief `sections` and

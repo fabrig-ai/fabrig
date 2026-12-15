@@ -417,7 +417,7 @@ fn the_holder_with_a_live_closer_is_not_caught_up() {
     goal_landing::finish_run(
         &mut world,
         &goal,
-        tasks::TaskResult::Report { words: b"Finish the goal".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Finish the goal".as_slice().into() },
     );
     let job = goal_closer::close_job(&mut world);
     let closer = live_task(&world, goal.task).closer.expect("the closer is live");

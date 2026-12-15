@@ -176,7 +176,7 @@ impl Systems<Testing> for Neighbours {
     ) -> Result<Reading<Testing>, Violation> {
         use jig_domain_tasks::{End, TaskResult};
         if let Some(end) = &ended.end {
-            if matches!(end, End::Finished { result: TaskResult::Report { words }, .. } if words.as_ref() == b"with part")
+            if matches!(end, End::Finished { result: TaskResult::Report { words , .. }, .. } if words.as_ref() == b"with part")
             {
                 // The test connector accepts Left and Forget without needing any resource state.
                 ended.part = Some((jig::Connector(1), skein_lib::Token::new(1)));
@@ -195,7 +195,10 @@ impl Systems<Testing> for Neighbours {
         } else {
             return Err(finding("expected report: or invalid: in the scripted outcome".into()));
         };
-        ended.end = Some(End::Finished { result: TaskResult::Report { words: words.into() }, cancel_delegates: false });
+        ended.end = Some(End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        });
         ended.invalid = invalid;
         Ok(Reading::forward(channel, ended))
     }
