@@ -4,7 +4,6 @@
 
 
 
-- **Not yet:** 1.3: a pull's head moved is logged `pull_request` `opened`, and a job's end `workflow_job` alone, with no `check_run` or `check_suite`; 1.4: an update is always made at its answer (`skein-fake-forge-github/src/delivery.rs`) [in flight: change 40917].
 - **Not yet:** 1.1: an issue's comments ignore `since`, on the Forgejo
   layer (`skein-forge/src/forgejo/server/items.rs`) and the GitHub layer.
  

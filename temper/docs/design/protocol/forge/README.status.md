@@ -3,7 +3,6 @@
 2026-12-15. Where temper's code lags or departs from [README.md](README.md).
 
 
-- **Not yet:** 4.1: the box's log says nothing of the delivery log: neither its first answer, a failed poll nor a gap (`engine.md`, 4) [in flight: change 40919].
 - **Not yet:** 9: the protocol world's Forgejo change whose Actions CI stays pending ten minutes, with and without deliveries, counted a minute at a time.
 
 `engine.md`, section 1 has no known implementation gap in adoption's users among
