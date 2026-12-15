@@ -631,6 +631,8 @@ admitted within that edge is never refused as too large.
   value needs when a profile's is short.
 - **Standard's largest value is a retained party answer.** Its 81
   operation slots each allow the largest act, including the amendment's
-  cadence (one option byte and two eight-byte members). The value bound
-  is 122,117,688 bytes; with the 2,079-byte key its page needs 122,119,767
-  bytes and its chunk, including 20 framing bytes, needs 122,119,787.
+  cadence (one option byte and two eight-byte members) and an LLM
+  choice's four option tags, one per member its charter may give. The
+  value bound is 122,118,012 bytes; with the 2,079-byte key its page
+  needs 122,120,091 bytes and its chunk, including 20 framing bytes,
+  needs 122,120,111.
