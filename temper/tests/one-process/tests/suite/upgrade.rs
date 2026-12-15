@@ -67,6 +67,11 @@ fn configured_accounts_rehearsal_starts_only_the_store_and_reaches_its_report() 
 }
 
 #[test]
+fn rehearsal_reports_only_new_default_later_phases_that_model_overlays_follow() {
+    live_opening::rehearsal().charter_later();
+}
+
+#[test]
 fn a_held_source_refuses_a_rehearsal_after_its_scratch_is_made() {
     live_opening::rehearsal().held_source(live_opening::settled(true));
 }

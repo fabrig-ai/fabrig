@@ -27,6 +27,7 @@ pub struct Report {
     pub restored: bool,
     /// Each kept forge's catching-up state at the opening, in number order.
     pub catching_up: Box<[(u16, Option<temper_engine_domain_forge::CatchingUp>)]>,
+    pub later_changes: Box<[temper_engine_domain::LaterChange]>,
     pub done: bool,
     pub open_failure: Option<jig_protocol_store::restore::OpenFailure>,
 }
@@ -55,6 +56,7 @@ impl State {
                 end: None,
                 restored: false,
                 catching_up: Box::new([]),
+                later_changes: Box::new([]),
                 done: false,
                 open_failure: None,
             },
@@ -120,6 +122,7 @@ pub(crate) fn advance(engine: &mut Engine) -> bool {
                 catching_up.push((row.number, row.catching_up)).expect("one state per kept forge");
             }
             state.report.catching_up = catching_up.into_boxed();
+            state.report.later_changes = engine.domain.take_rehearsed_later_changes();
         }
         state.report.end = engine.end.take();
         state.report.elapsed = engine.env.now.saturating_since(began);

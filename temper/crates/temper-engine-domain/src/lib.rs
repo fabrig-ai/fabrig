@@ -25,7 +25,9 @@ pub use temper_engine_domain_store::loads;
 mod start_wait;
 mod store_route;
 pub use temper_engine_domain_forge::{Push, PushAnswer};
+mod rehearsal;
 pub mod room;
+pub use rehearsal::{LaterChange, ReplacedModels, UseOfLater};
 mod route;
 pub use route::findings::{
     document as findings_document, file_finding, hand_finding, holder as finding_holder, read as finding_read,
