@@ -1,6 +1,6 @@
 # tools-acts: status
 
-2026-12-12. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
+2026-12-15. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
 
 
@@ -63,3 +63,5 @@
   does (jig's `domain/people/acts.md`, 1), where its row holds the task;
   `hold lift` is keyed optionally (`Keyed::Optional`).  the question-number omission remains `results.status.md`, 1. the budget-print scaling remains `results.status.md`, 1. the pinned-account wait contradiction remains `results.status.md`, 1. the person-task amendment's missing arguments remain `results.status.md`, 1.  the authority-entry bound remains `bounds.status.md`, 1.
 
+
+- **Not yet:** 1, *A charter's sub-agents and later*: the settings form, `FIELDS` and `settings show` name no charter `subagents` or `later`, and the adapters send none [in flight: change 41182].
