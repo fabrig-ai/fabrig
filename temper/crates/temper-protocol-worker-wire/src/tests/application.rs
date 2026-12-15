@@ -318,7 +318,7 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     let (before, field) = without_copy.split_once(" admit:").expect("the appended Repository field");
     let (_, after) = field.split_once(" }").expect("the end of Repository");
     let mut text = format!("{before} }}{after}")
-        .replace(", admit: Admit", "")
+        .replace(", admit: boxed Admit", "")
         .replace(", admitted, unadmitted: Unadmitted", "")
         .replace(" files: option FilesItem = none", "")
         .replace(" unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0", "")
@@ -338,6 +338,12 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
             "record HandPiece ",
             "record Piece ",
             "record Handed ",
+            "enum LandCombine ",
+            "record LandMember ",
+            "enum Land ",
+            "record LandRequest ",
+            "record LandStale ",
+            "enum LandAnswer ",
         ] {
             if line.starts_with(prefix) {
                 text = text.replace(line, "");
@@ -347,6 +353,7 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     }
     let worker = parse(text.as_bytes()).unwrap();
     let mut peer = peer(&worker);
+    assert!(!peer.same(), "the worker's layout predates push admission");
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let root = Nested::Carried(Carried::Items);
     let mut value = fixtures::items(1);

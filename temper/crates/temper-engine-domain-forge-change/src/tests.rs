@@ -160,19 +160,20 @@ fn reading(execution: Execution) -> Reading {
 }
 
 #[test]
-fn a_direct_first_waits_indefinitely_instead_of_updating_or_merging() {
+fn a_direct_first_delegates_landing_without_updating_or_waiting_on_mergeability() {
     let mut row = change(State::First { head: HEAD, ready_since: at(0) });
     row.owns_turn = true;
-    for (contains_base, mergeable) in [
-        (Status::Failed, Status::Passed),
-        (Status::Passed, Status::Failed),
-        (Status::Passed, Status::Passed),
-        (Status::Passed, Status::Unknown),
-    ] {
-        let f = Facts { direct: true, contains_base, mergeable, ..facts() };
-        let stepped = step(&row, &f, &heard(), at(100), &LIMITS);
-        assert_eq!(stepped.decision, Decision::Wait { until: None });
-        assert_eq!(stepped.change, row);
+    let now = at(100);
+    let statuses = [Status::Passed, Status::Failed, Status::Pending, Status::Unknown];
+    let landing = Change { state: State::Landing { head: HEAD }, since: now, ..row.clone() };
+    for contains_base in statuses {
+        for mergeable in statuses {
+            let f = Facts { direct: true, contains_base, mergeable, base_tip: NEW, ..facts() };
+            let stepped = step(&row, &f, &heard(), now, &LIMITS);
+            let case = (contains_base, mergeable);
+            assert_eq!(stepped.decision, Decision::Delegate(Delegate::Land { tip: NEW, upstream: None }), "{case:?}");
+            assert_eq!(stepped.change, landing, "{case:?}");
+        }
     }
 }
 
