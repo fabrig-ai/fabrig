@@ -184,12 +184,38 @@ Later, and the user's choice: CI copies the worker's base in place of its own re
 
 ## 13. Open questions
 
-- **13.1 How the worker learns of a landing.** The user settles it later. Recommended: **the engine tells it.** The engine already follows a landing branch's tip, moved by temper or by anyone, for its tiers (`../domain/after-landing-runs.md`, section 2), and only an assignment gives a worker the identity that a fetch and a check out of contents need (`../domain/worker/checkouts.md`, section 26: the worker holds no identity until one grants it). A job of a new kind, sent to each worker that keeps a base, would carry that identity, take a place while it builds (5.1) and be seen as any job. It needs: the engine following each repository's landing branch whether or not a tier names it; the worker's hello naming each base's remote and head, so a new or returning worker is sent an update at once (5.1); a retry after a failed update when the tip doesn't move again; and placing a job on a named worker, new to jig. Alternatives: the worker polls the forge, which needs a standing identity on the worker, which the design keeps off it; or a prepare whose landing pin is past the base's head starts an update after it, with that hold's identity, which needs no engine work but rides on a hold, and leaves the first workspace after each landing on the older base.
-- **13.2 The base's contents for its copies.** Recommended: the copy carries what the base's git directory holds, and the store what it already held (6.3), local and whole. Alternative: the store keeps each head's contents, `../domain/worker/checkouts.md`, section 30's *File contents fetched once per checkout*, which would help every workspace but changes the store's blob-less rule (section 2 there).
-- **13.3 Crates for confined runs.** Recommended: carry `confinement.md`, 6.2's read-only cache into `../domain/worker/reach.md` as the registry's paths alone, named by the worker's configuration, never `CARGO_HOME`'s credentials, and let the warm hook fill them (section 9), once a confined build with the deployed toolchain shows cargo works with them read-only. How dev.fabrig.ai's worker gives confined runs main's crates today isn't recorded here.
-- **13.4 The copy's mechanism.** Recommended first: `cp -a --reflink=always`, proven on dev.fabrig.ai, one process under the disk deadline, refusing to fall back to a byte copy. Alternative: skein's files cloning file by file (`FICLONE`), no program needed, at the cost of a walk of the tree in the worker, which macOS's `clonefile` would want anyway.
-- **13.5 Retiring `TEMPER_INTERNAL_WORKSPACE_REUSE`** (section 7). Recommended: yes, once dev.fabrig.ai has run on copies for a few days and its figures hold.
-- **13.6 A failed warm told beyond the log.** Recommended: the worker's row says each base's head and its last failure; a finding for a hook that fails at several heads running is later.
-- **13.7 Where a worker keeps bases.** An unconfined run or job can write a base, and its outputs are run by every later run (3.3). Recommended: a worker keeps bases only where its deployment says its unconfined work is trusted, by a setting of the worker's, off by default, as workspace reuse is opt-in today for the same reason (`../domain/worker/checkouts.status.md`). Alternative: bases wherever the root clones, the trust the stores already rest on.
-- **13.8 Disk quotas.** A copy costs only what a run rewrites physically, but XFS project quotas charge a clone in full, its logical size, so a deployment that bounds workspaces by project quota can't keep bases. `TEMPER_WORKER_DISK_BUDGET` samples the filesystem's free bytes (`../protocol/configuration/worker.md`, section 2), which a clone barely spends. Recommended: the deployment's docs say so; nothing in temper changes.
-- **13.9 The first warm's time.** Recommended: silent, the hooks' ceiling, 3,600 s unless an owner sets it (`../protocol/hooks.md`, 2.3). A first warm from nothing with a cold compile cache may need more, and a killed warm is discarded whole (5.2), so it would fail the same way at every move: its owner raises the ceiling and the hook's `timeout_seconds`. Alternative: a first warm alone keeps what a killed build left, and the next move builds on it.
+### 13.1 How the worker learns of a landing
+
+The user settles it later. Recommended: **the engine tells it.** The engine already follows a landing branch's tip, moved by temper or by anyone, for its tiers (`../domain/after-landing-runs.md`, section 2), and only an assignment gives a worker the identity that a fetch and a check out of contents need (`../domain/worker/checkouts.md`, section 26: the worker holds no identity until one grants it). A job of a new kind, sent to each worker that keeps a base, would carry that identity, take a place while it builds (5.1) and be seen as any job. It needs: the engine following each repository's landing branch whether or not a tier names it; the worker's hello naming each base's remote and head, so a new or returning worker is sent an update at once (5.1); a retry after a failed update when the tip doesn't move again; and placing a job on a named worker, new to jig. Alternatives: the worker polls the forge, which needs a standing identity on the worker, which the design keeps off it; or a prepare whose landing pin is past the base's head starts an update after it, with that hold's identity, which needs no engine work but rides on a hold, and leaves the first workspace after each landing on the older base.
+
+### 13.2 The base's contents for its copies
+
+Recommended: the copy carries what the base's git directory holds, and the store what it already held (6.3), local and whole. Alternative: the store keeps each head's contents, `../domain/worker/checkouts.md`, section 30's *File contents fetched once per checkout*, which would help every workspace but changes the store's blob-less rule (section 2 there).
+
+### 13.3 Crates for confined runs
+
+Recommended: carry `confinement.md`, 6.2's read-only cache into `../domain/worker/reach.md` as the registry's paths alone, named by the worker's configuration, never `CARGO_HOME`'s credentials, and let the warm hook fill them (section 9), once a confined build with the deployed toolchain shows cargo works with them read-only. How dev.fabrig.ai's worker gives confined runs main's crates today isn't recorded here.
+
+### 13.4 The copy's mechanism
+
+Recommended first: `cp -a --reflink=always`, proven on dev.fabrig.ai, one process under the disk deadline, refusing to fall back to a byte copy. Alternative: skein's files cloning file by file (`FICLONE`), no program needed, at the cost of a walk of the tree in the worker, which macOS's `clonefile` would want anyway.
+
+### 13.5 Retiring `TEMPER_INTERNAL_WORKSPACE_REUSE`
+
+Section 7. Recommended: yes, once dev.fabrig.ai has run on copies for a few days and its figures hold.
+
+### 13.6 A failed warm told beyond the log
+
+Recommended: the worker's row says each base's head and its last failure; a finding for a hook that fails at several heads running is later.
+
+### 13.7 Where a worker keeps bases
+
+An unconfined run or job can write a base, and its outputs are run by every later run (3.3). Recommended: a worker keeps bases only where its deployment says its unconfined work is trusted, by a setting of the worker's, off by default, as workspace reuse is opt-in today for the same reason (`../domain/worker/checkouts.status.md`). Alternative: bases wherever the root clones, the trust the stores already rest on.
+
+### 13.8 Disk quotas
+
+A copy costs only what a run rewrites physically, but XFS project quotas charge a clone in full, its logical size, so a deployment that bounds workspaces by project quota can't keep bases. `TEMPER_WORKER_DISK_BUDGET` samples the filesystem's free bytes (`../protocol/configuration/worker.md`, section 2), which a clone barely spends. Recommended: the deployment's docs say so; nothing in temper changes.
+
+### 13.9 The first warm's time
+
+Recommended: silent, the hooks' ceiling, 3,600 s unless an owner sets it (`../protocol/hooks.md`, 2.3). A first warm from nothing with a cold compile cache may need more, and a killed warm is discarded whole (5.2), so it would fail the same way at every move: its owner raises the ceiling and the hook's `timeout_seconds`. Alternative: a first warm alone keeps what a killed build left, and the next move builds on it.
