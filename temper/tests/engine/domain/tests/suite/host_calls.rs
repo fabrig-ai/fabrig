@@ -724,7 +724,22 @@ fn reference_goal_leaves_ci_selection_to_its_closer() {
     let instructions = String::from_utf8_lossy(&goal.run.policy.instructions);
     assert!(instructions.contains("**A failure:** read its report."));
     assert!(instructions.contains("**Your closer's escalation**"));
-    assert!(instructions.contains("the closer waits for it and lands the new head"));
+    assert!(
+        instructions.contains("Deliver at any point, even while g lands: the closer lands the new head."),
+        "the closer lands the latest delivered head"
+    );
+    assert!(
+        instructions.contains("Cut landing work into g before release: the closer waits and lands the new head."),
+        "the closer lands the latest head after escalation"
+    );
+    assert!(
+        instructions.contains("A check the project's guide asks for that no hook runs is left to the landing's CI."),
+        "the closer, not the goal agent, owns CI selection"
+    );
+    assert!(
+        instructions.contains("Run nothing: your `deliver` runs the project's `deliver` check where it has one"),
+        "the goal agent only hears the delivery hook's check"
+    );
     world.close();
 }
 
