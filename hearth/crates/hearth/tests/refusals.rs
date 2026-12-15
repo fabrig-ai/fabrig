@@ -8,7 +8,8 @@ fn an_unknown_option_is_refused_on_standard_error_in_the_call_s_form() {
     let repository = Repository::empty("binary-usage");
     for args in UNKNOWN {
         let arguments: Vec<_> = args.iter().map(AsRef::as_ref).collect();
-        let ended = fixtures::binary(env!("CARGO_BIN_EXE_hearth").as_ref(), &arguments, &[], repository.work_tree());
+        let ended =
+            fixtures::binary(skein_scratch::paths::binary("hearth").as_ref(), &arguments, &[], repository.work_tree());
         assert_eq!(ended.exit, Some(Exit::Code(64)), "{args:?}");
         assert_eq!(ended.stdout, b"", "no answer on usage");
         assert_eq!(ended.stderr, b"{\"record\":\"version\",\"client\":1}\n{\"record\":\"startup\",\"kind\":\"usage\",\"outcome\":\"usage\",\"usage\":{\"misuse\":\"option\",\"word\":\"--bogus\"}}\n", "version and startup records");
@@ -21,7 +22,7 @@ fn a_store_that_cannot_be_made_is_refused_with_75() {
     fs::write(&file, b"a file").expect("blocking file");
     let store = file.join("store");
     let ended = fixtures::binary(
-        env!("CARGO_BIN_EXE_hearth").as_ref(),
+        skein_scratch::paths::binary("hearth").as_ref(),
         &["render".as_ref(), "--store".as_ref(), store.as_os_str()],
         &[],
         repository.work_tree(),

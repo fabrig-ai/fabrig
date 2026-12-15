@@ -190,6 +190,7 @@ pub fn settled_resource(heads: &[(forge::Name, skein_forge::api::Commit, bool)])
 /// (temper/docs/design/domain/root-translation.md, 2.1).
 #[derive(Hash, Debug)]
 pub struct AssignmentParts {
+    pub requester: tasks::Party,
     pub in_work: bool,
     pub confined: bool,
     pub sections: Box<[BriefSection]>,
@@ -213,6 +214,7 @@ pub fn assignment(assignment: core::Assignment, parts: AssignmentParts) -> Assig
         },
         charter: assignment.charter,
         run: assignment.run,
+        requester: parts.requester,
         in_work: parts.in_work,
         sections: parts.sections,
         messages: assignment.messages,

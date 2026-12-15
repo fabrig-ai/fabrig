@@ -1,5 +1,21 @@
 //! Concrete integer JSON for the client contract (jig/docs/design/client/domain/contract/documents.md).
 use skein_json::writer::Encoder;
+
+pub(super) fn encode_raised(value: &jig_client::contract::Text, out: &mut Encoder, budget: &mut super::Cut) {
+    out.array_start();
+    let raised = value.bytes();
+    if !raised.is_empty() {
+        let mut from = 0;
+        for (at, byte) in raised.iter().chain(core::iter::once(&b'\n')).enumerate() {
+            if *byte == b'\n' {
+                budget.words(raised.get(from..at).expect("line within raised text"), out);
+                from = at.checked_add(1).expect("bounded result");
+            }
+        }
+    }
+    out.array_end();
+}
+
 pub(super) fn encode_result_details(
     value: &jig_client::contract::ResultDetails,
     out: &mut Encoder,

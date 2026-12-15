@@ -229,8 +229,8 @@ agent    smith: LLM work, one run per agent process, reporting to the worker
   worker, or back after the window, resumes from its committed
   transcript and its last saved work, as before. Either way the next
   attempt may be on this worker once it is back, or on another. A run's start messages leave its task's inbox
-  only through a committed turn's read fence (jig's `domain/tasks/messages.md`,
-  2), so a run lost before its first turn hands them all to the next.
+  only through a committed turn's read fence (jig's `domain/tasks/inbox.md`,
+  1), so a run lost before its first turn hands them all to the next.
 
 ## 3. Structure
 

@@ -151,7 +151,7 @@ fn activity_orders_claim_turns_person_words_and_a_delegate_result_with_their_arc
         forced: false,
         number: 2,
         from: tasks::Party::Task(2),
-        kind: tasks::MessageKind::Result(tasks::ResultKind::Report),
+        kind: tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }),
         words: Box::from(&b"the delegate's complete result"[..]),
         at: env.wall,
         hits: 1,

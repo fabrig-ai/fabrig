@@ -56,7 +56,7 @@ fn the_limits_read_unifies_names_and_preserves_stock_setting_and_running_figures
     assert_eq!(read.len(), jig_protocol_config::names::NAMES.len() + crate::limits::NAMES.len());
     assert!(read.windows(2).all(|pair| pair[0].name < pair[1].name));
     let entries = named(&read, b"forge.entries");
-    assert_eq!(&entries.stock, &Some(8));
+    assert_eq!(&entries.stock, &Some(64));
     assert_eq!(&entries.in_force, &Some(16));
     assert_eq!(&entries.applies, &w::LimitApplies::AtOnce);
     let setting = entries.setting.as_ref().unwrap();

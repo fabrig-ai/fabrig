@@ -115,8 +115,9 @@ impl HostPart {
 
     fn word_room(&self, overlay: &Charter, wake: Wake) -> WakeRoom {
         let instructions = &overlay.policy.instructions;
-        let joined = Joined::of(instructions, &overlay.parts, wake.reasons());
-        let fixed = self.fixed_without_words(overlay).plus(crate::word_cost(joined.bytes));
+        let reasons = wake.reasons();
+        let joined = Joined::of(instructions, &overlay.parts, reasons);
+        let fixed = self.fixed_without_words(overlay, reasons).plus(crate::word_cost(joined.bytes));
         // Nonempty project instructions may need a blank line before the overlay's.
         let join = if instructions.is_empty() { 0 } else { 2 };
         // The encoding's instructions length is fixed-width, so growth adds only the payload.
@@ -130,8 +131,11 @@ impl HostPart {
             // A selected overlay part always supplies the tail. Without one, a project
             // instruction or part can supply a new tail costing up to two bytes.
             let extra = if joined.has_part { 0 } else { 2_u64.saturating_sub(joined.tail) };
-            let rendered =
-                remaining(bound.checked_sub(BRIEF_ROOM), self.rendered(overlay, joined), join.saturating_add(extra));
+            let rendered = remaining(
+                bound.checked_sub(BRIEF_ROOM),
+                self.rendered(overlay, joined, reasons),
+                join.saturating_add(extra),
+            );
             if rendered < room.bytes {
                 room = WakeRoom { wake, bytes: rendered, measure: Measure::Rendered };
             }

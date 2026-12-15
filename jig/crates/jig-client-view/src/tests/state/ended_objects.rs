@@ -19,6 +19,7 @@ fn task() -> Task {
 }
 fn result() -> Result {
     Result {
+        raised: Text::empty(),
         task: task().chip,
         ending: Ending::Done,
         value: Some(ResultValue::Report(DocumentText { bytes: text(b"independent result"), cut: true })),

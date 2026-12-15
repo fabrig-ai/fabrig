@@ -407,6 +407,38 @@ fn change_hot_still_fits_a_full_child_recipe_account_with_words() {
     assert_eq!(crate::records::decode(&crate::records::encode(&record), &bounds).unwrap(), record);
 }
 
+#[test]
+fn a_change_hot_round_trips_its_raised_prefix_and_cut_count() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+    use temper_engine_domain_forge_vocabulary as forge;
+
+    let mut row = fixtures::change_row(State::Ended);
+    row.raised = forge::RaisedLines { lines: b"a\nb".as_slice().into(), cut: 3 };
+    let record = fixtures::change_hot(row);
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(&crate::records::encode(&record), &bounds).unwrap(), record);
+}
+
+#[test]
+fn a_change_hot_from_before_raised_lines_defaults_to_empty() {
+    use super::fixtures;
+    use temper_engine_domain_forge_change::State;
+    use temper_engine_domain_forge_vocabulary as forge;
+
+    let layout = store_layout();
+    let fields = " raised: text 524288 = \"\" raised_cut: u64 = 0";
+    let before = layout.replace(fields, "");
+    assert_ne!(before, layout);
+    let mut row = fixtures::change_row(State::Ended);
+    row.raised = forge::RaisedLines { lines: b"a".as_slice().into(), cut: 2 };
+    let stored = fixtures::change_hot(row);
+    let forge::Stored::ChangeHot(restored) = read_earlier_layout(&before, b"change_hot", &stored) else {
+        panic!("expected a change hot part")
+    };
+    assert_eq!(restored.raised, forge::RaisedLines::default());
+}
+
 fn store_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }

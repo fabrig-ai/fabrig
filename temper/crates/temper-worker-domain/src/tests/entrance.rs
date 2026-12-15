@@ -734,6 +734,14 @@ fn a_caught_up_save_receipt_names_its_commit_and_the_landing_tip() {
 }
 
 #[test]
+fn delivery_does_not_put_raised_lines_in_the_commit_message() {
+    let input = fields(&[(b"title", b"Fix"), (b"body", b"Done."), (b"raised", b"Review the new rule")]);
+    let message = crate::smith_delivery::fields(input, 8).expect("only title and body count toward the message");
+    assert_eq!(message.title.as_ref(), b"Fix");
+    assert_eq!(message.body.as_ref(), b"Done.");
+}
+
+#[test]
 fn delivery_accepts_only_one_bounded_way_beside_the_message() {
     let way = [b'w'; 32];
     let message = fields(&[(b"title", b"a title"), (b"way", &way), (b"body", b"a body")]);

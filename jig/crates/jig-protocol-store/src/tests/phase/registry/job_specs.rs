@@ -233,7 +233,7 @@ fn terminal_with_delegate(bytes: &[u8]) -> Record {
     let mut delegate = jig_protocol_store_kit::task_creation(LIVE_FIRST);
     delegate.spec.job = Some(Box::new(spec(bytes)));
     terminal.end = tasks::End::FinishedWithFollowups {
-        result: tasks::TaskResult::Report { words: Box::new([]) },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
         followups: tasks::ResultFollowups::Delegates(Box::new([delegate])),
     };
     Record::Core(jig_domain_core_vocabulary::CoreRecord::Terminal(terminal))

@@ -678,7 +678,7 @@ fn a_milestones_end_keeps_its_counts_outcome_spend_and_wall_without_an_issue() {
                 goal_landing::finish_run(
                     &mut world,
                     &goal,
-                    tasks::TaskResult::Report { words: b"stopped".as_slice().into() },
+                    tasks::TaskResult::Report { raised: Box::new([]), words: b"stopped".as_slice().into() },
                 );
             }
         }

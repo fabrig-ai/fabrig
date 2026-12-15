@@ -9,7 +9,7 @@ use temper_engine_domain_forge_change::{Cause, Delegate, Repair, State};
 const STEPS: u32 = 1000; // The forge world's bound for a full landing and release.
 const REPAIRS: u32 = 3;
 const LANDING_CALL: u64 = 95;
-// The 1024-byte story inbox plus the 256-byte procedure notice (jig/docs/design/domain/tasks/messages.md, 2).
+// The 1024-byte story inbox plus the 256-byte procedure notice (jig/docs/design/domain/tasks/inbox.md, 1).
 const REPAIR_QUESTION_INBOX_BYTES: u32 = 1280;
 
 fn world() -> World {
@@ -109,6 +109,7 @@ fn repair(world: &mut World, goal: u64, branch: &[u8], landing: u64, head: u64, 
         world,
         &repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Repair CI".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -175,6 +176,7 @@ fn change_while_held(world: &mut World, goal: &engine::Assignment, branch: &[u8]
         world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Rework the goal".as_slice().into()),
             connector: 0,
             kind: 2,

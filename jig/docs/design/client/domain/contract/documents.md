@@ -98,9 +98,12 @@
     its `later`, when present, as the choice's main and sub-agents with
     `later` none, once the task's reasons hold no `first` and its charter's
     runs do not resume; otherwise the first choice with its `later`
-    beside it (`../../../domain/tasks/README.md`, section 3, and `../../../domain/tasks/messages.md`, section 6),
-    and none for a task given none that no account serving its payer can
-    run, so that a client names no model it wasn't given, with the creator's
+    beside it (`../../../domain/tasks/models.md`, section 1, and `../../../domain/tasks/messages.md`, section 6);
+    given none, its charter's phases alike, the later phase's taken where
+    its charter has a `later` its runs take (`../../../domain/tasks/models.md`, 7),
+    none where its next run's phase has no model an account serving its
+    payer can run, and no `later` where the later phase has none,
+    so that a client names no model it wasn't given, with the creator's
     optional account preference,
     the separate account kept by the last successful claim, and its next-run
     account/source wait with the source's typed state and optional wall reset
@@ -152,7 +155,7 @@
     `tasks.inbox_messages`: each words message from a person, or from
     its requester where that is a task, that no run has recorded, still
     in its inbox (`seen: false`) or kept unrecorded past a run's read
-    (`seen: true`, `../../../domain/tasks/messages.md`, 2), as
+    (`seen: true`, `../../../domain/tasks/inbox.md`, 1), as
     `UnreadWords { message: u64, by: Requester, at: Wall, seen: bool,
     head: Text, bytes: u32 }`, `head` its words cut at a character's
     edge to `UNREAD_HEAD_BYTES`, 256, and `bytes` their whole length, so

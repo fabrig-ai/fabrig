@@ -227,7 +227,10 @@ fn turn_kept_precedes_terminal_acknowledgement_under_callback_pressure() {
         assignment.task,
         assignment.attempt,
         3,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     until_commits(&mut driver, 2);
@@ -342,7 +345,7 @@ fn one_channels_records_apply_in_order_under_load() {
         matches!(terminal,
             Some(Record::Core(core::Record::Core(core::CoreRecord::Terminal(terminal))))
                 if terminal.end == tasks::End::Finished {
-                    result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false,
+                    result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() }, cancel_delegates: false,
                 }
         ),
         "the answer finishes the attempt before the channel loss can end it lost"
@@ -593,7 +596,10 @@ fn finished_answer(driver: &mut Driver, assignment: &engine::Assignment, spent: 
         assignment.task,
         assignment.attempt,
         spent,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     )
 }

@@ -121,7 +121,7 @@ fn ended_report(world: &Harness<Testing>) -> &[u8] {
     let Some(Record::Core(core::Record::Tasks(tasks::Stored::Ended(row)))) = world.store.rows.get(&key) else {
         panic!("the protocol's reading ends the task");
     };
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &row.phase else {
         panic!("expected the report in the task's ending, found {:?}", row.phase);
     };
     words

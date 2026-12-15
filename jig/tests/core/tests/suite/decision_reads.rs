@@ -12,7 +12,7 @@ use jig_test_domain as root;
 use skein_lib::{Duration, ReplyTo, Token};
 
 const DECISION_SEED: u64 = 461;
-// domain/tasks/messages.md 2: one unread offer occupies the entire test run's inbox.
+// domain/tasks/inbox.md 1: one unread offer occupies the entire test run's inbox.
 const SINGLE_SLOT: u32 = 1;
 // The middle task has budget 20 and reserves at most 10 for its own run.
 const LEAF_BUDGET: u64 = 5;

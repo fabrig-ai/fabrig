@@ -1070,7 +1070,7 @@ mod tests {
         let root = scratch.path().to_path_buf().join(format!("smith-bench-copied-source-{}", std::process::id()));
         fs::create_dir(&root).expect("fixture root");
         let guard = Guard::new(&root.join("home"), &root.join("config"), &root.join("state"), &[]).expect("guard");
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/bundles/tiny");
+        let source = skein_scratch::paths::package().join("tests/recorded/bundles/tiny");
         let digest = crate::seed_digest(&source).expect("source digest");
         let (private, snapshot) = copy_seed(&guard, &source, &digest, &root.join("attempt")).expect("copied seed");
         assert_eq!(snapshot, crate::grade::snapshot(&source).expect("bundle snapshot"));

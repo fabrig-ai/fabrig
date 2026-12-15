@@ -1537,6 +1537,7 @@ pub struct ChangeRow {
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
     pub child_recipes: Box<[ChildRecipe]>,
+    pub raised: crate::RaisedLines,
     /// Bounded, durable observations for the landed result.
     pub result: crate::ChangeResult,
     pub task: u64,
@@ -1746,6 +1747,7 @@ pub struct ChangeHot {
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
     pub child_recipes: Box<[ChildRecipe]>,
+    pub raised: crate::RaisedLines,
     pub result: crate::ChangeResult,
     pub task: u64,
     pub priority: i32,
@@ -1848,6 +1850,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             repository,
@@ -1960,6 +1963,7 @@ impl ChangeRow {
                 repair_tasks,
                 resolution_tasks,
                 child_recipes,
+                raised,
                 result,
                 task,
                 priority,
@@ -2060,6 +2064,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             priority,
@@ -2136,6 +2141,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             repository,
@@ -3907,6 +3913,12 @@ pub enum Event {
         child: u64,
         title: Box<[u8]>,
         report: Box<[u8]>,
+    },
+    /// Save a producing child's raised lines as its successful terminal is written.
+    ProducedRaised {
+        task: u64,
+        lines: Box<[u8]>,
+        bound: u32,
     },
     /// Resolve the named child's terminal result or close job's failure hold before stepping again.
     DelegateResult {

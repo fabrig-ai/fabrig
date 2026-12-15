@@ -197,7 +197,7 @@ digest: task 7c1e09a2b44f0d13
   unread words (jig's `client/domain/contract/documents.md`, section 1),
   and is left out where it lists none: words a person, or a requesting
   task, sent that no run of the task has recorded (jig's
-  `domain/tasks/messages.md`, 2). Its line counts them, and one line
+  `domain/tasks/inbox.md`, 1). Its line counts them, and one line
   each follows, indented two spaces, oldest first: `message M`, `from`
   and the sender as `requester:` prints a requester (`you` for the
   party's own words), its wall in the text's form, `seen` where a run
@@ -328,7 +328,12 @@ digest: task 7c1e09a2b44f0d13
   as they are; a connector's its summary and its part in the forge's
   words; a failed or cancelled task's its reason, if it gave one. Words
   of more than one line go on the lines after it, each indented two
-  spaces. The result's details and acts are under `--json` only. An
+  spaces. A result that raised lines (`../../domain/agent/charter.md`,
+  3, *`raised`*) prints them after its words, a line `Raised:` and each
+  as `- LINE`, indented as the words are; `task text TASK --field result`
+  reads them in the same form after the words, and JSON carries them as
+  `raised`, an array of strings, empty where it raised none. The
+  result's details and acts are under `--json` only. An
   ended task's document, a read of an ended task and a wait's ended
   task print it alike.
 - **An activity line** is its position, then what happened. A

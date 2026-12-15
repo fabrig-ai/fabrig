@@ -1,6 +1,7 @@
 # tasks: status
 
-2026-12-13. Where jig's code lags or departs from [README.md](README.md).
+2026-12-15. Where jig's code lags or departs from [README.md](README.md).
+
 
 
 
@@ -32,7 +33,7 @@ cancel live delegates parks with no try spent (`run/ends.rs`,
 `a_program_finish_with_live_delegates_parks_without_a_try` shows with a
 scripted program.
 
-`README.md`, section 3 and `changes.md` and `messages.md`, sections 1, 2, 3 and 6 and `proposals.md` have no known gap in run reasons,
+`README.md`, section 3 and `changes.md` and `messages.md`, section 1, and `inbox.md`, section 1, and `messages.md`, sections 3 and 6 and `proposals.md` have no known gap in run reasons,
 their retention across kept continuations and retries, offered-message
 fences, or a run prepared again for every reason waiting at its claim.
 An entry left undecided is `proposals.status.md`'s. A choice's `later` is checked with
@@ -40,12 +41,6 @@ its first choice, and an amended choice without it removes the old one.
 Resumed parts, documents per part, choices per wake kind and offering a
 message with its part remain `README.md`, section 8's later work.
 
-Section 3 has no known gap in model indices retaining their catalogue
-numbers and a task checking against its own revision's charter resolution.
-A task given no LLM choice takes each model's supported charter-selected
-effort, or its catalogue default when none is selected. The default-LLM
-table covers main and sub-agent selections and an explicit task choice
-retains its own effort.
 Unlisted sections have no known gap.
 `proposals.md`'s replacement of a run's own pending settings proposal has no
 known gap: refusal preserves the old set, late acceptance changes nothing,

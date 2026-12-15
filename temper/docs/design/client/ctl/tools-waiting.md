@@ -101,7 +101,7 @@ READ [--since DIGEST] [--until CONDITION] [--timeout DURATION]
   `client/domain/contract/documents.md`, 1) is by the party and still
   in its inbox, `seen: false`. A chat wakes on its person's words (jig's
   `domain/tasks/messages.md`, 3), and words are taken as the commit of
-  the run's turn that read them is (jig's `domain/tasks/messages.md`, 2), so a wait
+  the run's turn that read them is (jig's `domain/tasks/inbox.md`, 1), so a wait
   begun once `chat start` or `task message` has answered is not met by
   the reply before them, however many replies came before and whichever
   call sent them: `task message 41 TEXT --key k`, then `task show 41

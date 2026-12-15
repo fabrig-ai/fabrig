@@ -123,10 +123,6 @@ impl Common {
         }
     }
     pub(super) fn github_wait(base: &mut Base, gh: &mut GitHubForge, env: &Env<Limits>) {
-        if Self::github_log_active(gh) {
-            Self::github_log_failed(gh, env);
-            return;
-        }
         let Some(state) = Self::github_state(base, gh) else {
             return;
         };
@@ -262,14 +258,17 @@ impl Common {
                 gh.plan = None;
                 match answer {
                     Ok(github::log::Listed::Page(page)) => gh.state.puller.page(page),
-                    Ok(github::log::Listed::Unchanged) => gh.state.puller.finish(env, false),
-                    Err(_) => Self::github_log_error(base, gh, env, up),
+                    Ok(github::log::Listed::Unchanged) => {
+                        gh.state.puller.finish(env, false);
+                        Self::github_log_answered(base.forge.number, gh, up);
+                    }
+                    Err(error) => Self::github_log_failed(base, gh, env, error, up),
                 }
                 return;
             }
             Progress::LogDelivery(answer) => {
                 gh.plan = None;
-                self.github_log_delivery(base, gh, answer, up);
+                self.github_log_delivery(base, gh, answer, env, up);
                 return;
             }
             Progress::Paged(answer) => {
@@ -581,12 +580,24 @@ impl Common {
                     Active::Listing { .. } | Active::Minting { .. } | Active::Ready { .. } => 0,
                 });
                 c.until(Some(env.now.saturating_add(env.limits.deadline)));
-                if gh
-                    .exchange
-                    .start(c, env, forge, &self.owner.user_agent, exchange, Some(authorization), &mut self.kept)
-                    .is_err()
-                {
-                    Self::github_wait(base, gh, env);
+                if let Err(refusal) = gh.exchange.start(
+                    c,
+                    env,
+                    forge,
+                    &self.owner.user_agent,
+                    exchange,
+                    Some(authorization),
+                    &mut self.kept,
+                ) {
+                    if log {
+                        let error = match refusal {
+                            github::request::Refusal::Text => api::Error::Refused,
+                            github::request::Refusal::TooLong => api::Error::TooLarge(api::Excess::unnamed()),
+                        };
+                        Self::github_log_failed(base, gh, env, error, up);
+                    } else {
+                        Self::github_wait(base, gh, env);
+                    }
                     return false;
                 }
             }

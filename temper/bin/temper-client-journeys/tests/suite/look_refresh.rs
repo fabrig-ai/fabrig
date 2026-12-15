@@ -46,7 +46,7 @@ impl Repositories {
     }
 
     #[expect(clippy::disallowed_methods, reason = "cli C4: PATH, through temper's test table once it exists")]
-    fn command(&self, program: &str, directory: &Path) -> Command {
+    fn command(&self, program: &(impl AsRef<std::ffi::OsStr> + ?Sized), directory: &Path) -> Command {
         let path = std::env::var_os("PATH").expect("git and sh on PATH");
         let mut command = Command::new(program);
         command
@@ -152,7 +152,7 @@ impl Repositories {
 
     fn refresh(&self, status: i32) -> Output {
         let output = self
-            .command(env!("CARGO_BIN_EXE_temper-client-journeys"), &self.person)
+            .command(&skein_scratch::paths::binary("temper-client-journeys"), &self.person)
             .arg("look-refresh")
             .output()
             .expect("run look-refresh");

@@ -301,7 +301,10 @@ fn ended_row(core: &Core, number: u64, ancestors: &[u64]) -> crate::reads::Row {
     let mut owner = core.tasks.task(1).unwrap().clone();
     owner.number = number;
     owner.requester = tasks::Party::Person(1);
-    owner.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    owner.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     owner.result_position = u64::MAX;
     owner.ended_at = None;
     let object = InboxObject::Result { position: u64::MAX };
@@ -402,7 +405,7 @@ fn cancelled_chat() -> (Core, Limits, Box<[Record]>) {
             task,
             attempt,
             end: tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: Box::new(*b"final report") },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new(*b"final report") },
                 cancel_delegates: false,
             },
             saved: None,

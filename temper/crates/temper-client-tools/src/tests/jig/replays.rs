@@ -80,6 +80,7 @@ fn retired(call: &call::Call) -> c::ReadResult {
 }
 fn ended_result() -> Box<c::Result> {
     Box::new(c::Result {
+        raised: c::Text::empty(),
         task: f::ended_task(c::Phase::Done).chip,
         ending: c::Ending::Done,
         value: None,

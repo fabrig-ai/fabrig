@@ -163,6 +163,17 @@ part:
   `poll`. `fallback_ms` 0 keeps today's paces. A Forgejo hook that
   stops, or a GitHub App's log not read, stops a repository's
   deliveries alike, and it stops hearing within `fallback`.
+- **Where a change waits, nothing falls back.** While its repository
+  hears, a change waiting on its own write's readback or on its CI
+  reads at a pace of seconds, so a lost delivery there costs at most
+  `poll_max`, 30 seconds as shipped, never `fallback`. An update, which
+  GitHub makes after it answers, is looked for again on its pull's or
+  its head branch's hint, and otherwise at `hinted` doubling to `poll`
+  (skein's `forge/client-effects.md`, 1.5); a worker's push is settled by a
+  fresh read once its attempt answers (`writes.md`, 3); and a pull
+  whose head's CI reads `Pending` or `None` rests `poll` doubling to
+  `poll_max`, unstretched (skein's `forge/client.md`, 4.1). Every other
+  timed read still falls back.
 - **A branch nothing has pushed waits on what can push it.** A change
   has no head until its producer's result, a handed branch or a fresh
   read gives it one (`change/README.md`, 2, step 1). Until then only its
@@ -284,9 +295,9 @@ part:
   wakes as above.
 - **A checking change's pace.** While a change waits on CI, its pull and
   its head's CI are read on the forge's news where it arrives, and
-  otherwise by the keep's fallback poll, its pull resting `poll`,
-  doubling after each quiet read to `poll_max`, and stretched to
-  `fallback` while its repository hears (above; skein's
+  otherwise by the keep's poll, its pull resting `poll`,
+  doubling after each quiet read to `poll_max`, unstretched while its
+  CI is no verdict, even while its repository hears (above; skein's
   `forge/client.md`, 4 and 4.1): never on a timer of a few seconds. Pinned
   for one checking change on Forgejo whose Actions CI stays pending for
   ten minutes, in every minute past its first two
@@ -298,7 +309,8 @@ part:
   them. A read is a request to that route, a page counted as one. The
   head's 9 while hearing bound three a minute for each of the causes
   that read it on a job's hint: the commit's news read, and settling's
-  reread of a status written after its delivery. The keep reads no pull
+  reread of a status written after its delivery, and the keep's own
+  pull read, at most twice a minute at `poll_max`. The keep reads no pull
   request on a commit's hint (skein's `forge/client.md`, 4), and a
   change's gather reads its head's CI once (3).
 - **GitHub settles too.** It answers mergeability unknown until it has
@@ -306,7 +318,8 @@ part:
   moves (skein's `forge/github.md`): within the window both are not
   known, and read again, as Forgejo's not mergeable is. An update GitHub
   accepts it makes after it answers: the update is done once the head,
-  read afresh, contains the base's tip it asked for (`updates.md`, section 1).
+  read afresh, contains the base's tip it asked for (`updates.md`, section 1),
+  and is looked for at once on its delivery (above, *Where a change waits*).
 
 ## 3. Fresh reads
 

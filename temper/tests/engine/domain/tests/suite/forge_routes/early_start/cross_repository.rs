@@ -89,6 +89,7 @@ fn produce(world: &mut World, run: &engine::Assignment, repository: &[u8], file:
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -124,7 +125,12 @@ fn approve(world: &mut World, reviewer: &engine::Assignment) {
     reviews::finish_review(
         world,
         reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Reviewed".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"Reviewed".as_slice().into(),
+        },
     );
 }
 
@@ -260,7 +266,11 @@ fn both_change_results_name_their_repositorys_merge() {
 #[test]
 fn a_completed_pair_keeps_complete_successful_journals_and_no_live_tasks() {
     let (Pair { mut world, owner, .. }, _) = landed_pair();
-    goal_landing::finish_run(&mut world, &owner, tasks::TaskResult::Report { words: b"Both landed".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &owner,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Both landed".as_slice().into() },
+    );
     world.until(Until::Ready);
     assert!(
         !world

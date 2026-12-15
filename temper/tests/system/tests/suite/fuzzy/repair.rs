@@ -295,7 +295,7 @@ fn check_landing(world: &mut World, person: &Value, repaired: u64, merge: u64, s
     assert_eq!(tree.get(b"changes/2.md".as_slice()).expect("repair's note").as_slice(), NOTE.as_bytes());
 
     check_result(world, repaired, merge, &scripts);
-    let TaskResult::Report { words: report } = done(world, GOAL) else { panic!("goal reports") };
+    let TaskResult::Report { words: report, .. } = done(world, GOAL) else { panic!("goal reports") };
     let report = utf8(report);
     let chat = chat_text(world, CHAT);
     let last = chat.lines().next_back().expect("chat's last reply");

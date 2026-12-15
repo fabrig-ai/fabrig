@@ -34,7 +34,7 @@ impl Fixture {
     }
 
     fn requests(&self, agent: ProbeAgent, arm: &ArmRef, attempts: u32) -> Vec<crate::run::Request> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &skein_scratch::paths::package();
         let shared_temporary = planned_temporary(None);
         let inputs = RequestInputs {
             shared_temporary: &shared_temporary,

@@ -122,7 +122,7 @@ pub(crate) fn answer(
         return out
             .push(Request::Refused { reply_to: to, problem: crate::Problem::live_delegates(number, &row.delegates) });
     }
-    if !crate::run::valid_result(&row.contract, &result, &env.limits) {
+    if !result.raised().is_empty() || !crate::run::valid_result(&row.contract, &result, &env.limits) {
         return refused(to, Some(number), Refusal::Contract, out);
     }
     // A verdict's admitted choice name is its code, not its explanation.

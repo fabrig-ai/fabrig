@@ -1,4 +1,4 @@
-//! Bounded task messages and atomic turn reads (domain/tasks/messages.md, section 2).
+//! Bounded task messages and atomic turn reads (domain/tasks/inbox.md, section 1).
 use crate::domain::{Domain, publish, record, task_mut};
 use crate::notice_room::Change as NoticeChange;
 use crate::{
@@ -7,7 +7,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_lib::{Env, List, Queue, ReplyTo};
 
-/// The three ways a whole message enters a bounded inbox (domain/tasks/messages.md, 2).
+/// The three ways a whole message enters a bounded inbox (domain/tasks/inbox.md, 1).
 #[derive(Clone, Copy)]
 pub(crate) enum Admission {
     /// The sender may be refused before its decision is committed.
@@ -203,7 +203,7 @@ impl Domain {
 }
 
 /// Account for messages already waiting and the result credit reserved for
-/// every live direct delegate (domain/tasks/messages.md, section 2).
+/// every live direct delegate (domain/tasks/inbox.md, section 1).
 pub(crate) fn room(domain: &Domain, limits: &Limits, task: u64, count: u32, bytes: usize) -> bool {
     room_staged(domain, &crate::compound::Staged::new(0), limits, task, count, bytes)
 }
@@ -322,7 +322,7 @@ fn waiting_room(
 ) -> Option<WaitingRoom> {
     let mut used = WaitingRoom { bytes, extra_count: 0, extra_bytes: 0, reminder: false, disarmed: 0 };
     // Amendment, grace and Met each have a separately priced slot. A notice
-    // that the task may go on cannot consume a sender's room (domain/tasks/messages.md, 2).
+    // that the task may go on cannot consume a sender's room (domain/tasks/inbox.md, 1).
     for word in inbox {
         if replacing.is_some() && crate::subscriptions::hint_of(&word.kind) == replacing {
             used.disarmed = used.disarmed.checked_add(1)?;
@@ -784,6 +784,7 @@ pub(crate) fn delegate_result(
     } || word.number == 0
         || word.number <= task.last_message
         || payload_bytes > skein_lib::length::usize_of(env.limits.result_bytes)
+        || !crate::run::raised_fits(word.raised(), env.limits.result_bytes, &env.limits)
         || !room(domain, &env.limits, number, 1, payload_bytes)
     {
         return;
@@ -905,7 +906,7 @@ pub(crate) fn keep_refusals(domain: &mut Domain, task: u64, refused: &[u64]) {
 }
 
 /// A run consumes its exact offers; a procedure offers its whole fenced prefix
-/// (jig/docs/design/domain/tasks/messages.md, 2).
+/// (jig/docs/design/domain/tasks/inbox.md, 1).
 pub(crate) fn take(
     task: &mut crate::TaskRecord,
     read: Option<u64>,

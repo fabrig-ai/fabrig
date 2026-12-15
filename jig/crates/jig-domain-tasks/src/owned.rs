@@ -306,9 +306,9 @@ fn kind_bytes(kind: &crate::MessageKind) -> Option<u64> {
         }
         Some(crate::ResultKind::Approved { state, .. }) => bytes(state.len()),
         Some(
-            crate::ResultKind::Report
+            crate::ResultKind::Report { .. }
             | crate::ResultKind::Job
-            | crate::ResultKind::NoChange
+            | crate::ResultKind::NoChange { .. }
             | crate::ResultKind::Change { .. }
             | crate::ResultKind::Failed
             | crate::ResultKind::Cancelled,
@@ -318,14 +318,14 @@ fn kind_bytes(kind: &crate::MessageKind) -> Option<u64> {
 }
 
 fn word_bytes(word: &crate::Word) -> Option<u64> {
-    let payload = bytes(crate::word_payload_bytes(word)?)?;
+    let payload = bytes(crate::word_payload_bytes(word)?)?.checked_add(bytes(word.raised().len())?)?;
     match word.kind.result() {
         Some(crate::ResultKind::Verdict { fields, .. }) => payload.checked_add(bytes(size_of_val(&**fields))?),
         Some(
             crate::ResultKind::Approved { .. }
-            | crate::ResultKind::Report
+            | crate::ResultKind::Report { .. }
             | crate::ResultKind::Job
-            | crate::ResultKind::NoChange
+            | crate::ResultKind::NoChange { .. }
             | crate::ResultKind::Change { .. }
             | crate::ResultKind::Failed
             | crate::ResultKind::Cancelled,
@@ -335,9 +335,9 @@ fn word_bytes(word: &crate::Word) -> Option<u64> {
 }
 
 fn result_bytes(result: &TaskResult) -> Option<u64> {
-    match result {
+    let words = match result {
         TaskResult::Job { bytes: value } => bytes(value.len()),
-        TaskResult::Report { words } | TaskResult::NoChange { words } => bytes(words.len()),
+        TaskResult::Report { words, .. } | TaskResult::NoChange { words, .. } => bytes(words.len()),
         TaskResult::Change { title, words, .. } => bytes(size_of::<crate::ChangeTitle>())?
             .checked_add(bytes(title.words.len())?)?
             .checked_add(bytes(words.len())?),
@@ -349,7 +349,8 @@ fn result_bytes(result: &TaskResult) -> Option<u64> {
             None => 0,
         }),
         TaskResult::Failure { reason } => bytes(reason.len()),
-    }
+    }?;
+    words.checked_add(bytes(result.raised().len())?)
 }
 
 fn ending_bytes(ending: &Ending) -> Option<u64> {
@@ -377,7 +378,7 @@ pub fn phase_bound(limits: &crate::Limits) -> Option<u64> {
         u64::from(limits.result_bytes.min(crate::VERDICT_FIELDS))
             .checked_mul(bytes(size_of::<crate::ResultField>())?)?,
     )?;
-    let ending = words.checked_add(change.max(verdict))?;
+    let ending = words.checked_add(words)?.checked_add(change.max(verdict))?;
     let resource = u64::from(limits.hold_bytes)
         .checked_add(u64::from(limits.hold_segments).checked_mul(bytes(size_of::<Box<[u8]>>())?)?)?;
     let circle = u64::from(limits.circle).checked_mul(bytes(size_of::<u64>())?)?;

@@ -109,7 +109,7 @@ doing. Every other kind chooses parts: `question`,
 
 A run's start carries the messages waiting in its task's inbox, as many as the
 run's inbox takes, and the rest are relayed as it reads (jig's
-`domain/tasks/messages.md`, 2; jig's `domain/engine/executors.md`, 1 and 4). For a charter
+`domain/tasks/inbox.md`, 1; jig's `domain/engine/executors.md`, 1 and 4). For a charter
 with parts, both offer only these:
 
 - **The kinds its parts are for:** every kind named in the `on` of a part this
@@ -124,7 +124,7 @@ with parts, both offer only these:
 **What isn't offered keeps its place.** A message of any other kind isn't
 offered to the run, at its start or while it runs. It keeps its place in the
 inbox, and when the run ends it is judged again as if it arrived then, as a
-message refused or left unread is (jig's `domain/tasks/messages.md`, 2 and 3). This
+message refused or left unread is (jig's `domain/tasks/inbox.md`, 1, and `domain/tasks/messages.md`, 3). This
 changes how a turn takes messages: today a turn's fence takes every message
 before it (jig's `domain/hosts/hub.md`, 4; jig's `domain/engine/executors-transcripts.md`, 1), so a
 message kept back would go with the next one read. A turn takes only the offered

@@ -55,7 +55,7 @@ fn landed(world: &mut World, run: (u64, u64), report: &[u8]) {
         attempt: run.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: report.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: report.into() },
             cancel_delegates: false,
         },
         read: None,
@@ -91,7 +91,7 @@ fn a_final_landing_result_supplies_the_result_part() {
         b"landed 77; Left: remove ten citation allowances".as_slice(),
     ])) {
         assert_eq!(word.from, tasks::Party::Task(delegate.0));
-        assert_eq!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+        assert_eq!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
         assert_eq!(word.words.as_ref(), report);
     }
     assert!(reports[0].number < reports[1].number);
@@ -130,7 +130,7 @@ fn a_landing_result_is_relayed_and_taken_without_selecting_its_part() {
     let mut relayed = world.inbound.clone();
     landed(&mut world, child, b"landed; Left: retire the draft");
     let report = live_row(&world, goal.0).inbox[1].clone();
-    assert_eq!(report.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+    assert_eq!(report.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
     assert_eq!(report.from, tasks::Party::Task(child.0));
     assert!(report.number > words.number);
     relayed.push(report.clone());
@@ -1159,6 +1159,70 @@ fn a_reminded_escalation_stays_parked_across_a_restart() {
     world.close();
 }
 
+fn assert_charter_phase(world: &World, run: (u64, u64), model: &[u8], effort: &[u8], source: u32) {
+    let assigned = world.assigned.as_ref().expect("assigned charter phase");
+    assert_eq!((assigned.task, assigned.attempt), run);
+    assert_eq!(assigned.run.policy.model.name.as_ref(), model);
+    assert_eq!(assigned.run.policy.model.effort.as_deref(), Some(effort));
+    assert_eq!(assigned.grants[0].account, source);
+    let account = world.domain.core().accounts.source(source).expect("binding's source").account;
+    let row = live_row(world, run.0);
+    assert_eq!(row.kept_account(), Some(account));
+    assert_eq!(row.llm(), None);
+}
+
+fn next_charter_activation(world: &mut World, run: (u64, u64), read: Option<u64>) -> (u64, u64) {
+    story::turn(world, run, read);
+    story::park(world, run, read);
+    assert!(!live_row(world, run.0).run().expect("hosted fixture").activation_open);
+    person_words(world, run.0, 94);
+    next_attempt(world, run)
+}
+
+fn charter_phases_follow_accounts(seed: u64, claude: bool, switch: bool, next: &[u8], account: u32) {
+    let (mut world, first) = story::phased_delegate(seed, claude, switch);
+    let (model, first_account) = if claude { (b"opus".as_slice(), 2) } else { (b"astra".as_slice(), 1) };
+    assert_charter_phase(&world, first, model, b"xhigh", first_account);
+    let later = next_charter_activation(&mut world, first, None);
+    assert_charter_phase(&world, later, next, b"high", account);
+    world.close();
+}
+
+fn kept_park_and_retry_keep_the_charters_first_phase() {
+    let (mut world, first) = story::phased_delegate(4613, true, false);
+    assert_charter_phase(&world, first, b"opus", b"xhigh", 2);
+    let tasks::Party::Task(caller) = live_row(&world, first.0).requester else { panic!("delegate's requester") };
+    let caller = (caller, live_row(&world, caller).attempt);
+    let question = story::question_from(&mut world, first, caller.0);
+    story::turn(&mut world, first, None);
+    story::park_on_wakes(&mut world, first, None);
+    assert!(live_row(&world, first.0).run().expect("hosted fixture").activation_open);
+    question_action(&mut world, caller, 2, first.0, tasks::MessageKind::Answer { question: question.number }, b"Go on");
+    let continued = next_attempt(&world, first);
+    assert_charter_phase(&world, continued, b"opus", b"xhigh", 2);
+    world.end(tasks::End::Failed(tasks::Class::Transient), 0);
+    world.retry_due();
+    let retried = next_attempt(&world, continued);
+    assert_charter_phase(&world, retried, b"opus", b"xhigh", 2);
+    let answer = live_row(&world, retried.0).inbox.last().expect("answer to its question").number;
+    story::turn(&mut world, retried, Some(answer));
+    world.send(world.run_act(
+        jig_domain_core::CallKey { task: retried.0, attempt: retried.1, completion: 2, position: 0 },
+        skein_lib::ReplyTo::new(skein_lib::Token::new(9420)),
+        ops::Op::MarkRead { messages: Box::new([answer]) },
+        None,
+    ));
+    assert!(live_row(&world, retried.0).unrecorded().is_empty(), "the read answer won't wake the parked task");
+    story::park(&mut world, retried, Some(answer));
+    let row = live_row(&world, retried.0);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Idle));
+    assert!(!row.run().expect("hosted fixture").activation_open);
+    person_words(&mut world, retried.0, 94);
+    let later = next_attempt(&world, retried);
+    assert_charter_phase(&world, later, b"opus", b"high", 2);
+    world.close();
+}
+
 #[test]
 fn per_wake_scenarios() {
     let mut bundle = super::bundle::Bundle::default();
@@ -1172,4 +1236,8 @@ fn per_wake_scenarios() {
     crate::bundle::case!(bundle, 867, a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice);
     crate::bundle::case!(bundle, 868, a_reminded_escalation_still_wakes_on_a_change);
     crate::bundle::case!(bundle, 869, a_reminded_escalation_stays_parked_across_a_restart);
+    bundle.case("kept_claude_takes_later_opus", 4610, || charter_phases_follow_accounts(4610, true, false, b"opus", 2));
+    bundle.case("openai_takes_later_astra", 4611, || charter_phases_follow_accounts(4611, false, false, b"astra", 1));
+    bundle.case("later_sol_changes_provider", 4612, || charter_phases_follow_accounts(4612, true, true, b"sol", 1));
+    crate::bundle::case!(bundle, 4613, kept_park_and_retry_keep_the_charters_first_phase);
 }

@@ -144,7 +144,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     goal_landing::finish_run(
         &mut world,
         &latch,
-        tasks::TaskResult::Report { words: b"Release both".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Release both".as_slice().into() },
     );
     let landing = await_prepare(&mut world);
     parked(&mut world, landing);
@@ -253,7 +253,12 @@ fn waiting_review() -> (World, u64, u64, u64, engine::Assignment) {
 }
 
 fn approved() -> tasks::TaskResult {
-    tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() }
+    tasks::TaskResult::Verdict {
+        raised: Box::new([]),
+        code: 1,
+        fields: Box::new([]),
+        words: b"Approved".as_slice().into(),
+    }
 }
 
 fn cancelled_departures(world: &World, change: u64, landing: u64) -> usize {

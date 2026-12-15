@@ -64,7 +64,10 @@ fn standing_renews_its_budget_and_allotment_but_not_its_live_delegates_funding()
         world.claim(2, 2);
         world.terminal_cause(
             2,
-            End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+                cancel_delegates: false,
+            },
             Cause::Priced { cumulative: 7 },
         );
         world.settle(2);
@@ -79,7 +82,10 @@ fn standing_renews_its_budget_and_allotment_but_not_its_live_delegates_funding()
 fn standing_live_at_a_period_start_renews_in_the_decision_ending_its_run() {
     for end in [
         End::Parked,
-        End::Finished { result: TaskResult::Report { words: b"done".as_slice().into() }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
+            cancel_delegates: false,
+        },
         End::Failed(tasks::Class::Transient),
     ] {
         let mut world = world(868);

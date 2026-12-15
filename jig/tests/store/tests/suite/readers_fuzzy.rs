@@ -126,8 +126,10 @@ fn summary_owners(
         task.spec.words = format!("Ship {seed}:{number}").into_bytes().into_boxed_slice();
         task.flags.listed = true;
         task.label = u32::try_from(rng.below(3)).expect("three labels");
-        task.phase =
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() }));
+        task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"done".as_slice().into(),
+        }));
         task.ended_at = Some(Wall::from_nanos(rng.below(10)));
         let summary = tasks::TaskSummary::of(&task);
         let env = stand.env();

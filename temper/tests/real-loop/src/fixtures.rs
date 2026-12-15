@@ -91,7 +91,7 @@ pub fn documents(
         ("forge.client.answer_bytes", 65_536_u64),
         ("forge.client.op_bytes", 512),
         ("forge_component.body_bytes", 16_384),
-        ("root.journal.run_bytes", 32768),
+        ("root.journal.run_bytes", 36_864),
         ("checkout.name_bytes", 256),
         ("checkout.repositories", 2),
         ("checkout.message_bytes", 4096),
@@ -430,7 +430,7 @@ fn stock_document(value: &mut temper_playground::documents::Configuration) {
     }
     for (name, count) in [
         ("core.policy_bytes", 8192),
-        ("core.run_bytes", 32_768),
+        ("core.run_bytes", 36_864),
         ("authority.grants", 16),
         ("authority.executors", executors),
         ("tasks.executor_kinds", executors),

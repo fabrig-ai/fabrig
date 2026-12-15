@@ -552,6 +552,7 @@ fn a_chat_reads_its_landed_pulls_state_and_the_merge_the_fake_made() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

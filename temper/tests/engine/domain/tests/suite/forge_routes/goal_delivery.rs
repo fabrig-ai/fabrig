@@ -154,6 +154,7 @@ fn coding_from_landed_design(mut world: World, goal: &engine::Assignment, branch
         &mut world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Implement the landed design".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -690,11 +691,11 @@ fn a_goals_close_deletes_no_unused_run_branch() {
     let r = format!("temper/{}/r{}", goal.task, goal.task).into_bytes();
     let base = branch_tip(&mut world, &branch);
     deliver(&mut world, &goal, base, b"design.md");
-    let report = tasks::TaskResult::Report { words: b"Done".as_slice().into() };
+    let report = tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() };
     finish_run(&mut world, &goal, report);
     goal_landing::wait_finished_goal(&mut world, goal.task);
     world.until(Until::Ready);
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
         &ended(&world, goal.task).expect("goal ended").phase
     else {
         panic!("the goal ended with its report")

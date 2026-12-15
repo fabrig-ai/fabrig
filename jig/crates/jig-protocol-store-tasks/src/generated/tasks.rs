@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x19, 0xcb, 0xc8, 0x4b, 0xe0, 0xa1, 0x97, 0x75, 0xd1, 0xe1, 0xcf, 0xb9, 0xba, 0xec, 0xac, 0xcb, 0x8e, 0x6c, 0x55,
-    0x7f, 0x08, 0x7f, 0x6a, 0x29, 0x35, 0xfe, 0x2f, 0x00, 0x66, 0x21, 0x20, 0xcb,
+    0x45, 0x0e, 0xcc, 0xb4, 0x79, 0x38, 0x75, 0x1a, 0x4b, 0x91, 0x93, 0xf1, 0x3d, 0x85, 0x26, 0x4a, 0x0d, 0x22, 0xca,
+    0x22, 0xd1, 0xc9, 0x4e, 0x5c, 0x3b, 0xb0, 0xe8, 0x84, 0x83, 0x58, 0xdb, 0x81,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -76,10 +76,13 @@ pub struct Limits {
     pub approved_state: u32,
     pub approved_words_some: u32,
     pub report_result_words: u32,
+    pub report_result_raised: u32,
     pub verdict_result_fields: u32,
     pub verdict_result_words: u32,
+    pub verdict_result_raised: u32,
     pub change_result_title: u32,
     pub change_result_words: u32,
+    pub change_result_raised: u32,
     pub failure_result_reason: u32,
     pub cancelled_reason: u32,
     pub circle_tasks: u32,
@@ -107,6 +110,7 @@ pub struct Limits {
     pub refused_retry_reason_some: u32,
     pub approval_message_state: u32,
     pub verdict_message_fields: u32,
+    pub result_message_raised: u32,
     pub word_words: u32,
     pub failed_end_unreadable_some: u32,
     pub guide_workspace: u32,
@@ -254,10 +258,13 @@ pub const CEILINGS: Limits = Limits {
     approved_state: 524_288,
     approved_words_some: 524_288,
     report_result_words: 524_288,
+    report_result_raised: 524_288,
     verdict_result_fields: 1_048_576,
     verdict_result_words: 524_288,
+    verdict_result_raised: 524_288,
     change_result_title: 524_288,
     change_result_words: 524_288,
+    change_result_raised: 524_288,
     failure_result_reason: 524_288,
     cancelled_reason: 524_288,
     circle_tasks: 32,
@@ -285,6 +292,7 @@ pub const CEILINGS: Limits = Limits {
     refused_retry_reason_some: 128,
     approval_message_state: 524_288,
     verdict_message_fields: 1_048_576,
+    result_message_raised: 524_288,
     word_words: 524_288,
     failed_end_unreadable_some: 128,
     guide_workspace: 256,
@@ -432,10 +440,13 @@ pub const LIMIT_NAMES: &[&str] = &[
     "approved_state",
     "approved_words_some",
     "report_result_words",
+    "report_result_raised",
     "verdict_result_fields",
     "verdict_result_words",
+    "verdict_result_raised",
     "change_result_title",
     "change_result_words",
+    "change_result_raised",
     "failure_result_reason",
     "cancelled_reason",
     "circle_tasks",
@@ -463,6 +474,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "refused_retry_reason_some",
     "approval_message_state",
     "verdict_message_fields",
+    "result_message_raised",
     "word_words",
     "failed_end_unreadable_some",
     "guide_workspace",
@@ -614,10 +626,13 @@ impl Limits {
             self.approved_state,
             self.approved_words_some,
             self.report_result_words,
+            self.report_result_raised,
             self.verdict_result_fields,
             self.verdict_result_words,
+            self.verdict_result_raised,
             self.change_result_title,
             self.change_result_words,
+            self.change_result_raised,
             self.failure_result_reason,
             self.cancelled_reason,
             self.circle_tasks,
@@ -645,6 +660,7 @@ impl Limits {
             self.refused_retry_reason_some,
             self.approval_message_state,
             self.verdict_message_fields,
+            self.result_message_raised,
             self.word_words,
             self.failed_end_unreadable_some,
             self.guide_workspace,
@@ -797,10 +813,13 @@ impl Limits {
             approved_state: self.approved_state.min(most),
             approved_words_some: self.approved_words_some.min(most),
             report_result_words: self.report_result_words.min(most),
+            report_result_raised: self.report_result_raised.min(most),
             verdict_result_fields: self.verdict_result_fields.min(most),
             verdict_result_words: self.verdict_result_words.min(most),
+            verdict_result_raised: self.verdict_result_raised.min(most),
             change_result_title: self.change_result_title.min(most),
             change_result_words: self.change_result_words.min(most),
+            change_result_raised: self.change_result_raised.min(most),
             failure_result_reason: self.failure_result_reason.min(most),
             cancelled_reason: self.cancelled_reason.min(most),
             circle_tasks: self.circle_tasks.min(most),
@@ -828,6 +847,7 @@ impl Limits {
             refused_retry_reason_some: self.refused_retry_reason_some.min(most),
             approval_message_state: self.approval_message_state.min(most),
             verdict_message_fields: self.verdict_message_fields.min(most),
+            result_message_raised: self.result_message_raised.min(most),
             word_words: self.word_words.min(most),
             failed_end_unreadable_some: self.failed_end_unreadable_some.min(most),
             guide_workspace: self.guide_workspace.min(most),
@@ -988,10 +1008,13 @@ const LIMIT_PATHS: &[Path] = &[
     paths::APPROVED_STATE,
     paths::APPROVED_WORDS,
     paths::REPORT_RESULT_WORDS,
+    paths::REPORT_RESULT_RAISED,
     paths::VERDICT_RESULT_FIELDS,
     paths::VERDICT_RESULT_WORDS,
+    paths::VERDICT_RESULT_RAISED,
     paths::CHANGE_RESULT_TITLE,
     paths::CHANGE_RESULT_WORDS,
+    paths::CHANGE_RESULT_RAISED,
     paths::FAILURE_RESULT_REASON,
     paths::CANCELLED_REASON,
     paths::CIRCLE_TASKS,
@@ -1019,6 +1042,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::REFUSED_RETRY_REASON,
     paths::APPROVAL_MESSAGE_STATE,
     paths::VERDICT_MESSAGE_FIELDS,
+    paths::RESULT_MESSAGE_RAISED,
     paths::WORD_WORDS,
     paths::FAILED_END_UNREADABLE,
     paths::GUIDE_WORKSPACE,
@@ -1472,16 +1496,19 @@ pub mod paths {
     pub const APPROVED_WORDS: Path = Path::new("Approved.words");
     pub const APPROVED_TAIL: Path = Path::new("Approved (tail)");
     pub const REPORT_RESULT_WORDS: Path = Path::new("ReportResult.words");
+    pub const REPORT_RESULT_RAISED: Path = Path::new("ReportResult.raised");
     pub const REPORT_RESULT_TAIL: Path = Path::new("ReportResult (tail)");
     pub const VERDICT_RESULT_CODE: Path = Path::new("VerdictResult.code");
     pub const VERDICT_RESULT_FIELDS: Path = Path::new("VerdictResult.fields");
     pub const VERDICT_RESULT_WORDS: Path = Path::new("VerdictResult.words");
+    pub const VERDICT_RESULT_RAISED: Path = Path::new("VerdictResult.raised");
     pub const VERDICT_RESULT_TAIL: Path = Path::new("VerdictResult (tail)");
     pub const CHANGE_RESULT_CONNECTOR: Path = Path::new("ChangeResult.connector");
     pub const CHANGE_RESULT_KIND: Path = Path::new("ChangeResult.kind");
     pub const CHANGE_RESULT_RESOURCE: Path = Path::new("ChangeResult.resource");
     pub const CHANGE_RESULT_TITLE: Path = Path::new("ChangeResult.title");
     pub const CHANGE_RESULT_WORDS: Path = Path::new("ChangeResult.words");
+    pub const CHANGE_RESULT_RAISED: Path = Path::new("ChangeResult.raised");
     pub const CHANGE_RESULT_TAIL: Path = Path::new("ChangeResult (tail)");
     pub const FAILURE_RESULT_REASON: Path = Path::new("FailureResult.reason");
     pub const FAILURE_RESULT_TAIL: Path = Path::new("FailureResult (tail)");
@@ -1762,6 +1789,7 @@ pub mod paths {
     pub const NEWS_MESSAGE_TAIL: Path = Path::new("NewsMessage (tail)");
     pub const RESULT_MESSAGE_KIND: Path = Path::new("ResultMessage.kind");
     pub const RESULT_MESSAGE_FORCED: Path = Path::new("ResultMessage.forced");
+    pub const RESULT_MESSAGE_RAISED: Path = Path::new("ResultMessage.raised");
     pub const RESULT_MESSAGE_TAIL: Path = Path::new("ResultMessage (tail)");
     pub const MET_MESSAGE_DEPENDENCY: Path = Path::new("MetMessage.dependency");
     pub const MET_MESSAGE_REMOVED: Path = Path::new("MetMessage.removed");
@@ -9281,17 +9309,19 @@ impl Record for Approved {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ReportResult {
     pub words: Box<[u8]>,
+    pub raised: Box<[u8]>,
 }
 
 // Record: ReportResult.
 impl ReportResult {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, report_result_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, report_result_raised) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 4;
+    pub const ENCODED_AT_ZERO: u64 = 8;
 }
 
 impl Record for ReportResult {
@@ -9317,12 +9347,14 @@ impl Record for ReportResult {
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Bytes { limit: limits.report_result_words.min(CEILINGS.report_result_words) }, &self.words, limits, out, paths::REPORT_RESULT_WORDS)?;
+        field::write(field::Text { limit: limits.report_result_raised.min(CEILINGS.report_result_raised) }, &self.raised, limits, out, paths::REPORT_RESULT_RAISED)?;
         Ok(())
     }
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
             words: field::read(field::Bytes { limit: limits.report_result_words.min(CEILINGS.report_result_words) }, limits, reader, paths::REPORT_RESULT_WORDS)?,
+            raised: field::read(field::Text { limit: limits.report_result_raised.min(CEILINGS.report_result_raised) }, limits, reader, paths::REPORT_RESULT_RAISED)?,
         })
     }
 }
@@ -9333,6 +9365,7 @@ pub struct VerdictResult {
     pub code: u32,
     pub fields: Box<[u8]>,
     pub words: Box<[u8]>,
+    pub raised: Box<[u8]>,
 }
 
 // Record: VerdictResult.
@@ -9341,11 +9374,12 @@ impl VerdictResult {
         skein_codec::bounds::Node::Scalar(4),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, verdict_result_fields) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, verdict_result_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, verdict_result_raised) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 12;
+    pub const ENCODED_AT_ZERO: u64 = 16;
 }
 
 impl Record for VerdictResult {
@@ -9373,6 +9407,7 @@ impl Record for VerdictResult {
         field::write(field::U32, &self.code, limits, out, paths::VERDICT_RESULT_CODE)?;
         field::write(field::Bytes { limit: limits.verdict_result_fields.min(CEILINGS.verdict_result_fields) }, &self.fields, limits, out, paths::VERDICT_RESULT_FIELDS)?;
         field::write(field::Bytes { limit: limits.verdict_result_words.min(CEILINGS.verdict_result_words) }, &self.words, limits, out, paths::VERDICT_RESULT_WORDS)?;
+        field::write(field::Text { limit: limits.verdict_result_raised.min(CEILINGS.verdict_result_raised) }, &self.raised, limits, out, paths::VERDICT_RESULT_RAISED)?;
         Ok(())
     }
 
@@ -9381,6 +9416,7 @@ impl Record for VerdictResult {
             code: field::read(field::U32, limits, reader, paths::VERDICT_RESULT_CODE)?,
             fields: field::read(field::Bytes { limit: limits.verdict_result_fields.min(CEILINGS.verdict_result_fields) }, limits, reader, paths::VERDICT_RESULT_FIELDS)?,
             words: field::read(field::Bytes { limit: limits.verdict_result_words.min(CEILINGS.verdict_result_words) }, limits, reader, paths::VERDICT_RESULT_WORDS)?,
+            raised: field::read(field::Text { limit: limits.verdict_result_raised.min(CEILINGS.verdict_result_raised) }, limits, reader, paths::VERDICT_RESULT_RAISED)?,
         })
     }
 }
@@ -9393,6 +9429,7 @@ pub struct ChangeResult {
     pub resource: u64,
     pub title: Box<[u8]>,
     pub words: Box<[u8]>,
+    pub raised: Box<[u8]>,
 }
 
 // Record: ChangeResult.
@@ -9403,11 +9440,12 @@ impl ChangeResult {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_result_title) },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_result_words) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_result_raised) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 4, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 20;
+    pub const ENCODED_AT_ZERO: u64 = 24;
 }
 
 impl Record for ChangeResult {
@@ -9437,6 +9475,7 @@ impl Record for ChangeResult {
         field::write(field::U64, &self.resource, limits, out, paths::CHANGE_RESULT_RESOURCE)?;
         field::write(field::Bytes { limit: limits.change_result_title.min(CEILINGS.change_result_title) }, &self.title, limits, out, paths::CHANGE_RESULT_TITLE)?;
         field::write(field::Bytes { limit: limits.change_result_words.min(CEILINGS.change_result_words) }, &self.words, limits, out, paths::CHANGE_RESULT_WORDS)?;
+        field::write(field::Text { limit: limits.change_result_raised.min(CEILINGS.change_result_raised) }, &self.raised, limits, out, paths::CHANGE_RESULT_RAISED)?;
         Ok(())
     }
 
@@ -9447,6 +9486,7 @@ impl Record for ChangeResult {
             resource: field::read(field::U64, limits, reader, paths::CHANGE_RESULT_RESOURCE)?,
             title: field::read(field::Bytes { limit: limits.change_result_title.min(CEILINGS.change_result_title) }, limits, reader, paths::CHANGE_RESULT_TITLE)?,
             words: field::read(field::Bytes { limit: limits.change_result_words.min(CEILINGS.change_result_words) }, limits, reader, paths::CHANGE_RESULT_WORDS)?,
+            raised: field::read(field::Text { limit: limits.change_result_raised.min(CEILINGS.change_result_raised) }, limits, reader, paths::CHANGE_RESULT_RAISED)?,
         })
     }
 }
@@ -9527,7 +9567,7 @@ impl TaskResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 21;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for TaskResult {
@@ -9592,7 +9632,7 @@ impl Done {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 21;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for Done {
@@ -9649,7 +9689,7 @@ impl Cancelled {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 43;
+    pub const ENCODED_AT_ZERO: u64 = 47;
 }
 
 impl Record for Cancelled {
@@ -9709,7 +9749,7 @@ impl Ending {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 44;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for Ending {
@@ -10224,7 +10264,7 @@ impl Closing {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 53;
+    pub const ENCODED_AT_ZERO: u64 = 57;
 }
 
 impl Record for Closing {
@@ -10330,7 +10370,7 @@ impl Was {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 54;
+    pub const ENCODED_AT_ZERO: u64 = 58;
 }
 
 impl Record for Was {
@@ -10733,7 +10773,7 @@ impl Held {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 81;
+    pub const ENCODED_AT_ZERO: u64 = 85;
 }
 
 impl Record for Held {
@@ -10787,7 +10827,7 @@ impl Final {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 44;
+    pub const ENCODED_AT_ZERO: u64 = 48;
 }
 
 impl Record for Final {
@@ -10845,7 +10885,7 @@ impl Phase {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 82;
+    pub const ENCODED_AT_ZERO: u64 = 86;
 }
 
 impl Record for Phase {
@@ -13634,7 +13674,7 @@ impl HoldRow {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 105;
+    pub const ENCODED_AT_ZERO: u64 = 109;
 }
 
 impl Record for HoldRow {
@@ -15201,6 +15241,7 @@ impl Record for NewsMessage {
 pub struct ResultMessage {
     pub kind: ResultKind,
     pub forced: bool,
+    pub raised: Box<[u8]>,
 }
 
 // Record: ResultMessage.
@@ -15208,11 +15249,12 @@ impl ResultMessage {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
         skein_codec::bounds::Node::Named("ResultKind"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, result_message_raised) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 14;
+    pub const ENCODED_AT_ZERO: u64 = 18;
 }
 
 impl Record for ResultMessage {
@@ -15239,6 +15281,7 @@ impl Record for ResultMessage {
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
         field::write(field::Nested, &self.kind, limits, out, paths::RESULT_MESSAGE_KIND)?;
         field::write(field::Boolean, &self.forced, limits, out, paths::RESULT_MESSAGE_FORCED)?;
+        field::write(field::Text { limit: limits.result_message_raised.min(CEILINGS.result_message_raised) }, &self.raised, limits, out, paths::RESULT_MESSAGE_RAISED)?;
         Ok(())
     }
 
@@ -15246,6 +15289,7 @@ impl Record for ResultMessage {
         Ok(Self {
             kind: field::read(field::Nested, limits, reader, paths::RESULT_MESSAGE_KIND)?,
             forced: field::read(field::Boolean, limits, reader, paths::RESULT_MESSAGE_FORCED)?,
+            raised: field::read(field::Text { limit: limits.result_message_raised.min(CEILINGS.result_message_raised) }, limits, reader, paths::RESULT_MESSAGE_RAISED)?,
         })
     }
 }
@@ -22498,7 +22542,7 @@ impl TaskOutcome {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 147;
+    pub const ENCODED_AT_ZERO: u64 = 151;
 }
 
 impl Record for TaskOutcome {
@@ -22818,7 +22862,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1713;
+    pub const ENCODED_AT_ZERO: u64 = 1717;
 }
 
 impl Record for BeforeTalk {
@@ -23023,7 +23067,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1818;
+    pub const ENCODED_AT_ZERO: u64 = 1822;
 }
 
 impl Record for TaskRecord {
@@ -23424,7 +23468,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1734;
+    pub const ENCODED_AT_ZERO: u64 = 1742;
 }
 
 impl Record for LiveHot {
@@ -24849,7 +24893,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1819;
+    pub const ENCODED_AT_ZERO: u64 = 1823;
 }
 
 impl Record for Value {
@@ -25009,7 +25053,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1825;
+    pub const ENCODED_AT_ZERO: u64 = 1829;
 }
 
 impl Record for Row {
@@ -28331,7 +28375,7 @@ impl EndFinished {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 22;
+    pub const ENCODED_AT_ZERO: u64 = 26;
 }
 
 impl Record for EndFinished {
@@ -28385,7 +28429,7 @@ impl EndFinishedWithFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 406;
+    pub const ENCODED_AT_ZERO: u64 = 410;
 }
 
 impl Record for EndFinishedWithFollowups {
@@ -28668,7 +28712,7 @@ impl End {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 407;
+    pub const ENCODED_AT_ZERO: u64 = 411;
 }
 
 impl Record for End {
@@ -28739,7 +28783,7 @@ impl EndRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 409;
+    pub const ENCODED_AT_ZERO: u64 = 413;
 }
 
 impl Record for EndRecord {
@@ -28791,7 +28835,7 @@ impl PhaseRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 84;
+    pub const ENCODED_AT_ZERO: u64 = 88;
 }
 
 impl Record for PhaseRecord {
@@ -29370,10 +29414,13 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.approved_state,
     CEILINGS.approved_words_some,
     CEILINGS.report_result_words,
+    CEILINGS.report_result_raised,
     CEILINGS.verdict_result_fields,
     CEILINGS.verdict_result_words,
+    CEILINGS.verdict_result_raised,
     CEILINGS.change_result_title,
     CEILINGS.change_result_words,
+    CEILINGS.change_result_raised,
     CEILINGS.failure_result_reason,
     CEILINGS.cancelled_reason,
     CEILINGS.circle_tasks,
@@ -29401,6 +29448,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.refused_retry_reason_some,
     CEILINGS.approval_message_state,
     CEILINGS.verdict_message_fields,
+    CEILINGS.result_message_raised,
     CEILINGS.word_words,
     CEILINGS.failed_end_unreadable_some,
     CEILINGS.guide_workspace,

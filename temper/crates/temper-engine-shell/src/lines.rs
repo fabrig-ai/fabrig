@@ -1003,6 +1003,18 @@ pub fn note_line(binary: &str, note: temper_engine_service::Note) -> String {
         temper_engine_service::Note::ForgeUnkept { number, installation } => {
             format!("{binary} serve: forge {number}: installation {installation}: not kept\n")
         }
+        temper_engine_service::Note::ForgeLogReading { number } => {
+            format!("{binary} serve: forge {number}: delivery log: reading\n")
+        }
+        temper_engine_service::Note::ForgeLogFailed { number, error } => {
+            let words = temper_engine_domain_forge::forge_error_words(error);
+            format!("{binary} serve: forge {number}: delivery log: poll failed: {}\n", String::from_utf8_lossy(&words))
+        }
+        temper_engine_service::Note::ForgeLogGap { number } => {
+            format!(
+                "{binary} serve: forge {number}: delivery log: gap: older deliveries not read, polling finds them\n"
+            )
+        }
     }
 }
 // protocol/service-process.md, 1.3: names cannot introduce another operator line.

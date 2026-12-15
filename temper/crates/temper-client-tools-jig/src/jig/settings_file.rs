@@ -294,6 +294,12 @@ fn merge(
     if second.alternatives.is_some() {
         first.alternatives.clone_from(&second.alternatives);
     }
+    if second.subagents.is_some() {
+        first.subagents.clone_from(&second.subagents);
+    }
+    if second.later.is_some() {
+        first.later.clone_from(&second.later);
+    }
     if second.inspect.is_some() {
         first.inspect = second.inspect;
     }

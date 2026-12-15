@@ -2,7 +2,7 @@ use smith_bench::{
     CatalogueTask, grade::GradeEnd, guard::Guard, isolate::Machine, testing::validate::validate_catalogue,
     validate::Validation,
 };
-use std::{fs, path::Path};
+use std::fs;
 
 /// No test here proves this bound; the grader verdict each expects comes first.
 const HANG_GUARD_SECONDS: u64 = 30;
@@ -17,9 +17,8 @@ fn fixture(name: &str, solved: bool) -> Validation {
     if solved {
         fs::write(task_root.join("seed/solved"), "solution").expect("solution marker");
     }
-    let mut task =
-        crate::read_task(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/tasks/valid/task.toml"))
-            .expect("recorded task");
+    let mut task = crate::read_task(&skein_scratch::paths::package().join("tests/recorded/tasks/valid/task.toml"))
+        .expect("recorded task");
     task.seed_sha256 = crate::seed_digest(&task_root.join("seed")).expect("seed digest");
     task.grade = vec![crate::Grade {
         command: vec!["sh".into(), "-c".into(), "test -f solved".into()],

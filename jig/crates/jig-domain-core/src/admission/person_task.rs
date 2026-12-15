@@ -45,9 +45,9 @@ fn approval_matches(contract: &tasks::Contract, result: &people::PersonResult) -
 fn person_result(result: people::PersonResult) -> tasks::TaskResult {
     match result {
         people::PersonResult::Approved { state, words } => tasks::TaskResult::Approved { state, words },
-        people::PersonResult::Report { words } => tasks::TaskResult::Report { words },
+        people::PersonResult::Report { words } => tasks::TaskResult::Report { raised: Box::new([]), words },
         people::PersonResult::Verdict { code, words } => {
-            tasks::TaskResult::Verdict { code, words, fields: Box::new([]) }
+            tasks::TaskResult::Verdict { raised: Box::new([]), code, words, fields: Box::new([]) }
         }
         people::PersonResult::Failure { reason } => tasks::TaskResult::Failure { reason },
     }

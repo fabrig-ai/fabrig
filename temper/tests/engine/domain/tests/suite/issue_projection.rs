@@ -238,7 +238,10 @@ fn report(world: &mut World, run: &engine::Assignment, words: &[u8]) {
     answer(
         world,
         run,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
     );
 }
 
@@ -320,14 +323,14 @@ fn assert_reported(world: &World, chat: u64, goal: u64) {
     let goal_row = record(world, goal);
     assert_eq!(goal_row.hold, 0, "goal was never held");
     assert!(
-        matches!(&goal_row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words }))
+        matches!(&goal_row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. }))
         if words.as_ref() == REPORT),
         "goal closed: {:?}",
         goal_row.phase
     );
     assert!(
         record(world, chat).inbox.iter().any(|word| word.from == tasks::Party::Task(goal)
-            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
             && word.words.as_ref() == REPORT),
         "requester hears the goal's report"
     );

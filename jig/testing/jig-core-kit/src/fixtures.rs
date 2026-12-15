@@ -287,7 +287,10 @@ pub fn refusal(world: &crate::world::World, why: jig_domain_people::Refusal) {
 /// Finish the assigned chat with a report.
 pub fn finish_chat(world: &mut crate::world::World, cumulative: u64, words: &[u8]) {
     world.end(
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         cumulative,
     );
 }

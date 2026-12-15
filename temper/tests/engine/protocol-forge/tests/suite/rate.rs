@@ -457,11 +457,13 @@ fn busy(moving: bool) {
         assert_eq!(total, world.costs() - costs);
         assert_eq!(world.writes(), 0);
         assert_eq!(world.delivery_hints(), 0);
-        let nominal = if moving { [2508_u64, 4332, 6060] } else { [2508_u64, 4260, 6024] };
+        let nominal = if moving { [2316_u64, 4716, 7626] } else { [2292_u64, 4674, 7566] };
         let band = 12 * (7 * u64::try_from(count).expect("count") + 1);
-        // Traffic may fall when read retries stay within one offered step.
-        // Keep the installation ceiling; cohort assertions below still
-        // require a base observation for every offered step.
+        // The domain's own base-lag hint (StepStage::Base) keeps this unhooked
+        // repository hearing, so checking pulls rest poll doubling to poll_max,
+        // unstretched (temper/docs/design/domain/forge/keeping-up.md, 2,
+        // "Where a change waits"; skein/docs/design/forge/client.md, 4.1).
+        // See "Design departs" in temper/docs/design/domain/forge/keeping-up.status.md.
         assert!(total * 6 <= nominal[count - 1] + band, "N={count}: {table:?}");
         let exact = sharing(&world, read_start, 1);
         let second = sharing(&world, read_start, 1_000_000_000);

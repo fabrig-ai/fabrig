@@ -1397,3 +1397,53 @@ fn application_page(
     }
     complete(runner, client, env, reading, out);
 }
+
+#[cfg(test)]
+mod task_text_tests {
+    use super::*;
+    use crate::jig::{
+        argv,
+        call::Parsed,
+        render::document,
+        test_parts::{Parts, tools},
+    };
+    use skein_lib::{Duration, Wall};
+
+    #[test]
+    fn task_text_result_prints_the_source_with_raised_lines() {
+        const LIMITS: Limits = Limits {
+            rows: 32,
+            settings: jig_client_protocol_wire::CEILINGS,
+            program_login: b"test",
+            application: b"test",
+            ask_bytes: 4096,
+            result_bytes: 4096,
+            text: 1024,
+            words: 1024,
+            part: 1024,
+            wait: Duration::from_nanos(0),
+            wait_most: Duration::from_nanos(0),
+        };
+        let Parsed::Call { call, json } =
+            argv::parse(&tools(), &[b"task", b"text", b"41", b"--field", b"result"], &LIMITS).unwrap()
+        else {
+            panic!("task text call")
+        };
+        let field = c::TaskTextField::Result;
+        assert_eq!(task_text_read(&call), c::Read::TaskText { task: 41, field, from: 0 });
+        let mut reading = Reading::new(Called { number: 1, call_number: 1, call, json, value: None }, &Parts);
+        let source = b"Done.\n\nRaised:\n- a\n- b";
+        let page = c::TaskText {
+            task: 41,
+            field,
+            from: 0,
+            total: skein_lib::len_u64(source.len()),
+            next: None,
+            text: c::Text::new(source.as_slice().into(), LIMITS.text).unwrap(),
+        };
+        reading.pages.insert(1, Readout::Jig(c::ReadResult::Value(c::ReadValue::TaskText(Box::new(page)))));
+        let shown = document::print(document::Document::ReadSet(&reading, None, Wall::EPOCH), json, &LIMITS, &Parts);
+        assert_eq!(shown.status, 0);
+        assert_eq!(shown.stdout.as_ref(), b"result from 0 of 22 bytes:\nDone.\n\nRaised:\n- a\n- b\nno more\n");
+    }
+}

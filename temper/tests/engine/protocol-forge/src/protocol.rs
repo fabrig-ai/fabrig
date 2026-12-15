@@ -42,6 +42,7 @@ pub struct Protocol {
     item_pages: Vec<u64>,
     item_start: u64,
     request_times: Vec<Wall>,
+    observation_times: Vec<Wall>,
     hints_forwarded: usize,
     merge_cut: Option<usize>,
     cut_taken: bool,
@@ -79,27 +80,47 @@ impl Protocol {
     /// A GitHub content-cued repair with a 4 KiB job log in the fake's repository.
     #[must_use]
     pub fn github_with_check_log(seed: u64, checks: raw::Checks) -> Self {
-        Self::github_fixture(seed, checks, &LIMITS, Some(4_096))
+        Self::github_fixture(seed, checks, &LIMITS, Some(4_096), None)
     }
     /// The same GitHub world with a story's explicit domain limits.
     #[must_use]
     pub fn github_with_limits(seed: u64, checks: raw::Checks, limits: &top::Limits) -> Self {
-        Self::github_fixture(seed, checks, limits, None)
+        Self::github_fixture(seed, checks, limits, None, None)
     }
 
-    fn github_fixture(seed: u64, checks: raw::Checks, limits: &top::Limits, content_bytes: Option<u32>) -> Self {
-        let mut joint = Joint::github(
-            seed,
-            0,
-            fixtures::protocol_limits(),
-            fixtures::github_protocol_settings(),
-            fixtures::protocol_shared(),
-            content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000)),
-        );
+    /// Hook the GitHub repository into the App's delivery log, with no listener.
+    #[must_use]
+    pub fn github_with_delivery_log(
+        seed: u64,
+        checks: raw::Checks,
+        limits: &top::Limits,
+        deliveries: skein_fake_forge_github::delivery::Config,
+    ) -> Self {
+        Self::github_fixture(seed, checks, limits, None, Some(deliveries))
+    }
+
+    fn github_fixture(
+        seed: u64,
+        checks: raw::Checks,
+        limits: &top::Limits,
+        content_bytes: Option<u32>,
+        deliveries: Option<skein_fake_forge_github::delivery::Config>,
+    ) -> Self {
+        let hooked = deliveries.is_some();
+        let bounds = fixtures::protocol_limits();
+        let settings = fixtures::github_protocol_settings();
+        let shared = fixtures::protocol_shared();
+        let fake_checks = content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000));
+        let mut joint = match deliveries {
+            Some(deliveries) => {
+                Joint::github_with_delivery_log(seed, 0, bounds, settings, shared, fake_checks, deliveries)
+            }
+            None => Joint::github(seed, 0, bounds, settings, shared, fake_checks),
+        };
         if let Some(content_bytes) = content_bytes {
             joint.fake_env.limits.limits.content_bytes = content_bytes;
         }
-        Self::with_limits(seed, joint, fixtures::GITHUB, limits, checks, false)
+        Self::with_limits(seed, joint, fixtures::GITHUB, limits, checks, hooked)
     }
     /// The Forgejo world with a story's explicit domain limits; the component's
     /// shared bounds follow their client limits.
@@ -163,6 +184,7 @@ impl Protocol {
         let context = format!("job-{job}");
         let reference = self.joint.domain.check_run(self.fixture.path, commit, context.as_bytes()).expect("job");
         self.joint.hook(forge::Request::Hook {
+            head_moved: false,
             queue: None,
             repository: Box::from(self.fixture.path),
             change: raw::Change::Job,
@@ -171,7 +193,7 @@ impl Protocol {
             commit: None,
             by: Some(1),
             body: None,
-            ended: Some(raw::Ended { job: reference, commit, state: raw::Check::Passed }),
+            ended: Some(raw::Ended { job: reference, commit, state: raw::Check::Passed, suite_completed: true }),
         });
     }
     pub fn job_status(&mut self, branch: &[u8], job: u32) {
@@ -205,6 +227,13 @@ impl Protocol {
         let config = &mut joint.fake_env.limits;
         config.limits.content_bytes =
             config.limits.content_bytes.max(u32::try_from(NEUTRAL_LANDING.len()).expect("bounded fixture"));
+        if hooked && fixture.kind == skein_forge_connection::settings::Kind::GitHub {
+            // Room for main, the goal and its three changes, including their updated heads.
+            config.limits.branches = 5;
+            config.limits.statuses = 16;
+            config.limits.files = 8;
+            config.limits.content_bytes = config.limits.content_bytes.max(256);
+        }
         joint.domain = forge::Domain::new(config, seed);
         forge::repository(
             &mut joint.domain,
@@ -244,6 +273,7 @@ impl Protocol {
             item_pages: Vec::new(),
             item_start: 0,
             request_times: Vec::new(),
+            observation_times: Vec::new(),
             hints_forwarded: 0,
             merge_cut: None,
             cut_taken: false,
@@ -361,6 +391,11 @@ impl Protocol {
     pub fn observations(&self) -> &[forge::Observation] {
         &self.joint.observations
     }
+    /// Observations at the wall time of the fake's turn, not the owner's next wake.
+    pub fn timed_observations(&self) -> impl Iterator<Item = (Wall, &forge::Observation)> {
+        self.observation_times.iter().copied().zip(self.observations())
+    }
+
     #[must_use]
     pub fn seen(&self) -> &[top::Request] {
         self.seen.as_slice()
@@ -419,7 +454,13 @@ impl Protocol {
         self.produce_file(branch, b"file", b"change");
     }
     pub fn produce_file(&mut self, branch: &[u8], path: &[u8], content: &[u8]) {
-        self.external(raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: self.branch(b"main") }), 2);
+        self.produce_from(b"main", branch, path, content);
+    }
+    pub fn produce_from(&mut self, base: &[u8], branch: &[u8], path: &[u8], content: &[u8]) {
+        assert_eq!(
+            self.external(raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: self.branch(base) }), 2),
+            raw::Answer::Branch(raw::Created::Created)
+        );
         self.push_file(branch, path, content);
     }
     pub fn preload_history(&mut self, count: u32) {
@@ -665,13 +706,22 @@ impl Protocol {
         self.run_to(end, false);
     }
 
+    /// Advance to `until`, draining I/O and timers through that instant.
+    pub fn run_until(&mut self, until: Wall) {
+        self.run_to_wall(until, false);
+    }
+
     /// Drain this instant, then advance through timers until an owner output or `until`.
     pub fn run_until_output(&mut self, until: Wall) {
+        self.run_to_wall(until, true);
+    }
+
+    fn run_to_wall(&mut self, until: Wall, yield_output: bool) {
         if self.cut_taken {
             return;
         }
         let span = Duration::from_nanos(until.as_nanos().saturating_sub(self.env.wall.as_nanos()));
-        self.run_to(self.env.now.saturating_add(span), true);
+        self.run_to(self.env.now.saturating_add(span), yield_output);
     }
 
     fn run_to(&mut self, end: Time, yield_output: bool) {
@@ -680,6 +730,7 @@ impl Protocol {
         let mut schedule = None;
         for _ in 0..200_000 {
             self.joint.tick();
+            self.observation_times.resize(self.joint.observations.len(), self.joint.env.wall);
             if let Some(after) = self.merge_cut
                 && self.joint.observations.iter().skip(after).any(|o| matches!(o, forge::Observation::Merged { .. }))
             {
@@ -990,6 +1041,31 @@ impl Protocol {
         }
         changed
     }
+    /// The GitHub fake's log, including rows not visible yet.
+    pub fn github_log_entries(&mut self) -> List<skein_fake_forge_github::delivery::LogEntry> {
+        self.joint.github_service().log_entries()
+    }
+
+    /// Keeps the given event types out of subsequent GitHub log pages.
+    pub fn omit_github_log_events(&mut self, events: &[&[u8]]) {
+        self.joint.github_service().omit_log_events(events.iter().map(|event| Box::from(*event)).collect());
+    }
+
+    #[must_use]
+    pub fn github_log_statuses(&self) -> &[u16] {
+        self.joint.github_log_statuses()
+    }
+
+    #[must_use]
+    pub fn forge_facts(&self) -> &[skein_forge_connection::Event] {
+        &self.joint.facts
+    }
+
+    #[must_use]
+    pub fn hints(&self) -> &[skein_forge_connection::hooks::Hinted] {
+        &self.joint.hints
+    }
+
     /// Completed HTTP request lines and their world-clock send times; no headers.
     pub fn requests(&self) -> impl Iterator<Item = (Wall, &[u8])> {
         self.request_times.iter().copied().zip(self.joint.request_lines().iter().map(Vec::as_slice))

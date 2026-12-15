@@ -264,6 +264,7 @@ fn finish(world: &mut World, producer: &engine::Assignment) {
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
             connector: 1,
             kind: 2,
@@ -285,7 +286,12 @@ fn approve(world: &mut World, changes: &[u64]) {
             reviews::finish_review(
                 world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"approved".as_slice().into(),
+                },
             );
         }
     }

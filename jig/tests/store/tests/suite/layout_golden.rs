@@ -32,7 +32,7 @@ fn assert_kept(start: &str, parts: &[(&str, &[u8], &[u8])]) {
         if kept == made {
             continue;
         }
-        let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("layout-golden-{start}-{part}-made"));
+        let path = skein_scratch::paths::target_tmp().join(format!("layout-golden-{start}-{part}-made"));
         std::fs::create_dir_all(path.parent().expect("target tmp parent")).expect("create target tmp");
         std::fs::write(&path, made).expect("write layout part for inspection");
         let offset = kept.iter().zip(*made).position(|(kept, made)| kept != made).unwrap_or(kept.len().min(made.len()));

@@ -231,7 +231,7 @@ fn accepting_a_chats_batch_as_ones_own_is_refused_while_nobody_holds_it() {
     let (mut world, owner, member) = member_world();
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"owner finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"owner finished".as_slice().into() },
             cancel_delegates: false,
         },
         0,

@@ -303,6 +303,8 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                     number: 1,
                     revision: 1,
                     models: Some(models.clone().into_boxed_slice()),
+                    later: None,
+                    extra: Box::default(),
                     efforts: models.iter().map(|&model| efforts[usize::from(model)].clone()).collect(),
                     speeds: Box::default(),
                 }]),
@@ -341,6 +343,8 @@ fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
         resumes: false,
         revision: BASE,
         models: Some(Box::new([MAIN, SUBAGENT])),
+        later: None,
+        extra: Box::default(),
         efforts: Box::new([effort_levels(&[b"low"]), crate::EffortLevels::empty()]),
         speeds: Box::default(),
     };
@@ -378,6 +382,8 @@ fn a_retained_speed_restores_under_its_held_charter() {
         resumes: false,
         revision: HELD,
         models: Some(Box::new([MODEL])),
+        later: None,
+        extra: Box::default(),
         efforts: crate::tests::efforts(),
         speeds: Box::new([crate::DeclaredSpeed { model: MODEL, name: speed }]),
     };
@@ -530,7 +536,7 @@ fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
     }
 }
 
-// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/messages.md, 2).
+// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/inbox.md, 1).
 const STORED_WORDS_BYTES: u32 = 256;
 
 #[test]
@@ -552,7 +558,11 @@ fn inbox_payloads_and_separate_reserved_lanes_keep_the_live_key() {
             words_over,
             bound(B::MessageBytes, len_u64(words_over), u64::from(STORED_WORDS_BYTES)),
         ),
-        (crate::MessageKind::Result(crate::ResultKind::Report), 33, bound(B::ResultBytes, 33, 32)),
+        (
+            crate::MessageKind::Result(crate::ResultKind::Report { raised: Box::new([]) }),
+            33,
+            bound(B::ResultBytes, 33, 32),
+        ),
         (crate::MessageKind::Met { dependency: 9, removed: false }, 1, bound(B::ZeroBytes, 1, 0)),
         (
             crate::MessageKind::NothingAwaited,
@@ -675,6 +685,8 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
                 revision: 1,
                 resumes: false,
                 models: Some(Box::new([MODEL])),
+                later: None,
+                extra: Box::default(),
                 efforts: Box::new([held]),
                 speeds: Box::default(),
             }]),
@@ -710,6 +722,8 @@ fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
             revision: 1,
             resumes: false,
             models: Some(Box::new([0])),
+            later: None,
+            extra: Box::default(),
             efforts: Box::new([super::super::effort_levels(&[b"low"])]),
             speeds: Box::default(),
         }]),

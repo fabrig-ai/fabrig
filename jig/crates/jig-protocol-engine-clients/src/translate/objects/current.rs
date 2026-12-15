@@ -31,6 +31,7 @@ pub fn result(
         task: chips::chip(&value.task, limits)?,
         ending,
         value: result,
+        raised: value.raised.clone(),
         at: match value.at {
             Some(item) => Some(item.as_nanos()),
             None => None,

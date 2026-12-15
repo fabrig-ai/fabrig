@@ -1,5 +1,5 @@
 //! A merge held by the forge's queue (forge/client-effects.md, 1.7).
-use super::{Domain, Env, Error, Limits, Outcome, Phase, Queue, Request, State, Time, api};
+use super::{Domain, Env, Error, Limits, Outcome, Phase, Queue, Request, State, Time, Writing, api};
 
 /// When the next look at a queued pull request is due (7.7).
 #[derive(Hash, Debug)]
@@ -76,30 +76,17 @@ pub(super) fn looked(d: &mut Domain, env: &Env<Limits>, number: u64, pull: api::
         super::finish(d, env, number, Outcome::Failed(error), out);
     }
 }
-pub(crate) fn hinted(d: &mut Domain, env: &Env<Limits>, hint: &api::Hint) {
-    let number = match hint.change {
-        api::Change::Item(number) => number,
-        api::Change::Branch(_) | api::Change::BranchMoved { .. } | api::Change::Commit(_) => return,
-    };
-    let at = env.now.saturating_add(env.limits.hinted);
-    let mut after = core::ops::Bound::Unbounded;
-    for _ in 0..d.outbox.entries.len() {
-        let Some((&entry, _)) = d.outbox.entries.range((after, core::ops::Bound::Unbounded)).next() else {
-            break;
-        };
-        after = core::ops::Bound::Excluded(entry);
-        let w = d.outbox.entries.get_mut(&entry).expect("bounded entry remains");
-        if w.entry.repository != hint.repository || w.lane.number != Some(number) || !w.entry.queued {
-            continue;
+pub(super) fn hint(w: &mut Writing, change: &api::Change, at: Time) -> Option<Phase> {
+    let api::Change::Item(number) = change else { return None };
+    if w.lane.number != Some(*number) {
+        return None;
+    }
+    match w.state {
+        State::Waiting(Phase::Queued) if at < w.look.at() => Some(Phase::Queued),
+        State::Busy(Phase::Queued) => {
+            w.look.hinted = true;
+            None
         }
-        match w.state {
-            State::Waiting(Phase::Queued) => {
-                if at < w.look.at() {
-                    super::wait(d, entry, Phase::Queued, at);
-                }
-            }
-            State::Busy(Phase::Queued) => w.look.hinted = true,
-            State::Due(_) | State::Busy(_) | State::Waiting(_) => {}
-        }
+        State::Due(_) | State::Busy(_) | State::Waiting(_) => None,
     }
 }

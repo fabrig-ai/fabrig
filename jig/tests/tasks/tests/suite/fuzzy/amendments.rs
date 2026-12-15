@@ -494,7 +494,7 @@ fn apply(world: &mut World, operation: Operation, seen: &mut BTreeSet<Reached>, 
                 let result = if failed {
                     TaskResult::Failure { reason: Box::new([1]) }
                 } else {
-                    TaskResult::Report { words: Box::new([1]) }
+                    TaskResult::Report { raised: Box::new([]), words: Box::new([1]) }
                 };
                 match world.terminal(task, End::Finished { result, cancel_delegates: false }) {
                     Reply::Acknowledged(Accepted::New) => {

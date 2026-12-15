@@ -2,7 +2,7 @@
 use crate::engine::Request;
 use crate::{
     Charter, Core, CoreKey, CoreRecord, Limits, Output, Write,
-    settings::{CharterVersion, Current, Edit, Head, Item, Key, Record, Setting},
+    settings::{CharterVersion, Current, Edit, Head, Item, Key, NamedOrders, Record, Setting},
 };
 use alloc::boxed::Box;
 use skein_lib::{Env, Map, Queue};
@@ -205,7 +205,8 @@ impl Held {
             } else {
                 None
             };
-            let value = CharterVersion { overlay, charter };
+            let named = if charter.is_some() { current.named_orders(key.charter) } else { None };
+            let value = CharterVersion { overlay, charter, named };
             out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
                 Record::Charter { charter: key.charter, revision: key.revision, value: value.clone() },
             ))))));
@@ -273,6 +274,19 @@ impl Core {
             return self.charter(number);
         }
         self.settings.held.versions.get(&key)?.charter.as_deref()
+    }
+
+    pub(crate) fn named_orders_at(&self, number: u32, revision: u32) -> Option<NamedOrders> {
+        let current = &self.settings.current;
+        if revision == current.newest() {
+            return current.named_orders(number);
+        }
+        let key = self.settings.held.selected(current, number, revision)?;
+        if self.settings.held.newest_key(current, number) == Some(key) {
+            current.named_orders(number)
+        } else {
+            self.settings.held.versions.get(&key)?.named
+        }
     }
 
     pub(crate) fn overlay_at(&self, number: u32, revision: u32) -> Option<&super::Overlay> {

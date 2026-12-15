@@ -2499,6 +2499,7 @@ dependencies = [
  "skein-io",
  "skein-kv",
  "skein-lib",
+ "skein-scratch",
  "skein-sim",
  "skein-world",
  "smith-protocol-channel-fixtures",
@@ -3719,6 +3720,7 @@ version = "0.1.1"
 dependencies = [
  "skein-json",
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -7205,6 +7207,7 @@ name = "temper-docs"
 version = "0.1.1"
 dependencies = [
  "skein-lib",
+ "skein-scratch",
 ]
 
 [[package]]
@@ -8037,6 +8040,7 @@ dependencies = [
  "skein-io",
  "skein-json",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
  "smith-domain",
  "smith-domain-tools-fixtures",
@@ -8235,7 +8239,9 @@ dependencies = [
  "smith-domain",
  "smith-domain-run",
  "smith-domain-session",
+ "smith-protocol-llm",
  "smith-protocol-translate",
+ "smith-shapes",
  "smith-transcript",
  "temper-client-protocol-wire",
  "temper-client-tools",
@@ -9611,6 +9617,7 @@ dependencies = [
  "skein-checks",
  "skein-io",
  "skein-lib",
+ "skein-scratch",
  "skein-world",
  "temper-protocol-worker-wire",
  "temper-worker-domain",

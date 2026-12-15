@@ -294,7 +294,7 @@ fn owner_edits_remake_the_queue_keep_words_and_holds_and_role_end_stops_the_foll
         producer.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"cancelled".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"cancelled".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

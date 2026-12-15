@@ -95,7 +95,12 @@ fn a_direct_review_passes_or_repairs_at_its_named_head() {
             finish_run(
                 &mut world,
                 &review,
-                tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: REMARK.into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 2,
+                    fields: Box::new([]),
+                    words: REMARK.into(),
+                },
             );
             let repair = reviews::next_assignment(&mut world, 3);
             let row = row(&world, change);

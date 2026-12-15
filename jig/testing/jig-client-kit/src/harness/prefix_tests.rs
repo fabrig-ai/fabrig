@@ -23,6 +23,7 @@ fn inbox() -> (World<Test, Scripted>, ClientId) {
             project: PROJECT,
             key: ObjectKey::Result(TASK),
             value: ReadValue::Result(Box::new(jig_client::contract::Result {
+                raised: jig_client::contract::Text::empty(),
                 task: task.chip,
                 ending: jig_client::contract::Ending::Done,
                 value: None,

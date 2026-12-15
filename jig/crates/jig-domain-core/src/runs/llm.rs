@@ -9,8 +9,8 @@ use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
 
 use crate::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
-use crate::settings;
-use crate::{CarriedModels, Core, Model, RunPolicy, Settings};
+use crate::settings::{self, NamedOrders};
+use crate::{CarriedModels, Charter, Core, Model, RunPolicy, Settings};
 
 #[derive(Debug)]
 pub(crate) struct Beyond {
@@ -22,9 +22,7 @@ pub(crate) struct Beyond {
 impl Core {
     /// Check each agent task's named or omitted choice (domain/tasks/README.md, section 3),
     /// and the members of a recurring task's template, which tasks makes each occurrence from.
-    /// A task whose charter is configured but whose authority allows none of its models is
-    /// refused, naming the charter's
-    /// first model; a task of an unknown charter is left to tasks, which refuses its executor.
+    /// A task given none must have an authorized main in each order it can take.
     #[expect(clippy::result_large_err, reason = "the refusal keeps tasks' exact problem for the creator")]
     pub(crate) fn resolve_llm(
         &self,
@@ -82,13 +80,7 @@ impl Core {
             }
             return Ok(());
         }
-        if self.tasks.default_llm(charter, new.authority.models).is_some() {
-            return Ok(());
-        }
-        if let Some(models) = self.tasks.charter_models(charter, self.tasks.newest())
-            && let Some(first) = models.first()
-        {
-            let why = tasks::Refusal::Llm { model: *first, why: tasks::LlmFault::Authority };
+        if let Err(why) = self.tasks.check_default_llm(charter, self.tasks.newest(), new.authority.models) {
             return Err(tasks::Problem::new(Some(number), why));
         }
         Ok(())
@@ -104,18 +96,36 @@ impl Core {
     /// names no model when no candidate serves it (domain/accounts-uses.md, 1.3).
     pub(crate) fn document_llm(&self, row: &tasks::TaskRecord) -> Option<TaskLlm> {
         let agent = row.agent()?;
-        let choice = self.task_llm(row, row.settings.task, false)?;
-        let policy = match self.charter_at(agent.charter, row.settings.task) {
+        let revision = row.settings.task;
+        let choice = self.task_llm(row, revision, false)?;
+        let policy = match self.charter_at(agent.charter, revision) {
             Some(charter) => Some(&charter.policy),
             None => None,
         };
         let archived = if let tasks::Phase::Ended(_) = row.phase { row.effort_names().is_some() } else { false };
-        let selection = Selection { settings: self.settings.configured(), policy, efforts: Efforts::of(row) };
-        let first = selection.document_group(choice.main, &choice.subagents, archived)?;
-        let later = match choice.later {
-            Some(later) => Some(selection.document_group(later.main, &later.subagents, archived)?),
-            None => None,
+        let mut selection = Selection {
+            settings: self.settings.configured(),
+            policy,
+            efforts: Efforts::of(row),
+            later: false,
+            named: None,
         };
+        if let Some(policy) = policy {
+            selection.later = policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST));
+        }
+        let first = selection.document_group(choice.main, &choice.subagents, archived)?;
+        let mut later = None;
+        if let Some(group) = choice.later {
+            later = Some(selection.document_group(group.main, &group.subagents, archived)?);
+        } else if agent.llm.is_none()
+            && !selection.later
+            && let Some(policy) = policy
+            && policy.takes_later(false)
+            && let Some(group) = self.phase_llm(row, revision, policy, true, false)
+        {
+            selection.later = true;
+            later = selection.document_group(group.main, &group.subagents, archived);
+        }
         Some(TaskLlm { first, later, account: choice.account })
     }
 
@@ -136,15 +146,63 @@ impl Core {
             });
         }
         let policy = &self.charter_at(charter, revision)?.policy;
-        let mut choice = self.tasks.default_llm_at(charter, revision, row.authority.models)?;
+        let later = policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST));
+        self.phase_llm(row, revision, policy, later, fallback)
+    }
+
+    fn phase_llm(
+        &self,
+        row: &tasks::TaskRecord,
+        revision: u32,
+        policy: &RunPolicy,
+        later: bool,
+        fallback: bool,
+    ) -> Option<tasks::LlmChoice> {
+        let agent = row.agent()?;
+        let allowed = row.authority.models;
+        let mut choice = self.tasks.default_llm_at(agent.charter, revision, allowed, later)?;
         let payer = self.tasks.payer(row.number)?;
-        // Activation falls back to the sole model whatever its account state.
-        // A document still needs the account probe to tell if it has an offer.
-        if fallback && choice.subagents.is_empty() {
-            let name = &self.settings.configured().models.get(usize::from(choice.main.model))?.name;
-            let _model = charter_model(policy, name)?;
-            return Some(choice);
+        let subagents = policy.phase_subagents(later);
+        // With one candidate the account ladder cannot change the run's main.
+        // The document still probes whether an account serves it.
+        if !fallback || !choice.subagents.is_empty() {
+            let candidates = candidates(&choice);
+            let selected = self.phase_main(row, payer, policy, later, candidates.as_slice());
+            if !fallback && selected.is_none() {
+                return None;
+            }
+            choice.main = selected.unwrap_or(choice.main);
+            if subagents.is_none() {
+                return Some(with_main(choice, candidates.as_slice()));
+            }
         }
+        if let Some(subagents) = subagents {
+            choice.subagents = self.phase_subagents(allowed, subagents);
+        }
+        Some(choice)
+    }
+
+    fn phase_subagents(&self, allowed: tasks::Models, subagents: &[Model]) -> Box<[tasks::ModelEffort]> {
+        let mut chosen = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
+        let rows = &self.settings.configured().models;
+        for model in subagents {
+            let Some(index) = settings::charters::position(rows, model) else { continue };
+            if allowed.bits() & 1_u64.checked_shl(u32::from(index)).expect("catalogue position") != 0 {
+                chosen.push(tasks::ModelEffort { model: index, effort: None, speed: None }).expect("one per model");
+            }
+        }
+        chosen.into_boxed()
+    }
+
+    fn phase_main(
+        &self,
+        row: &tasks::TaskRecord,
+        payer: tasks::Payer,
+        policy: &RunPolicy,
+        later: bool,
+        candidates: &[tasks::ModelEffort],
+    ) -> Option<tasks::ModelEffort> {
+        let agent = row.agent()?;
         let coverage = self.account_coverage(payer, Some(row.project));
         let mut kept_provider = None;
         if let Some(kept) = agent.kept_account
@@ -156,13 +214,12 @@ impl Core {
                 }
             }
         }
-        let candidates = candidates(&choice);
         let mut kept = None;
         let mut usable = None;
         let mut serving = None;
-        for candidate in &candidates {
+        for candidate in candidates {
             let name = &self.settings.configured().models.get(usize::from(candidate.model))?.name;
-            let model = charter_model(policy, name)?;
+            let model = in_order(policy, later, name)?;
             let Some(provider) = self.provider(model) else { continue };
             if kept_provider == Some(provider) {
                 kept = Some(*candidate);
@@ -190,12 +247,7 @@ impl Core {
                 }
             }
         }
-        let selected = kept.or(usable).or(serving);
-        if !fallback && selected.is_none() {
-            return None;
-        }
-        choice.main = selected.unwrap_or(choice.main);
-        Some(with_main(choice, candidates.as_slice()))
+        kept.or(usable).or(serving)
     }
 
     /// A template's observation of the first offered charter candidate (domain/engine/views.md, 1).
@@ -208,7 +260,7 @@ impl Core {
         project: u32,
     ) -> Option<tasks::LlmChoice> {
         let policy = &self.charter_at(charter, revision)?.policy;
-        let mut choice = self.tasks.default_llm_at(charter, revision, models)?;
+        let mut choice = self.tasks.default_llm_at(charter, revision, models, false)?;
         let candidates = candidates(&choice);
         let offer = self.offer(payer, project, models);
         for candidate in &candidates {
@@ -228,14 +280,21 @@ impl Core {
     /// 1). A claimed run's model selection is independent of changes to the task's next choice.
     pub(crate) fn chosen_policy(&self, task: u64) -> RunPolicy {
         let row = self.tasks.task(task).expect("live agent task");
-        let policy = &self.charter_of(task).policy;
+        let charter = self.charter_of(task);
+        let policy = &charter.policy;
         if row.settings.run.is_some()
             && let Some(models) = self.runs.prepared_models(task)
         {
             return models.policy(policy);
         }
-        let selection =
-            Selection { settings: self.settings.configured(), policy: Some(policy), efforts: Efforts::of(row) };
+        let reasons = row.agent().expect("live agent task").run.reasons;
+        let selection = Selection {
+            settings: self.settings.configured(),
+            policy: Some(policy),
+            efforts: Efforts::of(row),
+            later: policy.takes_later(reasons.meets(tasks::Reasons::FIRST)),
+            named: self.named_orders_at(charter.number, settings::charters::run_charter_revision(row)),
+        };
         let chosen = match self.next_llm(row) {
             Some(choice) => selection.chosen(&choice),
             None => None,
@@ -265,12 +324,54 @@ impl Core {
             } else {
                 None
             };
-        self.split_models(task, &policy, bindings).1
+        let charter = self.charter_of(task);
+        let current = self.settings.current();
+        let Some(made) = current.made_charter(charter.number, false, &[]) else { return List::with_capacity(0) };
+        if !made.rest || !gives_beyond(&charter.policy) {
+            return List::with_capacity(0);
+        }
+        let catalogue = settings::catalogue::overlay(current, false, &[]);
+        let named = self.current_named(&made, &catalogue);
+        let later = self.run_phase(task, &charter.policy);
+        self.split_models(&policy, PhaseModels::projection(named.as_ref(), later), &catalogue, bindings).1
+    }
+
+    /// The run's phase, from the kept reasons and its revision's policy.
+    fn run_phase(&self, task: u64, policy: &RunPolicy) -> bool {
+        let row = self.tasks.task(task).expect("live agent task");
+        let agent = row.agent().expect("live agent task");
+        policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST))
+    }
+
+    pub(super) fn run_phase_models<'a>(&self, task: u64, charter: &'a Charter) -> PhaseModels<'a> {
+        let row = self.tasks.task(task).expect("live agent task");
+        let named = self.named_orders_at(charter.number, settings::charters::run_charter_revision(row));
+        PhaseModels { policy: &charter.policy, named, later: self.run_phase(task, &charter.policy) }
     }
 
     /// Project the admitted policy, after its alternatives and accounts have been selected.
     pub(crate) fn carried_models(&self, task: u64, policy: &RunPolicy) -> CarriedModels {
-        let (omitted, beyond) = self.split_models(task, policy, None);
+        let charter = self.charter_of(task);
+        if policy.alternatives.is_empty() || !charter.rest || !gives_beyond(&charter.policy) {
+            return CarriedModels::Named { omitted: 0, more: false };
+        }
+        let current = self.settings.current();
+        let catalogue = settings::catalogue::overlay(current, false, &[]);
+        let named;
+        let lists = if has_phase_lists(&charter.policy) {
+            Some(self.run_phase_models(task, charter))
+        } else {
+            // A charter with neither phase member projects from the current overlay.
+            let Some(made) = current.made_charter(charter.number, false, &[]) else {
+                return CarriedModels::Named { omitted: 0, more: false };
+            };
+            if !made.rest {
+                return CarriedModels::Named { omitted: 0, more: false };
+            }
+            named = self.current_named(&made, &catalogue);
+            PhaseModels::projection(named.as_ref(), false)
+        };
+        let (omitted, beyond) = self.split_models(policy, lists, &catalogue, None);
         let mut more = false;
         for model in &beyond {
             more |= !model.withdrawn;
@@ -278,41 +379,45 @@ impl Core {
         CarriedModels::Named { omitted, more }
     }
 
+    fn current_named(&self, made: &Charter, catalogue: &[settings::CatalogueModel]) -> Option<Charter> {
+        let limits = self.config.wait_limits();
+        let named = settings::charters::named(made, catalogue, limits);
+        if named.is_none() && has_phase_lists(&made.policy) {
+            // An empty named order does not empty the phase's other lists.
+            return Some(settings::charters::for_room(made, catalogue, limits));
+        }
+        named
+    }
+
     fn split_models(
         &self,
-        task: u64,
         policy: &RunPolicy,
+        lists: Option<PhaseModels<'_>>,
+        catalogue: &[settings::CatalogueModel],
         bindings: Option<&[jig_domain_authority::AccountBinding]>,
     ) -> (u64, List<Beyond>) {
         let count = u32::try_from(policy.alternatives.len()).expect("bounded alternatives");
         let mut result = List::with_capacity(count);
-        if policy.alternatives.is_empty() {
-            return (0, result);
-        }
-        let current = self.settings.current();
-        let Some(charter) = current.made_charter(self.charter_of(task).number, false, &[]) else { return (0, result) };
-        if !charter.rest {
-            return (0, result);
-        }
-        let catalogue = settings::catalogue::overlay(current, false, &[]);
-        let named = settings::charters::named(&charter, &catalogue, self.config.wait_limits());
-        // Catalogue rows are in number order. The model record comes from the
-        // run's choice at its revision, not the current catalogue.
         let mut omitted = 0;
-        for entry in &catalogue {
-            let name = &entry.model.name;
-            if let Some(named) = &named
-                && charter_model(&named.policy, name).is_some()
-            {
-                continue;
-            }
-            for (position, model) in policy.alternatives.iter().enumerate() {
-                if model.name != *name || !self.bound_alternative(model, &policy.model, bindings) {
-                    continue;
-                }
+        for (position, model) in policy.alternatives.iter().enumerate() {
+            let named = match lists {
+                Some(lists) => lists.names(&model.name),
+                None => false,
+            };
+            if !named {
                 let bit = u32::try_from(position).expect("bounded alternative position");
                 omitted |= 1_u64.checked_shl(bit).expect("at most 64 alternatives");
-                if model.name != policy.model.name {
+            }
+        }
+        // Catalogue rows are in number order. The model record is held by the run.
+        for entry in catalogue {
+            for (position, model) in policy.alternatives.iter().enumerate() {
+                let bit = u32::try_from(position).expect("bounded alternative position");
+                if omitted & 1_u64.checked_shl(bit).expect("at most 64 alternatives") != 0
+                    && model.name == entry.model.name
+                    && model.name != policy.model.name
+                    && self.bound_alternative(model, &policy.model, bindings)
+                {
                     result
                         .push(Beyond { number: entry.number, model: model.clone(), withdrawn: entry.withdrawn })
                         .expect("one model per catalogue number");
@@ -351,7 +456,7 @@ pub(super) struct PreparedModels {
 
 #[derive(Hash, Debug)]
 struct PreparedModel {
-    model: u8,
+    model: u16,
     effort: Option<u8>,
     speed: Option<u8>,
 }
@@ -373,6 +478,8 @@ impl PreparedModels {
         let mut policy = charter.clone();
         policy.model = self.main.read(charter);
         policy.alternatives = alternatives.into_boxed();
+        policy.subagents = None;
+        policy.later = None;
         policy
     }
 }
@@ -412,28 +519,37 @@ impl PreparedModel {
     }
 }
 
-fn model_index(policy: &RunPolicy, name: &[u8]) -> Option<u8> {
-    if policy.model.name.as_ref() == name {
-        return Some(0);
-    }
-    for (at, model) in policy.alternatives.iter().enumerate() {
+fn model_index(policy: &RunPolicy, name: &[u8]) -> Option<u16> {
+    for (at, model) in policy.model_lists().into_iter().flatten().enumerate() {
         if model.name.as_ref() == name {
-            let index = u8::try_from(at).expect("bounded models").checked_add(1).expect("main position");
-            return Some(index);
+            return Some(u16::try_from(at).expect("bounded charter lists"));
         }
     }
     None
 }
 
-fn version_model(policy: &RunPolicy, model: u8) -> &Model {
-    match model.checked_sub(1) {
-        Some(index) => policy.alternatives.get(usize::from(index)).expect("pinned alternative"),
-        None => &policy.model,
+fn version_model(policy: &RunPolicy, model: u16) -> &Model {
+    policy.model_lists().into_iter().flatten().nth(usize::from(model)).expect("pinned model")
+}
+
+fn in_order<'a>(policy: &'a RunPolicy, later: bool, name: &[u8]) -> Option<&'a Model> {
+    let (main, alternatives) = policy.order(later);
+    if main.name.as_ref() == name { Some(main) } else { in_list(alternatives, name) }
+}
+
+#[expect(clippy::manual_find, reason = "the strict subset iterates without a closure")]
+fn in_list<'a>(models: &'a [Model], name: &[u8]) -> Option<&'a Model> {
+    for model in models {
+        if model.name.as_ref() == name {
+            return Some(model);
+        }
     }
+    None
 }
 
 pub(super) fn candidates(choice: &tasks::LlmChoice) -> List<tasks::ModelEffort> {
-    let mut candidates = List::with_capacity(tasks::MODELS);
+    let count = choice.subagents.len().checked_add(1).expect("bounded charter order");
+    let mut candidates = List::with_capacity(u32::try_from(count).expect("bounded charter order"));
     candidates.push(choice.main).expect("charter main");
     for candidate in &choice.subagents {
         candidates.push(*candidate).expect("charter models");
@@ -442,7 +558,8 @@ pub(super) fn candidates(choice: &tasks::LlmChoice) -> List<tasks::ModelEffort> 
 }
 
 fn with_main(mut choice: tasks::LlmChoice, candidates: &[tasks::ModelEffort]) -> tasks::LlmChoice {
-    let mut others = List::with_capacity(tasks::MODELS);
+    let count = candidates.len().saturating_sub(1);
+    let mut others = List::with_capacity(u32::try_from(count).expect("bounded charter alternatives"));
     for candidate in candidates {
         if candidate.model != choice.main.model {
             others.push(*candidate).expect("charter alternatives");
@@ -561,28 +678,93 @@ fn effort_name(value: Option<&[u8]>) -> Option<Name<32>> {
     }
 }
 
+fn has_phase_lists(policy: &RunPolicy) -> bool {
+    policy.later.is_some() || policy.subagents.is_some()
+}
+
+/// A charter with neither phase member keeps model reads independent of the sub-agent tool grant.
+pub(super) fn gives_beyond(policy: &RunPolicy) -> bool {
+    policy.agents || !has_phase_lists(policy)
+}
+
+/// A phase's named order and explicit sub-agents (domain/tasks/models.md, 6).
+#[derive(Clone, Copy)]
+pub(super) struct PhaseModels<'a> {
+    policy: &'a RunPolicy,
+    named: Option<NamedOrders>,
+    later: bool,
+}
+
+impl<'a> PhaseModels<'a> {
+    fn projection(charter: Option<&'a Charter>, later: bool) -> Option<Self> {
+        Some(Self { policy: &charter?.policy, named: None, later })
+    }
+
+    pub(super) fn names(self, name: &[u8]) -> bool {
+        self.named_model(self.later, name).is_some()
+    }
+
+    fn named_model(self, later: bool, name: &[u8]) -> Option<&'a Model> {
+        let (main, alternatives) = self.policy.order(later);
+        let count = match self.named {
+            Some(orders) => usize::from(if later { orders.later.unwrap_or(orders.first) } else { orders.first }),
+            None => usize::MAX,
+        };
+        for model in core::iter::once(main).chain(alternatives.iter()).take(count) {
+            if model.name.as_ref() == name {
+                return Some(model);
+            }
+        }
+        in_list(self.policy.phase_subagents(later).unwrap_or(&[]), name)
+    }
+}
+
 struct Selection<'a> {
     settings: &'a Settings,
     policy: Option<&'a RunPolicy>,
     efforts: Efforts<'a>,
+    later: bool,
+    named: Option<NamedOrders>,
 }
 
 impl Selection<'_> {
     fn chosen(&self, choice: &tasks::LlmChoice) -> Option<RunPolicy> {
-        let main = self.model(choice.main)?;
+        let main = self.model(choice.main, false)?;
         let mut alternatives = List::with_capacity(u32::try_from(choice.subagents.len()).expect("bounded sub-agents"));
         for subagent in &choice.subagents {
-            alternatives.push(self.model(*subagent)?).expect("same capacity");
+            alternatives.push(self.model(*subagent, true)?).expect("same capacity");
         }
         let mut chosen = self.policy?.clone();
         chosen.model = main;
         chosen.alternatives = alternatives.into_boxed();
+        chosen.subagents = None;
+        chosen.later = None;
         Some(chosen)
     }
 
-    fn model(&self, chosen: tasks::ModelEffort) -> Option<Model> {
+    fn held_model(&self, name: &[u8], subagent: bool) -> Option<&Model> {
+        let policy = self.policy?;
+        match self.efforts {
+            Efforts::Charter => {
+                if subagent && let Some(models) = policy.phase_subagents(self.later) {
+                    return in_list(models, name);
+                }
+                in_order(policy, self.later, name)
+            }
+            Efforts::Kept(_) | Efforts::Unbound => {
+                for list in policy.model_lists() {
+                    if let Some(model) = in_list(list, name) {
+                        return Some(model);
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    fn model(&self, chosen: tasks::ModelEffort, subagent: bool) -> Option<Model> {
         let configured = self.settings.models.get(usize::from(chosen.model))?;
-        let held = charter_model(self.policy?, &configured.name)?;
+        let held = self.held_model(&configured.name, subagent)?;
         let effort =
             self.efforts.resolve(chosen, Some(held)).expect("the live choice fits its held effort declaration");
         let mut model = held.clone();
@@ -597,6 +779,16 @@ impl Selection<'_> {
             } else {
                 model.speed = Some(model.speed_named(name)?.name.clone());
             }
+        } else if let Efforts::Kept(_) | Efforts::Unbound = self.efforts {
+            let policy = self.policy?;
+            let lists = PhaseModels { policy, named: self.named, later: self.later };
+            let mut speed_from = lists.named_model(self.later, &model.name);
+            if speed_from.is_none() && policy.later.is_some() {
+                speed_from = lists.named_model(!self.later, &model.name);
+            }
+            if let Some(record) = speed_from {
+                model.speed.clone_from(&record.speed);
+            }
         }
         Some(model)
     }
@@ -607,20 +799,17 @@ impl Selection<'_> {
         subagents: &[tasks::ModelEffort],
         archived: bool,
     ) -> Option<TaskLlmGroup> {
-        let main = self.document_model(main, archived)?;
+        let main = self.document_model(main, false, archived)?;
         let mut shown = List::with_capacity(u32::try_from(subagents.len()).expect("bounded sub-agents"));
         for subagent in subagents {
-            shown.push(self.document_model(*subagent, archived)?).expect("same capacity");
+            shown.push(self.document_model(*subagent, true, archived)?).expect("same capacity");
         }
         Some(TaskLlmGroup { main, subagents: shown.into_boxed() })
     }
 
-    fn document_model(&self, chosen: tasks::ModelEffort, archived: bool) -> Option<TaskModel> {
+    fn document_model(&self, chosen: tasks::ModelEffort, subagent: bool, archived: bool) -> Option<TaskModel> {
         let held = match self.settings.models.get(usize::from(chosen.model)) {
-            Some(configured) if !configured.is_hole() => match self.policy {
-                Some(policy) => charter_model(policy, &configured.name),
-                None => None,
-            },
+            Some(configured) if !configured.is_hole() => self.held_model(&configured.name, subagent),
             // A stock return leaves ended choices at their recorded number. The
             // saved name can still be read even when the catalogue has a hole.
             Some(_) | None if archived => None,

@@ -553,7 +553,17 @@ producing ─► opening ─► checking ─► gating ─► queued ─► firs
    a test the change never saw is never named, so whoever reports the
    landing reports only what ran). The producer report is kept with the
    change from its producer's result, as its pull request's title is
-   (1), bounded by that result's own bound. Successful repair words are
+   (1), bounded by that result's own bound. The result also carries, as
+   its raised lines (`../../agent/charter.md`, 3, *`raised`*), every
+   line the successful results of its producing runs raised, its
+   producer's, its repairs' and its resolutions', in the order they were
+   heard, a line it already holds kept once: kept with the change as they
+   arrive, through restart, and bounded by the result's words' bound,
+   whole lines cut from the end and the last kept reading `[N lines cut]`.
+   A change that ends with no change carries them too; a failure carries
+   none. So the goal hears what each run raised when the change ends,
+   whatever repairs or resolutions came between, and is woken for it
+   (jig's `domain/tasks/messages.md`, 3). Successful repair words are
    retained with the repair reasons in their existing bounded history,
    including through restart; its prefix and omitted byte count survive
    later additions. It then verifies until its landing

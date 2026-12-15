@@ -90,6 +90,7 @@ pub(super) fn finish_patch(d: &mut Driver, run: &engine::Assignment, title: &[u8
         d,
         run,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(title.into()),
             connector: 1,
             kind: 2,
@@ -106,7 +107,12 @@ pub(super) fn approve(d: &mut Driver, change: u64) {
     finish_run(
         d,
         &run,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved.".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"Approved.".as_slice().into(),
+        },
     );
 }
 

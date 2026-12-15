@@ -42,11 +42,10 @@ fn refused(task: &Task, observer: &events::Observer, exit: Exit, forced: Forced,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     #[test]
     fn startup_refusal_requires_explicit_scope_complete_empty_capture_code_and_diagnostic() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &skein_scratch::paths::package();
         let task = crate::read_task(&root.join("tasks/probes/failures/task.toml")).expect("authored startup variants");
         let mut task = task.with_variant("bad-setting").expect("explicit startup scope");
         let limits = smith_events::Limits { string: 128, items: 16, ..smith_events_fixtures::SMALL };

@@ -10,7 +10,7 @@ mod settings;
 #[test]
 fn upgrade_check_restores_under_the_limits_a_start_takes_from_the_copy() {
     // The copy's own `limits` setting raises core.settings.versions past the stock's, and the copy holds more.
-    const RAISED_VERSIONS: u64 = 64;
+    const RAISED_VERSIONS: u64 = 128;
     let (scratch, directories) = deployment::deployment();
     let config = scratch.path().join("config");
     let data = scratch.path().join("data");

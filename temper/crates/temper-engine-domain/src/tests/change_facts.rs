@@ -213,7 +213,10 @@ fn answer(root: &mut Domain, env: &Env<Limits>, load: Token, row: Option<tasks::
     use core::engine::store;
     let mut rows = List::uncapped();
     if let Some(mut row) = row {
-        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+        row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: Box::new([]),
+        }));
         row.ended_at = Some(Wall::EPOCH);
         row.delegates = Box::new([]);
         rows.push(core::reads::Row {

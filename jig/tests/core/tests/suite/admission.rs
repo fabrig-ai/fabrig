@@ -340,7 +340,7 @@ fn answer(task: u64, attempt: u64) -> root::Event {
         read: None,
         refused: Box::new([]),
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: RESULT.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: RESULT.into() },
             cancel_delegates: false,
         },
     }

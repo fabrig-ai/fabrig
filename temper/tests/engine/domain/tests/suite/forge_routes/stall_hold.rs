@@ -68,6 +68,7 @@ pub(super) fn waiting(world: &mut World, task: u64, producer: &engine::Assignmen
             5,
             tasks::End::Finished {
                 result: tasks::TaskResult::Change {
+                    raised: Box::new([]),
                     connector: 0,
                     kind: 2,
                     resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
@@ -211,7 +212,7 @@ fn finish_dependency(world: &mut World, run: &engine::Assignment, failed: bool) 
     let result = if failed {
         tasks::TaskResult::Failure { reason: b"prerequisite failed".as_slice().into() }
     } else {
-        tasks::TaskResult::Report { words: b"prerequisite done".as_slice().into() }
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"prerequisite done".as_slice().into() }
     };
     let event = world.protocol.answer(
         CHANNEL,

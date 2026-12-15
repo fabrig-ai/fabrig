@@ -821,6 +821,8 @@ pub(crate) fn config(seed: u64) -> Config {
                     reserve_time: Duration::from_secs(10),
                     model: scripted_model(),
                     alternatives: Box::new([]),
+                    subagents: None,
+                    later: None,
                     inspect: true,
                     modify: true,
                     shell: true,
@@ -2215,6 +2217,7 @@ fn a_person_task_read_supplies_need_facts_only_to_its_addressed_reader() {
 #[test]
 fn a_done_verdict_notifies_the_requester_with_its_code_and_fields() {
     let result = tasks::TaskResult::Verdict {
+        raised: Box::new([]),
         code: 1,
         fields: Box::new([tasks::ResultField { name: b"reason".as_slice().into(), value: b"test".as_slice().into() }]),
         words: b"flaky".as_slice().into(),
@@ -2223,6 +2226,7 @@ fn a_done_verdict_notifies_the_requester_with_its_code_and_fields() {
         crate::routing::task::result_notice(tasks::Ending::Done(result)),
         (
             tasks::ResultKind::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([tasks::ResultField {
                     name: b"reason".as_slice().into(),
@@ -2240,7 +2244,7 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
     let mut row = core.tasks.task(2).unwrap().clone();
     row.phase = tasks::Phase::Ended(tasks::Ending::Cancelled {
         reason: Box::from(&b"Done enough"[..]),
-        result: Some(tasks::TaskResult::Report { words: Box::from(&b"Partial work"[..]) }),
+        result: Some(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"Partial work"[..]) }),
         by: tasks::Party::Person(1),
         at: Wall::from_nanos(19),
     });
@@ -2259,12 +2263,14 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
     assert_eq!(delegate.at, row.ended_at);
     for ending in [
         tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             fields: Box::new([]),
             code: 3,
             words: Box::from(&b"Choice"[..]),
         }),
         tasks::Ending::Failed { reason: Box::from(&b"Failure"[..]) },
         tasks::Ending::Done(tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
             connector: 2,
             kind: 3,
@@ -2283,6 +2289,7 @@ fn documents_retained_results_and_ended_delegates_preserve_cancellation_facts() 
         }
     }
     row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
+        raised: Box::new([]),
         fields: Box::new([]),
         code: 3,
         words: Box::new([]),
@@ -4496,8 +4503,10 @@ fn a_person_result_document_uses_the_durable_answer_instead_of_the_cleared_claim
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(3).expect("task").clone();
     row.part = tasks::ExecutorPart::new(tasks::Executor::Person(tasks::PersonAddress::Role(0)));
-    row.phase =
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"chosen".as_slice().into() }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"chosen".as_slice().into(),
+    }));
     let answer = Some(tasks::PersonAnswer { by: 1, at: Wall::from_nanos(9) });
     row.person_mut().expect("role task fixture").person_answer = answer;
     assert_eq!(result_from_row(&core, &limits, 1, &row, Wall::EPOCH).expect("role answer").chosen_by, Some(1));
@@ -4625,6 +4634,7 @@ fn verdict_documents_preserve_machine_field_rules_and_values_whole() {
         Box::new([tasks::ResultField { name: b"state".as_slice().into(), value: b"\x00\xff".as_slice().into() }]);
     let mut row = core.tasks.task(5).unwrap().clone();
     row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
+        raised: Box::new([]),
         code: 2,
         words: Box::new([]),
         fields: fields.clone(),

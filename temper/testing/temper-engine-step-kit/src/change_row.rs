@@ -60,6 +60,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: forge::ChangeResult::empty(),
         gate_remarks: Box::new([]),

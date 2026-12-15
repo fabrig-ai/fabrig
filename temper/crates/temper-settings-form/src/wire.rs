@@ -756,14 +756,13 @@ pub fn restore_overlay(value: &w::Overlay) -> Result<c::Overlay, w::Problem> {
             Some(v) => Some(settings_restore_setting_model(v)?),
             None => None,
         },
-        alternatives: match &value.alternatives {
-            Some(v) => {
-                let mut out = List::with_capacity(v.len());
-                for item in v {
-                    out.push(settings_restore_setting_model(item)?).expect("same count");
-                }
-                Some(out)
-            }
+        alternatives: restore_optional_models(value.alternatives.as_ref())?,
+        subagents: match &value.subagents {
+            Some(models) => Some(restore_optional_models(models.as_ref())?),
+            None => None,
+        },
+        later: match &value.later {
+            Some(later) => Some(restore_optional_later(later.as_ref())?),
             None => None,
         },
         inspect: value.inspect,
@@ -817,14 +816,13 @@ pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
             Some(v) => Some(settings_wire_setting_model(v)),
             None => None,
         },
-        alternatives: match &value.alternatives {
-            Some(v) => {
-                let mut out = List::with_capacity(v.len());
-                for item in v {
-                    out.push(settings_wire_setting_model(item)).expect("same count");
-                }
-                Some(out)
-            }
+        alternatives: optional_wire_models(value.alternatives.as_ref()),
+        subagents: match &value.subagents {
+            Some(models) => Some(optional_wire_models(models.as_ref())),
+            None => None,
+        },
+        later: match &value.later {
+            Some(later) => Some(optional_wire_later(later.as_ref())),
             None => None,
         },
         inspect: value.inspect,
@@ -862,11 +860,56 @@ pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
         },
     }
 }
-pub(crate) fn settings_restore_charter(value: &w::Charter) -> Result<c::Charter, w::Problem> {
-    let mut alternatives = List::with_capacity(value.alternatives.len());
-    for item in &value.alternatives {
-        alternatives.push(settings_restore_setting_model(item)?).expect("same capacity");
+fn restore_models(value: &List<w::SettingModel>) -> Result<List<c::SettingModel>, w::Problem> {
+    let mut out = List::with_capacity(value.len());
+    for model in value {
+        out.push(settings_restore_setting_model(model)?).expect("same count");
     }
+    Ok(out)
+}
+fn restore_optional_models(value: Option<&List<w::SettingModel>>) -> Result<Option<List<c::SettingModel>>, w::Problem> {
+    match value {
+        Some(models) => Ok(Some(restore_models(models)?)),
+        None => Ok(None),
+    }
+}
+fn restore_optional_later(value: Option<&w::CharterLater>) -> Result<Option<c::CharterLater>, w::Problem> {
+    match value {
+        Some(later) => Ok(Some(c::CharterLater {
+            model: settings_restore_setting_model(&later.model)?,
+            alternatives: restore_models(&later.alternatives)?,
+            subagents: restore_optional_models(later.subagents.as_ref())?,
+        })),
+        None => Ok(None),
+    }
+}
+fn optional_wire_models(value: Option<&List<c::SettingModel>>) -> Option<List<w::SettingModel>> {
+    match value {
+        Some(value) => Some(wire_models(value)),
+        None => None,
+    }
+}
+fn wire_models(value: &List<c::SettingModel>) -> List<w::SettingModel> {
+    let mut out = List::with_capacity(value.len());
+    for model in value {
+        out.push(settings_wire_setting_model(model)).expect("same count");
+    }
+    out
+}
+fn optional_wire_later(value: Option<&c::CharterLater>) -> Option<w::CharterLater> {
+    match value {
+        Some(value) => Some(wire_later(value)),
+        None => None,
+    }
+}
+fn wire_later(value: &c::CharterLater) -> w::CharterLater {
+    w::CharterLater {
+        model: settings_wire_setting_model(&value.model),
+        alternatives: wire_models(&value.alternatives),
+        subagents: optional_wire_models(value.subagents.as_ref()),
+    }
+}
+pub(crate) fn settings_restore_charter(value: &w::Charter) -> Result<c::Charter, w::Problem> {
     let mut documents = List::with_capacity(value.documents.len());
     for item in &value.documents {
         documents
@@ -893,7 +936,9 @@ pub(crate) fn settings_restore_charter(value: &w::Charter) -> Result<c::Charter,
         reserve_turns: value.reserve_turns,
         reserve_time: value.reserve_time,
         model: settings_restore_setting_model(&value.model)?,
-        alternatives,
+        alternatives: restore_models(&value.alternatives)?,
+        subagents: restore_optional_models(value.subagents.as_ref())?,
+        later: restore_optional_later(value.later.as_ref())?,
         call_timeout: value.call_timeout,
         tools: value.tools,
         hosts: settings_restore_setting_hosts(&value.hosts),
@@ -1594,10 +1639,6 @@ pub(crate) fn settings_wire_document_text(value: &c::DocumentText) -> w::Documen
 }
 
 pub(crate) fn settings_wire_charter(value: &c::Charter) -> w::Charter {
-    let mut alternatives = List::with_capacity(value.alternatives.len());
-    for item in &value.alternatives {
-        alternatives.push(settings_wire_setting_model(item)).expect("same capacity");
-    }
     let mut documents = List::with_capacity(value.documents.len());
     for item in &value.documents {
         documents
@@ -1633,7 +1674,9 @@ pub(crate) fn settings_wire_charter(value: &c::Charter) -> w::Charter {
         reserve_turns: value.reserve_turns,
         reserve_time: value.reserve_time,
         model: settings_wire_setting_model(&value.model),
-        alternatives,
+        alternatives: wire_models(&value.alternatives),
+        subagents: optional_wire_models(value.subagents.as_ref()),
+        later: optional_wire_later(value.later.as_ref()),
         call_timeout: value.call_timeout,
         tools: value.tools,
         hosts: settings_wire_setting_hosts(&value.hosts),

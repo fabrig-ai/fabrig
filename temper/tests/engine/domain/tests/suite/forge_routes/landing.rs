@@ -120,6 +120,7 @@ fn a_parked_producers_existing_change_waits_for_its_resumed_terminal_to_commit()
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -226,6 +227,7 @@ pub(super) fn produced_with_worker_and_files(
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(title.into()),
                 connector: 0,
                 kind: 2,
@@ -574,7 +576,7 @@ fn a_coordinators_change_lands_by_turn() {
         assert!(row.authority.grants.iter().any(|grant| grant.kind == kind), "landing granted kind {kind}");
     }
     assert!(!row.authority.grants.iter().any(|grant| grant.kind == 5));
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &row.phase else {
         panic!("landing done: {:?}; writes={:?}", row.phase, world.writes);
     };
     let report = words.clone();
@@ -661,6 +663,7 @@ fn a_goal_is_kept_on_its_own_changes_landing_by_turn() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -886,6 +889,7 @@ fn finish_producer(world: &mut World, producer: &engine::Assignment, repository:
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector,
                 kind,
@@ -1168,7 +1172,7 @@ fn assert_pair_result(world: &mut World, a: u64, b: u64, downstream_rebases: usi
             .expect("landing")
             .landing
             .task;
-        let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+        let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
             &task_row(world, task).expect("landing task").phase
         else {
             panic!("landing done")
@@ -1706,7 +1710,7 @@ fn a_train_forms_after_its_due_readiness_steps_settle() {
     goal_landing::finish_run(
         &mut world,
         &latch_run,
-        tasks::TaskResult::Report { words: b"Ready together".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready together".as_slice().into() },
     );
     world.manual_prepare_jobs();
     for _ in 0..PAIR_TICKS {

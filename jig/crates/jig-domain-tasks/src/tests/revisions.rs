@@ -445,7 +445,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
         reply_to: to(),
         task: 1,
         person: 10,
-        result: TaskResult::Report { words: Box::new([1]) },
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
     });
     assert!(
         out.iter().any(|request| match request {
@@ -463,7 +463,7 @@ fn a_dependency_result_moves_only_its_person_tasks_revision_and_ended_rows_keep_
         reply_to: to(),
         task: 2,
         person: 10,
-        result: TaskResult::Report { words: Box::new([1]) },
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
     });
     assert!(
         out.iter().any(|request| match request {
@@ -1187,6 +1187,8 @@ fn versions(rows: &[(u32, u32, Option<&[u8]>)]) -> Box<[crate::CharterModels]> {
             number,
             revision,
             models: models.map(Box::from),
+            later: None,
+            extra: Box::default(),
             efforts: models.unwrap_or(&[]).iter().map(|_| crate::EffortLevels::empty()).collect(),
             speeds: Box::default(),
         })
@@ -1463,6 +1465,8 @@ fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice
         revision,
         resumes: false,
         models: Some(Box::new([EFFORT_MODEL, OTHER_MODEL])),
+        later: None,
+        extra: Box::default(),
         efforts: Box::new([effort_levels(levels), crate::EffortLevels::empty()]),
         speeds: Box::default(),
     };
@@ -1880,6 +1884,8 @@ fn bound_effort_moves_predict_the_same_holders_and_keep_prepared_work() {
         revision: MOVE_NEWEST,
         resumes: false,
         models: Some(Box::new([EFFORT_MODEL])),
+        later: None,
+        extra: Box::default(),
         efforts: Box::new([crate::tests::effort_levels(&[b"low"])]),
         speeds: Box::default(),
     });
@@ -2363,7 +2369,7 @@ fn a_need_answer_keeps_the_title_at_its_write() {
         reply_to: to(),
         task: TASK,
         person: ANSWERER,
-        result: TaskResult::Report { words: b"Checked".as_slice().into() },
+        result: TaskResult::Report { raised: Box::new([]), words: b"Checked".as_slice().into() },
     });
     let answer = h.stored.values().find_map(|row| {
         let Stored::Timeline(fact) = row else { return None };

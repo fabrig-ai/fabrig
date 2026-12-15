@@ -77,7 +77,7 @@ pub use crate::{
         transcript_text::TranscriptRow,
     },
     settings::{
-        charters::{Charter, CharterPart, Document},
+        charters::{Charter, CharterLater, CharterPart, Document},
         project_charters::{ComposedCharter, ProjectCharter, ProjectCharters, ProjectChartersFault, RunNames},
         templates::Template,
     },

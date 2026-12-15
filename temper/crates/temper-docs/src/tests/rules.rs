@@ -1,10 +1,9 @@
 use super::{checks::*, *};
-use std::{fs, path::Path};
+use std::fs;
 
 #[test]
-#[expect(clippy::disallowed_macros, reason = "the step test locates the pages through CARGO_MANIFEST_DIR")]
 fn the_table_is_the_directory() {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("help");
+    let directory = skein_scratch::paths::package().join("help");
     let mut names = Vec::new();
     for (directory, reference) in [(directory.clone(), false), (directory.join("reference"), true)] {
         let entries = match fs::read_dir(&directory) {

@@ -1,6 +1,6 @@
 # forge-client: status
 
-2026-12-12. Where skein's code lags or departs from [client.md](client.md).
+2026-12-15. Where skein's code lags or departs from [client.md](client.md).
 
 
 

@@ -510,6 +510,8 @@ pub fn charter() -> engine::Charter {
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: true,
             shell: true,
@@ -932,7 +934,7 @@ impl World {
         let (task, attempt) = (assignment.task, assignment.attempt);
         self.pending_answer = true;
         let end = tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: REPORT.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
             cancel_delegates: false,
         };
         let event = self.protocol.answer(Token::new(7), task, attempt, FINAL_SPEND, end, engine::Parts::none());

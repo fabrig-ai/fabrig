@@ -151,7 +151,12 @@ fn approve(world: &mut World, number: u64) {
     reviews::finish_review(
         world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..PAIR_TICKS {
         restarts::tick(world);

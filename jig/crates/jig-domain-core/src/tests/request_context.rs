@@ -233,8 +233,12 @@ fn the_tracked_task_context_reflects_its_question_to_its_requester() {
 }
 
 pub(super) fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
-    let reasons = core.tasks.run_context(ROOT).expect("goal about to be claimed").reasons;
-    send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(TO), task: ROOT });
+    claim_task(core, limits, ROOT, attempt);
+}
+
+fn claim_task(core: &mut Core, limits: &Limits, task: u64, attempt: u64) {
+    let reasons = core.tasks.run_context(task).expect("task about to be claimed").reasons;
+    send_task(core, limits, tasks::Event::Prepare { reply_to: ReplyTo::new(TO), task });
     send_task(
         core,
         limits,
@@ -242,7 +246,7 @@ pub(super) fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
             sources: None,
             fresh: None,
             reply_to: ReplyTo::new(TO),
-            task: ROOT,
+            task,
             attempt,
             budget: 10,
             session_end: None,
@@ -253,7 +257,7 @@ pub(super) fn claim(core: &mut Core, limits: &Limits, attempt: u64) {
             offered: tasks::Reasons::ALL,
         },
     );
-    assert_eq!(core.tasks.task(ROOT).expect("goal").phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
+    assert_eq!(core.tasks.task(task).expect("task").phase, tasks::Phase::Active(tasks::Active::Claimed { attempt }));
 }
 
 fn end(core: &mut Core, limits: &Limits, attempt: u64, end: tasks::End) {
@@ -342,7 +346,7 @@ fn the_closer_sees_the_goals_claim_then_its_parked_report() {
         (goal.task, goal.phase, goal.parked_result),
         (ROOT, tasks::Phase::Active(tasks::Active::Claimed { attempt: 2 }), None)
     );
-    let result = tasks::TaskResult::Report { words: b"Work complete.".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"Work complete.".as_slice().into() };
     end(&mut core, &limits, 2, tasks::End::Finished { result: result.clone(), cancel_delegates: false });
 
     let context = core.tasks.run_context(CHILD).expect("closer after the finish");
@@ -476,7 +480,10 @@ fn a_gatherings_closer_sees_all_three_delegate_endings() {
             task: DONE,
             step: STEP,
             read: None,
-            decision: tasks::ProcedureDecision::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })),
+            decision: tasks::ProcedureDecision::new(StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: Box::new([]),
+            })),
         },
     );
     send_task(
@@ -565,4 +572,99 @@ fn a_party_application_request_names_a_task_the_party_cannot_see() {
         }
     }
     assert!(seen, "admitted own-scope request reached its connector");
+}
+
+const RAISED: &[u8] = b"a\nb";
+const RESULT_WORDS: &[u8] = b"Done.";
+
+fn raised_delegate(core: &mut Core, limits: &Limits, executor: tasks::Executor, contract: tasks::Contract) {
+    let mut parent = new_row(core, ROOT, PERIOD, None);
+    parent.wake.results = tasks::ResultsWake::Never;
+    make_member(core, limits, PERSON, parent);
+    let mut child = new_row(core, CHILD, tasks::Funder::Task(ROOT), None);
+    child.executor = executor;
+    child.contract = contract;
+    make_member(core, limits, tasks::Party::Task(ROOT), child);
+}
+
+fn assert_raised_delivery(core: &mut Core, limits: &Limits, result: tasks::TaskResult) {
+    send_task(core, limits, tasks::Event::EffectsSettled { task: CHILD });
+    let env = Env { limits: *limits, now: Time::ZERO, wall: Wall::EPOCH };
+    let mut out = step(core, &env, CoreEvent::Tasks(tasks::Event::Settled { task: CHILD }));
+    let mut ended = None;
+    while let Some(output) = out.pop() {
+        if let Output::Port(Request::Write(Write::Save(Record::Tasks(tasks::Stored::Ended(row))))) = output {
+            assert!(ended.replace(row).is_none());
+        }
+    }
+    let kept = ended.expect("saved an ended task");
+    assert_eq!(kept.number, CHILD);
+    assert_eq!(kept.phase, tasks::Phase::Ended(tasks::Ending::Done(result)));
+    let before = core.tasks.task(ROOT).expect("requester remains live").clone();
+    let [word] = before.inbox.as_ref() else { panic!("one result message: {:?}", before.inbox) };
+    assert_eq!(word.from, tasks::Party::Task(CHILD));
+    assert_eq!(word.words.as_ref(), RESULT_WORDS);
+    assert_eq!(word.raised(), RAISED);
+    fixtures::restore(core, limits, Box::new([before.clone()]));
+    assert_eq!(core.tasks.task(ROOT).expect("restored requester").inbox, before.inbox);
+}
+
+#[test]
+fn a_delegate_agent_report_keeps_raised_lines_in_its_requesters_result() {
+    const ATTEMPT: u64 = 1;
+    let (mut core, limits) = tree_core();
+    raised_delegate(&mut core, &limits, tasks::Executor::Agent { charter: 1 }, tasks::Contract::Report { words: 16 });
+    claim_task(&mut core, &limits, CHILD, ATTEMPT);
+    send_task(&mut core, &limits, tasks::Event::Started { task: CHILD, attempt: ATTEMPT });
+    let result = tasks::TaskResult::Report { words: RESULT_WORDS.into(), raised: RAISED.into() };
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Activation {
+            reads_project: false,
+            reply_to: ReplyTo::new(TO),
+            task: CHILD,
+            attempt: ATTEMPT,
+            end: tasks::End::Finished { result: result.clone(), cancel_delegates: false },
+            saved: None,
+            cause: tasks::Cause::Priced { cumulative: 0 },
+            stopped: tasks::RunStop::empty(),
+        },
+    );
+    assert_raised_delivery(&mut core, &limits, result);
+}
+
+#[test]
+fn a_delegate_procedure_change_keeps_raised_lines_in_its_requesters_result() {
+    let (mut core, limits) = tree_core();
+    core.tasks.set_kept_starts(Box::new([CLOSER_START]));
+    raised_delegate(
+        &mut core,
+        &limits,
+        PROCEDURE,
+        tasks::Contract::Change { connector: 2, kind: 1, words: 16, choices: Box::new([]) },
+    );
+    let (_, _, step) = core.tasks.procedure_due(CHILD).expect("due procedure");
+    let read = core.tasks.procedure_offered(CHILD);
+    let result = tasks::TaskResult::Change {
+        connector: 2,
+        kind: 1,
+        resource: 3,
+        title: tasks::ChangeTitle::new(b"Changed".as_slice().into()),
+        words: RESULT_WORDS.into(),
+        raised: RAISED.into(),
+    };
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Procedure {
+            reads_project: false,
+            reply_to: ReplyTo::new(TO),
+            task: CHILD,
+            step,
+            read,
+            decision: tasks::ProcedureDecision::new(StepEnd::Result(result.clone())),
+        },
+    );
+    assert_raised_delivery(&mut core, &limits, result);
 }

@@ -155,7 +155,7 @@ fn a_delegate_without_a_blocking_wait_counts_as_running() {
         IDLE,
         tasks::Phase::Closing(tasks::Closing {
             stage: tasks::Stage::Effects,
-            ending: tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }),
+            ending: tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) }),
         }),
     ] {
         work.phase = phase.clone();

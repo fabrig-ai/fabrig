@@ -335,7 +335,7 @@ rules; their statuses say where the design still lags.
   - tasks per tree, about eight hundred, and depth: G at the root, a
     change 1 below it, its producer, foreman or resolution 2;
   - G's inbox (one result's room per live delegate: jig's
-    `domain/tasks/messages.md`, 2) and open questions per task;
+    `domain/tasks/inbox.md`, 1) and open questions per task;
   - the words of a change and the bytes of a result (N15): a designer's
     report lists up to eleven changes; the batch size; and a call's
     input bound, which a `change` call carrying a family's changes must

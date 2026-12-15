@@ -652,6 +652,7 @@ fn result_cards_and_close_delegate_rows_cut_titles_in_both_shells() {
         let mut task = f::delegation::change();
         task.chip.title = f::delegation::document(title);
         let result = c::Result {
+            raised: c::Text::empty(),
             task: task.chip.clone(),
             ending: c::Ending::Done,
             value: None,

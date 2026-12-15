@@ -423,6 +423,12 @@ payloads to exercise consumers' oversize refusal.
   days) or until `log_entries` is full, oldest first out.
 - **No installation, no repository** in the list for `ping`,
   `installation` and `installation_repositories`, as on github.com.
+- **A pull's and a commit's events as github.com names them.** A pull
+  request's opening is `pull_request` `opened`; its head moved, by a
+  push or any write to its head branch, `pull_request` `synchronize`.
+  A job's end is `workflow_job` `completed` and `check_run`
+  `completed`, and the end of the last job a commit's CI started,
+  `check_suite` `completed`, each naming the commit as `head_sha`.
 
 ### 1.4 Where it differs from github.com
 
@@ -446,6 +452,11 @@ the fake.
   may also answer the recorded 409 just after a move, with no merge.
   An open pull's stale supplied SHA keeps its `409` precedence. A merged
   pull's repeat merge answers `200` for any supplied SHA.
+- **An update is made at its answer** unless the scenario sets
+  `Config::update_min..=update_max` (both 0 by default): then, as on
+  github.com, the `202` comes first and the update is made a span drawn
+  from it later, its branch, its pull's head and its hooks moving then,
+  reads showing the head as it was until then.
 - **Ids** are the domain's numbers, small and sequential. Deliveries'
   ids are 19 digits, so `u64` is held exactly.
 - **What is not modelled:** GitHub Apps other than the one App and

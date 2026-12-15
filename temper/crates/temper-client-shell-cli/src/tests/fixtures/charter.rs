@@ -333,6 +333,8 @@ fn charter_record(charter: &Charter, number: u32) -> w::Charter {
         parts = joined;
     }
     w::Charter {
+        subagents: None,
+        later: None,
         rest: false,
         number,
         instructions: charter.instructions.into(),
@@ -388,6 +390,8 @@ fn model() -> w::SettingModel {
 }
 fn overlay_record(overlay: &Overlay) -> w::Overlay {
     w::Overlay {
+        subagents: None,
+        later: None,
         rest: None,
         model: None,
         alternatives: None,

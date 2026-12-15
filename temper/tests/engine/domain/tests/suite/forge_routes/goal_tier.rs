@@ -353,7 +353,7 @@ fn a_goals_close_ends_its_branchs_following() {
         goal.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

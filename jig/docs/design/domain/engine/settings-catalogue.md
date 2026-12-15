@@ -121,21 +121,31 @@ models and a charter name.
   - *No catalogue format change.* A return writes the same settings
     forms as a reset; task choices use the task family's ordinary
     admitted-choice layout (`../../protocol/store/records.md`, 1).
-- **A charter's models are names, resolved.** A charter names its first
-  choices, in order, and whether **the rest** follow
-  (`../../protocol/configuration-engine.md`, section 1). Its resolution is each
+- **A charter's models are names, resolved.** A charter names its models
+  in three lists (`../../protocol/configuration-engine.md`, section 1;
+  `../tasks/models.md`, 6): its **order**, its first choices, in order,
+  and whether **the rest** follow; its **sub-agents** (`subagents`),
+  absent or a list; and its **later** (`later`), absent or an order and a
+  sub-agents list of its own, which the rest follows too. Each list is
+  resolved on its own, as one list was: each
   name's record in the catalogue, at the effort the charter selects for
-  it where it selects one (`../tasks/README.md`, section 3), and at the
-  speed the charter names for it where it names one, `standard` for the
-  provider's standard speed, else at the model's default speed, withdrawn ones dropped, the main the
-  first left; then, with the rest, every other model in number order,
-  while it stays within `settings.alternatives` and `run_bytes`. A
-  resolution with no model is a *reference* fault. What the fleet needs,
-  what the tasks child checks a choice against and the models a run may
-  use, its task's choice over it, is the resolution; a setting's value, a
+  it in that list where it selects one (`../tasks/models.md`, section 2), and at the
+  speed it names for it there where it names one, `standard` for the
+  provider's standard speed, else at the model's default speed, withdrawn ones dropped, an order's main the
+  first left; then, for an order with the rest, every other model in number order,
+  while that order stays within `settings.alternatives` and the charter's
+  stored policy, every list counted, within `run_bytes`, the first order
+  taking its rest before the later. A sub-agents list takes no rest, and
+  one with no model left gives none. An order, the first or the later,
+  with no model is a *reference* fault naming the charter. **The models a
+  charter offers** are every model of its resolved lists, as one set:
+  what the fleet needs, what the tasks child checks a choice against, by
+  model, effort and speed, and the models a run may
+  use, its task's choice over its phase (`../tasks/models.md`, 7); a setting's value, a
   read and a proposal keep the charter as set, so that a new model needs
   no charter's change. Its **named part**, the same resolution with
-  nothing added for the rest, is what a run's charter carries of it and
+  nothing added for the rest, is what a run's charter carries of it,
+  phase by phase (`../tasks/models.md`, 6), and
   what a charter's room is judged on (temper's
   `temper/docs/design/domain/agent/room.md`, 4.1): a model of the rest
   reaches a run only when one of its sub-agents is given it, listed by
@@ -145,17 +155,25 @@ models and a charter name.
   just given, none for standard. A charter's speed for a model is one
   the model declares, by its own name, or `standard`, or none: a
   decision that leaves a charter naming another for one of its models,
-  its overlay's included, is refused as a *reference* fault naming the
+  in any list, its overlay's included, is refused as a *reference* fault naming the
   charter, as the whole settings are checked at each decision
   (`settings.md`, 8), so that a resolution always finds it.
+- **Each list's bounds.** A charter's `alternatives`, its `subagents` and
+  its `later`'s `alternatives` and `subagents` each hold at most
+  `settings.alternatives` models, past it *count*; a name given twice
+  among one list's models is *shape*, as among an order's alternatives,
+  while a model may be in several lists, each record its own; and a
+  name the catalogue doesn't hold is *reference*. Each fault names the
+  charter.
 - **A change of a resolution is a change of its charter.** A decision or
-  a release whose models change a charter's resolution makes that charter's
+  a release whose models change a charter's resolution, of any of its
+  lists, makes that charter's
   next version at its revision, and holds the old one (3 and 8),
   though no item names the charter and its stored value stays. A change of
   a model's speeds or its default speed is one, for each charter whose
   resolution includes the model, and for no other. A change of
   a model's `picker` alone changes no resolution, and so no version.
-- **What the charter left out:** a model past a charter's bounds stays
+- **What the charter left out:** a model past a charter's first order's bounds stays
   in the catalogue and off that charter. `me` says how many, for a
   project's chats (`../../client/domain/contract/documents.md`, 1).
 - **Who hears.** A decision or a start's restore that changes the

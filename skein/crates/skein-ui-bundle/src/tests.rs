@@ -101,7 +101,7 @@ fn no_placeholder_keeps_the_page_and_the_starter() {
     );
     // Regenerate with SKEIN_UPDATE_GOLDENS=1 and this test alone.
     if std::env::var_os("SKEIN_UPDATE_GOLDENS").is_some() {
-        fs::copy(out.join("index.html"), Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/golden/index.html"))
+        fs::copy(out.join("index.html"), paths::package().join("src/tests/golden/index.html"))
             .expect("regenerate page golden");
         return;
     }
@@ -375,11 +375,8 @@ fn a_placeholder_makes_the_page() {
     bundle(&inputs, &glue(), &out).expect("bundle");
     // Regenerate with SKEIN_UPDATE_GOLDENS=1 and this test alone.
     if std::env::var_os("SKEIN_UPDATE_GOLDENS").is_some() {
-        fs::copy(
-            out.join("index.html"),
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/golden/placeholder.html"),
-        )
-        .expect("regenerate placeholder golden");
+        fs::copy(out.join("index.html"), paths::package().join("src/tests/golden/placeholder.html"))
+            .expect("regenerate placeholder golden");
         return;
     }
     assert_eq!(fs::read(out.join("index.html")).expect("page"), include_bytes!("tests/golden/placeholder.html"));

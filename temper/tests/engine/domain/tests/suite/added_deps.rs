@@ -221,7 +221,10 @@ fn finish(driver: &mut Driver, run: &engine::Assignment) {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -486,7 +489,10 @@ fn a_cancelled_dependency_is_refused_by_name() {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -691,7 +697,10 @@ fn a_turn_committed_while_kept_resumes_in_the_transcript() {
         report,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     let engine::Event::Worker(engine::WorkerInput::Link {

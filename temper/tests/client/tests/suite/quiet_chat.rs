@@ -106,7 +106,10 @@ fn unrelated_run(world: &mut World<Temper, Joint>, tui: &mut Tui, sign_in: u64, 
         attempt,
         spent,
         jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"Release checked".as_slice().into() },
+            result: jig_domain_tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Release checked".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),

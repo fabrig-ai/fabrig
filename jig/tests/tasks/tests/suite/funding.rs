@@ -106,7 +106,10 @@ fn finite_pool_carves_reserves_and_posts_to_its_original_period_atomically() {
             &mut w,
             1,
             1,
-            End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: false
+            },
             30
         ),
         Reply::Acknowledged(Accepted::New)
@@ -135,7 +138,10 @@ fn a_period_retires_once_its_last_reservation_closes() {
     w.claim_task(1);
     w.terminal_cause(
         1,
-        End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: 12 },
     );
     w.settle(1);
@@ -165,12 +171,24 @@ fn a_new_period_funds_new_work_while_the_old_one_settles() {
     assert!(!ledger(&w, old).closed);
     assert_eq!(ledger(&w, fresh).numbers.reserved, 100);
     w.claim_task(1);
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
+    );
     w.settle(1);
     assert!(ledger(&w, old).closed);
     assert!(!ledger(&w, fresh).closed);
     w.claim_task(2);
-    w.terminal(2, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false });
+    w.terminal(
+        2,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
+    );
     w.settle(2);
     assert!(!ledger(&w, fresh).closed);
 }
@@ -192,7 +210,10 @@ fn priced_admissions_refuse_before_spending_and_adoption_carries_kept_turns() {
     let before = w.records.clone();
     assert!(matches!(turn(&mut w, 1, 1, 1, None, 20), Reply::Refused(problem) if problem.why == Refusal::Turn));
     assert_eq!(w.records, before);
-    let finish = End::Finished { result: TaskResult::Report { words: Box::new([2]) }, cancel_delegates: false };
+    let finish = End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: Box::new([2]) },
+        cancel_delegates: false,
+    };
     assert!(matches!(end(&mut w,1,1,finish.clone(),19),Reply::Refused(problem) if problem.why==Refusal::Turn));
     assert_eq!(w.records, before);
     assert_eq!(end(&mut w, 1, 1, finish, 30), Reply::Acknowledged(Accepted::New));
@@ -210,7 +231,10 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
             &mut w,
             1,
             1,
-            End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: false
+            },
             20
         ),
         Reply::Acknowledged(Accepted::New)
@@ -248,7 +272,12 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
             1,
             2,
             End::Finished {
-                result: TaskResult::Verdict { fields: Box::new([]), code: 99, words: Box::new([1]) },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    fields: Box::new([]),
+                    code: 99,
+                    words: Box::new([1])
+                },
                 cancel_delegates: false
             },
             0
@@ -259,7 +288,13 @@ fn priced_terminals_charge_but_live_delegates_park_without_a_try() {
     assert_eq!(w.record(1).tries().invalid, 1);
     w.advance();
     w.claim(1, 3);
-    w.terminal(1, End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true });
+    w.terminal(
+        1,
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
+    );
     w.complete_cancel();
     assert_eq!(ledger(&w, Funder::Period { project: 1, period: 0 }).numbers.spent_below, 20);
 }
@@ -296,7 +331,10 @@ fn a_claim_holds_only_its_capped_allowance_and_returns_the_unused_part() {
             &mut w,
             1,
             1,
-            End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+            End::Finished {
+                result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+                cancel_delegates: false
+            },
             15
         ),
         Reply::Acknowledged(Accepted::New)
@@ -310,8 +348,9 @@ fn a_claim_holds_only_its_capped_allowance_and_returns_the_unused_part() {
 #[test]
 fn oversized_terminal_does_not_charge_or_copy_and_sources_refuse_at_capacity() {
     for result in [
-        TaskResult::Report { words: vec![0; 1024].into_boxed_slice() },
+        TaskResult::Report { raised: Box::new([]), words: vec![0; 1024].into_boxed_slice() },
         TaskResult::Change {
+            raised: Box::new([]),
             connector: 1,
             kind: 2,
             resource: 3,
@@ -354,7 +393,10 @@ fn independent_referee_detects_omitted_ledger_save_and_settlement_posting() {
     w.claim_task(1);
     w.terminal_cause(
         1,
-        End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: 7 },
     );
     let before = w.records.clone();
@@ -384,7 +426,10 @@ fn delegate_expense_follows_task_funding_chain_once() {
     assert_eq!(turn(&mut w, 2, 2, 1, None, 8), Reply::Turn(Accepted::New));
     w.terminal_cause(
         2,
-        End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: 12 },
     );
     w.settle(2);
@@ -392,7 +437,10 @@ fn delegate_expense_follows_task_funding_chain_once() {
     w.restart();
     w.terminal_cause(
         1,
-        End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: 5 },
     );
     w.settle(1);

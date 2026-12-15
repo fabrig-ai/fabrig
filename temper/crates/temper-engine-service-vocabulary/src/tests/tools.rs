@@ -171,7 +171,7 @@ fn a_report_result_keeps_its_words() {
     assert_eq!(
         end,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"finished".as_slice().into() },
             cancel_delegates: false,
         }
     );
@@ -207,6 +207,7 @@ fn a_change_result_keeps_the_settled_resource() {
         end,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 1,
                 kind: 2,

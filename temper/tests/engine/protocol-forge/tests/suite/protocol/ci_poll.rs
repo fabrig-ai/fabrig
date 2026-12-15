@@ -1,10 +1,14 @@
-//! GitHub CI polling with the shipped paces, without delivery hints.
+//! GitHub CI polling with the shipped paces.
 use super::*;
 use skein_lib::Duration;
 use temper_limits_fixtures::small;
 
 /// Open a change whose first CI verdict arrives ninety seconds after production.
 pub(super) fn pending_github_change(passes: u32) -> (Protocol, Wall, Wall, u64) {
+    github_change_with_pending_ci(passes, Duration::from_secs(90))
+}
+
+pub(super) fn github_change_with_pending_ci(passes: u32, ci_time: Duration) -> (Protocol, Wall, Wall, u64) {
     let shipped = small().forge;
     assert_eq!(shipped.change_policy.stall, Duration::from_secs(30 * 60));
     let mut limits = temper_engine_forge_world::LIMITS;
@@ -12,8 +16,8 @@ pub(super) fn pending_github_change(passes: u32) -> (Protocol, Wall, Wall, u64) 
     limits.change_policy.stall = shipped.change_policy.stall;
     limits.resources_per_task = shipped.resources_per_task;
     let mut checks = skein_forge_kit::joint::checks(passes);
-    checks.latency_min = Duration::from_secs(90);
-    checks.latency_max = Duration::from_secs(90);
+    checks.latency_min = ci_time;
+    checks.latency_max = ci_time;
     let mut world = Protocol::github_with_limits(71, checks, &limits);
     world.adopt();
     let run = branch_name(b"temper/1/r1");
@@ -33,7 +37,7 @@ pub(super) fn pending_github_change(passes: u32) -> (Protocol, Wall, Wall, u64) 
     let pushed = world.wall();
     world.produce(b"temper/51");
     let head = world.branch(b"temper/51");
-    let verdict = Wall::from_nanos(pushed.as_nanos() + Duration::from_secs(90).as_nanos());
+    let verdict = Wall::from_nanos(pushed.as_nanos() + ci_time.as_nanos());
     assert_eq!(
         change_step(&mut world, 3, change::Status::Passed, Box::new([])),
         change::Decision::Effect(change::Effect::Open)

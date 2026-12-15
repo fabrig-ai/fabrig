@@ -159,7 +159,7 @@ pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decis
     let jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)) = record else { return };
     let tasks::Phase::Ended(ending) = &row.phase else { return };
     let report = match ending {
-        tasks::Ending::Done(tasks::TaskResult::Report { words }) => Some(words.as_ref()),
+        tasks::Ending::Done(tasks::TaskResult::Report { words, .. }) => Some(words.as_ref()),
         tasks::Ending::Done(_) | tasks::Ending::Failed { .. } | tasks::Ending::Cancelled { .. } => None,
     };
     let Some(escalation) = domain.forge.escalation(row.number).cloned() else { return };

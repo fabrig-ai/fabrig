@@ -15,6 +15,8 @@ requester concludes, `gatherings.md`. What
 is still open is listed in `README.md`, section 8.
 
 - [`record.md`](record.md): a task's record, its common fields and one part for its executor, and how it is stored.
+- [`inbox.md`](inbox.md): a task's durable inbox, how messages are admitted and held, and what runs read.
+- [`models.md`](models.md): an agent task's LLM choice and the LLM account its runs keep.
 - [`lifecycle-holds.md`](lifecycle-holds.md): failures and placed holds.
 - [`lifecycle-endings.md`](lifecycle-endings.md): added dependencies and ending a task.
 - [`history.md`](history.md): a task's timeline, its public acts and its tree's needs, newest first.
@@ -159,7 +161,8 @@ its executor (`record.md`):
 - **Its references:** tasks it may message beyond its requester and its
   delegates (`messages.md`, 5).
 - **Its executor** (2) and, for an agent, its **charter**: the role's
-  instructions, the models it allows, in order, its resolution in the
+  instructions, the models it allows, its order, its sub-agents and its
+  later (`models.md`, 6), their resolution in the
   catalogue (../engine/settings-catalogue.md, 1), the tools, the outcome it must produce, its default wake policy
   and waiting time, whether a run resumes its transcript or starts
   fresh, and which hosts may run it (../engine/executors.md, 1); and its **parts**, in
@@ -177,96 +180,8 @@ its executor (`record.md`):
   (../engine/settings.md, 4); each claim keeps the revision its run was prepared
   under. Every task keeps it, live and ended; only an agent task's holds
   its revision (../engine/settings.md, 3).
-- **Its LLM choice,** for an agent task, what its runs' LLMs are:
-  - *main:* a configured model, an effort among those the model
-    declares (`../../protocol/configuration-engine.md`, section 1) and a
-    speed (below); its runs use
-    it, and their check holds its most costly completion, at that speed's
-    prices (../authority-checks.md, 1.3);
-  - *sub-agents:* the models its runs' sub-agents may use, each with an
-    effort and a speed, among which smith chooses within a run (smith's
-    `domain/run.md`, 5.3);
-  - *account:* optionally, one LLM account its creator wants in
-    particular, within the account's uses (../accounts-uses.md, 1.3);
-  - *later:* optionally, a second main model with its effort and speed and the
-    sub-agents' models with theirs, which every run whose reasons hold no
-    `first` takes (`messages.md`, 6), the first choice going to the runs of its first
-    activation. It names no account: the task's preference covers both.
-    Without it, every run takes the one choice. A task whose charter resumes
-    takes none (`messages.md`, 6): a batch or an amendment giving one there is refused as
-    `Llm` with the fault `Charter`, naming its main model, and a run of a task
-    whose charter has come to resume since takes the first choice.
-
-  **An effort belongs to its model and is identified by its declared name,**
-  not its place in a list. A positional input names the effort in the
-  catalogue that interprets the request. Admission must find that name in
-  the bound charter's model too: the newest version for creation, the
-  task's version for a replacement choice. An explicit choice of a model
-  without efforts names no effort; this is not permission to choose the
-  first level when levels are added. A new positional choice may omit the
-  effort only if neither the catalogue model nor the bound model declares
-  levels. These rules apply independently to the main and each sub-agent
-  in the first and later choices. A task given no LLM choice is different:
-  it continues to take its charter's defaults (below). The task keeps the
-  admitted names with its choice (`../../protocol/store/records.md`, 1).
-  Its run, its saved state and its document read those names, even if a
-  level has since left the catalogue. An authority-only amendment does
-  not readmit the effort under today's declaration. A replacement choice
-  is compared by meaning: the same position can name a different effort,
-  and the same effort can arrive at a different position. A prepared run
-  keeps its own selection until it ends (../engine/settings.md, 4).
-
-  A model's **speed** in a choice, its main's, each sub-agent's and
-  its `later`'s alike, is one of the faster speeds the model declares,
-  by its own name and never an `also` (../engine/settings-catalogue.md,
-  1), or `standard`, or none. A name or `standard` is taken as it is;
-  none takes the speed the charter's resolution gives the model: the
-  charter's speed for it, else the model's default speed, else the
-  provider's standard speed (../engine/executors.md, 1). It is kept by
-  its name, at most 32 bytes, never by its position among the model's
-  speeds, so that a reordered list moves no choice. It is checked as an
-  effort is, against the speeds its model declares in the charter
-  version the check reads (../engine/settings.md, 3): at a batch, the
-  newest; at an amendment, the task's; at a move, the newest, a task
-  whose named speed the newest version's model doesn't declare staying
-  on its revision (../engine/settings.md, 4); and on a restore, the
-  task's. `standard` and none always pass. A speed its model doesn't
-  declare is refused as `Llm` with the fault `Speed`, naming the model;
-  a client words it with the model's speeds, which `me` carries
-  (`../../client/domain/contract/documents.md`, 1). A faster speed costs
-  more, and only a choice, a charter or a model's default asks for one:
-  nothing else in the core chooses it.
-
-  Its creator gives it, or a template does
-  (`../../protocol/configuration-templates.md`, 1), each model within the task's
-  authority (../authority.md, section 3). A task given none keeps none: each
-  of its runs' checks takes its models from its charter, within its
-  authority, the first it can use its main and the others its sub-agents'
-  (../accounts-uses.md, 1.3); each takes the effort its charter selects, or else
-  its model's default (`effort`, `../../protocol/configuration-engine.md`, section 1),
-  or none where it declares none, which leaves its LLM provider's default,
-  and the speed its charter's resolution gives the model. Its document shows what its next run would take
-  (`../../client/domain/contract/documents.md`, 1). A batch or an amendment that
-  leaves such a task with an authority allowing none of its charter's
-  models is refused, naming the charter's first.
-  A `later` is checked as the first choice is, model by model: within the
-  task's authority at its batch or amendment, within its charter's models
-  and their declared efforts and speeds at each run's check, and again on a restore.
-  A task keeps the choice it was given, and only an amendment changes it,
-  whole, its `later` with it: one giving a choice without `later` leaves the
-  task none (`changes.md`).
-  Configuration templates choose models, efforts and speeds; they never name an
-  account. Runtime requests supply the optional account preference.
-- **Its account:** the LLM account its runs use for its main model's LLM
-  provider, chosen at its first run's check and kept from run to run,
-  so that a conversation stays on one account's cache and replay, until
-  a change of its payer or of that LLM provider chooses again
-  (../accounts-uses.md, 1.3), as its first run to take a `later` on another LLM
-  provider does. The accounts its sub-agents use are each run's,
-  recorded in its claim (../engine/executors.md, 1, step 3). This kept number is separate
-  from the creator's optional preference. Only a successful claim changes it,
-  in the same decision as its reservation and phase; a refused claim leaves
-  it unchanged, and clearing the optional preference alone retains it.
+- **Its LLM choice** and **its account,** for an agent task: what its
+  runs' LLMs are and the LLM account they keep (`models.md`).
 - **Its authority** (../authority.md, section 3), and the numbers kept
   against it: spent by itself, spent by the ended tasks it funded,
   reserved for the live tasks it funds, and who funded its own budget.
@@ -559,7 +474,7 @@ worst case (../engine/README.md, section 7):
   schema's ceiling), never from a result's bytes, so a result's byte
   bound may grow without moving what the store can hold of a verdict;
 - messages and bytes per inbox, and a message's bytes, within what a run
-  reads (`messages.md`, 2);
+  reads (`inbox.md`, 1);
 - subscriptions, references, holds and saved resources per task; an
   `introduce` that needs a new place past `tasks.references` is refused
   `Busy`, with cause `References` and the bound. A move that needs such

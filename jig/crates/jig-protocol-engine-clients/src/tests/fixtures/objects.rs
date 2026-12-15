@@ -119,6 +119,7 @@ pub fn person_goal() -> t::New {
 
 pub fn failed_result() -> d::ResultDoc {
     d::ResultDoc {
+        raised: Box::default(),
         acts: List::with_capacity(0),
         task: chip(),
         contract: d::ContractLine::Report { words: 53 },

@@ -145,6 +145,25 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   stock's standing roles, take charter 13's policy, its models, hosts,
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
+  Under every policy, a delegate's raised result wakes its requester at
+  once (jig's `domain/tasks/messages.md`, 3), so charter 5's coordinator
+  hears a change that raised lines even when it is its last.
+- **What the stock's words do with `raised`** (`../../domain/agent/charter.md`,
+  3): charter 2 leaves documents to the project's convention, the
+  design's decisions staying the designer's: it edits a document where
+  its spec or the project's guide has it do so, and gives in `raised`,
+  one line each naming the document and section, each place where what
+  it built departs from the design or its spec and each sentence it
+  found false in a document it read, leaving it out when there is none.
+  Charter 5's coordinator reads every raised result and, for each line,
+  fixes the design, records the departure as the project keeps design,
+  or amends what follows, noting each as handled in its report note; its
+  designer marks no change `wake` for that alone. Charter 5 runs nothing
+  itself: its `deliver` runs the project's `deliver` check where the
+  project has one, and it fixes what the check refuses and delivers
+  again (`../../domain/agent/tools.md`, 4). A goal running when these
+  words land keeps the charter it started with, its settings revision's
+  (jig's `domain/engine/settings.md`, 3).
 - **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
   `chat`, takes charter 2's hosts and tools, its `shell` included,
   wherever they are read, and keeps its own models (8) and host
@@ -461,11 +480,12 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   the effort its charter gives that model, else the model's default
   (jig's `domain/accounts-uses.md`, 1.3):
 
-  | Charter | First choices, in order | Then |
-  |---|---|---|
-  | charters 5 (goal) and 11 (Ask temper) | `claude-opus-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol` | the rest |
-  | charters 2 (implementer) and 4 (reviewer) | `gpt-6.2-sol`, `claude-sonnet-5-5` | the rest |
-  | every other stock charter, the chat's among them | `claude-opus-5-5`, `gpt-6.2-sol` | the rest |
+  | Charter | First choices, in order | Later | Then |
+  |---|---|---|---|
+  | charter 5 (goal) | `claude-opus-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol` | `claude-opus-5-5`, `gpt-6.2-astra` | the rest |
+  | charter 11 (Ask temper) | `claude-opus-5-5`, `gpt-6.2-astra`, `gpt-6.2-sol` | none | the rest |
+  | charters 2 (implementer) and 4 (reviewer) | `gpt-6.2-sol`, `claude-sonnet-5-5` | none | the rest |
+  | every other stock charter, the chat's among them | `claude-opus-5-5`, `gpt-6.2-sol` | none | the rest |
 
   Charter 5 gives Opus 5.5 and GPT-6.2 Astra `xhigh` where the
   catalogue's model takes it, Astra `high` otherwise, and Astra the
@@ -477,6 +497,20 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   the goal agent, Ask temper and chats, and Sonnet 5.5 for
   implementers and reviewers. A catalogue holding none of a charter's first
   choices starts with its lowest-numbered active model.
+- **Charter 5's later phase** (`../../draft/charter-models.md`, 12; jig's
+  `domain/tasks/models.md`, 6), the *Later* column, is the order of every
+  run of a goal after its first activation's, its coordinator's: Opus
+  5.5 and GPT-6.2 Astra at `high` where the catalogue's model takes it,
+  else at the model's default, each at the speed its first phase gives
+  it, Astra `standard`; then the rest, as its first order takes it. A
+  catalogue holding neither leaves charter 5 no `later`. No stock
+  charter names `subagents`, so each run's
+  sub-agents are its phase's order but its main, and only charter 5
+  has a `later`; the chat's charter 17 keeps its own models, none of
+  charter 2's (3). So on a Claude account alone a goal designs on Opus
+  5.5 `xhigh` and coordinates on Opus 5.5 `high`, and on a ChatGPT
+  account alone on Astra at `xhigh`, then `high`, the account kept
+  across the phases (jig's `domain/tasks/models.md`, 7).
   A release whose models differ gives new defaults, which make a revision
   recorded as the release's (jig's `domain/engine/settings-store.md`, 1); a model a
   person changed or turned off stays as they left it.
@@ -505,7 +539,14 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   release's, with no proposal (jig's `domain/engine/settings-store.md`, 1): new
   work takes it, running work keeps the revision it runs under (jig's
   `domain/engine/settings.md`, 3), and the release's notes name each default
-  it changed. A setting a deployment changed keeps its change; a reset
+  it changed. An overlay follows each member of its charter's default
+  it doesn't name (jig's `domain/engine/overlays.md`, 1), so a
+  deployment whose overlay of charter 5 replaces its `model` or
+  `alternatives` and not its `later` takes the release's `later` for
+  its later runs: the release's notes say so, `upgrade --check` lists
+  each such overlay (`../binaries-box.md`, 2), and `"later": null` in
+  the overlay keeps the charter one phase (the user, 2026-12-14). A
+  setting a deployment changed keeps its change; a reset
   removes the stored change, as a change of its own, and the setting
   follows the default again. Before upgrading a deployment that pins a
   retired model, use `upgrade --check` and retarget it or explicitly keep

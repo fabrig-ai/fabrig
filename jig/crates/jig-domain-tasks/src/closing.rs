@@ -360,6 +360,10 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
         || match ended.executor() {
             Executor::Person(_) => true,
             Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => false,
+        }
+        || match &ending {
+            Ending::Done(result) => !result.raised().is_empty(),
+            Ending::Failed { .. } | Ending::Cancelled { .. } => false,
         };
     ended.placed = None;
     if let Some(part) = ended.procedure_mut() {
@@ -560,8 +564,8 @@ fn ending_words(ending: &Ending) -> &[u8] {
     match ending {
         Ending::Done(TaskResult::Job { .. }) => &[],
         Ending::Done(
-            TaskResult::NoChange { words }
-            | TaskResult::Report { words }
+            TaskResult::NoChange { words, .. }
+            | TaskResult::Report { words, .. }
             | TaskResult::Verdict { words, .. }
             | TaskResult::Change { words, .. },
         ) => words.as_ref(),

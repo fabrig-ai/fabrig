@@ -19,7 +19,7 @@ const NAMES: [&[u8]; 4] = [b"openai-first", b"openai-second", b"anthropic", b"th
 const FUNDER: tasks::Funder = tasks::Funder::Period { project: 1, period: 1 };
 const EMPTY: RunWait = RunWait::Account { account: None, source: None, why: accounts::WaitWhy::Empty };
 
-fn fixture(named: bool) -> (Core, Limits) {
+pub(super) fn fixture(named: bool) -> (Core, Limits) {
     fixture_with_models(named, tasks::Models::ALL, true)
 }
 fn fixture_with_models(named: bool, allowed: tasks::Models, resolve: bool) -> (Core, Limits) {
@@ -103,7 +103,7 @@ fn named_choice() -> tasks::LlmChoice {
         subagents: Box::new([]),
     }
 }
-fn key(core: &mut Core, limits: &Limits, provider: u32) {
+pub(super) fn key(core: &mut Core, limits: &Limits, provider: u32) {
     account(core, limits, accounts::Event::Want);
     let mut out = Queue::uncapped();
     accounts::step(
@@ -565,6 +565,82 @@ fn a_move_requires_an_authorized_model_and_counts_incompatibility() {
     assert_eq!(core.tasks.incompatible_charters(core::slice::from_ref(&newest), 1), (Box::<[u64]>::from([TASK]), 0));
     send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), catalogue });
     assert!(!core.tasks.may_move(TASK));
+    send_task(&mut core, &limits, tasks::Event::MoveToNewest { from: None });
+    assert_eq!(core.tasks.task(TASK).unwrap().settings.task, 1);
+}
+
+/// Disjoint orders, with the first order's model at catalogue index 0.
+pub(super) fn with_later(core: &Core, main: usize) -> Charter {
+    let mut charter = core.charter(1).unwrap().clone();
+    let rows = &core.settings.configured().models;
+    charter.policy.resume = false;
+    charter.policy.alternatives = Box::default();
+    charter.policy.later = Some(Box::new(charters::CharterLater {
+        model: rows[main].clone(),
+        alternatives: Box::default(),
+        subagents: None,
+    }));
+    charter
+}
+
+pub(super) fn install_charter(core: &mut Core, limits: &Limits, charter: Charter) {
+    let settings = core.settings.configured();
+    let models = charters::one_models(&charter, 1, settings);
+    let catalogue = charters::catalogue(settings);
+    *core.settings.current_mut().test_charter_mut(1) = charter;
+    send_task(core, limits, tasks::Event::Charters { newest: 1, charters: Box::new([models]), catalogue });
+}
+
+#[test]
+fn creation_and_amendment_name_the_first_model_of_the_denied_phase() {
+    let (mut core, limits) = fixture(false);
+    let charter = with_later(&core, 1);
+    install_charter(&mut core, &limits, charter);
+    let mut row = new_row(&core, 2, FUNDER, None);
+    let only_first = tasks::Models::Named(1);
+    row.authority.models = only_first;
+    let denied = tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority };
+    assert_eq!(core.resolve_llm(&limits, &[row], &[]), Err(tasks::Problem::new(Some(2), denied)));
+
+    let mut authority = core.tasks.task(TASK).unwrap().authority.clone();
+    authority.models = only_first;
+    let mut out = Queue::uncapped();
+    tasks::step(
+        &mut core.tasks,
+        &Env { now: Time::ZERO, wall: Wall::EPOCH, limits: limits.tasks },
+        tasks::Event::Amend {
+            reads_project: false,
+            reply_to: ReplyTo::new(HOST),
+            by: tasks::Party::Person(1),
+            places: Box::default(),
+            operation: tasks::Amend {
+                funder: None,
+                task: TASK,
+                message: 1,
+                stop_run: false,
+                amendment: Box::new(tasks::Amendment {
+                    authority: Some(authority),
+                    ..fixtures::unchanged(b"first only")
+                }),
+            },
+        },
+        &mut out,
+    );
+    let refusal = out.iter().find_map(|request| {
+        if let tasks::Request::Refused { problem, .. } = request { Some(problem.why) } else { None }
+    });
+    assert_eq!(refusal, Some(denied));
+}
+
+#[test]
+fn a_move_checks_the_new_charters_later_order() {
+    let (mut core, limits) = fixture_with_models(false, tasks::Models::Named(1), true);
+    let settings = core.settings.configured();
+    let held = charters::one_models(core.charter(1).unwrap(), 1, settings);
+    let newest = charters::one_models(&with_later(&core, 1), 2, settings);
+    let catalogue = charters::catalogue(settings);
+    assert_eq!(core.tasks.incompatible_charters(core::slice::from_ref(&newest), 1), (Box::<[u64]>::from([TASK]), 0));
+    send_task(&mut core, &limits, tasks::Event::Charters { newest: 2, charters: Box::new([held, newest]), catalogue });
     send_task(&mut core, &limits, tasks::Event::MoveToNewest { from: None });
     assert_eq!(core.tasks.task(TASK).unwrap().settings.task, 1);
 }

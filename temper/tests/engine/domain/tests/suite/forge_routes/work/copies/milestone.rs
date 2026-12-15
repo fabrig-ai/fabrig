@@ -323,7 +323,7 @@ fn milestone_accept_resumes_on_its_live_session_after_the_gathering_and_after_on
     let row = world.store.rows.get(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(milestone))));
     assert!(
         matches!(row, Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row))))
-        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words }))
+        if matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words , .. }))
             if words.as_ref() == b"Concluded: 0 done, 0 failed, 3 cancelled.")),
         "{row:?}"
     );
@@ -488,7 +488,7 @@ pub(super) fn land_goal(world: &mut World, first: u64) -> (u64, String) {
     goal_landing::finish_run(
         world,
         &goal,
-        tasks::TaskResult::Report { words: b"Implemented the layout".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Implemented the layout".as_slice().into() },
     );
     let closer = (0..BOUND)
         .find_map(|_| {

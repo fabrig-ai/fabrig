@@ -961,12 +961,10 @@ fn check_llm(
         check(domain, executor, revision, authority, choice, ChoiceSource::Kept(old.effort_names))?;
         return Ok(None);
     }
-    if let crate::Executor::Agent { charter } = executor
-        && let Some(models) = domain.charter_models(charter, revision)
-        && !crate::llm::any_allowed(models, authority.models)
-        && let Some(first) = models.first()
+    if old.llm.is_none()
+        && let crate::Executor::Agent { charter } = executor
     {
-        return Err(Refusal::Llm { model: *first, why: crate::LlmFault::Authority });
+        domain.check_default_llm(charter, revision, authority.models)?;
     }
     Ok(None)
 }

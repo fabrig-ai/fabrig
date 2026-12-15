@@ -336,6 +336,7 @@ pub(crate) fn finish_resolution_words(world: &mut World, resolution: &engine::As
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,

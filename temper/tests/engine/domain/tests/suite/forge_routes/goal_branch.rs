@@ -675,7 +675,7 @@ fn a_goals_end_keeps_its_own_branch() {
         goal.attempt,
         1,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -945,8 +945,16 @@ fn finish_current_task(world: &mut World, task: u64, result: &tasks::TaskResult)
 
 fn finish_siblings(world: &mut World, goal: &engine::Assignment) {
     let sibling = world.assigned.iter().rev().find(|run| run.task != goal.task).expect("sibling producer").task;
-    finish_current_task(world, sibling, &tasks::TaskResult::NoChange { words: b"No further change".as_slice().into() });
-    finish_current_task(world, goal.task, &tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    finish_current_task(
+        world,
+        sibling,
+        &tasks::TaskResult::NoChange { raised: Box::new([]), words: b"No further change".as_slice().into() },
+    );
+    finish_current_task(
+        world,
+        goal.task,
+        &tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     world.until(Until::Ready);
     world.close();
 }

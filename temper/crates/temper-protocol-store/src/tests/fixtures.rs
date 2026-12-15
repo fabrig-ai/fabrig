@@ -1058,6 +1058,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: top::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([top::GateRemark { number: 23, head: [24; 32], words: Box::new([25]) }]),

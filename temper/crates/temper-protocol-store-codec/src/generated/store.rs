@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x5b, 0xd9, 0x0b, 0x09, 0x4a, 0xf0, 0x62, 0x7c, 0xa0, 0xdb, 0xa0, 0x0f, 0x3c, 0x51, 0x33, 0xeb, 0x32, 0xc2, 0x15,
-    0x07, 0x32, 0x8d, 0x2c, 0xb9, 0xb0, 0xb4, 0xc8, 0x61, 0xbb, 0x2d, 0xe3, 0x92,
+    0x8e, 0x71, 0x46, 0x8d, 0xcf, 0x2b, 0x30, 0x9c, 0x69, 0x1d, 0x3b, 0x2e, 0xab, 0xfb, 0xe4, 0x68, 0xb4, 0xca, 0xb0,
+    0x84, 0xab, 0xd9, 0xa2, 0x43, 0x79, 0xb7, 0x9b, 0xe8, 0xf1, 0x33, 0xde, 0x5e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -465,6 +465,7 @@ pub struct Limits {
     pub change_hot_temper_dir_fault_some: u32,
     pub change_hot_owner_words_some: u32,
     pub change_hot_child_recipes: u32,
+    pub change_hot_raised: u32,
     pub subscriber_goal_tasks_some: u32,
     pub subscriber_paths: u32,
     pub subscriber_paths_item: u32,
@@ -1009,6 +1010,7 @@ pub const CEILINGS: Limits = Limits {
     change_hot_temper_dir_fault_some: 65_536,
     change_hot_owner_words_some: 4_096,
     change_hot_child_recipes: 2_048,
+    change_hot_raised: 524_288,
     subscriber_goal_tasks_some: 65_536,
     subscriber_paths: 1_024,
     subscriber_paths_item: 4_096,
@@ -1553,6 +1555,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "change_hot_temper_dir_fault_some",
     "change_hot_owner_words_some",
     "change_hot_child_recipes",
+    "change_hot_raised",
     "subscriber_goal_tasks_some",
     "subscriber_paths",
     "subscriber_paths_item",
@@ -2101,6 +2104,7 @@ impl Limits {
             self.change_hot_temper_dir_fault_some,
             self.change_hot_owner_words_some,
             self.change_hot_child_recipes,
+            self.change_hot_raised,
             self.subscriber_goal_tasks_some,
             self.subscriber_paths,
             self.subscriber_paths_item,
@@ -2650,6 +2654,7 @@ impl Limits {
             change_hot_temper_dir_fault_some: self.change_hot_temper_dir_fault_some.min(most),
             change_hot_owner_words_some: self.change_hot_owner_words_some.min(most),
             change_hot_child_recipes: self.change_hot_child_recipes.min(most),
+            change_hot_raised: self.change_hot_raised.min(most),
             subscriber_goal_tasks_some: self.subscriber_goal_tasks_some.min(most),
             subscriber_paths: self.subscriber_paths.min(most),
             subscriber_paths_item: self.subscriber_paths_item.min(most),
@@ -3207,6 +3212,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::CHANGE_HOT_TEMPER_DIR_FAULT,
     paths::CHANGE_HOT_OWNER_WORDS,
     paths::CHANGE_HOT_CHILD_RECIPES,
+    paths::CHANGE_HOT_RAISED,
     paths::SUBSCRIBER_GOAL_TASKS,
     paths::SUBSCRIBER_PATHS,
     paths::SUBSCRIBER_PATHS,
@@ -5787,6 +5793,8 @@ pub mod paths {
     pub const CHANGE_HOT_CHECKS: Path = Path::new("ChangeHot.checks");
     pub const CHANGE_HOT_DIRECT_APPROVALS: Path = Path::new("ChangeHot.direct_approvals");
     pub const CHANGE_HOT_LAND: Path = Path::new("ChangeHot.land");
+    pub const CHANGE_HOT_RAISED: Path = Path::new("ChangeHot.raised");
+    pub const CHANGE_HOT_RAISED_CUT: Path = Path::new("ChangeHot.raised_cut");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -48496,6 +48504,8 @@ pub struct ChangeHot {
     pub checks: Option<HeadChecks>,
     pub direct_approvals: Option<DirectApprovals>,
     pub land: Option<DirectLand>,
+    pub raised: Box<[u8]>,
+    pub raised_cut: u64,
 }
 
 // Record: ChangeHot.
@@ -48604,11 +48614,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 99 },
         skein_codec::bounds::Node::Named("DirectLand"),
         skein_codec::bounds::Node::Option { item: 101 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100, 102] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, change_hot_raised) },
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100, 102, 103, 104] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2549;
+    pub const ENCODED_AT_ZERO: u64 = 2561;
 }
 
 impl Record for ChangeHot {
@@ -48692,6 +48704,8 @@ impl Record for ChangeHot {
         field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::CHANGE_HOT_CHECKS)?;
         field::write(field::Optional { item: field::Nested }, &self.direct_approvals, limits, out, paths::CHANGE_HOT_DIRECT_APPROVALS)?;
         field::write(field::Optional { item: field::Nested }, &self.land, limits, out, paths::CHANGE_HOT_LAND)?;
+        field::write(field::Text { limit: limits.change_hot_raised.min(CEILINGS.change_hot_raised) }, &self.raised, limits, out, paths::CHANGE_HOT_RAISED)?;
+        field::write(field::U64, &self.raised_cut, limits, out, paths::CHANGE_HOT_RAISED_CUT)?;
         Ok(())
     }
 
@@ -48756,6 +48770,8 @@ impl Record for ChangeHot {
             checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHECKS)?,
             direct_approvals: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_DIRECT_APPROVALS)?,
             land: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_LAND)?,
+            raised: field::read(field::Text { limit: limits.change_hot_raised.min(CEILINGS.change_hot_raised) }, limits, reader, paths::CHANGE_HOT_RAISED)?,
+            raised_cut: field::read(field::U64, limits, reader, paths::CHANGE_HOT_RAISED_CUT)?,
         })
     }
 }
@@ -56315,7 +56331,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2550;
+    pub const ENCODED_AT_ZERO: u64 = 2562;
 }
 
 impl Record for Value {
@@ -56498,7 +56514,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2552;
+    pub const ENCODED_AT_ZERO: u64 = 2564;
 }
 
 impl Record for Row {
@@ -57784,6 +57800,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.change_hot_temper_dir_fault_some,
     CEILINGS.change_hot_owner_words_some,
     CEILINGS.change_hot_child_recipes,
+    CEILINGS.change_hot_raised,
     CEILINGS.subscriber_goal_tasks_some,
     CEILINGS.subscriber_paths,
     CEILINGS.subscriber_paths_item,

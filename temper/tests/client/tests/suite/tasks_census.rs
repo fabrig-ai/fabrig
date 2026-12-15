@@ -41,7 +41,7 @@ fn tasks_census_matches_the_project_summary_across_all_phases() {
         driver,
         ended,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Finished".as_slice().into() },
             cancel_delegates: false,
         },
     );

@@ -18,6 +18,12 @@ pub fn overlaid(default: &Charter, overlay: &Overlay) -> Charter {
     if let Some(field) = &overlay.alternatives {
         value.policy.alternatives.clone_from(field);
     }
+    if let Some(field) = &overlay.subagents {
+        value.policy.subagents.clone_from(field);
+    }
+    if let Some(field) = &overlay.later {
+        value.policy.later.clone_from(field);
+    }
     if let Some(field) = &overlay.inspect {
         value.policy.inspect = *field;
     }

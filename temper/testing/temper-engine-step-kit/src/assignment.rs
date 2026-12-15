@@ -9,6 +9,7 @@ use temper_engine_domain_boundary::{Assignment, BriefBody, BriefKind, BriefSecti
 #[must_use]
 pub fn held_assignment() -> Assignment {
     Assignment {
+        requester: jig_domain_tasks::Party::Person(1),
         confined: false,
         in_work: false,
         task: 1,
@@ -55,6 +56,8 @@ pub fn held_assignment() -> Assignment {
                     speed: None,
                 },
                 alternatives: Box::new([]),
+                subagents: None,
+                later: None,
                 inspect: false,
                 modify: false,
                 shell: false,

@@ -235,7 +235,11 @@ fn land_nested_goal(world: &mut World, milestone: u64, branch: &[u8], key: u8, c
     ways::landed(world, change);
 
     let at = world.assigned.len();
-    finish_run(world, &run, tasks::TaskResult::Report { words: b"The example is ready.".as_slice().into() });
+    finish_run(
+        world,
+        &run,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"The example is ready.".as_slice().into() },
+    );
     let closer = wait_for_closer(world, goal);
     let landing = goal_closer::wait_landing(world, closer);
     let row = change_row(world, landing);
@@ -340,7 +344,7 @@ fn begin_landing(world: &mut World, way: &[u8], approvals: Option<u32>) -> Landi
     finish_run(
         world,
         &goal_run,
-        tasks::TaskResult::Report { words: b"The second example is ready.".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"The second example is ready.".as_slice().into() },
     );
     let closer = wait_for_closer(world, goal);
     let task = goal_closer::wait_landing(world, closer);

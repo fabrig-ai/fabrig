@@ -226,13 +226,13 @@ impl SummaryResult {
                     None => &[],
                 },
             ),
-            TaskResult::Report { words } => (SummaryResultKind::Report, words.as_ref()),
+            TaskResult::Report { words, .. } => (SummaryResultKind::Report, words.as_ref()),
             TaskResult::Verdict { code, words, .. } => (SummaryResultKind::Verdict { code: *code }, words.as_ref()),
             TaskResult::Change { connector, kind, resource, title, .. } => (
                 SummaryResultKind::Change { connector: *connector, kind: *kind, resource: *resource },
                 title.words.as_ref(),
             ),
-            TaskResult::NoChange { words } => (SummaryResultKind::NoChange, words.as_ref()),
+            TaskResult::NoChange { words, .. } => (SummaryResultKind::NoChange, words.as_ref()),
             TaskResult::Failure { reason } => (SummaryResultKind::Failed, reason.as_ref()),
         };
         let (words, words_cut) = text(words);

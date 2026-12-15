@@ -329,12 +329,13 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
         kept.artifact = artifact;
     }
     let attempt = attempt.expect("timer's retained job");
+    let suite_completed = actions::suite_idle(repository, commit);
     crate::hooks::notify(
         domain,
         env,
         id,
         crate::hooks::Hook::job(
-            crate::api::Ended { job: crate::api::JobRef { run, job, attempt }, commit, state },
+            crate::api::Ended { job: crate::api::JobRef { run, job, attempt }, commit, state, suite_completed },
             env.limits.ci,
         ),
     );

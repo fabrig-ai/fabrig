@@ -533,6 +533,7 @@ pub(super) fn finish_producer_edit(
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Update repository".as_slice().into()),
                 connector,
                 kind,

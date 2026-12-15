@@ -14,7 +14,10 @@ fn task_with_stored_parent(subscriptions: Box<[tasks::Subscription]>) -> Box<Tas
     let mut parent = core.tasks.task(1).unwrap().clone();
     parent.number = PARENT;
     parent.root = PARENT;
-    parent.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    parent.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     let mut child = parent.clone();
     child.number = CHILD;
     child.requester = tasks::Party::Task(PARENT);

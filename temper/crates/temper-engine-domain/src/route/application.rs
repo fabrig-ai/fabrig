@@ -159,8 +159,8 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     owner: DRAFTER_NOTES_OWNER,
                     charter: super::trials::DRAFTER_CHARTER,
                 })));
-                if domain.rehearsal.is_some() {
-                    domain.rehearsal = Some(true);
+                if let Some(rehearsal) = &mut domain.rehearsal {
+                    rehearsal.opened = true;
                 }
             }
         }

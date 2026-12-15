@@ -244,7 +244,11 @@ fn delegate_change(world: &mut World, run: &engine::Assignment, call: u64, words
 
 fn open_goal_branch(world: &mut World, goal: &Goal) -> (u64, engine::Assignment) {
     let at = world.assigned.len();
-    finish_run(world, &goal.run, tasks::TaskResult::Report { words: b"The example is ready.".as_slice().into() });
+    finish_run(
+        world,
+        &goal.run,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"The example is ready.".as_slice().into() },
+    );
     for _ in 0..STAGING_TICKS {
         if live_task(world, goal.run.task).closer.is_some() {
             break;

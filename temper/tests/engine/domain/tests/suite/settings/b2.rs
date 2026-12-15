@@ -294,6 +294,19 @@ fn chat_in(config: [engine::Config; 2]) -> (Driver, engine::Assignment) {
     (driver, chat)
 }
 
+fn approve(driver: &mut Driver, worker: &engine::Assignment) {
+    finish(
+        driver,
+        worker,
+        tasks::TaskResult::Verdict {
+            code: 1,
+            fields: Box::new([]),
+            words: b"Approved".as_slice().into(),
+            raised: Box::new([]),
+        },
+    );
+}
+
 fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: u64, restart: &engine::Config) {
     let mut change = engine::ChangeCall::words(b"Repair twice, then land".as_slice().into(), None);
     change.recipe = Some(b"change".as_slice().into());
@@ -344,6 +357,7 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
         workers.push(worker.task);
         let pushed = push_checked(driver, &worker, &branch, round == 0, round == 2);
         let result = tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
             connector: 1,
             kind: 2,
@@ -368,11 +382,7 @@ fn repair_change(driver: &mut Driver, coordinator: &engine::Assignment, number: 
     workers.sort_unstable();
     workers.dedup();
     assert_eq!(workers.len(), 4, "producer, two distinct repairs and one review");
-    finish(
-        driver,
-        &worker,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
-    );
+    approve(driver, &worker);
     for _ in 0..30 {
         for stored in driver.store.rows.values() {
             if let Record::Forge { row } = stored
@@ -637,7 +647,11 @@ pub(super) fn changes_without_settings_or_message() {
             temper_engine_smith::charter(&settings).grants.host_tools.iter().any(|tool| tool.name.as_ref() == name)
         );
     }
-    finish(&mut driver, &settings, tasks::TaskResult::Report { words: b"Settings read".as_slice().into() });
+    finish(
+        &mut driver,
+        &settings,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Settings read".as_slice().into() },
+    );
     assert_ne!(chat.run.authority.tools.0 & core::ToolFamilies::JIG.message.0, 0);
     let coordinator = delegate(&driver, chat.task, b"Land a change", 5, 11 * K);
     let coordinator = driver.recipe_member(chat.task, b"coordinator", coordinator);
@@ -673,9 +687,15 @@ pub(super) fn story() {
     };
     let advisor = assigned(&driver, made[0].task).expect("advisor run");
     let report = [b'a'; 512];
-    finish(&mut driver, &advisor, tasks::TaskResult::Report { words: report.as_slice().into() });
+    finish(&mut driver, &advisor, tasks::TaskResult::Report { raised: Box::new([]), words: report.as_slice().into() });
     wait_retired(&mut driver, advisor.task);
-    assert!(inbox(&driver, chat.task, advisor.task, &tasks::MessageKind::Result(tasks::ResultKind::Report), &report));
+    assert!(inbox(
+        &driver,
+        chat.task,
+        advisor.task,
+        &tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }),
+        &report
+    ));
     let first = delegate(&driver, chat.task, b"D1", 5, 11 * K);
     let first = driver.recipe_member(chat.task, b"coordinator", first);
     let engine::CallAnswer::Delegated(made) =
@@ -734,7 +754,8 @@ pub(super) fn story() {
     )), "the person answered the forwarded question");
     assert!(inbox(&driver, first.task, chat.task, &tasks::MessageKind::Answer { question }, b"Go ahead"));
     repair_change(&mut driver, &first, 46, &configuration());
-    finish(&mut driver, &first, tasks::TaskResult::Report { words: b"D1 landed".as_slice().into() });
+    let words = b"D1 landed".as_slice().into();
+    finish(&mut driver, &first, tasks::TaskResult::Report { words, raised: Box::new([]) });
     // The coordinator's ending follows its change's rate-limited branch release.
     let ended = Key::Core(core::Key::Tasks(tasks::Key::Ended(first.task)));
     for _ in 0..30 {
@@ -804,16 +825,12 @@ pub(super) fn reviewer() {
         "{answer:?}"
     );
     assert_eq!(driver.store.header().tasks, 2, "refused delegation creates no task");
-    finish(
-        &mut driver,
-        &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
-    );
+    approve(&mut driver, &review);
     assert!(inbox(
         &driver,
         chat.task,
         review.task,
-        &tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 1, fields: Box::new([]) }),
+        &tasks::MessageKind::Result(tasks::ResultKind::Verdict { raised: Box::new([]), code: 1, fields: Box::new([]) }),
         b"Approved"
     ));
 }

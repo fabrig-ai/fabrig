@@ -13,7 +13,7 @@ party reads is therefore never lost by a crash.
 | Read | From |
 |---|---|
 | `me` | live state |
-| `task_text{n, field, from}`: specification words, effective instructions or kept report words, a UTF-8 chunk | live task source, or its retained owner row |
+| `task_text{n, field, from}`: specification words, effective instructions or kept report words, the last followed by its raised lines (`../../../domain/tasks/lifecycle.md`, 7) under a line `Raised:`, each as `- LINE`, a UTF-8 chunk | live task source, or its retained owner row |
 | `task{n}`; `proposal{key}`; an escalation; a question; a person task | live state, or the store once ended or decided |
 | a result | the store, or live state while a stub names it |
 | a task's history, a page, for it or its subtree | the store |

@@ -65,7 +65,7 @@ fn a_director_waits_in_its_run_with_a_live_delegate() {
 fn a_waiting_director_and_its_delegate_end_with_their_reports() {
     let (mut driver, director, a) = delegated();
     for (run, words) in [(&a, b"Scope reported".as_slice()), (&director, b"Direction reported".as_slice())] {
-        finish_task(&mut driver, run, tasks::TaskResult::Report { words: words.into() });
+        finish_task(&mut driver, run, tasks::TaskResult::Report { raised: Box::new([]), words: words.into() });
         let Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
             driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(run.task))))
         else {
@@ -73,7 +73,10 @@ fn a_waiting_director_and_its_delegate_end_with_their_reports() {
         };
         assert_eq!(
             row.phase,
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: words.into() }))
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: words.into()
+            }))
         );
     }
 }

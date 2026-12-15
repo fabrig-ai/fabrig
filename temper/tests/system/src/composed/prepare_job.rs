@@ -128,7 +128,8 @@ impl World {
             if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
                 self.store.rows.get(&key)
             {
-                let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+                let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &row.phase
+                else {
                     panic!("landing completed with a report: {:?}", row.phase);
                 };
                 break words.clone();

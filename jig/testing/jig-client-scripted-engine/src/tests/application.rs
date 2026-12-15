@@ -91,6 +91,7 @@ fn own_script() -> Script {
         setup.truth.objects.insert(
             entry.card_key(),
             ReadValue::Result(Box::new(jig_client_domain::contract::Result {
+                raised: jig_client_domain::contract::Text::empty(),
                 task: chip,
                 ending: Ending::Done,
                 acts: list(vec![]),

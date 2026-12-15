@@ -189,6 +189,8 @@ const EXTRAS: &[(&str, &str, &[u8])] = &[
     ("charters.0", "resume", b"false"),
     ("charters.0", "parts", br#"[{"on":["first","question"],"instructions":"part.md"}]"#),
     ("charters.0", "models", br#"["small"]"#),
+    ("charters.0", "subagents", br#"["small"]"#),
+    ("charters.0", "later", br#"{"models":["small"],"subagents":[]}"#),
     ("charters.0", "rest", b"true"),
     ("charters.0", "name", br#""chat""#),
     ("", "acts", br#"[{"connector":1,"may":["close","add_key","remove_account","adopt","make_project","remove_project"]}]"#),

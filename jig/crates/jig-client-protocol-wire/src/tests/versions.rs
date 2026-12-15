@@ -126,13 +126,11 @@ fn template_and_inventory_names_round_trip() {
     assert_eq!(reader.remaining(), 0);
 }
 
-#[test]
-fn a_charter_name_round_trips() {
-    use crate::{self as w, Record as _};
-    use skein_lib::{Duration, List, Reader};
+fn charter() -> crate::Charter {
+    use crate as w;
+    use skein_lib::{Duration, List};
 
-    let limits = super::fixtures::limits();
-    let mut value = w::Charter {
+    w::Charter {
         name: None,
         rest: false,
         number: 34,
@@ -181,12 +179,137 @@ fn a_charter_name_round_trips() {
         },
         documents: List::with_capacity(0),
         parts: List::with_capacity(0),
-    };
+        subagents: None,
+        later: None,
+    }
+}
+
+#[test]
+fn a_charter_name_round_trips() {
+    use crate::{self as w, Record as _};
+    use skein_lib::Reader;
+
+    let limits = super::fixtures::limits();
+    let mut value = charter();
     for name in [None, Some(b"designer".as_slice().into())] {
         value.name = name;
         let bytes = value.encode(&limits).unwrap();
         let mut reader = Reader::new(&bytes);
         assert_eq!(w::Charter::decode(&limits, &mut reader), Ok(value.clone()));
+        assert_eq!(reader.remaining(), 0);
+    }
+}
+
+fn overlay() -> crate::Overlay {
+    crate::Overlay {
+        rest: Some(false),
+        model: None,
+        alternatives: None,
+        inspect: None,
+        modify: None,
+        shell: None,
+        agents: None,
+        tools: None,
+        hosts: None,
+        waiting: None,
+        resume: None,
+        turns: None,
+        time: None,
+        reserve_turns: None,
+        reserve_time: None,
+        call_timeout: None,
+        spend: None,
+        documents: None,
+        instructions: b"check the design".as_slice().into(),
+        parts: skein_lib::List::with_capacity(0),
+        subagents: None,
+        later: None,
+    }
+}
+
+#[test]
+fn charter_phases_and_overlay_presence_round_trip() {
+    use crate::{self as w, Record as _};
+    use skein_lib::{List, Reader};
+
+    let limits = super::fixtures::limits();
+    let mut charter = charter();
+    let named = |name: &[u8]| w::SettingModel { name: name.into(), ..charter.model.clone() };
+    let subagents = List::from_boxed(Box::new([named(b"sub-agent")]));
+    let later = w::CharterLater {
+        model: named(b"later-main"),
+        alternatives: List::from_boxed(Box::new([named(b"later-alternative")])),
+        subagents: None,
+    };
+    charter.subagents = Some(subagents.clone());
+    charter.later = Some(later.clone());
+    let bytes = charter.encode(&limits).unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(w::Charter::decode(&limits, &mut reader), Ok(charter));
+    assert_eq!(reader.remaining(), 0);
+
+    let mut overlay = overlay();
+    let later = w::CharterLater { subagents: Some(List::with_capacity(0)), ..later };
+    for subagents in [None, Some(None), Some(Some(subagents))] {
+        for later in [None, Some(None), Some(Some(later.clone()))] {
+            overlay.subagents = subagents.clone();
+            overlay.later = later;
+            let bytes = overlay.encode(&limits).unwrap();
+            let mut reader = Reader::new(&bytes);
+            assert_eq!(w::Overlay::decode(&limits, &mut reader), Ok(overlay.clone()));
+            assert_eq!(reader.remaining(), 0);
+        }
+    }
+}
+
+#[test]
+fn previous_charter_and_overlay_layouts_default_both_phase_fields() {
+    use crate::{self as w, Record as _};
+    use skein_codec::{
+        layout::{Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    let mut previous_text = Buffer::with_capacity(u32::try_from(w::CLIENT_SCHEMA.len()).unwrap());
+    for line in w::CLIENT_SCHEMA.lines() {
+        if line.starts_with("record CharterLater ") {
+            continue;
+        }
+        if line.starts_with("record Charter ") || line.starts_with("record Overlay ") {
+            previous_text.put(line.split_once(" subagents: ").unwrap().0.as_bytes()).unwrap();
+            previous_text.put(b" }").unwrap();
+        } else {
+            previous_text.put(line.as_bytes()).unwrap();
+        }
+        previous_text.put(b"\n").unwrap();
+    }
+    let previous = schema::parse(previous_text.as_slice()).unwrap();
+    let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let limits = super::fixtures::limits();
+    let charter = w::Charter { name: Some(b"designer".as_slice().into()), ..charter() };
+    let overlay = overlay();
+    for (record, bytes) in [
+        (b"Charter".as_slice(), charter.encode(&limits).unwrap()),
+        (b"Overlay".as_slice(), overlay.encode(&limits).unwrap()),
+    ] {
+        let before = previous.root(record, None).unwrap();
+        let after = current.root(record, None).unwrap();
+        let plan = Plan::derive(&previous, before, &[], &current, after, &[]).unwrap();
+        let mut work = Workspace::new();
+        assert!(work.fit(&plan));
+        // Both prior records end immediately before the two absent option tags.
+        let (prior, defaults) = bytes.split_at_checked(bytes.len() - 2).unwrap();
+        assert_eq!(defaults, [0, 0]);
+        let mut converted = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+        plan.convert(prior, &mut converted, &mut work).unwrap();
+        assert_eq!(converted.as_slice(), bytes.as_ref());
+        let mut reader = Reader::new(converted.as_slice());
+        if record == b"Charter" {
+            assert_eq!(w::Charter::decode(&limits, &mut reader).unwrap(), charter);
+        } else {
+            assert_eq!(w::Overlay::decode(&limits, &mut reader).unwrap(), overlay);
+        }
         assert_eq!(reader.remaining(), 0);
     }
 }
@@ -228,6 +351,58 @@ fn me_carries_named_charters() {
     let bytes = me.encode(&limits).unwrap();
     let mut reader = Reader::new(&bytes);
     assert_eq!(w::Me::decode(&limits, &mut reader), Ok(me));
+    assert_eq!(reader.remaining(), 0);
+}
+
+#[test]
+fn result_raised_lines_round_trip() {
+    use crate::{self as w, Record as _};
+    use skein_lib::Reader;
+
+    let limits = super::fixtures::limits();
+    let mut result = super::fixtures::empty_result(&limits);
+    result.raised = b"a\nb".as_slice().into();
+    let bytes = result.encode(&limits).unwrap();
+    let mut reader = Reader::new(&bytes);
+    assert_eq!(w::ResultDocument::decode(&limits, &mut reader), Ok(result));
+    assert_eq!(reader.remaining(), 0);
+}
+
+#[test]
+fn a_result_from_the_previous_layout_defaults_to_no_raised_lines() {
+    use crate::{self as w, Record as _};
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::{Buffer, Reader};
+
+    // Only the trailing field is new; preserve all nested records in the old layout.
+    const OLD: &str = "record ResultDocument { task: Chip ending: Ending value: option ResultValue at: option u64 details: option ResultDetails acts: bytes 16777216 }";
+    let mut line = None;
+    for candidate in w::CLIENT_SCHEMA.lines() {
+        if candidate.starts_with("record ResultDocument ") {
+            line = Some(candidate);
+            break;
+        }
+    }
+    let previous = w::CLIENT_SCHEMA.replacen(line.unwrap(), OLD, 1);
+    let previous = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(w::CLIENT_SCHEMA.as_bytes()).unwrap();
+    let before = previous.root(b"ResultDocument", None).unwrap();
+    let after = current.root(b"ResultDocument", None).unwrap();
+    let plan = Plan::between(Mode::Read, &previous, before, &[], &current, after, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&plan));
+    let limits = super::fixtures::limits();
+    let mut result = super::fixtures::empty_result(&limits);
+    result.at = Some(u64::MAX);
+    let bytes = result.encode(&limits).unwrap();
+    let mut converted = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    // The old layout ends before the trailing four-byte text length.
+    plan.convert(&bytes[..bytes.len().checked_sub(4).unwrap()], &mut converted, &mut work).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    assert_eq!(w::ResultDocument::decode(&limits, &mut reader), Ok(result));
     assert_eq!(reader.remaining(), 0);
 }
 

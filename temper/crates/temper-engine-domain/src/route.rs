@@ -471,6 +471,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::Wires);
             }
             store::Write::Save(record) => {
+                if let Some(rehearsal) = &mut domain.rehearsal {
+                    rehearsal.saved(&record);
+                }
                 if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::ProjectCharters(set))) =
                     &record
                 {

@@ -208,10 +208,10 @@ pub(crate) fn stood(end: &End) -> Option<Box<[u8]>> {
         | End::Recheck => return None,
     };
     let words = match result {
-        TaskResult::Report { words }
+        TaskResult::Report { words, .. }
         | TaskResult::Verdict { words, .. }
         | TaskResult::Change { words, .. }
-        | TaskResult::NoChange { words } => words.as_ref(),
+        | TaskResult::NoChange { words, .. } => words.as_ref(),
         TaskResult::Failure { reason } => reason.as_ref(),
         TaskResult::Approved { words, .. } => words.as_deref().unwrap_or(&[]),
         TaskResult::Job { .. } => &[],

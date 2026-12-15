@@ -30,6 +30,7 @@ fn encoding(limits: &v1::Limits) -> Encoding {
         context_routes: temper_engine_service_vocabulary::assignment::ContextRoutes::configured(&[]),
         deployment: [0; 16],
         charter_bytes: 65_536,
+        message_bytes: usize::MAX,
         reply_bytes: 1_048_576,
         forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     }

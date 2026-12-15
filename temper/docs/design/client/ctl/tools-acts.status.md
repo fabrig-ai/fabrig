@@ -1,12 +1,6 @@
 # tools-acts: status
 
-2026-12-12. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
-
-
-
-
-
-
+2026-12-15. Where the tree's code lags or departs from [tools-acts.md](tools-acts.md).
 
 - **Design departs:** 1, the `project role` row, from the request of
   2026-12-02 that an owner can take a person off a project's roster: it
@@ -62,4 +56,3 @@
   hold over the task's subtree (`jig/rows.rs` `STOP`), as jig's `Stop`
   does (jig's `domain/people/acts.md`, 1), where its row holds the task;
   `hold lift` is keyed optionally (`Keyed::Optional`).  the question-number omission remains `results.status.md`, 1. the budget-print scaling remains `results.status.md`, 1. the pinned-account wait contradiction remains `results.status.md`, 1. the person-task amendment's missing arguments remain `results.status.md`, 1.  the authority-entry bound remains `bounds.status.md`, 1.
-

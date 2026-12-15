@@ -33,7 +33,10 @@ fn a_task_document_names_only_a_different_live_run_revision() {
 fn an_ended_agent_task_document_keeps_its_settings_revision() {
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(2).unwrap().clone();
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     let task = task_from_row(&core, &limits, 1, &row, Wall::EPOCH).unwrap();
     assert_eq!(task.settings, Some(TaskSettings { task: 1, run: None, newest: 1 }));
 }

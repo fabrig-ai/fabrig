@@ -145,7 +145,7 @@ fn a_goals_line_carries_its_spend_and_a_tasks_carries_none() {
 
 #[test]
 fn an_ended_line_says_how_it_ended() {
-    let report = tasks::TaskResult::Report { words: Box::from(b"Private result".as_slice()) };
+    let report = tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(b"Private result".as_slice()) };
     for (ending, expected) in [
         (tasks::Ending::Done(report.clone()), PublicPhase::Done),
         (tasks::Ending::Failed { reason: Box::from(b"Private failure".as_slice()) }, PublicPhase::Failed),

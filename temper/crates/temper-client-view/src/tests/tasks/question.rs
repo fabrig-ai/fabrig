@@ -204,6 +204,7 @@ fn another_party_and_a_role_use_only_names_and_open_needs_already_held() {
 
 fn result(task: &c::Task, chosen_by: Option<u64>, value: c::ResultValue) -> c::Result {
     c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending: c::Ending::Done,
         value: Some(value),

@@ -27,15 +27,16 @@ const HOLD_FILE: &[u8] = b"limits-held";
 const PERSON: u64 = 1;
 const IDENTITY_BOUND: &[u8] = b"people.identity_bytes 7\n";
 const IDENTITY_BYTES: u64 = 8; // The subject and login below, one past the held bound.
-const STOCK_VERSIONS: u32 = 16; // jig-protocol-config's standard profile.
+const STOCK_VERSIONS: u32 = 64; // jig-protocol-config's standard profile.
 const HELD_VERSIONS: u32 = STOCK_VERSIONS + 1;
-const RAISED_VERSIONS: u64 = 64; // The binary witness's copy uses the same raise.
+const RAISED_VERSIONS: u64 = 128; // The binary witness's copy uses the same raise.
 const TEMPLATE_HOLE: u32 = 9;
 const CHARTER_HOLE: u32 = 18;
 // The two numbering ranges are 1–32 and 33–64.
 const FIRST_OWN: u32 = 33;
 const PAST_OWN: u32 = 65;
 const STOCK_IMPLEMENTER: u32 = 2;
+const STOCK_GOAL: u32 = 5;
 
 pub struct Rehearsal {
     document: Box<[u8]>,
@@ -190,6 +191,88 @@ impl Rehearsal {
             };
             assert_eq!(settings.as_ref(), &[s::Setting::Charter(STOCK_IMPLEMENTER)]);
         });
+    }
+
+    /// A release reports only model overlays whose charter follows a changed later phase.
+    pub fn charter_later(&self) {
+        let goal = self.goal_charter();
+        let later = goal.policy.later.clone().expect("stock goal has a later phase");
+        let mut other_later = later.clone();
+        other_later.model.effort = None;
+        let model = s::Overlay { model: Some(goal.policy.model.clone()), ..s::Overlay::empty() };
+        let alternatives = Some(Box::default());
+        let both = s::Overlay { alternatives: alternatives.clone(), ..model.clone() };
+        let alternatives_only = s::Overlay { alternatives, rest: Some(false), ..s::Overlay::empty() };
+        let takes = "charter 5: its overlay replaces model; its later runs will take the new default's later: claude-opus-5-5 high, gpt-6.2-astra high, then the rest";
+        let takes_both = "charter 5: its overlay replaces model, alternatives; its later runs will take the new default's later: claude-opus-5-5 high, gpt-6.2-astra high, then the rest";
+        let takes_named = "charter 5: its overlay replaces alternatives; its later runs will take the new default's later: claude-opus-5-5 high, gpt-6.2-astra high";
+        for (case, previous, overlay, expected) in [
+            ("new later", None, Some(model.clone()), Some(takes)),
+            ("both members", None, Some(both), Some(takes_both)),
+            ("alternatives without the rest", None, Some(alternatives_only), Some(takes_named)),
+            ("different later", Some(other_later.clone()), Some(model.clone()), Some(takes)),
+            ("same later", Some(later), Some(model.clone()), None),
+            ("clears later", None, Some(s::Overlay { later: Some(None), ..model.clone() }), None),
+            ("sets later", None, Some(s::Overlay { later: Some(Some(other_later)), ..model.clone() }), None),
+            ("no overlay", None, None, None),
+            ("other members", None, Some(s::Overlay { rest: Some(false), ..s::Overlay::empty() }), None),
+        ] {
+            self.check_later(case, previous, overlay, expected);
+        }
+
+        // A resuming charter cannot have parts. Use the goal's stock orders without its parts.
+        let mut jig =
+            self.given.defaults(&self.engine.llm, self.engine.limits.core.tasks.result_bytes).expect("stock defaults");
+        jig.charters.iter_mut().find(|row| row.number == STOCK_GOAL).expect("goal charter").parts = Box::new([]);
+        let given = service::stock::Given::Own { jig, forge: Box::new([]) }
+            .with_providers(self.given.running(), self.given.fixed());
+        Self::new(self.document.clone(), self.directories.clone(), given).check_later(
+            "resumes",
+            None,
+            Some(s::Overlay { resume: Some(true), ..model }),
+            Some("charter 5: its overlay replaces model; the new default's later is not taken: its runs resume"),
+        );
+    }
+
+    fn goal_charter(&self) -> &jig_domain_core::Charter {
+        self.engine.charters.iter().find(|row| row.number == STOCK_GOAL).expect("goal charter")
+    }
+
+    fn check_later(
+        &self,
+        case: &str,
+        previous: Option<Box<s::charters::CharterLater>>,
+        overlay: Option<s::Overlay>,
+        expected: Option<&str>,
+    ) {
+        let key = s::Setting::Charter(STOCK_GOAL);
+        let mut old = self.goal_charter().clone();
+        old.policy.later = previous;
+        // Force a default write even when the later phase itself is unchanged.
+        old.policy.model.effort = None;
+        let mut writes = self.defaults(Some(key));
+        writes.push(setting(s::Record::Default {
+            setting: key,
+            default: s::Default { value: s::Value::Charter(Box::new(old)), revision: 1 },
+        }));
+        if let Some(overlay) = overlay {
+            writes.push(changed(key, Some(s::Value::Overlay(Box::new(overlay))), 2));
+            writes.push(head(2, s::Decider::Party(PERSON)));
+        } else {
+            writes.push(head(1, s::Decider::FirstStart));
+        }
+        let mut disk = disk(None);
+        self.seed(&mut disk, writes, 0);
+        let (text, code) = self.check(&mut disk, |report, _| {
+            assert!(report.restored, "{case}: {:?}", report.end);
+        });
+        assert_eq!(code, 0, "{case}: {text}");
+        let lines: Vec<_> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("temper-engine upgrade: "))
+            .filter(|line| line.starts_with("charter "))
+            .collect();
+        assert_eq!(lines.as_slice(), expected.as_slice(), "{case}: {text}");
     }
 
     /// The store holds one version past stock, even though its own durable limit admits it.
@@ -363,7 +446,7 @@ impl Rehearsal {
             writes.push(setting(s::Record::Charter {
                 charter,
                 revision: version,
-                value: s::CharterVersion { overlay: None, charter: None },
+                value: s::CharterVersion { named: None, overlay: None, charter: None },
             }));
         }
         writes.push(head(revision, s::Decider::FirstStart));

@@ -223,6 +223,7 @@ pub fn opening_row() -> ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: ChangeResult::empty(),
         gate_remarks: Box::new([]),

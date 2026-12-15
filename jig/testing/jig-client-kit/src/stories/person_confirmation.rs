@@ -37,6 +37,7 @@ fn result(number: u64, words: &[u8]) -> Result {
         task: task.chip,
         ending: Ending::Done,
         value: Some(ResultValue::Report(DocumentText::complete(text(words)))),
+        raised: Text::empty(),
         at: Some(Wall::EPOCH),
         acts: list([]),
         details: None,

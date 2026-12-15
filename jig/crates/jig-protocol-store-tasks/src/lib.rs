@@ -12,7 +12,7 @@ pub const SCHEMA: &str = include_str!("../schema/tasks-v13.schema");
 pub mod tasks_v13;
 
 /// Sizing view for task rows admitted by the domain, not for reading or writing.
-/// These lists share the inbox's slots and payload room (jig/docs/design/domain/tasks/messages.md, 2).
+/// These lists share the inbox's slots and payload room (jig/docs/design/domain/tasks/inbox.md, 1).
 /// Charge each slot at the `InboxItem` maximum: it can hold any `Word` and its
 /// holding. The empty lists still contribute their framing.
 #[must_use]

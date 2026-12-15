@@ -1,4 +1,5 @@
-//! One report renderer for shells and worlds (temper/docs/design/protocol/wires.md, 10.2).
+//! One report renderer for shells and worlds (temper/docs/design/protocol/binaries-box.md, 2;
+//! temper/docs/design/protocol/wires.md, 10.2).
 use jig_domain_core::fleet::{JobShort, JobShortfall, job_short};
 use jig_domain_link::{JobBound, JobKind};
 use jig_protocol_engine_workers::{Site, Stated, Statement, Unfit, gaps, judge};
@@ -11,6 +12,7 @@ mod decode_tests;
 use jig_protocol_worker_wire::Carried;
 use skein_lib::{List, Wall};
 use std::{collections::BTreeMap, fmt::Write};
+use temper_engine_domain::{LaterChange, ReplacedModels, UseOfLater};
 use temper_engine_service::upgrade::{Report, Workers};
 use temper_shell::directories::Directories;
 
@@ -68,9 +70,45 @@ pub fn lines(binary: &str, report: &Report, directories: &Directories, deploymen
             writeln!(text, "{binary} upgrade: forge {forge} would catch up: {}", catching_up(*state))
                 .expect("string write");
         }
+        for change in &report.later_changes {
+            later_line(&mut text, binary, change);
+        }
     }
     verdict(&mut text, binary, report, false);
     (text, u8::from(!passed || !report.done))
+}
+
+fn later_line(text: &mut String, binary: &str, change: &LaterChange) {
+    let members = match change.replaces {
+        ReplacedModels::Model => "model",
+        ReplacedModels::Alternatives => "alternatives",
+        ReplacedModels::Both => "model, alternatives",
+    };
+    write!(text, "{binary} upgrade: charter {}: its overlay replaces {members}; ", change.number)
+        .expect("string write");
+    match &change.use_of_later {
+        UseOfLater::Resumes => text.push_str("the new default's later is not taken: its runs resume"),
+        UseOfLater::Takes { phase, rest } => {
+            text.push_str("its later runs will take the new default's later: ");
+            model_words(text, &phase.model);
+            for model in &phase.alternatives {
+                text.push_str(", ");
+                model_words(text, model);
+            }
+            if *rest {
+                text.push_str(", then the rest");
+            }
+        }
+    }
+    text.push('\n');
+}
+
+fn model_words(text: &mut String, model: &jig_domain_core::Model) {
+    text.push_str(&String::from_utf8_lossy(&model.name));
+    if let Some(effort) = &model.effort {
+        text.push(' ');
+        text.push_str(&String::from_utf8_lossy(effort));
+    }
 }
 
 fn catching_up(state: Option<temper_engine_domain_forge::CatchingUp>) -> String {
@@ -504,6 +542,7 @@ mod tests {
             end: None,
             restored: false,
             catching_up: Box::new([]),
+            later_changes: Box::new([]),
             done: true,
             open_failure: None,
         }

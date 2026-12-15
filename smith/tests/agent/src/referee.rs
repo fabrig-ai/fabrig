@@ -383,10 +383,9 @@ fn text_fit(rule: &TextSpec, text: &[u8], fields: &[Field]) -> bool {
 fn fields_fit(rules: &[FieldRule], fields: &[Field]) -> bool {
     fields.iter().enumerate().all(|(at, field)| fields[..at].iter().all(|previous| previous.name != field.name))
         && rules.iter().all(|rule| {
-            fields
-                .iter()
-                .find(|field| field.name == rule.name)
-                .is_some_and(|field| !field.value.is_empty() && length(field.value.len()) <= u64::from(rule.max))
+            fields.iter().find(|field| field.name == rule.name).map_or(rule.optional, |field| {
+                !field.value.is_empty() && length(field.value.len()) <= u64::from(rule.max)
+            })
         })
 }
 

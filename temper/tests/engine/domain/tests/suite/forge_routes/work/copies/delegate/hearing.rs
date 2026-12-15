@@ -374,7 +374,7 @@ fn a_copy_chat_hears_the_closer_but_not_a_change_into_the_goal() {
         goal.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Improved the store".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Improved the store".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

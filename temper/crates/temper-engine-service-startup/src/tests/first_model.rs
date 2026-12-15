@@ -708,7 +708,7 @@ impl StockBox {
         let end = match assignment.run.ended_by {
             tasks::EndedBy::Requester | tasks::EndedBy::Standing => tasks::End::Parked,
             tasks::EndedBy::Result | tasks::EndedBy::Closer(_) => tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
                 cancel_delegates: false,
             },
         };
@@ -864,7 +864,7 @@ fn no_account_offers_nothing_and_an_unnamed_chat_names_no_model() {
     let row = world.driver.task(task).expect("live chat");
     let fallback = test_access::core(world.driver.root.test_engine())
         .tasks
-        .default_llm_at(17, row.settings.task, row.authority.models)
+        .default_llm_at(17, row.settings.task, row.authority.models, false)
         .expect("the charter keeps its first model for run policy");
     assert_eq!(world.models.get(usize::from(fallback.main.model)).expect("charter model").name.as_ref(), CLAUDE);
     assert_eq!(

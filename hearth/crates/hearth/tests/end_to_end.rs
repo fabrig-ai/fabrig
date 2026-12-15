@@ -10,7 +10,7 @@ fn end_to_end_render() {
     let xdg = repository.scratch().path().join("xdg");
     let environment = [("XDG_CACHE_HOME", xdg.as_os_str()), ("HOME", repository.scratch().path().as_os_str())];
     let ended = fixtures::binary(
-        env!("CARGO_BIN_EXE_hearth").as_ref(),
+        skein_scratch::paths::binary("hearth").as_ref(),
         &["render".as_ref()],
         &environment,
         repository.work_tree(),
@@ -30,7 +30,7 @@ fn end_to_end_diff() {
     let xdg = repository.scratch().path().join("xdg");
     let environment = [("XDG_CACHE_HOME", xdg.as_os_str()), ("HOME", repository.scratch().path().as_os_str())];
     let ended = fixtures::binary(
-        env!("CARGO_BIN_EXE_hearth").as_ref(),
+        skein_scratch::paths::binary("hearth").as_ref(),
         &["diff".as_ref(), std::ffi::OsStr::new(&from), std::ffi::OsStr::new(&to)],
         &environment,
         repository.work_tree(),
@@ -44,7 +44,7 @@ fn end_to_end_build() {
     let repository = fixtures::recorded_test_min("end-to-end-build");
     let store = repository.scratch().path().join("store");
     let ended = fixtures::binary(
-        env!("CARGO_BIN_EXE_hearth").as_ref(),
+        skein_scratch::paths::binary("hearth").as_ref(),
         &["build".as_ref(), "test-min".as_ref(), "--store".as_ref(), store.as_os_str()],
         &[],
         repository.work_tree(),
@@ -64,7 +64,7 @@ fn end_to_end_build() {
         "hearth/docs/design/client/README.md, 3.3: unavailable, as the store's first request for a layer, the empty layer's subvolume, has no answer in the binary until h08"
     );
     let rendered = fixtures::binary(
-        env!("CARGO_BIN_EXE_hearth").as_ref(),
+        skein_scratch::paths::binary("hearth").as_ref(),
         &["render".as_ref(), "--resolve".as_ref(), "test-min".as_ref(), "--store".as_ref(), store.as_os_str()],
         &[],
         repository.work_tree(),

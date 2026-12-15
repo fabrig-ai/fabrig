@@ -3,7 +3,7 @@ use super::*;
 use crate::Judgment;
 
 fn fixture() -> (PathBuf, crate::CatalogueTask, Suite, ArmRef) {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let manifest = root.join("tasks/probes/history/task.toml");
     let task = crate::read_task(&manifest).expect("history").with_variant("small-window").expect("variant");
     let suite = toml::from_str("name='compaction'\ntier='small'\ndesign='interleaved'\nreference='80-percent'\nrepetitions=5\nrerun_failed=0\nmax_wall_seconds=3600\nmax_tokens=12000000\ntasks=['probes/history/small-window']\n[[agents]]\nagent='smith'\nprovider='codex'\nconfig='everything'\n[[arm]]\nsource='override'\nname='80-percent'\n[arm.smith]\n'deployment.compaction_threshold.numerator'=4\n'deployment.compaction_threshold.denominator'=5\n[[arm]]\nsource='override'\nname='60-percent'\n[arm.smith]\n'deployment.compaction_threshold.numerator'=3\n'deployment.compaction_threshold.denominator'=5\n").expect("suite");
@@ -383,7 +383,7 @@ fn a_suite_run_below_its_attempts_is_summarised_as_small() {
 fn a_change_run_below_its_attempts_exits_two_whatever_its_stop() {
     const FIXTURE_ATTEMPTS: usize = 1;
     const REPOSITORY_ATTEMPTS: usize = 5;
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let mut recorded = crate::read_summary(&root.join("tests/recorded/parity/change.json")).expect("change rows");
     let kept: std::collections::BTreeSet<_> = recorded
         .groups

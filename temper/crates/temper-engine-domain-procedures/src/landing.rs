@@ -701,7 +701,7 @@ pub fn landing_decision(
         }
         landing::Decision::Finish => {
             let words = forge.landing_result_words(task, env.limits.tasks.result_bytes);
-            (ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words })), false)
+            (ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words })), false)
         }
         landing::Decision::Cancel | landing::Decision::End(_) => {
             let reason = if let landing::Decision::End(cause) = choice {

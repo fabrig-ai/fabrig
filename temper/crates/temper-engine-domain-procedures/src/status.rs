@@ -348,7 +348,7 @@ pub fn start_status_step(
         }
         if let tasks::Party::Task(_) = word.from {
             match &word.kind {
-                tasks::MessageKind::Result(tasks::ResultKind::Report) => {
+                tasks::MessageKind::Result(tasks::ResultKind::Report { .. }) => {
                     finish(forge, work, task, Some(word.words.clone()));
                     return;
                 }
@@ -359,7 +359,7 @@ pub fn start_status_step(
                 tasks::MessageKind::Result(
                     tasks::ResultKind::Job
                     | tasks::ResultKind::Approved { .. }
-                    | tasks::ResultKind::NoChange
+                    | tasks::ResultKind::NoChange { .. }
                     | tasks::ResultKind::Verdict { .. }
                     | tasks::ResultKind::Change { .. },
                 )
@@ -464,7 +464,7 @@ pub fn finish_offered(work: &mut Queue<Work>, task: u64, offer: (u16, u32, u64),
         task,
         step,
         code,
-        ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })),
+        ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) })),
     ));
 }
 

@@ -367,7 +367,8 @@ no address GitHub can reach.
   domain dropping its own echoes and what it has not adopted, as above.
   Any other row is passed over, unread.
 - **A `401`** on the log stops the forge, its key refused (`engine.md`, 3); any
-  other refusal ends that poll, and the next asks again.
+  other refusal ends that poll, and the next asks again. The box's log
+  says when the log first answers, a failed poll and a gap (`engine.md`, 4).
 
 ## 5. The load rules, and where each is kept
 

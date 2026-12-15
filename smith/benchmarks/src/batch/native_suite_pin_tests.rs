@@ -3,7 +3,7 @@ use sha2::Digest;
 
 #[test]
 fn native_built_suite_pin_verifies_full_arm_commit_and_binary() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let pin_file = root.join("agents/smith/everything.pin.toml");
     let pin = crate::read_configuration(&pin_file).expect("native built-arm pin");
     let task_file = root.join("tasks/probes/first-request/task.toml");

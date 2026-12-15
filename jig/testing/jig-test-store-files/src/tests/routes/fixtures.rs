@@ -318,6 +318,9 @@ pub fn ended_chat() -> Box<jig_domain_tasks::TaskRecord> {
         inbox: Box::new([]),
         made: 1,
         attempt: 0,
-        phase: tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"done".as_slice().into() })),
+        phase: tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"done".as_slice().into(),
+        })),
     })
 }

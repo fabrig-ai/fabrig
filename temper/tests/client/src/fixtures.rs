@@ -1023,7 +1023,10 @@ pub fn cancel_replied_chat(front: &mut Joint, task: u64) {
         task,
         run.attempt,
         run.run_spent(),
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REASON.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REASON.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     front.engine.settle();
@@ -1165,7 +1168,10 @@ fn report_task(front: &mut Joint, task: u64, words: &[u8]) {
         task,
         attempt,
         spent,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -1184,7 +1190,10 @@ pub fn finished_goal(front: &mut Joint) -> u64 {
         run.attempt,
         NO_SPEND,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"The repository is ready".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"The repository is ready".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2110,7 +2119,10 @@ pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
         attempt,
         spent,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Answered by the chat".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Answered by the chat".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),

@@ -1430,7 +1430,11 @@ fn report_goal(driver: &mut Driver, run: &engine::Assignment, answer: u64, inner
     });
     let (answer, error) = host_tool(driver, run, 2, b"note", input.to_string().as_bytes());
     assert!(!error, "goal report: {}", String::from_utf8_lossy(&answer));
-    super::arrival::finish_run(driver, run, t::TaskResult::Report { words: REPORT.as_bytes().into() });
+    super::arrival::finish_run(
+        driver,
+        run,
+        t::TaskResult::Report { raised: Box::new([]), words: REPORT.as_bytes().into() },
+    );
 }
 
 pub(super) fn task(numbers: &Numbers, name: &[u8]) -> u64 {

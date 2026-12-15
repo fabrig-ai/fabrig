@@ -1100,6 +1100,7 @@ fn timed_reads_fall_back_while_their_repository_hears() {
         ("listing repeat", issue(), false, LIMITS.poll, None, 110, true),
         ("pull rest", pull(), false, LIMITS.poll, None, 110, false),
         ("branch slow rest", branch(), false, LONG_POLL, None, 165, false),
+        ("issue slow rest", issue(), false, LONG_POLL, None, 165, false),
         ("unseen missing rest", branch(), false, LONG_POLL, Some(Error::Missing), 225, false),
         ("participating repair", pull(), true, Duration::from_secs(100), None, 165, false),
         ("failure backoff", branch(), false, LONG_POLL, Some(Error::Unavailable), 106, false),
@@ -1127,14 +1128,16 @@ fn timed_reads_fall_back_while_their_repository_hears() {
                     h.answer(read, Answer::Commit([1; 32]));
                 } else {
                     h.answer(read, Answer::Item { item: summary(), comments: Box::new([]), more: false });
-                    let read = h.one();
-                    if participating {
-                        h.env.now = at(115);
-                    }
-                    h.answer(read, Answer::Pull(current()));
-                    if participating {
+                    if resource == pull() {
                         let read = h.one();
-                        h.answer(read, Answer::Reviews { reviews: Box::new([]), more: false, cut: false });
+                        if participating {
+                            h.env.now = at(115);
+                        }
+                        h.answer(read, Answer::Pull(current()));
+                        if participating {
+                            let read = h.one();
+                            h.answer(read, Answer::Reviews { reviews: Box::new([]), more: false, cut: false });
+                        }
                     }
                 }
                 // Observe just this resource's armed deadline, not the listing.
@@ -1143,6 +1146,50 @@ fn timed_reads_fall_back_while_their_repository_hears() {
             let expected = if hears && result != Some(Error::Unavailable) { own.max(220) } else { own };
             assert_eq!(h.domain.next_deadline(), Some(at(expected)), "{name}, hears={hears}");
         }
+    }
+}
+
+#[test]
+fn a_pull_without_a_ci_verdict_backs_off_without_falling_back() {
+    use skein_lib::Duration;
+    const POLL_MAX: Duration = Duration::from_secs(20);
+    for (waiting, verdict) in [(api::Ci::Pending, api::Ci::Passed), (api::Ci::None, api::Ci::Failed)] {
+        let mut h = Harness::with_limits(Limits { fallback: FALLBACK, poll_max: POLL_MAX, rate: 100, ..LIMITS });
+        h.keep(Box::new([watch(pull(), false)]));
+        h.clock();
+        h.event(Event::Hint { hint: api::Hint { repository: REPO, change: Change::Item(10), key: None } });
+        let mut pull = current();
+        pull.ci = waiting;
+        let item = h.one();
+        h.answer(item, empty_object());
+        let read = h.one();
+        h.answer(read, Answer::Pull(pull.clone()));
+        h.fire(101);
+        let listing = h.one();
+        assert_eq!(listing.op, Op::Read(listing_read(100)));
+        h.answer(listing, empty_listing(101));
+        // Rest 5 s, then 10 s, then twice at the 20 s ceiling.
+        for now in [105, 115, 135, 155] {
+            h.fire(now - 1);
+            assert!(h.send().is_none(), "{waiting:?}: no read before {now}");
+            h.fire(now);
+            let item = h.send().expect("pull pass due");
+            assert_eq!(item.op, Op::Read(Read::Item { number: 9, after: u64::MAX, since: at(u64::MAX) }));
+            h.answer(item, empty_object());
+            let read = h.one();
+            assert_eq!(read.op, Op::Read(Read::Pull { number: 9, ci: true }));
+            if now == 155 {
+                pull.ci = verdict;
+            }
+            h.answer(read, Answer::Pull(pull.clone()));
+        }
+        assert_eq!(h.domain.next_deadline(), Some(at(220)), "{verdict:?}: rest stretches again");
+        h.fire(156);
+        h.event(Event::Hint { hint: api::Hint { repository: REPO, change: Change::Item(9), key: None } });
+        assert!(h.send().is_none(), "wait hinted even after a verdict");
+        h.fire(157);
+        let reads = drain_kept_reads(&mut h);
+        assert!(reads.contains(&Read::Pull { number: 9, ci: true }), "the pull's hint reads at hinted");
     }
 }
 

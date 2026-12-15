@@ -380,7 +380,7 @@ pub(crate) fn answer_store(
     Ok(())
 }
 
-// An ended attempt drops its refusal marks; its refused messages remain in the durable inbox (domain/tasks/messages.md, 2).
+// An ended attempt drops its refusal marks; its refused messages remain in the durable inbox (domain/tasks/inbox.md, 1).
 fn answer_refusals(
     host: &processes::ServiceHost,
     store: &Store,

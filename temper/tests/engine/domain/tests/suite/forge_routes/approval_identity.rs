@@ -648,7 +648,12 @@ fn another_waiting_approval(world: &mut World, name: u64) -> u64 {
     reviews::finish_review(
         world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     settle(world);
     change
@@ -747,7 +752,12 @@ fn a_returning_signoff_follows_the_owner_and_yields_when_its_exact_gate_is_asked
     reviews::finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"updated head approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"updated head approved".as_slice().into(),
+        },
     );
 
     // X takes Z's confirmed tip on its next turn. The verdict at the first
@@ -763,7 +773,12 @@ fn a_returning_signoff_follows_the_owner_and_yields_when_its_exact_gate_is_asked
     reviews::finish_review(
         &mut world,
         &next,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"latest head approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"latest head approved".as_slice().into(),
+        },
     );
     settle(&mut world);
     assert_eq!(world.merges, 3);
@@ -805,7 +820,12 @@ fn finish_change_gate(world: &mut World, change: u64) {
     reviews::finish_review(
         world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"updated head approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"updated head approved".as_slice().into(),
+        },
     );
     settle(world);
 }
@@ -926,6 +946,7 @@ fn repaired_request_waits_for_approval(world: &mut World, change: u64, repair: &
         world,
         repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Repaired".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -938,6 +959,7 @@ fn repaired_request_waits_for_approval(world: &mut World, change: u64, repair: &
         world,
         &reviewer,
         tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 1,
             fields: Box::new([]),
             words: b"approved repaired head".as_slice().into(),
@@ -1242,7 +1264,7 @@ fn a_box_persons_change_waits_under_needs_you_until_their_review_lands_it() {
         run.attempt,
         2,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Proposed.".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Proposed.".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -1335,7 +1357,12 @@ fn waiting_approval_with_client(concurrent: bool, project_approval: bool) -> (Wo
     reviews::finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     world.advance_ticks(200);
     assert_eq!(world.merges, 0, "the approval rule keeps the change queued");
@@ -1397,7 +1424,7 @@ fn decide_proposal(world: &mut World, key: u8, charter: u32) {
         run.attempt,
         2,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Proposed.".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Proposed.".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -1730,6 +1757,7 @@ fn stock_produce(world: &mut World, producer: &engine::Assignment, branch: &[u8]
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector,
                 kind,

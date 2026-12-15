@@ -234,6 +234,48 @@ pub(crate) fn valid_result(contract: &Contract, result: &TaskResult, limits: &Li
 }
 
 pub(crate) fn invalid_result(contract: &Contract, result: &TaskResult, limits: &Limits) -> Option<InvalidResult> {
+    let invalid = invalid_result_form(contract, result, limits);
+    let raised = result.raised();
+    if invalid.is_none() && !raised.is_empty() && !raised_fits(raised, raised_bound(contract, result), limits) {
+        return Some(InvalidResult::Words);
+    }
+    invalid
+}
+
+pub(crate) fn raised_bound(contract: &Contract, result: &TaskResult) -> u32 {
+    match contract {
+        Contract::Change { words, choices, .. } => match result {
+            TaskResult::Verdict { code, .. } => choice_words(choices, *code),
+            TaskResult::Change { .. } | TaskResult::NoChange { .. } => *words,
+            TaskResult::Job { .. }
+            | TaskResult::Approved { .. }
+            | TaskResult::Report { .. }
+            | TaskResult::Failure { .. } => 0,
+        },
+        Contract::Verdict { choices } => match result {
+            TaskResult::Verdict { code, .. } => choice_words(choices, *code),
+            TaskResult::Job { .. }
+            | TaskResult::Approved { .. }
+            | TaskResult::Report { .. }
+            | TaskResult::Change { .. }
+            | TaskResult::NoChange { .. }
+            | TaskResult::Failure { .. } => 0,
+        },
+        Contract::Report { words } => *words,
+        Contract::Job { .. } | Contract::Approval { .. } => 0,
+    }
+}
+
+fn choice_words(choices: &[crate::Verdict], code: u32) -> u32 {
+    for choice in choices {
+        if choice.code == code {
+            return choice.words;
+        }
+    }
+    0
+}
+
+fn invalid_result_form(contract: &Contract, result: &TaskResult, limits: &Limits) -> Option<InvalidResult> {
     match result {
         TaskResult::Job { bytes } => match contract {
             Contract::Job { bytes: bound } => {
@@ -248,7 +290,7 @@ pub(crate) fn invalid_result(contract: &Contract, result: &TaskResult, limits: &
             | Contract::Verdict { .. }
             | Contract::Change { .. } => Some(InvalidResult::Form),
         },
-        TaskResult::NoChange { words } => invalid_no_change(contract, words, limits),
+        TaskResult::NoChange { words, .. } => invalid_no_change(contract, words, limits),
         TaskResult::Approved { .. } => invalid_approval(contract, result, limits),
         TaskResult::Failure { reason } => match contract {
             Contract::Job { .. }
@@ -263,7 +305,7 @@ pub(crate) fn invalid_result(contract: &Contract, result: &TaskResult, limits: &
                 }
             }
         },
-        TaskResult::Report { words } => match contract {
+        TaskResult::Report { words, .. } => match contract {
             Contract::Report { words: limit } => {
                 if words.len() <= skein_lib::length::usize_of(*limit) {
                     None
@@ -275,7 +317,7 @@ pub(crate) fn invalid_result(contract: &Contract, result: &TaskResult, limits: &
                 Some(InvalidResult::Form)
             }
         },
-        TaskResult::Verdict { code, words, fields } => match contract {
+        TaskResult::Verdict { code, words, fields, .. } => match contract {
             Contract::Change { choices, .. } if choices.is_empty() => Some(InvalidResult::Form),
             Contract::Verdict { choices } | Contract::Change { choices, .. } => {
                 for choice in choices {
@@ -299,6 +341,10 @@ pub(crate) fn invalid_result(contract: &Contract, result: &TaskResult, limits: &
             invalid_change(contract, *connector, *kind, &title.words, words, limits)
         }
     }
+}
+
+pub(crate) fn raised_fits(raised: &[u8], words: u32, limits: &Limits) -> bool {
+    raised.len() <= skein_lib::length::usize_of(words.min(limits.result_bytes)) && skein_lib::bytes::is_utf8(raised)
 }
 
 fn invalid_no_change(contract: &Contract, words: &[u8], limits: &Limits) -> Option<InvalidResult> {
@@ -415,9 +461,9 @@ pub(crate) fn invalid_followups(
 }
 
 pub(crate) fn result_bytes(result: &TaskResult) -> usize {
-    match result {
+    let words = match result {
         TaskResult::Job { bytes } => bytes.len(),
-        TaskResult::Report { words } | TaskResult::NoChange { words } => words.len(),
+        TaskResult::Report { words, .. } | TaskResult::NoChange { words, .. } => words.len(),
         TaskResult::Change { title, words, .. } => title.words.len().max(words.len()),
         TaskResult::Verdict { words, fields, .. } => match crate::verdict::fields_bytes(fields) {
             Some(bytes) => bytes.saturating_add(words.len()),
@@ -428,7 +474,8 @@ pub(crate) fn result_bytes(result: &TaskResult) -> usize {
             None => 0,
         }),
         TaskResult::Failure { reason } => reason.len(),
-    }
+    };
+    words.max(result.raised().len())
 }
 
 /// Job terminals cannot park or ask the executor for another decision (jig/docs/design/domain/tasks/lifecycle.md, 3.1).

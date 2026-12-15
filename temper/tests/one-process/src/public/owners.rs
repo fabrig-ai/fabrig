@@ -524,7 +524,7 @@ impl Walk {
             temper_engine_domain::Record::Core(jig_domain_core::Record::Tasks(Stored::Ended(task)))
                 if task.project == PUBLIC_PROJECT && task.tracked.is_none() && matches!(task.requester, Party::Person(_))
                     && task.spec.words.as_ref() == deployment::OTHER_TASK_TITLE.as_bytes()
-                    && matches!(&task.phase, Phase::Ended(Ending::Done(TaskResult::Report { words }))
+                    && matches!(&task.phase, Phase::Ended(Ending::Done(TaskResult::Report { words , .. }))
                         if words.as_ref() == deployment::SCRIPTED_REPORT.as_bytes())))
     }
     fn private_sources(&self) -> Result<(), String> {

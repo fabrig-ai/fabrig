@@ -259,7 +259,11 @@ fn a_goal_waits_for_its_handed_change_and_the_chat_replays_from_the_offer() {
         engine::ForgeStart::Replay { branch: copy_ref.into(), from: head, onto }
     );
     close_handover(&mut world, holder);
-    goal_landing::finish_run(&mut world, &next, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &next,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     for _ in 0..BOUND {
         if goal_landing::ended(&world, holder).is_some()
             && !world.store.rows.contains_key(&Key::Forge(forge_top::Key::Copy(holder)))

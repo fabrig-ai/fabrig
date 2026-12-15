@@ -351,6 +351,7 @@ fn finish_repair(world: &mut World, change: u64, run: &engine::Assignment) -> Co
         world,
         run,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
             connector: 0,
             kind: 2,

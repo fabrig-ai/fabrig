@@ -49,7 +49,7 @@ pub(crate) fn finish(world: &mut World, run: (u64, u64), words: &[u8]) {
         attempt: run.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: words.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
             cancel_delegates: false,
         },
     });
@@ -125,6 +125,7 @@ fn a_plan_of_reports_and_a_procedure_is_revised_midway_and_done() {
         cumulative: 0,
         end: tasks::End::Finished {
             result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 fields: Box::new([]),
                 code: 1,
                 words: b"choose the revised report".as_slice().into(),
@@ -594,7 +595,7 @@ fn a_chat_writes_its_own_scope_and_a_party_reads_it() {
     world.sign_in = owner;
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"draft written".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"draft written".as_slice().into() },
             cancel_delegates: false,
         },
         0,
@@ -2290,14 +2291,23 @@ fn a_verdicts_machine_fields_reach_its_requester_whole_after_commit_and_restart(
         attempt: run.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Verdict { code: 2, words: b"why".as_slice().into(), fields: fields.clone() },
+            result: tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 2,
+                words: b"why".as_slice().into(),
+                fields: fields.clone(),
+            },
             cancel_delegates: false,
         },
     });
     assert_eq!(world.inbound.len(), before, "result waits for its commit completion");
     let number = world.store.release_held().expect("held verdict transaction");
     world.send(root::Event::Committed { number, fill: 0 });
-    let expected = tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 2, fields: fields.clone() });
+    let expected = tasks::MessageKind::Result(tasks::ResultKind::Verdict {
+        raised: Box::new([]),
+        code: 2,
+        fields: fields.clone(),
+    });
     assert!(world.inbound.iter().any(|message| message.from == tasks::Party::Task(child)
         && message.kind == expected
         && message.words.as_ref() == b"why"));
@@ -2316,6 +2326,7 @@ fn a_verdicts_machine_fields_reach_its_requester_whole_after_commit_and_restart(
     assert_eq!(
         row.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 2,
             words: b"why".as_slice().into(),
             fields

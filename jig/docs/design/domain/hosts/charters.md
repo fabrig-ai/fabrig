@@ -93,8 +93,9 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
 - **Budget, models, waiting:** the run's budget, its turns, spend and
   time, its spend reserved from its task at its claim, in the
   deployment's unit, and its reserve of turns and time for finishing
-  (smith's `domain/budget.md`, 1); its models, from its task's LLM choice
-  (../tasks/README.md, section 3), the main session's and those its sub-agents may
+  (smith's `domain/budget.md`, 1); its models, from its task's LLM choice,
+  else its charter's phase that run takes
+  (../tasks/models.md, 6 and 7), the main session's and those its sub-agents may
   use, each with its effort, on an endpoint named as the agent's
   configuration names it, with its window, its output and its prices
   (../engine/executors.md, 1); for each model's LLM provider, the account its check
@@ -117,10 +118,11 @@ Its `hosted` puts a run's whole hand-over together from the assignment the engin
   reader that shows a charter's run says "none" for it. Spend has no
   none: a run's spend stays bounded by its task's.
 - **What a run carries of its models:** its main model and, of the
-  models its sub-agents may use, those its charter's named part holds
-  (`../engine/settings-catalogue.md`, 1), by name, in its choice's
-  order; the others are its **models beyond the named**, in number
-  order, each as its choice gives it. Where it has one, its charter
+  models its sub-agents may use, those its run's phase's named part holds
+  (`../engine/settings-catalogue.md`, 1; ../tasks/models.md, 8), by name, in its choice's
+  or its phase's order; the others are its **models beyond the named**, in number
+  order, each as its choice gives it, where its charter takes the rest;
+  without it they are left out of the run. Where it has one, its charter
   carries the application's words for them in smith's `more`, and the
   application offers its read of them (temper's
   `temper/docs/design/domain/agent/tools.md`, 5); a run of a charter

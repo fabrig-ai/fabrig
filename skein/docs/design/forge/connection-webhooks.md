@@ -90,6 +90,10 @@ in no call's cost, one at a time.
   reads afresh at its restart cover what came before (client.md,
   section 8). A later start of the forge, after a connect or a stop,
   reads back to the guid kept, within `log_catch_up` and `log_pages`.
+  A first poll that finds the log empty keeps that it read it empty,
+  so the next poll takes every row it reads as new, within
+  `log_catch_up` and `log_pages`: a new App's first deliveries, made
+  after the box connects, are not taken for the past.
 - **A gap,** a poll that ends on `log_catch_up` or `log_pages` before it
   meets the guid kept, is said once as `Fact::Gap`, and the
   installations are read again (`connection-calls.md`, 1.4). The client's polling finds the
@@ -102,11 +106,24 @@ in no call's cost, one at a time.
   - one the dialect hints is read whole, `GET
     /app/hook/deliveries/<id>`, within `delivery_bytes`, and decoded as
     it streams into its hint, as a webhook's is (1.2). Its repository's
-    path renames or drops that repository's row (`connection-calls.md`, 1.2). One past `delivery_bytes` hints
-    nothing, and the client's polling finds it;
+    path renames or drops that repository's row (`connection-calls.md`, 1.2). One past `delivery_bytes`, or
+    one whose answer the decoder finds malformed, hints nothing and is
+    passed over, and the client's polling finds it; any other failure of
+    its read ends the poll as a page's does (below), so the next poll
+    reads it again;
   - any other is passed over, unread.
 - **A hint goes up** as 1.2's do: one held for the forge while the owner
-  has no room, and the puller reads nothing more until it is taken.
+  has no room, and the puller reads nothing more until it is taken. A
+  hint the owner refuses is held again and offered again, however its
+  refusal is ordered against the puller's next step: none is dropped
+  while the forge runs.
 - **What a poll is refused:** a `401` stops the forge, `KeyRefused`
   (`connection.md`, 3.3). Anything else ends the poll, which the next `log_poll` asks
   again; the guid kept stays.
+- **Said to the owner,** for its log, each as `Event::Fact` once
+  (`connection.md`, 2.1), so a log that never says the first was never
+  read: `Fact::Delivering`, the first poll that answers, `200` or
+  `304`, after the forge starts or after polls that failed;
+  `Fact::LogFailed { error }`, the first poll of a run that fails, but
+  for a `401`, `error` the `api::Error` it ended on; and `Fact::Gap`
+  (above).

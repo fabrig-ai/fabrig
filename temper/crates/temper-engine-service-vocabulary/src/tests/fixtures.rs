@@ -329,6 +329,7 @@ pub fn assignment_with_settings(
 ) -> temper_engine_domain::Assignment {
     let task = task_record(7);
     temper_engine_domain::Assignment {
+        requester: task.requester,
         confined: false,
         in_work: false,
         charter: 1,
@@ -382,6 +383,8 @@ pub fn encoding(settings: &settings::Engine) -> crate::assignment::Encoding {
         context_routes: crate::assignment::ContextRoutes::configured(&settings.jig.llm.endpoints),
         deployment: [7; 16],
         reply_bytes: settings.jig.limits.core.call_answer_bytes,
+        message_bytes: skein_lib::usize_of(settings.jig.limits.core.tasks.message_bytes)
+            .min(usize::try_from(settings.jig.limits.hub.event_bytes).unwrap_or(usize::MAX)),
         forge_reads: temper_engine_smith::ForgeReadBounds {
             rows: settings.limits.forge.client.rows,
             answer_bytes: settings.limits.forge.client.answer_bytes,

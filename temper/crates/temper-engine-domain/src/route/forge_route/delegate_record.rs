@@ -1,5 +1,7 @@
-//! Repair verdicts during a pending step and recovery on release read the
-//! delegate's durable terminal (temper/docs/design/domain/forge/change/repairs.md, 1).
+//! A change takes raised lines from the delegate's durable terminal as it is
+//! saved (temper/docs/design/domain/forge/change/README.md, 2, step 7). Repair
+//! verdicts during a pending step and recovery on release also read that terminal
+//! (temper/docs/design/domain/forge/change/repairs.md, 1).
 use super::{
     Decision, Delivery, Domain, Env, Limits, ProcedureStep, Record, StepEnd, Token,
     change_holds::{is_release, release_reason},
@@ -11,10 +13,18 @@ use jig_domain_contract::ops::DueReason;
 use jig_domain_core as core;
 use temper_engine_domain_procedures::delegates::recovered_result;
 
-/// A repair can end after the current step's inbox was fenced. Its verdict
-/// changes the forge facts for that step without widening the inbox prefix.
+/// Keep producing results' raised lines in the terminal's decision. A repair
+/// verdict can also change the forge facts inside an already-fenced step.
 pub(crate) fn saved(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, record: &core::Record) {
     let core::Record::Tasks(tasks::Stored::Ended(ended)) = record else { return };
+    if let Some(raised) = temper_engine_domain_procedures::delegates::produced_raised(
+        &domain.forge,
+        domain.config.forge_connector,
+        env.limits.tasks.result_bytes,
+        ended,
+    ) {
+        super::super::forge_event(domain, env, decision, raised);
+    }
     let tasks::Party::Task(task) = ended.requester else { return };
     let tasks::Phase::Ended(ending @ tasks::Ending::Done(tasks::TaskResult::Verdict { code, .. })) = &ended.phase
     else {

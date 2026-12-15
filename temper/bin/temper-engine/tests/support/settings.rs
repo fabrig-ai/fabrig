@@ -28,7 +28,7 @@ pub fn seed_raised_versions(directories: &Directories, raised: u64) {
         writes.push(Write::Save(Core::Core(CoreRecord::Settings(s::Record::Charter {
             charter,
             revision: version,
-            value: s::CharterVersion { overlay: None, charter: None },
+            value: s::CharterVersion { named: None, overlay: None, charter: None },
         }))));
     }
     writes.push(head(revision, s::Decider::FirstStart));

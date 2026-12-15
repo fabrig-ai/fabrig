@@ -468,6 +468,16 @@ pub enum Note {
         number: u16,
         installation: u64,
     },
+    ForgeLogReading {
+        number: u16,
+    },
+    ForgeLogFailed {
+        number: u16,
+        error: skein_forge::api::Error,
+    },
+    ForgeLogGap {
+        number: u16,
+    },
 }
 
 /// The setting that caused a composition (temper/docs/design/protocol/configuration/figures.md, 2).

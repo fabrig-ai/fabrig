@@ -2034,7 +2034,10 @@ fn change_decision_from_read(
             let forge_change::State::NoChange { words } = &row.change.state else {
                 unreachable!("no-change decision retains its explanation")
             };
-            ProcedureStep::new(StepEnd::Result(tasks::TaskResult::NoChange { words: words.clone() }))
+            ProcedureStep::new(StepEnd::Result(tasks::TaskResult::NoChange {
+                raised: procedure_delegates::change_raised(&domain.forge, task, env.limits.tasks.result_bytes),
+                words: words.clone(),
+            }))
         }
         forge_change::Decision::Hold(why) => {
             change_holds::decision(&domain.forge, domain.config.forge_connector, env, task, why, evidence)

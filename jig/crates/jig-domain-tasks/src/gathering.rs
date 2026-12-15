@@ -3,6 +3,7 @@ use crate::domain::{Domain, publish, record, refused, task_mut};
 use crate::{
     Closing, Contract, EndedBy, Ending, Executor, Limits, New, Party, Phase, Refusal, Request, Stage, TaskResult,
 };
+use alloc::boxed::Box;
 use skein_lib::{Decimal, Env, Queue, ReplyTo, Wall, Writer};
 
 /// The first party to conclude a gathering and the decision's wall time (gatherings.md, 3).
@@ -120,7 +121,7 @@ pub(crate) fn settle(domain: &mut Domain, env: &Env<Limits>, number: u64, out: &
     for part in parts {
         words.put(part).expect("measured report words");
     }
-    let result = TaskResult::Report { words: words.finish() };
+    let result = TaskResult::Report { raised: Box::new([]), words: words.finish() };
     task_mut(domain, number).expect("live gathering").record.phase =
         Phase::Closing(Closing { stage: Stage::Delegates, ending: Ending::Done(result) });
     publish(domain, env, number, out);

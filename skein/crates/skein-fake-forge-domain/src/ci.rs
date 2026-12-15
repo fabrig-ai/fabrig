@@ -135,7 +135,7 @@ pub(crate) fn start(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
             domain.tally.unreported = domain.tally.unreported.saturating_add(1);
             return;
         }
-        reported(domain, env, id, commit, name, Check::Pending, env.limits.ci);
+        reported(domain, env, id, commit, name, Check::Pending, Reporter::Pending);
         if !sequenced {
             schedule(domain, env, id, commit, context, true);
         }
@@ -172,14 +172,16 @@ pub(crate) fn cancel(
     }
     kept.run.cancelled_by = Some(user);
     crate::actions::complete(kept);
+    let mut remaining = cancelled.len();
     for context in cancelled.into_boxed() {
+        remaining = remaining.checked_sub(1).expect("one cancelled job reported");
         let repository = domain.repositories.get_mut(id).expect("CI repository");
         let status = repository.statuses.get_mut(&commit).expect("CI statuses").get_mut(&context).expect("CI context");
         status.state = Check::Failed;
         status.at = domain::clock(env).max(domain.floor);
         status.description = copy_of(b"CI cancelled");
         status.rerun = true;
-        reported(domain, env, id, commit, context, Check::Failed, env.limits.ci);
+        reported(domain, env, id, commit, context, Check::Failed, Reporter::Job { last_in_batch: remaining == 0 });
     }
     crate::queue::verdict(domain, env, id, commit);
     Ok(Answer::Done)
@@ -253,7 +255,7 @@ pub(crate) fn report(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>,
     let kept = set(domain, id, commit, &name, status);
     assert!(kept, "a pending status is replaced");
     domain.tally.verdicts = domain.tally.verdicts.saturating_add(1);
-    reported(domain, env, id, commit, name, state, env.limits.ci);
+    reported(domain, env, id, commit, name, state, Reporter::Job { last_in_batch: true });
     if sequenced {
         let next = context.checked_add(1).expect("one more than a bounded context");
         let repository = domain.repositories.get(id).expect("CI repository");
@@ -292,7 +294,7 @@ pub(crate) fn rerun(domain: &mut Domain, env: &Env<Config>, id: Id<Repository>, 
     pending.link = crate::actions::link(domain.repositories.get(id).expect("CI repository"), commit, &name);
     let kept = set(domain, id, commit, &name, pending);
     assert!(kept, "a context reported is replaced");
-    reported(domain, env, id, commit, name, Check::Pending, env.limits.ci);
+    reported(domain, env, id, commit, name, Check::Pending, Reporter::Pending);
     schedule(domain, env, id, commit, context, false);
 }
 
@@ -424,7 +426,7 @@ pub(crate) fn status(
     ) {
         return Err(Error::Full);
     }
-    reported(domain, env, id, commit, context, state, user);
+    reported(domain, env, id, commit, context, state, Reporter::Status(user));
     crate::queue::verdict(domain, env, id, commit);
     Ok(Answer::Done)
 }
@@ -480,18 +482,28 @@ pub(crate) fn set(domain: &mut Domain, id: Id<Repository>, commit: u64, context:
     statuses.insert(copy_of(context), status).is_ok()
 }
 
+enum Reporter {
+    Job { last_in_batch: bool },
+    Pending,
+    Status(u64),
+}
+
 /// `context` on `commit` became `state`: observed and heard. Where the
 /// configuration says so (Forgejo does not), the open pull requests whose
 /// head it is are updated.
-pub(crate) fn reported(
+fn reported(
     domain: &mut Domain,
     env: &Env<Config>,
     id: Id<Repository>,
     commit: u64,
     context: Box<[u8]>,
     state: Check,
-    by: u64,
+    reporter: Reporter,
 ) {
+    let by = match reporter {
+        Reporter::Job { .. } | Reporter::Pending => env.limits.ci,
+        Reporter::Status(user) => user,
+    };
     let repository = domain.repositories.get_mut(id).expect("a repository of the forge");
     if env.limits.status_updates {
         let heads = repository.heads(commit);
@@ -501,15 +513,11 @@ pub(crate) fn reported(
     }
     let job = crate::actions::reference(repository, commit, &context);
     let observation = Observation::Reported { repository: copy_of(&repository.name), commit, context, state, by };
-    let ended = match state {
-        Check::Passed | Check::Failed => true,
-        Check::Pending | Check::Skipped => false,
-    };
-    if by == env.limits.ci
-        && ended
+    if let Reporter::Job { last_in_batch } = reporter
         && let Some(job) = job
     {
-        domain::changed(domain, env, id, observation, Hook::job(Ended { job, commit, state }, by));
+        let suite_completed = last_in_batch && crate::actions::suite_idle(repository, commit);
+        domain::changed(domain, env, id, observation, Hook::job(Ended { job, commit, state, suite_completed }, by));
     } else {
         domain.observations.push(observation);
     }

@@ -280,7 +280,11 @@ fn assert_inbox_repair_verdict(code: u32, text: &[u8], expect_flake: bool, expec
         each: false,
         passed: None,
         from: tasks::Party::Task(52),
-        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, fields: Box::new([]) }),
+        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
+            raised: Box::new([]),
+            code,
+            fields: Box::new([]),
+        }),
         words: text.into(),
     }]);
     super::super::change_results(&mut domain, &context, None);

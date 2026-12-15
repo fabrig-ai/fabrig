@@ -1,7 +1,7 @@
 //! Delivery-log transcripts run wholly over the component's scripted byte streams.
 use skein_forge::api::{self, Answer, Op, Read};
 use skein_forge_connection::seam::Access;
-use skein_forge_connection::{Change, Event, Fact, Limits, Request, Stopped, seam::State};
+use skein_forge_connection::{Change, Event, Fact, Limits, Request, Stopped};
 use skein_forge_machine_world::hand::{self as f, self as start};
 use skein_lib::bytes::concat;
 use skein_lib::{Decimal, Duration, List, Time, Wall, Writer};
@@ -83,10 +83,13 @@ fn baseline(limits: Limits) -> f::Harness {
     h.connected(f::FORGE);
     h.answer(f::FORGE, &page(&[row(1, b"issues", false)], TAG));
     h.run(Duration::ZERO);
+    let facts = h.facts.as_mut().expect("GitHub facts");
+    assert!(matches!(facts.as_slice(), [Event::Fact { forge: f::FORGE, fact: Fact::Delivering }]));
+    facts.clear();
     h
 }
 fn kept(h: &f::Harness) -> Option<[u8; 16]> {
-    h.component.test_github().puller.newest
+    h.component.test_github().puller.newest()
 }
 fn expected(id: u8) -> [u8; 16] {
     let mut guid = [0; 16];
@@ -228,6 +231,48 @@ fn first_poll_keeps_non_redelivery_guid_and_validator_without_hints() {
     assert_eq!(requests(&h, b"GET /app/hook/deliveries/"), 0);
     next_poll(&mut h);
     assert_eq!(requests(&h, b"If-None-Match: \"baseline\""), 1);
+}
+
+#[test]
+fn an_empty_first_poll_hints_push_synchronized_pull_and_completed_suite() {
+    const PUSH: &[u8] = br#"{"ref":"refs/heads/main","after":"0123456789abcdef0123456789abcdef01234567","deleted":false,"repository":{"id":7},"sender":{"id":9}}"#;
+    const PULL: &[u8] = br#"{"action":"synchronize","number":3,"repository":{"id":7}}"#;
+    const SUITE: &[u8] = br#"{"action":"completed","check_suite":{"head_sha":"0123456789abcdef0123456789abcdef01234567"},"repository":{"id":7}}"#;
+    let head = skein_forge::github::id::commit(b"0123456789abcdef0123456789abcdef01234567").expect("fixture commit");
+    let mut h = ready(f::limits());
+    next_poll(&mut h);
+    h.answer(f::FORGE, &page(&[], TAG));
+    hints(&mut h);
+    assert!(h.hints.is_empty());
+    assert_eq!(kept(&h), None);
+
+    next_poll(&mut h);
+    h.answer(
+        f::FORGE,
+        &page(
+            &[
+                row_with_action(3, b"check_suite", br#""completed""#, false),
+                row_with_action(2, b"pull_request", br#""synchronize""#, false),
+                row(1, b"push", false),
+            ],
+            NEW_TAG,
+        ),
+    );
+    for (event, payload) in [(b"check_suite".as_slice(), SUITE), (b"pull_request", PULL), (b"push", PUSH)] {
+        h.answer(f::FORGE, &delivery(event, payload));
+        hints(&mut h);
+    }
+    let changes = [
+        api::Change::Commit(head),
+        api::Change::Item(3),
+        api::Change::BranchMoved { branch: Box::from(b"main".as_slice()), head, actor: 9 },
+    ];
+    assert_eq!(h.hints.len(), 3);
+    for (hint, change) in h.hints.iter().zip(changes) {
+        assert_eq!(hint.hint, api::Hint { repository: LOG_REPO, change, key: None });
+    }
+    assert_eq!(kept(&h), Some(expected(3)));
+    assert!(matches!(facts(&h).as_slice(), [Event::Fact { forge: f::FORGE, fact: Fact::Delivering }]));
 }
 
 #[test]
@@ -408,6 +453,31 @@ fn refused_hint_blocks_remaining_deliveries_until_offer_and_admission() {
 }
 
 #[test]
+fn a_late_refusal_is_reoffered_before_the_newer_held_hint() {
+    let mut h = baseline(f::limits());
+    next_poll(&mut h);
+    h.answer(f::FORGE, &page(&[row(3, b"issues", false), row(2, b"issues", false), row(1, b"ping", false)], b""));
+    h.answer(f::FORGE, &delivery(b"issues", ISSUE));
+    let Event::Hint(first) = h.up.pop().expect("first hint") else { panic!("expected a hint") };
+    h.run(Duration::ZERO);
+    assert_eq!(requests(&h, b"GET /app/hook/deliveries/2 "), 1, "the next drive admitted the first hint");
+
+    h.send(Request::RefusedHint(first.clone()));
+    h.answer(f::FORGE, &delivery(b"issues", br#"{"action":"opened","issue":{"number":2},"repository":{"id":7}}"#));
+    hints(&mut h);
+    assert!(h.hints.is_empty(), "the newer hint cannot pass the refused one");
+    assert_eq!(kept(&h), Some(expected(1)));
+    h.send(Request::Offer);
+    hints(&mut h);
+    assert_eq!(h.hints.len(), 2);
+    assert_eq!(h.hints.get(0), Some(&first));
+    assert_eq!(h.hints.get(1).expect("newer hint").hint.change, api::Change::Item(2));
+    hints(&mut h);
+    assert_eq!(h.hints.len(), 2);
+    assert_eq!(kept(&h), Some(expected(3)));
+}
+
+#[test]
 fn delivery_bound_holds_at_limit_and_skips_one_byte_past() {
     let response = delivery(b"issues", ISSUE);
     let body =
@@ -453,20 +523,21 @@ fn unauthorized_page_or_delivery_stops_the_forge() {
         hints(&mut h);
         assert_eq!(h.stopped, Some((f::FORGE, Stopped::KeyRefused)));
         assert_eq!(kept(&h), Some(expected(1)));
-        assert_eq!(h.component.test_github().puller.due, None);
+        assert_eq!(h.component.test_github().puller.deadline(), None);
+        assert!(facts(&h).is_empty());
     }
 }
 
 #[test]
 fn poll_timer_runs_only_ready_and_forgejo_never_polls() {
     let mut h = f::Harness::new(f::github_settings());
-    assert_eq!(h.component.test_github().puller.due, None);
+    assert_eq!(h.component.test_github().puller.deadline(), None);
     h.connected(f::FORGE);
     h.answer(f::FORGE, &f::ok(b"[]"));
     h.run(Duration::ZERO);
-    assert_eq!(h.component.test_github().puller.due, Some(Time::ZERO.saturating_add(h.env.limits.log_poll)));
+    assert_eq!(h.component.test_github().puller.deadline(), Some(Time::ZERO.saturating_add(h.env.limits.log_poll)));
     h.send(Request::Close);
-    assert_eq!(h.component.test_github().puller.due, None);
+    assert_eq!(h.component.test_github().puller.deadline(), None);
     let mut forgejo = f::Harness::ready();
     forgejo.run(f::limits().log_poll);
     assert_eq!(requests(&forgejo, b"/app/hook/deliveries"), 0);
@@ -495,16 +566,44 @@ fn connect_and_stop_preserve_the_guid_for_catch_up() {
 }
 
 #[test]
-fn failed_whole_delivery_hints_nothing_and_continues_poll() {
-    let mut h = baseline(f::limits());
-    next_poll(&mut h);
-    h.answer(f::FORGE, &page(&[row(3, b"issues", false), row(2, b"issues", false), row(1, b"ping", false)], b""));
-    h.answer(f::FORGE, &f::response(500, b"{}"));
-    h.connected(f::FORGE);
-    h.answer(f::FORGE, &delivery(b"issues", ISSUE));
-    hints(&mut h);
-    assert_eq!(h.hints.len(), 1);
-    assert_eq!(kept(&h), Some(expected(3)));
+fn failed_whole_delivery_ends_poll_and_is_read_again() {
+    for timeout in [false, true] {
+        let mut h = baseline(f::limits());
+        next_poll(&mut h);
+        h.answer(
+            f::FORGE,
+            &page(&[row(3, b"issues", false), row(2, b"issues", false), row(1, b"ping", false)], NEW_TAG),
+        );
+        assert_eq!(requests(&h, b"GET /app/hook/deliveries/3 "), 1);
+        if timeout {
+            h.run(h.env.limits.deadline);
+        } else {
+            h.answer(f::FORGE, &f::response(502, b"{}"));
+            hints(&mut h);
+        }
+        assert_eq!(kept(&h), Some(expected(1)));
+        assert!(h.hints.is_empty());
+        assert_eq!(requests(&h, b"GET /app/hook/deliveries/2 "), 0);
+        assert!(matches!(
+            facts(&h).as_slice(),
+            [Event::Fact { forge: f::FORGE, fact: Fact::LogFailed { error: api::Error::Timeout } }]
+        ));
+        next_poll(&mut h);
+        assert_eq!(requests(&h, b"If-None-Match: \"new\""), 1);
+        // The kept first-page body still names the failed delivery on a conditional hit.
+        h.answer(f::FORGE, &f::response(304, b""));
+        assert_eq!(requests(&h, b"GET /app/hook/deliveries/3 "), 2);
+        for _ in 0..2 {
+            h.answer(f::FORGE, &delivery(b"issues", ISSUE));
+            hints(&mut h);
+        }
+        assert_eq!(h.hints.len(), 2);
+        assert_eq!(kept(&h), Some(expected(3)));
+        assert!(matches!(
+            facts(&h).as_slice(),
+            [Event::Fact { fact: Fact::LogFailed { .. }, .. }, Event::Fact { forge: f::FORGE, fact: Fact::Delivering }]
+        ));
+    }
 }
 
 #[test]
@@ -595,15 +694,12 @@ fn puller_holding_a_hint_stays_under_the_growth_ceiling() {
         | Event::Stopped { .. }
         | Event::Closed => unreachable!("hint"),
     };
-    h.send(Request::RefusedHint(hinted));
+    h.send(Request::RefusedHint(hinted.clone()));
     h.run(Duration::ZERO);
     let heap = h.component_heap.take().expect("component meter");
-    match h.component.test_github().puller.state {
-        State::Holding { hint: Some(_), offer: false } => {}
-        State::Resting | State::Reading | State::Delivery { .. } | State::Holding { .. } => {
-            unreachable!("held hint at peak")
-        }
-    }
+    assert!(h.hints.is_empty());
+    h.send(Request::Offer);
+    assert!(matches!(h.up.pop(), Some(Event::Hint(again)) if again == hinted));
     assert!(u64::try_from(heap.peak).expect("positive peak") <= CEILING, "{} > {CEILING}", heap.peak);
     assert!(
         u64::try_from(heap.peak).expect("positive peak")
@@ -619,7 +715,7 @@ fn due_poll_waits_for_mint_without_leaving_a_past_alarm() {
     h.component.test_github_mut().rows.get_mut(&1).expect("installation").full.pending = true;
     h.run(Duration::from_nanos(h.env.limits.log_poll.as_nanos().saturating_sub(Duration::from_secs(1).as_nanos())));
     h.run(Duration::from_secs(1));
-    assert_eq!(h.component.test_github().puller.due, None);
+    assert_eq!(h.component.test_github().puller.deadline(), None);
     assert!(h.component.next_deadline().expect("mint deadline") > h.env.now);
     assert_eq!(requests(&h, b"GET /app/hook/deliveries?"), 1);
     start::full(&mut h);
@@ -628,7 +724,7 @@ fn due_poll_waits_for_mint_without_leaving_a_past_alarm() {
 }
 
 #[test]
-fn unseen_whole_delivery_failure_skips_it_and_reads_the_next_row() {
+fn unseen_whole_delivery_failure_keeps_the_guid_for_retry() {
     let mut h = baseline(f::limits());
     next_poll(&mut h);
     h.answer(
@@ -636,12 +732,24 @@ fn unseen_whole_delivery_failure_skips_it_and_reads_the_next_row() {
         &page(&[row(3, b"issues", false), row(2, b"issues", false), row(1, b"ping", false)], b"Connection: close\r\n"),
     );
     h.refuse(f::FORGE);
-    h.connected(f::FORGE);
-    h.answer(f::FORGE, &delivery(b"issues", ISSUE));
     hints(&mut h);
-    assert_eq!(h.hints.len(), 1);
-    assert_eq!(kept(&h), Some(expected(3)));
+    assert_eq!(kept(&h), Some(expected(1)));
+    assert!(h.hints.is_empty());
+    assert!(matches!(
+        facts(&h).as_slice(),
+        [Event::Fact { forge: f::FORGE, fact: Fact::LogFailed { error: api::Error::Unavailable } }]
+    ));
     assert_eq!(requests(&h, b"GET /app/hook/deliveries/3 "), 0);
+    assert_eq!(requests(&h, b"GET /app/hook/deliveries/2 "), 0);
+    next_poll(&mut h);
+    h.answer(f::FORGE, &page(&[row(3, b"issues", false), row(2, b"issues", false), row(1, b"ping", false)], b""));
+    for _ in 0..2 {
+        h.answer(f::FORGE, &delivery(b"issues", ISSUE));
+        hints(&mut h);
+    }
+    assert_eq!(h.hints.len(), 2);
+    assert_eq!(kept(&h), Some(expected(3)));
+    assert_eq!(requests(&h, b"GET /app/hook/deliveries/3 "), 1);
     assert_eq!(requests(&h, b"GET /app/hook/deliveries/2 "), 1);
 }
 

@@ -9,7 +9,7 @@ pub use tools::*;
 mod shape;
 pub use shape::{call_needs_input, checked_call, is_core_read, tool_kind};
 mod inbox;
-pub use inbox::{CHANGE_RESULT_ENVELOPE_BYTES, inbox_sender, inbox_words, message};
+pub use inbox::{CHANGE_RESULT_ENVELOPE_BYTES, inbox_sender, inbox_words, inbox_words_bounded, message};
 mod resources;
 pub use resources::*;
 mod holdings;

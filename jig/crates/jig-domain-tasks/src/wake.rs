@@ -564,10 +564,10 @@ fn result_wake(result: &crate::ResultKind, no_delegates: bool) -> WakeRule {
     match result {
         crate::ResultKind::Failed | crate::ResultKind::Cancelled => WakeRule::Immediate,
         crate::ResultKind::Approved { .. }
-        | crate::ResultKind::Report
+        | crate::ResultKind::Report { .. }
         | crate::ResultKind::Verdict { .. }
         | crate::ResultKind::Job
-        | crate::ResultKind::NoChange
+        | crate::ResultKind::NoChange { .. }
         | crate::ResultKind::Change { .. } => {
             if no_delegates {
                 WakeRule::Immediate

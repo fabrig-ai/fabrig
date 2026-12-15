@@ -69,7 +69,10 @@ fn a_root_timeline_keeps_the_batch_and_first_starts_not_makings_or_ends() {
         &mut h,
         TASK,
         FIRST_RUN_SPEND,
-        End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
     );
     settle(&mut h, TASK);
     for number in [TASK, ENDED] {
@@ -135,7 +138,7 @@ fn a_failed_closer_and_its_replacement_never_count_as_ordinary_delegates() {
     assert_eq!(replacement.waiting_on.as_ref(), [LIVE], "the new work still keeps its closer");
     assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
 
-    result(&mut h, LIVE, TaskResult::Report { words: Box::new([]) });
+    result(&mut h, LIVE, TaskResult::Report { raised: Box::new([]), words: Box::new([]) });
     let Phase::Closing(_) = h.domain.task(LIVE).unwrap().phase else { panic!("ordinary child is closing") };
     assert_eq!(endings(&h), SummaryEndings { done: 0, failed: 1 });
     settle(&mut h, LIVE);

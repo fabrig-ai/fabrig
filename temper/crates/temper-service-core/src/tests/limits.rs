@@ -228,7 +228,7 @@ fn rerun_processes_is_stock_and_accepts_its_endpoints_but_names_seventeen() {
     use jig_protocol_config::{self as config, Path};
     use skein_lib::Writer;
     {
-        assert_eq!(limits::stock().checkout.rerun_processes, 4);
+        assert_eq!(limits::stock().checkout.rerun_processes, 0);
         for value in [0, 16] {
             let mut shared = limits::stock();
             limits::apply(&mut shared, b"checkout.rerun_processes", value).unwrap();

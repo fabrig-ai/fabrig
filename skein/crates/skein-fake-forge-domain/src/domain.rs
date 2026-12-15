@@ -310,7 +310,7 @@ pub(crate) enum State {
     /// The answer is decided, and goes out when the call's timer fires; then
     /// the call lands, if it is to land late.
     Waiting { reply_to: ReplyTo, result: Result<Answer, Error>, landing: Option<Landing> },
-    /// Answered as timed out: it is made when the call's timer fires again.
+    /// Already answered: it is made when the call's timer fires again.
     Landing(Landing),
     /// The destination exists empty until this call's alarm (testing/fakes/forge.md, 2.6).
     Copying { reply_to: ReplyTo, source: Id<Repository>, destination: Id<Repository>, result: Result<Answer, Error> },
@@ -326,6 +326,8 @@ pub(crate) struct Landing {
     pub(crate) user: u64,
     pub(crate) repository: Box<[u8]>,
     pub(crate) op: Op,
+    /// A configured GitHub update delay; None for a fault's late landing.
+    pub(crate) update_delay: Option<Duration>,
 }
 
 impl Domain {
@@ -587,21 +589,24 @@ impl Domain {
 
 /// Handles one event; a call refused at admission is answered at once.
 pub fn step(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
-    domain.read_clock(env);
-    match event {
-        Event::Call { reply_to, user, repository, op } => {
-            call(domain, env, reply_to, user, &repository, op, false, out);
-        }
-    }
+    receive(domain, env, event, false, out);
 }
 
 /// Executes a continuation whose protocol request already paid its rate.
 /// Fault draws, latency, permissions and observations match `step`.
 pub fn step_admitted(domain: &mut Domain, env: &Env<Config>, event: Event, out: &mut Queue<Request>) {
+    receive(domain, env, event, true, out);
+}
+
+fn receive(domain: &mut Domain, env: &Env<Config>, event: Event, admitted: bool, out: &mut Queue<Request>) {
     domain.read_clock(env);
     match event {
         Event::Call { reply_to, user, repository, op } => {
-            call(domain, env, reply_to, user, &repository, op, true, out);
+            call(domain, env, reply_to, user, &repository, op, admitted, None, out);
+        }
+        Event::UpdateAfter { reply_to, user, repository, number, after } => {
+            let op = Op::Write(Write::Update { number, style: crate::api::UpdateStyle::Merge });
+            call(domain, env, reply_to, user, &repository, op, admitted, Some(after), out);
         }
     }
 }
@@ -651,6 +656,7 @@ fn call(
     repository: &[u8],
     op: Op,
     admitted: bool,
+    update_delay: Option<Duration>,
     out: &mut Queue<Request>,
 ) {
     let token = reply_to.into_token();
@@ -755,10 +761,50 @@ fn call(
                 }
             }
             op @ (Op::Read(_) | Op::Write(_) | Op::Git(_) | Op::GitWithoutWorkflows(_)) => {
-                let (result, landing) = if can_land && faults::lands_late(domain, env) {
+                let (result, landing) = if let Some(after) = update_delay {
+                    let Op::Write(Write::Update { number, .. }) = &op else {
+                        unreachable!("only pull updates have a configured delay")
+                    };
+                    let (result, landing) =
+                        match crate::next::check_merge_update(domain, &env.limits.limits, repository, user, *number) {
+                            Ok(true) => (
+                                Ok(Answer::Done),
+                                Some(Landing {
+                                    token: Some(token),
+                                    user,
+                                    repository: copy_of(repository),
+                                    op,
+                                    update_delay: Some(after),
+                                }),
+                            ),
+                            Ok(false) => (Ok(Answer::Done), None),
+                            Err(error) => {
+                                if error == Error::Full {
+                                    domain.tally.full = domain.tally.full.saturating_add(1);
+                                }
+                                refused(
+                                    domain,
+                                    repository,
+                                    Operation::Update,
+                                    Some(*number),
+                                    None,
+                                    error.clone(),
+                                    user,
+                                );
+                                (Err(error), None)
+                            }
+                        };
+                    (faults::finish(domain, env, result, &subject, repository), landing)
+                } else if can_land && faults::lands_late(domain, env) {
                     (
                         Err(Error::Timeout),
-                        Some(Landing { token: Some(token), user, repository: copy_of(repository), op }),
+                        Some(Landing {
+                            token: Some(token),
+                            user,
+                            repository: copy_of(repository),
+                            op,
+                            update_delay: None,
+                        }),
                     )
                 } else {
                     let result = make(domain, env, user, repository, op, Some(token));
@@ -976,18 +1022,23 @@ fn answer(domain: &mut Domain, env: &Env<Config>, id: Id<Call>, out: &mut Queue<
             domain.tally.answered = domain.tally.answered.saturating_add(1);
             match landing {
                 Some(landing) => {
-                    let subject = Fell::call(env.now, landing.user, &landing.op, token);
-                    let config = &env.limits;
-                    let at = env.now.saturating_add(faults::draw(domain, config.land_min, config.land_max));
-                    // The landing interval starts at the timeout's answer; only now is its end drawn.
-                    domain.call_fell(&subject, Some(&landing.repository), Fault::Landing, Some(at));
+                    let at = match landing.update_delay {
+                        Some(after) => env.now.saturating_add(after),
+                        None => {
+                            let subject = Fell::call(env.now, landing.user, &landing.op, token);
+                            let config = &env.limits;
+                            let at = env.now.saturating_add(faults::draw(domain, config.land_min, config.land_max));
+                            domain.call_fell(&subject, Some(&landing.repository), Fault::Landing, Some(at));
+                            at
+                        }
+                    };
                     domain.calls.get_mut(id).expect("a call waiting to land").state = State::Landing(landing);
                     domain.timers.arm(Alarm::Call(id), at).expect("a timer per call fits");
                 }
                 None => domain.calls.retire(id),
             }
         }
-        State::Landing(Landing { token, user, repository, op }) => {
+        State::Landing(Landing { token, user, repository, op, .. }) => {
             domain.calls.retire(id);
             domain.tally.landed = domain.tally.landed.saturating_add(1);
             // What it answered went out long ago.

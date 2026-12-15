@@ -90,7 +90,7 @@ Between the core's fleet and a host, whatever its shape:
     one boolean per kind, `text`, `input` and `reasoning`, the first two
     set by the core for a run whose task is a conversation (../engine/executors.md,
     1), which the hub passes into smith's start (`hub.md`, 2, 5);
-  - **messages** for the run, named, in order (../tasks/messages.md, 2);
+  - **messages** for the run, named, in order (../tasks/inbox.md, 1);
   - **answers** to the run's relayed calls;
   - **grants** renewed while the run lives: each new generation of a
     credential it holds;
@@ -490,10 +490,10 @@ jig's workspace vocabulary with the hub, through the root:
   flag without linking smith; application roots only translate it.
 - **The start carries the inbox,** as many of the messages the run is
   offered as the run's inbox takes, oldest first; the rest it is offered
-  are relayed as the run reads (../tasks/messages.md, 2 and 6). The hub relays what
+  are relayed as the run reads (../tasks/inbox.md, 1, and ../tasks/messages.md, 6). The hub relays what
   the core sends it and chooses nothing. The run opens on them (smith's `domain/host.md`,
   section 2).
-- **Every message fits** a run's message bound (../tasks/messages.md, 2), and the
+- **Every message fits** a run's message bound (../tasks/inbox.md, 1), and the
   fleet admits no host whose agent takes less (../engine/fleet.md), so
   no run refuses a message as too large.
 - **Each message ends once** (smith's `domain/host.md`, section 2):
@@ -507,7 +507,7 @@ jig's workspace vocabulary with the hub, through the root:
     after it, and not refused, went unread.
 - **Refused or unread, it stays** in the task's inbox, untaken, and
   wakes the task again when the run ends, as it would had it arrived
-  then (../tasks/messages.md, 2 and 3). Nothing a host does drops a message.
+  then (../tasks/inbox.md, 1, and ../tasks/messages.md, 3). Nothing a host does drops a message.
 - **Delivery** is the workspace's: smith's `deliver` is served by the hub
   through the application's workspace (section 6), which makes it. Its
   outcome is smith's (smith's `domain/run-delivery.md`, 1.2): delivered, nothing,
@@ -626,7 +626,7 @@ jig's workspace vocabulary with the hub, through the root:
   number before its words (section 7), and the host and smith measure
   all of it against their own bounds (`hub.event_bytes`, the run's
   message bound), so a message admitted at the bound is refused by the
-  run, against ../tasks/messages.md 2's promise. The likely answer: words and
+  run, against ../tasks/inbox.md 1's promise. The likely answer: words and
   questions admitted against the message bound less an allowance the
   application declares for its rendering (label, kind, number and
   smith's separator), with the host's, the fleet's and the agent's

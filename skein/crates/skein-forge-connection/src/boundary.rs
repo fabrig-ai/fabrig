@@ -32,6 +32,13 @@ pub enum Fact {
     Unkept {
         installation: u64,
     },
+    /// The delivery log answered (200 or 304): the first poll that answers after
+    /// the forge starts, or after polls that failed. Said once each time.
+    Delivering,
+    /// A poll failed, not for a 401: the first of a run of failures, said once.
+    LogFailed {
+        error: api::Error,
+    },
     /// The delivery log ended at its age or page bound before the kept guid.
     Gap,
     /// A verified push outside heads and tags; never a branch hint.

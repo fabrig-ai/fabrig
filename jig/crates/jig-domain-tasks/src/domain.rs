@@ -820,7 +820,7 @@ impl Domain {
         crate::escalation::context(self, task)
     }
 
-    /// The oldest inbox word or pending decision numbered past `after` (domain/tasks/messages.md, 2).
+    /// The oldest inbox word or pending decision numbered past `after` (domain/tasks/inbox.md, 1).
     #[must_use]
     pub fn next_waiting(&self, task: u64, after: Option<u64>) -> Option<crate::Word> {
         crate::waiting::next(self, task, after)
@@ -2468,13 +2468,24 @@ fn validate_charters(
                 "charter versions are unique"
             );
         }
-        let configured = charter.models.as_deref().unwrap_or(&[]);
-        assert!(configured.len() <= models, "a charter's models fit");
-        assert!(configured.len() == charter.efforts.len(), "effort declarations align with offered models");
-        for (index, model) in configured.iter().enumerate() {
+        let first = charter.models.as_deref().unwrap_or(&[]);
+        let count = first.len().checked_add(charter.extra.len()).expect("bounded charter models");
+        assert!(count <= models, "a charter's models fit");
+        assert!(count == charter.efforts.len(), "effort declarations align with offered models");
+        for (index, model) in first.iter().chain(&charter.extra).enumerate() {
             assert!(usize::from(*model) < catalogue.len(), "a charter's models are configured");
-            for earlier in configured.iter().take(index) {
-                assert!(earlier != model, "a charter lists each model once");
+            for earlier in first.iter().chain(&charter.extra).take(index) {
+                assert!(earlier != model, "a charter lists each offered model once");
+            }
+        }
+        if let Some(later) = &charter.later {
+            assert!(!charter.resumes && charter.models.is_some(), "a later order can be taken");
+            assert!(later.len() <= models, "the later order fits");
+            for (index, model) in later.iter().enumerate() {
+                assert!(charter.efforts_for(*model).is_some(), "later models are offered");
+                for earlier in later.iter().take(index) {
+                    assert!(earlier != model, "the later order lists each model once");
+                }
             }
         }
     }

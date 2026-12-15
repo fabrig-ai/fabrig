@@ -11,7 +11,7 @@ impl Domain {
         self.newest
     }
 
-    /// The latest version made at or before `revision`, absent after a removal.
+    /// The first order of the latest version at or before `revision`, absent after a removal.
     #[must_use]
     pub fn charter_models(&self, charter: u32, revision: u32) -> Option<&[u8]> {
         crate::llm::version(&self.charters, charter, revision)?.models.as_deref()

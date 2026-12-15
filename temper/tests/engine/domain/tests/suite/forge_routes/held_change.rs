@@ -123,6 +123,7 @@ fn a_change_held_for_effects_before_its_producer_asks_its_producer_once_released
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector,
                 kind: 2,
@@ -311,7 +312,10 @@ fn eight_changes_open_through_a_six_entry_outbox_without_a_persons_release() {
         coordinator.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Requested eight fixes".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Requested eight fixes".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),

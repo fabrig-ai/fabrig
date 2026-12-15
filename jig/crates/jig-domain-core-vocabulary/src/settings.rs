@@ -475,6 +475,14 @@ pub enum Key {
 pub struct CharterVersion {
     pub overlay: Option<Box<Overlay>>,
     pub charter: Option<Box<Charter>>,
+    pub named: Option<NamedOrders>,
+}
+
+/// The lengths of the named prefixes, including each main (domain/engine/overlays.md, 7).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NamedOrders {
+    pub first: u8,
+    pub later: Option<u8>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Proposal {

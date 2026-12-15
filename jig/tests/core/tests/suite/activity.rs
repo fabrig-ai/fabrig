@@ -123,7 +123,10 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
     assert_ne!(parent.0, child.0);
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"the delegate's complete result".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"the delegate's complete result".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         1,
@@ -150,7 +153,7 @@ fn a_chat_s_activity_holds_the_person_s_words_its_turns_and_its_delegate_s_resul
         attempt: parent.1,
         cumulative: 6,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
     });
@@ -442,7 +445,7 @@ fn a_conversation_mark_waits_for_its_concurrent_ending() {
     let run = (task, world.attempt());
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         2,

@@ -360,12 +360,14 @@ fn jobs(h: &Harness, run: u64) -> Box<[crate::api::Job]> {
 fn job_hooks(h: &mut Harness) -> List<Ended> {
     let mut ended = List::with_capacity(2);
     while let Some(hook) = h.hooks.pop() {
-        let Request::Hook { queue, repository, change, number, branch, commit, by, body, ended: verdict } = hook else {
+        let Request::Hook { queue, repository, change, number, branch, commit, by, body, ended: verdict, head_moved } =
+            hook
+        else {
             panic!("a job hook")
         };
         let verdict = verdict.expect("a job verdict");
         assert_eq!((&*repository, change, commit, by), (REPOSITORY, Change::Job, None, Some(CI)));
-        assert!(queue.is_none() && number.is_none() && branch.is_none() && body.is_none());
+        assert!(!head_moved && queue.is_none() && number.is_none() && branch.is_none() && body.is_none());
         ended.push(verdict).expect("two verdicts after lint");
     }
     ended
@@ -439,7 +441,12 @@ fn laid_running_sequence_continues_as_the_played_sequence() {
         for (hook, (job, state)) in hooks.iter().zip([(&jobs[1], Check::Passed), (&jobs[2], Check::Failed)]) {
             assert_eq!(
                 *hook,
-                Ended { job: JobRef { run: job.run, job: job.id, attempt: job.attempt }, commit: head, state }
+                Ended {
+                    job: JobRef { run: job.run, job: job.id, attempt: job.attempt },
+                    commit: head,
+                    state,
+                    suite_completed: state == Check::Failed
+                }
             );
         }
     }

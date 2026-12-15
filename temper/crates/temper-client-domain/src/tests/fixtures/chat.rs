@@ -164,6 +164,7 @@ pub fn activity_blocks(f: &mut Fixture, speaker: c::Speaker, blocks: List<c::Blo
 }
 pub fn result(task: &c::Task, ending: c::Ending, value: Option<c::ResultValue>) -> c::Result {
     c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending,
         value,
