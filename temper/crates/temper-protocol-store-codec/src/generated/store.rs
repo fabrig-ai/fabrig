@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x5c, 0x6b, 0xe6, 0x39, 0x5b, 0x6a, 0x62, 0xd6, 0x35, 0xb5, 0xd0, 0x2f, 0x0a, 0x79, 0x36, 0xe6, 0x16, 0x94, 0x7f,
-    0xbf, 0x51, 0xa7, 0xfe, 0xa6, 0x72, 0xc3, 0xba, 0x9f, 0x77, 0x00, 0xcf, 0x47,
+    0x5b, 0xd9, 0x0b, 0x09, 0x4a, 0xf0, 0x62, 0x7c, 0xa0, 0xdb, 0xa0, 0x0f, 0x3c, 0x51, 0x33, 0xeb, 0x32, 0xc2, 0x15,
+    0x07, 0x32, 0x8d, 0x2c, 0xb9, 0xb0, 0xb4, 0xc8, 0x61, 0xbb, 0x2d, 0xe3, 0x92,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -264,6 +264,7 @@ pub struct Limits {
     pub landing_flake_rerun_pending: u32,
     pub landing_follow_reruns: u32,
     pub landing_follows_items: u32,
+    pub landing_push_words_words: u32,
     pub landing_row_read_hold_some: u32,
     pub landing_row_asks: u32,
     pub landing_row_entries: u32,
@@ -807,6 +808,7 @@ pub const CEILINGS: Limits = Limits {
     landing_flake_rerun_pending: 16,
     landing_follow_reruns: 65_536,
     landing_follows_items: 2_097_152,
+    landing_push_words_words: 512,
     landing_row_read_hold_some: 256,
     landing_row_asks: 64,
     landing_row_entries: 65_536,
@@ -1350,6 +1352,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "landing_flake_rerun_pending",
     "landing_follow_reruns",
     "landing_follows_items",
+    "landing_push_words_words",
     "landing_row_read_hold_some",
     "landing_row_asks",
     "landing_row_entries",
@@ -1897,6 +1900,7 @@ impl Limits {
             self.landing_flake_rerun_pending,
             self.landing_follow_reruns,
             self.landing_follows_items,
+            self.landing_push_words_words,
             self.landing_row_read_hold_some,
             self.landing_row_asks,
             self.landing_row_entries,
@@ -2445,6 +2449,7 @@ impl Limits {
             landing_flake_rerun_pending: self.landing_flake_rerun_pending.min(most),
             landing_follow_reruns: self.landing_follow_reruns.min(most),
             landing_follows_items: self.landing_follows_items.min(most),
+            landing_push_words_words: self.landing_push_words_words.min(most),
             landing_row_read_hold_some: self.landing_row_read_hold_some.min(most),
             landing_row_asks: self.landing_row_asks.min(most),
             landing_row_entries: self.landing_row_entries.min(most),
@@ -3001,6 +3006,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LANDING_FLAKE_RERUN_PENDING,
     paths::LANDING_FOLLOW_RERUNS,
     paths::LANDING_FOLLOWS_ITEMS,
+    paths::LANDING_PUSH_WORDS_WORDS,
     paths::LANDING_ROW_READ_HOLD,
     paths::LANDING_ROW_ASKS,
     paths::LANDING_ROW_ENTRIES,
@@ -4739,6 +4745,11 @@ pub mod paths {
     pub const LANDING_FOLLOW_TAIL: Path = Path::new("LandingFollow (tail)");
     pub const LANDING_FOLLOWS_ITEMS: Path = Path::new("LandingFollows.items");
     pub const LANDING_FOLLOWS_TAIL: Path = Path::new("LandingFollows (tail)");
+    pub const LANDING_PUSH_WORDS_WORDS: Path = Path::new("LandingPushWords.words");
+    pub const LANDING_PUSH_WORDS_TAIL: Path = Path::new("LandingPushWords (tail)");
+    pub const LANDING_PUSH_TAG: Path = Path::new("LandingPush (tag)");
+    pub const LANDING_ROW_DIRECT: Path = Path::new("LandingRow.direct");
+    pub const LANDING_ROW_PUSH: Path = Path::new("LandingRow.push");
     pub const LANDING_ROW_READ_HOLD: Path = Path::new("LandingRow.read_hold");
     pub const LANDING_ROW_LAST_EVENT: Path = Path::new("LandingRow.last_event");
     pub const LANDING_ROW_TURN_SINCE: Path = Path::new("LandingRow.turn_since");
@@ -31644,9 +31655,126 @@ impl Record for LandingFollows {
     }
 }
 
+// Type: LandingPushWords.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct LandingPushWords {
+    pub words: Box<[u8]>,
+}
+
+// Record: LandingPushWords.
+impl LandingPushWords {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_push_words_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for LandingPushWords {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_PUSH_WORDS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingPushWords")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingPushWords")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.landing_push_words_words.min(CEILINGS.landing_push_words_words) }, &self.words, limits, out, paths::LANDING_PUSH_WORDS_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            words: field::read(field::Bytes { limit: limits.landing_push_words_words.min(CEILINGS.landing_push_words_words) }, limits, reader, paths::LANDING_PUSH_WORDS_WORDS)?,
+        })
+    }
+}
+
+// Type: LandingPush.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LandingPush {
+    Landed,
+    Stale,
+    Lost(LandingPushWords),
+    Failed(LandingPushWords),
+}
+
+// Record: LandingPush.
+impl LandingPush {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Named("LandingPushWords"),
+        skein_codec::bounds::Node::Named("LandingPushWords"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 5;
+}
+
+impl Record for LandingPush {
+    type Limits = Limits;
+    const TAIL: Path = paths::LANDING_PUSH_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingPush")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "LandingPush")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Landed => field::put(out, &[0], paths::LANDING_PUSH_TAG),
+            Self::Stale => field::put(out, &[1], paths::LANDING_PUSH_TAG),
+            Self::Lost(value) => { field::put(out, &[2], paths::LANDING_PUSH_TAG)?; value.write(limits, out) },
+            Self::Failed(value) => { field::put(out, &[3], paths::LANDING_PUSH_TAG)?; value.write(limits, out) },
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::LANDING_PUSH_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Landed),
+            1 => Ok(Self::Stale),
+            2 => Ok(Self::Lost(LandingPushWords::read(limits, reader)?)),
+            3 => Ok(Self::Failed(LandingPushWords::read(limits, reader)?)),
+            4..=u8::MAX => Err(Problem { path: paths::LANDING_PUSH_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
 // Type: LandingRow.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LandingRow {
+    pub direct: bool,
+    pub push: Option<LandingPush>,
     pub read_hold: Option<Box<[u8]>>,
     pub last_event: Option<u64>,
     pub turn_since: Option<u64>,
@@ -31665,36 +31793,39 @@ pub struct LandingRow {
 // Record: LandingRow.
 impl LandingRow {
     const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("LandingPush"),
+        skein_codec::bounds::Node::Option { item: 1 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_row_read_hold_some) },
-        skein_codec::bounds::Node::Option { item: 0 },
+        skein_codec::bounds::Node::Option { item: 3 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Option { item: 5 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Option { item: 7 },
         skein_codec::bounds::Node::Named("LandingAwaited"),
-        skein_codec::bounds::Node::Option { item: 6 },
+        skein_codec::bounds::Node::Option { item: 9 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 8 },
+        skein_codec::bounds::Node::Option { item: 11 },
         skein_codec::bounds::Node::Named("HistoryJobRecord"),
-        skein_codec::bounds::Node::Option { item: 10 },
+        skein_codec::bounds::Node::Option { item: 13 },
         skein_codec::bounds::Node::Named("LandingState"),
         skein_codec::bounds::Node::Named("LandingAskSlot"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_asks), item: 13, size: size_of::<LandingAskSlot>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_asks), item: 16, size: size_of::<LandingAskSlot>() },
         skein_codec::bounds::Node::Named("LandingEntry"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_entries), item: 15, size: size_of::<LandingEntry>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_entries), item: 18, size: size_of::<LandingEntry>() },
         skein_codec::bounds::Node::Named("LandingFlakeRerun"),
-        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_flake_reruns), item: 17, size: size_of::<LandingFlakeRerun>() },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_row_flake_reruns), item: 20, size: size_of::<LandingFlakeRerun>() },
         skein_codec::bounds::Node::Named("LandingFollows"),
-        skein_codec::bounds::Node::Option { item: 19 },
+        skein_codec::bounds::Node::Option { item: 22 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, landing_row_gate_hold_some) },
-        skein_codec::bounds::Node::Option { item: 21 },
+        skein_codec::bounds::Node::Option { item: 24 },
         skein_codec::bounds::Node::Scalar(8),
-        skein_codec::bounds::Node::Option { item: 23 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 9, 11, 12, 14, 16, 18, 20, 22, 24] },
+        skein_codec::bounds::Node::Option { item: 26 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6, 8, 10, 12, 14, 15, 17, 19, 21, 23, 25, 27] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 472;
+    pub const ENCODED_AT_ZERO: u64 = 479;
 }
 
 impl Record for LandingRow {
@@ -31719,6 +31850,8 @@ impl Record for LandingRow {
     }
 
     fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Boolean, &self.direct, limits, out, paths::LANDING_ROW_DIRECT)?;
+        field::write(field::Optional { item: field::Nested }, &self.push, limits, out, paths::LANDING_ROW_PUSH)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.landing_row_read_hold_some.min(CEILINGS.landing_row_read_hold_some) } }, &self.read_hold, limits, out, paths::LANDING_ROW_READ_HOLD)?;
         field::write(field::Optional { item: field::U64 }, &self.last_event, limits, out, paths::LANDING_ROW_LAST_EVENT)?;
         field::write(field::Optional { item: field::U64 }, &self.turn_since, limits, out, paths::LANDING_ROW_TURN_SINCE)?;
@@ -31737,6 +31870,8 @@ impl Record for LandingRow {
 
     fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
         Ok(Self {
+            direct: field::read(field::Boolean, limits, reader, paths::LANDING_ROW_DIRECT)?,
+            push: field::read(field::Optional { item: field::Nested }, limits, reader, paths::LANDING_ROW_PUSH)?,
             read_hold: field::read(field::Optional { item: field::Bytes { limit: limits.landing_row_read_hold_some.min(CEILINGS.landing_row_read_hold_some) } }, limits, reader, paths::LANDING_ROW_READ_HOLD)?,
             last_event: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_ROW_LAST_EVENT)?,
             turn_since: field::read(field::Optional { item: field::U64 }, limits, reader, paths::LANDING_ROW_TURN_SINCE)?,
@@ -56829,6 +56964,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "LandingPrefix", nodes: LandingPrefix::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingPrepare", nodes: LandingPrepare::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingProbed", nodes: LandingProbed::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingPush", nodes: LandingPush::SHAPE },
+    skein_codec::bounds::Declaration { name: "LandingPushWords", nodes: LandingPushWords::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingRecordHold", nodes: LandingRecordHold::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingRepair", nodes: LandingRepair::SHAPE },
     skein_codec::bounds::Declaration { name: "LandingRepairAsk", nodes: LandingRepairAsk::SHAPE },
@@ -57446,6 +57583,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.landing_flake_rerun_pending,
     CEILINGS.landing_follow_reruns,
     CEILINGS.landing_follows_items,
+    CEILINGS.landing_push_words_words,
     CEILINGS.landing_row_read_hold_some,
     CEILINGS.landing_row_asks,
     CEILINGS.landing_row_entries,

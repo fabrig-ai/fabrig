@@ -5,6 +5,16 @@ use crate::{Access, Domain, Name, Role, What};
 pub use temper_engine_domain_forge_vocabulary::resources::*;
 
 impl Domain {
+    /// The landing borrows this existing train branch to push, never to delete it.
+    pub(crate) fn landing_holds_train(&self, task: u64, name: &Name) -> bool {
+        let Some(row) = self.landing(task) else { return false };
+        let Some(member) = row.landing.members.first() else { return false };
+        row.direct
+            && member.repository.forge == name.forge
+            && member.repository.repository == name.repository
+            && crate::items::branch_bytes(name).as_deref() == Some(row.landing.branch.as_ref())
+    }
+
     /// Report each named resource from adopted repository facts.
     #[must_use]
     pub fn resource_facts(&self, name: &Name) -> Option<(Access, HoldKind)> {
@@ -19,13 +29,19 @@ impl Domain {
         match &name.what {
             What::Branch(_) => {
                 let own = crate::items::branch_starts_with(name, &repository.prefix);
-                Some(if crate::items::goal_branch(name, &repository.prefix).is_some() {
-                    (Access::Owned, GOAL_BRANCH_HOLD)
-                } else if own {
-                    (Access::Owned, BRANCH_HOLD)
-                } else {
-                    (Access::Participant, HoldKind::Shared)
-                })
+                Some(
+                    if let Some(hold) = self.hold(name)
+                        && self.landing_holds_train(hold.task, name)
+                    {
+                        (if own { Access::Owned } else { Access::Participant }, BRANCH_HOLD)
+                    } else if crate::items::goal_branch(name, &repository.prefix).is_some() {
+                        (Access::Owned, GOAL_BRANCH_HOLD)
+                    } else if own {
+                        (Access::Owned, BRANCH_HOLD)
+                    } else {
+                        (Access::Participant, HoldKind::Shared)
+                    },
+                )
             }
             What::Repository => Some((
                 match repository.role {

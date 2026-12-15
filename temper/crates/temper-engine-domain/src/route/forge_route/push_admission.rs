@@ -39,6 +39,15 @@ pub(crate) fn ask(
     (merge_base, finish_hook): (Option<Commit>, bool),
     workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
+    if context.executor == (jig_domain_contract::ops::Executor::Job { kind: forge::LAND_KIND })
+        && let Some(spec) = &context.spec.job
+        && let Some(request) = forge::jobs::land_request(&spec.bytes)
+        && let forge::jobs::Land::Commit(target) = request.land
+        && (branch != request.branch.as_ref() || expected != Some(request.tip) || commit != target.commit)
+    {
+        answer_ask(decision, env, asking, pushes::unadmitted(b"this is not the turn's proved push and lease"));
+        return;
+    }
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let sender = forge::Sender::Attempt { task, attempt };

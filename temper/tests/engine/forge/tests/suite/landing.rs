@@ -170,8 +170,8 @@ fn assert_landed_after_restart(world: &World, dispatched: &raw::Run) {
     assert_eq!((row.task, &row.phase), (LANDING, &landing::Phase::Landed));
 
     let round = landed.landing.round.pull.expect("round pull");
-    assert_ne!(round, member.pull);
-    for number in [member.pull, round] {
+    assert_ne!(Some(round), member.pull);
+    for number in [member.pull.expect("member pull"), round] {
         let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number }) else { panic!("merged pull") };
         assert_eq!(pull.number, number);
         assert_eq!(pull.merged, Some(main));

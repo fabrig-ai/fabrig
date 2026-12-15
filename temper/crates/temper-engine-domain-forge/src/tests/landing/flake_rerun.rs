@@ -63,6 +63,7 @@ fn begin(d: &mut Domain, entry: u64) {
             task: 61,
             entry,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),

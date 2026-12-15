@@ -252,6 +252,8 @@ fn in_flight_runs_postings_and_landing_selections_refuse_by_key() {
 pub(super) fn landing() -> d::Stored {
     use temper_engine_domain_forge_landing as l;
     d::Stored::Landing(d::LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,

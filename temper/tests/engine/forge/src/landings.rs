@@ -85,6 +85,8 @@ pub fn turn_in(mut world: World) -> World {
 #[must_use]
 pub fn landing_row(change: &top::ChangeRow) -> top::LandingRow {
     top::LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -120,7 +122,7 @@ pub fn landing_row(change: &top::ChangeRow) -> top::LandingRow {
                     forge: change.repository.forge,
                     repository: change.repository.repository,
                 },
-                pull: change.pull.expect("opened change"),
+                pull: Some(change.pull.expect("opened change")),
                 head: None,
                 base: None,
                 candidate: None,
@@ -174,6 +176,7 @@ pub fn prepare_heard(world: &World, task: u64, report: &[u8]) -> top::LandingHea
         top::preparation::outcomes(report, members).expect("scripted prepare result")
     };
     top::LandingHeard {
+        push: temper_engine_domain_forge::PushHearing::Absent,
         job: None,
         outcomes,
         dependencies: Box::new([]),

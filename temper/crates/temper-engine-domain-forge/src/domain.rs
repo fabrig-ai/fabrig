@@ -4215,10 +4215,12 @@ fn hold(
     base: Option<crate::GoalBase>,
     out: &mut Queue<Request>,
 ) {
-    let holdable = match d.resource_facts(&resource) {
-        Some((_, crate::resources::HoldKind::Exclusive { .. })) => true,
-        Some((_, crate::resources::HoldKind::Shared)) | None => false,
-    };
+    let train = d.landing_holds_train(task, &resource);
+    let holdable = train
+        || match d.resource_facts(&resource) {
+            Some((_, crate::resources::HoldKind::Exclusive { .. })) => true,
+            Some((_, crate::resources::HoldKind::Shared)) | None => false,
+        };
     if let Err((resource, cause)) = admission::validate(d, &env.limits, &resource) {
         emit(out, Request::ResourceRefused { task, operation: b"hold resource", resource, cause });
         return;
@@ -4288,7 +4290,9 @@ fn hold(
         d.bind_goal_base(resource.clone(), base);
     }
     save_hold(out, row);
-    goal_branch::start(d, env, resource, Some(entry), out);
+    if !train {
+        goal_branch::start(d, env, resource, Some(entry), out);
+    }
 }
 
 impl Domain {
@@ -10936,6 +10940,12 @@ fn continue_release_inner(d: &mut Domain, env: &Env<Limits>, task: u64, entry: u
                 let words = release_failure::writing(d, &name, writer.expect("live writer"));
                 release_failure::held(d, &mut row, words, out);
                 return;
+            }
+            if d.landing_holds_train(task, &name) {
+                d.remove_hold(&name);
+                release_reads::advanced(d, task, env.wall);
+                emit(out, Request::Erase { key: Key::Hold(name) });
+                continue;
             }
             if goal_branch::is_goal(d, &name) {
                 if !goal_branch::landed(d, &name) {

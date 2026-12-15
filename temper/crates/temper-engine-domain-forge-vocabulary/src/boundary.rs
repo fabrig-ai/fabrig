@@ -2355,6 +2355,8 @@ pub struct FormedGate {
 /// Family 23, committed together with its task's decision (domain/landing.md, 12).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
+    pub direct: bool,
+    pub push: Option<LandingPush>,
     pub formed: Option<LandingFormed>,
     pub read_hold: Option<Box<[u8]>>,
     /// The check's reason for a gate hold, independent of the followed run.
@@ -2481,9 +2483,30 @@ pub enum Operation {
     Delete,
     Record,
 }
+/// The stored push failure's word bound (domain/forge/change/direct.md, 4).
+pub const LANDING_PUSH_WORDS: usize = 512;
+
+/// A terminal land job answer, kept through the turn's forge readback (domain/forge/change/direct.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LandingPush {
+    Landed,
+    Stale,
+    Lost(Box<[u8]>),
+    Failed(Box<[u8]>),
+}
+
+/// The land job's hearing before the turn reads the train again.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum PushHearing {
+    Absent,
+    Running,
+    Answer(LandingPush),
+}
+
 /// A step's hearing, with no preparation at start (temper/docs/design/domain/landing-preparing.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingHeard {
+    pub push: PushHearing,
     pub job: Option<crate::history::JobStep>,
     pub outcomes: Box<[crate::preparation::Prepared]>,
     pub dependencies: Box<[ChangeDependencies]>,

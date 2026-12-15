@@ -526,6 +526,8 @@ fn a_reported_pass_ends_its_red_when_the_changes_landing_is_read_back() {
         &mut domain,
         &env,
         forge::Stored::Landing(forge::LandingRow {
+            direct: false,
+            push: None,
             formed: None,
             read_hold: None,
             gate_hold: None,
@@ -552,7 +554,7 @@ fn a_reported_pass_ends_its_red_when_the_changes_landing_is_read_back() {
                     round: None,
                     change: 20,
                     repository: landing::Repository { forge: 1, repository: 1 },
-                    pull: 1,
+                    pull: Some(1),
                     head: Some([1; 32]),
                     base: None,
                     candidate: Some([2; 32]),

@@ -295,7 +295,7 @@ fn member(task: u64) -> policy::Member {
         left: None,
         change: task,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(HEAD),
         base: Some(BASE),
         candidate: Some(CANDIDATE),
@@ -372,6 +372,8 @@ fn setup_with_limits(limits: &Limits) -> Domain {
         )
         .expect("project");
     let row = LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -891,6 +893,8 @@ fn maximal() -> (Domain, Limits, Box<[PublicTask]>) {
     for offset in 0..65_u64 {
         let task = LANDING.checked_add(10_000).expect("landing task").checked_add(offset).expect("fixture task");
         let row = LandingRow {
+            direct: false,
+            push: None,
             formed: None,
             read_hold: None,
             gate_hold: None,

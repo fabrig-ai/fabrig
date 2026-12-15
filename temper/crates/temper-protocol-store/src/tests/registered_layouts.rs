@@ -2127,3 +2127,38 @@ fn an_older_landing_log_defaults_attempts_and_whole_executions() {
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
     assert_eq!(crate::records::decode(current.as_slice(), &bounds), Ok(empty_evidence));
 }
+
+#[test]
+fn a_landing_stored_before_direct_turns_still_uses_its_pull() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use temper_engine_domain_forge_vocabulary::{LandingPush, Stored};
+
+    let family = crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap();
+    let before = family
+        .current
+        .replace("record LandingRow { direct: bool = false push: option LandingPush = none ", "record LandingRow { ");
+    assert_ne!(before, family.current);
+    let old = schema::parse(before.as_bytes()).unwrap();
+    let new = schema::parse(family.current.as_bytes()).unwrap();
+    let old_root = old.root(b"Row", Some(b"landing")).unwrap();
+    let new_root = new.root(b"Row", Some(b"landing")).unwrap();
+    let mut original = super::batches::seed();
+    original.landing.round.pull = Some(8);
+    let mut current = original.clone();
+    current.direct = true;
+    current.push = Some(LandingPush::Landed);
+    let write_old = Plan::between(Mode::Read, &new, new_root, &[], &old, old_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    assert!(work.fit(&write_old));
+    let mut earlier = skein_lib::Buffer::with_capacity(4096);
+    write_old.convert(&crate::records::encode(&Stored::Landing(current)), &mut earlier, &mut work).unwrap();
+    let read_old = Plan::derive(&old, old_root, &[], &new, new_root, &[]).unwrap();
+    assert!(work.fit(&read_old));
+    let mut converted = skein_lib::Buffer::with_capacity(4096);
+    read_old.convert(earlier.as_slice(), &mut converted, &mut work).unwrap();
+    let bounds = crate::bounds(&super::fixtures::LIMITS, super::fixtures::LIMITS.client.op_bytes).unwrap();
+    assert_eq!(crate::records::decode(converted.as_slice(), &bounds), Ok(Stored::Landing(original)));
+}

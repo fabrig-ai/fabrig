@@ -299,6 +299,8 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
         &mut d,
         Event::Landing {
             row: LandingRow {
+                direct: false,
+                push: None,
                 formed: None,
                 read_hold: None,
                 gate_hold: None,
@@ -331,7 +333,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
                         left: None,
                         change: fixtures::CHANGE,
                         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-                        pull: 1,
+                        pull: Some(1),
                         head: Some(fixtures::HEAD),
                         base: Some(fixtures::BASE),
                         candidate: Some(fixtures::HEAD),

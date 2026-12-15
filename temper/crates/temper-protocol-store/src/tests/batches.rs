@@ -6,8 +6,10 @@ use skein_lib::Reader;
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_forge_landing as landing;
 
-fn seed() -> forge::LandingRow {
+pub(super) fn seed() -> forge::LandingRow {
     forge::LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -36,7 +38,7 @@ fn seed() -> forge::LandingRow {
                 left: None,
                 change: 51,
                 repository: landing::Repository { forge: 1, repository: 2 },
-                pull: 7,
+                pull: Some(7),
                 head: Some([1; 32]),
                 base: Some([2; 32]),
                 candidate: Some([3; 32]),

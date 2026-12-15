@@ -158,6 +158,7 @@ pub mod change_claims;
 mod job_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing;
+pub use landing::push_words;
 mod landing_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing_log;

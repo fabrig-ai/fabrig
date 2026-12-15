@@ -369,12 +369,20 @@ fn land_workspace(
             }
             row.repository
         }
-        Land::Commit(_) => {
+        Land::Commit(commit) => {
             let row = forge.landing(parent)?;
-            if row.landing.project != context.project || row.landing.branch != request.branch {
+            let member =
+                row.landing.members.get(usize::from(temper_engine_domain_forge_landing::top(&row.landing)?))?;
+            if !row.direct
+                || row.landing.project != context.project
+                || row.landing.branch != request.branch
+                || row.landing.round.ending.is_some()
+                || member.base != Some(request.tip)
+                || member.candidate != Some(commit.commit)
+            {
                 return None;
             }
-            let repository = row.landing.members.first()?.repository;
+            let repository = member.repository;
             skein_forge::api::Repository { forge: repository.forge, repository: repository.repository }
         }
     };

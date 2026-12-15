@@ -64,6 +64,8 @@ pub(crate) fn row(kind: RecordKind, number: u32) -> Stored {
         RecordKind::PersonLink => Stored::PersonLink(PersonLink { forge: 1, person: n, user: n, at: 0 }),
         RecordKind::Forge => Stored::Forge(records::record(u16::try_from(number).expect("fixture forge"))),
         RecordKind::Landing => Stored::Landing(LandingRow {
+            direct: false,
+            push: None,
             formed: None,
             read_hold: None,
             gate_hold: None,
@@ -829,7 +831,7 @@ fn landing(members: u32, gates: u32) -> LandingRow {
         left: None,
         change: 1,
         repository: policy::Repository { forge: 1, repository: 2 },
-        pull: 1,
+        pull: Some(1),
         head: None,
         base: None,
         candidate: None,
@@ -842,6 +844,8 @@ fn landing(members: u32, gates: u32) -> LandingRow {
         landed: None,
     };
     LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -1010,7 +1014,7 @@ fn unlinked_row(kind: RecordKind, number: u32) -> Stored {
             left: None,
             change: u64::from(number),
             repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-            pull: 1,
+            pull: Some(1),
             head: None,
             base: None,
             candidate: None,

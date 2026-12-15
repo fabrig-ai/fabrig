@@ -137,7 +137,7 @@ fn families(repository: api::Repository, project: u32, n: u32) -> Vec<(Key, Stor
         left: None,
         change: task,
         repository: policy::Repository { forge: repository.forge, repository: repository.repository },
-        pull: 45,
+        pull: Some(45),
         head: Some([3; 32]),
         base: None,
         candidate: None,

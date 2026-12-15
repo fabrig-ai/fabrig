@@ -15,7 +15,7 @@ const MAIN: &[u8] = b"main";
 const REPO: &[u8] = b"org/repo";
 const GOAL_CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 
-fn file(way: Way, review: bool, pull_request: bool) -> String {
+pub(super) fn file(way: Way, review: bool, pull_request: bool) -> String {
     let gates = if review { r#"[{ number = 1, blocking = true, freshness = "clean" }]"# } else { "[]" };
     rule_file(way, gates, "[]", pull_request)
 }
@@ -49,6 +49,10 @@ by = "{mode}"
 }
 
 fn configured(way: Way) -> World {
+    configured_with(way, StoryLimits::default())
+}
+
+fn configured_with(way: Way, timing: StoryLimits) -> World {
     World::configured_limits(
         true,
         true,
@@ -64,27 +68,48 @@ fn configured(way: Way) -> World {
             person_executor: true,
             merge_kind: true,
             merge_authority: true,
-            ..StoryLimits::default()
+            ..timing
         }),
     )
     .with_landing_deployment(Box::new([]))
 }
 
 fn project(way: Way, review: bool, repository_goal: bool) -> (World, engine::Assignment) {
-    let mut world = configured(way);
-    world.configure_home_landing_file(PROJECT, file(way, review, false).as_bytes());
+    let mut world = prepared(configured(way), repository_goal, &file(way, review, false));
+    hello(&mut world);
+    let (mut world, goal) = assign_goal(world, way);
+    world.root.hold_landings(true);
+    (world, goal)
+}
+
+fn prepared(mut world: World, repository_goal: bool, file: &str) -> World {
+    world.configure_home_landing_file(PROJECT, file.as_bytes());
     let mut world =
         if repository_goal { goal_branch::direct_method(world, b"goal") } else { goal_branch::method(world) };
     if !repository_goal {
         goal_landing::project_plan(&mut world);
     }
-    let (mut world, goal) = start_project(world, way);
-    world.root.hold_landings(true);
-    (world, goal)
+    world
+}
+
+pub(super) fn project_with(
+    way: Way,
+    repository_goal: bool,
+    file: &str,
+    timing: StoryLimits,
+    hello: impl FnOnce(&World) -> engine::Event,
+) -> (World, engine::Assignment) {
+    let mut world = prepared(configured_with(way, timing), repository_goal, file);
+    world.send(hello(&world));
+    assign_goal(world, way)
 }
 
 pub(super) fn start_project(mut world: World, way: Way) -> (World, engine::Assignment) {
     hello(&mut world);
+    assign_goal(world, way)
+}
+
+fn assign_goal(mut world: World, way: Way) -> (World, engine::Assignment) {
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
     assert_eq!(world.root.forge().landing_way(PROJECT), way);
@@ -443,7 +468,7 @@ fn answer_landed(world: &mut World, job: &host::JobAssignment, commit: u64) {
     answer(world, job, &v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) }));
 }
 
-fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
+pub(super) fn assert_landed_result(world: &mut World, task: u64, commit: &skein_forge::api::Commit, method: &str) {
     let record = (0..STEPS)
         .find_map(|_| {
             let result = ended(world, task).cloned();
@@ -460,7 +485,7 @@ fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
     };
     let row = row(world, task);
     assert_eq!((kind, resource), (2, u64::from(row.repository.repository)));
-    let digits = forge_top::commit_text(&translate::commit(commit));
+    let digits = forge_top::commit_text(commit);
     let digits = std::str::from_utf8(&digits).expect("commit text");
     let branch = std::str::from_utf8(&row.base).expect("branch text");
     let words = std::str::from_utf8(&words).expect("landing words");
@@ -470,6 +495,11 @@ fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
         "{words}"
     );
     assert!(!words.contains("pull request") && !words.contains("checks at "), "{words}");
+}
+
+fn assert_landed(world: &mut World, task: u64, commit: u64, method: &str) {
+    assert_landed_result(world, task, &translate::commit(commit), method);
+    let row = row(world, task);
     assert_eq!(world.fake.branch(REPO, &row.base), Some(commit));
     let log = world.root.forge().landing_log(row.repository).expect("landing log");
     let logged =

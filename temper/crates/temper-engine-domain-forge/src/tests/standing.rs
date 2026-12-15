@@ -189,7 +189,7 @@ fn landing(d: &mut Domain) {
         left: None,
         change: CHANGE,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(HEAD),
@@ -198,6 +198,8 @@ fn landing(d: &mut Domain) {
         landed: None,
     };
     let row = LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,

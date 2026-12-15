@@ -610,6 +610,10 @@ fn landing(view: &View<'_>, row: &LandingRow, awaited: Awaited) -> (String, Vec<
             write(view, row, "post", Operation::Pending, Some(member), Some(gate), &mut wakes);
             "post"
         }
+        Awaited::Merge if row.direct => {
+            wakes.extend(view.landing_job(row.landing.task, temper_engine_domain_forge::LAND_KIND));
+            "merge"
+        }
         Awaited::Merge => {
             write(view, row, "merge", Operation::Merge, None, None, &mut wakes);
             "merge"

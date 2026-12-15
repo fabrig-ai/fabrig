@@ -78,14 +78,7 @@ pub fn request(
                 break;
             }
         }
-        let messages = member_messages(
-            change,
-            head,
-            if member.pull == 0 { None } else { Some(member.pull) },
-            main,
-            trailers,
-            member_combine,
-        );
+        let messages = member_messages(change, head, member.pull, main, trailers, member_combine);
         members
             .push(PrepareMember {
                 number: u64::try_from(index).ok()?.checked_add(1)?,

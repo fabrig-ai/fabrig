@@ -11,8 +11,49 @@ pub const LANDING_CODE: u32 = 3;
 #[derive(Debug)]
 pub enum Selected {
     Hold { task: u64, words: Box<[u8]> },
-    Make { project: u32, task: u64, members: List<landing::Member>, words: List<u8> },
+    Make(Form),
     TableFull { changes: Box<[u64]> },
+}
+
+/// The train's choice and target, made once together with its members.
+#[derive(Debug)]
+pub struct Form {
+    pub project: u32,
+    pub task: u64,
+    pub members: List<landing::Member>,
+    pub words: List<u8>,
+    pub branch: Box<[u8]>,
+    pub mode: Mode,
+}
+
+/// The writer relation for a direct turn (domain/forge/change/direct.md, 4).
+#[derive(Debug)]
+pub enum Mode {
+    Pull,
+    Goal(u64),
+    Hold(forge::Name),
+}
+
+fn mode(
+    forge: &forge::Domain,
+    connector: u16,
+    limits: &Limits,
+    repository: &forge::Repository,
+    branch: &[u8],
+) -> Option<Mode> {
+    if forge.held_requires(repository, branch, forge::Touched::UNKNOWN).pull_request {
+        return Some(Mode::Pull);
+    }
+    let name = forge::Name {
+        forge: repository.provider.forge,
+        repository: repository.provider.repository,
+        what: branch_what(branch, limits.forge.name_bytes)?,
+    };
+    match crate::workspace::workspace_holder(forge, connector, limits, &name) {
+        Some(owner) if forge.is_goal_branch(&name) => Some(Mode::Goal(owner)),
+        Some(_) => None,
+        None => Some(Mode::Hold(name)),
+    }
 }
 
 #[must_use]
@@ -102,7 +143,8 @@ pub fn select(
             let room = skein_lib::usize_of(words.capacity().saturating_sub(words.len()));
             let title = temper_engine_domain_forge_issues::text::fit(&change.title, room, "…".as_bytes());
             append(&mut words, &title);
-            Some(Selected::Make { project, task, members, words })
+            let mode = mode(forge, connector, &env.limits, repo, branch)?;
+            Some(Selected::Make(Form { project, task, members, words, branch: Box::from(branch), mode }))
         }
         Err(forge::LandingRefusal::Landings) => Some(Selected::TableFull { changes: changes.into_boxed() }),
         Err(
@@ -118,27 +160,25 @@ pub fn select(
 pub struct Seeded {
     pub row: forge::LandingRow,
     pub names: Box<[forge::Name]>,
-    pub repair: procedures::Repair,
+    pub take: Option<forge::Name>,
+    pub make: Result<procedures::Up, tasks::Refusal>,
 }
 
 #[must_use]
-#[expect(clippy::too_many_arguments, reason = "the seed joins the selected train with its reserved number")]
 pub fn seeded(
     forge: &forge::Domain,
     connector: u16,
     env: &Env<Limits>,
-    task: u64,
-    mut members: List<landing::Member>,
-    words: List<u8>,
-    branch: Box<[u8]>,
+    form: Form,
     seed: procedures::RepairSeed,
+    delegation: Option<&procedures::DelegationContext>,
 ) -> Option<Seeded> {
-    let project = seed.project;
+    let Form { project, task, mut members, words, branch, mode } = form;
     let number = seed.number();
     let provider = forge.change(task).expect("member").repository;
     let repository = forge.repository(provider)?;
     let own_branch = tree_branch(repository, number, b'l', number, None, env.limits.forge.name_bytes)?;
-    let mut holdings = List::with_capacity(env.limits.forge.landing_members);
+    let mut holdings = List::with_capacity(env.limits.forge.landing_members.saturating_add(1));
     let mut names = List::with_capacity(env.limits.forge.landing_members);
     for (index, member) in members.iter_mut().enumerate() {
         let suffix =
@@ -151,7 +191,19 @@ pub fn seeded(
         holdings.push(holding).expect("one holding per member");
         names.push(name).expect("one branch per member");
     }
+    let mut take = None;
+    let (direct, owner) = match mode {
+        Mode::Pull => (false, None),
+        Mode::Goal(owner) => (true, Some(owner)),
+        Mode::Hold(name) => {
+            holdings.push(write_holding(connector, &name, &env.limits.tasks)?).expect("train's hold");
+            take = Some(name);
+            (true, None)
+        }
+    };
     let row = forge::LandingRow {
+        direct,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -180,23 +232,56 @@ pub fn seeded(
         previous_asks: Box::new([]),
         entries: Box::new([]),
     };
-    let repair = procedures::Repair {
-        seed,
-        executor: tasks::Executor::Procedure { connector, code: LANDING_CODE },
-        spec: tasks::Spec {
-            job: None,
-            asks: false,
-            words: words.into_boxed(),
-            parameters: Box::new([
-                tasks::Parameter::Number { name: 1, value: u64::from(project) },
-                tasks::Parameter::Number { name: 2, value: task },
-            ]),
-            inputs: Box::new([]),
-        },
-        contract: tasks::Contract::Report { words: env.limits.tasks.result_bytes },
-        holdings: holdings.into_boxed(),
+    let spec = tasks::Spec {
+        job: None,
+        asks: false,
+        words: words.into_boxed(),
+        parameters: Box::new([
+            tasks::Parameter::Number { name: 1, value: u64::from(project) },
+            tasks::Parameter::Number { name: 2, value: task },
+        ]),
+        inputs: Box::new([]),
     };
-    Some(Seeded { row, names: names.into_boxed(), repair })
+    let contract = tasks::Contract::Report { words: env.limits.tasks.result_bytes };
+    let holdings = holdings.into_boxed();
+    let make = if let Some(owner) = owner {
+        if let Some(context) = delegation {
+            goal_delegate(seed, context, connector, owner, spec, contract, holdings)
+        } else {
+            Err(tasks::Refusal::Unknown)
+        }
+    } else {
+        Ok(procedures::Up::Repair(Box::new(procedures::Repair {
+            seed,
+            executor: tasks::Executor::Procedure { connector, code: LANDING_CODE },
+            spec,
+            contract,
+            holdings,
+        })))
+    };
+    Some(Seeded { row, names: names.into_boxed(), take, make })
+}
+
+fn goal_delegate(
+    seed: procedures::RepairSeed,
+    context: &procedures::DelegationContext,
+    connector: u16,
+    owner: u64,
+    spec: tasks::Spec,
+    contract: tasks::Contract,
+    holdings: Box<[tasks::Holding]>,
+) -> Result<procedures::Up, tasks::Refusal> {
+    let mut policy = seed.authority.clone();
+    let mut make = seed.delegate(owner, context, connector, LANDING_CODE, spec, contract)?;
+    let procedures::Up::MakeApplicationDelegate { batch, .. } = &mut make else { unreachable!("seeded delegate") };
+    let task = batch.first_mut().expect("one seeded landing");
+    task.holdings = holdings;
+    // The branch is inherited from the goal, but the project's landing policy
+    // supplies the procedure's permissions. Keep the seed's child accounting.
+    policy.budget = task.authority.budget;
+    policy.delegation.depth = policy.delegation.depth.min(task.authority.delegation.depth);
+    task.authority = policy;
+    Ok(make)
 }
 
 #[must_use]

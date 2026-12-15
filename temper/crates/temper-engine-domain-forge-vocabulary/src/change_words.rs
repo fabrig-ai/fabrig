@@ -1060,9 +1060,11 @@ fn blamed_repair_words(
         }
         append(&mut list, separator);
         append(&mut list, skein_lib::Decimal::of(landed.change).as_bytes());
-        append(&mut list, b" (#");
-        append(&mut list, skein_lib::Decimal::of(landed.pull).as_bytes());
-        append(&mut list, b")");
+        if landed.pull != 0 {
+            append(&mut list, b" (#");
+            append(&mut list, skein_lib::Decimal::of(landed.pull).as_bytes());
+            append(&mut list, b")");
+        }
         separator = b", ";
     }
     if !list.is_empty() {

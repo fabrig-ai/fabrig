@@ -40,7 +40,7 @@ fn member_at(row: &LandingRow, branch: &[u8]) -> usize {
 }
 fn merged_member(row: &LandingRow, pull: u64) -> Option<api::Commit> {
     for m in &row.landing.members {
-        if m.pull == pull {
+        if m.pull == Some(pull) {
             return m.candidate;
         }
     }
@@ -165,7 +165,7 @@ impl World {
             w.send(Event::Restore { record: Stored::Change(Box::new(change)) });
             let mut member = merge_landing_row(false).landing.members[0].clone();
             member.change = 51_u64.checked_add(n).unwrap();
-            member.pull = 1_u64.checked_add(n).unwrap();
+            member.pull = Some(1_u64.checked_add(n).unwrap());
             member.unit = u16::try_from(n).unwrap();
             member.branch = alloc::format!("temper/1/l61-{n}").into_bytes().into_boxed_slice();
             member.head = None;

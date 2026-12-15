@@ -1311,7 +1311,7 @@ pub(crate) fn revision_saved(
     };
     let mut out = Queue::uncapped();
     landing_route::cohort_saved(domain, env, task, &mut out);
-    landing_route::lifecycle_saved(domain, task);
+    landing_route::lifecycle_saved(domain, env, task, &mut out);
     outputs(domain, env, decision, &mut out);
 }
 
@@ -3105,6 +3105,15 @@ fn outputs_judging(
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
                         holds::effect(domain, task, None);
                     }
+                } else if let landing::Decision::Push { candidate, .. } = choice {
+                    landing_route::push(
+                        domain,
+                        env,
+                        task,
+                        choice,
+                        candidate,
+                        evidence.as_deref().expect("turn evidence"),
+                    );
                 } else {
                     landing_decision(domain, env, task, choice, &head_trailers);
                 }

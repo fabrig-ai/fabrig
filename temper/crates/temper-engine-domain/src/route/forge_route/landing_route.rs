@@ -22,7 +22,29 @@ pub(super) fn wake_member(domain: &mut Domain, change: u64) {
     landing_steps::wake_member(&domain.forge, domain.config.forge_connector, &mut domain.work, change);
 }
 
-pub(super) fn lifecycle_saved(domain: &mut Domain, task: &tasks::TaskRecord) {
+pub(super) fn lifecycle_saved(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: &tasks::TaskRecord,
+    out: &mut Queue<forge::Request>,
+) {
+    if task.executor() == (tasks::Executor::Job { kind: forge::LAND_KIND })
+        && let tasks::Party::Task(owner) = task.requester
+        && let tasks::Phase::Held { why: tasks::Hold::Failures(class), .. } = task.phase
+        && let Some(run) = task.run()
+        && let Some(tasks::RetryNotice::Failed { reason: Some(why), .. }) = &run.retry_notice
+        && let Some(spec) = &task.spec.job
+        && let Some(request) = forge::jobs::land_request(&spec.bytes)
+    {
+        domain.forge.landing_push_failed(
+            &super::super::environment_forge(env),
+            owner,
+            &request,
+            class == tasks::Class::Lost,
+            why,
+            out,
+        );
+    }
     landing_steps::lifecycle_saved(
         &mut domain.landing,
         &domain.forge,
@@ -83,12 +105,14 @@ fn form_train(
             super::holds::hold(domain, task, &words);
             true
         }
-        Some(forming::Selected::Make { project, task, members, words }) => super::super::seeds::forge(
-            domain,
-            env,
-            procedures::SeedAsk::Procedure { project },
-            super::SeedDraft::Landing { task, members, words, branch: Box::from(branch) },
-        ),
+        Some(forming::Selected::Make(form)) => {
+            let project = form.project;
+            let ask = match &form.mode {
+                forming::Mode::Goal(owner) => procedures::SeedAsk::Delegate { project, owner: *owner },
+                forming::Mode::Pull | forming::Mode::Hold(_) => procedures::SeedAsk::Procedure { project },
+            };
+            super::super::seeds::forge(domain, env, ask, super::SeedDraft::Landing(form))
+        }
         Some(forming::Selected::TableFull { changes }) => refuse_table(domain, env, repository, branch, changes),
         None => false,
     }
@@ -97,23 +121,39 @@ fn form_train(
 pub(super) fn seeded(
     domain: &mut Domain,
     env: &Env<Limits>,
-    task: u64,
-    members: List<landing::Member>,
-    words: List<u8>,
-    branch: Box<[u8]>,
+    form: forming::Form,
     seed: procedures::RepairSeed,
+    delegation: Option<&procedures::DelegationContext>,
 ) -> bool {
-    let Some(formed) =
-        forming::seeded(&domain.forge, domain.config.forge_connector, env, task, members, words, branch, seed)
+    let Some(formed) = forming::seeded(&domain.forge, domain.config.forge_connector, env, form, seed, delegation)
     else {
         return false;
     };
-    for name in &formed.names {
-        super::report_resource(domain, env, formed.row.landing.project, name);
+    let task = formed.row.landing.task;
+    let project = formed.row.landing.project;
+    domain.landing.begin(task);
+    match formed.make {
+        Ok(make) => {
+            for name in &formed.names {
+                super::report_resource(domain, env, project, name);
+            }
+            if let Some(name) = &formed.take
+                && let Some((role, _)) = domain.forge.resource_facts(name)
+            {
+                super::route_resource(domain, env, project, name, role, forge::resources::BRANCH_HOLD);
+            }
+            crate::route::forge_procedure(domain, make);
+        }
+        Err(why) => domain.landing.refused(task, why),
     }
-    domain.landing.begin(formed.row.landing.task);
-    crate::route::forge_procedure(domain, procedures::Up::Repair(Box::new(formed.repair)));
-    domain.work.push(Work::LandingAdmission { row: formed.row, names: formed.names });
+    let mut names = List::with_capacity(env.limits.forge.landing_members.saturating_add(1));
+    for name in formed.names {
+        names.push(name).expect("one held branch per member");
+    }
+    if let Some(take) = formed.take {
+        names.push(take).expect("train's own hold");
+    }
+    domain.work.push(Work::LandingAdmission { row: formed.row, names: names.into_boxed() });
     true
 }
 
@@ -182,16 +222,93 @@ pub(super) fn landing_decision(
     choice: landing::Decision,
     head_trailers: &[HeadTrailers],
 ) {
+    let job_kind =
+        if let landing::Decision::Push { .. } = choice { domain.config.land_kind } else { domain.config.prepare_kind };
     landing_steps::landing_decision(
         &mut domain.forge,
         domain.config.forge_connector,
-        domain.config.prepare_kind,
+        job_kind,
         &mut domain.work,
         env,
         task,
         choice,
         head_trailers,
     );
+}
+
+/// Judge the same member evidence as a turn merge before creating the land job
+/// (temper/docs/design/domain/forge/change/direct.md, 4).
+pub(super) fn push(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    choice: landing::Decision,
+    candidate: skein_forge::api::Commit,
+    evidence: &[forge::LandingEvidence],
+) {
+    let project = domain.forge.landing(task).expect("landing with a turn").landing.project;
+    let roster = super::project_roster(
+        &mut domain.engine,
+        env,
+        jig_domain_contract::Connector(domain.config.forge_connector),
+        project,
+    );
+    let verdict = if let Some(roster) = &roster {
+        judge_push(domain, env, task, evidence, roster)
+    } else {
+        forge::JudgeVerdict::Refuse
+    };
+    match verdict {
+        forge::JudgeVerdict::Met => landing_decision(domain, env, task, choice, &[]),
+        forge::JudgeVerdict::Wait | forge::JudgeVerdict::Refuse => {
+            if verdict == forge::JudgeVerdict::Refuse {
+                let branch = &domain.forge.landing(task).expect("landing with a turn").landing.branch;
+                let words = forge::push_words(candidate, branch, b"a member's landing requirements refused the push");
+                super::holds::hold(domain, task, &words);
+            } else if let Some(roster) = &roster {
+                for member in evidence {
+                    super::retain_review_wait(domain, env, member.change, &member.facts, roster);
+                }
+            }
+            let wait = landing::Decision::Wait { until: None, on: landing::Awaited::Merge };
+            landing_decision(domain, env, task, wait, &[]);
+        }
+    }
+}
+
+fn judge_push(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    task: u64,
+    evidence: &[forge::LandingEvidence],
+    roster: &jig_domain_contract::settings::Roster,
+) -> forge::JudgeVerdict {
+    let mut verdict = forge::JudgeVerdict::Met;
+    let mut signed = List::with_capacity(env.limits.forge.landing_members);
+    for member in evidence {
+        let Some(row) = domain.forge.change(member.change) else { return forge::JudgeVerdict::Refuse };
+        let Some(reviews) = super::landing_reviewers(domain, env, row, &member.facts, roster) else {
+            return forge::JudgeVerdict::Refuse;
+        };
+        let head = member.facts.head.expect("proved member prefix");
+        let reviews = (reviews.reviewers.as_ref(), super::effect_routes::owner_sign_off(row, roster));
+        for requirement in [5, 6] {
+            match domain.forge.judge_landing(roster.scope, requirement, 0, task, head, &member.facts, reviews) {
+                Some(forge::JudgeVerdict::Met) => {}
+                Some(forge::JudgeVerdict::Wait) | None => verdict = forge::JudgeVerdict::Wait,
+                Some(forge::JudgeVerdict::Refuse) => return forge::JudgeVerdict::Refuse,
+            }
+        }
+        signed
+            .push((member.change, domain.forge.landing_sign_offs(task, head, &member.facts, reviews)))
+            .expect("one sign-off set per member");
+    }
+    if verdict == forge::JudgeVerdict::Met {
+        for (task, signed) in signed.into_boxed() {
+            domain.work.push(Work::Forge(forge::Event::Signed { task, signed }));
+        }
+    }
+    verdict
 }
 
 // A landing ends for its train alone (domain/landing.md, 4.2, and domain/landing-turn.md, 2).

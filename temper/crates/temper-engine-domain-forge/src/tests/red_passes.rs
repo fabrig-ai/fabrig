@@ -147,6 +147,8 @@ fn a_landing_read_back_ends_only_red_generations_the_change_passed() {
                 }]);
             }
             let prior = d.landing.remember(LandingRow {
+                direct: false,
+                push: None,
                 formed: None,
                 read_hold: None,
                 gate_hold: None,
@@ -173,7 +175,7 @@ fn a_landing_read_back_ends_only_red_generations_the_change_passed() {
                         round: None,
                         change: CHANGE,
                         repository: landing::Repository { forge: REPO.forge, repository: REPO.repository },
-                        pull: 1,
+                        pull: Some(1),
                         head: Some(HEAD),
                         base: None,
                         candidate: Some(FIRST),
