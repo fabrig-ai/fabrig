@@ -303,6 +303,14 @@ repository's deliveries arrive, its timed reads fall back to `fallback`.
   repair, and a queued merge's look (`client-effects.md`, 1.7). A hint still reads at
   `hinted`. Neither a fresh read (section 5) nor a failure's wait (4.2)
   is stretched.
+- **Not stretched where its owner waits on the forge.** A pull request
+  whose last read found its head's CI not yet a verdict (`Ci::Pending`
+  or `Ci::None`) rests as section 4 says, `poll` doubling to
+  `poll_max`, while its repository hears: an owner waits on that CI,
+  and a lost delivery of its end would otherwise cost `fallback`. Once
+  the pull reads `Passed` or `Failed` it is stretched again. An
+  update's look keeps its own pace, unstretched too
+  (`client-effects.md`, 1.5).
 - **A missed delivery is still caught.** The read due at the last hint
   plus `fallback` reads all a delivery could have announced, so a lost
   one costs at most `fallback` of latency. Once `fallback` passes with

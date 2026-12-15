@@ -413,7 +413,14 @@ skein-io socket
 - **`Event::Fact { forge, fact }`** decides nothing: it is the
   component's diagnostic for the owner's log (skein's
   `forge/connection.md`, 2.1). `Fact::Unkept`, an installation's change
-  the component had no room for, and `Fact::Gap` (`README.md`, 4.1) are logged only.
+  the component had no room for, and the delivery log's facts
+  (`README.md`, 4.1; skein's `forge/connection-webhooks.md`, 1.5) are logged only, a
+  line each, `<binary> serve: forge <number>: delivery log: ` and then:
+  `reading` for `Fact::Delivering`; `poll failed: <error>` for
+  `Fact::LogFailed`, the error in the words the log gives a forge
+  call's; `gap: older deliveries not read, polling finds them` for
+  `Fact::Gap`. The component says each once, so a box whose log never
+  says `reading` has never read its App's log.
   `Fact::Origin` (`README.md`, 2.6) is kept as well, per forge in memory.
 - **A call on an account no accepted installation covers** is answered
   `NotInstalled` at once, at cost 0; one on a repository its account's
