@@ -198,8 +198,10 @@ fn land_translations_after_main_moves(checked: bool) {
     };
     let model = model(&screenplay);
     let cursor = laid::task(&numbers, CURSOR);
-    let review =
-        worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(within), |d| landed(d, japanese));
+    // The translations can land before the cursor's reviewer is assigned.
+    let review = worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(within), |d, reviewed| {
+        landed(d, japanese) && (checked || reviewed.is_some())
+    });
     if !checked {
         assert_one_review(&driver, review.expect("cursor's reviewer runs beside the translations"));
         assert_pull_update(&driver, japanese, moved);
@@ -242,10 +244,13 @@ fn whiteboard_queue_lands_translations_then_cursor_after_a_push_to_main() {
     let model = model(&screenplay);
     // Withhold the merge so both laid changes can reach the same queue.
     driver.root.hold_landings(true);
-    let review =
-        worker.review_until(&mut driver, &model, cursor, Time::ZERO.saturating_add(Duration::from_secs(240)), |d| {
-            matches!(d.store.change(cursor).expect("cursor change").change.state, State::Queued { .. })
-        });
+    let review = worker.review_until(
+        &mut driver,
+        &model,
+        cursor,
+        Time::ZERO.saturating_add(Duration::from_secs(240)),
+        |d, _| matches!(d.store.change(cursor).expect("cursor change").change.state, State::Queued { .. }),
+    );
     assert_one_review(&driver, review.expect("cursor requires its reviewer"));
     let first = driver.store.change(japanese).expect("translations at the queue's head");
     assert!(matches!(first.change.state, State::First { .. }) && first.change.owns_turn);
@@ -255,11 +260,11 @@ fn whiteboard_queue_lands_translations_then_cursor_after_a_push_to_main() {
     let deadline = driver.env.now.saturating_add(Duration::from_secs(90));
     driver.root.hold_landings(false);
     driver.settle();
-    worker.review_until(&mut driver, &model, cursor, deadline, |d| landed(d, japanese));
+    worker.review_until(&mut driver, &model, cursor, deadline, |d, _| landed(d, japanese));
     let translated = translations.assert_landed(&mut driver, japanese);
     assert_pull_update(&driver, japanese, moved);
     assert!(!landed(&driver, cursor), "cursor follows the translations");
-    worker.review_until(&mut driver, &model, cursor, deadline, |d| landed(d, cursor));
+    worker.review_until(&mut driver, &model, cursor, deadline, |d, _| landed(d, cursor));
     let fixed = fix.assert_landed(&mut driver, cursor);
     assert_ne!(fixed, translated);
     assert_eq!(file(&mut driver, fix.repository, fixed, JAPANESE_FILE), translations.patch.content);
@@ -500,7 +505,7 @@ fn continue_landing(
     task: u64,
     within: Duration,
 ) -> Option<u64> {
-    worker.review_until(driver, model, task, Time::ZERO.saturating_add(within), |d| landed(d, task))
+    worker.review_until(driver, model, task, Time::ZERO.saturating_add(within), |d, _| landed(d, task))
 }
 
 fn landed(driver: &Driver, task: u64) -> bool {
@@ -533,7 +538,7 @@ impl Worker {
         model: &llm::Document,
         change: u64,
         deadline: Time,
-        done: impl Fn(&Driver) -> bool,
+        done: impl Fn(&Driver, Option<u64>) -> bool,
     ) -> Option<u64> {
         let mut reviewed = None;
         loop {
@@ -544,7 +549,7 @@ impl Worker {
                     play(driver, model, &run, None);
                 }
             }
-            if done(driver) {
+            if done(driver, reviewed) {
                 assert!(driver.env.now <= deadline, "Whiteboard was late");
                 return reviewed;
             }
