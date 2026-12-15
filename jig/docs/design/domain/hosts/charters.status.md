@@ -1,6 +1,9 @@
 # charters: status
 
-2026-12-13. Where the tree's code lags or departs from [charters.md](charters.md).
+2026-12-15. Where the tree's code lags or departs from [charters.md](charters.md).
+
+- **Not yet:** 3: a run's models from its charter's phase where its task has no choice [in flight: change 41026].
+- **Not yet:** 3: what a run carries by its phase's named part, a sub-agent beyond it left out without the rest [in flight: change 41027].
 
 
 - **Not yet:**  the inline capability remains `README.status.md`, 3, 5.2 and 9.  held-assignment answers remain `README.status.md`, 4.

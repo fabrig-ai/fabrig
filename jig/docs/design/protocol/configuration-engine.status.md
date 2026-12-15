@@ -1,6 +1,8 @@
 # configuration-engine: status
 
-2026-12-07. Where the tree's code lags or departs from [configuration-engine.md](configuration-engine.md).
+2026-12-15. Where the tree's code lags or departs from [configuration-engine.md](configuration-engine.md).
+
+- **Not yet:** 1: a charter's `subagents` and `later` [in flight: change 41023].
 
 
 
