@@ -668,6 +668,52 @@ mod tests {
         }
     }
 
+    #[test]
+    fn direct_change_links_to_its_comparison_and_names_its_landing() {
+        use skein_fake_person::{Face, Find, Found, TreeFace};
+        let mut address = b"https://forge.example/acme/kit/compare/".to_vec();
+        address.resize(usize::try_from(wire::ADDRESS_BYTES).expect("bound fits"), b'x');
+        let mut panel = panel_parts(w::Step::Gating);
+        panel.direct = true;
+        panel.pull = None;
+        panel.compare = Some(w::Compare {
+            base: [0; 32],
+            address: address.clone().into(),
+            files: List::with_capacity(0),
+            changed: 0,
+        });
+        let (mut root, watch) = show(panel.clone());
+        let mut view = view(&root);
+        let page = text(view.tree().nodes());
+        assert_order(
+            &page,
+            &[
+                "No pull request · acme/kit · temper/qa → main",
+                "View its changes ↗",
+                "ProducingGatingQueuedLanded",
+                "Files not read yet.",
+            ],
+        );
+        assert!(!page.contains("View on forge"));
+        assert!(!page.contains("Opening"));
+        assert!(!page.contains("Checking"));
+        let Found::Node(node) = TreeFace::new(view.tree())
+            .find(&Find::exactly_named(skein_ui::Role::Link, "View its changes ↗".as_bytes()))
+        else {
+            unreachable!("comparison at its wire bound has a link")
+        };
+        assert_eq!(
+            temper_client_view::href(&mut view, node, root.pages().me(root.client())).as_deref(),
+            Some(address.as_slice()),
+        );
+        let mut merge = [0; 32];
+        merge[..4].copy_from_slice(&[0x01, 0x23, 0x45, 0x67]);
+        panel.step = w::Step::Landed(w::Landed { merge });
+        deliver_panel(&mut root, watch, &panel);
+        draw(&mut view, &root);
+        assert!(text(view.tree().nodes()).contains("Landed into main as 0123456."));
+    }
+
     // client/forge/records.md / 5.10: address accepts 2048 bytes and the page
     // links to the supplied address, not a client reconstruction of the forge URL.
     #[test]

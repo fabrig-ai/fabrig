@@ -679,6 +679,15 @@ fn panel_changed(
             if let Some(page) = watch.task_absent.take() {
                 return Some(render::read(&page, client, handle, watch.called.json, &env.limits.tools, parts));
             }
+            if panel.direct && condition(&watch.called.call) == Some(b"pull") {
+                let task = skein_lib::Decimal::of(panel.task);
+                let why = skein_lib::bytes::concat(&[
+                    b"change ",
+                    task.as_bytes(),
+                    b" has no pull request: it lands straight into its branch",
+                ]);
+                return Some(render::failure(&why, watch.called.json, 2));
+            }
             watch.last = Some(Box::new(panel));
             watch.panel_state = PanelState::Expected;
             watch.holds.run = None;
@@ -843,6 +852,14 @@ pub(crate) fn told(
         complete(state, number, printed, out);
     }
 }
+fn condition(call: &jig::call::Call) -> Option<&'static [u8]> {
+    let Some(Value::Word(word)) = value(call, 3) else { return None };
+    let Kind::Word { set } = READ.forms.first().expect("read form").get(3).expect("condition argument").kind else {
+        unreachable!("condition words")
+    };
+    Some(*set.get(usize::from(*word)).expect("checked condition"))
+}
+
 fn delivered(watch: &mut Watching, env: &Env<Limits>, parts: &dyn Parts) -> Option<jig::Printed> {
     if watch.task_state == TaskState::Unknown || (watch.read.active() && watch.run_read.is_none()) {
         return None;
@@ -854,16 +871,7 @@ fn delivered(watch: &mut Watching, env: &Env<Limits>, parts: &dyn Parts) -> Opti
     let Some(digest) = digest(panel, &env.limits, &watch.holds) else {
         return Some(render::failure(b"result limit", watch.called.json, 1));
     };
-    let condition = match value(&watch.called.call, 3) {
-        Some(Value::Word(word)) => {
-            let Kind::Word { set } = READ.forms.first().expect("read form").get(3).expect("condition argument").kind
-            else {
-                unreachable!("condition words")
-            };
-            Some(*set.get(usize::from(*word)).expect("checked condition"))
-        }
-        _ => None,
-    };
+    let condition = condition(&watch.called.call);
     let holds = match condition {
         Some(b"changed") => Some(watch.first.is_some() && jig::wait::met(watch.since, watch.first, digest, None)),
         Some(b"pull") => Some(panel.pull.is_some()),
@@ -1495,7 +1503,23 @@ fn text_heading(panel: &w::ChangePanel, out: &mut Text) {
 }
 
 fn text_pull(panel: &w::ChangePanel, out: &mut Text) {
-    if let Some(pull) = &panel.pull {
+    if panel.direct {
+        out.put(b"no pull request\n");
+        if let Some(compare) = &panel.compare {
+            out.number(u64::from(compare.changed));
+            out.put(if compare.changed == 1 { b" file changed" } else { b" files changed" });
+            if !compare.address.is_empty() {
+                out.put(b" \xc2\xb7 ");
+                out.put(&compare.address);
+            }
+            out.put(b"\n");
+            for path in &compare.files {
+                out.put(b"  ");
+                out.put(path);
+                out.put(b"\n");
+            }
+        }
+    } else if let Some(pull) = &panel.pull {
         out.put(b"pull request #");
         out.number(pull.number);
         if !pull.address.is_empty() {
@@ -1555,7 +1579,7 @@ fn text_next(panel: &w::ChangePanel, holds: &Holds, out: &mut Text, parts: &dyn 
         out.put(b"next: ");
         out.put(&next.print(parts, DIRECTORY_PREFIX, ShellCall::Text));
         out.put(b"\n");
-    } else if approval_wait(panel) && progress(&panel.step) == Progress::Before {
+    } else if !panel.direct && approval_wait(panel) && progress(&panel.step) == Progress::Before {
         out.put(b"next: review the pull request");
         if let Some(pull) = &panel.pull {
             out.put(b" ");
@@ -1670,6 +1694,15 @@ fn text_checks(panel: &w::ChangePanel, out: &mut Text) {
     out.put(b" \xc2\xb7 CI ");
     out.put(if panel.ci_required { ci(&panel.ci) } else { b"not required" });
     out.put(b"\n");
+    if let Some(checks) = &panel.checks {
+        out.put(match checks.finish {
+            w::FinishCheck::Passed => b"finish hook passed at ",
+            w::FinishCheck::NoHook => b"no finish hook at ",
+            w::FinishCheck::NotRun => b"no finish ran at ",
+        });
+        out.put(&words::short_commit(&checks.head));
+        out.put(b"\n");
+    }
     if let Some(source) = &panel.source {
         out.put(b"source: ");
         out.put(&source.branch);
