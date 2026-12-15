@@ -1189,6 +1189,18 @@ class Changes(unittest.TestCase):
         self.assertEqual(PRE.changed_paths(self.root, self.env, self.main),
                          ['edited.rs', 'gone.md', 'new.md', 'staged.rs', 'unstaged.md'])
 
+    def test_a_file_whose_stat_alone_moved_is_no_change(self):
+        self.git('update-ref', 'refs/temper/landing', self.main)
+        self.change()
+        touched = self.root / 'edited.rs'
+        stat = touched.stat()
+        os.utime(touched, ns=(stat.st_atime_ns, stat.st_mtime_ns + 5_000_000_000))
+        index = (self.root / '.git/index').read_bytes()
+        self.assertIn(' M edited.rs', subprocess.run(('git', 'diff-index', 'HEAD'), cwd=self.root, env=self.env,
+                                                     capture_output=True, text=True, check=True).stdout.replace('\t', ' '))
+        self.assertEqual(PRE.changed_paths(self.root, self.env, 'HEAD'), ['gone.md', 'new.md', 'staged.rs', 'unstaged.md'])
+        self.assertEqual((self.root / '.git/index').read_bytes(), index)
+
     def test_delivery_checks_the_mark_in_seeded_and_fresh_snapshots(self):
         script = 'tools/citations/citations.py'
         (self.root / script).parent.mkdir(parents=True)
