@@ -165,6 +165,7 @@ fn a_saved_delivery_survives_worker_loss_and_engine_restart_beside_proof() {
         1,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Saved edit".as_slice().into()),
                 connector: 0,
                 kind: 2,

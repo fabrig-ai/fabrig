@@ -6,31 +6,6 @@ use skein_lib::{List, Token};
 
 use crate::{Core, RetainedResult};
 
-fn result_notice(ending: tasks::Ending) -> (tasks::ResultKind, Box<[u8]>) {
-    match ending {
-        tasks::Ending::Done(result) => match result {
-            tasks::TaskResult::Job { .. } => (tasks::ResultKind::Job, Box::new([])),
-            tasks::TaskResult::Approved { state, words } => {
-                let words_present = words.is_some();
-                let words = match words {
-                    Some(words) => words,
-                    None => Box::new([]),
-                };
-                (tasks::ResultKind::Approved { state, words_present }, words)
-            }
-            tasks::TaskResult::NoChange { words } => (tasks::ResultKind::NoChange, words),
-            tasks::TaskResult::Report { words } => (tasks::ResultKind::Report, words),
-            tasks::TaskResult::Verdict { code, words, fields } => (tasks::ResultKind::Verdict { code, fields }, words),
-            tasks::TaskResult::Change { connector, kind, resource, words, .. } => {
-                (tasks::ResultKind::Change { connector, kind, resource }, words)
-            }
-            tasks::TaskResult::Failure { reason } => (tasks::ResultKind::Failed, reason),
-        },
-        tasks::Ending::Failed { reason } => (tasks::ResultKind::Failed, reason),
-        tasks::Ending::Cancelled { reason, .. } => (tasks::ResultKind::Cancelled, reason),
-    }
-}
-
 impl Core {
     /// Select the retained results required by one preparing run, in their task order.
     #[must_use]
@@ -65,7 +40,8 @@ impl Core {
                 return None;
             }
         };
-        let (kind, words) = result_notice(ending);
+        let (kind, words) = crate::routing::task::result_notice(ending);
+        let words = if kind == tasks::ResultKind::Job { Box::new([]) } else { words };
         Some(RetainedResult { task: wanted, kind, words })
     }
 

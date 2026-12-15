@@ -363,7 +363,7 @@ entry naming the task or proposal it is and its project:
   decide;
 - **person tasks** addressed to them, or to a role they hold, or
   offered to either past their stall (section 7); and questions passed
-  up to them so (../tasks/messages.md, 2);
+  up to them so (../tasks/inbox.md, 1);
 - **results** of the tasks they asked for, and the turns of their
   conversations they have not read.
 

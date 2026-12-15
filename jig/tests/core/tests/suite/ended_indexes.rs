@@ -61,7 +61,7 @@ fn an_ended_goal_is_indexed_by_its_project_and_label() {
     let task = world.assigned.as_ref().expect("goal").task;
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         0,
@@ -286,7 +286,7 @@ fn an_ended_chat_saves_no_project_row() {
     let mut world = world(825);
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         0,
@@ -677,7 +677,7 @@ fn finish_counted(world: &mut jig_core_world::world::World, result: tasks::TaskR
 }
 
 fn done_counted(world: &mut jig_core_world::world::World) {
-    finish_counted(world, tasks::TaskResult::Report { words: b"done".as_slice().into() });
+    finish_counted(world, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
 }
 
 fn live_count_line(world: &mut jig_core_world::world::World, task: u64) -> core::documents::TaskLine {

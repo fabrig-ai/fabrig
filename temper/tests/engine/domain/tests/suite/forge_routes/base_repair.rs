@@ -34,6 +34,7 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -74,7 +75,12 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
     goal_landing::finish_run(
         &mut world,
         &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..200 {
         world.tick();
@@ -140,6 +146,7 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -167,7 +174,12 @@ fn a_broken_landing_branch_gets_one_deployment_repair_before_waiting_changes_lan
                 goal_landing::finish_run(
                     &mut world,
                     &run,
-                    tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                    tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
+                        code: 1,
+                        fields: Box::new([]),
+                        words: b"approved".as_slice().into(),
+                    },
                 );
             }
         }

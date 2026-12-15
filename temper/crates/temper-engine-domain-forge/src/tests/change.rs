@@ -4056,6 +4056,32 @@ fn change_saves_put_hot_alone_until_a_cold_field_changes() {
 }
 
 #[test]
+fn a_changes_raised_lines_survive_restoring_its_saved_parts() {
+    let mut before = domain();
+    let row = fixtures::opening_row();
+    let task = row.task;
+    let cold = row.clone().split().0;
+    outputs(&mut before, Event::Restore { record: Stored::Change(Box::new(row)) });
+    let saved = outputs(
+        &mut before,
+        Event::ProducedRaised { task, lines: b"heard before restart".as_slice().into(), bound: 128 },
+    );
+    let mut hot = None;
+    for request in saved {
+        if let Request::Save { record: part @ Stored::ChangeHot(_), .. } = request {
+            hot = Some(part);
+        }
+    }
+    let hot = hot.expect("the producing result saved the hot part");
+    let mut after = domain();
+    for record in [Stored::ChangeCold(Box::new(cold)), hot] {
+        outputs(&mut after, Event::Restore { record });
+    }
+    after.fit_restored(&LIMITS).unwrap();
+    assert_eq!(after.change(task).unwrap().raised.result(128).as_ref(), b"heard before restart");
+}
+
+#[test]
 fn change_parts_restore_in_either_order_without_saves_and_orphans_name_the_present_part() {
     for cold_first in [true, false] {
         let row = fixtures::opening_row();

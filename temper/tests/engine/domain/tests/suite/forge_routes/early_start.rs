@@ -116,6 +116,7 @@ pub(super) fn finish(world: &mut World, producer: &engine::Assignment, title: &[
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(title.into()),
                 connector: 0,
                 kind: 2,
@@ -1152,7 +1153,7 @@ fn an_early_dependent_goes_on_when_its_dependency_is_already_contained() {
     else {
         panic!("C2 ends without landing: {:?}", change_row(&world, c2));
     };
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words })) = &row.phase else {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words, .. })) = &row.phase else {
         panic!("C2 is done, not cancelled: {:?}", row.phase);
     };
     let commit = forge_top::commit_text(&translate::commit(c2_head));

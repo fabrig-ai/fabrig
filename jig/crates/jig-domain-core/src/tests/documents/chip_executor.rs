@@ -6,7 +6,10 @@ fn retained_chips_preserve_each_executor_identity_and_full_role_project_context(
     let (core, limits) = make_tree();
     let mut row = core.tasks.task(2).expect("owner row").clone();
     row.project = u32::MAX;
-    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     row.ended_at = Some(Wall::from_nanos(77));
     for (executor, kind) in [
         (tasks::Executor::Agent { charter: u32::MAX }, ExecutorKind::Agent),

@@ -21,7 +21,7 @@ pub(crate) fn row() -> temper_engine_domain::Record {
             attempt: 1,
             cumulative: 0,
             end: jig_domain_tasks::End::Finished {
-                result: jig_domain_tasks::TaskResult::Report { words: super::ANSWER.into() },
+                result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: super::ANSWER.into() },
                 cancel_delegates: false,
             },
         },

@@ -281,6 +281,7 @@ fn changed(task: u64, repository: Repository, pull: Option<u64>, head: Option<[u
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: d::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: d::ChangeResult::empty(),
         gate_remarks: Box::new([]),

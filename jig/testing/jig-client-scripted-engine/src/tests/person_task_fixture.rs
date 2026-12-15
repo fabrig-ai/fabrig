@@ -24,6 +24,7 @@ pub(crate) fn value() -> PersonTask {
     let mut result_fields = List::with_capacity(3);
     result_fields.push(ResultField { name: copy_of(b"field"), value: copy_of(&[255, 0]) }).expect("result field fits");
     let result = Result {
+        raised: Text::empty(),
         task: chip(2),
         ending: Ending::Done,
         value: Some(ResultValue::OwnerVerdict { verdict: u32::MAX, words: doc(b"why"), fields: result_fields }),

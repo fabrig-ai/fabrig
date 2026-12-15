@@ -569,7 +569,12 @@ fn an_opened_turn_change_waits_for_its_configured_review_then_lands() {
     reviews::finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..STEPS {
         world.prepare_tick();

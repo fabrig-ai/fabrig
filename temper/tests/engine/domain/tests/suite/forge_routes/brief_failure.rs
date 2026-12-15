@@ -71,6 +71,7 @@ fn start(world: &mut World, producer: &engine::Assignment, branch: &[u8]) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,

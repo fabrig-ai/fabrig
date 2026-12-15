@@ -318,7 +318,12 @@ fn wait_for_gate(
 }
 
 fn pass_gate(front: &mut Joint, gate: &tasks::TaskRecord) -> tasks::TaskResult {
-    let verdict = tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() };
+    let verdict = tasks::TaskResult::Verdict {
+        raised: Box::new([]),
+        code: 1,
+        fields: Box::new([]),
+        words: b"approved".as_slice().into(),
+    };
     front.engine.answer(
         WORKER,
         gate.number,

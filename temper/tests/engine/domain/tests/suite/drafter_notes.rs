@@ -94,7 +94,7 @@ fn end_drafter(world: &mut World, run: &engine::Assignment) {
         run.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Drafted".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Drafted".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

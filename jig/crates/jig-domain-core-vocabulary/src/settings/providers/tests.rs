@@ -42,7 +42,6 @@ fn current() -> Current {
         fixed_providers: Box::new([]),
         charter_capabilities: None,
         resolved: Map::with_capacity(0),
-        named_orders: Map::with_capacity(0),
         defaults,
         left_out: Map::with_capacity(0),
         changes: Map::with_capacity(PROVIDERS),

@@ -68,8 +68,10 @@ pub(super) fn ended(task: u64, project: u32, work: u64, named: bool) -> Box<task
     row.project = project;
     row.work = work;
     row.ended_at = Some(ending(task));
-    row.phase =
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::from(b"done".as_slice()) }));
+    row.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::from(b"done".as_slice()),
+    }));
     if work != 0 && work != task {
         row.requester = tasks::Party::Task(work);
         row.root = work;

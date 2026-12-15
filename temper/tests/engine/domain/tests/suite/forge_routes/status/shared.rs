@@ -511,6 +511,7 @@ fn a_shared_projects_late_status_report_cannot_replace_the_next_sittings_brief()
         &mut shared.world,
         &late,
         tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"An obsolete brief.\n\nThese words must not replace the current brief.".as_slice().into(),
         },
     );

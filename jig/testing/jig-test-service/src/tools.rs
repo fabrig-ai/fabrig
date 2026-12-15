@@ -209,9 +209,10 @@ fn ended(run: Token, attempt: Token, answer: host::Answer, end: Option<tasks::En
 }
 fn result(bytes: &[u8]) -> tasks::End {
     match jig_protocol_charter::result(bytes) {
-        Ok(jig_protocol_charter::RunResult::Report { words }) => {
-            tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
-        }
+        Ok(jig_protocol_charter::RunResult::Report { words }) => tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words },
+            cancel_delegates: false,
+        },
         Ok(jig_protocol_charter::RunResult::Failure { reason }) => {
             tasks::End::Finished { result: tasks::TaskResult::Failure { reason }, cancel_delegates: false }
         }
@@ -231,7 +232,7 @@ fn verdict(label: Box<[u8]>, fields: Box<[jig_protocol_charter::Field]>, words: 
         mapped.push(tasks::ResultField { name: field.name, value: field.value }).expect("field room");
     }
     tasks::End::Finished {
-        result: tasks::TaskResult::Verdict { code, fields: mapped.into_boxed(), words },
+        result: tasks::TaskResult::Verdict { raised: Box::new([]), code, fields: mapped.into_boxed(), words },
         cancel_delegates: false,
     }
 }

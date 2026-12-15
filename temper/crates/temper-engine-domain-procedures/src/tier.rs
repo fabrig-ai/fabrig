@@ -184,7 +184,7 @@ pub fn tier_decision(
                 env.limits.tasks.result_bytes
             };
             let words = report_words(&words, bound);
-            ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words }))
+            ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words }))
         }
     };
     let projection = projection.or(forge.tier_projection(task));

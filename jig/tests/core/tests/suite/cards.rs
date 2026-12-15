@@ -733,7 +733,10 @@ fn a_card_answer_wakes_the_conversation_to_answer_its_question() {
     let ended = super::jobs::ended(&story.world, task);
     assert_eq!(
         ended.phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: ANSWER.into() }))
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: ANSWER.into()
+        }))
     );
     settle(&mut story, 3);
 }

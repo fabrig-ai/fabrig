@@ -221,7 +221,7 @@ fn a_person_tasks_answer_meets_a_deferral() {
             reply_to,
             task: PEER,
             person: PERSON,
-            result: TaskResult::Report { words: b"here is the report".as_slice().into() },
+            result: TaskResult::Report { raised: Box::new([]), words: b"here is the report".as_slice().into() },
         }),
         Reply::Done
     );

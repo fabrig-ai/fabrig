@@ -33,7 +33,7 @@
   commits the turn with its spend, with the messages offered to its
   attempt up to that one taken but those it says the run refused
   (../hosts/hub.md, 4): a message its attempt wasn't offered, by its parts or
-  a pace, stays, whatever the fence passes (../tasks/messages.md, 2 and 6); and, when it
+  a pace, stays, whatever the fence passes (../tasks/inbox.md, 1, and ../tasks/messages.md, 6); and, when it
   opens a window, with its task's current window starting there; then
   it acknowledges it. A host keeps each turn until it is acknowledged,
   and a run with too many unacknowledged turns waits (../hosts/hub.md, 4).

@@ -257,7 +257,7 @@ fn a_delegate_of_a_delegate_ending_feeds_the_whole_plan_once_and_closing_waits_f
     world.projections.clear();
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(&b"leaf done"[..]) },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"leaf done"[..]) },
             cancel_delegates: false,
         },
         0,
@@ -318,7 +318,7 @@ fn settle_tree(world: &mut World, goal: (u64, u64), child: (u64, u64), restart_c
         attempt: child.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(&b"delegate done"[..]) },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"delegate done"[..]) },
             cancel_delegates: false,
         },
     });
@@ -332,7 +332,7 @@ fn settle_tree(world: &mut World, goal: (u64, u64), child: (u64, u64), restart_c
         attempt: goal.1,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(&b"goal done"[..]) },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(&b"goal done"[..]) },
             cancel_delegates: false,
         },
     });

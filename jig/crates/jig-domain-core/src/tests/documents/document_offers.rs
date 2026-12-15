@@ -111,7 +111,7 @@ fn cancellation_during_closing_and_release_of_a_held_closing_task_keep_the_owner
             row.escalation = tasks::Escalation::Unheld { revision: row.revisions.hold };
             row.phase = tasks::Phase::Closing(tasks::Closing {
                 stage: tasks::Stage::Effects,
-                ending: tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }),
+                ending: tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) }),
             });
         }
         send_task(&mut core, &limits, tasks::Event::Restore { record: tasks::Stored::Live(Box::new(row)) });

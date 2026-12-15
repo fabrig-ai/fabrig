@@ -307,7 +307,10 @@ fn a_conflicting_late_terminal_cannot_replace_an_already_committed_answer() {
         &env,
         key,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"different late answer".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"different late answer".as_slice().into(),
+            },
             cancel_delegates: false,
         },
     );
@@ -742,7 +745,7 @@ fn a_procedures_waiting_effect_is_admitted_after_its_dependencys_met() {
         attempt,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"prerequisite done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"prerequisite done".as_slice().into() },
             cancel_delegates: false,
         },
     });

@@ -372,7 +372,7 @@ fn a_close_job_that_pushed_nothing_ends_the_change_with_no_change() {
         panic!("close ended: {:?}", change_row(&world, task))
     };
     assert!(
-        matches!(&ended.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words })) if words.as_ref() == b"Nothing to settle.")
+        matches!(&ended.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. })) if words.as_ref() == b"Nothing to settle.")
     );
     assert!(change_row(&world, task).pull.is_none());
     assert_eq!(world.merges, 0);
@@ -587,7 +587,10 @@ fn a_fresh_close_job_with_nothing_to_push_ends_its_change() {
     finish_job(&mut world, &retry);
     assert_eq!(
         close_ending(&mut world, task),
-        tasks::Ending::Done(tasks::TaskResult::NoChange { words: b"Nothing to settle.".as_slice().into() })
+        tasks::Ending::Done(tasks::TaskResult::NoChange {
+            raised: Box::new([]),
+            words: b"Nothing to settle.".as_slice().into()
+        })
     );
     assert!(change_row(&world, task).pull.is_none());
     assert_eq!(world.merges, 0);

@@ -45,8 +45,8 @@ It revises:
   path*; and `../client/forge/records.md`, the `decided` document's
   suggestion;
 - jig's `domain/people/cards.md`, 2 and 6; jig's
-  `domain/people/README.md`, 5 and 6; jig's `domain/tasks/messages.md`,
-  2 and 5; jig's `domain/tasks/deferrals.md`, 6; and jig's
+  `domain/people/README.md`, 5 and 6; jig's `domain/tasks/inbox.md`, 1,
+  and `domain/tasks/messages.md`, 5; jig's `domain/tasks/deferrals.md`, 6; and jig's
   `domain/engine/waits.md`, 5.
 
 It wins where they differ.
@@ -308,7 +308,7 @@ gains the same.
 - **Today a deferral moves no bound** (jig's `domain/tasks/deferrals.md`,
   6). A question left unanswered past `waits.question`, two hours in the
   stock profile, is offered past its holder (jig's
-  `domain/tasks/messages.md`, 2), even while the holder's own question
+  `domain/tasks/inbox.md`, 1), even while the holder's own question
   about it still waits above. So the person can get both: the question
   below, as its asker wrote it, and the holder's own.
 - **The escalation link.** A question's holding gains `escalated`, an
@@ -348,7 +348,7 @@ gains the same.
 - **The chat closing:** 4.6.
 - **A party silent past its bound:** a question its party leaves
   unlinked past its bound is offered on, as today (jig's
-  `domain/tasks/messages.md`, 2): the next task above that may decide,
+  `domain/tasks/inbox.md`, 1): the next task above that may decide,
   then the person. It stays one question, and either may answer it, the
   first answer settling it. This is the one way a question reaches past
   its party, and only past a party that didn't take it up.

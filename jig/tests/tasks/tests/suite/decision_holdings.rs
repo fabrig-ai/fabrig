@@ -380,7 +380,7 @@ fn keep_result(world: &mut World) {
             forced: false,
             number: RESULT,
             from: tasks::Party::Task(MEMBER),
-            kind: tasks::MessageKind::Result(tasks::ResultKind::Report),
+            kind: tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }),
             words: b"review complete".as_slice().into(),
             at: world.env.wall,
             hits: 1,

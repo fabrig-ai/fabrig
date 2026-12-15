@@ -119,8 +119,21 @@ fn a_red_repository_deliver_hook_refuses_a_design_delivery() {
     assert_eq!(repository.push, repository.landing, "the assignment delivers design straight to g");
     let head = world.forge.branch(b"org/repo", repository.push.as_ref().expect("g")).expect("goal branch");
     assert_eq!(world.forge.tree(head).get(b"README.md".as_slice()), Some(&README.to_vec()));
-    assert!(world.agent().prompts().iter().flat_map(|prompt| &prompt.messages).flat_map(|message| &message.parts).any(|part| {
-        matches!(part, Part::ToolOutput { output, is_error: true, .. }
-            if output.starts_with(b"checks-failed ") && String::from_utf8_lossy(output).contains("check=\".temper/hooks/deliver\""))
-    }), "the model hears the repository deliver hook failure");
+    let feedback = world
+        .agent()
+        .prompts()
+        .iter()
+        .flat_map(|prompt| &prompt.messages)
+        .flat_map(|message| &message.parts)
+        .find_map(|part| match part {
+            Part::ToolOutput { output, is_error: true, .. } if output.starts_with(b"checks-failed ") => Some(output),
+            _ => None,
+        })
+        .expect("the model hears the repository deliver hook failure");
+    let feedback = std::str::from_utf8(feedback).expect("check feedback is text");
+    assert!(feedback.contains(r#" check=".temper/hooks/deliver" "#), "the feedback names the deliver hook: {feedback}");
+    assert!(
+        feedback.ends_with(r#" cut=0 tail="FAILED: src/lib.rs does not hold 43\x0a""#),
+        "the feedback tail holds the full check output: {feedback}"
+    );
 }

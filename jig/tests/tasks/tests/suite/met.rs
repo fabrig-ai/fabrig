@@ -170,7 +170,7 @@ fn a_kept_procedure_wakes_on_met_steps_with_no_pending_and_can_end_done() {
     met(&world, DEPENDENCY, false, Party::Task(DEPENDENCY), 1);
     assert!(world.activations.contains(&KEPT));
     assert!(world.contexts[&KEPT].pending.is_empty());
-    procedure(&mut world, StepEnd::Result(TaskResult::Report { words: Box::new([7]) }));
+    procedure(&mut world, StepEnd::Result(TaskResult::Report { raised: Box::new([]), words: Box::new([7]) }));
     world.settle(KEPT);
     assert!(matches!(world.results[&KEPT], Ending::Done(_)));
 }

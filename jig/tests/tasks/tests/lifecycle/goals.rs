@@ -13,7 +13,7 @@ fn subtree() -> World {
     world.make(Party::Person(1), vec![goal]);
     world.make(Party::Task(1), vec![task(2, &[]), task(4, &[])]);
     world.make(Party::Task(2), vec![task(3, &[])]);
-    finish(&mut world, 3, TaskResult::Report { words: Box::new([]) });
+    finish(&mut world, 3, TaskResult::Report { raised: Box::new([]), words: Box::new([]) });
     finish(&mut world, 2, TaskResult::Failure { reason: Box::new([1]) });
     let reply_to = world.to();
     world.send(Event::Cancel {
@@ -83,7 +83,7 @@ fn goals_per_project_count_only_live_tracked_tasks_after_a_restart() {
             jig_domain_tasks::Refusal::Goals
         )))
     );
-    finish(&mut world, FIRST_GOAL, TaskResult::Report { words: Box::new([]) });
+    finish(&mut world, FIRST_GOAL, TaskResult::Report { raised: Box::new([]), words: Box::new([]) });
     world.restart();
     let call = world.to().into_token().raw();
     world.send(Event::Amend {

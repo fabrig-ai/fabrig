@@ -103,7 +103,7 @@ fn procedure(world: &mut World, number: u64, end: StepEnd) -> Reply {
 }
 
 fn report() -> TaskResult {
-    TaskResult::Report { words: Box::new([7]) }
+    TaskResult::Report { raised: Box::new([]), words: Box::new([7]) }
 }
 
 fn answer(world: &mut World, number: u64, result: TaskResult) -> Reply {
@@ -278,7 +278,7 @@ fn a_procedures_invalid_done_step_is_refused_as_kept() {
     world.make(PERSON_PARTY, vec![new, task(2, &[])]);
     keep(&mut world);
     let before = world.records.clone();
-    let invalid = TaskResult::Report { words: Box::new([7, 8]) };
+    let invalid = TaskResult::Report { raised: Box::new([]), words: Box::new([7, 8]) };
     refused(procedure(&mut world, 1, StepEnd::Result(invalid)), 1, Refusal::Kept, &[2]);
     assert_eq!(world.records, before);
 }

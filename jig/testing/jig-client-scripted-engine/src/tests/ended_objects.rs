@@ -55,6 +55,7 @@ fn record(choice: ProposalChoice, created: Option<(u64, u64)>) -> ProposalDecisi
 }
 fn result() -> Result {
     Result {
+        raised: Text::empty(),
         task: super::task().chip,
         ending: Ending::Done,
         value: Some(ResultValue::Report(DocumentText::complete(super::text(b"independent")))),

@@ -30,7 +30,7 @@ sender here is a task; a party's words to a change are
   change's task keeps them; TIME that step's instant, as
   `YYYY-MM-DDTHH:MM:SSZ`.
 - **Its room.** The notice is the question's notice (jig's
-  `domain/tasks/messages.md`, 2, *A procedure's question keeps room for
+  `domain/tasks/inbox.md`, 1, *A procedure's question keeps room for
   its notice*; `domain/connectors-procedures.md`, 1.3): it is sent in the
   room the question kept in its sender's inbox when the relay asked it,
   apart from the step's message room, so a relay short of either still

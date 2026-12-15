@@ -12,7 +12,7 @@ use jig_protocol_config as config;
 // The coding instructions and the goal's coordinator part both include inherited-red guidance;
 // the goal's designer part, its shares and standing-rules bullets. The goal
 // also owns its later phase's resolved order.
-const CODING_CHARTER_BYTES: u64 = 13_884;
+const CODING_CHARTER_BYTES: u64 = 14_188;
 const GOAL_CHARTER_BYTES: u64 = 32_892;
 
 /// Replace one engine override, keeping every other generated entry.

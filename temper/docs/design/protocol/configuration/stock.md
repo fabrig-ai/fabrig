@@ -145,6 +145,25 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   stock's standing roles, take charter 13's policy, its models, hosts,
   run and tools, so that they differ by their instructions alone; the
   rules' and policy 1's delegation reach them as they reach charter 13.
+  Under every policy, a delegate's raised result wakes its requester at
+  once (jig's `domain/tasks/messages.md`, 3), so charter 5's coordinator
+  hears a change that raised lines even when it is its last.
+- **What the stock's words do with `raised`** (`../../domain/agent/charter.md`,
+  3): charter 2 leaves documents to the project's convention, the
+  design's decisions staying the designer's: it edits a document where
+  its spec or the project's guide has it do so, and gives in `raised`,
+  one line each naming the document and section, each place where what
+  it built departs from the design or its spec and each sentence it
+  found false in a document it read, leaving it out when there is none.
+  Charter 5's coordinator reads every raised result and, for each line,
+  fixes the design, records the departure as the project keeps design,
+  or amends what follows, noting each as handled in its report note; its
+  designer marks no change `wake` for that alone. Charter 5 runs nothing
+  itself: its `deliver` runs the project's `deliver` check where the
+  project has one, and it fixes what the check refuses and delivers
+  again (`../../domain/agent/tools.md`, 4). A goal running when these
+  words land keeps the charter it started with, its settings revision's
+  (jig's `domain/engine/settings.md`, 3).
 - **Charter 17, the chat's** (`../../domain/copies/README.md`, 4), named
   `chat`, takes charter 2's hosts and tools, its `shell` included,
   wherever they are read, and keeps its own models (8) and host

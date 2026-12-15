@@ -60,8 +60,10 @@ fn moment(store: &mut Store, when: When) {
             }]);
         }
         let row = if when == When::ProducerEnded {
-            producer.phase =
-                tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words: Box::new([]) }));
+            producer.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange {
+                raised: Box::new([]),
+                words: Box::new([]),
+            }));
             tasks::Stored::Ended(Box::new(producer))
         } else {
             tasks::Stored::Live(Box::new(producer))

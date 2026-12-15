@@ -73,6 +73,7 @@ pub fn ended_task(number: u64) -> Record {
     row.number = number;
     row.settings = jig_domain_tasks::SettingsRevision { task: 5, run: None };
     row.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+        raised: Box::new([]),
         words: Box::from(b"result".as_slice()),
     }));
     Record::Tasks(jig_domain_tasks::Stored::Ended(Box::new(row)))

@@ -129,7 +129,7 @@ fn a_members_goal_hears_joined_proving_and_left_and_the_result_names_why() {
         news(&world, goal, landing),
         [joined(landing, change), proving_words, format!("landing {landing}: change {change} left: cancelled")]
     );
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
         &task_row(&world, landing).expect("ended landing").phase
     else {
         panic!("landing report")
@@ -584,7 +584,7 @@ fn a_batch_request_grants_every_prefix_and_each_goal_hears_its_own_prefix() {
         );
         assert!(world.fake.branch(b"org/repo", &member.branch).is_none(), "prefix released");
     }
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
         &task_row(&world, task).expect("ended").phase
     else {
         panic!("landing report")
@@ -650,7 +650,7 @@ fn batch_goals_hear_member_leaves_and_each_members_landing_hold() {
             assert!(lines.contains(&format!("landing {landing}: change {} left: {why}", changes[1])), "{lines:?}");
             let row = landing_rows(&world).into_iter().find(|row| row.landing.task == landing).expect("ended batch");
             assert!(row.landing.members[0].landed.is_some() && row.landing.members[2].landed.is_some());
-            let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+            let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
                 &task_row(&world, landing).expect("ended").phase
             else {
                 panic!("landing report")

@@ -1,4 +1,4 @@
-//! Directing words survive a committed read (domain/tasks/messages.md, 2).
+//! Directing words survive a committed read (domain/tasks/inbox.md, 1).
 use jig_domain_tasks::{self as tasks, *};
 use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::{Duration, Wall};
@@ -522,7 +522,11 @@ fn kept_failed_results_still_take_count_and_byte_room() {
 
 #[test]
 fn done_cancelled_and_nonkeeping_failed_results_leave_at_the_fence() {
-    for (resumes, kind) in [(false, ResultKind::Report), (false, ResultKind::Cancelled), (true, ResultKind::Failed)] {
+    for (resumes, kind) in [
+        (false, ResultKind::Report { raised: Box::new([]) }),
+        (false, ResultKind::Cancelled),
+        (true, ResultKind::Failed),
+    ] {
         let mut world = goal_with(task(TASK, &[]), &LIMITS, resumes);
         world.claim(TASK, 1);
         // Root's authenticated delegate-result path, not a words call naming a result.

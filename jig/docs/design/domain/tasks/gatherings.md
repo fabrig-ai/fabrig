@@ -160,7 +160,7 @@ section 4), and its requester ends it with `Conclude` (section 3).
   on anything it hears.
 - **It keeps no delegate's result.** Each result reaching its inbox is
   taken as it arrives, so the delegates it has over its life are bounded
-  by its delegates live at once, never by its inbox (`messages.md`, 2).
+  by its delegates live at once, never by its inbox (`inbox.md`, 1).
   The results stay in the store, and its record counts their endings.
 - **It reads nothing:** the core declares that it takes neither words
   nor questions (`messages.md`, 5, *Who reads, by its executor*), so

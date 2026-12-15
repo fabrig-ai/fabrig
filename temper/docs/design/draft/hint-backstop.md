@@ -49,7 +49,7 @@ Narrowed by `temper/docs/design/draft/waits-and-proofs.md`, 8: a finding routed 
 ## 6. What the holder sees
 
 - **Its holdings in every brief.** A required brief section, *What you hold*, lists the holder's unheard and owed holdings and its met deferrals, read from the owners' records: one line each, subject and title, oldest first, within its own budget, with "and N more: `finding list --mine`" past it. Its lines are the offer: a fence that takes the brief takes the holdings it named, and no others. Deferred holdings are listed by count, with when the next comes due.
-- **Questions are this section's first kind:** the waiting section that shows a run its open questions today (`jig/docs/design/domain/tasks/messages.md`, 2) becomes *What you hold*'s questions.
+- **Questions are this section's first kind:** the waiting section that shows a run its open questions today (`jig/docs/design/domain/tasks/inbox.md`, 1) becomes *What you hold*'s questions.
 - **The inbox only wakes.** An owner sends one coalesced signal per holder ("you hold 3 new findings"), merged freely, carrying no work. `each` news stays a fast path where it fits, its text a copy of what the section shows.
 
 ## 7. Reminded

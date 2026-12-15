@@ -199,7 +199,10 @@ pub enum Start {
 pub fn starting(forge: &forge::Domain, config: Config, limits: &Limits, context: &tasks::RunContext) -> Start {
     let task = context.task;
     let Some((token, row)) = forge.ways_write(task) else {
-        return Start::Step(ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report { words: Box::new([]) })));
+        return Start::Step(ProcedureStep::new(StepEnd::Result(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: Box::new([]),
+        })));
     };
     if let Some(words) = &row.problem {
         return Start::Step(ProcedureStep::new(StepEnd::HoldFrom {

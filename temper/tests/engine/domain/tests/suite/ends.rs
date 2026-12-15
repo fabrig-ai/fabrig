@@ -102,7 +102,7 @@ fn an_asking_descendant_does_not_meet_end_expectations() {
 #[test]
 fn ended_rows_meet_the_expectation() {
     for ending in [
-        tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }),
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([]) }),
         tasks::Ending::Failed { reason: Box::new([]) },
         cancelled(),
     ] {

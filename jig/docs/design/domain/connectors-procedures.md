@@ -120,7 +120,7 @@ step's. One decision, committed with its new state:
     should have;
 - in the step that takes the answer to a question its task asked, one
   **notice** of that question: words to the answer's sender, at most 256
-  bytes, sent in the room the question kept (tasks/messages.md, 2) and
+  bytes, sent in the room the question kept (tasks/inbox.md, 1) and
   counted apart from the step's messages and their `tasks.batch`. The
   envelope holds it apart from the operations, `ProcedureStep.notices`,
   each a `StepNotice` naming the question's number, the task it goes to

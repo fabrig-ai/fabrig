@@ -1376,7 +1376,7 @@ fn end_watched_agent(tree: &mut QuestionTree, watched: u64, at: Wall) {
         attempt,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: ANSWER_TEXT.into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: ANSWER_TEXT.into() },
             cancel_delegates: false,
         },
         read: None,

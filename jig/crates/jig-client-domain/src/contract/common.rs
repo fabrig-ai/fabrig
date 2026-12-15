@@ -10,6 +10,12 @@ pub struct Text {
     bytes: Box<[u8]>,
 }
 impl Text {
+    /// Text with no bytes.
+    #[must_use]
+    pub fn empty() -> Self {
+        Self { bytes: Box::default() }
+    }
+
     /// Takes UTF-8 bytes only when their length fits the owner's bound.
     pub fn new(bytes: Box<[u8]>, limit: u32) -> Result<Self, Box<[u8]>> {
         if bytes.len() > skein_lib::length::usize_of(limit) || !skein_lib::bytes::is_utf8(&bytes) {

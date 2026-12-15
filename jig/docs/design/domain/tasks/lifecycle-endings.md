@@ -267,9 +267,11 @@ mechanical once the task's work is done (temper's `domain/forge/branches-closer.
   no run between: a last result under `last_or_failure` (`messages.md`, 3) does not
   wake it, where a failure still does, and the result stays in its
   inbox, offered to its next run if one comes. A forced result, its
-  delegate marked `wake` or a person task, is no such result: it wakes
-  the task, and no closer is made until a fence takes it (`messages.md`,
-  3).
+  delegate marked `wake`, a person task or a raised result
+  (`lifecycle.md`, 7), is no such result: it wakes the task, and no
+  closer is made until a fence takes it (`messages.md`, 3). So a goal's
+  last change whose result raises lines is read by a run before its
+  goal's closer lands the goal.
 - **Its funds follow its task's runs, while its task funds it.** The
   closer is made funded by its task (above), and while its funder is
   its task, the closer's budget grows by

@@ -11,7 +11,7 @@ fn a_repair_snapshot_preserves_the_durable_prefix_through_another_restart() {
         attempt: 1,
         cumulative: 0,
         end: jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"durable".as_slice().into() },
+            result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: b"durable".as_slice().into() },
             cancel_delegates: false,
         },
     }));

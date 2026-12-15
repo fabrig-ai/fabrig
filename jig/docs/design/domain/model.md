@@ -397,7 +397,7 @@ conversation it came from (tasks/proposals.md). A tracked task gets:
   for people to read (connectors.md, section 8);
 - **news** of what its subtree's work changed, through the topics its
   connectors offer for goals, which the core subscribes it to, merged in
-  one place of its inbox (tasks/messages.md, 2);
+  one place of its inbox (tasks/inbox.md, 1);
 - **a scope for notes,** which its subtree reads and writes;
 - **a place among its project's goals:** task queries filter on tracked
   and order by priority (engine/views.md), and goals per project

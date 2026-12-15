@@ -82,7 +82,7 @@ fn a_conversation_reads_whole_from_its_end_after_its_words_were_taken() {
     world.turn(1, 1, Some(message), b"took the complete words");
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"finished".as_slice().into() },
             cancel_delegates: false,
         },
         1,
@@ -352,7 +352,7 @@ fn finish_chat(world: &mut jig_core_world::world::World, task: u64) {
         attempt: key.attempt,
         cumulative: 0,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
     });
@@ -1564,7 +1564,7 @@ fn an_owing_delegates_early_finish_commits_the_reminder_and_resumes() {
         attempt,
         cumulative: 1,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"plan ready".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"plan ready".as_slice().into() },
             cancel_delegates: false,
         },
     });
@@ -1667,7 +1667,7 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
     let before = world.assignments.len();
     let messages = world.domain.core().counters.deployment().messages;
     let tasks = world.domain.core().counters.deployment().tasks;
-    let result = tasks::TaskResult::Report { words: b"delivered".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"delivered".as_slice().into() };
     world.end(tasks::End::Finished { result: result.clone(), cancel_delegates: false }, 0);
     let parent = live_row(&world, task);
     assert_eq!(parent.parked_result(), Some(&result));
@@ -1698,6 +1698,7 @@ fn a_finish_parked_for_its_closer_makes_it_and_numbers_no_notice() {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"closed".as_slice().into(),
             })),
         }),

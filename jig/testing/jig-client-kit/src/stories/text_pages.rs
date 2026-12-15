@@ -84,6 +84,7 @@ fn cards(world: &mut World<Test, Scripted>) -> TaskLine {
         details.ending = Some(c::ChipEnding::Done(ResultValue::Report(DocumentText::complete(text(b"Finished")))));
     }
     let result = c::Result {
+        raised: c::Text::empty(),
         task: result_chip,
         ending: Ending::Done,
         value: Some(ResultValue::Report(DocumentText::complete(text(b"Finished")))),

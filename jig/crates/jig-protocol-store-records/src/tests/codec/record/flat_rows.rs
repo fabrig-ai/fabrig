@@ -30,7 +30,7 @@ fn row(value: wire::Value, limits: &wire::Limits) -> Box<[u8]> {
 }
 
 fn done(words: &[u8]) -> wire::TaskResult {
-    wire::TaskResult::Report(wire::ReportResult { words: words.into() })
+    wire::TaskResult::Report(wire::ReportResult { words: words.into(), raised: Box::new([]) })
 }
 
 impl FlatTask {
@@ -609,8 +609,14 @@ fn older_live_rows_default_marks_and_forcing_to_false() {
     const ROOT: &[u8] = b"Row";
     let limits = tasks_limits();
     let mut fixture = blank(AGENT, &limits);
-    let mut result =
-        word(RESULT, wire::MessageKind::Result(wire::ResultMessage { kind: wire::ResultKind::Report, forced: false }));
+    let mut result = word(
+        RESULT,
+        wire::MessageKind::Result(wire::ResultMessage {
+            kind: wire::ResultKind::Report,
+            forced: false,
+            raised: Box::new([]),
+        }),
+    );
     result.from = wire::Party::Task(wire::Number { value: 3 });
     fixture.ended.record.interests.inbox.push(wire::InboxItem::Word(result)).unwrap();
     let (hot, cold) = fixture.live(&limits);
@@ -632,4 +638,62 @@ fn older_live_rows_default_marks_and_forcing_to_false() {
     let row = tasks::decode_live(new_bytes.as_slice(), &cold, &limits, &[]).unwrap();
     let domain::Stored::Live(row) = row else { panic!("live record") };
     assert_eq!((row.wake_mark, row.inbox[0].forced), (false, false));
+}
+
+#[test]
+fn older_live_rows_default_result_records_and_messages_to_no_raised_lines() {
+    use skein_codec::{
+        layout::{Mode, Plan, Workspace},
+        schema,
+    };
+    use skein_lib::Buffer;
+    const ROOT: &[u8] = b"Row";
+    const RESULT: u64 = 6;
+    const WORDS: &[u8] = b"Done.";
+    const FIELD: &str = " raised: text 524288";
+    let limits = tasks_limits();
+    let mut fixture = blank(AGENT, &limits);
+    fixture.parked_result = Some(done(WORDS));
+    let mut result = word(
+        RESULT,
+        wire::MessageKind::Result(wire::ResultMessage {
+            kind: wire::ResultKind::Report,
+            forced: false,
+            raised: Box::new([]),
+        }),
+    );
+    result.from = wire::Party::Task(wire::Number { value: 3 });
+    result.words = WORDS.into();
+    fixture.ended.record.interests.last_message = RESULT;
+    fixture.ended.record.interests.inbox.push(wire::InboxItem::Word(result)).unwrap();
+    let (hot, cold) = fixture.live(&limits);
+    let schema = jig_protocol_store_tasks::SCHEMA;
+    let previous = schema.replace(" raised: text 524288 = \"\"", "").replace(FIELD, "");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let current = schema::parse(schema.as_bytes()).unwrap();
+    let old_root = old.root(ROOT, None).unwrap();
+    let current_root = current.root(ROOT, None).unwrap();
+    let older = Plan::between(Mode::Keep, &current, current_root, &[], &old, old_root, &[]).unwrap();
+    let newer = Plan::between(Mode::Read, &old, old_root, &[], &current, current_root, &[]).unwrap();
+    let mut work = Workspace::new();
+    let size = u32::try_from(hot.len()).unwrap();
+    let mut old_bytes = Buffer::with_capacity(size);
+    let mut new_bytes = Buffer::with_capacity(size);
+    assert!(work.fit(&older) && work.fit(&newer));
+    older.convert(&hot, &mut old_bytes, &mut work).unwrap();
+    assert!(old_bytes.as_slice().len() < hot.len(), "the prior layout didn't store the fields");
+    newer.convert(old_bytes.as_slice(), &mut new_bytes, &mut work).unwrap();
+    let row = tasks::decode_live(new_bytes.as_slice(), &cold, &limits, &[]).unwrap();
+    let domain::Stored::Live(row) = row else { panic!("live record") };
+    assert_eq!(row.parked_result(), Some(&domain::TaskResult::Report { words: WORDS.into(), raised: Box::new([]) }));
+    let mut message = None;
+    for word in &row.inbox {
+        if word.number == RESULT {
+            message = Some(word);
+        }
+    }
+    let message = message.expect("stored result message");
+    assert_eq!(message.words.as_ref(), WORDS);
+    assert!(message.kind.result().is_some());
+    assert_eq!(message.raised(), []);
 }

@@ -641,14 +641,14 @@ fn a_person_answers_a_question_its_task_has_already_read() {
             .inbox
             .iter()
             .filter(|word| word.from == tasks::Party::Task(asker.task)
-                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
                 && word.words.as_ref() == b"phase reported")
             .count(),
         ANSWERS
     );
     assert!(driver.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))
-            if row.number == asker.task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"phase reported".as_slice().into() }))
+            if row.number == asker.task && row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: b"phase reported".as_slice().into() }))
     )));
     finish_chat_reply(&mut driver, &parent, 2, 1, 211, b"director reported");
     assert!(driver.store.rows.values().any(|row| matches!(row,
@@ -675,7 +675,10 @@ fn finish_chat_reply(
         run.task,
         run.attempt,
         spent,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -711,7 +714,7 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
         asker.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"asked".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"asked".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -727,7 +730,10 @@ fn a_restart_restores_an_unanswered_question_beside_results() {
         result.task,
         result.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -1128,8 +1134,10 @@ fn durable_start_turn_and_answer_callbacks_survive_full_journal_pressure() {
     turn(&mut driver, &assignment, 2, 8);
     driver.settle();
     assert_eq!(kept_turns(&driver), 2);
-    let end =
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REPORT.into() }, cancel_delegates: false };
+    let end = tasks::End::Finished {
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
+        cancel_delegates: false,
+    };
     driver.answer(Token::new(7), assignment.task, assignment.attempt, FINAL_SPEND, end, engine::Parts::none());
     until_pending(&mut driver);
     driver.pressure();
@@ -1284,7 +1292,7 @@ fn zero_spend_placement_rechecks_do_not_fail_the_two_working_attempts() {
             last.attempt,
             1,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"B finished".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"B finished".as_slice().into() },
                 cancel_delegates: false,
             },
             engine::Parts::none(),
@@ -1635,7 +1643,7 @@ fn refused_terminal_clears_fleet_handoff_without_charging_rejected_spend() {
     create_report(&mut driver, 10);
     driver.settle();
     let assignment = assigned(&driver);
-    let result = tasks::TaskResult::Report { words: vec![b'x'; 129].into_boxed_slice() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: vec![b'x'; 129].into_boxed_slice() };
     let end = tasks::End::Finished { result, cancel_delegates: false };
     driver.answer(Token::new(7), assignment.task, assignment.attempt, FINAL_SPEND, end, engine::Parts::none());
     driver.settle();
@@ -3026,7 +3034,7 @@ fn a_recurring_procedure_uses_the_root_period_route() {
         run.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -3695,14 +3703,14 @@ fn a_delegate_result_enters_its_requesters_inbox_with_the_end() {
     let child = numbers[0].task;
     park_task(&mut driver, &parent);
     let child_assignment = assigned_task(&driver, child);
-    let result = tasks::TaskResult::Report { words: b"spike complete".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"spike complete".as_slice().into() };
     finish_task(&mut driver, &child_assignment, result);
     assert_eq!(
         live(&driver, parent.task)
             .inbox
             .iter()
             .filter(|message| message.from == tasks::Party::Task(child)
-                && message.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
+                && message.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })
                 && message.words.as_ref() == b"spike complete")
             .count(),
         1
@@ -3732,7 +3740,11 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
     let first = assigned_task(&driver, numbers[0]);
     assert!(!driver.delivered.iter().any(|item| matches!(item, Delivery::Assigned { assignment, .. }
         if assignment.task == numbers[1] || assignment.task == numbers[2])));
-    finish_task(&mut driver, &first, tasks::TaskResult::Report { words: b"spike says yes".as_slice().into() });
+    finish_task(
+        &mut driver,
+        &first,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"spike says yes".as_slice().into() },
+    );
     let second = assigned_task(&driver, numbers[1]);
     assert!(second.sections.iter().any(|section| section.kind == engine::BriefKind::Core(brief::Core::Results)
         && matches!(&section.body, engine::BriefBody::Text(text) if text.windows(b"spike says yes".len()).any(|part| part == b"spike says yes"))));
@@ -3741,7 +3753,12 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
     finish_task(
         &mut driver,
         &second,
-        tasks::TaskResult::Verdict { code: 7, fields: Box::new([]), words: b"choose path".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 7,
+            fields: Box::new([]),
+            words: b"choose path".as_slice().into(),
+        },
     );
     let third = assigned_task(&driver, numbers[2]);
     assert!(third.sections.iter().any(|section| section.kind == engine::BriefKind::Core(brief::Core::Results)
@@ -3750,6 +3767,7 @@ fn a_plan_of_spikes_a_choice_and_changes_runs_in_dependency_order() {
         &mut driver,
         &third,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
             connector: 1,
             kind: 2,
@@ -3797,7 +3815,12 @@ fn a_negative_verdict_starts_dependents_and_a_failure_holds_them() {
     finish_task(
         &mut driver,
         &first,
-        tasks::TaskResult::Verdict { code: 0, fields: Box::new([]), words: b"no".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 0,
+            fields: Box::new([]),
+            words: b"no".as_slice().into(),
+        },
     );
     let second = assigned_task(&driver, numbers[1]);
     assert!(second.sections.iter().any(|section| section.kind == engine::BriefKind::Core(brief::Core::Results)
@@ -3820,7 +3843,11 @@ fn an_ended_delegate_can_be_named_as_a_later_tasks_input() {
     let first = call_batch(&mut driver, &parent, 113, Box::new([report_delegate(b"first", Box::new([]))]));
     park_task(&mut driver, &parent);
     let first_assignment = assigned_task(&driver, first[0]);
-    finish_task(&mut driver, &first_assignment, tasks::TaskResult::Report { words: b"found it".as_slice().into() });
+    finish_task(
+        &mut driver,
+        &first_assignment,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"found it".as_slice().into() },
+    );
     let parent_again = driver
         .delivered
         .iter()
@@ -3972,7 +3999,7 @@ fn a_missing_current_proof_refuses_before_any_restored_closing_effect_or_result(
     task.run_mut().expect("hosted fixture").last_answer = Some(assignment.attempt);
     task.phase = tasks::Phase::Closing(tasks::Closing {
         stage: tasks::Stage::Effects,
-        ending: tasks::Ending::Done(tasks::TaskResult::Report { words: REPORT.into() }),
+        ending: tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() }),
     });
     assert!(rows.remove(&Key::Core(proof_key.clone())).is_some());
     store.seed(rows.into_values().collect(), Box::new([Key::Core(proof_key.clone())]));
@@ -4090,6 +4117,7 @@ fn bounded_invalid_typed_terminal_preserves_original_root_evidence_and_charges_o
     let (mut driver, assignment) = running_root(create_report);
     let end = tasks::End::Finished {
         result: tasks::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 99,
             fields: Box::new([]),
             words: b"invalid contract".as_slice().into(),
@@ -5415,7 +5443,7 @@ fn a_delegate_held_past_its_tries_is_escalated_two_levels_to_a_person_released_a
         third.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"finished".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"finished".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -5490,7 +5518,7 @@ fn a_moved_task_is_funded_anew_by_its_new_requester() {
         root.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"chat done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"chat done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

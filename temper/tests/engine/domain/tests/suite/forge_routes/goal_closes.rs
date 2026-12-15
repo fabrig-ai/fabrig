@@ -354,6 +354,17 @@ fn produce(world: &mut World, task: u64, branch: &[u8], producer: &engine::Assig
 }
 
 fn push_production(world: &mut World, task: u64, branch: &[u8], producer: &engine::Assignment, title: &[u8]) {
+    push_production_raising(world, task, branch, producer, title, b"");
+}
+
+fn push_production_raising(
+    world: &mut World,
+    task: u64,
+    branch: &[u8],
+    producer: &engine::Assignment,
+    title: &[u8],
+    raised: &[u8],
+) {
     let own = row(world, task).branch.clone();
     let tip = branch_tip(world, branch);
     assert_eq!(
@@ -367,6 +378,7 @@ fn push_production(world: &mut World, task: u64, branch: &[u8], producer: &engin
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: raised.into(),
             title: tasks::ChangeTitle::new(title.into()),
             connector: 1,
             kind: 2,
@@ -949,6 +961,58 @@ fn a_goal_whose_last_change_lands_closes_with_no_agent_run() {
     world.close();
 }
 
+const RAISED_DESIGN: &[u8] = b"the design's 3.2 says X; built Y";
+
+fn assert_raised_inbox(world: &World, goal: u64, change: u64) {
+    let inbox = &live_task(world, goal).inbox;
+    let result = inbox.iter().find(|word| {
+        word.from == tasks::Party::Task(change)
+            && matches!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Change { .. }))
+    });
+    assert_eq!(result.expect("the goal was offered the landed change result").raised(), RAISED_DESIGN);
+}
+
+#[test]
+fn a_parked_goal_hears_its_last_changes_raised_lines_before_the_closer_is_made() {
+    let (mut world, goal, branch) = goal_world(4);
+    let (task, producer) = make_change(&mut world, &goal, 93, "Parser");
+    park_goal(&mut world, &goal);
+    push_production_raising(&mut world, task, &branch, &producer, b"Parser", RAISED_DESIGN);
+    wait_ended(&mut world, task);
+
+    let run = awakened_by(&mut world, goal.task, tasks::Reasons::RESULT);
+    assert_eq!(live_task(&world, goal.task).closer, None);
+    assert_raised_inbox(&world, goal.task, task);
+    world.scripted_read_inbox(&run);
+    assert_eq!(live_task(&world, goal.task).closer, None);
+    park_goal(&mut world, &run);
+    let (closer, landing) = finish_closing(&mut world, goal.task, &branch);
+    assert_report(&world, goal.task, closer, landing, &[(task, b"Parser")]);
+    assert_eq!(goal_runs(&world, goal.task), 2);
+    world.close();
+}
+
+#[test]
+fn a_parked_goal_hears_raised_lines_while_another_change_is_live() {
+    let (mut world, goal, branch) = goal_world(4);
+    let (first, producer) = make_change(&mut world, &goal, 93, "First");
+    let (second, second_run) = make_change(&mut world, &goal, 94, "Second");
+    park_goal(&mut world, &goal);
+    push_production_raising(&mut world, first, &branch, &producer, b"First", RAISED_DESIGN);
+    wait_ended(&mut world, first);
+
+    let run = awakened_by(&mut world, goal.task, tasks::Reasons::RESULT);
+    assert_eq!(live_task(&world, goal.task).closer, None);
+    assert!(ended(&world, second).is_none());
+    assert_raised_inbox(&world, goal.task, first);
+    park_goal(&mut world, &run);
+    produce(&mut world, second, &branch, &second_run, b"Second");
+    let (closer, landing) = finish_closing(&mut world, goal.task, &branch);
+    assert_report(&world, goal.task, closer, landing, &[(first, b"First"), (second, b"Second")]);
+    assert_eq!(goal_runs(&world, goal.task), 2);
+    world.close();
+}
+
 #[test]
 fn a_goal_lands_its_changes_into_its_branch_then_into_the_adopted_landing() {
     let (mut world, goal, branch, _) =
@@ -1177,7 +1241,11 @@ fn a_failing_close_command_wakes_the_goal_once() {
 fn a_closer_reports_the_goals_later_finish_after_an_escalation() {
     let (mut world, goal, branch) = goal_world(4);
     let _note = write_goal_report(&mut world, &goal, 93, REPORT_WITH_LEFT, None);
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"First finish.".as_slice().into() });
+    finish_run(
+        &mut world,
+        &goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"First finish.".as_slice().into() },
+    );
     let closer = wait_report_held(&mut world, goal.task);
     let run = awakened(&mut world, goal.task);
     release(&mut world, &run, closer, 94);
@@ -1482,7 +1550,11 @@ fn a_released_close_wakes_when_its_repair_changes_nothing() {
     world.advance_ticks(100);
     assert_eq!(live_task(&world, close).phase, tasks::Phase::Active(tasks::Active::Idle));
 
-    finish_run(&mut world, &producer, tasks::TaskResult::NoChange { words: b"No fix needed.".as_slice().into() });
+    finish_run(
+        &mut world,
+        &producer,
+        tasks::TaskResult::NoChange { raised: Box::new([]), words: b"No fix needed.".as_slice().into() },
+    );
     wait_ended(&mut world, work);
     wait_held(&mut world, close, run.task);
     super::goal_closer::assert_hold_words(&world, close, &words);
@@ -1653,6 +1725,7 @@ pub(super) fn repair_landing(world: &mut World, branch: &[u8], landing: u64, che
         world,
         &repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
             connector: 1,
             kind: 2,

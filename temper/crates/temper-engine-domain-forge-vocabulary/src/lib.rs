@@ -66,6 +66,7 @@ pub mod playground_story;
 pub mod preparation;
 pub mod public;
 pub mod purpose;
+mod raised;
 pub mod reconcile;
 pub mod red;
 pub mod reds;
@@ -151,6 +152,7 @@ pub use panel::{
     MARKED, PANEL_AHEAD, PANEL_GATES, PANEL_NAME_BYTES, Panel, PanelApproval, PanelGate, PanelQuestion, PanelQuestions,
     PanelSource, PanelStands, PanelStep, PanelUsed, PanelWait, ReviewFacts, ReviewRead, UnmappedReview,
 };
+pub use raised::RaisedLines;
 pub use reconcile::{MissingLink, Need, RecordKind};
 pub use red::{JobLog, RedNews, RedOn, many_remainder, red_news_words};
 pub use reds::{RecordRed, Recorder, Red, RedOutcome, RedPass, RedRecorded, RedRefusal, RedReply};
@@ -1146,6 +1148,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_add(change_claim_bytes(&row.claims)?)?
             .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
+            .checked_add(bytes(&row.raised.lines))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
                 Some(follows) => skein_lib::len_u64(follows.commits.len()).checked_mul(32)?,
@@ -1197,6 +1200,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeHot>()).ok()?)?
+            .checked_add(bytes(&row.raised.lines))?
             .checked_add(match &row.owner_words {
                 Some(words) => bytes(words),
                 None => 0,

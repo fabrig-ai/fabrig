@@ -25,7 +25,7 @@ fn person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyIntent) {
 }
 
 fn report(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
-    finish_task(driver, run, tasks::TaskResult::Report { words: words.into() });
+    finish_task(driver, run, tasks::TaskResult::Report { raised: Box::new([]), words: words.into() });
 }
 
 fn ended(driver: &Driver, task: u64) -> &tasks::TaskRecord {
@@ -74,6 +74,7 @@ fn an_unstopped_sibling_finishes_without_a_hold_or_decision() {
     assert_eq!(
         row.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"A remained free and finished.".as_slice().into()
         }))
     );
@@ -103,6 +104,7 @@ fn a_report_reaches_its_owner_and_the_works_director() {
     assert_eq!(
         ended(&driver, implementer.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"implementation finished".as_slice().into()
         }))
     );
@@ -122,12 +124,14 @@ fn a_report_reaches_its_owner_and_the_works_director() {
     assert_eq!(
         ended(&driver, b.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"B received the implementation".as_slice().into()
         }))
     );
     assert_eq!(
         ended(&driver, director.task).phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"B reported to the director".as_slice().into()
         }))
     );
@@ -166,8 +170,9 @@ fn a_stopped_owner_hears_both_delegates_only_after_release() {
         ),
     );
     for (child, result) in children.iter().zip([
-        tasks::TaskResult::Report { words: b"finished after release".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"finished after release".as_slice().into() },
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"h1".as_slice().into()),
             connector: 1,
             kind: 2,

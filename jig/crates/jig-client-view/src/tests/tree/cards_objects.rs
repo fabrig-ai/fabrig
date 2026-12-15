@@ -80,6 +80,7 @@ pub(in crate::tests) fn question() -> Question {
 
 fn result() -> Result {
     Result {
+        raised: Text::empty(),
         task: chip(),
         ending: Ending::Failed { reason: Some(text(b"whole failure")) },
         value: Some(ResultValue::Report(DocumentText::complete(text(b"whole report")))),

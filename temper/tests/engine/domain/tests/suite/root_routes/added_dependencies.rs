@@ -7,7 +7,10 @@ fn finish_report(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -271,7 +274,10 @@ fn a_kept_delegate_resumes_with_its_committed_turns_and_its_journal_whole() {
         kept,
         first.attempt,
         1,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: COMMITTED.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: COMMITTED.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();

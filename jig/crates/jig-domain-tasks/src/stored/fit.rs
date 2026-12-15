@@ -149,10 +149,21 @@ fn fields(value: &[ResultField]) -> Result<usize, RestoreCause> {
     Ok(bytes)
 }
 
-fn result(value: &TaskResult, limits: &Limits) -> Result<(), RestoreCause> {
+fn result(value: &TaskResult, contract: &Contract, limits: &Limits) -> Result<(), RestoreCause> {
+    let raised = value.raised();
+    if !raised.is_empty() {
+        count(
+            RestoreBound::ResultBytes,
+            raised.len(),
+            crate::run::raised_bound(contract, value).min(limits.result_bytes),
+        )?;
+    }
+    if !skein_lib::bytes::is_utf8(raised) {
+        return Err(RestoreCause::Accounting);
+    }
     let bytes = match value {
         TaskResult::Job { bytes } => bytes.len(),
-        TaskResult::Report { words } | TaskResult::NoChange { words } => words.len(),
+        TaskResult::Report { words, .. } | TaskResult::NoChange { words, .. } => words.len(),
         TaskResult::Change { title, words, .. } => {
             count(RestoreBound::ResultBytes, title.words.len(), limits.result_bytes)?;
             words.len()
@@ -169,21 +180,21 @@ fn result(value: &TaskResult, limits: &Limits) -> Result<(), RestoreCause> {
     count(RestoreBound::ResultBytes, bytes, limits.result_bytes)
 }
 
-fn ending(value: &Ending, limits: &Limits) -> Result<(), RestoreCause> {
+fn ending(value: &Ending, contract: &Contract, limits: &Limits) -> Result<(), RestoreCause> {
     match value {
-        Ending::Done(value) => result(value, limits),
+        Ending::Done(value) => result(value, contract, limits),
         Ending::Failed { reason } => count(RestoreBound::ResultBytes, reason.len(), limits.result_bytes),
         Ending::Cancelled { reason, result: value, .. } => {
             count(RestoreBound::ResultBytes, reason.len(), limits.result_bytes)?;
             match value {
-                Some(value) => result(value, limits),
+                Some(value) => result(value, contract, limits),
                 None => Ok(()),
             }
         }
     }
 }
 
-fn phase(value: &Phase, limits: &Limits) -> Result<(), RestoreCause> {
+fn phase(value: &Phase, contract: &Contract, limits: &Limits) -> Result<(), RestoreCause> {
     let source = match value {
         Phase::Held { source, .. } => source.as_deref(),
         Phase::Waiting | Phase::Active(_) | Phase::Closing(_) | Phase::Ended(_) => None,
@@ -203,8 +214,10 @@ fn phase(value: &Phase, limits: &Limits) -> Result<(), RestoreCause> {
         }
     }
     match value {
-        Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } => ending(&closing.ending, limits),
-        Phase::Ended(ended) => ending(ended, limits),
+        Phase::Closing(closing) | Phase::Held { was: Was::Closing(closing), .. } => {
+            ending(&closing.ending, contract, limits)
+        }
+        Phase::Ended(ended) => ending(ended, contract, limits),
         Phase::Waiting | Phase::Active(_) | Phase::Held { .. } => Ok(()),
     }
 }
@@ -335,7 +348,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
     spec(&value.spec, limits)?;
     contract(&value.contract, limits)?;
     authority(&value.authority, limits)?;
-    phase(&value.phase, limits)?;
+    phase(&value.phase, &value.contract, limits)?;
     let reason = match value.retry_notice() {
         Some(crate::RetryNotice::Failed { reason, .. } | crate::RetryNotice::Refused { reason, .. }) => {
             reason.as_deref()
@@ -414,7 +427,7 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
         count(RestoreBound::MessageBytes, instructions.len(), limits.message_bytes)?;
     }
     if let Some(parked) = value.parked_result() {
-        result(parked, limits)?;
+        result(parked, &value.contract, limits)?;
     }
     if let Some(grace) = &value.grace {
         count(RestoreBound::ResultBytes, grace.reason.len(), limits.result_bytes)?;
@@ -448,6 +461,10 @@ pub(super) fn task(limits: &Limits, value: &TaskRecord) -> Result<(), RestoreCau
 }
 
 fn payload(word: &crate::Word, limits: &Limits) -> Result<usize, RestoreCause> {
+    count(RestoreBound::ResultBytes, word.raised().len(), limits.result_bytes)?;
+    if !skein_lib::bytes::is_utf8(word.raised()) {
+        return Err(RestoreCause::Accounting);
+    }
     match word.kind.result() {
         Some(ResultKind::Approved { state, .. }) => {
             state.len().checked_add(word.words.len()).ok_or(RestoreCause::Accounting)
@@ -458,8 +475,8 @@ fn payload(word: &crate::Word, limits: &Limits) -> Result<usize, RestoreCause> {
         }
         Some(
             ResultKind::Job
-            | ResultKind::NoChange
-            | ResultKind::Report
+            | ResultKind::NoChange { .. }
+            | ResultKind::Report { .. }
             | ResultKind::Change { .. }
             | ResultKind::Failed
             | ResultKind::Cancelled,
@@ -754,9 +771,26 @@ mod tests {
                 fields.push(crate::ResultField { name: Box::new(*b"x"), value: Box::new([]) }).expect("field room");
             }
             let remaining = limits.result_bytes.checked_sub(fields.len()).expect("field names fit result");
+            let contract = crate::Contract::Change {
+                connector: 1,
+                kind: 1,
+                words: limits.result_bytes,
+                choices: Box::new([crate::Verdict {
+                    code: 1,
+                    words: limits.result_bytes,
+                    followups: 0,
+                    fields: Box::new([]),
+                }]),
+            };
             let results = [
-                TaskResult::Verdict { code: 1, fields: fields.into_boxed(), words: zeroed(usize_of(remaining)) },
+                TaskResult::Verdict {
+                    raised: zeroed(usize_of(limits.result_bytes)),
+                    code: 1,
+                    fields: fields.into_boxed(),
+                    words: zeroed(usize_of(remaining)),
+                },
                 TaskResult::Change {
+                    raised: zeroed(usize_of(limits.result_bytes)),
                     connector: 1,
                     kind: 1,
                     resource: 1,
@@ -798,7 +832,7 @@ mod tests {
                         why: crate::Hold::Stopped,
                         source: Some(Box::new(source)),
                     };
-                    assert_eq!(phase(&value, &limits), Ok(()));
+                    assert_eq!(phase(&value, &contract, &limits), Ok(()));
                     largest = largest.max(crate::phase_bytes(&value).expect("admitted phase accounted"));
                     assert!(largest <= crate::phase_bound(&limits).expect("bounded limits"));
                 }

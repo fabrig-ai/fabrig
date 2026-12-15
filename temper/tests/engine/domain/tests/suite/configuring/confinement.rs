@@ -83,6 +83,7 @@ fn encoded_items(run: engine::Assignment) -> Option<v1::Items> {
         endpoints,
         deployment: [0; 16],
         charter_bytes: assignment::WORKER_CHARTER_BYTES,
+        message_bytes: usize::MAX,
         reply_bytes: 4096,
         forge_reads: temper_engine_smith::ForgeReadBounds::STOCK,
     };

@@ -152,7 +152,7 @@ fn drawn_root_stories_reach_every_durable_ending_and_held_route() {
         match route {
             0 | 1 => {
                 let result = if route == 0 {
-                    tasks::TaskResult::Report { words: b"done".as_slice().into() }
+                    tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() }
                 } else {
                     tasks::TaskResult::Failure { reason: b"failed".as_slice().into() }
                 };

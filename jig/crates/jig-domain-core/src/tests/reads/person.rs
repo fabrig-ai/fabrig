@@ -210,8 +210,10 @@ fn only_the_immediate_same_project_pool_funded_procedure_supplies_a_reader() {
 fn retained_row(core: &Core) -> reads::Row {
     let mut owner = core.tasks.task(TASK).expect("person's run").clone();
     owner.number = RETAINED;
-    owner.phase =
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: b"retained".as_slice().into() }));
+    owner.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"retained".as_slice().into(),
+    }));
     stored_row(Record::Tasks(tasks::Stored::Ended(Box::new(owner))), None)
 }
 

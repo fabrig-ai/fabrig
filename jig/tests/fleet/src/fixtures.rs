@@ -30,7 +30,10 @@ pub fn terminal(answer: jig_domain_fleet::Answer, owner: skein_lib::Token) -> Bo
     use jig_domain_contract::ops::{Class, End, TaskResult};
     use jig_domain_fleet::{Answer, Outcome, Terminal};
     let end = match answer {
-        Answer::Ended => End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        Answer::Ended => End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
         Answer::Parked => End::Parked,
         Answer::Failed { .. } | Answer::Busy => End::Failed(Class::Transient),
         Answer::Invalid | Answer::Version | Answer::Untranslated => End::Failed(Class::Invalid),

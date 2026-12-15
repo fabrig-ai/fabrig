@@ -67,7 +67,7 @@ by its own change's end where the offer it lands asked (*Its own
 change*, below; `wake.md`, 4).
 
 - **Every line read:** each is news of its own (jig's
-  `domain/tasks/messages.md`, 2, *each*), an event and not a hint to
+  `domain/tasks/inbox.md`, 1, *each*), an event and not a hint to
   read afresh, so the chat's next turn reads every line its work sent
   since the last, oldest first, while its inbox has room for them; past
   that room a line merges as news does, the newest standing, and the
@@ -266,7 +266,7 @@ words, and answers its asker once it has the reply
 - **The person as the fallback:** a question the chat leaves unlinked
   past `waits.question`, never judged or its card ended, is offered on
   as any question past its holder's bound (jig's
-  `domain/tasks/messages.md`, 2): the next task above that may decide,
+  `domain/tasks/inbox.md`, 1): the next task above that may decide,
   then the person, either answering it, the first answer settling it.
   A held chat, for its funds, its run's failures past their tries or
   any other cause, keeps its work's questions: its person hears of the

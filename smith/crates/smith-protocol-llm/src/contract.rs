@@ -353,9 +353,13 @@ fn text_fields(
     rule: Option<&run::outcome::TextSpec>,
 ) -> Result<Box<[run::outcome::Field]>, llm::Problem> {
     if let Some(rule) = rule
-        && rule.fields.is_empty()
         && document.member(object.start, b"fields").is_none()
     {
+        for field in &rule.fields {
+            if !field.optional {
+                return required_fields(document, object);
+            }
+        }
         return Ok(Box::new([]));
     }
     required_fields(document, object)

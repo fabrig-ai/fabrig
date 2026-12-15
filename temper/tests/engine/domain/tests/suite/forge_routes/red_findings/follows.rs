@@ -335,6 +335,7 @@ fn land(world: &mut World) -> (u64, Commit) {
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Port handoff".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -525,7 +526,11 @@ fn a_follow_red_with_an_ended_area_owner_falls_back_to_the_triager() {
         models: Box::new([]),
         kinds: Box::new([]),
     }));
-    goal_landing::finish_run(&mut world, &role, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &role,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     until(&mut world, "owner ended", |world| matches!(task(world, role.task).phase, tasks::Phase::Ended(_)));
     judged(&mut world, commit, None, Holder::Task(triager));
     assert_eq!(news(&world, triager).len(), 1);

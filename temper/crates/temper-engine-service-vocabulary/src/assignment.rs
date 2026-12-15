@@ -33,6 +33,8 @@ pub struct Encoding {
     pub context_routes: ContextRoutes,
     pub deployment: [u8; 16],
     pub charter_bytes: u64,
+    /// Total room for a message and its sender before Smith adds its separator.
+    pub message_bytes: usize,
     /// Canonical host feedback bound for answers recovered before a resumed start.
     pub reply_bytes: u32,
     pub forge_reads: temper_engine_smith::ForgeReadBounds,
@@ -151,7 +153,7 @@ pub fn down(
             assignment: host::Assignment {
                 parts: assignment.parts,
                 tell_parts: false,
-                messages: messages(assignment.task, &assignment.messages),
+                messages: messages(assignment.task, &assignment.messages, encoding.message_bytes),
                 assignment: host::RunAssignment {
                     identity,
                     live: assignment.live,
@@ -316,10 +318,10 @@ fn make_text(text: &mut Box<[u8]>) {
     }
 }
 
-fn messages(task: u64, words: &[tasks::Word]) -> Box<[host::StartMessage]> {
+fn messages(task: u64, words: &[tasks::Word], bound: usize) -> Box<[host::StartMessage]> {
     let mut messages = List::with_capacity(u32::try_from(words.len()).expect("bounded messages"));
     for word in words {
-        let mut words = root::inbox_words(task, word);
+        let mut words = root::inbox_words_bounded(task, word, bound);
         make_text(&mut words);
         messages
             .push(host::StartMessage {
@@ -961,7 +963,7 @@ mod tests {
                 passed: None,
             },
         ];
-        let messages = messages(1, &words);
+        let messages = messages(1, &words, usize::MAX);
         assert_eq!(
             messages[0].sender.as_ref(),
             b"2 asks (question 4; answer with message target=2, form=answer, question=4)"
@@ -987,7 +989,7 @@ mod tests {
             each: false,
             passed: None,
         };
-        let started = messages(1, &[met]);
+        let started = messages(1, &[met], usize::MAX);
         assert_eq!(started[0].sender.as_ref(), b"2");
         assert_eq!(started[0].words.as_ref(), b"T2 is done; the task can go on");
     }

@@ -1,6 +1,6 @@
 # README: status
 
-2026-12-07. Where the tree's code lags or departs from [README.md](README.md).
+2026-12-15. Where the tree's code lags or departs from [README.md](README.md).
 
 
 
@@ -128,3 +128,4 @@ a change's merge job from the engine through its worker to the fake forge
   -  participating objects and external merges remain `../README.status.md`, 7.
   -  upstream contributions remain `../README.status.md`, 8.
   -  the rule-change gate stories remain `gates.status.md`, 3.
+

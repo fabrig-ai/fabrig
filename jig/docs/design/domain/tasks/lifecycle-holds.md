@@ -112,7 +112,7 @@
   - *The core's bound alarm:* the core keeps one alarm for each live
     task, at the earliest bound among those of its waits whose outcome
     it takes at the alarm (these, and a question's pass up,
-    `messages.md`, 2), and moves it whenever the task's waits may
+    `inbox.md`, 1), and moves it whenever the task's waits may
     change, as the task is saved; a start arms it again for every live
     task. When it fires, the core computes the task's own waits at that
     instant, as a line's are (`../engine/waits.md`, 4), and in one

@@ -498,13 +498,13 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     let set = crate::stock::charter_set();
     assert!(set.common.unwrap().contains("No agent merges or lands."));
     let goal = set.goal.unwrap();
-    assert!(goal.contains("Only the closer lands g and ends the goal."));
+    assert!(goal.contains("is left to the landing's CI. Only the closer lands g and ends the goal."));
     assert!(set.design.unwrap().starts_with("# How this project keeps design\n"));
     assert!(goal.contains("the core sends you g's landings once its first change is made"));
     assert!(goal.contains("Its result is their answer, and reaches you running or parked."));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
     let coordinator = set.coordinator.unwrap();
-    assert!(coordinator.contains("or one marked `wake`"));
+    assert!(coordinator.contains("one marked `wake`, or one whose result raises lines"));
     assert!(coordinator.contains("**A failure:** read its report."));
     assert!(coordinator.contains("**Your closer's escalation**"));
     assert!(coordinator.contains("Never write or land g yourself."));

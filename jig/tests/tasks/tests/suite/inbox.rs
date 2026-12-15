@@ -201,7 +201,7 @@ fn a_handled_wake_does_not_reactivate_a_parked_goal() {
     let result = world.record(1).inbox[0].number;
     assert!(result > next);
     assert!(
-        world.record(1).inbox.iter().any(|word| word.kind == MessageKind::Result(jig_domain_tasks::ResultKind::Report))
+        world.record(1).inbox.iter().any(|word| word.kind == MessageKind::Result(jig_domain_tasks::ResultKind::Report { raised: Box::new([]) }))
     );
     consume_goal_wake(&mut world, 6, result);
 }

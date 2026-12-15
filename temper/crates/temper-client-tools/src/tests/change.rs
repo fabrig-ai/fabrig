@@ -96,6 +96,7 @@ fn task(ended: bool, change_result: bool) -> c::Task {
     if ended {
         task.chip.phase = c::Phase::Ended;
         task.result = Some(c::TaskResult::Document(Box::new(c::Result {
+            raised: c::Text::empty(),
             task: task.chip.clone(),
             ending: c::Ending::Done,
             value: if change_result {

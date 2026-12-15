@@ -90,6 +90,7 @@ fn delegate(into_main: bool, words: &[u8], head_message: &[u8], long_history: bo
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(TITLE.into()),
                 connector: 0,
                 kind: 2,

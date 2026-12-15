@@ -8,6 +8,9 @@ fn no_file_under_jig_names_temper_or_an_item_outside_jig() {
             names
                 .replace("see temper help settings for held revisions", "")
                 .replace("temper/docs/design/client/ctl/results.md, 1", "")
+        } else if path == &std::path::PathBuf::from("src/jig/render/document/result_words.rs") {
+            // Result text cites the application's rendering contract.
+            names.replacen("temper/docs/design/client/ctl/results.md, 1", "", 1)
         } else if path == &std::path::PathBuf::from("src/jig/render/document.rs") {
             // The task show way lines follow client/ctl/ways.md, 4.
             names.replacen("temper/docs/design/client/ctl/ways.md, 4", "", 1)

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 44;
 pub const LAYOUT: [u8; 32] = [
-    0x16, 0x79, 0x55, 0x77, 0xcb, 0x6f, 0x51, 0x3d, 0x24, 0xd1, 0xa0, 0xc3, 0x38, 0x3b, 0x1e, 0x30, 0x61, 0x8b, 0x6a,
-    0xdd, 0x53, 0x81, 0xea, 0x08, 0x1b, 0xd8, 0xaf, 0x9f, 0xbe, 0xe0, 0x42, 0x7c,
+    0xa1, 0xfb, 0x6f, 0xde, 0x05, 0xed, 0x26, 0xd0, 0x69, 0x8f, 0x56, 0xb4, 0xd0, 0x1e, 0xf8, 0x3b, 0xc6, 0x96, 0x06,
+    0xd3, 0x1f, 0x7e, 0xea, 0x73, 0xa5, 0x97, 0x05, 0xf0, 0x16, 0xb0, 0xf7, 0x77,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -164,6 +164,7 @@ pub struct Limits {
     pub bounds_amend_grants: u32,
     pub bounds_amend_implications: u32,
     pub result_document_acts: u32,
+    pub result_document_raised: u32,
     pub activity_page_rows: u32,
     pub hold_spend: u32,
     pub document_specification_parameters: u32,
@@ -618,6 +619,7 @@ pub const CEILINGS: Limits = Limits {
     bounds_amend_grants: 16_777_216,
     bounds_amend_implications: 32,
     result_document_acts: 16_777_216,
+    result_document_raised: 524_288,
     activity_page_rows: 16_777_216,
     hold_spend: 32,
     document_specification_parameters: 32,
@@ -1072,6 +1074,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "bounds_amend_grants",
     "bounds_amend_implications",
     "result_document_acts",
+    "result_document_raised",
     "activity_page_rows",
     "hold_spend",
     "document_specification_parameters",
@@ -1530,6 +1533,7 @@ impl Limits {
             self.bounds_amend_grants,
             self.bounds_amend_implications,
             self.result_document_acts,
+            self.result_document_raised,
             self.activity_page_rows,
             self.hold_spend,
             self.document_specification_parameters,
@@ -1989,6 +1993,7 @@ impl Limits {
             bounds_amend_grants: self.bounds_amend_grants.min(most),
             bounds_amend_implications: self.bounds_amend_implications.min(most),
             result_document_acts: self.result_document_acts.min(most),
+            result_document_raised: self.result_document_raised.min(most),
             activity_page_rows: self.activity_page_rows.min(most),
             hold_spend: self.hold_spend.min(most),
             document_specification_parameters: self.document_specification_parameters.min(most),
@@ -2456,6 +2461,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::BOUNDS_AMEND_GRANTS,
     paths::BOUNDS_AMEND_IMPLICATIONS,
     paths::RESULT_DOCUMENT_ACTS,
+    paths::RESULT_DOCUMENT_RAISED,
     paths::ACTIVITY_PAGE_ROWS,
     paths::HOLD_SPEND,
     paths::DOCUMENT_SPECIFICATION_PARAMETERS,
@@ -4313,6 +4319,7 @@ pub mod paths {
     pub const RESULT_DOCUMENT_AT: Path = Path::new("ResultDocument.at");
     pub const RESULT_DOCUMENT_DETAILS: Path = Path::new("ResultDocument.details");
     pub const RESULT_DOCUMENT_ACTS: Path = Path::new("ResultDocument.acts");
+    pub const RESULT_DOCUMENT_RAISED: Path = Path::new("ResultDocument.raised");
     pub const RESULT_DOCUMENT_TAIL: Path = Path::new("ResultDocument (tail)");
     pub const OBJECT_KEY_TASK_VALUE: Path = Path::new("ObjectKeyTask.value");
     pub const OBJECT_KEY_TASK_TAIL: Path = Path::new("ObjectKeyTask (tail)");
@@ -39745,6 +39752,7 @@ pub struct ResultDocument {
     pub at: Option<u64>,
     pub details: Option<ResultDetails>,
     pub acts: Box<[u8]>,
+    pub raised: Box<[u8]>,
 }
 
 // Record: ResultDocument.
@@ -39759,11 +39767,12 @@ impl ResultDocument {
         skein_codec::bounds::Node::Named("ResultDetails"),
         skein_codec::bounds::Node::Option { item: 6 },
         skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, result_document_acts) },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 8] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, result_document_raised) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 8, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 100;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for ResultDocument {
@@ -39794,6 +39803,7 @@ impl Record for ResultDocument {
         field::write(field::Optional { item: field::U64 }, &self.at, limits, out, paths::RESULT_DOCUMENT_AT)?;
         field::write(field::Optional { item: field::Nested }, &self.details, limits, out, paths::RESULT_DOCUMENT_DETAILS)?;
         field::write(field::Bytes { limit: limits.result_document_acts.min(CEILINGS.result_document_acts) }, &self.acts, limits, out, paths::RESULT_DOCUMENT_ACTS)?;
+        field::write(field::Text { limit: limits.result_document_raised.min(CEILINGS.result_document_raised) }, &self.raised, limits, out, paths::RESULT_DOCUMENT_RAISED)?;
         Ok(())
     }
 
@@ -39805,6 +39815,7 @@ impl Record for ResultDocument {
             at: field::read(field::Optional { item: field::U64 }, limits, reader, paths::RESULT_DOCUMENT_AT)?,
             details: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RESULT_DOCUMENT_DETAILS)?,
             acts: field::read(field::Bytes { limit: limits.result_document_acts.min(CEILINGS.result_document_acts) }, limits, reader, paths::RESULT_DOCUMENT_ACTS)?,
+            raised: field::read(field::Text { limit: limits.result_document_raised.min(CEILINGS.result_document_raised) }, limits, reader, paths::RESULT_DOCUMENT_RAISED)?,
         })
     }
 }
@@ -51661,7 +51672,7 @@ impl TaskResultDocument {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 100;
+    pub const ENCODED_AT_ZERO: u64 = 104;
 }
 
 impl Record for TaskResultDocument {
@@ -51764,7 +51775,7 @@ impl TaskResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 101;
+    pub const ENCODED_AT_ZERO: u64 = 105;
 }
 
 impl Record for TaskResult {
@@ -52589,7 +52600,7 @@ impl Task {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1177;
+    pub const ENCODED_AT_ZERO: u64 = 1181;
 }
 
 impl Record for Task {
@@ -54577,7 +54588,7 @@ impl Escalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1181;
+    pub const ENCODED_AT_ZERO: u64 = 1185;
 }
 
 impl Record for Escalation {
@@ -54952,7 +54963,7 @@ impl ShownResult {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 115;
+    pub const ENCODED_AT_ZERO: u64 = 119;
 }
 
 impl Record for ShownResult {
@@ -55124,7 +55135,7 @@ impl Card {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1182;
+    pub const ENCODED_AT_ZERO: u64 = 1186;
 }
 
 impl Record for Card {
@@ -55220,7 +55231,7 @@ impl InboxEntry {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1683;
+    pub const ENCODED_AT_ZERO: u64 = 1687;
 }
 
 impl Record for InboxEntry {
@@ -56031,7 +56042,7 @@ impl EndedValueTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1277;
+    pub const ENCODED_AT_ZERO: u64 = 1285;
 }
 
 impl Record for EndedValueTask {
@@ -57071,7 +57082,7 @@ impl EndedValueEscalation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1289;
+    pub const ENCODED_AT_ZERO: u64 = 1293;
 }
 
 impl Record for EndedValueEscalation {
@@ -57131,7 +57142,7 @@ impl EndedValueQuestion {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 232;
+    pub const ENCODED_AT_ZERO: u64 = 236;
 }
 
 impl Record for EndedValueQuestion {
@@ -57187,7 +57198,7 @@ impl EndedValuePersonTask {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 207;
+    pub const ENCODED_AT_ZERO: u64 = 211;
 }
 
 impl Record for EndedValuePersonTask {
@@ -57249,7 +57260,7 @@ impl EndedValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1290;
+    pub const ENCODED_AT_ZERO: u64 = 1294;
 }
 
 impl Record for EndedValue {
@@ -57320,7 +57331,7 @@ impl Ended {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1327;
+    pub const ENCODED_AT_ZERO: u64 = 1331;
 }
 
 impl Record for Ended {
@@ -78566,7 +78577,7 @@ impl ReadValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1328;
+    pub const ENCODED_AT_ZERO: u64 = 1332;
 }
 
 impl Record for ReadValue {
@@ -79006,7 +79017,7 @@ impl DeliveryValue {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1178;
+    pub const ENCODED_AT_ZERO: u64 = 1182;
 }
 
 impl Record for DeliveryValue {
@@ -80719,6 +80730,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.bounds_amend_grants,
     CEILINGS.bounds_amend_implications,
     CEILINGS.result_document_acts,
+    CEILINGS.result_document_raised,
     CEILINGS.activity_page_rows,
     CEILINGS.hold_spend,
     CEILINGS.document_specification_parameters,

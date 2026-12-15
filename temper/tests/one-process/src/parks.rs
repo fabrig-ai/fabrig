@@ -308,7 +308,7 @@ impl skein_world::Referee<Proc> for Judge {
         for commit in observer.commits.drain(..) {
             self.driver.jig(&commit, now);
         }
-        if matches!(&delegate.phase, Phase::Ended(Ending::Done(TaskResult::Report { words }))
+        if matches!(&delegate.phase, Phase::Ended(Ending::Done(TaskResult::Report { words , .. }))
             if words.as_ref() == b"Nothing left to do")
             && caller.answers.len() == 8
         {

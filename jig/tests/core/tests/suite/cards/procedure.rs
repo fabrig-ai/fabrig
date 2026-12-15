@@ -20,7 +20,7 @@ const ANSWER: &[u8] = b"Use b";
 
 fn card_result_room() -> u32 {
     // One result slot each for the agent and the card, plus the question and its
-    // 256-byte answer-notice slot (jig/docs/design/domain/tasks/messages.md, 2).
+    // 256-byte answer-notice slot (jig/docs/design/domain/tasks/inbox.md, 1).
     2 * CARD_REPORT + 256 + u32::try_from(QUESTION_WORDS.len()).expect("fixture question size")
 }
 
@@ -148,7 +148,7 @@ fn answering_the_card_wakes_the_procedure_and_clears_the_link() {
     };
     assert_eq!(context.task, story.conversation);
     let result = context.inbox.iter().find(|word| word.from == tasks::Party::Task(card)).expect("delegate result");
-    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+    assert_eq!(result.kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
     assert_eq!(result.words.as_ref(), ANSWER);
     assert_eq!(holding(&story).escalated, None);
 }

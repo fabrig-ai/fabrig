@@ -279,7 +279,10 @@ impl Driver {
                             parent,
                             attempt,
                             tasks::End::Finished {
-                                result: tasks::TaskResult::Report { words: b"coordinator ends".as_slice().into() },
+                                result: tasks::TaskResult::Report {
+                                    raised: Box::new([]),
+                                    words: b"coordinator ends".as_slice().into(),
+                                },
                                 cancel_delegates: true,
                             },
                         ));

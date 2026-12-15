@@ -15,7 +15,10 @@ fn finish(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
         run.task,
         run.attempt,
         0,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -43,7 +46,10 @@ fn three_owners_end_with_their_own_reports() {
         };
         assert_eq!(
             row.phase,
-            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: words.into() }))
+            tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: words.into()
+            }))
         );
         assert_eq!(row.project, 1);
         if let Some(parent) = parent {

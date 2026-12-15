@@ -7,6 +7,7 @@ use crate::{
 use skein_lib::Queue;
 
 mod census;
+mod forced;
 
 const TASK: u64 = 1;
 const CLOSER: u64 = 2;
@@ -77,12 +78,17 @@ fn claim(number: u64, attempt: u64, budget: u64, reasons: Reasons) -> Event {
     }
 }
 
-pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
-    let context = prepare(h, number);
+fn begin(h: &mut Harness, number: u64, budget: u64, context: &crate::RunContext) -> u64 {
     let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
     h.send(claim(number, attempt, budget, context.reasons));
     h.send(Event::Started { task: number, attempt });
     assert_eq!(h.domain.task(number).expect("claimed task").phase, Phase::Active(Active::Running { attempt }));
+    attempt
+}
+
+pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
+    let context = prepare(h, number);
+    let attempt = begin(h, number, budget, &context);
     if let Some(word) = context.inbox.last() {
         h.send(Event::Turn {
             reply_to: to(),
@@ -192,7 +198,10 @@ fn finish(h: &mut Harness, number: u64, spent: u64) {
         h,
         number,
         spent,
-        End::Finished { result: TaskResult::Report { words: Box::new([]) }, cancel_delegates: false },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([]) },
+            cancel_delegates: false,
+        },
     );
     settle(h, number);
     assert!(h.domain.task(number).is_none(), "delegate ended");
@@ -350,7 +359,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
 
     h.send(Event::ChargeEffect { funder: Funder::Task(CLOSER), maximum: CLOSER_SPEND_AFTER_RAISE });
     assert_pool_and_task_conserved(&h);
-    step_closer(&mut h, StepEnd::Result(TaskResult::Report { words: RESULT.into() }));
+    step_closer(&mut h, StepEnd::Result(TaskResult::Report { raised: Box::new([]), words: RESULT.into() }));
     assert_pool_and_task_conserved(&h);
     settle(&mut h, CLOSER);
     let settled_pool = &h.domain.funding(POOL).expect("owner's pool").numbers;
@@ -367,7 +376,7 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
             forced: false,
             number: message,
             from: Party::Task(CLOSER),
-            kind: crate::MessageKind::Result(crate::ResultKind::Report),
+            kind: crate::MessageKind::Result(crate::ResultKind::Report { raised: Box::new([]) }),
             words: RESULT.into(),
             at: h.env.wall,
             hits: 1,
@@ -379,7 +388,10 @@ fn a_pool_funded_closer_keeps_its_funds_through_a_run() {
     assert_pool_and_task_conserved(&h);
     settle(&mut h, TASK);
     let Some(Stored::Ended(ended)) = h.stored.get(&Key::Ended(TASK)) else { panic!("closer should end its task") };
-    assert_eq!(ended.phase, Phase::Ended(crate::Ending::Done(TaskResult::Report { words: RESULT.into() })));
+    assert_eq!(
+        ended.phase,
+        Phase::Ended(crate::Ending::Done(TaskResult::Report { raised: Box::new([]), words: RESULT.into() }))
+    );
     assert_conserved(&h, POOL);
 }
 

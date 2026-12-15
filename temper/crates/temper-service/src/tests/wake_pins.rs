@@ -45,15 +45,17 @@ struct Case {
 // and the designer's shares and standing-rules bullets, 293 bytes on the first wake.
 // The goal's Opus 5.5 and Astra name `xhigh`, and the implementer's first choices are
 // Sol 6.2 and Sonnet 5.5: two bytes more on each wake of either.
+// The goal keeps the same cost ceilings on all three wakes; the implementer's
+// footprint includes its instructions for documents and `raised`.
 const PINS: [Case; 4] = [
     Case {
         charter: 5,
         overlay: false,
         room: 233_312,
         wakes: [
-            (9_502_400_664_904_014_872, 45_555, 44_219),
-            (11_794_490_801_104_732_194, 34_810, 33_474),
-            (2_567_889_224_552_951_970, 37_412, 36_076),
+            (2_885_380_153_705_984_864, 45_555, 44_219),
+            (7_029_935_984_775_242_631, 34_810, 33_474),
+            (527_284_171_583_316_742, 37_412, 36_076),
         ],
     },
     Case {
@@ -61,13 +63,13 @@ const PINS: [Case; 4] = [
         overlay: true,
         room: 232_902,
         wakes: [
-            (3_534_392_376_500_951_221, 45_920, 44_584),
-            (13_487_924_163_714_987_828, 35_116, 33_780),
-            (10_105_311_486_201_737_054, 37_763, 36_427),
+            (14_980_293_011_482_281_531, 45_920, 44_584),
+            (17_261_704_921_838_736_979, 35_116, 33_780),
+            (1_596_608_688_853_023_986, 37_763, 36_427),
         ],
     },
-    Case { charter: 2, overlay: false, room: 261_615, wakes: [(979_551_115_119_210_802, 17_086, 16_578); 3] },
-    Case { charter: 2, overlay: true, room: 261_440, wakes: [(5_500_770_930_834_594_199, 17_261, 16_753); 3] },
+    Case { charter: 2, overlay: false, room: 261_311, wakes: [(16_643_948_573_053_714_096, 17_390, 16_882); 3] },
+    Case { charter: 2, overlay: true, room: 261_136, wakes: [(2_141_732_708_647_287_901, 17_565, 17_057); 3] },
 ];
 
 #[test]

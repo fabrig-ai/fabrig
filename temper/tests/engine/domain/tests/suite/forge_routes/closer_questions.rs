@@ -329,6 +329,7 @@ fn finish_repair(world: &mut World, branch: &[u8], repair: &engine::Assignment, 
         world,
         repair,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -434,6 +435,7 @@ fn a_landings_resolution_asks_the_goal_through_its_closer_and_goes_on() {
         &mut world,
         &resolution,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Resolve".as_slice().into()),
             connector: 0,
             kind: 2,

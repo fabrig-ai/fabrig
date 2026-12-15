@@ -655,7 +655,10 @@ impl Joint {
             attempt,
             u64::from(words.is_some()),
             jig_domain_tasks::End::Finished {
-                result: jig_domain_tasks::TaskResult::Report { words: b"Answered by the run".as_slice().into() },
+                result: jig_domain_tasks::TaskResult::Report {
+                    raised: Box::new([]),
+                    words: b"Answered by the run".as_slice().into(),
+                },
                 cancel_delegates: false,
             },
             engine::Parts::none(),

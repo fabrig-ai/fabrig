@@ -46,7 +46,7 @@ fn a_restored_stock_goal_catches_up_and_lands_into_its_recipe_base() {
     goal_landing::finish_run(
         &mut world,
         &run,
-        tasks::TaskResult::Report { words: b"Built the goal".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Built the goal".as_slice().into() },
     );
     let closer = goal_closes::closer_of(&mut world, goal);
     let close = goal_closer::close_job(&mut world);

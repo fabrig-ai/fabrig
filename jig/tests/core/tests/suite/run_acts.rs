@@ -106,7 +106,10 @@ fn a_run_act_carries_and_proposes_the_named_settings_set() {
     // Finish the live run before the restart oracle compares the pending review.
     world.end(
         jig_domain_tasks::End::Finished {
-            result: jig_domain_tasks::TaskResult::Report { words: b"review requested".as_slice().into() },
+            result: jig_domain_tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"review requested".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         0,

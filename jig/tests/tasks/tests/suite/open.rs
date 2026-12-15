@@ -47,14 +47,17 @@ fn commit_turn(w: &mut World, attempt: u64, read: Option<u64>) {
 }
 
 fn raw_finish() -> End {
-    End::Finished { result: TaskResult::Report { words: b"done".as_slice().into() }, cancel_delegates: false }
+    End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
+        cancel_delegates: false,
+    }
 }
 
 fn replied(flags: Flags) -> World {
     after_turn(
         flags,
         End::Finished {
-            result: TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) },
             cancel_delegates: false,
         },
     )
@@ -356,7 +359,7 @@ fn an_open_task_held_from_closing_drops_open() {
     w.send(Event::HoldTask { task: CHAT, why: Hold::Stopped });
     assert!(matches!(w.record(CHAT).phase, Phase::Held { was: Was::Closing(_), .. }));
     assert_eq!(w.terminal(CHAT, raw_finish()), Reply::Acknowledged(Accepted::New));
-    let partial = TaskResult::Report { words: b"done".as_slice().into() };
+    let partial = TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() };
     let ending = Ending::Cancelled {
         by: Party::Person(1),
         at,

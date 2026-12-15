@@ -695,7 +695,7 @@ fn ended_task(out: &Queue<Request>) -> &tasks::TaskRecord {
 #[test]
 fn a_finished_run_uses_its_decoded_result_and_acknowledges_after_commit() {
     let (mut engine, env, attempt) = assigned();
-    let result = tasks::TaskResult::Report { words: b"decoded result".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"decoded result".as_slice().into() };
     let before = test_access::core(&engine).tasks.task(RUN.raw()).unwrap().numbers.spent;
     let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(finished(attempt, 3, result.clone()))));
     let task = ended_task(&out);
@@ -749,7 +749,7 @@ fn proof_drops(out: &Queue<Request>) -> skein_lib::List<(u64, u64)> {
 #[test]
 fn a_run_finishing_with_a_result_drops_its_proof_once() {
     let (mut engine, env, attempt) = assigned();
-    let result = tasks::TaskResult::Report { words: b"decoded result".as_slice().into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"decoded result".as_slice().into() };
     let out = host(&mut engine, &env, FIRST, host::In::Ended(Box::new(finished(attempt, 0, result))));
     assert_eq!(proof_drops(&out).as_slice(), &[(RUN.raw(), attempt.raw())]);
     let ack = step(&mut engine, &env, Event::Resume(resume_from(&out)));
@@ -1615,7 +1615,7 @@ fn a_stray_answers_part_waits_for_adoption_even_after_link_loss() {
     for lost in [false, true] {
         let (mut engine, env, assignment) = stray();
         let attempt = Token::new(assignment.attempt);
-        let result = tasks::TaskResult::Report { words: b"kept outcome".as_slice().into() };
+        let result = tasks::TaskResult::Report { raised: Box::new([]), words: b"kept outcome".as_slice().into() };
         let mut ended = finished(attempt, 1, result.clone());
         ended.part = Some((CONNECTOR, Token::new(9)));
         let baseline = test_access::core(&engine).fleet.transcript_bytes();
@@ -1665,7 +1665,8 @@ fn a_hosts_bound_and_cut_reach_the_committed_run_end() {
 fn invalid_answer_parts_change_the_fleets_reading_not_the_wire_ending() {
     let (mut engine, env, attempt) = assigned();
     while engine.core.fleet.pop_fact().is_some() {}
-    let mut ended = finished(attempt, 1, tasks::TaskResult::Report { words: b"result".as_slice().into() });
+    let mut ended =
+        finished(attempt, 1, tasks::TaskResult::Report { raised: Box::new([]), words: b"result".as_slice().into() });
     ended.invalid = true;
     drop(host(&mut engine, &env, FIRST, host::In::Ended(Box::new(ended))));
     assert_eq!(

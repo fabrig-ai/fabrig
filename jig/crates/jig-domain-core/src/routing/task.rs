@@ -555,8 +555,8 @@ pub(crate) fn conversation_question(core: &Core, message: &tasks::Message) -> Op
 pub(crate) fn result_words(result: tasks::TaskResult) -> Box<[u8]> {
     match result {
         tasks::TaskResult::Job { .. } => Box::new([]),
-        tasks::TaskResult::NoChange { words }
-        | tasks::TaskResult::Report { words }
+        tasks::TaskResult::NoChange { words, .. }
+        | tasks::TaskResult::Report { words, .. }
         | tasks::TaskResult::Verdict { words, .. }
         | tasks::TaskResult::Change { words, .. } => words,
         tasks::TaskResult::Approved { words, .. } => match words {
@@ -590,11 +590,13 @@ pub(crate) fn result_notice(ending: tasks::Ending) -> (tasks::ResultKind, Box<[u
                 };
                 (tasks::ResultKind::Approved { state, words_present }, words)
             }
-            tasks::TaskResult::NoChange { words } => (tasks::ResultKind::NoChange, words),
-            tasks::TaskResult::Report { words } => (tasks::ResultKind::Report, words),
-            tasks::TaskResult::Verdict { code, words, fields } => (tasks::ResultKind::Verdict { code, fields }, words),
-            tasks::TaskResult::Change { connector, kind, resource, words, .. } => {
-                (tasks::ResultKind::Change { connector, kind, resource }, words)
+            tasks::TaskResult::NoChange { words, raised } => (tasks::ResultKind::NoChange { raised }, words),
+            tasks::TaskResult::Report { words, raised } => (tasks::ResultKind::Report { raised }, words),
+            tasks::TaskResult::Verdict { code, words, fields, raised } => {
+                (tasks::ResultKind::Verdict { code, fields, raised }, words)
+            }
+            tasks::TaskResult::Change { connector, kind, resource, words, raised, .. } => {
+                (tasks::ResultKind::Change { connector, kind, resource, raised }, words)
             }
             tasks::TaskResult::Failure { reason } => (tasks::ResultKind::Failed, reason),
         },

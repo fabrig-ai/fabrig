@@ -1,4 +1,4 @@
-//! Procedure question and notice capacity (jig/docs/design/domain/tasks/messages.md, 2).
+//! Procedure question and notice capacity (jig/docs/design/domain/tasks/inbox.md, 1).
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

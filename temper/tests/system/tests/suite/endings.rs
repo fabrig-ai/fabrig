@@ -170,7 +170,10 @@ fn each_requester_hears_each_delegates_ending_once() {
             child.task,
             child.attempt,
             0,
-            tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+            tasks::End::Finished {
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+                cancel_delegates: false,
+            },
             engine::Parts::none(),
         );
         driver.settle();

@@ -416,7 +416,12 @@ fn assert_lens(world: &mut World, change: u64, mut at: usize) {
             super::super::goal_landing::finish_run(
                 world,
                 &gate,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"Approved".as_slice().into(),
+                },
             );
             continue;
         }
@@ -464,7 +469,11 @@ fn a_recipe_closer_lands_the_held_branch_at_its_recipe_destination() {
 }
 
 fn finish_nested_goal(world: &mut World, goal: &engine::Assignment) -> u64 {
-    super::super::goal_landing::finish_run(world, goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    super::super::goal_landing::finish_run(
+        world,
+        goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     for _ in 0..BOUND {
         world.tick();
         if let Some(closer) = live_task(world, goal.task).closer {

@@ -50,7 +50,7 @@ has parked, and no run is due or live (`lifecycle.md`, 2). Its
   delegate the task marked `wake`, whose result is forced (`messages.md`,
   3), followed as one the policy selects. A delegate's possible failure
   is no wake: the task plans for no failure;
-- **each open question of its own** (`messages.md`, 2): one waiting at a
+- **each open question of its own** (`inbox.md`, 1): one waiting at a
   task, its current holder, is that task's to answer, and its answer
   wakes the asker; one waiting at a person or a role is an entry at a
   party. A deferral until its answer (`deferrals.md`, 3) adds no other
@@ -68,7 +68,7 @@ Not wakes:
   for. They must be met whatever else wakes it, and they have their own
   circle check (`holds.md`, 7), the task's deadline and the queue's bound
   (`lifecycle-holds.md`, 1; `holds.md`, 2).
-- **Topic subscriptions:** news is a hint (`messages.md`, 2), as Nothing
+- **Topic subscriptions:** news is a hint (`inbox.md`, 1), as Nothing
   left to await counts it (`lifecycle.md`, 2). A task that a connector's
   news would move waits at its `news` bound (`../engine/waits.md`, 5).
 - **The reminders' pace** (`holdings.md`, 6): it asks the same holder
@@ -108,7 +108,7 @@ A parked task is **stuck** (the draft, 5.2) when:
 
 - **a heard question is open and every wake is dead:** a question it
   holds, asked of it and not passed on or passed up to it, is open
-  (`messages.md`, 2), heard and not deferred in that holding, its
+  (`inbox.md`, 1), heard and not deferred in that holding, its
   reminder unspent (`deferrals.md`, 2), it has no timer and no entry at
   a party, and the walk reaches no free task from its wakes on tasks.
   Only a task that the question rule wakes is judged so (`lifecycle.md`,
@@ -150,8 +150,8 @@ again as section 6 says.
   untaken wakes the task again when its run ends, as an unread message
   does. After it, the question is reminded at the shared pace, 30
   minutes after its pace mark while it stays owed, whatever the walk
-  finds (`holdings.md`, 6), until its bound passes it up (`messages.md`,
-  2); anything else that wakes the task shows it again in the waiting
+  finds (`holdings.md`, 6), until its bound passes it up (`inbox.md`,
+  1); anything else that wakes the task shows it again in the waiting
   section (`../engine/briefs.md`, 1.2).
 - **Stuck with no wake at all:** as Nothing left to await says
   (`lifecycle.md`, 2), the task is due again with its `NothingAwaited`
@@ -238,7 +238,7 @@ its bound (`../engine/waits.md`, 5; `lifecycle-holds.md`, 1):
   release, which a holder decides within its stall.
 - **A question after its reminder at the park, and a deferred one:** the
   first is reminded at the pace (`holdings.md`, 6) and waits for its
-  question's bound, which passes it up (`messages.md`, 2); the second
+  question's bound, which passes it up (`inbox.md`, 1); the second
   for what its deferral names (`deferrals.md`, 4). A circle of parked
   tasks each holding the other's question is reminded at each task, then
   at the pace, and ends at those bounds. The stuck check's tries and its hold are

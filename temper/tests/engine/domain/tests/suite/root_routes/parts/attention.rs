@@ -94,6 +94,7 @@ fn repairing() -> (World, Piece, engine::Assignment, Box<[u8]>) {
 
 fn pushed(row: &temper_engine_domain_forge::ChangeRow) -> tasks::TaskResult {
     tasks::TaskResult::Change {
+        raised: Box::new([]),
         title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
         connector: 0,
         kind: 2,

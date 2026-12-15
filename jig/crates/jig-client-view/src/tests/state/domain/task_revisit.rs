@@ -71,6 +71,7 @@ fn ended() -> Ended {
                 task: document.chip.clone(),
                 ending: Ending::Done,
                 value: Some(ResultValue::Report(DocumentText { bytes: objects::text(UTF8_TEXT), cut: true })),
+                raised: Text::empty(),
                 at: None,
                 details: None,
                 acts: List::with_capacity(0),

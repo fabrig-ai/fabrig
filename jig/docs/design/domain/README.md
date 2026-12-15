@@ -17,6 +17,7 @@ mechanics are those of skein's `programming-model.md`.
    batches, lifecycle, holds, inboxes and wake policies, proposals and
    escalations; a task that stands, and a gathering parties fill
    (`tasks/gatherings.md`).
+   - **tasks/inbox.md:** how messages are admitted, held, offered and read.
    - **tasks/models.md:** an agent task's LLM choice and its account.
    - **tasks/lifecycle-holds.md:** failures and placed holds.
    - **tasks/lifecycle-endings.md:** added dependencies and ending a task.
@@ -341,8 +342,8 @@ where each is answered:
   turn's read messages; a message the run refused or left unread stays
   in the inbox; every kind of message fits the deployment's bound, and
   the fleet admits no host whose agent takes less, so no run refuses one
-  for its size (hosts/hub.md, 4, and hosts/README.md, 2 and 7; tasks/messages.md, 2 and
-  3).
+  for its size (hosts/hub.md, 4, and hosts/README.md, 2 and 7;
+  tasks/inbox.md, 1, and tasks/messages.md, 3).
 - **An application's credentials are lent as LLM accounts' are:** named
   by number and generation, their values its protocol layer's, named by
   the connectors for a run's workspace and granted with the assignment

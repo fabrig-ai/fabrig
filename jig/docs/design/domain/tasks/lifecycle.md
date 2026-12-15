@@ -62,9 +62,9 @@ An active agent task is one of:
   made (../engine/briefs.md, 1.1);
 - **claimed:** an attempt is committed, naming the run and its attempt
   number, the writer slots of the holds its workspace writes (`holds.md`, 3), and
-  the messages its start carries (`messages.md`, 2), before the run is assigned;
+  the messages its start carries (`inbox.md`, 1), before the run is assigned;
 - **running:** a run is live on a host. Its start carried the messages
-  waiting; it hears those its policy lets through as it reads (`messages.md`, 2);
+  waiting; it hears those its policy lets through as it reads (`inbox.md`, 1);
 - **backing off:** an attempt failed and the next is due after a backoff
   (6).
 
@@ -102,7 +102,7 @@ connector's holding (`holdings.md`, 2), has no live
 delegate or pending proposal, keeps no forced result that no fence has
 taken (`messages.md`, 3), and has no executor-taken timer or task
 watch. Topic
-subscriptions do not count: news is a hint (`messages.md`, 2). The tasks child asks the
+subscriptions do not count: news is a hint (`inbox.md`, 1). The tasks child asks the
 core to number a `NothingAwaited` notice whose words are: "Nothing more
 will come: your delegates have ended and no question waits. Finish with
 your result." It always wakes and merges in the dependency-met notice
@@ -141,7 +141,7 @@ of a run it brings (`messages.md`, 6), when all of these hold:
 - it is not kept (8).
 
 A question is read in a run, never settled by it: its delivery leaves
-the inbox with the run's committed read (`messages.md`, 2), which makes
+the inbox with the run's committed read (`inbox.md`, 1), which makes
 it heard in its holding. Its next run's brief shows each open question
 (../engine/briefs.md, 1.2). Whether it wakes the task is whether the
 task is stuck (`stuck.md`, 4), judged in the decision that parks it:
@@ -150,7 +150,7 @@ task is stuck (`stuck.md`, 4), judged in the decision that parks it:
   woken in each holding of each such question, with its reminder
   (`stuck.md`, 5; `deferrals.md`, 5): no try spent, and after it the
   shared pace's reminder every 30 minutes while the question stays owed
-  (`holdings.md`, 6), until its bound passes it up (`messages.md`, 2).
+  (`holdings.md`, 6), until its bound passes it up (`inbox.md`, 1).
 - **A task with a live wake,** a timer, an entry waiting at a party, or
   a task that can still move without its answer (`stuck.md`, 2 and 3),
   stays idle, spending no try, until that wake comes or the pace's
@@ -166,11 +166,11 @@ task is stuck (`stuck.md`, 4), judged in the decision that parks it:
 
 **Words left unrecorded are reminded.** After the ordinary
 unread-message wake rules and the question rule above, a task that keeps
-words (`messages.md`, 2) whose run parks idle, and that those rules
+words (`inbox.md`, 1) whose run parks idle, and that those rules
 left idle, gets one reminder entry for each kept message, words, answer
 or failed result, that it heard and left owed, whatever its wake policy
 says, and is reminded again every 30 minutes while one stays owed
-(`messages.md`, 2, *Kept, they are held*; `holdings.md`, 6). `words` is
+(`inbox.md`, 1, *Kept, they are held*; `holdings.md`, 6). `words` is
 among the run's reasons where a words message is among those kept
 (`messages.md`, 6); an answer or a result gives none. It spends no run
 try: the reminder is the cause, and the next run's brief shows the kept
@@ -261,6 +261,28 @@ them (8).
   as one batch of the task's own delegates, made in the commit that takes
   the result. Follow-ups beyond the task's authority become one
   proposal, made as the result commits; the result stands either way.
+- **Raised lines:** what a result's producer raises for its requester
+  to judge before the work goes on, its own flag on the result
+  (the user, 2026-12-15). A report, a verdict, a change and a no-change
+  conclusion carry them, zero or more lines of text joined by a newline,
+  given by whoever writes the result: an agent's run in its finish, a
+  procedure in the step that ends its task. A person's answer, a job's
+  result and a failure carry none. jig reads only whether there are any:
+  a done result with none raises nothing, and one with any is *raised*,
+  which forces it to its requester as a `wake` mark does (`messages.md`,
+  3); a cancelled task's kept result forces nothing, raised or not. They are a result's
+  text, checked where the result is (UTF-8, `../../client/domain/contract/documents.md`,
+  3), and bounded apart from its words, as a change's title is, by the
+  contract's words and `tasks.result_bytes`; past it the result is
+  refused as one whose words are. They are kept with the result wherever
+  it is kept, its task's ending, a parked result, the result a cancel
+  keeps and its requester's result message, and read with it by its
+  requester, its dependents and clients. The tasks family stores them in
+  place with an empty default, so a result stored before them raises
+  nothing (skein's `data/codec/layouts.md`, 2). *Why a flag of the
+  result's own:* its producer knows what it must say before the work
+  lands; a requester's `wake` mark is set before the work, by one who
+  can't know.
 - **Follow-ups are waited for.** The task, closing, waits for its
   follow-ups as for any delegate (1), and for the proposal its result
   made to be decided: accepted, its tasks are delegates like the others;

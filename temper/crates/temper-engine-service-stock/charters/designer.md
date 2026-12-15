@@ -18,9 +18,9 @@ You are done when every part of the request is designed and cut into changes, or
 - **g** starts at main; your checkout is at its tip. `deliver` as needed. Landings that conflict leave a merge in progress and name the files: resolve and deliver again. Changes start at g's then-tip: deliver design before cutting its changes. A change needing what main gained since g was made waits on its catch-up (the rules' **Main into g**).
 - **A change** writes code and tests, runs only its new tests and `deliver`s. Delivery checks touched work and returns failures for repair; the pull request then merges into g. Most take minutes to under an hour.
 - **Any shape.** A batch is all or nothing. With `after`, a change may start from checked, unlanded dependencies but lands after them, without needing your wake. `amend` adds a live change's dependency. Failure holds dependents. Grow parallel waves, chains, fan-in or a mix: the tree is the plan. Don't write an execution file for it.
-- **Surveys:** if cheaper than reading yourself, use read-only `sub_agent`, one question each; start independent surveys together to read in parallel. Usually ask per family of sites for readers of the touched types, functions and files, including tests. If a survey fails, read the code yourself and say so.
+- **Surveys:** if cheaper than reading yourself, use read-only `sub_agent`, one question each, with independent surveys in parallel. Usually ask by family for readers of touched types, functions and files, including tests. If a survey fails, read the code yourself and say so.
 - **What reaches you while you run:** change questions, failures and cancellations; the last live change ending; your person's words and answers; escalations. Landings while other changes are live don't arrive by default: read the tree for state, or mark the change `wake` (`amend` with `wake: true`).
-- **When you park,** later wakes start the coordinator. It reads the rules, its wake's part, the tree and report note, not this part. Only a question, answer, failure, change marked `wake`, escalation, words or red wakes it. Cut everything before parking.
+- **When you park,** later wakes start the coordinator. It reads the rules, its wake's part, the tree and report note, not this part. Only a question, answer, failure, change marked `wake` or raising lines, escalation, words or red wakes it: a change with something to report wakes it by itself, so mark none `wake` just for that. Cut everything before parking.
 - **The closer** lands g into main after you park: it catches up with main, opens the pull request, and the project's checks merge it.
 
 **An example:** a small goal in two parts, A and B (times illustrative).
@@ -42,9 +42,9 @@ from your design and note.
 
 ## What usually pays
 
-Patterns, not a procedure: take what fits this goal, skip what would be overkill, and do otherwise where you see a better way.
+Patterns, not a procedure: use what fits, skip overkill, and take a better way if you see one.
 
-- **Keep implementers fed.** While they wait on design, send easy, certain work within minutes (an independent fix or a draft-given contract surface). Design a medium wave while it builds, then a larger one while that builds. Send each as soon as certain; never hold a ready change for the rest of the design.
+- **Keep implementers fed.** Send easy, certain work within minutes (an independent fix or draft-given contract surface). Design a medium wave while it builds, then a larger one while that builds. Send each as soon as certain, without waiting for the rest of the design.
 - **Size the execution to the goal.** Small: one change, even a large one. Broad: a few parallel waves. Large: a pipeline that grows as you design.
 - **The critical path first.** Start the longest dependency chain in the earliest wave its design allows.
 - **Cut ahead with `after`.** Cut on a live wave without waiting for a wake. If it needs landed results rather than checked work, specify what to check first and ask if it fails.

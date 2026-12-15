@@ -220,6 +220,7 @@ fn measure_saturated_payloads_graph_backoff_held_closing_retirement_and_restore_
                 attempt: number + 10,
                 end: End::Finished {
                     result: TaskResult::Verdict {
+                        raised: Box::new([]),
                         fields: Box::new([]),
                         code: 0,
                         words: vec![1; l.result_bytes as usize].into_boxed_slice(),
@@ -287,7 +288,10 @@ fn measure_full_delegate_tree_dependency_edges_and_cold_restored_claims_fit() {
         reply_to,
         task: 1,
         attempt: 1,
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
         cause: tasks::Cause::Unpriced,
         stopped: jig_domain_tasks::RunStop::empty(),
     });
@@ -383,7 +387,7 @@ fn saturated_finite_sources_and_oversized_refusals_fit_without_input_copies() {
         task: 1,
         attempt: 1,
         end: End::Finished {
-            result: TaskResult::Report { words: vec![1; 1024].into_boxed_slice() },
+            result: TaskResult::Report { raised: Box::new([]), words: vec![1; 1024].into_boxed_slice() },
             cancel_delegates: false,
         },
         cause: tasks::Cause::Priced { cumulative: 5 },
@@ -445,7 +449,7 @@ fn borrowed_stored_bytes_matches_allocator_for_every_retained_row() {
         by: tasks::Party::Person(1),
         at: skein_lib::Wall::from_nanos(0),
         reason: Box::new([1, 2]),
-        result: Some(TaskResult::Report { words: Box::new([3, 4, 5]) }),
+        result: Some(TaskResult::Report { raised: Box::new([]), words: Box::new([3, 4, 5]) }),
     };
     record.phase = tasks::Phase::Held {
         was: tasks::Was::Closing(tasks::Closing { stage: tasks::Stage::Delegates, ending: ending.clone() }),
@@ -692,7 +696,7 @@ fn check_verdict_arrays(l: &Limits) {
             reply_to,
             task,
             person: PERSON,
-            result: TaskResult::Verdict { code: 0, words: Box::new([]), fields: fields.clone() },
+            result: TaskResult::Verdict { raised: Box::new([]), code: 0, words: Box::new([]), fields: fields.clone() },
         });
         assert!(!measured.refused);
         measured.event(Event::EffectsSettled { task });
