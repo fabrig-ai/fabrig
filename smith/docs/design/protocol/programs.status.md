@@ -1,6 +1,6 @@
 # programs: status
 
-2026-12-07. Where smith's code lags or departs from [programs.md](programs.md).
+2026-12-15. Where smith's code lags or departs from [programs.md](programs.md).
 
 
 `programs.md`, section 2, and `programs-claude-code.md`, section 1.1 have no known gap in Linux's program-child launch:
@@ -29,6 +29,9 @@ fake status supplies it; this does not establish a real-login render check.
 ## Gaps and departures
 
 
+
+- **Not yet:** 3: a status check whose program the program child could
+  not run reads as not signed in, since the child exits 1. [in flight: change 40909]
 
 - **Not yet:** `ui-ask-m1`'s `proposal-read` part was never designed,
   according to the retirement brief. Its landed run proposal read needs

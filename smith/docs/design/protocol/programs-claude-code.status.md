@@ -1,6 +1,6 @@
 # programs-claude-code: status
 
-2026-12-07. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
+2026-12-15. Where the tree's code lags or departs from [programs-claude-code.md](programs-claude-code.md).
 
 
 Section 1.1 has no known gap in each program's file answers or in an
@@ -21,6 +21,10 @@ owner's identity, not an order. The deployment's abort is attributed
 to that cause by reading and by those rows; its evidence is outside
 the repository, and no deployment run since landing is on record.
 
+- **Not yet:** 1.1, 1.6: the program child exits 1 on its own
+  failures, the program missing or denied execute among them, and a
+  status check it ends so fails as not signed in, without the
+  program's path. [in flight: change 40909]
 - **Not yet:** 1.1, 1.5: what the program offers is not read from
   `system/init`'s `capabilities`: `checked_init`
   (`smith-protocol-program/src/backend/stream.rs`) checks its tools and
