@@ -51,20 +51,21 @@ pub(crate) fn exec_dying_with_parent(
     mut command: std::process::Command,
     parent: u32,
     signal: Signal,
-) -> std::io::Error {
+) -> crate::process::ExecFailure {
+    use crate::process::ExecFailure;
     use std::os::unix::process::CommandExt;
 
     // SAFETY: PR_SET_PDEATHSIG takes a signal number and unused integer
     // arguments; it borrows no memory and changes only the calling process.
     if unsafe { libc::prctl(libc::PR_SET_PDEATHSIG, signal_number(signal), 0, 0, 0) } != 0 {
-        return std::io::Error::last_os_error();
+        return ExecFailure::Setup(std::io::Error::last_os_error());
     }
     // SAFETY: getppid takes no arguments and borrows no memory.
     let current_parent = unsafe { libc::getppid() };
     if u32::try_from(current_parent).ok() != Some(parent) {
-        return std::io::Error::new(std::io::ErrorKind::NotFound, "parent changed before exec");
+        return ExecFailure::Setup(std::io::Error::new(std::io::ErrorKind::NotFound, "parent changed before exec"));
     }
-    command.exec()
+    ExecFailure::Exec(command.exec())
 }
 
 #[expect(clippy::disallowed_types, reason = "a test kit needs a Command and Child without its own exec binary")]

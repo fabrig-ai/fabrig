@@ -94,8 +94,9 @@ pub(crate) fn exec_dying_with_parent(
     mut command: std::process::Command,
     parent: u32,
     signal: Signal,
-) -> std::io::Error {
+) -> crate::process::ExecFailure {
     use crate::posix::parent_death::{close_bound, parent_error, watch_parent};
+    use crate::process::ExecFailure;
     use std::os::unix::process::CommandExt;
 
     let setup = (|| {
@@ -103,13 +104,13 @@ pub(crate) fn exec_dying_with_parent(
         watch_parent(parent, signal_number(signal), close_bound()?)
     })();
     if let Err(errno) = setup {
-        return parent_error(errno);
+        return ExecFailure::Setup(parent_error(errno));
     }
     // SAFETY: getppid takes no arguments and borrows no memory.
     if u32::try_from(unsafe { libc::getppid() }).ok() != Some(parent) {
-        return parent_error(libc::ESRCH);
+        return ExecFailure::Setup(parent_error(libc::ESRCH));
     }
-    command.exec()
+    ExecFailure::Exec(command.exec())
 }
 
 pub(crate) fn spawn_dying_with_parent(

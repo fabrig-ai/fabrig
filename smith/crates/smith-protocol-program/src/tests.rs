@@ -1,7 +1,10 @@
 use alloc::{boxed::Box, format};
 use skein_io::{self as io, kernel};
 use skein_lib::{List, Queue, Time, Token, stream};
+use smith_domain::llm::Failure;
+use smith_protocol_llm::ToDomain;
 
+use crate::backend::{Below, BelowEvent, fixtures};
 use crate::{
     Command, Ended, Error, Launch, Method, Programs, Status, configuration_directory, email, environment, keeps, status,
 };
@@ -273,6 +276,84 @@ fn an_email_is_optional_bounded_text_from_a_usable_status() {
     for (code, stdout, expected, expected_status) in cases {
         assert_eq!(email(*code, stdout).as_deref(), *expected, "{code}: {stdout:?}");
         assert_eq!(status(*code, stdout), *expected_status, "{code}: {stdout:?}");
+    }
+}
+
+#[test]
+fn a_status_check_distinguishes_launch_failures_from_sign_in() {
+    const DENIED: &[u8] = b"smith-agent: program child: /x/claude: Permission denied (os error 13)";
+    const MISSING: &[u8] = b"smith-agent: program child: /x/claude: No such file or directory (os error 2)";
+    const SETUP: &[u8] = b"smith-agent: program child: parent changed before exec";
+    const SIGNED_OUT: &[u8] = b"smith: the program source is not signed in through a subscription";
+    let cases: &[(Ended<'_>, Failure, &[u8])] = &[
+        (
+            Ended::Exited { exit: kernel::Exit::Code(126), stdout: Some(b""), detail: DENIED },
+            Failure::Program { exit: Some(126) },
+            b"smith: the program can't run: /x/claude is denied execute, by the run's reach or its mode\nsmith-agent: program child: /x/claude: Permission denied (os error 13)",
+        ),
+        (
+            Ended::Exited { exit: kernel::Exit::Code(127), stdout: Some(b""), detail: MISSING },
+            Failure::Program { exit: Some(127) },
+            b"smith: the program is missing: /x/claude\nsmith-agent: program child: /x/claude: No such file or directory (os error 2)",
+        ),
+        (
+            Ended::Exited { exit: kernel::Exit::Code(125), stdout: Some(b""), detail: SETUP },
+            Failure::Program { exit: Some(125) },
+            b"smith: the program could not start: /x/claude\nsmith-agent: program child: parent changed before exec",
+        ),
+        (
+            Ended::Unspawned { detail: b"" },
+            Failure::Program { exit: None },
+            b"smith: the program could not start: /x/claude",
+        ),
+        (Ended::Exited { exit: kernel::Exit::Code(1), stdout: Some(b""), detail: b"" }, Failure::SignedOut, SIGNED_OUT),
+        (
+            Ended::Exited { exit: kernel::Exit::Code(0), stdout: Some(br#"{"loggedIn":false,"authMethod":"none"}"#), detail: b"" },
+            Failure::SignedOut,
+            SIGNED_OUT,
+        ),
+        (
+            Ended::Exited {
+                exit: kernel::Exit::Code(0),
+                stdout: Some(br#"{"loggedIn":true,"authMethod":"api_key"}"#),
+                detail: b"",
+            },
+            Failure::SignedOut,
+            SIGNED_OUT,
+        ),
+    ];
+    for (ending, expected_failure, expected_detail) in cases {
+        let mut up = Queue::uncapped();
+        let mut below = Queue::uncapped();
+        let (mut backend, env) = fixtures::checking(&mut up, &mut below);
+        let Some(Below::Io(io::Request::Spawn { owner, spawn })) = below.pop() else {
+            unreachable!("status spawn requested")
+        };
+        assert_eq!(spawn.program.as_ref(), b"/agent");
+        assert_eq!(spawn.args.get(2).expect("wrapped program path").as_ref(), b"/x/claude");
+        let mut event = |event| backend.from_io(&env, BelowEvent::Io(event), &mut up, &mut below);
+        match ending {
+            Ended::Exited { exit, stdout, detail } => {
+                event(io::Event::Spawned { owner, child: CHILD, pipes: Box::new([OUT, ERR]) });
+                for (pipe, bytes) in [(OUT, stdout.expect("fixture status stdout")), (ERR, *detail)] {
+                    if !bytes.is_empty() {
+                        event(io::Event::Stream { owner: pipe, up: stream::Up::Bytes(bytes.into()) });
+                    }
+                    event(io::Event::Stream { owner: pipe, up: stream::Up::End });
+                    event(io::Event::Closed { owner: pipe });
+                }
+                event(io::Event::Exited { owner, exit: *exit });
+            }
+            Ended::Unspawned { .. } => event(io::Event::Failed { owner, error: io::Error::Other }),
+            Ended::Deadline { .. } => unreachable!("deadline is not a launch failure or a sign-in answer"),
+        }
+        event(io::Event::Closed { owner });
+        let Some(ToDomain::Failed { failure, detail, .. }) = up.pop() else {
+            unreachable!("failed status check: {ending:?}")
+        };
+        assert_eq!(failure, *expected_failure, "{ending:?}");
+        assert_eq!(detail.as_ref(), *expected_detail, "{ending:?}");
+        assert!(up.is_empty(), "one terminal for {ending:?}");
     }
 }
 

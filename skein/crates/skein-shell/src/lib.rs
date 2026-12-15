@@ -99,7 +99,8 @@ pub use listeners::{
 pub use posix::{descriptor_writes, host_name, login, login_passwd};
 #[cfg(unix)]
 pub use process::{
-    close_startup_fd, exec_dying_with_parent, login_id, open_termination_signals, spawn_dying_with_parent,
+    ExecFailure, close_startup_fd, exec_dying_with_parent, exec_dying_with_parent_staged, login_id,
+    open_termination_signals, spawn_dying_with_parent,
 };
 #[cfg(unix)]
 pub use seed::{crypto_seed, seed};

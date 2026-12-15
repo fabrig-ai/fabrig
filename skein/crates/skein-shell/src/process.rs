@@ -29,6 +29,28 @@ pub fn exec_dying_with_parent(
     parent: u32,
     signal: skein_io::kernel::Signal,
 ) -> std::io::Error {
+    match exec_dying_with_parent_staged(command, parent, signal) {
+        ExecFailure::Setup(error) | ExecFailure::Exec(error) => error,
+    }
+}
+
+/// The stage at which a child-side exec failed (runtime/shell.md, 3).
+#[derive(Debug)]
+pub enum ExecFailure {
+    /// Installing parent-death handling or checking the parent failed before exec.
+    Setup(std::io::Error),
+    /// The command's exec failed after parent-death handling was installed.
+    Exec(std::io::Error),
+}
+
+/// Like [`exec_dying_with_parent`], but distinguishes setup from exec failures.
+#[expect(clippy::disallowed_types, reason = "the child consumes Command only to exec, without a Child handle")]
+#[must_use]
+pub fn exec_dying_with_parent_staged(
+    command: std::process::Command,
+    parent: u32,
+    signal: skein_io::kernel::Signal,
+) -> ExecFailure {
     system::process::exec_dying_with_parent(command, parent, signal)
 }
 

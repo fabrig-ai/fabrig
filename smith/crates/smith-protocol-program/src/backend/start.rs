@@ -1,15 +1,34 @@
-//! Lazy child startup and private entropy-derived names (smith/docs/design/protocol/programs.md, 3, smith/docs/design/protocol/programs-claude-code.md, 1.1).
-//! Keeps no login; the existing status reader classifies subscription use.
+//! Lazy child startup and private entropy-derived names (smith/docs/design/protocol/programs.md, 3, smith/docs/design/protocol/programs-claude-code.md, 1.1 and 1.6).
+//! Keeps no login; separates launch failures from the program's subscription status.
 
 use super::Complete;
 use super::Owner;
 use super::{Backend, Below, State};
-use crate::{Command, Ended, Launch, STATUS, Status, configuration_directory, environment, mcp};
+use crate::{
+    Command, Ended, Launch, PROGRAM_CHILD_EXEC_FAILED, PROGRAM_CHILD_MISSING, PROGRAM_CHILD_SETUP_FAILED, STATUS,
+    Status, configuration_directory, environment, mcp,
+};
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};
-use skein_lib::{Decimal, Env, List, Queue, Secret, sha256};
+use skein_lib::{Decimal, Env, List, Queue, Secret, Writer, sha256};
 use smith_domain::llm;
 use smith_protocol_llm::{self as protocol, ToDomain};
+
+const COULD_NOT_START: &[u8] = b"smith: the program could not start: ";
+
+fn check_detail(prefix: &[u8], path: &[u8], suffix: &[u8], detail: &[u8]) -> Box<[u8]> {
+    let separator = if detail.is_empty() { b"".as_slice() } else { b"\n" };
+    let parts = [prefix, path, suffix, separator, detail];
+    let mut length = 0_usize;
+    for part in parts {
+        length = length.checked_add(part.len()).expect("bounded status diagnostic");
+    }
+    let mut writer = Writer::new(length);
+    for part in parts {
+        writer.put(part).expect("status diagnostic room");
+    }
+    writer.finish()
+}
 
 pub(super) struct Names {
     pub mcp: Secret,
@@ -150,22 +169,39 @@ impl Backend {
     }
 
     fn checked(&mut self, env: &Env<protocol::ComponentLimits>, up: &mut Queue<ToDomain>, below: &mut Queue<Below>) {
+        let path = &self.settings.program.claude;
         let (status, exit, detail) = match match self.startup.check() {
             Some(check) => check.ended(),
             None => None,
         } {
-            Some(Ended::Exited { exit: kernel::Exit::Code(code), stdout, detail }) => (
-                match stdout {
-                    Some(bytes) => crate::status(code, bytes),
-                    None => Status::Unreadable,
-                },
-                Some(u32::from(code)),
-                Box::<[u8]>::from(detail),
-            ),
+            Some(Ended::Exited { exit: kernel::Exit::Code(code), stdout, detail }) => {
+                let (status, detail) = match code {
+                    PROGRAM_CHILD_MISSING => {
+                        (Status::Unreadable, check_detail(b"smith: the program is missing: ", path, b"", detail))
+                    }
+                    PROGRAM_CHILD_EXEC_FAILED => (
+                        Status::Unreadable,
+                        check_detail(
+                            b"smith: the program can't run: ",
+                            path,
+                            b" is denied execute, by the run's reach or its mode",
+                            detail,
+                        ),
+                    ),
+                    PROGRAM_CHILD_SETUP_FAILED => {
+                        (Status::Unreadable, check_detail(COULD_NOT_START, path, b"", detail))
+                    }
+                    _ => (crate::status(code, stdout.unwrap_or_default()), detail.into()),
+                };
+                (status, Some(u32::from(code)), detail)
+            }
             Some(Ended::Exited { exit: kernel::Exit::Signal(signal), detail, .. }) => {
                 (Status::Unreadable, Some(128_u32.checked_add(signal).expect("signal code")), detail.into())
             }
-            Some(Ended::Unspawned { detail } | Ended::Deadline { detail }) => (Status::Unreadable, None, detail.into()),
+            Some(Ended::Unspawned { detail }) => {
+                (Status::Unreadable, None, check_detail(COULD_NOT_START, path, b"", detail))
+            }
+            Some(Ended::Deadline { detail }) => (Status::Unreadable, None, detail.into()),
             None => return,
         };
         self.startup.checked(&mut self.server_up, below);

@@ -98,6 +98,27 @@ pub(super) fn backend_with_line_bytes(line_bytes: u32) -> Backend {
         &Secret::new(Box::new([7; 32])),
     )
 }
+pub(crate) fn checking(
+    up: &mut Queue<ToDomain>,
+    below: &mut Queue<Below>,
+) -> (Backend, Env<protocol::ComponentLimits>) {
+    let mut backend = backend();
+    backend.settings.parent = Some(42);
+    backend.settings.program.claude = b"/x/claude".as_slice().into();
+    backend.directory(Root { file: Token::new(40), descriptor: kernel::Fd::new(41) });
+    backend
+        .grant(Grant {
+            name: GrantName { account: 0, generation: 1 },
+            source: b"source".as_slice().into(),
+            lapses: env(30).now,
+        })
+        .expect("program source");
+    let env = env(0);
+    let request = request(&backend);
+    backend.from_domain(&env, request, up, below);
+    (backend, env)
+}
+
 pub(super) fn env(seconds: u64) -> Env<protocol::ComponentLimits> {
     Env {
         now: Time::from_nanos(seconds.checked_mul(1_000_000_000).expect("simulated clock")),
