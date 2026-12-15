@@ -5,8 +5,7 @@
 
 
 
-- **Not yet:** 2, *Where a change waits, nothing falls back*: an update GitHub makes after it answers is looked for again only at its write's deadline, about `lifetime` later, whatever hints arrive (`skein/crates/skein-forge-client/src/outbox/retry.rs`, `not_found`) [in flight: change 40918].
-- **Not yet:** 2, *Where a change waits, nothing falls back* and *A checking change's pace*: a pull whose head's CI is no verdict is stretched to `fallback` while its repository hears (`skein/crates/skein-forge-client/src/keep/answer.rs`, `rest_resource`) [in flight: change 40920].
+- **Design departs:** 2, *Events first* and *Hints*: a change's fresh read of its base, finding the keep's watch of that branch behind, hands the client a hint of its own (`temper-engine-domain-forge/src/domain.rs`, `StepStage::Base`), and that hint keeps its repository hearing though no delivery arrived. A repository with no hook and no App log can so take `fallback` for its timed reads, and its checking changes' pulls rest `poll` doubling to `poll_max`, unstretched, as a hearing one's do. The GitHub rate stories (`temper/tests/engine/protocol-forge/tests/suite/rate.rs`, `busy`) measure that state; counting only deliveries as hearing would restore the unhooked paces and raise their traffic several-fold.
 - **Design departs:** 2, *Where a change waits, nothing falls back*: Free Ekanayaka's request of 2026-12-15 asks a change waiting on its CI to read at the hinted pace while deliveries arrive; its pull rests `poll` doubling to `poll_max`, unstretched, instead. Reading CI at `hinted` would break the checking change's pinned request budget (*A checking change's pace*), while `poll_max` still bounds a lost delivery's cost to 30 seconds, seconds and not minutes as asked. An update's look does read at `hinted` doubling to `poll`.
 
 - **Not yet:** 1: at `forge.client.resources` pull observations, a new
