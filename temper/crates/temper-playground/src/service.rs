@@ -287,7 +287,7 @@ fn errno(why: skein_fake_machine::Refusal) -> i32 {
         Refusal::Loop => 40,
         Refusal::NameTooLong => 36,
         Refusal::Escape => 18,
-        Refusal::NotAFile | Refusal::Beneath => 22,
+        Refusal::NotAFile | Refusal::Beneath | Refusal::NotALink => 22,
     }
 }
 

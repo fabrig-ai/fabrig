@@ -265,6 +265,7 @@ fn diagnostic(forge: u16, operation: &[u8], error: Error) -> Box<[u8]> {
         Error::NameTooLong => b"name too long",
         Error::Escape => b"outside root",
         Error::NotAFile => b"not a file",
+        Error::NotALink => b"not a symbolic link",
         Error::TooManyOpenFiles => b"too many open files",
         Error::NoBufferSpace => b"no buffer space",
         Error::Cancelled => b"cancelled",

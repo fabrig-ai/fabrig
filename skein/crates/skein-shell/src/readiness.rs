@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use skein_io::kernel::{Complete, Done, Error, Family, Fd, Op, OpenHow, Submit, Way};
 use skein_lib::{Queue, Token, usize_of};
 
+use crate::posix::links::read_target;
 use crate::system::Poller;
 use crate::{Config, OpenError, Wait, calls, system};
 
@@ -461,6 +462,7 @@ fn retry_interrupted(kind: &Op) -> bool {
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
@@ -497,6 +499,7 @@ fn side(kind: &Op) -> Option<(Fd, Side)> {
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
@@ -553,6 +556,7 @@ fn perform(kind: &mut Op, resumed: bool, nonblocking: bool, listing: &mut system
         | Op::Stat { .. }
         | Op::Rename { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
         | Op::List { .. }
@@ -618,6 +622,7 @@ fn perform_call(kind: &mut Op, resumed: bool, nonblocking: bool, listing: &mut s
         Op::MakeDirectory { dir, name, mode } => system::files::mkdir(*dir, name, *mode).map(|()| Done::Nothing),
         Op::List { fd, entries, names } => listing.list(*fd, entries, names).map(Done::Count),
         Op::Lock { fd } => system::lock(*fd).map(|()| Done::Nothing),
+        Op::ReadLink { dir, name, buf } => read_target(dir.raw(), name, buf).map(Done::Count),
         Op::PipeRead { fd, buf } => system::read(*fd, buf).map(Done::Count),
         Op::PipeWrite { fd, bytes, from } => {
             let left = remaining(bytes, *from);

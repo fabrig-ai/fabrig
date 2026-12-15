@@ -54,7 +54,7 @@ mod conversation_tests;
 #[cfg(test)]
 mod exit_tests;
 #[cfg(test)]
-mod fixtures;
+pub(crate) mod fixtures;
 #[cfg(test)]
 mod lifecycle_tests;
 #[cfg(test)]

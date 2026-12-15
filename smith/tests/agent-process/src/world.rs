@@ -328,6 +328,7 @@ impl Parent {
             | Op::Sync { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }

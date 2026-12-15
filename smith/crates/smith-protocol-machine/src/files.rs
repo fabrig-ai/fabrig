@@ -347,6 +347,7 @@ fn failure(kind: Kind, error: kernel::Error) -> tools::Done {
         | kernel::Error::TooLate
         | kernel::Error::Exists
         | kernel::Error::NotEmpty
+        | kernel::Error::NotALink
         | kernel::Error::NameTooLong
         | kernel::Error::InvalidArgument
         | kernel::Error::Reach(_)

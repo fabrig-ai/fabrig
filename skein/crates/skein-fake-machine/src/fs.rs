@@ -131,6 +131,8 @@ pub enum Refusal {
     /// Another open of this node holds an exclusive lock.
     Held,
     NotFound,
+    /// The entry named by a link read is not a symbolic link.
+    NotALink,
     Exists,
     NotADirectory,
     IsADirectory,
@@ -573,8 +575,20 @@ impl Machine {
     /// without resolving them. Returns `None` if `handle` names another kind of node.
     #[must_use]
     pub fn link_target(&self, handle: Opened) -> Option<Vec<u8>> {
-        match &self.node_state(self.handle(handle).node).body {
-            Body::Link(target) => Some(target.to_vec()),
+        self.target(self.handle(handle).node).map(<[u8]>::to_vec)
+    }
+
+    /// Reads the entry itself in a searchable directory, without opening it or following it.
+    pub fn read_link(&self, dir: Opened, name: &[u8]) -> Result<&[u8], Refusal> {
+        let dir = self.handle(dir).node;
+        self.searchable(dir)?;
+        let entry = self.look_up(dir, name)?.ok_or(Refusal::NotFound)?;
+        self.target(entry).ok_or(Refusal::NotALink)
+    }
+
+    fn target(&self, node: NodeId) -> Option<&[u8]> {
+        match &self.node_state(node).body {
+            Body::Link(target) => Some(target),
             Body::File(_) | Body::Directory { .. } | Body::Special(_) => None,
         }
     }

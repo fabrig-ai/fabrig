@@ -302,6 +302,7 @@ fn succeed(op: &mut Op, fd: &mut i32) -> Result<Done, Error> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
@@ -337,6 +338,7 @@ fn stopped(op: &mut Op, fd: &mut i32) -> Result<Done, Error> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }

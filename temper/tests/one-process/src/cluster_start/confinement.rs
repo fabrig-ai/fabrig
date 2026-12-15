@@ -125,6 +125,7 @@ fn runtime(inherited: &Inherited) -> WorkerRuntime {
             machine: root(inherited, b"machine"),
             paths: Box::new([b"/usr".as_slice().into()]),
             program: None,
+            protected: Box::new([b"/worker".as_slice().into()]),
             extra: Box::new([]),
             outside_path: Box::new([]),
         }),

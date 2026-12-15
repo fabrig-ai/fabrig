@@ -8,8 +8,8 @@ use core::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use skein_lib::{Queue, Token};
 
 use crate::kernel::{
-    Addr, Complete, Done, Entry, Error, Family, Fd, Kind, LONGEST_NAME, Op, OpenHow, Routes, Shape, Stat, Submit,
-    is_name,
+    Addr, Complete, Done, Entry, Error, Family, Fd, Kind, LONGEST_NAME, Op, OpenHow, READ_LINK_MIN, Routes, Shape,
+    Stat, Submit, is_name,
 };
 
 const FD: Fd = Fd::new(3);
@@ -38,7 +38,7 @@ fn complete(kind: Op, result: Result<Done, Error>) -> Complete {
 
 /// One of every operation, valid. A new operation makes the match in
 /// `documented` fail to build until it is added there, and here.
-fn every_op() -> [Op; 31] {
+fn every_op() -> [Op; 32] {
     [
         Op::Socket { family: Family::Ipv4 },
         Op::Bind { fd: FD, addr: v4() },
@@ -81,6 +81,7 @@ fn every_op() -> [Op; 31] {
         Op::ReadSignal { fd: FD },
         Op::Cancel { target: Token::new(2) },
         Op::Lock { fd: FD },
+        read_link(b"link", READ_LINK_MIN),
     ]
 }
 
@@ -93,6 +94,7 @@ fn documented(op: &Op) -> Done {
         Op::Recv { .. }
         | Op::Send { .. }
         | Op::Read { .. }
+        | Op::ReadLink { .. }
         | Op::Write { .. }
         | Op::Append { .. }
         | Op::PipeRead { .. }
@@ -194,6 +196,7 @@ fn the_shapes_are_as_the_table_on_op_says() {
         read_signal,
         cancel,
         lock,
+        link,
     ] = every_op();
     assert_eq!((socket.shape(), open.shape()), (Shape::Fd, Shape::Fd));
     assert_eq!(accept.shape(), Shape::Accepted);
@@ -207,7 +210,7 @@ fn the_shapes_are_as_the_table_on_op_says() {
     assert_eq!(usage.shape(), Shape::Usage);
     assert_eq!(child_signal.shape(), Shape::Nothing);
     assert_eq!(group_signal.shape(), Shape::Nothing);
-    for op in [recv, send, read, write, append, list] {
+    for op in [recv, send, read, write, append, list, link] {
         assert_eq!(op.shape(), Shape::Count);
     }
     for op in [
@@ -353,6 +356,9 @@ fn named(op: &Op) -> &'static [Error] {
             Error::TooManyOpenFiles,
         ],
         Op::Read { .. } => &[Error::IsADirectory],
+        Op::ReadLink { .. } => {
+            &[Error::NotALink, Error::NotFound, Error::NotADirectory, Error::Permission, Error::NameTooLong]
+        }
         Op::Write { .. } | Op::Append { .. } => &[Error::NoSpace, Error::ReadOnly],
         Op::Truncate { .. } => &[Error::Permission, Error::NoSpace, Error::ReadOnly],
         Op::Sync { .. } => &[Error::NoSpace],
@@ -440,6 +446,7 @@ fn cancellable(op: &Op) -> bool {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
@@ -471,8 +478,9 @@ fn cancellable(op: &Op) -> bool {
     }
 }
 
-const FILES_ERRORS: [Error; 13] = [
+const FILES_ERRORS: [Error; 14] = [
     Error::Busy,
+    Error::NotALink,
     Error::NotFound,
     Error::Exists,
     Error::NotADirectory,
@@ -535,7 +543,7 @@ fn an_operation_on_sockets_never_answers_a_files_error() {
 fn the_operations_on_files_are_those_on_names_beneath_a_root() {
     let files = [
         false, false, false, false, false, false, false, false, false, true, true, true, true, true, true, true, true,
-        true, true, true, true, false, false, false, false, false, false, false, false, false, true,
+        true, true, true, true, false, false, false, false, false, false, false, false, false, true, true,
     ];
     assert_eq!(every_op().len(), files.len(), "the classification table covers every fixture");
     for (op, file) in every_op().into_iter().zip(files) {
@@ -565,6 +573,22 @@ fn a_name_is_one_entry_of_a_directory_and_nothing_more() {
     assert!(rename(b"a", b"b").is_valid());
     assert!(!rename(b"a", b"x/b").is_valid());
     assert!(!rename(b".", b"b").is_valid());
+}
+
+fn read_link(entry: &[u8], room: usize) -> Op {
+    Op::ReadLink { dir: FD, name: name(entry), buf: skein_lib::bytes::zeroed(room) }
+}
+
+#[test]
+fn a_link_read_requires_one_name_and_room_for_the_whole_target() {
+    assert!(read_link(b"entry", 4096).is_valid());
+    assert!(!read_link(b"entry", 4095).is_valid(), "the target needs at least 4096 bytes of room");
+    for bad in [&b""[..], b".", b"..", b"child/entry", b"nul\0"] {
+        assert!(!read_link(bad, 4096).is_valid(), "not one entry: {bad:?}");
+    }
+    for (count, valid) in [(0, false), (1, true), (4095, true), (4096, false), (4097, false)] {
+        assert_eq!(complete(read_link(b"entry", 4096), Ok(Done::Count(count))).is_valid(), valid, "count {count}");
+    }
 }
 
 #[test]

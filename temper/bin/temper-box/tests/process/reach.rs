@@ -1,15 +1,19 @@
 //! A run's reach on the deployment's processes (temper/docs/design/testing/process-tier.md, 3).
 //! The fake program asks smith's permission; the commands themselves meet the kernel's fence.
+//! A second story moves the program link between confined attempts (temper/docs/design/domain/worker/reach.md, 12).
 
 use super::support;
 use serde_json::json;
 use skein_io::kernel::Exit;
 use skein_lib::{Duration, Time};
 use skein_shell::Host;
-use smith_fake_claude::{OBSERVATIONS_FILE, STORY_FILE, Seen, Step, Story, Turn, observations, seen};
+use smith_fake_claude::{
+    OBSERVATIONS_FILE, STORY_FILE, Seen, Selection, Step, Story, Turn, observations, seen, selections,
+};
 use std::{
     fs,
     net::SocketAddr,
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
 };
 use support::{
@@ -34,12 +38,18 @@ chmod 0700 reach-proof.sh
 
 #[test]
 fn a_runs_reach_holds() {
-    story().unwrap_or_else(|why| panic!("{why}"));
+    story(Witness::confinement_edits).unwrap_or_else(|why| panic!("{why}"));
 }
 
-fn story() -> Result<(), String> {
+#[test]
+fn a_confined_run_uses_the_moved_program_link() {
+    story(Witness::moved_program).unwrap_or_else(|why| panic!("{why}"));
+}
+
+fn story(prepare: fn(&Path) -> Witness) -> Result<(), String> {
     let scratch = skein_scratch::Scratch::new_in(Path::new("/tmp"), "cluster-reach");
     let root = scratch.path();
+    let witness = prepare(root);
     let forge_scratch = support::Scratch::new("reach-forge");
     // The fake forge's object names aren't Git hashes. Use a throwaway Forgejo
     // without Actions so the worker and the run share real Git objects.
@@ -57,10 +67,8 @@ fn story() -> Result<(), String> {
     let engine = cluster.prepare("engine");
     let llm = cluster.prepare("llm");
     configure_program_route(&engine, addresses[4], &llm.join("root.der"));
-    let files = WorkerFiles::prepare(&cluster.prepare("w1"));
+    let files = WorkerFiles::prepare(&cluster.prepare("w1"), witness.program());
 
-    let marker = root.join("reach-marker");
-    support::write_private(&marker, format!("{MARKER}\n").as_bytes());
     let within = support::WITHIN;
     let clock = skein_shell::Clock::new();
     let (mut members, hosts) = cluster.members_within(within);
@@ -72,8 +80,7 @@ fn story() -> Result<(), String> {
         setup,
         client: root.join("client"),
         stage: Stage::Engine,
-        probes: Vec::new(),
-        marker,
+        witness,
         project: 0,
         run: 0,
         worker_pid: None,
@@ -132,6 +139,105 @@ fn configure_program_route(engine: &Path, address: SocketAddr, trust: &Path) {
     support::limit_settings::remember(&config, &engine.configuration);
 }
 
+enum Witness {
+    ConfinementEdits { marker: PathBuf, probes: Vec<Probe> },
+    MovedProgram(ProgramLink),
+}
+
+impl Witness {
+    fn confinement_edits(root: &Path) -> Self {
+        let marker = root.join("reach-marker");
+        support::write_private(&marker, format!("{MARKER}\n").as_bytes());
+        Self::ConfinementEdits { marker, probes: Vec::new() }
+    }
+
+    fn moved_program(root: &Path) -> Self {
+        Self::MovedProgram(ProgramLink::prepare(root))
+    }
+
+    fn program(&self) -> PathBuf {
+        match self {
+            Self::ConfinementEdits { .. } => built_fake_claude(),
+            Self::MovedProgram(program) => program.link.clone(),
+        }
+    }
+
+    fn runs(&self) -> usize {
+        match self {
+            Self::ConfinementEdits { .. } => 3,
+            Self::MovedProgram(_) => 2,
+        }
+    }
+
+    fn confined(&self, run: usize) -> bool {
+        match self {
+            Self::ConfinementEdits { .. } => run == 1,
+            Self::MovedProgram(_) => true,
+        }
+    }
+}
+
+struct ProgramLink {
+    link: PathBuf,
+    copies: [PathBuf; 2],
+}
+
+impl ProgramLink {
+    fn prepare(root: &Path) -> Self {
+        // Sibling to the worker's directories, outside both its reach and the stock paths.
+        let directory = root.join("program-versions");
+        fs::create_dir(&directory).expect("program versions directory");
+        let built = built_fake_claude();
+        let copies = ["first", "second"].map(|name| {
+            let copy = directory.join(name);
+            fs::copy(&built, &copy).expect("copy the executable fake-claude");
+            copy
+        });
+        let link = directory.join("claude");
+        symlink(&copies[0], &link).expect("link to the first program file");
+        Self { link, copies }
+    }
+
+    fn move_link(&self) -> Result<(), String> {
+        let next = self.link.with_file_name("claude-next");
+        symlink(&self.copies[1], &next)
+            .and_then(|()| fs::rename(&next, &self.link))
+            .map_err(|why| format!("replace the program link: {why}"))
+    }
+
+    fn check(&self, run: usize, reach: &str, observations_bytes: &[u8]) -> Result<bool, String> {
+        let expected = self.copies.get(run).ok_or("expected program version for this run")?;
+        let paths = reach
+            .strip_prefix("confined: ")
+            .and_then(|paths| paths.strip_suffix(')'))
+            .ok_or_else(|| format!("expected a confined spawn: {reach}"))?;
+        let grants = || paths.split("), ").filter_map(|grant| grant.split_once(" ("));
+        if !grants().any(|(path, rights)| path == text(expected) && rights == "read, execute") {
+            return Err(format!("expected an executable grant for {}: {reach}", expected.display()));
+        }
+        if run == 1 && grants().any(|(path, _)| path == text(&self.copies[0])) {
+            return Err(format!("second spawn still grants {}: {reach}", self.copies[0].display()));
+        }
+
+        let calls = observations(observations_bytes);
+        let status_then_print = calls
+            .iter()
+            .skip_while(|row| row.arguments != ["auth", "status"])
+            .skip(1)
+            .any(|row| row.arguments.first().is_some_and(|arg| arg == "-p"));
+        // An invocation alone does not prove status succeeded. Smith must go on to the first turn.
+        Ok(status_then_print
+            && selections(observations_bytes).contains(&Seen::Selected { script: Selection::Otherwise, turn: 0 }))
+    }
+}
+
+fn built_fake_claude() -> PathBuf {
+    let binary = skein_scratch::paths::built("temper-box", "temper-box");
+    let claude = binary.with_file_name("fake-claude");
+    assert!(claude.is_file(), "build the fixture with cargo build -p smith-fake-claude --bin fake-claude");
+    claude
+}
+
 struct WorkerFiles {
     directory: PathBuf,
     toml: PathBuf,
@@ -140,12 +246,9 @@ struct WorkerFiles {
 }
 
 impl WorkerFiles {
-    fn prepare(directory: &Path) -> Self {
+    fn prepare(directory: &Path, claude: PathBuf) -> Self {
         let toml = directory.join("config").join(temper_config_shell::FILE);
         let mut file = support::read_file(&toml, Shape::WorkerAlone);
-        let binary = skein_scratch::paths::built("temper-box", "temper-box");
-        let claude = binary.with_file_name("fake-claude");
-        assert!(claude.is_file(), "build the fixture with cargo build -p smith-fake-claude --bin fake-claude");
         file.programs.claude = Some(claude);
         file.programs.git = Some("/usr/bin/git".into());
         file.environment = vec![("PATH".into(), "/usr/bin:/bin".into()), ("LC_ALL".into(), "C".into())];
@@ -212,9 +315,13 @@ impl WorkerFiles {
         let mut steps: Vec<_> = probes.iter().map(|probe| Step::Bash { command: probe.command.clone() }).collect();
         // Observe the run while it still owns its workspace and scratch.
         steps.push(Step::Hang);
+        self.write_turn(steps);
+        probes
+    }
+
+    fn write_turn(&self, steps: Vec<Step>) {
         let story = Story { turns: vec![Turn::new(steps)], ..Story::default() };
         support::write_private(&self.source.join(STORY_FILE), &story.encode());
-        probes
     }
 }
 
@@ -357,6 +464,7 @@ enum Stage {
     Worker,
     Account,
     Edit(u64),
+    Ready,
     StartRun,
     Observe(String),
     StopRun,
@@ -368,8 +476,7 @@ struct Judge {
     files: WorkerFiles,
     setup: Vec<Ctl>,
     client: PathBuf,
-    probes: Vec<Probe>,
-    marker: PathBuf,
+    witness: Witness,
     project: u64,
     run: usize,
     worker_pid: Option<u32>,
@@ -423,7 +530,8 @@ impl Judge {
                     self.tick = Some(now.saturating_add(Duration::from_millis(20)));
                 }
             }
-            Stage::Account | Stage::Edit(_) if client.is_empty() => {
+            Stage::Account | Stage::Edit(_) if client.is_empty() => self.prepare_run(now, client)?,
+            Stage::Ready => {
                 let worker = worker.ok_or("linked worker")?;
                 let pid = self.worker_pid.ok_or("worker pid")?;
                 if worker.tree_status().live_pids.as_slice() != [pid] {
@@ -469,7 +577,7 @@ impl Judge {
                     self.tick = Some(now.saturating_add(Duration::from_millis(20)));
                 }
             }
-            Stage::StopRun if client.is_empty() => self.after_run(client)?,
+            Stage::StopRun if client.is_empty() => self.after_run(now, client)?,
             Stage::Engine
             | Stage::Setup
             | Stage::Worker
@@ -482,43 +590,75 @@ impl Judge {
         Ok(())
     }
 
-    fn after_run(&mut self, client: &mut Root) -> Result<(), String> {
-        let calls = completed(client)?;
+    fn edit(&mut self, client: &mut Root, revision: u64, confined: bool) {
         let projects = [self.project];
-        let revision = check_confinement(&calls, if self.run == 1 { &projects } else { &[] })?;
-        self.run += 1;
-        match self.run {
-            1 | 2 => {
-                self.queue(
-                    client,
-                    edit_confinement(
-                        &self.files.directory.join("run-confinement.json"),
-                        revision,
-                        if self.run == 1 { &projects } else { &[] },
-                        if self.run == 1 { "reach-enable" } else { "reach-disable" },
-                    ),
-                );
-                self.stage = Stage::Edit(revision);
+        self.queue(
+            client,
+            edit_confinement(
+                &self.files.directory.join("run-confinement.json"),
+                revision,
+                if confined { &projects } else { &[] },
+                if confined { "reach-enable" } else { "reach-disable" },
+            ),
+        );
+        self.stage = Stage::Edit(revision);
+    }
+
+    fn ready(&mut self, now: Time) {
+        self.stage = Stage::Ready;
+        self.tick = Some(now);
+    }
+
+    fn prepare_run(&mut self, now: Time, client: &mut Root) -> Result<(), String> {
+        let calls = completed(client)?;
+        let confined = self.witness.confined(self.run);
+        if let Stage::Edit(prior) = self.stage {
+            let projects = [self.project];
+            let revision = check_confinement(&calls, if confined { &projects } else { &[] })?;
+            if revision != prior + 1 {
+                return Err(format!("confinement edit did not advance revision {prior}: {revision}"));
             }
-            _ => {
-                self.members.stop();
-                self.stage = Stage::Stopping;
+            self.ready(now);
+        } else {
+            let revision = check_confinement(&calls, &[])?;
+            if confined {
+                self.edit(client, revision, true);
+            } else {
+                self.ready(now);
             }
         }
         Ok(())
     }
 
-    fn begin_run(&mut self, client: &mut Root, journal_start: usize, pid: u32) -> Result<(), String> {
+    fn after_run(&mut self, now: Time, client: &mut Root) -> Result<(), String> {
         let calls = completed(client)?;
-        let confined = self.run == 1;
         let projects = [self.project];
+        let confined = self.witness.confined(self.run);
         let revision = check_confinement(&calls, if confined { &projects } else { &[] })?;
-        if let Stage::Edit(prior) = self.stage
-            && revision != prior + 1
-        {
-            return Err(format!("confinement edit did not advance revision {prior}: {revision}"));
+        self.run += 1;
+        let next_confined = self.witness.confined(self.run);
+        if self.run == self.witness.runs() {
+            self.members.stop();
+            self.stage = Stage::Stopping;
+        } else if next_confined != confined {
+            self.edit(client, revision, next_confined);
+        } else {
+            self.ready(now);
         }
-        self.probes = self.files.script(&self.marker, confined, pid);
+        Ok(())
+    }
+
+    fn begin_run(&mut self, client: &mut Root, journal_start: usize, pid: u32) -> Result<(), String> {
+        let confined = self.witness.confined(self.run);
+        match &mut self.witness {
+            Witness::ConfinementEdits { marker, probes } => *probes = self.files.script(marker, confined, pid),
+            Witness::MovedProgram(program) => {
+                if self.run == 1 {
+                    program.move_link()?;
+                }
+                self.files.write_turn(vec![Step::Hang]);
+            }
+        }
         self.journal_start = journal_start;
         // Both journals append. Observe only output from the new launch.
         self.observations_start = fs::metadata(self.files.source.join(OBSERVATIONS_FILE))
@@ -533,29 +673,24 @@ impl Judge {
             fs::read(self.files.source.join(OBSERVATIONS_FILE)).map_err(|why| format!("observations: {why}"))?;
         let bytes = bytes.get(self.observations_start..).ok_or("observations were replaced")?;
         // A final append might still be in progress.
-        let complete = bytes.iter().rposition(|byte| *byte == b'\n').map_or(&[][..], |at| &bytes[..=at]);
+        let complete = complete_lines(bytes);
+        let journal = String::from_utf8_lossy(complete_lines(journal));
+        let Some(reach) = spawn_reach(&journal)? else { return Ok(false) };
+        let probes = match &self.witness {
+            Witness::ConfinementEdits { probes, .. } => probes,
+            Witness::MovedProgram(program) => return program.check(self.run, reach, complete),
+        };
         let results: Vec<_> = seen(complete).into_iter().filter(|row| matches!(row, Seen::Bash { .. })).collect();
-        for (result, probe) in results.iter().zip(&self.probes) {
+        for (result, probe) in results.iter().zip(probes) {
             check_probe(result, probe)?;
         }
-        if results.len() < self.probes.len() {
+        if results.len() < probes.len() {
             return Ok(false);
         }
-        if results.len() != self.probes.len() {
+        if results.len() != probes.len() {
             return Err("more than one program ran the probes".into());
         }
-        let journal = String::from_utf8_lossy(journal);
-        let mut lines = journal.lines().filter_map(|line| {
-            let (identity, reach) = line.strip_prefix("run ")?.split_once(": ")?;
-            let (run, attempt) = identity.split_once(" attempt ")?;
-            let (_run, _attempt) = (run.parse::<u64>().ok()?, attempt.parse::<u64>().ok()?);
-            Some(reach)
-        });
-        let Some(reach) = lines.next() else { return Ok(false) };
-        if lines.next().is_some() {
-            return Err(format!("more than one worker spawn line in this attempt: {journal}"));
-        }
-        if self.run != 1 {
+        if !self.witness.confined(self.run) {
             return if reach == "unconfined" { Ok(true) } else { Err(format!("expected unconfined: {reach}")) };
         }
         let Seen::Bash { stdout: home, .. } = &results[results.len() - 1] else { unreachable!("Bash result") };
@@ -598,6 +733,24 @@ impl Judge {
         }
         Ok(())
     }
+}
+
+fn complete_lines(bytes: &[u8]) -> &[u8] {
+    bytes.iter().rposition(|byte| *byte == b'\n').map_or(&[], |at| &bytes[..=at])
+}
+
+fn spawn_reach(journal: &str) -> Result<Option<&str>, String> {
+    let mut lines = journal.lines().filter_map(|line| {
+        let (identity, reach) = line.strip_prefix("run ")?.split_once(": ")?;
+        let (run, attempt) = identity.split_once(" attempt ")?;
+        let (_run, _attempt) = (run.parse::<u64>().ok()?, attempt.parse::<u64>().ok()?);
+        Some(reach)
+    });
+    let reach = lines.next();
+    if lines.next().is_some() {
+        return Err(format!("more than one worker spawn line in this attempt: {journal}"));
+    }
+    Ok(reach)
 }
 
 fn completed(host: &mut Root) -> Result<Box<Calls>, String> {

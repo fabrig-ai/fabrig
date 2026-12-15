@@ -37,3 +37,12 @@ pub use usage::usage_result;
 
 /// The agent binary mode that execs a program to die with its agent (protocol/programs-claude-code.md, 1.1).
 pub const PROGRAM_CHILD_FLAG: &str = "--program-child";
+
+/// The program child failed before exec (protocol/programs-claude-code.md, 1.1).
+pub const PROGRAM_CHILD_SETUP_FAILED: u8 = 125;
+
+/// The program child's exec failed for a reason other than a missing program (protocol/programs-claude-code.md, 1.1).
+pub const PROGRAM_CHILD_EXEC_FAILED: u8 = 126;
+
+/// The program child's exec found no program (protocol/programs-claude-code.md, 1.1).
+pub const PROGRAM_CHILD_MISSING: u8 = 127;

@@ -263,6 +263,7 @@ impl Started {
             | skein_io::kernel::Op::Sync { .. }
             | skein_io::kernel::Op::Close { .. } => skein_io::kernel::Done::Nothing,
             skein_io::kernel::Op::HardLink { .. }
+            | skein_io::kernel::Op::ReadLink { .. }
             | skein_io::kernel::Op::Lock { .. }
             | skein_io::kernel::Op::Socket { .. }
             | skein_io::kernel::Op::Bind { .. }
@@ -316,6 +317,7 @@ impl Started {
             | Op::Sync { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
@@ -368,6 +370,7 @@ impl Started {
             | Op::Sync { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
@@ -514,6 +517,7 @@ fn clone_file_kind(kind: &skein_io::kernel::Op) -> skein_io::kernel::Op {
         Op::Close { fd } => Op::Close { fd: *fd },
         Op::Truncate { fd, length } => Op::Truncate { fd: *fd, length: *length },
         Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Lock { .. }
         | Op::Socket { .. }
         | Op::Bind { .. }

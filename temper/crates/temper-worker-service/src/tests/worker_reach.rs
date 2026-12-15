@@ -6,7 +6,7 @@
     reason = "the focused worker world inspects the fake filesystem and compares emitted rules"
 )]
 
-use super::fixtures::{self, NOW, WorkerStand, worker_peers::AgentPeer};
+use super::fixtures::{self, NOW, PROGRAM_PATH, PROGRAM_VERSION, WorkerStand, machine_path, worker_peers::AgentPeer};
 use crate::worker_alone::{Note, SpawnReach};
 use jig_domain_host::{self as hub, LinkDown};
 use jig_domain_link::{Form, Grant, SourceName};
@@ -222,7 +222,7 @@ fn workspace_rules((id, [app, reference]): (Token, [Token; 2])) -> [Rule; 7] {
     ]
 }
 
-fn assert_confined(stand: &WorkerStand, spawn: &Spawn, program: bool, extra: &[Rule]) {
+fn assert_confined(stand: &WorkerStand, spawn: &Spawn, program: Option<&[u8]>, extra: &[Rule]) {
     assert!(
         spawn.dir.starts_with(b"scratch/run-") && spawn.dir.ends_with(b"/scratch"),
         "confined cwd: {:?}",
@@ -239,10 +239,10 @@ fn assert_confined(stand: &WorkerStand, spawn: &Spawn, program: bool, extra: &[R
     env.push(b"SMITH_REACH=1".as_slice().into());
     let Some(Node::Directory) = stand.below.tree.get(spawn.dir.as_ref()) else { panic!("private cwd") };
     let files = [run_directory(&spawn.dir), b"/program"].concat();
-    if program {
+    if let Some(program) = program {
         expected.extend([
             rule(PROGRAMS, "alice", Rights::FULL_BUT_EXECUTE),
-            rule(MACHINE, "opt/bin/claude", Rights::READ_EXECUTE),
+            rule(MACHINE, &program[1..], Rights::READ_EXECUTE),
             rule(WORKER, &files, Rights::FULL_BUT_EXECUTE),
         ]);
         let Some(Node::Directory) = stand.below.tree.get(&files) else { panic!("private program files") };
@@ -411,7 +411,7 @@ fn each_mode_survives_an_opposite_assignment_while_live_and_preparing() {
         stand.worker.link(NOW, assignment(first, before, false, true));
         let (old, spawn) = observe(&mut stand, first, before);
         let private = if before {
-            assert_confined(&stand, &spawn, true, &[]);
+            assert_confined(&stand, &spawn, Some(PROGRAM_VERSION), &[]);
             let private = run_directory(&spawn.dir).to_vec();
             stand.below.tree.insert([private.as_slice(), b"/program/instructions"].concat(), Node::File(Box::new([7])));
             Some(private)
@@ -435,13 +435,13 @@ fn each_mode_survives_an_opposite_assignment_while_live_and_preparing() {
             assert_plain(&spawn);
             None
         } else {
-            assert_confined(&stand, &spawn, true, &[]);
+            assert_confined(&stand, &spawn, Some(PROGRAM_VERSION), &[]);
             Some(run_directory(&spawn.dir).to_vec())
         };
         let workspace = finish_checkout(&mut stand, checkout);
         let (prepared, resumed) = observe(&mut stand, first + 1, before);
         let prepared_files = if before {
-            assert_confined(&stand, &resumed, false, &workspace_rules(workspace));
+            assert_confined(&stand, &resumed, None, &workspace_rules(workspace));
             Some(run_directory(&resumed.dir).to_vec())
         } else {
             assert_plain(&resumed);
@@ -495,7 +495,7 @@ fn a_later_reached_spawn_failure_never_falls_back_and_reaps_its_files() {
     settle(&mut stand);
     stand.worker.link(NOW, assignment(7, true, false, true));
     let (owner, spawn) = observe(&mut stand, 7, true);
-    assert_confined(&stand, &spawn, true, &[]);
+    assert_confined(&stand, &spawn, Some(PROGRAM_VERSION), &[]);
     let private = run_directory(&spawn.dir);
     fail_spawn(&mut stand, owner);
     settle(&mut stand);
@@ -544,6 +544,199 @@ fn a_no_room_start_is_noted_once_for_its_attempt() {
     settle(&mut stand);
     assert_eq!(stand.worker.notes().pop(), Some(Note::AgentNoRoom { run: RUN, attempt: ATTEMPT }));
     assert!(stand.worker.notes().is_empty(), "the failed start has one journal note");
+}
+
+fn set_program_link(stand: &mut WorkerStand, target: &[u8]) {
+    stand.below.tree.insert(machine_path(PROGRAM_PATH), Node::Link(target.into()));
+}
+
+fn start_with_program(stand: &mut WorkerStand, run: u64, executable: &[u8]) {
+    stand.worker.link(NOW, assignment(run, true, false, true));
+    let (owner, spawn) = observe(stand, run, true);
+    // Exact equality of the sets of rules also rules out an old program grant.
+    assert_confined(stand, &spawn, Some(executable), &[]);
+    let private = run_directory(&spawn.dir).to_vec();
+    launch(stand, owner, spawn);
+    exit_and_reap(stand, owner, Some(&private));
+}
+
+fn program_stand() -> WorkerStand {
+    let mut stand = fixtures::reach_stand(None);
+    stand.worker.dump_llm(b"/diagnostics");
+    settle(&mut stand);
+    stand.worker.notes().clear();
+    stand
+}
+
+#[test]
+fn a_moved_program_link_changes_the_next_attempts_rule_and_note() {
+    let mut stand = program_stand();
+    start_with_program(&mut stand, 7, PROGRAM_VERSION);
+    let next = b"/home/u/.local/share/claude/versions/2";
+    stand.below.tree.insert(machine_path(next), Node::File(Box::new([])));
+    set_program_link(&mut stand, next);
+    start_with_program(&mut stand, 8, next);
+}
+
+#[test]
+fn the_program_walk_resolves_relative_absolute_and_parent_links() {
+    for (target, version) in [
+        (b"../share/./claude//versions/1".as_slice(), PROGRAM_VERSION),
+        (b"/../../home/u/.local/share/claude/versions/1", PROGRAM_VERSION),
+        (b"../lib/bin", b"/home/u/lib/bin/claude"),
+    ] {
+        let mut stand = program_stand();
+        if version == PROGRAM_VERSION {
+            set_program_link(&mut stand, target);
+        } else {
+            stand.below.tree.remove(&machine_path(PROGRAM_PATH));
+            stand.below.tree.insert(machine_path(b"/home/u/.local/bin"), Node::Link(target.into()));
+            for path in [b"/home/u/lib".as_slice(), b"/home/u/lib/bin"] {
+                stand.below.tree.insert(machine_path(path), Node::Directory);
+            }
+            stand.below.tree.insert(machine_path(version), Node::File(Box::new([])));
+        }
+        start_with_program(&mut stand, 7, version);
+    }
+}
+
+#[test]
+fn a_program_already_covered_by_a_stock_rule_is_still_named_in_the_note() {
+    let mut stand = program_stand();
+    let program = b"/usr/bin/claude";
+    for directory in [b"/usr".as_slice(), b"/usr/bin"] {
+        stand.below.tree.insert(machine_path(directory), Node::Directory);
+    }
+    stand.below.tree.insert(machine_path(program), Node::File(Box::new([])));
+    set_program_link(&mut stand, program);
+    stand.expect_reach = Some(true);
+    stand.worker.link(NOW, assignment(7, true, false, true));
+    let (owner, spawn) = fixtures::run_agent_spawn(&mut stand);
+    let reach = spawn.reach.as_ref().unwrap();
+    assert!(reach.rules.contains(&rule(MACHINE, b"usr", Rights::READ_EXECUTE)));
+    assert!(!reach.rules.contains(&rule(MACHINE, b"usr/bin/claude", Rights::READ_EXECUTE)));
+    let Note::AgentReach { run: 7, attempt: 2, reach: SpawnReach::Confined { paths } } = reach_note(&mut stand) else {
+        panic!("the confined attempt is noted");
+    };
+    assert!(paths.iter().any(|grant| grant.path.as_ref() == program && grant.rights == Rights::READ_EXECUTE));
+    let private = run_directory(&spawn.dir).to_vec();
+    launch(&mut stand, owner, spawn);
+    exit_and_reap(&mut stand, owner, Some(&private));
+}
+
+fn assert_program_refused(stand: &mut WorkerStand, run: u64, reached: &[u8], why: &[u8]) {
+    stand.worker.notes().clear();
+    let spawns = stand.below.spawns;
+    let open = stand.below.open_files();
+    stand.worker.link(NOW, assignment(run, true, false, true));
+    for _ in 0_u16..1000 {
+        stand.worker.iterate(NOW, Wall::EPOCH);
+        for submit in stand.worker.submitted().iter() {
+            if let io::kernel::Op::MakeDirectory { .. } = &submit.kind {
+                panic!("no run directory before resolution");
+            }
+        }
+        stand.drain();
+        if !stand.input() && !stand.worker.work_pending(NOW) {
+            break;
+        }
+    }
+    assert_eq!(stand.below.spawns, spawns, "no spawn after a refused walk");
+    assert_eq!(stand.below.open_files(), open, "the walk released every temporary descriptor");
+    assert!(stand.worker.agents_ended());
+    let expected = [b"program path ", PROGRAM_PATH, b" reached ", reached, b": ", why].concat();
+    let Some(hub::LinkUp::Answer { run: number, attempt, answer }) = stand.worker.root.host().answer_at(0) else {
+        panic!("the refused program has a terminal answer");
+    };
+    assert_eq!((number.raw(), attempt.raw()), (run, 2));
+    let hub::Ending::Failed { failure: hub::Failure::Agent(hub::AgentFailure::Unstarted), detail, .. } = &answer.ending
+    else {
+        panic!("a refused program ends as agent failed: {:?}", answer.ending);
+    };
+    assert_eq!(detail.as_ref(), expected);
+    assert_no_spawn_note(stand);
+    assert_eq!(
+        stand
+            .worker
+            .notes()
+            .iter()
+            .filter(
+                |note| **note == Note::FencePlanFailed { run, attempt: 2, detail: expected.clone().into_boxed_slice() }
+            )
+            .count(),
+        1,
+        "the journal names the same refusal once"
+    );
+}
+
+#[test]
+fn bad_program_targets_refuse_only_the_attempt() {
+    for (target, reached, why) in [
+        (
+            b"/home/u/.local/share/claude/versions/3".as_slice(),
+            b"/home/u/.local/share/claude/versions/3".as_slice(),
+            b"no such file or directory".as_slice(),
+        ),
+        (b"/home/u/.local/share/claude/versions", b"/home/u/.local/share/claude/versions", b"not a regular file"),
+        (b"/worker/tool", b"/worker/tool", b"in a protected worker directory /worker"),
+        (b"/config/tool", b"/config/tool", b"in a protected worker directory /config"),
+        (b"/data/tool", b"/data/tool", b"in a protected worker directory /data"),
+        (b"/programs/tool", b"/programs/tool", b"in a protected worker directory /programs"),
+        (b"/home/u/.local/share/claude/versions/1/", PROGRAM_VERSION, b"not a directory"),
+    ] {
+        let mut stand = program_stand();
+        for directory in [b"/worker".as_slice(), b"/config", b"/data", b"/programs"] {
+            let path = machine_path(directory);
+            stand.below.tree.insert(path.clone(), Node::Directory);
+            stand.below.tree.insert([&path[..], b"/tool"].concat(), Node::File(Box::new([])));
+        }
+        set_program_link(&mut stand, target);
+        assert_program_refused(&mut stand, 7, reached, why);
+        set_program_link(&mut stand, PROGRAM_VERSION);
+        start_with_program(&mut stand, 8, PROGRAM_VERSION);
+    }
+}
+
+#[test]
+fn the_program_walk_follows_40_links_but_not_the_link_that_closes_the_loop() {
+    let mut stand = program_stand();
+    set_program_link(&mut stand, b"step-1");
+    for step in 1_u8..40 {
+        let path = machine_path(format!("/home/u/.local/bin/step-{step}").as_bytes());
+        let target = if step == 39 {
+            PROGRAM_VERSION.into()
+        } else {
+            format!("step-{}", step + 1).into_bytes().into_boxed_slice()
+        };
+        stand.below.tree.insert(path, Node::Link(target));
+    }
+    start_with_program(&mut stand, 7, PROGRAM_VERSION);
+    stand.worker.link(
+        NOW,
+        Request::Down {
+            down: LinkDown::Acknowledge { run: Token::new(7), attempt: Token::new(2) },
+            parts: Box::new([]),
+        },
+    );
+    stand.below.tree.insert(machine_path(b"/home/u/.local/bin/step-39"), Node::Link(b"step-40".as_slice().into()));
+    stand.below.tree.insert(machine_path(b"/home/u/.local/bin/step-40"), Node::Link(b"claude".as_slice().into()));
+    assert_program_refused(&mut stand, 8, b"/home/u/.local/bin/step-40", b"more than 40 symbolic links");
+    set_program_link(&mut stand, PROGRAM_VERSION);
+    start_with_program(&mut stand, 9, PROGRAM_VERSION);
+}
+
+#[test]
+fn a_confined_start_without_a_program_source_does_not_read_the_program_path() {
+    let mut stand = program_stand();
+    set_program_link(&mut stand, b"missing");
+    let reads = stand.below.read_links;
+    stand.worker.link(NOW, assignment(7, true, false, false));
+    let (owner, spawn) = observe(&mut stand, 7, true);
+    assert_eq!(stand.below.read_links, reads);
+    assert_confined(&stand, &spawn, None, &[]);
+    let private = run_directory(&spawn.dir).to_vec();
+    launch(&mut stand, owner, spawn);
+    exit_and_reap(&mut stand, owner, Some(&private));
 }
 
 fn fail_mkdir(stand: &mut WorkerStand, directory: &[u8]) {

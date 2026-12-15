@@ -94,6 +94,7 @@ impl Frame {
             | Op::Append { .. }
             | Op::Truncate { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. }
             | Op::Spawn { .. }

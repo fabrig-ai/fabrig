@@ -113,11 +113,15 @@ open is section 9.
   `authMethod` is `claude.ai`, a person's subscription. A check answers
   one of:
   - **usable;**
-  - **not signed in:** the status exited 1;
+  - **not signed in:** the status exited 1, the program's own answer:
+    smith's program child, which starts it on Linux, never exits 1
+    (`programs-claude-code.md`, 1.1);
   - **signed in otherwise,** naming the answer's `authMethod`, since
     another method pays with something other than the person's plan;
-  - **failed,** with its detail: the program missing, its status not
-    ended within its deadline, or an answer that does not read.
+  - **failed,** with its detail: the program missing or unable to run
+    (execute denied, by a confined run's reach among others), naming
+    its path, its status not ended within its deadline, or an answer
+    that does not read.
 - **A usable answer may name an email:** its `email` field, reported beside
   *usable* for the host to pass on. It is words to show, and no check depends on
   it: a field that is missing, not a string, empty, past 255 bytes or holding a

@@ -360,6 +360,7 @@ pub(super) fn write_parts(kind: Op) -> (Fd, Box<[u8]>, u32, u64) {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }
@@ -397,6 +398,7 @@ pub(super) fn read_buffer(kind: Op) -> Box<[u8]> {
         | Op::Lock { .. }
         | Op::Stat { .. }
         | Op::HardLink { .. }
+        | Op::ReadLink { .. }
         | Op::Rename { .. }
         | Op::Remove { .. }
         | Op::MakeDirectory { .. }

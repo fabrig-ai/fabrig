@@ -469,6 +469,7 @@ impl skein_world::Machine for Adapter {
             | Ask::Sync { .. }
             | Ask::Stat { .. }
             | Ask::HardLink { .. }
+            | Ask::ReadLink { .. }
             | Ask::Rename { .. }
             | Ask::Remove { .. }
             | Ask::MakeDirectory { .. }

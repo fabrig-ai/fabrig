@@ -296,6 +296,7 @@ impl Sim {
                     | Op::Stat { .. }
                     | Op::Rename { .. }
                     | Op::HardLink { .. }
+                    | Op::ReadLink { .. }
                     | Op::Remove { .. }
                     | Op::MakeDirectory { .. }
                     | Op::List { .. }
@@ -677,6 +678,7 @@ impl Sim {
             | Op::Stat { .. }
             | Op::Rename { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. } => self.bug("an operation on files is the machine's"),
@@ -801,6 +803,7 @@ impl Sim {
             | Summary::Stat { .. }
             | Summary::Rename { .. }
             | Summary::HardLink { .. }
+            | Summary::ReadLink { .. }
             | Summary::Remove { .. }
             | Summary::MakeDirectory { .. }
             | Summary::List { .. }
@@ -1206,6 +1209,7 @@ impl Sim {
             | Op::Stat { .. }
             | Op::Rename { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
             | Op::List { .. }

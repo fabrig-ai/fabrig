@@ -106,9 +106,17 @@
   `exec_dying_with_parent` (skein's `runtime/shell.md`, section 3) with Kill,
   so an agent that aborts takes its program with it at once: nothing
   waits for a graceful stop, and the program's spend ends with the
-  agent. A failure, its parent changed or the program missing, prints
-  `smith-agent: program child: <why>` and exits 1, which the agent
-  hears as a program that could not start (1.6). Every program process
+  agent. A failure of its own prints one line,
+  `smith-agent: program child: <why>`, `<why>` naming the program's
+  path where the failure is the program's, and exits with a code of its
+  own, never 1, which is Claude Code's own *not signed in* (`programs.md`,
+  section 3): 127 where the exec finds no program (its path, or a link
+  on the way, leads to no file), 126 where the exec fails otherwise
+  (execute denied, by a confined run's reach or by the file's mode, among
+  them), and 125 for a failure before the exec (malformed arguments, its
+  parent changed). The agent hears each as a program that could not
+  start (1.6): a status check so ended has *failed*, never *not signed
+  in*. Every program process
   the agent starts goes so: its status check (`programs.md`, section 3) and each print
   run, main's, its summary session's and each child's (1.10). The relay,
   which the program starts, ends at the end of its input, when the
@@ -415,7 +423,16 @@
 - **A start that fails,** the program missing, a check that failed, no
   `system/init` within the start's deadline, or one that lacks what the
   run needs or lists a built-in tool not granted, fails the run as its
-  program's, naming the program, with its detail, and no notice.
+  program's, naming the program, with its detail, and no notice. A
+  status check the program could not run for (1.1) says why in smith's
+  words, naming the program's configured path, with the program
+  child's line as its detail: exit 127 is
+  `smith: the program is missing: <path>`, exit 126
+  `smith: the program can't run: <path> is denied execute, by the run's reach or its mode`,
+  and exit 125, or a status process that never spawned,
+  `smith: the program could not start: <path>`. Only the status's own
+  answer, *not signed in* or *signed in otherwise* (`programs.md`,
+  section 3), fails it as a sign-in.
 - **A program that started without smith's tools,** a `system/init`,
   the first or a later one (1.5), that is otherwise well formed but does
   not list the agent's MCP server connected with its tools, fails the

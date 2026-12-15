@@ -382,6 +382,16 @@ impl Machine {
         open.cursor = end;
         Ok(Reply::Listed(page))
     }
+    fn read_link(&self, pid: Pid, dir: Handle, name: &[u8]) -> Result<Reply, Refusal> {
+        assert_ne!(self.handle(pid, dir).how, How::PathNoFollow, "a link read needs an open directory");
+        let found = self.resolve(pid, At::Beneath(dir), name, How::PathNoFollow)?;
+        let inode = self.inode(found.node.ok_or(Refusal::NotFound)?);
+        if inode.facts.kind == Kind::Link {
+            Ok(Reply::Read(inode.bytes.as_slice().into()))
+        } else {
+            Err(Refusal::NotALink)
+        }
+    }
     pub(super) fn operate(&mut self, pid: Pid, op: Op) -> Result<Reply, Refusal> {
         self.process(pid);
         match op {
@@ -400,6 +410,7 @@ impl Machine {
                 let end = start.saturating_add(usize::try_from(most).expect("read bound fits")).min(inode.bytes.len());
                 Ok(Reply::Read(inode.bytes.get(start..end).expect("read within file").into()))
             }
+            Op::ReadLink { dir, name } => self.read_link(pid, dir, &name),
             Op::Write { file, at, bytes } => {
                 let node = self.writable(pid, file);
                 let end =

@@ -27,7 +27,12 @@ fn error(refusal: Refusal) -> io::Error {
         Refusal::Permission => ErrorKind::PermissionDenied,
         Refusal::NoSpace => ErrorKind::StorageFull,
         Refusal::Held => ErrorKind::WouldBlock,
-        Refusal::Loop | Refusal::NameTooLong | Refusal::Escape | Refusal::NotAFile | Refusal::Beneath => {
+        Refusal::Loop
+        | Refusal::NameTooLong
+        | Refusal::Escape
+        | Refusal::NotAFile
+        | Refusal::NotALink
+        | Refusal::Beneath => {
             return io::Error::other(format!("fake directory: {refusal:?}"));
         }
     };

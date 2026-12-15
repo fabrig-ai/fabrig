@@ -735,6 +735,7 @@ impl Local {
             | kernel::Op::Sync { .. }
             | kernel::Op::Stat { .. }
             | kernel::Op::HardLink { .. }
+            | kernel::Op::ReadLink { .. }
             | kernel::Op::Rename { .. }
             | kernel::Op::Remove { .. }
             | kernel::Op::MakeDirectory { .. }

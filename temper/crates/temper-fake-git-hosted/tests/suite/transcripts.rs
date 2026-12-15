@@ -258,6 +258,7 @@ impl Disk {
                 | Op::Sync { .. }
                 | Op::Stat { .. }
                 | Op::HardLink { .. }
+                | Op::ReadLink { .. }
                 | Op::Rename { .. }
                 | Op::Spawn { .. }
                 | Op::Wait { .. }
@@ -343,6 +344,7 @@ impl Disk {
             | Op::Sync { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }

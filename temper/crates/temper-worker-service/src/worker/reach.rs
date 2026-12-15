@@ -18,6 +18,8 @@ pub struct ReachRuntime {
     /// Absolute, resolved, present machine paths, deduplicated at startup.
     pub paths: Box<[Box<[u8]>]>,
     pub program: Option<ProgramReach>,
+    /// Absolute, resolved configuration, data, programs and worker directories.
+    pub protected: Box<[Box<[u8]>]>,
     /// Resolved files named by the pinned agent document and the fetched rg directory.
     pub extra: Box<[GrantedPath]>,
     /// Agents' PATH entries not covered by a startup grant.
@@ -33,8 +35,8 @@ impl ReachRuntime {
 pub struct ProgramReach {
     pub root: Fd,
     pub directory: Box<[u8]>,
-    /// Absolute, with links resolved.
-    pub executable: Box<[u8]>,
+    /// The absolute path from the agent configuration, with links unresolved.
+    pub configured: Box<[u8]>,
 }
 
 #[derive(Debug)]
@@ -44,7 +46,21 @@ pub(super) struct Plan {
     pub program_files: bool,
 }
 
+pub(super) fn uses_program(start: &Start) -> bool {
+    for grant in &start.grants {
+        match grant.form {
+            Form::Program(_) => return true,
+            Form::Credential(_) => {}
+        }
+    }
+    false
+}
+
 impl ReachRuntime {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the resolved program is separate from the held launch and pinned agent"
+    )]
     pub(super) fn plan(
         &self,
         domain: &Domain,
@@ -53,6 +69,7 @@ impl ReachRuntime {
         configuration: &[u8],
         run_directory: &[u8],
         mut launch: Launch,
+        executable: Option<&[u8]>,
     ) -> Result<Plan, &'static [u8]> {
         let mut builder = Builder::new(self.machine, &launch.environment);
         self.machine_rules(&mut builder);
@@ -84,6 +101,8 @@ impl ReachRuntime {
             }
         }
         if program_files {
+            let executable = executable.expect("program resolved before planning");
+            builder.absolute(executable, Rights::READ_EXECUTE);
             let program = concat(&[b"scratch/", run_directory, b"/program"]);
             let files = absolute(worker_path, &program);
             builder.rule(launch.root, &program, &program, Rights::FULL_BUT_EXECUTE);
@@ -92,6 +111,14 @@ impl ReachRuntime {
         launch.directory = scratch;
         launch.environment = builder.environment.into_boxed();
         launch.reach = Some(Box::new(Reach { abi: Reach::ABI, rules: builder.rules.into_boxed() }));
+        // Keep the program version in the journal even when a stock grant
+        // already covers it. Append after the paths indexed by rule failures.
+        if let Some(path) = executable {
+            let grant = GrantedPath { path: path.into(), rights: Rights::READ_EXECUTE };
+            if !builder.paths.as_slice().contains(&grant) {
+                builder.paths.push(grant).expect("program path for the journal");
+            }
+        }
         Ok(Plan { launch, paths: builder.paths.into_boxed(), program_files })
     }
 
@@ -113,7 +140,6 @@ impl ReachRuntime {
         // that smith's configuration_directory appends to the programs root.
         let name = source.as_bytes();
         builder.rule(program.root, name, &absolute(&program.directory, name), Rights::FULL_BUT_EXECUTE);
-        builder.absolute(&program.executable, Rights::READ_EXECUTE);
         Ok(())
     }
 }
@@ -139,7 +165,7 @@ pub(super) fn run_name(owner: Token) -> Box<[u8]> {
     concat(&[b"run-", Decimal::of(owner.raw()).as_bytes()])
 }
 
-fn absolute(parent: &[u8], relative: &[u8]) -> Box<[u8]> {
+pub(super) fn absolute(parent: &[u8], relative: &[u8]) -> Box<[u8]> {
     concat(&[parent.strip_suffix(b"/").unwrap_or(parent), b"/", relative])
 }
 
@@ -148,7 +174,7 @@ fn beneath<'a>(parent: &[u8], path: &'a [u8]) -> Option<&'a [u8]> {
 }
 
 /// Resolved paths compare component by component, not by a bare byte prefix.
-fn covers(parent: &[u8], child: &[u8]) -> bool {
+pub(super) fn covers(parent: &[u8], child: &[u8]) -> bool {
     parent == child || parent == b"/" || beneath(parent, child).is_some()
 }
 

@@ -629,6 +629,6 @@ fn io_error(refusal: Refusal) -> io::Error {
         Refusal::Loop => libc::ELOOP,
         Refusal::NameTooLong => libc::ENAMETOOLONG,
         Refusal::Escape => libc::EXDEV,
-        Refusal::NotAFile | Refusal::Beneath => libc::EINVAL,
+        Refusal::NotAFile | Refusal::Beneath | Refusal::NotALink => libc::EINVAL,
     })
 }

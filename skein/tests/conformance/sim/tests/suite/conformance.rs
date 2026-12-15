@@ -322,6 +322,11 @@ fn a_no_replace_rename_refuses_a_taken_target_in_linux_order() {
 }
 
 #[test]
+fn link_reads_return_whole_targets_without_following_them() {
+    calm_and_chaos(skein_conformance::read_link);
+}
+
+#[test]
 fn a_hard_link_shares_bytes_counts_names_and_links_the_link_itself() {
     calm_and_chaos(skein_conformance::hard_link);
 }

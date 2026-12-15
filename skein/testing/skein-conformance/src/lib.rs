@@ -43,10 +43,10 @@ use skein_lib::{Duration, Queue, Time};
 
 pub use cuts::{Cutting, cutting};
 pub use files::{
-    Appending, Entries, Escapes, FileLifecycle, FileMetadata, HardLinks, Listing, MakeDirectories, Nested, NoReplace,
-    OpenLimit, PathLimits, PathMetadata, Permissions, Removes, Renames, Shortness, appending, cancel_append,
+    Appending, Entries, Escapes, FileLifecycle, FileMetadata, HardLinks, LinkReads, Listing, MakeDirectories, Nested,
+    NoReplace, OpenLimit, PathLimits, PathMetadata, Permissions, Removes, Renames, Shortness, appending, cancel_append,
     cancel_read, escapes, escapes_within, file_lifecycle, file_metadata, hard_link, list, make_directory, nested_roots,
-    no_replace, open_past_the_descriptor_limit, path_metadata, permissions, remove, rename,
+    no_replace, open_past_the_descriptor_limit, path_metadata, permissions, read_link, remove, rename,
 };
 pub use locks::{Locks, lock};
 pub use processes::{Groups, Processes, ResourcesCheck, groups, processes, usage};

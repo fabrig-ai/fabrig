@@ -1,6 +1,6 @@
 # programs: status
 
-2026-12-07. Where smith's code lags or departs from [programs.md](programs.md).
+2026-12-15. Where smith's code lags or departs from [programs.md](programs.md).
 
 
 `programs.md`, section 2, and `programs-claude-code.md`, section 1.1 have no known gap in Linux's program-child launch:
@@ -27,6 +27,7 @@ bounded to 255 bytes, without making usability depend on it. Section 8's
 fake status supplies it; this does not establish a real-login render check.
 
 ## Gaps and departures
+
 
 
 

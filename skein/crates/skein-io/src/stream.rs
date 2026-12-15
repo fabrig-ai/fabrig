@@ -696,6 +696,7 @@ fn decode(landed: Landed) -> Happened {
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
@@ -730,6 +731,7 @@ fn decode(landed: Landed) -> Happened {
             | Op::Lock { .. }
             | Op::Stat { .. }
             | Op::HardLink { .. }
+            | Op::ReadLink { .. }
             | Op::Rename { .. }
             | Op::Remove { .. }
             | Op::MakeDirectory { .. }
