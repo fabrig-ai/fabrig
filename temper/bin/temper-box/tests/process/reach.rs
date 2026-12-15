@@ -38,19 +38,19 @@ chmod 0700 reach-proof.sh
 
 #[test]
 fn a_runs_reach_holds() {
-    story(Witness::confinement_edits).unwrap_or_else(|why| panic!("{why}"));
+    story("reach-forge", Witness::confinement_edits).unwrap_or_else(|why| panic!("{why}"));
 }
 
 #[test]
 fn a_confined_run_uses_the_moved_program_link() {
-    story(Witness::moved_program).unwrap_or_else(|why| panic!("{why}"));
+    story("reach-moved-forge", Witness::moved_program).unwrap_or_else(|why| panic!("{why}"));
 }
 
-fn story(prepare: fn(&Path) -> Witness) -> Result<(), String> {
+fn story(forge_case: &str, prepare: fn(&Path) -> Witness) -> Result<(), String> {
     let scratch = skein_scratch::Scratch::new_in(Path::new("/tmp"), "cluster-reach");
     let root = scratch.path();
     let witness = prepare(root);
-    let forge_scratch = support::Scratch::new("reach-forge");
+    let forge_scratch = support::Scratch::new(forge_case);
     // The fake forge's object names aren't Git hashes. Use a throwaway Forgejo
     // without Actions so the worker and the run share real Git objects.
     let forge = support::forgejo::Throwaway::start_without_runner(&forge_scratch);
