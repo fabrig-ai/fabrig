@@ -166,8 +166,13 @@ its parts, `../tasks/messages.md`, 6.
   none their default, so a store of the build before reads as charters
   of one order whose sub-agents are its others; going back is not kept,
   since a plan back drops an added field only at its default
-  (`skein/docs/design/data/codec/layouts.md`, 2). The
-  client's wire follows its own version rule
+  (`skein/docs/design/data/codec/layouts.md`, 2). A held
+  version keeps beside its resolution how many records of each order its
+  charter names before the rest, none for a version a build before
+  wrote, which has one order and reads as every record named; so a
+  choice's member naming no speed reads its phase's and the other
+  phase's named records alone, never the rest's
+  (`../tasks/models.md`, 3). The client's wire follows its own version rule
   (`../../protocol/client/versions.md`, 1).
 - **Bounds:** an overlay's instructions and each part are bounded as a
   charter's own; its record is priced as a charter's in the settings'
