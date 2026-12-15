@@ -27,6 +27,7 @@ pub struct GateCandidate {
 pub struct Requires {
     pub ci: bool,
     pub up_to_date: bool,
+    pub pull_request: bool,
 }
 pub(crate) fn covers_name(pattern: &GatePattern, name: &[Box<[u8]>]) -> bool {
     let name = match pattern.segments.first() {

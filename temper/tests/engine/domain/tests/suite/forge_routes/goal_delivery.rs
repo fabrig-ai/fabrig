@@ -37,6 +37,7 @@ pub(super) fn delivery_landing_rule() -> engine::LandingRule {
         ci: true,
         // Child changes merge beside the goal's design writer.
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }

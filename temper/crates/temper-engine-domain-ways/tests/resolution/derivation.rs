@@ -45,6 +45,7 @@ pub(super) fn floor() -> Inputs {
                 enforce: true,
                 ci: true,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([RuleGate { number: FLOOR_GATE, blocking: true, freshness: JudgeFreshness::Clean }]),
                 approvals: Box::default(),
             },

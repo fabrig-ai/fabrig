@@ -230,6 +230,7 @@ impl World {
                         },
                         ci: true,
                         up_to_date: true,
+                        pull_request: true,
                         gates: Box::new([]),
                         approvals: Box::new([engine::Approval { role: 2, people: 1, freshness }]),
                     }]);

@@ -6,6 +6,34 @@ fn the_forge_declares_that_it_follows_settings_revisions() {
     assert!(crate::configuration::forge_declaration(1, 1).settings_revisions);
 }
 
+#[test]
+fn a_test_worlds_rule_keeps_its_pull_request_choice() {
+    use crate::landing_policy::{LandingRule, landing_stock};
+    use jig_domain_core_vocabulary::authority::{Last, Pattern};
+    use skein_lib::Map;
+    use temper_engine_domain_forge::settings::Value;
+
+    for pull_request in [true, false] {
+        let rule = LandingRule {
+            connector: 1,
+            kind: 4,
+            pattern: Pattern { segments: Box::new([b"forge".as_slice().into()]), last: Last::Open(Box::default()) },
+            enforce: true,
+            ci: false,
+            up_to_date: false,
+            gates: Box::default(),
+            approvals: Box::default(),
+            sets: Box::default(),
+            pull_request,
+        };
+        let stock = landing_stock(&[rule], &Map::with_capacity(0), 1, 2);
+        let Value::Rule(rule) = &stock.first().expect("one rule before the charters").value.value else {
+            panic!("a translated landing rule")
+        };
+        assert_eq!(rule.pull_request, pull_request);
+    }
+}
+
 use jig_domain_tasks as tasks;
 use skein_lib::Duration;
 pub(crate) fn task_limits() -> tasks::Limits {

@@ -871,6 +871,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         enforce: true,
         ci: false,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([crate::Gate { number: 1, blocking: true, freshness: crate::Freshness::Clean }]),
         approvals: Box::new([crate::Approval { role: 0, people: 1, freshness: crate::Freshness::Exact }]),
     }]);
@@ -899,6 +900,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
             enforce: true,
             ci: false,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([settings::RuleGate {
                 number: 1,
                 blocking: true,

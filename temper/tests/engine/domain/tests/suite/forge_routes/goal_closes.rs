@@ -129,6 +129,7 @@ fn configured_closer_world(
         },
         ci: true,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]);

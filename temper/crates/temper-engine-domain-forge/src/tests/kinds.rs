@@ -44,6 +44,7 @@ fn rule(ci: bool) -> SizedValue {
             enforce: true,
             ci,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         }),

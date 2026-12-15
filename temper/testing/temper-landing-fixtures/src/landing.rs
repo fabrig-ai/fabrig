@@ -37,6 +37,9 @@ fn write(out: &mut Writer, rules: &[LandingRule]) -> Result<(), Overflow> {
             out.put(key)?;
             out.put(if value { b" = true\n" } else { b" = false\n" })?;
         }
+        if !rule.pull_request {
+            out.put(b"pull_request = false\n")?;
+        }
         if !rule.gates.is_empty() {
             out.put(b"gates = [")?;
             for (index, gate) in rule.gates.iter().enumerate() {

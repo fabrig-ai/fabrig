@@ -344,6 +344,7 @@ fn repository_forge(repository: Repository) -> ForgeStand {
             enforce: true,
             ci: false,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Clean }]),
             approvals: Box::new([]),
         }]);

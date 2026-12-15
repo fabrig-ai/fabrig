@@ -16,6 +16,7 @@ fn rule(last: GateLast, ci: bool, up_to_date: bool) -> LandingRule {
         enforce: true,
         ci,
         up_to_date,
+        pull_request: true,
         gates: Box::default(),
         approvals: Box::default(),
     }

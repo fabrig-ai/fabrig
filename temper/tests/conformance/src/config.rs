@@ -280,6 +280,7 @@ fn build(
         },
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([]),
         approvals: if matches!(story, Some(super::stories::Story::ReviewedChange | super::stories::Story::RepairCi)) {
             Box::new([engine::Approval { role: 2, people: 1, freshness: engine::Freshness::Exact }])

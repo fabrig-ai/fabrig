@@ -423,7 +423,7 @@ LandingResolve: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 LandingRound: ceilings encoded=67437459 decoded=68237824; at_most(3) encoded=209 decoded=324
 LandingRoundEnd: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingRow: ceilings encoded=162731288 decoded=174186688; at_most(3) encoded=3490 decoded=4263
-LandingRule: ceilings encoded=70622 decoded=70918; at_most(3) encoded=78 decoded=69
+LandingRule: ceilings encoded=70623 decoded=70918; at_most(3) encoded=79 decoded=69
 LandingRun: ceilings encoded=99 decoded=0; at_most(3) encoded=99 decoded=0
 LandingSearch: ceilings encoded=67424589 decoded=68225024; at_most(3) encoded=130 decoded=315
 LandingSearchTests: ceilings encoded=67424585 decoded=68225024; at_most(3) encoded=126 decoded=315

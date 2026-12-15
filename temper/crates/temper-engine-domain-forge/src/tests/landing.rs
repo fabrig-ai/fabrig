@@ -914,6 +914,7 @@ fn turn_rule(d: &mut Domain, branch: &[u8], sets: &[u8], enforce: bool) {
         enforce,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]),
     };
@@ -2546,6 +2547,7 @@ fn committing_a_merge_drops_its_changes_review_facts_and_marks_the_wait_and_pane
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]),
         };

@@ -36,6 +36,7 @@ fn goal_world_with_landing_settings(
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]);

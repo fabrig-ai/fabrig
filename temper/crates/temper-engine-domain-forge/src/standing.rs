@@ -19,7 +19,7 @@ impl Domain {
     pub fn held_requires(&self, repository: &Repository, branch: &[u8], touched: Touched) -> Requires {
         let held = self.landing_rules(repository.project);
         let Some(_) = branch_resource_name(repository, branch) else {
-            return Requires { ci: true, up_to_date: true };
+            return Requires { ci: true, up_to_date: true, pull_request: true };
         };
         settings::requires(&held, repository, branch, touched)
     }
@@ -31,6 +31,7 @@ impl Domain {
                 if let Some(rule) = way.requirements_at(index, touched) {
                     requires.ci |= rule.ci;
                     requires.up_to_date |= rule.up_to_date;
+                    requires.pull_request |= rule.ci || rule.up_to_date;
                 }
             }
         }

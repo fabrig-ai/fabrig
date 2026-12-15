@@ -830,6 +830,7 @@ pub(super) fn unadopted_write_world(forge_branches: Option<u32>) -> World {
                 },
                 ci: false,
                 up_to_date: false,
+                pull_request: true,
                 gates: Box::new([]),
                 approvals: Box::new([]),
             }])),

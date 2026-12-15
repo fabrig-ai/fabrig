@@ -8497,7 +8497,7 @@ pub fn pattern_last_to_domain(record: crate::v25::PatternLast) -> temper_engine_
 }
 
 pub fn landing_rule_to_record(value: &temper_engine_domain_forge_vocabulary::settings::LandingRule) -> Result<crate::v25::LandingRule, crate::v25::Problem> {
-    let temper_engine_domain_forge_vocabulary::settings::LandingRule { pattern: field_000000, enforce: field_000001, ci: field_000002, up_to_date: field_000003, gates: field_000004, approvals: field_000005, sets: field_000006 } = value;
+    let temper_engine_domain_forge_vocabulary::settings::LandingRule { pattern: field_000000, enforce: field_000001, ci: field_000002, up_to_date: field_000003, gates: field_000004, approvals: field_000005, sets: field_000006, pull_request: field_000007 } = value;
     Ok(crate::v25::LandingRule {
         pattern: crate::records::by_hand::rule_pattern_to_record(field_000000),
         enforce: *field_000001,
@@ -8532,12 +8532,13 @@ pub fn landing_rule_to_record(value: &temper_engine_domain_forge_vocabulary::set
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
-        }
+        },
+        pull_request: *field_000007
     })
 }
 
 pub fn landing_rule_to_domain(record: crate::v25::LandingRule, context: &crate::records::Context) -> Result<temper_engine_domain_forge_vocabulary::settings::LandingRule, crate::v25::Problem> {
-    let crate::v25::LandingRule { pattern: field_000000, enforce: field_000001, ci: field_000002, up_to_date: field_000003, gates: field_000004, approvals: field_000005, sets: field_000006 } = record;
+    let crate::v25::LandingRule { pattern: field_000000, enforce: field_000001, ci: field_000002, up_to_date: field_000003, gates: field_000004, approvals: field_000005, sets: field_000006, pull_request: field_000007 } = record;
     Ok(temper_engine_domain_forge_vocabulary::settings::LandingRule {
         pattern: crate::records::by_hand::rule_pattern_to_domain(field_000000, context)?,
         enforce: field_000001,
@@ -8572,7 +8573,8 @@ pub fn landing_rule_to_domain(record: crate::v25::LandingRule, context: &crate::
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
-        }
+        },
+        pull_request: field_000007
     })
 }
 

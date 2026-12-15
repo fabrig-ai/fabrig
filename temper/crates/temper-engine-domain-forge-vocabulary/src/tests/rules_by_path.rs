@@ -24,6 +24,7 @@ fn covers_requires_the_branch_and_any_named_touched_set() {
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         };

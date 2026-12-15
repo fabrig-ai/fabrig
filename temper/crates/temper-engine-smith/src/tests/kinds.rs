@@ -23,6 +23,7 @@ fn deployment() -> settings::LandingRule {
         enforce: true,
         ci: false,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([
             settings::RuleGate { number: 2, blocking: true, freshness: JudgeFreshness::Exact },
             settings::RuleGate { number: 7, blocking: false, freshness: JudgeFreshness::Clean },

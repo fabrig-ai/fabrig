@@ -475,6 +475,7 @@ Deployment-wide criteria for every covered landing.
 - enforce:bool;True: criteria for every covered landing. False: change procedure alone checks.
 - ci:bool;CI must have passed at the change's head.
 - up_to_date:bool;change's head must contain its base's tip.
+- pull_request:bool;change into these branches opens a pull request.
 - gates:[64] landing-gate;gates every change it covers asks for.
 - approvals:[64] landing-approval;Distinct people per role required to approve by forge review.
 - sets:[6] u8;Legacy path sets; omit or pass []. Write path rules in `.temper/ways.toml`.

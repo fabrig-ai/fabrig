@@ -1883,6 +1883,7 @@ fn kinds_are_declared_with_their_bounds() {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([
             settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Exact },
             settings::RuleGate { number: 2, blocking: false, freshness: forge::JudgeFreshness::Clean },
@@ -2111,6 +2112,7 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
             enforce: true,
             ci: true,
             up_to_date: true,
+            pull_request: true,
             gates: Box::default(),
             approvals: Box::default(),
         }

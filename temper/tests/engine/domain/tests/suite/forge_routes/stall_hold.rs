@@ -413,6 +413,7 @@ fn updating_goal_landing() -> (World, engine::Assignment, u64) {
         },
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));

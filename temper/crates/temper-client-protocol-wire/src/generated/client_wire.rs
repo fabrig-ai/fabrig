@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x5d, 0xe0, 0xa9, 0xaf, 0x51, 0xcf, 0x51, 0xaa, 0x1c, 0x3e, 0x02, 0xda, 0x36, 0x3e, 0x94, 0x6b, 0xd9, 0x43, 0xc8,
-    0x36, 0x5c, 0x38, 0x7c, 0x5e, 0x80, 0x72, 0x36, 0x61, 0x17, 0x30, 0xb0, 0x6d,
+    0x44, 0xce, 0x58, 0x7b, 0xdb, 0x9f, 0xae, 0x07, 0x73, 0x1a, 0x5a, 0x4b, 0x0a, 0x2a, 0xee, 0xa5, 0x4e, 0xfe, 0x89,
+    0xf6, 0xfc, 0xa4, 0x1b, 0xc1, 0x10, 0xd2, 0xb0, 0xf7, 0xdf, 0xf9, 0x4f, 0xee,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -5484,6 +5484,7 @@ pub mod paths {
     pub const LANDING_RULE_GATES: Path = Path::new("LandingRule.gates");
     pub const LANDING_RULE_APPROVALS: Path = Path::new("LandingRule.approvals");
     pub const LANDING_RULE_SETS: Path = Path::new("LandingRule.sets");
+    pub const LANDING_RULE_PULL_REQUEST: Path = Path::new("LandingRule.pull_request");
     pub const LANDING_RULE_TAIL: Path = Path::new("LandingRule (tail)");
     pub const FORGE_CHARTER_CHARTER: Path = Path::new("ForgeCharter.charter");
     pub const FORGE_CHARTER_TAIL: Path = Path::new("ForgeCharter (tail)");
@@ -46077,6 +46078,7 @@ impl Record for RuleApproval {
 
 // Type: LandingRule.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct LandingRule {
     pub pattern: LandingPattern,
     pub enforce: bool,
@@ -46085,6 +46087,7 @@ pub struct LandingRule {
     pub gates: List<RuleGate>,
     pub approvals: List<RuleApproval>,
     pub sets: List<u8>,
+    pub pull_request: bool,
 }
 
 // Record: LandingRule.
@@ -46100,11 +46103,12 @@ impl LandingRule {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_rule_approvals), item: 6, size: size_of::<RuleApproval>() },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_rule_sets), item: 8, size: size_of::<u8>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for LandingRule {
@@ -46136,6 +46140,7 @@ impl Record for LandingRule {
         field::write(field::Sequence { limit: limits.landing_rule_gates.min(CEILINGS.landing_rule_gates), minimum: 6, item: field::Nested }, &self.gates, limits, out, paths::LANDING_RULE_GATES)?;
         field::write(field::Sequence { limit: limits.landing_rule_approvals.min(CEILINGS.landing_rule_approvals), minimum: 9, item: field::Nested }, &self.approvals, limits, out, paths::LANDING_RULE_APPROVALS)?;
         field::write(field::Sequence { limit: limits.landing_rule_sets.min(CEILINGS.landing_rule_sets), minimum: 1, item: field::U8 }, &self.sets, limits, out, paths::LANDING_RULE_SETS)?;
+        field::write(field::Boolean, &self.pull_request, limits, out, paths::LANDING_RULE_PULL_REQUEST)?;
         Ok(())
     }
 
@@ -46148,6 +46153,7 @@ impl Record for LandingRule {
             gates: field::read(field::Sequence { limit: limits.landing_rule_gates.min(CEILINGS.landing_rule_gates), minimum: 6, item: field::Nested }, limits, reader, paths::LANDING_RULE_GATES)?,
             approvals: field::read(field::Sequence { limit: limits.landing_rule_approvals.min(CEILINGS.landing_rule_approvals), minimum: 9, item: field::Nested }, limits, reader, paths::LANDING_RULE_APPROVALS)?,
             sets: field::read(field::Sequence { limit: limits.landing_rule_sets.min(CEILINGS.landing_rule_sets), minimum: 1, item: field::U8 }, limits, reader, paths::LANDING_RULE_SETS)?,
+            pull_request: field::read(field::Boolean, limits, reader, paths::LANDING_RULE_PULL_REQUEST)?,
         })
     }
 }

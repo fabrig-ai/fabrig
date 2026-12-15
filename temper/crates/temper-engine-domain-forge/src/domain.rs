@@ -8946,7 +8946,7 @@ fn change_facts(
     };
     let requires = match d.repositories.get(&row.repository) {
         Some(repository) => d.change_requires(row, repository, step_touched(d, row, pending)),
-        None => crate::Requires { ci: true, up_to_date: true },
+        None => crate::Requires { ci: true, up_to_date: true, pull_request: true },
     };
     let temper_dir = temper_dir::fact(d, row, pending);
     let updates = requires.up_to_date || temper_dir == change::TemperDir::Update;

@@ -48,6 +48,9 @@ fn card(rule: &settings::LandingRule, kind: u32, number: u32, inputs: &ways::Inp
         covering = bytes::concat(&[&covering, b", where a change touches ", &ways::set_names(rule, &inputs.sets)]);
     }
     facts.push(fact(b"Covers", &covering)).expect("rule facts");
+    if !rule.pull_request {
+        facts.push(fact(b"Landing", b"No pull request")).expect("rule facts");
+    }
     let mut asks = Box::from(b"".as_slice());
     if rule.ci {
         asks = b"CI".as_slice().into();

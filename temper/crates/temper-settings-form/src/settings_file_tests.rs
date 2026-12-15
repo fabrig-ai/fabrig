@@ -171,7 +171,7 @@ fn encode_file(value: &c::Charter, out: &mut Encoder) {
     out.object_end();
 }
 
-const LANDING: &[u8] = br#"{"pattern":{"segments":["666f726765"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":false,"up_to_date":true,"gates":[{"number":2,"blocking":true,"freshness":"clean"}],"approvals":[{"role":3,"people":1,"freshness":"exact"}]}"#;
+const LANDING: &[u8] = br#"{"pattern":{"segments":["666f726765"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":false,"up_to_date":true,"pull_request":true,"gates":[{"number":2,"blocking":true,"freshness":"clean"}],"approvals":[{"role":3,"people":1,"freshness":"exact"}]}"#;
 const DEPLOYMENT_RULE: &[u8] = br#"{"kind":"landing-rule","number":1}"#;
 const PROJECT_RULE: &[u8] = br#"{"kind":"landing-rule","project":7,"number":2}"#;
 const TEMPLATE_GOAL: &[u8] = br#"{"kind":"template-goal","number":4}"#;
@@ -292,6 +292,22 @@ fn temper_kinds_round_trip_from_file_to_shown_json() {
     }
 }
 const RUN_CONFINEMENT: &[u8] = br#"{"kind":"run-confinement"}"#;
+
+#[test]
+fn a_rule_form_keeps_the_pull_request_choice() {
+    use temper_client_protocol_wire::v1 as w;
+    const MEMBERS: &[u8] = br#"{"pattern":{"segments":["666f726765"],"last":{"exact":"6d61696e"}},"enforce":true,"ci":false,"up_to_date":false"#;
+    const ARRAYS: &[u8] = br#", "gates":[], "approvals":[]}"#;
+    for (member, expected) in [(b"".as_slice(), true), (br#", "pull_request":false"#, false)] {
+        let text = kind_file(DEPLOYMENT_RULE, &joined(&[MEMBERS, member, ARRAYS]));
+        let items = file::decode(&text, &Limits::standard()).expect("rule form accepts an optional boolean");
+        let item = items.get(0).expect("one rule");
+        let c::SettingEdit::Set(set) = &item.edit else { panic!("set rule") };
+        let c::SettingValue::Application(bytes) = &set.value else { panic!("rule bytes") };
+        let rule = w::LandingRule::decode(&w::CEILINGS, &mut skein_lib::Reader::new(bytes)).unwrap();
+        assert_eq!(rule.pull_request, expected);
+    }
+}
 
 #[test]
 fn run_confinement_form_requires_an_unadorned_numeric_array() {

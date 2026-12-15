@@ -570,6 +570,7 @@ fn setting_row(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             enforce: rng.below(2) == 0,
             ci: rng.below(2) == 0,
             up_to_date: rng.below(2) == 0,
+            pull_request: rng.below(2) == 0,
             gates: Box::new([s::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Exact }]),
             approvals: Box::new([s::RuleApproval { role: 1, people: 2, freshness: forge::JudgeFreshness::Clean }]),
         })

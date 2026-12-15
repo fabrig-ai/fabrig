@@ -87,6 +87,45 @@ fn owner_facts() -> super::ProjectFacts {
 }
 
 #[test]
+fn a_rule_card_names_only_the_direct_landing() {
+    use jig_domain_core_vocabulary::people::Kind;
+    use temper_engine_forge_world::{REPO, World};
+
+    const PROJECT: u32 = 5;
+    const RULE_NUMBER: u32 = 1;
+    const RULE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'main' }\nenforce = true\nci = false\nup_to_date = false\npull_request = ";
+    for (pull_request, expected) in [(true, None), (false, Some(b"No pull request".as_slice()))] {
+        let mut world = World::new(21);
+        world.adopt();
+        world.store_before_restart(forge::Stored::DotTemperRevision(forge::DotTemperRevision {
+            project: PROJECT,
+            number: 1,
+            home: REPO,
+            commit: Some([1; 32]),
+            method: true,
+            delivery_hook: false,
+            files: Box::new([forge::DotTemperFile {
+                path: b".temper/landing.toml".as_slice().into(),
+                bytes: skein_lib::bytes::concat(&[RULE, if pull_request { b"true\n" } else { b"false\n" }]),
+            }]),
+            roles: Box::default(),
+            observed: 1,
+            refused: None,
+        }));
+        world.restart();
+        let view = super::rule::rule_card(&owner_facts(), world.domain(), PROJECT, Kind::Person, 2, RULE_NUMBER);
+        let ways::View::Rule { card, .. } = view else { panic!("a card for the project's rule") };
+        let mut landing = None;
+        for fact in &card.facts {
+            if fact.label.as_ref() == b"Landing" {
+                landing = Some(fact.value.as_ref());
+            }
+        }
+        assert_eq!(landing, expected);
+    }
+}
+
+#[test]
 fn a_ways_document_draws_the_classes_from_the_home_or_stock() {
     use jig_domain_core_vocabulary::people::Kind as Reader;
     use temper_engine_forge_world::{REPO, World};

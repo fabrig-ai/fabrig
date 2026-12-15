@@ -227,7 +227,7 @@ fn a_change_cold_without_gate_models_defaults_them_to_none() {
     row.way_policy = Some(Box::new(fixtures::recorded_way_policy()));
     let stored = fixtures::change_cold(row.clone());
     row.way_policy.as_mut().unwrap().gates[0].llm = None;
-    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -250,7 +250,7 @@ fn a_change_cold_at_the_previous_way_layout_keeps_the_old_gate_and_path_rules() 
     way.gates[0].freshness = Freshness::Exact;
     way.gates[0].lens = None;
     way.rules[0].unless_only = false;
-    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -274,7 +274,7 @@ fn a_change_cold_keeps_its_review_limit_and_defaults_it_at_the_previous_layout()
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     assert_eq!(crate::records::decode(&crate::records::encode(&stored), &bounds).unwrap(), stored);
     row.way_policy.as_mut().unwrap().gates[0].max_verdicts = None;
-    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -294,7 +294,7 @@ fn a_change_cold_at_the_layout_before_shares_defaults_all_three_way_fields_to_no
     way.way = None;
     way.priority = None;
     way.share = None;
-    assert_eq!(read_earlier_change_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
+    assert_eq!(read_earlier_layout(&before, b"change_cold", &stored), fixtures::change_cold(row));
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn change_recipe_records_default_at_the_previous_layout_and_keep_names_now() {
         (b"change_cold".as_slice(), d::Stored::ChangeCold(Box::new(cold)), d::Stored::ChangeCold(Box::new(old_cold))),
         (b"change_hot", d::Stored::ChangeHot(Box::new(hot)), d::Stored::ChangeHot(Box::new(old_hot))),
     ] {
-        assert_eq!(read_earlier_change_layout(&before, kind, &current), expected_old);
+        assert_eq!(read_earlier_layout(&before, kind, &current), expected_old);
         restored.push(crate::records::decode(&crate::records::encode(&current), &bounds).unwrap());
     }
     let (Some(d::Stored::ChangeCold(cold)), Some(d::Stored::ChangeHot(hot))) = (restored.pop(), restored.pop()) else {
@@ -367,7 +367,7 @@ fn recorded_doing_round_trips_and_defaults_at_the_previous_layout() {
             .zip(old)
     {
         assert_eq!(crate::records::decode(&crate::records::encode(&current), &bounds).unwrap(), current);
-        assert_eq!(read_earlier_change_layout(&before, kind, &current), expected);
+        assert_eq!(read_earlier_layout(&before, kind, &current), expected);
     }
 }
 
@@ -394,7 +394,7 @@ fn store_layout() -> &'static str {
     crate::OWNER_SET.families.iter().find(|family| family.name == "temper-store").unwrap().current
 }
 
-fn read_earlier_change_layout(
+fn read_earlier_layout(
     before: &str,
     part: &[u8],
     stored: &temper_engine_domain_forge::Stored,
@@ -420,6 +420,25 @@ fn read_earlier_change_layout(
     read_old.convert(earlier.as_slice(), &mut current, &mut work).unwrap();
     let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
     crate::records::decode(current.as_slice(), &bounds).unwrap()
+}
+
+#[test]
+fn a_stored_rule_without_the_field_asks_a_pull_request() {
+    use temper_engine_domain_forge_vocabulary::{Stored, settings as d};
+
+    let rule = store_layout().lines().find(|line| line.starts_with("record LandingRule {")).unwrap();
+    let (prior, _) = rule.split_once(" pull_request: bool").expect("the field is last in the record");
+    let before = store_layout().replace(rule, &[prior, " }"].concat());
+    let at = |pull_request| {
+        Stored::Setting(d::SettingRow {
+            key: d::SettingKey { kind: 1, scope: 0, number: 1, slot: d::SettingSlot::Change },
+            edit: d::Edit::Set(d::SizedValue {
+                size: 128,
+                value: d::Value::Rule(d::LandingRule { up_to_date: false, pull_request, ..super::settings::rule() }),
+            }),
+        })
+    };
+    assert_eq!(read_earlier_layout(&before, b"setting", &at(false)), at(true));
 }
 
 #[test]
@@ -527,7 +546,7 @@ fn an_earlier_close_refusal_has_no_retained_names() {
     row.close_failures = Some(CloseFailures { names: Box::new([b"check::failed".as_slice().into()]), more: 0 });
     let stored = fixtures::change_hot(row);
     let expected = fixtures::change_hot(fixtures::refused_close_row());
-    assert_eq!(read_earlier_change_layout(&before, b"change_hot", &stored), expected);
+    assert_eq!(read_earlier_layout(&before, b"change_hot", &stored), expected);
 }
 
 #[test]
@@ -539,7 +558,7 @@ fn an_earlier_close_refusal_has_no_projection_fence() {
     row.close_refresh = Some(CloseRefresh::Preparing { since: skein_lib::Wall::EPOCH });
     let stored = fixtures::change_hot(row);
     let expected = fixtures::change_hot(fixtures::refused_close_row());
-    assert_eq!(read_earlier_change_layout(&before, b"change_hot", &stored), expected);
+    assert_eq!(read_earlier_layout(&before, b"change_hot", &stored), expected);
 }
 
 #[test]
@@ -1717,7 +1736,7 @@ fn a_copy_offer_written_before_preliminary_landing_defaults_to_none() {
     copy.offer_head = offer.commit;
     copy.next_offer = 2;
     copy.offers = Box::new([d::CopyExitOffer { offer: offer.clone(), saves_after: 0 }]);
-    let read = read_earlier_change_layout(&layout, b"copy", &d::Stored::Copy(Box::new(copy.clone())));
+    let read = read_earlier_layout(&layout, b"copy", &d::Stored::Copy(Box::new(copy.clone())));
     offer.landing = None;
     copy.offers = Box::new([d::CopyExitOffer { offer, saves_after: 0 }]);
     assert_eq!(read, d::Stored::Copy(Box::new(copy)));

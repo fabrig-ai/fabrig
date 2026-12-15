@@ -2927,6 +2927,7 @@ fn forge_proposal_show_uses_application_state_and_common_line_form() {
             }),
             "{text}"
         );
+        assert!(line.contains("\"pull_request\":true"), "{line}");
     }
 }
 #[test]

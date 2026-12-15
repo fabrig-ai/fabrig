@@ -261,6 +261,7 @@ fn walk_configuration(limits: &engine::Limits) -> engine::Config {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     });

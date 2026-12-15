@@ -2616,6 +2616,7 @@ fn questioning_config(seed: u64) -> engine::Config {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         pattern: authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: authority::Last::Open(Box::default()),

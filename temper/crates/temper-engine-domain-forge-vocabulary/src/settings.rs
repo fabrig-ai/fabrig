@@ -101,6 +101,7 @@ impl Kind {
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the rule keeps each boolean from the settings record")]
 pub struct LandingRule {
     pub pattern: GatePattern,
     pub enforce: bool,
@@ -109,6 +110,7 @@ pub struct LandingRule {
     pub gates: Box<[RuleGate]>,
     pub approvals: Box<[RuleApproval]>,
     pub sets: Box<[u8]>,
+    pub pull_request: bool,
 }
 
 /// The stock's project rule 1 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
@@ -123,6 +125,7 @@ pub fn stock_project_rule() -> LandingRule {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::default(),
         approvals: Box::default(),
     }
@@ -1033,6 +1036,12 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
     if rule_checks::approvals(&rule.approvals, bounds).is_some() {
         return Err(Refusal::Approvals);
     }
+    if !rule.pull_request && rule.ci {
+        return Err(Refusal::Landing { field: b"`ci`", rule: rule_checks::CI_WITHOUT_PULL_REQUEST });
+    }
+    if !rule.pull_request && rule.up_to_date {
+        return Err(Refusal::Landing { field: b"`up_to_date`", rule: rule_checks::UPDATE_WITHOUT_PULL_REQUEST });
+    }
     if !rule.sets.is_empty() {
         return Err(Refusal::RuleSets);
     }
@@ -1067,16 +1076,17 @@ pub struct HeldRules {
 /// (temper/docs/design/domain/forge/change/gates.md, 2).
 #[must_use]
 pub fn requires(held: &[Held], repository: &Repository, branch: &[u8], touched: Touched) -> Requires {
-    let mut result = Requires { ci: false, up_to_date: false };
+    let mut result = Requires { ci: false, up_to_date: false, pull_request: false };
     let mut covered = false;
     for held in held {
         if covers(&held.rule, repository, branch, touched) {
             covered = true;
             result.ci |= held.rule.ci;
             result.up_to_date |= held.rule.up_to_date;
+            result.pull_request |= held.rule.pull_request;
         }
     }
-    if covered { result } else { Requires { ci: true, up_to_date: true } }
+    if covered { result } else { Requires { ci: true, up_to_date: true, pull_request: true } }
 }
 
 /// Defaults, changes, proposals and replaced values (jig/docs/design/domain/connectors.md, 17).

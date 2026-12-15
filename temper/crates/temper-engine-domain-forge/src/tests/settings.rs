@@ -30,9 +30,9 @@ const PROJECT: u32 = 1;
 const FIRST_RULE: u32 = 1;
 const GATE: RuleGate = RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Exact };
 const APPROVAL: RuleApproval = RuleApproval { role: 0, people: 1, freshness: JudgeFreshness::Clean };
-const BOTH: Requires = Requires { ci: true, up_to_date: true };
-const NEITHER: Requires = Requires { ci: false, up_to_date: false };
-const CI: Requires = Requires { ci: true, up_to_date: false };
+const BOTH: Requires = Requires { ci: true, up_to_date: true, pull_request: true };
+const NEITHER: Requires = Requires { ci: false, up_to_date: false, pull_request: true };
+const CI: Requires = Requires { ci: true, up_to_date: false, pull_request: true };
 
 fn rule(pattern: GatePattern, asks: Requires) -> LandingRule {
     LandingRule {
@@ -41,6 +41,7 @@ fn rule(pattern: GatePattern, asks: Requires) -> LandingRule {
         enforce: true,
         ci: asks.ci,
         up_to_date: asks.up_to_date,
+        pull_request: asks.pull_request,
         gates: Box::new([]),
         approvals: Box::new([]),
     }
@@ -105,6 +106,7 @@ fn judge_accepts_rules_within_their_bounds() {
     let base = bounded_item();
     let rows = [
         ("deployment first", base.clone(), Ok(())),
+        ("deployment without a pull request", with_rule(LandingRule { pull_request: false, ..goal_rule() }), Ok(())),
         ("deployment last", Item { number: BOUNDS.landing_rules, ..base.clone() }, Ok(())),
         (
             "project first",
@@ -133,6 +135,19 @@ fn judge_accepts_rules_within_their_bounds() {
         (u32::MAX, None),
     ] {
         assert_eq!(Kind::of(number), expected, "kind {number}");
+    }
+}
+
+#[test]
+fn a_kind_one_rule_without_pull_request_refuses_both_waits() {
+    for (ci, up_to_date, expected) in [
+        (true, false, b"`ci`: a rule with pull_request = false asks no CI; CI runs on pull requests".as_slice()),
+        (false, true, b"`up_to_date`: a rule with pull_request = false asks no update; an update is a pull request's"),
+    ] {
+        let item = with_rule(LandingRule { ci, up_to_date, pull_request: false, ..goal_rule() });
+        let refusal =
+            judge(&item, &BOUNDS).expect_err("a deployment rule cannot ask either wait without a pull request");
+        assert_eq!(refusal.words().as_ref(), expected);
     }
 }
 
@@ -394,7 +409,7 @@ fn requires_reads_rules_that_do_not_enforce() {
         (
             "update advice",
             LandingRule { enforce: false, ci: false, up_to_date: true, ..main_rule() },
-            Requires { ci: false, up_to_date: true },
+            Requires { ci: false, up_to_date: true, pull_request: true },
         ),
         ("neither advice", LandingRule { enforce: false, ci: false, up_to_date: false, ..main_rule() }, NEITHER),
     ];

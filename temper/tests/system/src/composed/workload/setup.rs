@@ -46,6 +46,7 @@ pub(super) fn config(seed: u64, park_cell: bool) -> engine::Config {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         pattern: jig_domain_authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: jig_domain_authority::Last::Open(Box::default()),

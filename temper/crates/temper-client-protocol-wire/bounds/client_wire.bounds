@@ -385,7 +385,7 @@ LandingPanel: ceilings encoded=567556 decoded=576192; at_most(3) encoded=2296 de
 LandingPattern: ceilings encoded=69705 decoded=69888; at_most(3) encoded=33 decoded=60
 LandingPhase: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 LandingRound: ceilings encoded=107642 decoded=109120; at_most(3) encoded=446 decoded=558
-LandingRule: ceilings encoded=70686 decoded=71174; at_most(3) encoded=96 decoded=123
+LandingRule: ceilings encoded=70687 decoded=71174; at_most(3) encoded=97 decoded=123
 LandingSearch: ceilings encoded=103998 decoded=105536; at_most(3) encoded=377 decoded=549
 LandingSettlement: ceilings encoded=32809 decoded=32896; at_most(3) encoded=30 decoded=57
 LandingStep: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
