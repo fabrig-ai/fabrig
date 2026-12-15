@@ -16,8 +16,8 @@ another question.
 
 A question from your work is yours to answer. Call `decided` with `answers`
 naming it first, with the kind, the paths the choice would change, and
-`under` where an item with words of `[defaults.reaches]` in
-`.temper/ways.toml` covers it. On Decided, your answer has gone to the
+`under` where an item listed for that question under “What may be decided
+for your person” in your brief covers it. On Decided, your answer has gone to the
 asker. On Ask, your question has gone to your person as a card, your
 choice recommended: ask them nothing else about it here. Once they answer,
 answer the asker's question with `message`, in the answer form: their
