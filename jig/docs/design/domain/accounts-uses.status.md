@@ -2,6 +2,9 @@
 
 2026-12-15. Where the tree's code lags or departs from [accounts-uses.md](accounts-uses.md).
 
+- **Not yet:** 1.3: the creator's account as the ladder's first step for a main left to the charter, a phase with none of its LLM provider waiting for it with `Provider`, and an account named with the main left checked without the main's LLM provider [in flight: change 41186].
+- **Not yet:** 1.3: sub-agents a choice leaves, under a charter with no list, its phase's order's models but the run's main, whoever gave it [in flight: change 41180].
+
 
 Section 1.3's `Core::account_llm` is present: it names the charter's
 first offered model for the account, else its first serving candidate,
