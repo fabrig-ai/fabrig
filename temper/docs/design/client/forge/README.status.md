@@ -84,4 +84,3 @@ stale-proof count draws nothing; a positive count remains (`../web/public.md`,
 
 - **Not yet:** 4.1: *Its size* on Needs you's and Home's cards, and on a phone [in flight: change 535].
 - **Not yet:** 4.1: the joined world's approval card showing the fake forge's size [in flight: change 536].
-- **Not yet:** 2.2: a change with no pull request, and every change's head's checks [in flight: change 41041].

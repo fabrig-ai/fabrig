@@ -21,4 +21,3 @@
   advice, including the help page and stock charters, have scripted coverage
   alone; whether real producers and their answerers now read the tree rightly
   awaits that replay, as the request's `walk = false` leaves it.
-- **Not yet:** 1: `Admit`'s merge base and `finish` hook for a change's checked delivery [in flight: change 41031].

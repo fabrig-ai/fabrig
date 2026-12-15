@@ -85,7 +85,3 @@
     on.
 
 - **Not yet:** 2: the pull request's size kept with the approval evidence at its head [in flight: change 534].
-- **Not yet:** 2: `Requires`' `pull_request` [in flight: change 41028].
-- **Not yet:** 2: requirements 5 and 6 judged at a land job's delegation for a change with no pull request [in flight: change 41037].
-- **Not yet:** 2: a change with no pull request's approvals asked and counted in temper [in flight: change 41039].
-- **Not yet:** 2 and 3: the stock's rules 1 and 2 [in flight: change 41043].

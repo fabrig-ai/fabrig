@@ -15,4 +15,3 @@
   every worker of an earlier build, whose prepare the request keeps
   landing. Nothing of a person's changes: a squash keeps its head's
   trailers, and no list of commits is read for them.
-- **Not yet:** 1.2: no `Pull-request:` trailer for a member with no pull request, and the land job's one member [in flight: change 41029].

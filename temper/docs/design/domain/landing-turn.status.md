@@ -11,4 +11,3 @@
 - **Departs:** 1: `turn` is refused for every repository on GitHub
   (`temper-engine-domain-forge/src/landing.rs`, `project_landing`), not only
   where temper cannot fast-forward main, because GitHub's turn is not built.
-- **Not yet:** 1: a turn with no pull request, by the land job [in flight: change 41038].

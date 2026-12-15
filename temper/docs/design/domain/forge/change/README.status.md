@@ -128,4 +128,3 @@ a change's merge job from the engine through its worker to the fake forge
   -  participating objects and external merges remain `../README.status.md`, 7.
   -  upstream contributions remain `../README.status.md`, 8.
   -  the rule-change gate stories remain `gates.status.md`, 3.
-- **Not yet:** 2: a change with no pull request, with no opening and no checking (`direct.md`) [in flight: change 41036].

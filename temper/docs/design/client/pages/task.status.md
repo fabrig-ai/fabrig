@@ -38,4 +38,3 @@ read's head explicit.
   `CHATBAR`, and they stand renamed `AGENT_PAGE` and `TASKBAR`, with `ENTRY` and
   `COMPOSER_AREA` kept, because an agent's task's page still draws them and the
   request keeps to chats' pages.
-- **Not yet:** 3: a change with no pull request, and every change's head's checks [in flight: change 41041].

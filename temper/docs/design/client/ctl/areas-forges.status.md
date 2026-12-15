@@ -10,4 +10,3 @@
   protection and `repository adopt`'s warning. Giving the bot admin would
   let its tokens change protection; reading through the site admin remains
   deferred in `README.md`, section 11.
-- **Not yet:** 1: `change show` of a change with no pull request, and every change's head's checks [in flight: change 41041].

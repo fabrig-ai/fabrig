@@ -22,4 +22,3 @@ workspace; the other charters keep their repository selection.
   forge's step (jig's `domain/root.md`, 6). Those cases need the root's
   assembled values, core task and party state, retained replies or
   journal (`root-translation.md`, 1). The rest use the forge's own edge.
-- **Not yet:** 1: a change with no pull request's landed result [in flight: change 41037].
