@@ -161,6 +161,20 @@ pub(in crate::codec) fn wire_charter(value: &c::Charter) -> w::Charter {
         hosts: wire_setting_hosts(&value.hosts),
         spend: value.spend,
         wake: super::wire_wake_policy(&value.wake),
+        subagents: wire_optional_models(value.subagents.as_ref()),
+        later: value.later.as_ref().map(wire_charter_later),
+    }
+}
+
+fn wire_optional_models(values: Option<&List<c::SettingModel>>) -> Option<List<w::SettingModel>> {
+    values.map(|values| list(values.iter().map(wire_setting_model)))
+}
+
+fn wire_charter_later(value: &c::CharterLater) -> w::CharterLater {
+    w::CharterLater {
+        model: wire_setting_model(&value.model),
+        alternatives: list(value.alternatives.iter().map(wire_setting_model)),
+        subagents: wire_optional_models(value.subagents.as_ref()),
     }
 }
 
@@ -489,16 +503,6 @@ fn wire_catalogue(value: &c::CatalogueEntry) -> w::CatalogueEntry {
 }
 
 pub(in crate::codec) fn wire_overlay(value: &c::Overlay) -> w::Overlay {
-    let alternatives = match &value.alternatives {
-        Some(items) => {
-            let mut alternatives = List::with_capacity(items.len());
-            for item in items {
-                alternatives.push(wire_setting_model(item)).expect("same capacity");
-            }
-            Some(alternatives)
-        }
-        None => None,
-    };
     let documents = match &value.documents {
         Some(items) => {
             let mut documents = List::with_capacity(items.len());
@@ -537,7 +541,9 @@ pub(in crate::codec) fn wire_overlay(value: &c::Overlay) -> w::Overlay {
         call_timeout: value.call_timeout,
         spend: value.spend,
         model: value.model.as_ref().map(wire_setting_model),
-        alternatives,
+        alternatives: wire_optional_models(value.alternatives.as_ref()),
+        subagents: value.subagents.as_ref().map(|values| wire_optional_models(values.as_ref())),
+        later: value.later.as_ref().map(|value| value.as_ref().map(wire_charter_later)),
         documents,
         parts,
         tools: value.tools,

@@ -64,6 +64,106 @@ fn settings_requests_reach_the_core_and_keep_its_stale_fact() {
 }
 
 #[test]
+fn client_changes_can_clear_the_default_later_phase_and_set_subagents() {
+    use jig_client::{Answered, Ask, Asker, Handle, Key, Outcome, Readable, Readout, contract as c};
+    use jig_client_protocol_world::{client::Story, fixtures::SEED};
+    use skein_lib::{Duration, List};
+
+    const WAIT: Duration = Duration::from_secs(1);
+    const SETTING: c::Setting = c::Setting::Charter(c::SettingNumber { number: 1 });
+    let mut story = Story::live_deployment_with(SEED, |config, limits| {
+        limits.engine.run_bytes = 1024;
+        let policy = &mut config.core.defaults.charters[0].policy;
+        policy.later = Some(Box::new(jig_domain_contract::settings::CharterLater {
+            model: policy.model.clone(),
+            alternatives: Box::default(),
+            subagents: None,
+        }));
+    });
+    let read = |story: &mut Story, number, revision| {
+        let handle = Handle { asker: Asker::JIG, number };
+        story.read(
+            handle,
+            Readable::Jig(c::Read::Setting(c::ReadSetting {
+                setting: SETTING,
+                revision,
+                proposal: None,
+                project: None,
+            })),
+        );
+        assert!(story.run_until(|s| !s.pages(handle).is_empty(), WAIT));
+        let answer = story.pages(handle).pop();
+        let Some(Readout::Jig(c::ReadResult::Value(c::ReadValue::Setting(document)))) = answer else {
+            panic!("current charter document: {answer:?}")
+        };
+        let Some(c::SettingValue::Charter(charter)) = document.value else { panic!("current charter") };
+        assert_eq!(document.revision, revision);
+        charter
+    };
+    let change = |story: &mut Story, number, against, value| {
+        let key = Key { asker: Asker::JIG, number };
+        story.send(
+            key,
+            Ask::Jig(Box::new(c::Ask::ChangeSettings(c::ChangeSettings {
+                against,
+                items: List::from_boxed(Box::new([c::SettingItem {
+                    setting: SETTING,
+                    edit: c::SettingEdit::Set(c::SettingSet { value }),
+                }])),
+                running: c::Running::Stays,
+            }))),
+        );
+        assert!(story.run_until(|s| !s.answered(key).is_empty(), WAIT));
+        let revision = against + 1;
+        assert_eq!(
+            story.answered(key),
+            [Outcome::Answered(Answered::Jig(c::Answer::Done(c::Outcome::SettingsChanged(
+                c::OutcomeSettingsChanged { revision }
+            ),)))]
+        );
+        revision
+    };
+
+    let revision = 1;
+    let default = read(&mut story, 1, revision);
+    assert!(default.later.is_some());
+    assert_eq!(default.subagents, None);
+    let overlay = c::Overlay {
+        rest: None,
+        model: None,
+        alternatives: None,
+        inspect: None,
+        modify: None,
+        shell: None,
+        agents: None,
+        tools: None,
+        hosts: None,
+        waiting: None,
+        resume: None,
+        turns: None,
+        time: None,
+        reserve_turns: None,
+        reserve_time: None,
+        call_timeout: None,
+        spend: None,
+        documents: None,
+        instructions: jig_client_kit::stories::text(b""),
+        parts: List::with_capacity(0),
+        subagents: None,
+        later: Some(None),
+    };
+    let revision = change(&mut story, 2, revision, c::SettingValue::Overlay(Box::new(overlay)));
+    let mut charter = read(&mut story, 3, revision);
+    assert_eq!(charter.later, None);
+
+    let subagents = List::from_boxed(Box::new([charter.model.clone()]));
+    charter.subagents = Some(subagents.clone());
+    let revision = change(&mut story, 4, revision, c::SettingValue::Charter(charter));
+    let charter = read(&mut story, 5, revision);
+    assert_eq!(charter.subagents, Some(subagents));
+}
+
+#[test]
 fn a_settings_change_naming_an_effort_no_model_offered_is_answered_refused() {
     use jig_client::{Answered, Ask, Asker, Handle, Key, Latest, Outcome, Watchable, contract as c};
     use jig_client_protocol_world::{client::Story, fixtures as world};

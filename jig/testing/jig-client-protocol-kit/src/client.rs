@@ -577,11 +577,21 @@ impl Story {
     }
     #[must_use]
     pub fn live_deployment(seed: u64) -> Self {
+        Self::live_deployment_with(seed, |_, _| {})
+    }
+
+    /// A signed-in deployment owner with a test's deployment configuration and limits.
+    #[must_use]
+    pub fn live_deployment_with(
+        seed: u64,
+        edit: impl FnOnce(&mut jig_test_domain::Config, &mut jig_test_domain::Limits),
+    ) -> Self {
         let mut limits = fixtures::owner_limits();
         limits.engine.people.projects = 2;
-        let mut story = Self::bounded(seed, &limits);
-        story.sign_in();
-        assert!(story.run_until(|s| s.client.link().state == Link::Live, DEPLOYMENT_READY));
+        let mut config = jig_test_profile::config(seed);
+        edit(&mut config, &mut limits);
+        let mut story = Self::configured(seed, &limits, config);
+        story.sign_in_ready();
         story.grant_deployment_role();
         story
     }

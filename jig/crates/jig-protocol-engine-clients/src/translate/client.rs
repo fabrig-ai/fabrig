@@ -203,7 +203,9 @@ pub(crate) use super::settings::{
     charter as charter_to_record, charter_from_record as charter_to_domain, head as revision_head_to_record,
 };
 pub(crate) use super::settings::{
-    overlay_to_domain, overlay_to_record, provider_address_to_domain, provider_address_to_record,
+    charter_document as charter_document_to_record, charter_document_from_record as charter_document_to_domain,
+    model as setting_model_to_record, model_from_record as setting_model_to_domain, provider_address_to_domain,
+    provider_address_to_record,
 };
 
 #[cfg_attr(

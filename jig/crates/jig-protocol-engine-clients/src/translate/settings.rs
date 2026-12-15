@@ -11,11 +11,11 @@ use skein_lib::{List, Writer};
 mod change;
 mod overlay;
 pub(crate) use change::{
-    catalogue_from_record, charter_document_from_record, charter_from_record, model_from_record, policy_from_record,
-    rules_from_record, template_from_record,
+    catalogue_from_record, charter_from_record, model_from_record, policy_from_record, rules_from_record,
+    template_from_record,
 };
 pub(crate) use change::{change, proposed};
-pub(crate) use overlay::{overlay_to_domain, overlay_to_record};
+pub(crate) use overlay::{charter_document, charter_document_from_record};
 
 /// A field that could not be decoded or resolved against deployment models.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,23 +131,19 @@ pub(crate) fn charter(value: &core::Charter) -> Result<w::Charter, w::Problem> {
         reserve_time: policy.reserve_time,
         model: model(&policy.model)?,
         alternatives,
+        subagents: match &policy.subagents {
+            Some(values) => Some(models(values)?),
+            None => None,
+        },
+        later: match &policy.later {
+            Some(value) => Some(mapped::charter_later_to_record(value)?),
+            None => None,
+        },
         call_timeout: policy.call_timeout,
         tools: super::convert::tools_to_record(&policy.tools),
         hosts: mapped::setting_hosts_to_record(&value.hosts),
         spend: value.spend,
         wake: owner::wake(value.wake),
-    })
-}
-pub(crate) fn charter_document(value: &core::Document) -> Result<w::CharterDocument, w::Problem> {
-    let mut name = List::with_capacity(super::count(value.name.segments.len())?);
-    for segment in &value.name.segments {
-        name.push(segment.clone()).expect("segment count");
-    }
-    Ok(w::CharterDocument {
-        connector: value.connector,
-        name,
-        path: value.path.clone(),
-        heading: value.heading.clone(),
     })
 }
 fn authority(value: &a::Authority, models: &[crate::Model], limits: &w::Limits) -> Result<w::Authority, w::Problem> {

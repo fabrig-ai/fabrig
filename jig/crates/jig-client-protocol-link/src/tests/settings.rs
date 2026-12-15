@@ -810,6 +810,33 @@ fn application_items_and_states_round_trip_without_treating_bytes_as_text() {
 }
 
 #[test]
+fn charter_phases_and_overlay_presence_cross_the_link() {
+    let c::SettingValue::Charter(mut charter) = values::settings_values().get(0).unwrap().clone() else {
+        panic!("charter fixture")
+    };
+    let named = |name| c::SettingModel { name: fixtures::text(name), ..charter.model.clone() };
+    let subagents = List::from_boxed(Box::new([named(b"sub-agent".as_slice())]));
+    let later = c::CharterLater {
+        model: named(b"later-main"),
+        alternatives: List::from_boxed(Box::new([named(b"later-alternative")])),
+        subagents: None,
+    };
+    charter.subagents = Some(subagents.clone());
+    charter.later = Some(later.clone());
+    assert_eq!(t::restore_charter(&t::wire_charter(&charter)), Ok(*charter));
+
+    let mut overlay = values::overlay();
+    let later = c::CharterLater { subagents: Some(subagents.clone()), ..later };
+    for subagents in [None, Some(None), Some(Some(subagents))] {
+        for later in [None, Some(None), Some(Some(later.clone()))] {
+            overlay.subagents = subagents.clone();
+            overlay.later = later;
+            assert_eq!(t::restore_overlay(&t::wire_overlay(&overlay)), Ok(overlay.clone()));
+        }
+    }
+}
+
+#[test]
 fn overlays_round_trip_whole_and_obey_each_list_and_text_bound() {
     let overlay = values::overlay();
     let limits = Limits::new(jig_client_domain::Limits { rows: 2, ..*fixtures::limits().client() }, 4).unwrap();

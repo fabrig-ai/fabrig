@@ -486,6 +486,8 @@ fn values() -> Vec<(c::Setting, c::SettingValue)> {
         (
             c::Setting::Charter(c::SettingNumber { number: 3 }),
             c::SettingValue::Charter(Box::new(c::Charter {
+                subagents: None,
+                later: None,
                 name: None,
                 parts: List::with_capacity(0),
                 rest: false,

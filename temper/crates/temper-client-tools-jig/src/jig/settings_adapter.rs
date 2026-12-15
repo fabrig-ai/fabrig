@@ -85,6 +85,8 @@ pub fn form_overlay(v: &c::Overlay) -> n::Overlay {
 }
 pub fn client_overlay(v: &n::Overlay) -> c::Overlay {
     c::Overlay {
+        subagents: None,
+        later: None,
         rest: v.rest,
         model: match &v.model {
             Some(v) => Some(client_setting_model(v)),
@@ -193,6 +195,8 @@ pub fn form_charter(v: &c::Charter) -> n::Charter {
 }
 pub fn client_charter(v: &n::Charter) -> c::Charter {
     c::Charter {
+        subagents: None,
+        later: None,
         name: v.name.clone(),
         parts: {
             let mut out = List::with_capacity(v.parts.len());
