@@ -256,6 +256,7 @@ fn the_stock_uses_the_projects_convention_or_the_goals_plan() {
             "world or file",
             "test kits'",
             "Never edit the draft's text",
+            "**Not yours:** the project's design documents",
         ] {
             assert!(!text.contains(phrase), "{}: project-specific rule {phrase:?}", file.name());
         }
@@ -271,6 +272,20 @@ fn the_stock_uses_the_projects_convention_or_the_goals_plan() {
         "- **Where what is built differs** from a design the project keeps, record it as its convention says; otherwise in your report note.",
     );
     assert!(charter.policy.instructions.ends_with(design.as_bytes()), "charter 5's design instructions");
+}
+
+#[test]
+fn the_goal_hears_its_projects_checks_through_delivery() {
+    let assembled = assembled_goal();
+    let instructions = core::str::from_utf8(&assembled.instructions).unwrap();
+    let writes = instructions.split("\n\n").find(|paragraph| paragraph.starts_with("**What you write:**")).unwrap();
+    assert!(writes.contains(concat!(
+        "Deliver at any point, even while g lands: the closer lands the new head. ",
+        "Run nothing: your `deliver` runs the project's `deliver` check where it has one; fix what it refuses and deliver again. ",
+        "A check the project's guide asks for that no hook runs is left to the landing's CI. ",
+        "Only the closer lands g and ends the goal.",
+    )));
+    assert!(!writes.contains("Run no build or test."));
 }
 
 #[test]
@@ -332,6 +347,14 @@ fn the_designer_keeps_a_lean_design_and_temporary_contracts() {
 }
 
 #[test]
+fn the_designer_needs_no_wake_mark_for_a_raised_result() {
+    let assembled = assembled_goal();
+    let designer = core::str::from_utf8(&assembled.parts.first().unwrap().text).unwrap();
+    let park = designer.lines().find(|line| line.starts_with("- **When you park,**")).unwrap();
+    assert!(park.contains("Only a question, answer, failure, change marked `wake` or raising lines, escalation, words or red wakes it: a change with something to report wakes it by itself, so mark none `wake` just for that."));
+}
+
+#[test]
 fn the_coordinator_prefers_fewer_concepts_and_corrects_the_design_on_results() {
     let assembled = assembled_goal();
     let questions = assembled.parts.iter().find(|part| part.reasons.contains(&Reasons::QUESTION)).unwrap();
@@ -341,14 +364,33 @@ fn the_coordinator_prefers_fewer_concepts_and_corrects_the_design_on_results() {
     let results = assembled.parts.iter().find(|part| part.reasons.contains(&Reasons::RESULT)).unwrap();
     let mut lines = core::str::from_utf8(&results.text).unwrap().lines();
     let ended = lines.find(|line| line.starts_with("- **A change ended**")).unwrap();
+    assert!(ended.starts_with("- **A change ended** (your last live one while you design, one marked `wake`, or one whose result raises lines):"));
     assert!(ended.ends_with("With nothing left to cut, park: the closer lands the goal."));
     let detail = lines.next().unwrap();
     assert!(detail.starts_with("- **Detail on demand:**"));
     assert_eq!(
         detail,
-        "- **Detail on demand:** if a finished change's report (including `## Left` and `## Simpler`) shows gaps or errors in design or spec, correct them before parking: design in design, shared shapes in the plan's `contracts.md` (or specs without a plan), the rest by `amend` to pending specs. Never dismiss this as outside acceptance: correct the design or record the mismatch as **How this project keeps design** says. Each correction goes in your note: what was missing or wrong, what showed it, and where it went."
+        "- **Detail on demand:** if a finished change's report (including `## Left` and `## Simpler`) or its raised lines show gaps or errors in design or spec, correct them before parking: design in design, shared shapes in the plan's `contracts.md` (or specs without a plan), the rest by `amend` to pending specs. Never dismiss this as outside acceptance: correct the design or record the mismatch as **How this project keeps design** says. Each correction goes in your note: what was missing or wrong, what showed it, and where it went."
+    );
+    assert_eq!(
+        lines.next(),
+        Some(
+            "- **Raised lines:** read every result that raises lines, under `Raised:` after its words. For each line, fix the design, record the departure as **How this project keeps design** says, or amend what follows, and note it in your report note as handled."
+        )
     );
     assert!(!core::str::from_utf8(&results.text).unwrap().contains("have its status say Not yet or Design departs"));
+}
+
+#[test]
+fn the_implementer_follows_the_projects_document_rules_and_raises_departures() {
+    let engine = engine(&generated());
+    let coder = engine.charters.iter().find(|charter| charter.number == 2).unwrap();
+    let instructions = core::str::from_utf8(&coder.policy.instructions).unwrap();
+    assert!(instructions.lines().any(|line| line == concat!(
+        "- **Documents follow the project's convention;** the design's decisions stay its designer's. ",
+        "Edit a document where your spec or the project's guide has you do so. ",
+        "In `finish`'s `raised`, one line each naming the document and section, give each place where what you built departs from the design or your spec, and each sentence you found false in a document you read; leave `raised` out when there is none.",
+    )));
 }
 
 #[test]
