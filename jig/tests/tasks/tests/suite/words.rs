@@ -1,4 +1,4 @@
-//! Directing words survive a committed read (domain/tasks/messages.md, 2).
+//! Directing words survive a committed read (domain/tasks/inbox.md, 1).
 use jig_domain_tasks::{self as tasks, *};
 use jig_tasks_world::{LIMITS, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::{Duration, Wall};

@@ -1,5 +1,5 @@
 //! Activation reasons and the messages an attempt is offered
-//! (jig/docs/design/domain/tasks/messages.md, 2, 3 and 6 and jig/docs/design/domain/tasks/proposals.md).
+//! (jig/docs/design/domain/tasks/inbox.md, 1, and jig/docs/design/domain/tasks/messages.md, 3 and 6 and jig/docs/design/domain/tasks/proposals.md).
 #![expect(
     clippy::disallowed_macros,
     clippy::disallowed_methods,

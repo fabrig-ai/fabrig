@@ -345,7 +345,7 @@ A change relays its agents' questions (N1).
   change's own page lists its open questions; with `foreman`, each
   question gets a foreman of its own, within the bound.
 - **Answers stay in the store:** the asked task's question positions and
-  the change's history (jig's `domain/tasks/messages.md`, 2). A ruling that
+  the change's history (jig's `domain/tasks/inbox.md`, 1). A ruling that
   concerns many changes becomes design: a designer's change into g, and
   amendments of the live changes it concerns.
 - **When G answers:** on each question, at once (N8).

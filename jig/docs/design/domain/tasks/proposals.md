@@ -164,7 +164,7 @@ proposed, what an action needs, and what an acceptance funds.
   leaves the holder's inbox with the decision, but its number stays a
   fence the run may name for the attempt it was offered to, until a
   turn's fence reaches it or the attempt ends; the turn is admitted,
-  taking nothing more for it (`messages.md`, 2). Only an entry offered to that
+  taking nothing more for it (`inbox.md`, 1). Only an entry offered to that
   attempt stays so: a fence naming one never offered is refused, as
   before.
 
@@ -205,13 +205,13 @@ decide it, its verdicts and its stall stay as 3 to 6 say.
   told apart by where it is kept, its wait at that task, as a question's
   are (`deferrals.md`, 2). A party holds none.
 - **Heard** when a committed fence of an attempt of its holder takes its
-  entry by its number among the attempt's exact offers (`messages.md`,
-  2, *Entries are read as messages are*), recorded in that decision with
+  entry by its number among the attempt's exact offers (`inbox.md`,
+  1, *Entries are read as messages are*), recorded in that decision with
   the attempt and the fence's wall instant as its receipt (`holdings.md`,
   4). The brief's showing it makes nothing heard, and what a run's parts
   cover never does.
 - **Unheard at a run's end,** it wakes its holder again, its kind among
-  the next run's reasons, as an unread entry does (`messages.md`, 2,
+  the next run's reasons, as an unread entry does (`inbox.md`, 1,
   *Refused or unread, a message stays*), whatever kinds that run was
   offered.
 - **Owed,** heard and neither decided nor deferred, it is **reminded** as

@@ -39,7 +39,7 @@ pub struct ProcedureTakes {
     pub questions: bool,
 }
 
-/// The shared inbox classification (domain/tasks/messages.md, sections 1–3).
+/// The shared inbox classification (domain/tasks/messages.md, section 1, and domain/tasks/inbox.md, section 1, and domain/tasks/messages.md, section 3).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum MessageFamily {
     Spoken(Spoken),
@@ -67,7 +67,7 @@ pub enum Hint {
     News { subscription: u64, class: NewsClass },
 }
 
-/// Control messages entering through reserved inbox room (domain/tasks/messages.md, 2).
+/// Control messages entering through reserved inbox room (domain/tasks/inbox.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Slot {
     EffectNotMade,
@@ -79,7 +79,7 @@ pub enum Slot {
     PersonStalled,
 }
 
-/// Messages with separately priced inbox slots (jig/docs/design/domain/tasks/lifecycle-endings.md, 1, and jig/docs/design/domain/tasks/messages.md, 2).
+/// Messages with separately priced inbox slots (jig/docs/design/domain/tasks/lifecycle-endings.md, 1, and jig/docs/design/domain/tasks/inbox.md, 1).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Separate {
     Amendment,
@@ -311,7 +311,7 @@ pub struct AgentPart {
     /// Latest newly admitted contiguous turn in the current attempt; `new` `Claim` starts at zero.
     pub turn: u32,
     /// Directing words and answers taken by a run but not recorded, in increasing message order
-    /// (jig/docs/design/domain/tasks/messages.md, 2).
+    /// (jig/docs/design/domain/tasks/inbox.md, 1).
     pub unrecorded: Box<[crate::KeptMessage]>,
     /// Some attempt of this task committed a turn, so its next preparation must read its transcript.
     pub ever_turned: bool,
@@ -1171,7 +1171,7 @@ pub enum Event {
     /// Release tasks held for budget when the deployment stops enforcing spend.
     ReleaseBudgetHolds,
     /// Record a live task's kept words. Root checks that the caller is its run
-    /// (jig/docs/design/domain/tasks/messages.md, 2).
+    /// (jig/docs/design/domain/tasks/inbox.md, 1).
     RecordWords {
         reply_to: ReplyTo,
         task: u64,
@@ -1990,7 +1990,7 @@ pub enum Event {
 pub enum Request {
     Card(Result<u64, crate::CardRefusal>),
     /// Numbers recorded, and numbers naming none of this task's unrecorded words or answers
-    /// (jig/docs/design/domain/tasks/messages.md, 2).
+    /// (jig/docs/design/domain/tasks/inbox.md, 1).
     WordsRecorded {
         reply_to: ReplyTo,
         task: u64,

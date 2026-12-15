@@ -32,7 +32,7 @@ cancel live delegates parks with no try spent (`run/ends.rs`,
 `a_program_finish_with_live_delegates_parks_without_a_try` shows with a
 scripted program.
 
-`README.md`, section 3 and `changes.md` and `messages.md`, sections 1, 2, 3 and 6 and `proposals.md` have no known gap in run reasons,
+`README.md`, section 3 and `changes.md` and `messages.md`, section 1, and `inbox.md`, section 1, and `messages.md`, sections 3 and 6 and `proposals.md` have no known gap in run reasons,
 their retention across kept continuations and retries, offered-message
 fences, or a run prepared again for every reason waiting at its claim.
 An entry left undecided is `proposals.status.md`'s. A choice's `later` is checked with

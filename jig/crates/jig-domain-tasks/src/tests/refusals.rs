@@ -55,7 +55,7 @@ fn merging_refused_news_retires_its_refusal_and_relays_the_new_hint() {
     assert!(relayed);
 }
 
-/// A repeat leaves the waiting news as it was (jig/docs/design/domain/tasks/messages.md, 2).
+/// A repeat leaves the waiting news as it was (jig/docs/design/domain/tasks/inbox.md, 1).
 #[test]
 fn repeating_refused_news_keeps_the_waiting_hint_without_relay() {
     let words = b"a";

@@ -530,7 +530,7 @@ fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
     }
 }
 
-// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/messages.md, 2).
+// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/inbox.md, 1).
 const STORED_WORDS_BYTES: u32 = 256;
 
 #[test]

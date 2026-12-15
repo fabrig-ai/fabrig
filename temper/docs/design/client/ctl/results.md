@@ -197,7 +197,7 @@ digest: task 7c1e09a2b44f0d13
   unread words (jig's `client/domain/contract/documents.md`, section 1),
   and is left out where it lists none: words a person, or a requesting
   task, sent that no run of the task has recorded (jig's
-  `domain/tasks/messages.md`, 2). Its line counts them, and one line
+  `domain/tasks/inbox.md`, 1). Its line counts them, and one line
   each follows, indented two spaces, oldest first: `message M`, `from`
   and the sender as `requester:` prints a requester (`you` for the
   party's own words), its wall in the text's form, `seen` where a run

@@ -236,7 +236,7 @@ the session by its `first` and saying which end it was.
   instructions its session's reasons chose, which keeps the cache, and is
   offered what those parts offer.
 - **A message the session doesn't offer** keeps its place in the inbox
-  (`messages.md`, 2 and 6): one whose kind wakes the task ends the session
+  (`inbox.md`, 1, and `messages.md`, 6): one whose kind wakes the task ends the session
   at that wake (Unoffered), and the run that follows, fresh, reads the
   parts for it; one that doesn't wake it waits for the next session.
 - **Another task under such a charter,** one that does not stand, reads
@@ -297,7 +297,7 @@ while they are there.
   while no talk is open, or by another member while one is, is refused.
 - **Refused:** a `Talk` to a task that does not stand, as no talk; one
   while another party's talk is open and not lapsed, naming that party;
-  and words a `Message` would refuse (`messages.md`, 2), as it refuses
+  and words a `Message` would refuse (`inbox.md`, 1), as it refuses
   them, with nothing opened.
 - **Its lines:** `TalkOpened { party }` as it opens, and
   `TalkEnded { party, lapsed }` as it ends, left or lapsed, each in the

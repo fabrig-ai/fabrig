@@ -199,8 +199,8 @@ A fence that commits after a settle reopens nothing (the same, 5).
   work: `You hold K findings not heard yet: finding P/N1, finding P/N2.`
   (`1 finding`), its subjects in order, cut to `tasks.message_bytes`
   with `and J more`. A repeat whose words are those of the merged news
-  still waiting changes nothing (`jig/docs/design/domain/tasks/messages.md`,
-  2); one that recovers what was lost may make the holder due, which is
+  still waiting changes nothing (`jig/docs/design/domain/tasks/inbox.md`,
+  1); one that recovers what was lost may make the holder due, which is
   its point. With no subscription to be had, nothing is sent: the
   holding's entry still offers it at the holder's next run.
 - **Six hours, then a person:** raised, a holding is shown to the

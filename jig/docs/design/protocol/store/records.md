@@ -275,7 +275,7 @@ catalogue.
   offer, and a pass-up's context on the offer, each a `droppable`
   option read as none (`../../domain/tasks/deferrals.md`, 7).
 - **Unrecorded words are kept with the inbox.** The tasks family keeps a
-  task's unrecorded words (`../../domain/tasks/messages.md`, 2), each a
+  task's unrecorded words (`../../domain/tasks/inbox.md`, 1), each a
   whole `Word` as the inbox keeps one, oldest first, and `words_woken`, a
   `u64`, 0 for none, never lowered, in the task's record
   (`../../domain/tasks/lifecycle.md`, 2). An added `InboxItem` variant
@@ -294,7 +294,7 @@ catalogue.
   member with default none: a store an earlier build wrote holds no
   mark, and a build before it drops one, the word kept.
 - **Kept answers beside them.** The answers a task keeps unrecorded
-  (`../../domain/tasks/messages.md`, 2) are stored in
+  (`../../domain/tasks/inbox.md`, 1) are stored in
   `TaskInterests.unrecorded_answers`, a list of whole `Word`s, oldest
   first, bounded as the inbox's list is: an added `droppable` member
   whose default is the empty list, so no version moves and no patch is

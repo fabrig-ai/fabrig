@@ -337,7 +337,7 @@ pub struct Passed {
 }
 
 /// One durable whole message in a task's bounded inbox
-/// (domain/tasks/messages.md, section 2).
+/// (domain/tasks/inbox.md, section 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Word {
     /// Root-issued commit-order message identity.
@@ -444,7 +444,7 @@ pub struct RecurringTemplate {
     pub overlap: RecurringOverlap,
 }
 
-/// One addressed word admitted to a task inbox (jig/docs/design/domain/tasks/messages.md, 2).
+/// One addressed word admitted to a task inbox (jig/docs/design/domain/tasks/inbox.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Message {
     pub task: u64,

@@ -139,7 +139,7 @@ impl Domain {
         }
     }
 
-    /// Open questions asked of this task, oldest first (domain/tasks/messages.md, 2).
+    /// Open questions asked of this task, oldest first (domain/tasks/inbox.md, 1).
     #[must_use]
     pub fn open_questions(&self, number: u64) -> List<OpenQuestion> {
         let Some(row) = record(self, number) else { return List::with_capacity(0) };
