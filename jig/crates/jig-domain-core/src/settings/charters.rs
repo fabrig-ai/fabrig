@@ -17,11 +17,13 @@ pub(crate) fn left_out(charter: &Charter, models: &[CatalogueModel], limits: &Li
 pub(crate) fn rebuild(current: &mut Current, limits: &Limits) {
     let models = super::catalogue::entries(current);
     current.resolved = Map::with_capacity(limits.tasks.charters);
+    current.named_orders = Map::with_capacity(limits.tasks.charters);
     for number in current.offered_charters() {
-        if let Some(charter) =
-            resolved(&current.made_charter(number, false, &[]).expect("offered charter"), &models, limits)
-        {
-            current.resolved.insert(number, charter).expect("checked charter count");
+        let charter = current.made_charter(number, false, &[]).expect("offered charter");
+        let (resolved, _, named) = with_named_orders(&charter, &models, limits);
+        if let Some(resolved) = resolved {
+            current.resolved.insert(number, resolved).expect("checked charter count");
+            current.named_orders.insert(number, named).expect("checked charter count");
         }
     }
 }
@@ -53,12 +55,18 @@ pub(crate) fn version_items(
             Some(given) if current.inherits_capabilities(number) => current.released_charter(number, given),
             Some(_) | None => current.made_charter(number, false, items),
         };
-        let after = match charter {
-            Some(charter) => resolved(&charter, &models, limits),
-            None => None,
+        let (after, named) = match charter {
+            Some(charter) => {
+                let (resolved, _, named) = with_named_orders(&charter, &models, limits);
+                (resolved, Some(named))
+            }
+            None => (None, None),
         };
         let before = current.resolved_charter(number).expect("offered resolution");
-        if after.as_ref() != Some(before) || reindexed(current, items, before) {
+        if after.as_ref() != Some(before)
+            || named.as_ref() != current.named_orders.get(&number)
+            || reindexed(current, items, before)
+        {
             result.push(Item { setting, edit: Edit::Set(value.clone()) }).expect("implicit charter items");
         }
     }
@@ -298,6 +306,15 @@ pub(crate) fn position(rows: &[crate::Model], model: &crate::Model) -> Option<u8
     None
 }
 
+pub(crate) fn run_charter_revision(row: &tasks::TaskRecord) -> u32 {
+    // Preparation can still have the previous attempt's pin.
+    if row.phase == tasks::Phase::Active(tasks::Active::Preparing) {
+        row.settings.task
+    } else {
+        row.settings.run.unwrap_or(row.settings.task)
+    }
+}
+
 impl Core {
     /// The value read by this live agent's run, or its task before preparation.
     pub(crate) fn charter_version(&self, task: u64) -> Option<fleet::Version> {
@@ -335,10 +352,7 @@ impl Core {
     #[must_use]
     pub fn charter_of(&self, task: u64) -> &Charter {
         let row = self.tasks.task(task).expect("live agent task");
-        // Preparation may still have the previous attempt's proof. It uses
-        // the task's charter, not that proof's charter or run revision.
-        let preparing = row.phase == tasks::Phase::Active(tasks::Active::Preparing);
-        let revision = if preparing { row.settings.task } else { row.settings.run.unwrap_or(row.settings.task) };
+        let revision = run_charter_revision(row);
         let charter = match self.run_executor(row) {
             tasks::Executor::Agent { charter } => self.charter_at(charter, revision),
             tasks::Executor::Procedure { .. } | tasks::Executor::Job { .. } | tasks::Executor::Person(_) => None,

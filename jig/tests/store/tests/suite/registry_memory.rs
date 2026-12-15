@@ -264,6 +264,7 @@ fn a_charter_version_and_overlay_read_from_before_phases() {
             charter: charter.number,
             revision,
             value: s::CharterVersion {
+                named: None,
                 charter: Some(Box::new(s::overlaid(&charter, overlay))),
                 overlay: Some(Box::new(overlay.clone())),
             },

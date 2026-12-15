@@ -187,7 +187,18 @@ impl Core {
         let mut bindings = List::with_capacity(jig_domain_tasks::MODELS);
         bindings.push(main).expect("main binding");
         let mut retained = List::with_capacity(jig_domain_tasks::MODELS);
+        let charter = self.charter_of(task);
+        let named = if charter.rest && super::llm::gives_beyond(&charter.policy) {
+            None
+        } else {
+            Some(self.run_phase_models(task, charter))
+        };
         for model in &policy.alternatives {
+            if let Some(named) = named
+                && !named.names(&model.name)
+            {
+                continue;
+            }
             let Some(other) = self.provider(model) else { continue };
             let mut binding = None;
             for kept in &bindings {

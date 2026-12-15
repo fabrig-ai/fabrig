@@ -9,8 +9,8 @@ use jig_domain_tasks as tasks;
 use skein_lib::{List, Name, bytes};
 
 use crate::documents::task_tree::{TaskLlm, TaskLlmGroup, TaskModel};
-use crate::settings;
-use crate::{CarriedModels, Core, Model, RunPolicy, Settings};
+use crate::settings::{self, NamedOrders};
+use crate::{CarriedModels, Charter, Core, Model, RunPolicy, Settings};
 
 #[derive(Debug)]
 pub(crate) struct Beyond {
@@ -103,8 +103,13 @@ impl Core {
             None => None,
         };
         let archived = if let tasks::Phase::Ended(_) = row.phase { row.effort_names().is_some() } else { false };
-        let mut selection =
-            Selection { settings: self.settings.configured(), policy, efforts: Efforts::of(row), later: false };
+        let mut selection = Selection {
+            settings: self.settings.configured(),
+            policy,
+            efforts: Efforts::of(row),
+            later: false,
+            named: None,
+        };
         if let Some(policy) = policy {
             selection.later = policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST));
         }
@@ -275,7 +280,8 @@ impl Core {
     /// 1). A claimed run's model selection is independent of changes to the task's next choice.
     pub(crate) fn chosen_policy(&self, task: u64) -> RunPolicy {
         let row = self.tasks.task(task).expect("live agent task");
-        let policy = &self.charter_of(task).policy;
+        let charter = self.charter_of(task);
+        let policy = &charter.policy;
         if row.settings.run.is_some()
             && let Some(models) = self.runs.prepared_models(task)
         {
@@ -287,6 +293,7 @@ impl Core {
             policy: Some(policy),
             efforts: Efforts::of(row),
             later: policy.takes_later(reasons.meets(tasks::Reasons::FIRST)),
+            named: self.named_orders_at(charter.number, settings::charters::run_charter_revision(row)),
         };
         let chosen = match self.next_llm(row) {
             Some(choice) => selection.chosen(&choice),
@@ -317,12 +324,54 @@ impl Core {
             } else {
                 None
             };
-        self.split_models(task, &policy, bindings).1
+        let charter = self.charter_of(task);
+        let current = self.settings.current();
+        let Some(made) = current.made_charter(charter.number, false, &[]) else { return List::with_capacity(0) };
+        if !made.rest || !gives_beyond(&charter.policy) {
+            return List::with_capacity(0);
+        }
+        let catalogue = settings::catalogue::overlay(current, false, &[]);
+        let named = self.current_named(&made, &catalogue);
+        let later = self.run_phase(task, &charter.policy);
+        self.split_models(&policy, PhaseModels::projection(named.as_ref(), later), &catalogue, bindings).1
+    }
+
+    /// The run's phase, from the kept reasons and its revision's policy.
+    fn run_phase(&self, task: u64, policy: &RunPolicy) -> bool {
+        let row = self.tasks.task(task).expect("live agent task");
+        let agent = row.agent().expect("live agent task");
+        policy.takes_later(agent.run.reasons.meets(tasks::Reasons::FIRST))
+    }
+
+    pub(super) fn run_phase_models<'a>(&self, task: u64, charter: &'a Charter) -> PhaseModels<'a> {
+        let row = self.tasks.task(task).expect("live agent task");
+        let named = self.named_orders_at(charter.number, settings::charters::run_charter_revision(row));
+        PhaseModels { policy: &charter.policy, named, later: self.run_phase(task, &charter.policy) }
     }
 
     /// Project the admitted policy, after its alternatives and accounts have been selected.
     pub(crate) fn carried_models(&self, task: u64, policy: &RunPolicy) -> CarriedModels {
-        let (omitted, beyond) = self.split_models(task, policy, None);
+        let charter = self.charter_of(task);
+        if policy.alternatives.is_empty() || !charter.rest || !gives_beyond(&charter.policy) {
+            return CarriedModels::Named { omitted: 0, more: false };
+        }
+        let current = self.settings.current();
+        let catalogue = settings::catalogue::overlay(current, false, &[]);
+        let legacy;
+        let lists = if has_phase_lists(&charter.policy) {
+            Some(self.run_phase_models(task, charter))
+        } else {
+            // A charter with neither phase member projects from the current overlay.
+            let Some(made) = current.made_charter(charter.number, false, &[]) else {
+                return CarriedModels::Named { omitted: 0, more: false };
+            };
+            if !made.rest {
+                return CarriedModels::Named { omitted: 0, more: false };
+            }
+            legacy = self.current_named(&made, &catalogue);
+            PhaseModels::projection(legacy.as_ref(), false)
+        };
+        let (omitted, beyond) = self.split_models(policy, lists, &catalogue, None);
         let mut more = false;
         for model in &beyond {
             more |= !model.withdrawn;
@@ -330,41 +379,45 @@ impl Core {
         CarriedModels::Named { omitted, more }
     }
 
+    fn current_named(&self, made: &Charter, catalogue: &[settings::CatalogueModel]) -> Option<Charter> {
+        let limits = self.config.wait_limits();
+        let named = settings::charters::named(made, catalogue, limits);
+        if named.is_none() && has_phase_lists(&made.policy) {
+            // An empty named order does not empty the phase's other lists.
+            return Some(settings::charters::for_room(made, catalogue, limits));
+        }
+        named
+    }
+
     fn split_models(
         &self,
-        task: u64,
         policy: &RunPolicy,
+        lists: Option<PhaseModels<'_>>,
+        catalogue: &[settings::CatalogueModel],
         bindings: Option<&[jig_domain_authority::AccountBinding]>,
     ) -> (u64, List<Beyond>) {
         let count = u32::try_from(policy.alternatives.len()).expect("bounded alternatives");
         let mut result = List::with_capacity(count);
-        if policy.alternatives.is_empty() {
-            return (0, result);
-        }
-        let current = self.settings.current();
-        let Some(charter) = current.made_charter(self.charter_of(task).number, false, &[]) else { return (0, result) };
-        if !charter.rest {
-            return (0, result);
-        }
-        let catalogue = settings::catalogue::overlay(current, false, &[]);
-        let named = settings::charters::named(&charter, &catalogue, self.config.wait_limits());
-        // Catalogue rows are in number order. The model record comes from the
-        // run's choice at its revision, not the current catalogue.
         let mut omitted = 0;
-        for entry in &catalogue {
-            let name = &entry.model.name;
-            if let Some(named) = &named
-                && charter_model(&named.policy, name).is_some()
-            {
-                continue;
-            }
-            for (position, model) in policy.alternatives.iter().enumerate() {
-                if model.name != *name || !self.bound_alternative(model, &policy.model, bindings) {
-                    continue;
-                }
+        for (position, model) in policy.alternatives.iter().enumerate() {
+            let named = match lists {
+                Some(lists) => lists.names(&model.name),
+                None => false,
+            };
+            if !named {
                 let bit = u32::try_from(position).expect("bounded alternative position");
                 omitted |= 1_u64.checked_shl(bit).expect("at most 64 alternatives");
-                if model.name != policy.model.name {
+            }
+        }
+        // Catalogue rows are in number order. The model record is held by the run.
+        for entry in catalogue {
+            for (position, model) in policy.alternatives.iter().enumerate() {
+                let bit = u32::try_from(position).expect("bounded alternative position");
+                if omitted & 1_u64.checked_shl(bit).expect("at most 64 alternatives") != 0
+                    && model.name == entry.model.name
+                    && model.name != policy.model.name
+                    && self.bound_alternative(model, &policy.model, bindings)
+                {
                     result
                         .push(Beyond { number: entry.number, model: model.clone(), withdrawn: entry.withdrawn })
                         .expect("one model per catalogue number");
@@ -625,11 +678,53 @@ fn effort_name(value: Option<&[u8]>) -> Option<Name<32>> {
     }
 }
 
+fn has_phase_lists(policy: &RunPolicy) -> bool {
+    policy.later.is_some() || policy.subagents.is_some()
+}
+
+/// A charter with neither phase member keeps model reads independent of the sub-agent tool grant.
+pub(super) fn gives_beyond(policy: &RunPolicy) -> bool {
+    policy.agents || !has_phase_lists(policy)
+}
+
+/// A phase's named order and explicit sub-agents (domain/tasks/models.md, 6).
+#[derive(Clone, Copy)]
+pub(super) struct PhaseModels<'a> {
+    policy: &'a RunPolicy,
+    named: Option<NamedOrders>,
+    later: bool,
+}
+
+impl<'a> PhaseModels<'a> {
+    fn projection(charter: Option<&'a Charter>, later: bool) -> Option<Self> {
+        Some(Self { policy: &charter?.policy, named: None, later })
+    }
+
+    pub(super) fn names(self, name: &[u8]) -> bool {
+        self.named_model(self.later, name).is_some()
+    }
+
+    fn named_model(self, later: bool, name: &[u8]) -> Option<&'a Model> {
+        let (main, alternatives) = self.policy.order(later);
+        let count = match self.named {
+            Some(orders) => usize::from(if later { orders.later.unwrap_or(orders.first) } else { orders.first }),
+            None => usize::MAX,
+        };
+        for model in core::iter::once(main).chain(alternatives.iter()).take(count) {
+            if model.name.as_ref() == name {
+                return Some(model);
+            }
+        }
+        in_list(self.policy.phase_subagents(later).unwrap_or(&[]), name)
+    }
+}
+
 struct Selection<'a> {
     settings: &'a Settings,
     policy: Option<&'a RunPolicy>,
     efforts: Efforts<'a>,
     later: bool,
+    named: Option<NamedOrders>,
 }
 
 impl Selection<'_> {
@@ -683,6 +778,16 @@ impl Selection<'_> {
                 model.speed = None;
             } else {
                 model.speed = Some(model.speed_named(name)?.name.clone());
+            }
+        } else if let Efforts::Kept(_) | Efforts::Unbound = self.efforts {
+            let policy = self.policy?;
+            let lists = PhaseModels { policy, named: self.named, later: self.later };
+            let mut speed_from = lists.named_model(self.later, &model.name);
+            if speed_from.is_none() && policy.later.is_some() {
+                speed_from = lists.named_model(!self.later, &model.name);
+            }
+            if let Some(record) = speed_from {
+                model.speed.clone_from(&record.speed);
             }
         }
         Some(model)

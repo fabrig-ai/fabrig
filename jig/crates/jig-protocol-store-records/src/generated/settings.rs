@@ -3166,8 +3166,38 @@ pub fn application_state_to_domain(record: crate::settings_v3::ApplicationState)
     }
 }
 
+#[must_use]
+pub fn named_orders_to_record(value: &jig_domain_core_vocabulary::settings::NamedOrders) -> crate::settings_v3::NamedOrders {
+    let jig_domain_core_vocabulary::settings::NamedOrders { first: field_000000, later: field_000001 } = value;
+    crate::settings_v3::NamedOrders {
+        first: *field_000000,
+        later: match field_000001 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
+pub fn named_orders_to_domain(record: crate::settings_v3::NamedOrders) -> jig_domain_core_vocabulary::settings::NamedOrders {
+    let crate::settings_v3::NamedOrders { first: field_000000, later: field_000001 } = record;
+    jig_domain_core_vocabulary::settings::NamedOrders {
+        first: field_000000,
+        later: match field_000001 {
+            Some(item) => {
+                let converted = item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 pub fn charter_version_to_record(value: &jig_domain_core_vocabulary::settings::CharterVersion, context: &crate::settings_v3::Limits) -> Result<crate::settings_v3::CharterVersion, crate::settings_v3::Problem> {
-    let jig_domain_core_vocabulary::settings::CharterVersion { charter: field_000000, overlay: field_000001 } = value;
+    let jig_domain_core_vocabulary::settings::CharterVersion { charter: field_000000, overlay: field_000001, named: field_000002 } = value;
     Ok(crate::settings_v3::CharterVersion {
         charter: match field_000000 {
             Some(item) => {
@@ -3182,12 +3212,19 @@ pub fn charter_version_to_record(value: &jig_domain_core_vocabulary::settings::C
                 Some(converted)
             }
             None => None,
+        },
+        named: match field_000002 {
+            Some(item) => {
+                let converted = named_orders_to_record(item);
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
 
 pub fn charter_version_to_domain(record: crate::settings_v3::CharterVersion, context: &crate::settings_v3::Limits) -> Result<jig_domain_core_vocabulary::settings::CharterVersion, crate::settings_v3::Problem> {
-    let crate::settings_v3::CharterVersion { charter: field_000000, overlay: field_000001 } = record;
+    let crate::settings_v3::CharterVersion { charter: field_000000, overlay: field_000001, named: field_000002 } = record;
     Ok(jig_domain_core_vocabulary::settings::CharterVersion {
         charter: match field_000000 {
             Some(item) => {
@@ -3199,6 +3236,13 @@ pub fn charter_version_to_domain(record: crate::settings_v3::CharterVersion, con
         overlay: match field_000001 {
             Some(item) => {
                 let converted = Box::new(overlay_to_domain(item, context)?);
+                Some(converted)
+            }
+            None => None,
+        },
+        named: match field_000002 {
+            Some(item) => {
+                let converted = named_orders_to_domain(item);
                 Some(converted)
             }
             None => None,

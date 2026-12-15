@@ -1,5 +1,5 @@
 //! Configured charter values and resolution (domain/engine/executors.md, 1).
-use super::CatalogueModel;
+use super::{CatalogueModel, NamedOrders};
 use crate::limits::PolicyBytes;
 use crate::{Limits, Model};
 use alloc::boxed::Box;
@@ -31,7 +31,26 @@ pub fn for_room(charter: &Charter, models: &[CatalogueModel], _limits: &Limits) 
 
 #[must_use]
 pub fn resolution(charter: &Charter, models: &[CatalogueModel], limits: &Limits) -> (Option<Charter>, u32) {
+    let (value, omitted, _) = with_named_orders(charter, models, limits);
+    (value, omitted)
+}
+
+/// Resolve all lists and keep the order prefixes before appending the rest.
+#[must_use]
+pub fn with_named_orders(
+    charter: &Charter,
+    models: &[CatalogueModel],
+    limits: &Limits,
+) -> (Option<Charter>, u32, NamedOrders) {
     let mut value = named_part(charter, models);
+    let policy = &value.policy;
+    let named = NamedOrders {
+        first: order_count(policy.order(false)),
+        later: match &policy.later {
+            Some(_) => Some(order_count(policy.order(true))),
+            None => None,
+        },
+    };
     let mut omitted = 0;
     if charter.rest {
         let mut rest = Rest {
@@ -45,7 +64,14 @@ pub fn resolution(charter: &Charter, models: &[CatalogueModel], limits: &Limits)
             rest.append(&mut later.model, &mut later.alternatives, models);
         }
     }
-    if orders_hold(&value) { (Some(value), omitted) } else { (None, omitted) }
+    if orders_hold(&value) { (Some(value), omitted, named) } else { (None, omitted, named) }
+}
+
+fn order_count((main, alternatives): (&Model, &[Model])) -> u8 {
+    if main.is_hole() {
+        return 0;
+    }
+    u8::try_from(alternatives.len()).expect("bounded models").checked_add(1).expect("main position")
 }
 
 fn orders_hold(value: &Charter) -> bool {

@@ -148,6 +148,7 @@ record Default by hand
 record Changed by hand
 record Revision by hand
 record Extent by hand
+record NamedOrders = v::NamedOrders
 record CharterVersion = v::CharterVersion { charter boxed, overlay boxed }
 record RunNames = v::RunNames
 record ProjectCharter = v::ProjectCharter { parts slice }

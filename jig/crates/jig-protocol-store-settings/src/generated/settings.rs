@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 3;
 pub const LAYOUT: [u8; 32] = [
-    0xa7, 0x23, 0x67, 0x0a, 0xed, 0x78, 0x73, 0x31, 0xf9, 0x80, 0xeb, 0x6a, 0xf3, 0xca, 0xed, 0x40, 0xc9, 0x44, 0x6b,
-    0x35, 0xd0, 0xba, 0xdf, 0x00, 0x7b, 0x18, 0x57, 0x04, 0x3b, 0x6e, 0x9e, 0xb2,
+    0x96, 0x6d, 0x16, 0xbe, 0xfb, 0x25, 0xb9, 0x28, 0xc8, 0xbb, 0x80, 0x1b, 0x5b, 0x07, 0x4e, 0xfb, 0xd6, 0x3a, 0x53,
+    0x6f, 0xe2, 0x08, 0xd7, 0x85, 0x51, 0x7a, 0xc1, 0x11, 0xae, 0xb3, 0x67, 0xf9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1220,8 +1220,12 @@ pub mod paths {
     pub const EXTENT_KEYS: Path = Path::new("Extent.keys");
     pub const EXTENT_VERSION: Path = Path::new("Extent (version)");
     pub const EXTENT_TAIL: Path = Path::new("Extent (tail)");
+    pub const NAMED_ORDERS_FIRST: Path = Path::new("NamedOrders.first");
+    pub const NAMED_ORDERS_LATER: Path = Path::new("NamedOrders.later");
+    pub const NAMED_ORDERS_TAIL: Path = Path::new("NamedOrders (tail)");
     pub const CHARTER_VERSION_CHARTER: Path = Path::new("CharterVersion.charter");
     pub const CHARTER_VERSION_OVERLAY: Path = Path::new("CharterVersion.overlay");
+    pub const CHARTER_VERSION_NAMED: Path = Path::new("CharterVersion.named");
     pub const CHARTER_VERSION_VERSION: Path = Path::new("CharterVersion (version)");
     pub const CHARTER_VERSION_TAIL: Path = Path::new("CharterVersion (tail)");
     pub const RUN_NAMES_FIRST: Path = Path::new("RunNames.first");
@@ -8858,11 +8862,67 @@ impl Record for Extent {
     }
 }
 
+// Type: NamedOrders.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct NamedOrders {
+    pub first: u8,
+    pub later: Option<u8>,
+}
+
+// Record: NamedOrders.
+impl NamedOrders {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Option { item: 1 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 3;
+}
+
+impl Record for NamedOrders {
+    type Limits = Limits;
+    const TAIL: Path = paths::NAMED_ORDERS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedOrders")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "NamedOrders")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U8, &self.first, limits, out, paths::NAMED_ORDERS_FIRST)?;
+        field::write(field::Optional { item: field::U8 }, &self.later, limits, out, paths::NAMED_ORDERS_LATER)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            first: field::read(field::U8, limits, reader, paths::NAMED_ORDERS_FIRST)?,
+            later: field::read(field::Optional { item: field::U8 }, limits, reader, paths::NAMED_ORDERS_LATER)?,
+        })
+    }
+}
+
 // Type: CharterVersion.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterVersion {
     pub charter: Option<Charter>,
     pub overlay: Option<Overlay>,
+    pub named: Option<NamedOrders>,
 }
 
 // Record: CharterVersion.
@@ -8872,11 +8932,13 @@ impl CharterVersion {
         skein_codec::bounds::Node::Option { item: 0 },
         skein_codec::bounds::Node::Named("Overlay"),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3] },
+        skein_codec::bounds::Node::Named("NamedOrders"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 616;
+    pub const ENCODED_AT_ZERO: u64 = 620;
 }
 
 impl Record for CharterVersion {
@@ -8904,6 +8966,7 @@ impl Record for CharterVersion {
         field::put(out, &VERSION.to_be_bytes(), paths::CHARTER_VERSION_VERSION)?;
         field::write(field::Optional { item: field::Nested }, &self.charter, limits, out, paths::CHARTER_VERSION_CHARTER)?;
         field::write(field::Optional { item: field::Nested }, &self.overlay, limits, out, paths::CHARTER_VERSION_OVERLAY)?;
+        field::write(field::Optional { item: field::Nested }, &self.named, limits, out, paths::CHARTER_VERSION_NAMED)?;
         Ok(())
     }
 
@@ -8912,6 +8975,7 @@ impl Record for CharterVersion {
         Ok(Self {
             charter: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHARTER_VERSION_CHARTER)?,
             overlay: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHARTER_VERSION_OVERLAY)?,
+            named: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHARTER_VERSION_NAMED)?,
         })
     }
 }
@@ -9297,6 +9361,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "ModelNumber", nodes: ModelNumber::SHAPE },
     skein_codec::bounds::Declaration { name: "ModelSource", nodes: ModelSource::SHAPE },
     skein_codec::bounds::Declaration { name: "Models", nodes: Models::SHAPE },
+    skein_codec::bounds::Declaration { name: "NamedOrders", nodes: NamedOrders::SHAPE },
     skein_codec::bounds::Declaration { name: "Observed", nodes: Observed::SHAPE },
     skein_codec::bounds::Declaration { name: "Overlay", nodes: Overlay::SHAPE },
     skein_codec::bounds::Declaration { name: "Override", nodes: Override::SHAPE },
