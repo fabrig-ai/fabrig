@@ -568,7 +568,19 @@ fn rest_resource(d: &mut Domain, env: &Env<Limits>, key: &Resource) {
     } else {
         next
     };
+    let waiting_on_ci = row.presence != super::Presence::Missing
+        && match (&key.what, &row.record.cached.pull) {
+            (What::Pull(_), Some(pull)) => match pull.ci {
+                api::Ci::Pending | api::Ci::None => true,
+                api::Ci::Passed | api::Ci::Failed => false,
+            },
+            (What::Pull(_), None) | (What::Issue(_) | What::Branch(_) | What::Repository, Some(_) | None) => false,
+        };
     let alarm = row.alarm;
-    let next = if hinted { next } else { super::fallen_back(&d.keep, &env.limits, env.now, key.repository, next) };
+    let next = if hinted || waiting_on_ci {
+        next
+    } else {
+        super::fallen_back(&d.keep, &env.limits, env.now, key.repository, next)
+    };
     d.alarms.arm(Alarm::Resource(alarm), next).expect("one resource alarm");
 }
