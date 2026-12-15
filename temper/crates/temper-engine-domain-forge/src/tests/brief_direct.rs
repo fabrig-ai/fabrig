@@ -19,6 +19,7 @@ fn fixture(state: change::State, report: &[u8]) -> (Domain, ChangeRow) {
     let mut domain = setup_domain(&configured(), false);
     outputs(&mut domain, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
+    row.direct = true;
     row.change.last_head = Some(HEAD);
     row.change.state = state;
     row.report = report.into();
@@ -44,7 +45,7 @@ impl World {
         budget: u32,
         pair: bool,
     ) -> Self {
-        outputs(&mut domain, Event::Change { row });
+        outputs(&mut domain, Event::Restore { record: Stored::Change(Box::new(row)) });
         if pair {
             outputs(
                 &mut domain,
@@ -240,6 +241,7 @@ fn a_round_without_a_pull_reviews_its_members_prefix_against_the_train_tip() {
         REPORT,
     );
     // The change's original pull doesn't stand in for the round's pull.
+    row.direct = false;
     row.pull = Some(1);
     outputs(&mut domain, Event::Restore { record: Stored::Landing(landing) });
     assert_eq!(domain.brief_change_head(&row), Some(prefix));

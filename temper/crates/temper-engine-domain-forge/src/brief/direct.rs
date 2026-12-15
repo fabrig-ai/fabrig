@@ -45,7 +45,8 @@ impl Domain {
             self.round_without_pull(target)?;
             return Some(target.prefix);
         }
-        if row.pull.is_none() { row.change.last_head } else { None }
+        // A producer can have a branch head before its change opens a pull.
+        if row.direct { row.change.last_head } else { None }
     }
 
     fn round_without_pull(&self, target: &temper_engine_domain_forge_change::Judgement) -> Option<&crate::LandingRow> {
