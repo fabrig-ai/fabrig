@@ -536,7 +536,7 @@ fn main_name() -> top::Name {
     }
 }
 
-fn step_change(world: &mut Protocol, entry: u64, delegate: change::Status, released: bool) {
+pub(super) fn step_change(world: &mut Protocol, entry: u64, delegate: change::Status, released: bool) {
     world.event(top::Event::StepChange {
         merge_job: false,
         task: 51,

@@ -49,7 +49,7 @@ impl Fake {
     /// Scenario-only App metadata and hook, using the dialect's public configuration.
     #[must_use]
     pub fn scenario(seed: u64, facts: AppFacts, complete: bool, hook: &[u8]) -> Self {
-        Self::configured(seed, facts, complete, hook, None)
+        Self::configured(seed, facts, complete, hook, None, skein_fake_forge_github::delivery::Config::standard())
     }
 
     /// A failing CI job and the fake's signed-log scenarios.
@@ -61,10 +61,22 @@ impl Fake {
             true,
             b"https://hook.test/start",
             Some(LogScenario { third_origin, blob_redirect }),
+            skein_fake_forge_github::delivery::Config::standard(),
         )
     }
 
-    fn configured(seed: u64, facts: AppFacts, complete: bool, hook: &[u8], logs: Option<LogScenario<'_>>) -> Self {
+    pub(crate) fn delivery_log(seed: u64, deliveries: skein_fake_forge_github::delivery::Config) -> Self {
+        Self::configured(seed, AppFacts::Complete, true, b"https://app.invalid/", None, deliveries)
+    }
+
+    fn configured(
+        seed: u64,
+        facts: AppFacts,
+        complete: bool,
+        hook: &[u8],
+        logs: Option<LogScenario<'_>>,
+        deliveries: skein_fake_forge_github::delivery::Config,
+    ) -> Self {
         let has_logs = logs.is_some();
         let LogScenario { third_origin, blob_redirect } =
             logs.unwrap_or(LogScenario { third_origin: None, blob_redirect: None });
@@ -81,6 +93,7 @@ impl Fake {
             app: App { permissions, events, ..fixture::app() },
             app_facts: facts,
             hook: Box::from(hook),
+            deliveries,
             ..fixture::config(fixture::repositories())
         };
         let limits = fixture::limits();

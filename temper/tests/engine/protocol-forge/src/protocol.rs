@@ -79,27 +79,47 @@ impl Protocol {
     /// A GitHub content-cued repair with a 4 KiB job log in the fake's repository.
     #[must_use]
     pub fn github_with_check_log(seed: u64, checks: raw::Checks) -> Self {
-        Self::github_fixture(seed, checks, &LIMITS, Some(4_096))
+        Self::github_fixture(seed, checks, &LIMITS, Some(4_096), None)
     }
     /// The same GitHub world with a story's explicit domain limits.
     #[must_use]
     pub fn github_with_limits(seed: u64, checks: raw::Checks, limits: &top::Limits) -> Self {
-        Self::github_fixture(seed, checks, limits, None)
+        Self::github_fixture(seed, checks, limits, None, None)
     }
 
-    fn github_fixture(seed: u64, checks: raw::Checks, limits: &top::Limits, content_bytes: Option<u32>) -> Self {
-        let mut joint = Joint::github(
-            seed,
-            0,
-            fixtures::protocol_limits(),
-            fixtures::github_protocol_settings(),
-            fixtures::protocol_shared(),
-            content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000)),
-        );
+    /// Hook the GitHub repository into the App's delivery log, with no listener.
+    #[must_use]
+    pub fn github_with_delivery_log(
+        seed: u64,
+        checks: raw::Checks,
+        limits: &top::Limits,
+        deliveries: skein_fake_forge_github::delivery::Config,
+    ) -> Self {
+        Self::github_fixture(seed, checks, limits, None, Some(deliveries))
+    }
+
+    fn github_fixture(
+        seed: u64,
+        checks: raw::Checks,
+        limits: &top::Limits,
+        content_bytes: Option<u32>,
+        deliveries: Option<skein_fake_forge_github::delivery::Config>,
+    ) -> Self {
+        let hooked = deliveries.is_some();
+        let bounds = fixtures::protocol_limits();
+        let settings = fixtures::github_protocol_settings();
+        let shared = fixtures::protocol_shared();
+        let fake_checks = content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000));
+        let mut joint = match deliveries {
+            Some(deliveries) => {
+                Joint::github_with_delivery_log(seed, 0, bounds, settings, shared, fake_checks, deliveries)
+            }
+            None => Joint::github(seed, 0, bounds, settings, shared, fake_checks),
+        };
         if let Some(content_bytes) = content_bytes {
             joint.fake_env.limits.limits.content_bytes = content_bytes;
         }
-        Self::with_limits(seed, joint, fixtures::GITHUB, limits, checks, false)
+        Self::with_limits(seed, joint, fixtures::GITHUB, limits, checks, hooked)
     }
     /// The Forgejo world with a story's explicit domain limits; the component's
     /// shared bounds follow their client limits.
@@ -666,13 +686,22 @@ impl Protocol {
         self.run_to(end, false);
     }
 
+    /// Advance to `until`, draining I/O and timers through that instant.
+    pub fn run_until(&mut self, until: Wall) {
+        self.run_to_wall(until, false);
+    }
+
     /// Drain this instant, then advance through timers until an owner output or `until`.
     pub fn run_until_output(&mut self, until: Wall) {
+        self.run_to_wall(until, true);
+    }
+
+    fn run_to_wall(&mut self, until: Wall, yield_output: bool) {
         if self.cut_taken {
             return;
         }
         let span = Duration::from_nanos(until.as_nanos().saturating_sub(self.env.wall.as_nanos()));
-        self.run_to(self.env.now.saturating_add(span), true);
+        self.run_to(self.env.now.saturating_add(span), yield_output);
     }
 
     fn run_to(&mut self, end: Time, yield_output: bool) {
@@ -990,6 +1019,31 @@ impl Protocol {
         }
         changed
     }
+    /// The GitHub fake's log, including rows not visible yet.
+    pub fn github_log_entries(&mut self) -> List<skein_fake_forge_github::delivery::LogEntry> {
+        self.joint.github_service().log_entries()
+    }
+
+    /// Keeps the given event types out of subsequent GitHub log pages.
+    pub fn omit_github_log_events(&mut self, events: &[&[u8]]) {
+        self.joint.github_service().omit_log_events(events.iter().map(|event| Box::from(*event)).collect());
+    }
+
+    #[must_use]
+    pub fn github_log_statuses(&self) -> &[u16] {
+        self.joint.github_log_statuses()
+    }
+
+    #[must_use]
+    pub fn forge_facts(&self) -> &[skein_forge_connection::Event] {
+        &self.joint.facts
+    }
+
+    #[must_use]
+    pub fn hints(&self) -> &[skein_forge_connection::hooks::Hinted] {
+        &self.joint.hints
+    }
+
     /// Completed HTTP request lines and their world-clock send times; no headers.
     pub fn requests(&self) -> impl Iterator<Item = (Wall, &[u8])> {
         self.request_times.iter().copied().zip(self.joint.request_lines().iter().map(Vec::as_slice))

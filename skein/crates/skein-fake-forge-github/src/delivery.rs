@@ -55,6 +55,13 @@ pub struct Post {
     pub head: Box<[u8]>,
     pub body: Box<[u8]>,
 }
+/// A scenario's view of a delivery and when it enters the first page.
+#[derive(Debug)]
+pub struct LogEntry {
+    pub row: log::Row,
+    pub visible_at: Wall,
+}
+
 #[derive(Debug)]
 struct Entry {
     row: log::Row,
@@ -72,6 +79,7 @@ pub(crate) struct Store {
     next: u64,
     revision: u64,
     closed: bool,
+    omitted: Box<[Box<[u8]>]>,
 }
 impl Store {
     #[cfg(test)]
@@ -82,7 +90,16 @@ impl Store {
     pub(crate) fn new(config: Config, limits: Limits, seed: u64) -> Self {
         let mut rng = Rng::new(seed);
         let next = 1_000_000_000_000_000_000_u64.checked_add(rng.below(1_000_000_000)).expect("19-digit id");
-        Self { entries: List::with_capacity(config.log_entries), config, limits, rng, next, revision: 0, closed: false }
+        Self {
+            entries: List::with_capacity(config.log_entries),
+            config,
+            limits,
+            rng,
+            next,
+            revision: 0,
+            closed: false,
+            omitted: Box::new([]),
+        }
     }
     pub(crate) fn update_range(&self) -> (Duration, Duration) {
         (self.config.update_min, self.config.update_max)
@@ -198,6 +215,11 @@ impl Store {
             None => None,
         };
         if !self.closed {
+            for event in &self.omitted {
+                if event.as_ref() == sent.event {
+                    return Ok((id, post));
+                }
+            }
             if self.entries.room() == 0 {
                 self.remove(0);
             }
@@ -475,6 +497,23 @@ fn address(host: &[u8]) -> Option<SocketAddr> {
 }
 
 impl crate::Service {
+    /// A scenario can keep selected event types out of subsequent log pages.
+    /// It does not change delivery ids, delays or the underlying forge events.
+    pub fn omit_log_events(&mut self, events: Box<[Box<[u8]>]>) {
+        self.deliveries.omitted = events;
+    }
+
+    /// Inspects the fake's retained rows, including deliveries still becoming visible.
+    #[must_use]
+    pub fn log_entries(&self) -> List<LogEntry> {
+        let mut rows = List::with_capacity(self.deliveries.entries.len());
+        for entry in &self.deliveries.entries {
+            let entry = entry.as_ref().expect("packed log");
+            rows.push(LogEntry { row: entry.row.clone(), visible_at: entry.visible }).expect("one per entry");
+        }
+        rows
+    }
+
     /// Converts a domain hook's snapshot into at most three consecutive deliveries.
     pub fn hook(&mut self, hook: &skein_fake_forge_domain::Request, now: Wall) -> Result<[Option<Post>; 3], Problem> {
         use skein_fake_forge_domain::Request;
