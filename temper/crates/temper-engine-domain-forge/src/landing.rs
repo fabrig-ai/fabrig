@@ -6244,6 +6244,9 @@ pub(crate) fn judge(
             return Some(crate::JudgeVerdict::Met);
         }
         let change = d.changes.get(&member.change)?;
+        if let Some(verdict) = crate::standing::direct_approval_verdict(change, criterion, member.head, reviews.1) {
+            return Some(verdict);
+        }
         if let Some(verdict) = crate::standing::capped_verdict(change, criterion, evidence, head, member.head) {
             return Some(verdict);
         }
@@ -6702,7 +6705,8 @@ impl Domain {
             | change::Repair::Gate(_)
             | change::Repair::Review { .. }
             | change::Repair::TemperDir { .. }
-            | change::Repair::Owner { .. } => {
+            | change::Repair::Owner { .. }
+            | change::Repair::Approval { .. } => {
                 return None;
             }
         };

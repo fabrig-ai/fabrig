@@ -243,6 +243,7 @@ pub fn opening_row() -> ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,

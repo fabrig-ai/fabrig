@@ -218,6 +218,7 @@ mod plain_change;
 
 mod contained_landing;
 mod direct_change;
+mod direct_gates;
 #[path = "forge_routes/held_change.rs"]
 mod held_change;
 #[path = "forge_routes/landing.rs"]

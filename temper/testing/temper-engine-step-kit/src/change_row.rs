@@ -80,6 +80,7 @@ pub fn change_row(pull: Option<u64>) -> temper_engine_domain_forge::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,

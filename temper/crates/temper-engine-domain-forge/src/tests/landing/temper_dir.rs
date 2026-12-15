@@ -701,7 +701,7 @@ fn a_turn_releases_a_members_ask_when_the_home_turns_sign_off_off() {
     assert!(requests.contains(&Request::WithdrawOwnerAsk {
         change: FIRST,
         task: ask.task,
-        reason: b"the sign-off in force no longer covers its change",
+        reason: b"the sign-off in force no longer covers its change".as_slice().into(),
     }));
     assert!(turn.d.change(FIRST).unwrap().owner_ask.is_none());
     let facts = &evidence(&requests, ENTRY)[0].facts;
@@ -727,6 +727,7 @@ fn a_turn_lands_hooks_and_method_unasked_with_sign_off_off() {
                 Some(JudgeVerdict::Met),
             );
             assert!(!requests.iter().any(|request| matches!(request, Request::OwnerApproval { .. })));
+            assert!(!requests.iter().any(|request| matches!(request, Request::RuleApproval { .. })));
             turn.merge(ENTRY);
         }
     }

@@ -2667,6 +2667,7 @@ impl World {
                 }
                 other @ (top::Request::ChangeDecision { task, .. }
                 | top::Request::OwnerApproval { task, .. }
+                | top::Request::RuleApproval { task, .. }
                 | top::Request::ReplayJudgement { task, .. }) => {
                     self.owed.insert(task);
                     self.seen.push(other).expect("world output capacity");

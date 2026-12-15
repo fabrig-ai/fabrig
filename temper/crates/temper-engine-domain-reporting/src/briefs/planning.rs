@@ -319,7 +319,11 @@ fn pull_reason(
             | forge_change::Repair::Landing { .. }
             | forge_change::Repair::Semantic,
         ) => Some(forge::BriefSource::Ci { item, head }),
-        forge_change::Delegate::Repair(forge_change::Repair::TemperDir { .. } | forge_change::Repair::Owner { .. })
+        forge_change::Delegate::Repair(
+            forge_change::Repair::TemperDir { .. }
+            | forge_change::Repair::Owner { .. }
+            | forge_change::Repair::Approval { .. },
+        )
         | forge_change::Delegate::Resolve { .. }
         | forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Produce
@@ -343,7 +347,8 @@ fn direct_reason(task: u64, head: forge::BriefCommit, delegate: &forge_change::D
             | forge_change::Repair::Ci
             | forge_change::Repair::Semantic
             | forge_change::Repair::TemperDir { .. }
-            | forge_change::Repair::Owner { .. },
+            | forge_change::Repair::Owner { .. }
+            | forge_change::Repair::Approval { .. },
         )
         | forge_change::Delegate::Resolve { .. }
         | forge_change::Delegate::Merge { .. }

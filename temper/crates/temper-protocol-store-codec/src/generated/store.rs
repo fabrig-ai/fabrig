@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 25;
 pub const LAYOUT: [u8; 32] = [
-    0x3f, 0x0b, 0x85, 0x96, 0x17, 0x9f, 0xad, 0xe0, 0x73, 0xf3, 0x33, 0x2d, 0x0e, 0xf9, 0xe5, 0xe1, 0xb2, 0x71, 0x67,
-    0x77, 0xcf, 0xc1, 0x86, 0xdd, 0x39, 0x46, 0x6b, 0xf6, 0x9f, 0xfa, 0x97, 0xca,
+    0x2a, 0xd8, 0x2f, 0x0d, 0x9a, 0x05, 0x55, 0x99, 0xc9, 0x48, 0x62, 0x11, 0x0b, 0x2e, 0x2f, 0xca, 0xbd, 0xd5, 0x23,
+    0x42, 0x6d, 0x02, 0x4b, 0x5f, 0x79, 0x3e, 0x30, 0x71, 0x17, 0x45, 0x7c, 0xf1,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -184,6 +184,9 @@ pub struct Limits {
     pub questions_amended: u32,
     pub questions_replies: u32,
     pub change_failure_line: u32,
+    pub approval_decline_words: u32,
+    pub direct_approvals_asks: u32,
+    pub direct_approvals_signed: u32,
     pub change_follows_commits: u32,
     pub plan_item_text: u32,
     pub milestone_text: u32,
@@ -724,6 +727,9 @@ pub const CEILINGS: Limits = Limits {
     questions_amended: 16,
     questions_replies: 1_024,
     change_failure_line: 1_048_576,
+    approval_decline_words: 4_096,
+    direct_approvals_asks: 8_192,
+    direct_approvals_signed: 65_536,
     change_follows_commits: 1_024,
     plan_item_text: 65_536,
     milestone_text: 65_536,
@@ -1264,6 +1270,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "questions_amended",
     "questions_replies",
     "change_failure_line",
+    "approval_decline_words",
+    "direct_approvals_asks",
+    "direct_approvals_signed",
     "change_follows_commits",
     "plan_item_text",
     "milestone_text",
@@ -1808,6 +1817,9 @@ impl Limits {
             self.questions_amended,
             self.questions_replies,
             self.change_failure_line,
+            self.approval_decline_words,
+            self.direct_approvals_asks,
+            self.direct_approvals_signed,
             self.change_follows_commits,
             self.plan_item_text,
             self.milestone_text,
@@ -2353,6 +2365,9 @@ impl Limits {
             questions_amended: self.questions_amended.min(most),
             questions_replies: self.questions_replies.min(most),
             change_failure_line: self.change_failure_line.min(most),
+            approval_decline_words: self.approval_decline_words.min(most),
+            direct_approvals_asks: self.direct_approvals_asks.min(most),
+            direct_approvals_signed: self.direct_approvals_signed.min(most),
             change_follows_commits: self.change_follows_commits.min(most),
             plan_item_text: self.plan_item_text.min(most),
             milestone_text: self.milestone_text.min(most),
@@ -2906,6 +2921,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::QUESTIONS_AMENDED,
     paths::QUESTIONS_REPLIES,
     paths::CHANGE_FAILURE_LINE,
+    paths::APPROVAL_DECLINE_WORDS,
+    paths::DIRECT_APPROVALS_ASKS,
+    paths::DIRECT_APPROVALS_SIGNED,
     paths::CHANGE_FOLLOWS_COMMITS,
     paths::PLAN_ITEM_TEXT,
     paths::MILESTONE_TEXT,
@@ -4262,6 +4280,24 @@ pub mod paths {
     pub const OWNER_ASK_HEAD: Path = Path::new("OwnerAsk.head");
     pub const OWNER_ASK_SINCE: Path = Path::new("OwnerAsk.since");
     pub const OWNER_ASK_TAIL: Path = Path::new("OwnerAsk (tail)");
+    pub const APPROVAL_KEY_SCOPE: Path = Path::new("ApprovalKey.scope");
+    pub const APPROVAL_KEY_RULE: Path = Path::new("ApprovalKey.rule");
+    pub const APPROVAL_KEY_ROLE: Path = Path::new("ApprovalKey.role");
+    pub const APPROVAL_KEY_TAIL: Path = Path::new("ApprovalKey (tail)");
+    pub const RULE_APPROVAL_ASK_KEY: Path = Path::new("RuleApprovalAsk.key");
+    pub const RULE_APPROVAL_ASK_ASK: Path = Path::new("RuleApprovalAsk.ask");
+    pub const RULE_APPROVAL_ASK_TAIL: Path = Path::new("RuleApprovalAsk (tail)");
+    pub const RULE_SIGN_OFF_KEY: Path = Path::new("RuleSignOff.key");
+    pub const RULE_SIGN_OFF_SIGNED: Path = Path::new("RuleSignOff.signed");
+    pub const RULE_SIGN_OFF_TAIL: Path = Path::new("RuleSignOff (tail)");
+    pub const APPROVAL_DECLINE_KEY: Path = Path::new("ApprovalDecline.key");
+    pub const APPROVAL_DECLINE_WORDS: Path = Path::new("ApprovalDecline.words");
+    pub const APPROVAL_DECLINE_TAIL: Path = Path::new("ApprovalDecline (tail)");
+    pub const DIRECT_APPROVALS_HEAD: Path = Path::new("DirectApprovals.head");
+    pub const DIRECT_APPROVALS_ASKS: Path = Path::new("DirectApprovals.asks");
+    pub const DIRECT_APPROVALS_SIGNED: Path = Path::new("DirectApprovals.signed");
+    pub const DIRECT_APPROVALS_DECLINE: Path = Path::new("DirectApprovals.decline");
+    pub const DIRECT_APPROVALS_TAIL: Path = Path::new("DirectApprovals (tail)");
     pub const CHANGE_FOLLOWS_FOLLOW: Path = Path::new("ChangeFollows.follow");
     pub const CHANGE_FOLLOWS_COMMITS: Path = Path::new("ChangeFollows.commits");
     pub const CHANGE_FOLLOWS_TAIL: Path = Path::new("ChangeFollows (tail)");
@@ -5730,6 +5766,7 @@ pub mod paths {
     pub const CHANGE_HOT_CHILD_RECIPES: Path = Path::new("ChangeHot.child_recipes");
     pub const CHANGE_HOT_COPY_LANDING_REPAIR: Path = Path::new("ChangeHot.copy_landing_repair");
     pub const CHANGE_HOT_CHECKS: Path = Path::new("ChangeHot.checks");
+    pub const CHANGE_HOT_DIRECT_APPROVALS: Path = Path::new("ChangeHot.direct_approvals");
     pub const CHANGE_HOT_TAIL: Path = Path::new("ChangeHot (tail)");
     pub const SUBSCRIBER_TASK: Path = Path::new("Subscriber.task");
     pub const SUBSCRIBER_NUMBER: Path = Path::new("Subscriber.number");
@@ -18681,6 +18718,7 @@ pub enum Repair {
     LandingAt(LandingRepairAt),
     TemperDir(Commit),
     Owner(Commit),
+    Approval(Commit),
 }
 
 // Record: Repair.
@@ -18694,7 +18732,8 @@ impl Repair {
         skein_codec::bounds::Node::Named("LandingRepairAt"),
         skein_codec::bounds::Node::Named("Commit"),
         skein_codec::bounds::Node::Named("Commit"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7] },
+        skein_codec::bounds::Node::Named("Commit"),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -18732,6 +18771,7 @@ impl Record for Repair {
             Self::LandingAt(value) => { field::put(out, &[5], paths::REPAIR_TAG)?; value.write(limits, out) },
             Self::TemperDir(value) => { field::put(out, &[6], paths::REPAIR_TAG)?; value.write(limits, out) },
             Self::Owner(value) => { field::put(out, &[7], paths::REPAIR_TAG)?; value.write(limits, out) },
+            Self::Approval(value) => { field::put(out, &[8], paths::REPAIR_TAG)?; value.write(limits, out) },
         }
     }
 
@@ -18746,7 +18786,8 @@ impl Record for Repair {
             5 => Ok(Self::LandingAt(LandingRepairAt::read(limits, reader)?)),
             6 => Ok(Self::TemperDir(Commit::read(limits, reader)?)),
             7 => Ok(Self::Owner(Commit::read(limits, reader)?)),
-            8..=u8::MAX => Err(Problem { path: paths::REPAIR_TAG, reason: skein_codec::Reason::Tag }),
+            8 => Ok(Self::Approval(Commit::read(limits, reader)?)),
+            9..=u8::MAX => Err(Problem { path: paths::REPAIR_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -22816,6 +22857,291 @@ impl Record for OwnerAsk {
             revision: field::read(field::U64, limits, reader, paths::OWNER_ASK_REVISION)?,
             head: field::read(field::Fixed::<32>, limits, reader, paths::OWNER_ASK_HEAD)?,
             since: field::read(field::U64, limits, reader, paths::OWNER_ASK_SINCE)?,
+        })
+    }
+}
+
+// Type: ApprovalKey.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ApprovalKey {
+    pub scope: u32,
+    pub rule: u32,
+    pub role: u32,
+}
+
+// Record: ApprovalKey.
+impl ApprovalKey {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 12;
+}
+
+impl Record for ApprovalKey {
+    type Limits = Limits;
+    const TAIL: Path = paths::APPROVAL_KEY_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ApprovalKey")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ApprovalKey")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.scope, limits, out, paths::APPROVAL_KEY_SCOPE)?;
+        field::write(field::U32, &self.rule, limits, out, paths::APPROVAL_KEY_RULE)?;
+        field::write(field::U32, &self.role, limits, out, paths::APPROVAL_KEY_ROLE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            scope: field::read(field::U32, limits, reader, paths::APPROVAL_KEY_SCOPE)?,
+            rule: field::read(field::U32, limits, reader, paths::APPROVAL_KEY_RULE)?,
+            role: field::read(field::U32, limits, reader, paths::APPROVAL_KEY_ROLE)?,
+        })
+    }
+}
+
+// Type: RuleApprovalAsk.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RuleApprovalAsk {
+    pub key: ApprovalKey,
+    pub ask: OwnerAsk,
+}
+
+// Record: RuleApprovalAsk.
+impl RuleApprovalAsk {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ApprovalKey"),
+        skein_codec::bounds::Node::Named("OwnerAsk"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 68;
+}
+
+impl Record for RuleApprovalAsk {
+    type Limits = Limits;
+    const TAIL: Path = paths::RULE_APPROVAL_ASK_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RuleApprovalAsk")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RuleApprovalAsk")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.key, limits, out, paths::RULE_APPROVAL_ASK_KEY)?;
+        field::write(field::Nested, &self.ask, limits, out, paths::RULE_APPROVAL_ASK_ASK)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            key: field::read(field::Nested, limits, reader, paths::RULE_APPROVAL_ASK_KEY)?,
+            ask: field::read(field::Nested, limits, reader, paths::RULE_APPROVAL_ASK_ASK)?,
+        })
+    }
+}
+
+// Type: RuleSignOff.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct RuleSignOff {
+    pub key: ApprovalKey,
+    pub signed: SignOff,
+}
+
+// Record: RuleSignOff.
+impl RuleSignOff {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ApprovalKey"),
+        skein_codec::bounds::Node::Named("SignOff"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 60;
+}
+
+impl Record for RuleSignOff {
+    type Limits = Limits;
+    const TAIL: Path = paths::RULE_SIGN_OFF_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RuleSignOff")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "RuleSignOff")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.key, limits, out, paths::RULE_SIGN_OFF_KEY)?;
+        field::write(field::Nested, &self.signed, limits, out, paths::RULE_SIGN_OFF_SIGNED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            key: field::read(field::Nested, limits, reader, paths::RULE_SIGN_OFF_KEY)?,
+            signed: field::read(field::Nested, limits, reader, paths::RULE_SIGN_OFF_SIGNED)?,
+        })
+    }
+}
+
+// Type: ApprovalDecline.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct ApprovalDecline {
+    pub key: ApprovalKey,
+    pub words: Box<[u8]>,
+}
+
+// Record: ApprovalDecline.
+impl ApprovalDecline {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("ApprovalKey"),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, approval_decline_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 16;
+}
+
+impl Record for ApprovalDecline {
+    type Limits = Limits;
+    const TAIL: Path = paths::APPROVAL_DECLINE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ApprovalDecline")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "ApprovalDecline")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.key, limits, out, paths::APPROVAL_DECLINE_KEY)?;
+        field::write(field::Bytes { limit: limits.approval_decline_words.min(CEILINGS.approval_decline_words) }, &self.words, limits, out, paths::APPROVAL_DECLINE_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            key: field::read(field::Nested, limits, reader, paths::APPROVAL_DECLINE_KEY)?,
+            words: field::read(field::Bytes { limit: limits.approval_decline_words.min(CEILINGS.approval_decline_words) }, limits, reader, paths::APPROVAL_DECLINE_WORDS)?,
+        })
+    }
+}
+
+// Type: DirectApprovals.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DirectApprovals {
+    pub head: [u8; 32],
+    pub asks: List<RuleApprovalAsk>,
+    pub signed: List<RuleSignOff>,
+    pub decline: Option<ApprovalDecline>,
+}
+
+// Record: DirectApprovals.
+impl DirectApprovals {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("RuleApprovalAsk"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, direct_approvals_asks), item: 1, size: size_of::<RuleApprovalAsk>() },
+        skein_codec::bounds::Node::Named("RuleSignOff"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, direct_approvals_signed), item: 3, size: size_of::<RuleSignOff>() },
+        skein_codec::bounds::Node::Named("ApprovalDecline"),
+        skein_codec::bounds::Node::Option { item: 5 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 2, 4, 6] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 57;
+}
+
+impl Record for DirectApprovals {
+    type Limits = Limits;
+    const TAIL: Path = paths::DIRECT_APPROVALS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DirectApprovals")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "DirectApprovals")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::DIRECT_APPROVALS_HEAD)?;
+        field::write(field::Sequence { limit: limits.direct_approvals_asks.min(CEILINGS.direct_approvals_asks), minimum: 68, item: field::Nested }, &self.asks, limits, out, paths::DIRECT_APPROVALS_ASKS)?;
+        field::write(field::Sequence { limit: limits.direct_approvals_signed.min(CEILINGS.direct_approvals_signed), minimum: 60, item: field::Nested }, &self.signed, limits, out, paths::DIRECT_APPROVALS_SIGNED)?;
+        field::write(field::Optional { item: field::Nested }, &self.decline, limits, out, paths::DIRECT_APPROVALS_DECLINE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            head: field::read(field::Fixed::<32>, limits, reader, paths::DIRECT_APPROVALS_HEAD)?,
+            asks: field::read(field::Sequence { limit: limits.direct_approvals_asks.min(CEILINGS.direct_approvals_asks), minimum: 68, item: field::Nested }, limits, reader, paths::DIRECT_APPROVALS_ASKS)?,
+            signed: field::read(field::Sequence { limit: limits.direct_approvals_signed.min(CEILINGS.direct_approvals_signed), minimum: 60, item: field::Nested }, limits, reader, paths::DIRECT_APPROVALS_SIGNED)?,
+            decline: field::read(field::Optional { item: field::Nested }, limits, reader, paths::DIRECT_APPROVALS_DECLINE)?,
         })
     }
 }
@@ -47837,6 +48163,7 @@ pub struct ChangeHot {
     pub child_recipes: List<ChildRecipe>,
     pub copy_landing_repair: Option<CopyLandingRepair>,
     pub checks: Option<HeadChecks>,
+    pub direct_approvals: Option<DirectApprovals>,
 }
 
 // Record: ChangeHot.
@@ -47941,11 +48268,13 @@ impl ChangeHot {
         skein_codec::bounds::Node::Option { item: 95 },
         skein_codec::bounds::Node::Named("HeadChecks"),
         skein_codec::bounds::Node::Option { item: 97 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98] },
+        skein_codec::bounds::Node::Named("DirectApprovals"),
+        skein_codec::bounds::Node::Option { item: 99 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1, 3, 5, 7, 8, 10, 12, 14, 16, 17, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 37, 38, 39, 40, 42, 44, 46, 47, 49, 50, 51, 52, 54, 56, 58, 60, 61, 63, 65, 66, 68, 70, 72, 74, 75, 77, 79, 81, 82, 84, 86, 88, 90, 92, 94, 96, 98, 100] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2423;
+    pub const ENCODED_AT_ZERO: u64 = 2481;
 }
 
 impl Record for ChangeHot {
@@ -48027,6 +48356,7 @@ impl Record for ChangeHot {
         field::write(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 13, item: field::Nested }, &self.child_recipes, limits, out, paths::CHANGE_HOT_CHILD_RECIPES)?;
         field::write(field::Optional { item: field::Nested }, &self.copy_landing_repair, limits, out, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?;
         field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::CHANGE_HOT_CHECKS)?;
+        field::write(field::Optional { item: field::Nested }, &self.direct_approvals, limits, out, paths::CHANGE_HOT_DIRECT_APPROVALS)?;
         Ok(())
     }
 
@@ -48089,6 +48419,7 @@ impl Record for ChangeHot {
             child_recipes: field::read(field::Sequence { limit: limits.change_hot_child_recipes.min(CEILINGS.change_hot_child_recipes), minimum: 13, item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHILD_RECIPES)?,
             copy_landing_repair: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_COPY_LANDING_REPAIR)?,
             checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_CHECKS)?,
+            direct_approvals: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_HOT_DIRECT_APPROVALS)?,
         })
     }
 }
@@ -55648,7 +55979,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2424;
+    pub const ENCODED_AT_ZERO: u64 = 2482;
 }
 
 impl Record for Value {
@@ -55831,7 +56162,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 2426;
+    pub const ENCODED_AT_ZERO: u64 = 2484;
 }
 
 impl Record for Row {
@@ -55885,6 +56216,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Application", nodes: Application::SHAPE },
     skein_codec::bounds::Declaration { name: "ApplicationAdopted", nodes: ApplicationAdopted::SHAPE },
     skein_codec::bounds::Declaration { name: "ApplicationOutcome", nodes: ApplicationOutcome::SHAPE },
+    skein_codec::bounds::Declaration { name: "ApprovalDecline", nodes: ApprovalDecline::SHAPE },
+    skein_codec::bounds::Declaration { name: "ApprovalKey", nodes: ApprovalKey::SHAPE },
     skein_codec::bounds::Declaration { name: "Area", nodes: Area::SHAPE },
     skein_codec::bounds::Declaration { name: "AreaCharter", nodes: AreaCharter::SHAPE },
     skein_codec::bounds::Declaration { name: "AreaCharterNamed", nodes: AreaCharterNamed::SHAPE },
@@ -56041,6 +56374,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "DesignWriter", nodes: DesignWriter::SHAPE },
     skein_codec::bounds::Declaration { name: "Device", nodes: Device::SHAPE },
     skein_codec::bounds::Declaration { name: "Dial", nodes: Dial::SHAPE },
+    skein_codec::bounds::Declaration { name: "DirectApprovals", nodes: DirectApprovals::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryAnswer", nodes: DirectoryAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryEntry", nodes: DirectoryEntry::SHAPE },
     skein_codec::bounds::Declaration { name: "DirectoryKind", nodes: DirectoryKind::SHAPE },
@@ -56506,8 +56840,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Route", nodes: Route::SHAPE },
     skein_codec::bounds::Declaration { name: "Row", nodes: Row::SHAPE },
     skein_codec::bounds::Declaration { name: "RuleApproval", nodes: RuleApproval::SHAPE },
+    skein_codec::bounds::Declaration { name: "RuleApprovalAsk", nodes: RuleApprovalAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "RuleGate", nodes: RuleGate::SHAPE },
     skein_codec::bounds::Declaration { name: "RulePattern", nodes: RulePattern::SHAPE },
+    skein_codec::bounds::Declaration { name: "RuleSignOff", nodes: RuleSignOff::SHAPE },
     skein_codec::bounds::Declaration { name: "RunConfinement", nodes: RunConfinement::SHAPE },
     skein_codec::bounds::Declaration { name: "RunWriter", nodes: RunWriter::SHAPE },
     skein_codec::bounds::Declaration { name: "RunnerBaseline", nodes: RunnerBaseline::SHAPE },
@@ -56826,6 +57162,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.questions_amended,
     CEILINGS.questions_replies,
     CEILINGS.change_failure_line,
+    CEILINGS.approval_decline_words,
+    CEILINGS.direct_approvals_asks,
+    CEILINGS.direct_approvals_signed,
     CEILINGS.change_follows_commits,
     CEILINGS.plan_item_text,
     CEILINGS.milestone_text,

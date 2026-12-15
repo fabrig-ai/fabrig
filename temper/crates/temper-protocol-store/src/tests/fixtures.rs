@@ -1078,6 +1078,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,

@@ -397,6 +397,8 @@ pub struct StoryLimits {
     pub notes: Option<authority::Scopes>,
     /// The chat may delegate to its owner's role before goal narrowing.
     pub person_executor: bool,
+    /// Additional project roles the world's delegation ceilings can address.
+    pub person_roles: &'static [u32],
     /// The project policy includes maintainer and member roles, without adding landing rules.
     pub collaborator_roles: bool,
     /// An external procedure makes a change through its committed batch.
@@ -1337,11 +1339,14 @@ impl World {
                         authority.note_resources.clone_from(&resources);
                     }
                 }
-                if person_executor {
-                    for authority in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
-                        if !authority.delegation.kinds.contains(&authority::Executor::Role(0)) {
-                            authority.delegation.kinds =
-                                [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                if person_executor || !timing.person_roles.is_empty() {
+                    let owners: &[u32] = if person_executor { &[0] } else { &[] };
+                    for &role in owners.iter().chain(timing.person_roles) {
+                        let executor = authority::Executor::Role(role);
+                        for entry in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
+                            if !entry.delegation.kinds.contains(&executor) {
+                                entry.delegation.kinds = [entry.delegation.kinds.as_ref(), &[executor]].concat().into();
+                            }
                         }
                     }
                     let executors = u32::try_from(rules.ceiling.delegation.kinds.len()).expect("fixture kinds fit");

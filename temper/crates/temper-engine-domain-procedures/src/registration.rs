@@ -349,6 +349,7 @@ pub fn start(
                 owner_ask: None,
                 owner_signed: None,
                 owner_words: None,
+                direct_approvals: None,
                 task,
                 repository: provider,
                 branch: branch.clone(),

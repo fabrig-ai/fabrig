@@ -2,12 +2,12 @@
 //! (temper/docs/design/protocol/configuration/settings.md, 3;
 //! temper/docs/design/domain/forge/change/gates.md, 2).
 use alloc::boxed::Box;
-use skein_lib::{List, Set, Token};
+use skein_lib::{List, Map, Set, Token};
 use temper_engine_domain_forge_change as change;
 
 use crate::{
-    ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits, Repository,
-    Requires, Reviewer, SignOff, TemperDirCheck, TemperDirEvidence, Touched,
+    ApprovalKey, ChangeEvidence, ChangeRow, Criterion, Domain, GateCandidate, JudgeFreshness, JudgeVerdict, Limits,
+    Repository, Requires, Reviewer, SignOff, TemperDirCheck, TemperDirEvidence, Touched,
     change_way::{ChangeWay, WAY_RULE_SCOPE, WayRequirements, way_gate, way_gate_number},
     domain::branch_resource_name,
     gates, judge, landing, settings,
@@ -313,7 +313,8 @@ impl Domain {
         evidence: &ChangeEvidence,
         reviewers: &[Reviewer],
     ) -> Option<skein_forge::api::Commit> {
-        if self.landing.rows.contains_key(&task) {
+        let row = self.changes.get(&task)?;
+        if row.direct || self.landing.rows.contains_key(&task) {
             return None;
         }
         // Only forge verdicts can request a repair here; the temper answer has its own path.
@@ -322,10 +323,9 @@ impl Domain {
         else {
             return None;
         };
-        let row = self.changes.get(&task)?;
         match criterion {
-            Criterion::Approval { role, freshness, .. } => {
-                judge::approval_count(role, freshness, head, &row.change.clean, reviewers).1
+            Criterion::Approval { key, freshness, .. } => {
+                judge::approval_count(key.role, freshness, head, &row.change.clean, reviewers).1
             }
             Criterion::TemperDirOwner => {
                 judge::temper_dir_approval(head, &row.change.clean, (reviewers, None), evidence.reviews_complete).1
@@ -363,6 +363,12 @@ impl Domain {
     ) -> Box<[SignOff]> {
         let Some((row, own_head)) = self.landing_change(task, evidence.prior.task, head) else { return Box::new([]) };
         let Some(criteria) = self.landing_criteria(row, head, evidence, false) else { return Box::new([]) };
+        if row.direct {
+            if evidence.head != Some(head) || own_head != row.change.last_head {
+                return Box::new([]);
+            }
+            return direct_sign_offs(row, &criteria, own_head, reviews.1);
+        }
         let mut clean = List::uncapped();
         for commit in &row.change.clean {
             clean.push(*commit).expect("admitted clean history");
@@ -427,7 +433,7 @@ impl Domain {
             for approval in &rule.approvals {
                 criteria
                     .push(Criterion::Approval {
-                        role: approval.role,
+                        key: ApprovalKey { scope: held.scope, rule: held.number, role: approval.role },
                         people: approval.people,
                         freshness: approval.freshness,
                     })
@@ -437,7 +443,7 @@ impl Domain {
         if let Some(way) = &row.way_policy {
             for index in 0..=way.rules.len() {
                 if let Some(rule) = way.requirements_at(index, touched) {
-                    way_landing_criteria(rule, up_to_date, &mut criteria);
+                    way_landing_criteria(rule, way_rule_number(index), up_to_date, &mut criteria);
                 }
             }
             if !up_to_date {
@@ -532,7 +538,14 @@ impl Domain {
         for criterion in criteria {
             let verdict = match landing {
                 Some(landing) => landing::judge(self, landing, criterion, head, evidence, reviews)?,
-                None => match capped_verdict(row, criterion, evidence, head, Some(head)) {
+                None if evidence.head != Some(head) => JudgeVerdict::Wait,
+                None => match direct_approval_verdict(row, criterion, own_head, reviews.1).or(capped_verdict(
+                    row,
+                    criterion,
+                    evidence,
+                    head,
+                    Some(head),
+                )) {
                     Some(verdict) => verdict,
                     None => judge::judge(
                         criterion,
@@ -603,10 +616,7 @@ impl Domain {
                 continue;
             }
             for approval in &held.rule.approvals {
-                let mut line = self.panel_approval(row, *approval);
-                line.scope = held.scope;
-                line.rule = held.number;
-                approvals.push(line).expect("admitted rules");
+                approvals.push(self.panel_approval(row, held.scope, held.number, *approval)).expect("admitted rules");
             }
         }
         if let Some(way) = &row.way_policy {
@@ -614,11 +624,9 @@ impl Domain {
             for index in 0..=way.rules.len() {
                 if let Some(rule) = way.requirements_at(index, touched) {
                     for approval in &rule.approvals {
-                        let mut line = self.panel_approval(row, *approval);
-                        line.scope = WAY_RULE_SCOPE;
-                        line.rule =
-                            u32::try_from(index).expect("bounded defaults' rules").checked_add(1).expect("rule number");
-                        approvals.push(line).expect("bounded way approvals");
+                        approvals
+                            .push(self.panel_approval(row, WAY_RULE_SCOPE, way_rule_number(index), *approval))
+                            .expect("bounded way approvals");
                     }
                 }
             }
@@ -626,10 +634,16 @@ impl Domain {
         approvals.into_boxed()
     }
 
-    fn panel_approval(&self, row: &ChangeRow, rule: settings::RuleApproval) -> crate::PanelApproval {
+    fn panel_approval(
+        &self,
+        row: &ChangeRow,
+        scope: u32,
+        number: u32,
+        rule: settings::RuleApproval,
+    ) -> crate::PanelApproval {
         let mut line = crate::PanelApproval {
-            scope: 0,
-            rule: 0,
+            scope,
+            rule: number,
             role: rule.role,
             freshness: rule.freshness,
             required: rule.people,
@@ -641,8 +655,19 @@ impl Domain {
         if row.terminal() {
             return line;
         }
-        let Some(facts) = self.review_facts.get(&row.task) else { return line };
         let Some(head) = row.change.last_head else { return line };
+        if row.direct {
+            line.read = crate::ReviewRead::Complete;
+            let key = ApprovalKey { scope, rule: number, role: rule.role };
+            line.counted = direct_reviewers(row, key, head);
+            if let Some(approvals) = &row.direct_approvals {
+                line.refused = approvals.refused(key, Some(head));
+            }
+            let have = u32::try_from(line.counted.len()).expect("bounded sign-offs");
+            line.remaining = Some(rule.people.saturating_sub(have));
+            return line;
+        }
+        let Some(facts) = self.review_facts.get(&row.task) else { return line };
         if facts.head != Some(head) {
             return line;
         }
@@ -714,7 +739,11 @@ fn shared_review(
     shared
 }
 
-fn way_landing_criteria(rule: &WayRequirements, up_to_date: bool, criteria: &mut List<Criterion>) {
+fn way_rule_number(index: usize) -> u32 {
+    u32::try_from(index).expect("bounded way rules").checked_add(1).expect("rule number")
+}
+
+fn way_landing_criteria(rule: &WayRequirements, number: u32, up_to_date: bool, criteria: &mut List<Criterion>) {
     if up_to_date {
         if rule.up_to_date {
             criteria.push(Criterion::UpToDate).expect("bounded way rule");
@@ -726,7 +755,100 @@ fn way_landing_criteria(rule: &WayRequirements, up_to_date: bool, criteria: &mut
     }
     for approval in &rule.approvals {
         criteria
-            .push(Criterion::Approval { role: approval.role, people: approval.people, freshness: approval.freshness })
+            .push(Criterion::Approval {
+                key: ApprovalKey { scope: WAY_RULE_SCOPE, rule: number, role: approval.role },
+                people: approval.people,
+                freshness: approval.freshness,
+            })
             .expect("bounded way approvals");
     }
+}
+
+// A direct approval is at the member's own head, never at the turn's candidate or a clean ancestor.
+pub(crate) fn direct_approval_verdict(
+    row: &ChangeRow,
+    criterion: Criterion,
+    head: Option<skein_forge::api::Commit>,
+    owner: Option<SignOff>,
+) -> Option<JudgeVerdict> {
+    if !row.direct {
+        return None;
+    }
+    match criterion {
+        Criterion::Approval { key, people, .. } => {
+            if head.is_none() || head != row.change.last_head {
+                return Some(JudgeVerdict::Wait);
+            }
+            let mut have = 0_u32;
+            if let Some(approvals) = &row.direct_approvals {
+                if approvals.refused(key, head) {
+                    return Some(JudgeVerdict::Refuse);
+                }
+                for entry in &approvals.signed {
+                    if entry.key == key && Some(entry.signed.head) == head {
+                        have = have.checked_add(1).expect("bounded sign-offs");
+                    }
+                }
+            }
+            Some(if have >= people { JudgeVerdict::Met } else { JudgeVerdict::Wait })
+        }
+        Criterion::TemperDirOwner => {
+            Some(if owner.is_some() && head == row.change.last_head { JudgeVerdict::Met } else { JudgeVerdict::Wait })
+        }
+        Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => None,
+    }
+}
+
+fn direct_reviewers(row: &ChangeRow, key: ApprovalKey, head: skein_forge::api::Commit) -> Box<[Reviewer]> {
+    let mut counted = List::uncapped();
+    if let Some(approvals) = &row.direct_approvals {
+        for entry in &approvals.signed {
+            if entry.key == key && entry.signed.head == head {
+                counted
+                    .push(Reviewer {
+                        person: entry.signed.person,
+                        role: key.role,
+                        head,
+                        at: entry.signed.at,
+                        verdict: skein_forge::api::Verdict::Approve,
+                    })
+                    .expect("bounded sign-offs");
+            }
+        }
+    }
+    counted.into_boxed()
+}
+
+fn direct_sign_offs(
+    row: &ChangeRow,
+    criteria: &[Criterion],
+    head: Option<skein_forge::api::Commit>,
+    owner: Option<SignOff>,
+) -> Box<[SignOff]> {
+    let mut kept = Map::uncapped();
+    for criterion in criteria {
+        match *criterion {
+            Criterion::Approval { key, .. } => {
+                if let Some(approvals) = &row.direct_approvals {
+                    for entry in &approvals.signed {
+                        if entry.key == key
+                            && Some(entry.signed.head) == head
+                            && !kept.contains_key(&entry.signed.person)
+                        {
+                            kept.insert(entry.signed.person, entry.signed).expect("bounded sign-offs");
+                        }
+                    }
+                }
+            }
+            Criterion::TemperDirOwner => {
+                if let Some(signed) = owner_at(row, head, owner)
+                    && !kept.contains_key(&signed.person)
+                {
+                    kept.insert(signed.person, signed).expect("owner sign-off");
+                }
+            }
+            Criterion::Ci | Criterion::UpToDate | Criterion::Gate { .. } | Criterion::WayGate { .. } => {}
+        }
+    }
+    judge::first_sign_offs(&kept)
 }

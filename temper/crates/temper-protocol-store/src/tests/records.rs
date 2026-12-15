@@ -5809,6 +5809,31 @@ fn owner_record_row() -> forge::ChangeRow {
 }
 
 #[test]
+fn a_direct_approval_keeps_each_rules_ask_sign_off_and_decline_after_decoding() {
+    use temper_engine_domain_forge_change::{Repair, State};
+    let key = forge::ApprovalKey { scope: 1, rule: 2, role: 1 };
+    let old = owner_record_row();
+    let mut row =
+        fixtures::change_row(State::Repairing { requested: true, why: Repair::Approval { head: OWNER_HEAD } });
+    row.direct = true;
+    row.direct_approvals = Some(Box::new(forge::DirectApprovals {
+        head: OWNER_HEAD,
+        asks: Box::new([forge::RuleApprovalAsk {
+            key: forge::ApprovalKey { rule: 3, ..key },
+            ask: old.owner_ask.unwrap(),
+        }]),
+        signed: Box::new([forge::RuleSignOff { key, signed: old.owner_signed.unwrap() }]),
+        decline: Some(forge::ApprovalDecline { key, words: old.owner_words.unwrap() }),
+    }));
+    let (cold, hot) = row.clone().split();
+    let stored = forge::Stored::ChangeHot(Box::new(hot));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let decoded = records::decode(&records::encode(&stored), &bounds).unwrap();
+    let forge::Stored::ChangeHot(decoded) = decoded else { panic!("change hot part") };
+    assert_eq!(forge::ChangeRow::join(cold, *decoded), row);
+}
+
+#[test]
 fn a_change_keeps_its_owner_record_at_the_word_limit() {
     let row = owner_record_row();
     let (cold, hot) = row.clone().split();

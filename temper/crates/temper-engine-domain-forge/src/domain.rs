@@ -58,6 +58,7 @@ pub(crate) mod read_line;
 pub(crate) mod read_session;
 mod rebase;
 use crate::findings::claims as finding_claims;
+mod approval_ask;
 #[path = "reds.rs"]
 pub(crate) mod reds;
 pub(crate) mod release;
@@ -3113,8 +3114,18 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             }
         }
         Event::OwnerAskLinked { change, ask } => temper_dir::link(d, change, ask, out),
+        Event::RuleApprovalLinked { change, key, ask } => approval_ask::link(d, change, key, ask, out),
         Event::OwnerAskUnavailable { task, words } => temper_dir::no_person(d, env, task, &words, out),
-        Event::OwnerAskEnded { change, task, end } => temper_dir::owner_ask_ended(d, env, change, task, end, out),
+        Event::OwnerAskEnded { change, task, end } => {
+            if let Some(row) = d.changes.get(&change)
+                && let Some(approvals) = &row.direct_approvals
+                && approvals.asked(task).is_some()
+            {
+                approval_ask::ended(d, env, change, task, end, out);
+            } else {
+                temper_dir::owner_ask_ended(d, env, change, task, end, out);
+            }
+        }
         Event::ReviewsChanged { task } => reviews_changed(d, env, task, out),
         Event::ReviewRequested { task, head } => {
             if let Some(row) = d.changes.get_mut(&task)
@@ -8219,6 +8230,9 @@ fn decide_step(
     let touched = step_touched(d, &row, &pending);
     let before_touched = d.touched_at(&row);
     d.keep_touched(row.task, pending.branch, touched);
+    if pending.branch == row.change.last_head {
+        approval_ask::reconcile(d, &mut row, out);
+    }
     if reads_approvals(&row)
         && d.review_facts.contains_key(&row.task)
         && before_touched != d.touched_at(&row)
@@ -8298,7 +8312,7 @@ fn decide_step(
     }
     let mut reviewed = false;
     for _ in 0_u32..16 {
-        if !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
+        if !row.direct && !reviewed && reads_approvals(&row) && !d.panel_approvals(&row).is_empty() {
             // The root judges a merge against the reviews from this step.
             // An update does not have that fence: wait for the review judgement
             // before taking a turn that would replace the head under review.
@@ -8377,6 +8391,7 @@ fn decide_step(
         }
         d.review_requests.remove(&row.task);
         heard.review_request = None;
+        let direct_approvals = approval_ask::wait(d, env, &row, pending.branch, &mut stepped);
         let owner_wait = if let change::Decision::WaitForOwner { until } = stepped.decision {
             stepped.decision = change::Decision::Wait { until: Some(until) };
             Some(until)
@@ -8708,6 +8723,7 @@ fn decide_step(
                         ),
                     )
                 };
+                approval_ask::ask(&row, &direct_approvals, out);
                 if let Some(until) = owner_wait {
                     temper_dir::ask_owner(d, &row, &pending, until, out);
                     return;
@@ -13704,6 +13720,9 @@ fn save_change_parts_marking(d: &mut Domain, out: &mut Queue<Request>, mut row: 
         let current = d.changes.get_mut(&row.task).expect("saved change is retained");
         current.regate = None;
         current.delegate_words = None;
+    }
+    if approval_ask::withdraw_if_superseded(&mut row, out) {
+        d.changes.get_mut(&row.task).expect("saved change").direct_approvals.clone_from(&row.direct_approvals);
     }
     if temper_dir::withdraw_if_superseded(d, &mut row, out) {
         d.changes.get_mut(&row.task).expect("saved change").owner_ask = None;

@@ -133,6 +133,8 @@ pub enum Repair {
     LandingAt { gate: u16, candidate: Commit, below: Option<Below>, settled: Option<Settlement> },
     /// A project owner's request for changes in temper, at the head they answered for.
     Owner { head: Commit },
+    /// A rule approver asked for changes in temper at this head (domain/forge/change/direct.md, 5).
+    Approval { head: Commit },
 }
 
 impl Repair {
@@ -145,6 +147,7 @@ impl Repair {
             | Self::Review { .. }
             | Self::TemperDir { .. }
             | Self::Owner { .. }
+            | Self::Approval { .. }
             | Self::Landing { .. }
             | Self::LandingAt { .. } => false,
         }

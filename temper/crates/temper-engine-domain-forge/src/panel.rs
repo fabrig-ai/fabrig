@@ -3,7 +3,7 @@ use crate::{ChangeRow, Domain, Limits};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::people::ApplicationScope;
 use skein_forge::api::{Answer, Error};
-use skein_lib::{List, Wall};
+use skein_lib::{List, Map, Wall};
 use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::panel::*;
 
@@ -128,6 +128,8 @@ impl Domain {
         }
         let (step, hold) = self.panel_step(row, now, limits);
         let head = row.change.last_head;
+        let approvals = self.panel_approvals(row);
+        let signed = panel_signed(row, head, &approvals);
         let panel = Panel {
             landing_held: self.landing.held
                 && match row.change.state {
@@ -198,8 +200,8 @@ impl Domain {
             },
             ci_required: !row.direct && repository.ci && self.change_requires(row, repository, self.touched_at(row)).ci,
             gates: panel_gates(row, head),
-            approvals: self.panel_approvals(row),
-            signed: panel_signed(row, head),
+            approvals,
+            signed,
             unmapped_reviews: self.panel_unmapped(row),
             repairs: PanelUsed { used: row.change.repairs, limit: limits.change_policy.repairs },
             resolutions: PanelUsed { used: row.change.resolutions, limit: limits.change_policy.resolutions },
@@ -275,9 +277,27 @@ impl Domain {
         }
     }
 }
-fn panel_signed(row: &ChangeRow, head: Option<[u8; 32]>) -> Box<[crate::ChangesSigned]> {
+fn panel_signed(row: &ChangeRow, head: Option<[u8; 32]>, approvals: &[PanelApproval]) -> Box<[crate::ChangesSigned]> {
     if !row.signed.is_empty() {
         return crate::views::signed(&row.signed);
+    }
+    if row.direct {
+        let mut kept = Map::uncapped();
+        for approval in approvals {
+            for reviewer in &approval.counted {
+                if !kept.contains_key(&reviewer.person) {
+                    let signed = crate::SignOff { person: reviewer.person, head: reviewer.head, at: reviewer.at };
+                    kept.insert(signed.person, signed).expect("bounded sign-offs");
+                }
+            }
+        }
+        if let Some(signed) = row.owner_signed
+            && head == Some(signed.head)
+            && !kept.contains_key(&signed.person)
+        {
+            kept.insert(signed.person, signed).expect("one owner sign-off");
+        }
+        return crate::views::signed(&crate::judge::first_sign_offs(&kept));
     }
     if let Some(owner) = &row.owner_signed
         && head == Some(owner.head)

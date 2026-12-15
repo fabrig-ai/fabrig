@@ -1436,6 +1436,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -1665,7 +1666,8 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                             | Repair::Gate(_)
                             | Repair::Review { .. }
                             | Repair::TemperDir { .. }
-                            | Repair::Owner { .. } => before,
+                            | Repair::Owner { .. }
+                            | Repair::Approval { .. } => before,
                         };
                         assert!(preservation.ends_with(super::REPAIR_PRESERVATION));
                     }

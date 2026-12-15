@@ -2123,6 +2123,7 @@ fn outputs_judging(
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. }
         | forge::Request::OwnerApproval { task, .. }
+        | forge::Request::RuleApproval { task, .. }
         | forge::Request::ReplayJudgement { task, .. }
         | forge::Request::ChangeRelayStalled { task } = &request
         {
@@ -3043,8 +3044,11 @@ fn outputs_judging(
             forge::Request::OwnerApproval { task, head, what, until } => {
                 owner_ask::step(domain, env, decision, task, head, &what, until, out);
             }
+            forge::Request::RuleApproval { task, head, key, people } => {
+                owner_ask::rule(domain, env, decision, task, (head, key, people), out);
+            }
             forge::Request::WithdrawOwnerAsk { change, task, reason } => {
-                owner_ask::cancel(domain, env, change, task, reason);
+                owner_ask::cancel(domain, env, change, task, &reason);
             }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
                 let roster = review_roster(domain, env, task);

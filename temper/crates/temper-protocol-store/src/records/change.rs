@@ -671,6 +671,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
             None => None,
         },
         owner_words: value.owner_words.clone(),
+        direct_approvals: match &value.direct_approvals {
+            Some(approvals) => Some(map::direct_approvals_to_record(approvals).expect(FITS)),
+            None => None,
+        },
         questions: map::questions_to_record(&value.questions).expect(FITS),
         follow_check: match &value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_record(value).expect(FITS)),
@@ -836,6 +840,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
             None => None,
         },
         owner_words: value.owner_words,
+        direct_approvals: match value.direct_approvals {
+            Some(approvals) => Some(Box::new(map::direct_approvals_to_domain(approvals))),
+            None => None,
+        },
         questions: map::questions_to_domain(value.questions).or(Err(super::Undecodable::Malformed))?,
         follow_check: match value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_domain(value)),

@@ -1498,6 +1498,29 @@ fn a_declined_owner_ask_repairs_with_the_admitted_words() {
 }
 
 #[test]
+fn a_declined_rule_approval_keeps_only_whole_characters_within_4096_bytes() {
+    let mut d = owner_ask_fixture();
+    let row = d.changes.get_mut(&CHANGE).unwrap();
+    row.direct = true;
+    let ask = row.owner_ask.take().unwrap();
+    let key = ApprovalKey { scope: 1, rule: 2, role: 1 };
+    row.direct_approvals = Some(Box::new(DirectApprovals {
+        head: HEAD,
+        asks: Box::new([RuleApprovalAsk { key, ask }]),
+        ..DirectApprovals::default()
+    }));
+    let words = "界".repeat(1_500);
+    end_owner_ask(&mut d, OwnerAskEnd::Declined { words: words.as_bytes().into() });
+    let row = d.change(CHANGE).unwrap();
+    let log = row.direct_approvals.as_ref().unwrap();
+    assert!(log.asks.is_empty());
+    let refused = log.decline.as_ref().unwrap();
+    assert_eq!(refused.key, key);
+    assert_eq!(refused.words.as_ref(), &words.as_bytes()[..OWNER_WORDS - 1]);
+    assert_eq!(row.change.state, policy::State::Repairing { requested: false, why: Repair::Approval { head: HEAD } });
+}
+
+#[test]
 fn a_cancelled_owner_ask_does_not_change_the_row() {
     let mut d = owner_ask_fixture();
     let before = d.change(CHANGE).unwrap().clone();
@@ -1570,10 +1593,10 @@ fn a_forge_approval_withdraws_the_ask_in_the_merge_decision() {
     withdrawn(&d, &requests, b"an owner's approval on the forge counted first");
 }
 
-fn cancellation(requests: &[Request]) -> Option<&'static [u8]> {
+fn cancellation(requests: &[Request]) -> Option<&[u8]> {
     for request in requests {
         if let Request::WithdrawOwnerAsk { change: CHANGE, task: OWNERS_ASK, reason } = request {
-            return Some(reason);
+            return Some(reason.as_ref());
         }
     }
     None

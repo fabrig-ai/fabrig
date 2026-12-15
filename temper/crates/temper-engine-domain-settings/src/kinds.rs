@@ -60,6 +60,28 @@ pub fn approval_for_project(
         if !covers_repository(rule, repository) || !seen.insert(forge).expect("one entry per covered forge") {
             continue;
         }
+        if !rule.pull_request {
+            for approval in &rule.approvals {
+                let mut count = 0_u32;
+                for member in members {
+                    if member.kind == application::PartyKind::Person && member.role.number() == approval.role {
+                        count = count.checked_add(1).expect("bounded scope roster");
+                    }
+                }
+                if count < approval.people {
+                    let project = Decimal::of(u64::from(project));
+                    let role_number = Decimal::of(u64::from(approval.role));
+                    let required = Decimal::of(u64::from(approval.people));
+                    let count = Decimal::of(u64::from(count));
+                    return Some(skein_lib::bytes::concat(&[
+                        b"project ", project.as_bytes(), b" role ", role_number.as_bytes(), b" requires ", required.as_bytes(),
+                        b" distinct people in temper; currently ", count.as_bytes(),
+                        b" eligible. Add people with that role, then propose afresh, or remove the approval requirement.",
+                    ]));
+                }
+            }
+            return None;
+        }
         if fake_forge(connector, forge) {
             return Some(fake_approval_words(project));
         }

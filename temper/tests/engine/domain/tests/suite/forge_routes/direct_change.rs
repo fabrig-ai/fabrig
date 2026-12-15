@@ -16,8 +16,12 @@ const REPO: &[u8] = b"org/repo";
 const GOAL_CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 
 fn file(way: Way, review: bool, pull_request: bool) -> String {
-    let mode = if way == Way::Turn { "turn" } else { "queue" };
     let gates = if review { r#"[{ number = 1, blocking = true, freshness = "clean" }]"# } else { "[]" };
+    rule_file(way, gates, "[]", pull_request)
+}
+
+pub(super) fn rule_file(way: Way, gates: &str, approvals: &str, pull_request: bool) -> String {
+    let mode = if way == Way::Turn { "turn" } else { "queue" };
     format!(
         r#"format = 1
 
@@ -36,7 +40,7 @@ pull_request = {pull_request}
 ci = {pull_request}
 up_to_date = {pull_request}
 gates = {gates}
-approvals = []
+approvals = {approvals}
 
 [landing]
 by = "{mode}"
@@ -61,6 +65,10 @@ fn project(way: Way, review: bool, repository_goal: bool) -> (World, engine::Ass
     if !repository_goal {
         goal_landing::project_plan(&mut world);
     }
+    start_project(world, way)
+}
+
+pub(super) fn start_project(mut world: World, way: Way) -> (World, engine::Assignment) {
     world.send(protocol::hello_slots(CHANNEL, 3, Box::new([])));
     let goal = goal_branch::assign_goal(&mut world, 92, goal_branch::goal_request(goal_branch::DEFAULT_WORDS));
     world.until(Until::Ready);
@@ -81,7 +89,7 @@ fn request(world: &mut World, goal: &engine::Assignment, input: &[u8]) -> (u64, 
     (change.task, producer)
 }
 
-fn goal_change(world: &mut World, goal: &engine::Assignment) -> (u64, engine::Assignment) {
+pub(super) fn goal_change(world: &mut World, goal: &engine::Assignment) -> (u64, engine::Assignment) {
     let (task, producer) = request(world, goal, GOAL_CHANGE);
     let row = row(world, task);
     assert_eq!(row.base.as_ref(), format!("temper/{0}/g{0}", goal.task).as_bytes());
@@ -90,7 +98,7 @@ fn goal_change(world: &mut World, goal: &engine::Assignment) -> (u64, engine::As
     (task, producer)
 }
 
-fn push(world: &mut World, task: u64, producer: &engine::Assignment) -> u64 {
+pub(super) fn push(world: &mut World, task: u64, producer: &engine::Assignment) -> u64 {
     let row = row(world, task);
     let base = goal_branch::branch_tip(world, &row.base);
     let head = world.worker_commit(base, b"added", b"the change");
@@ -98,7 +106,7 @@ fn push(world: &mut World, task: u64, producer: &engine::Assignment) -> u64 {
     head
 }
 
-fn state(world: &mut World, task: u64, condition: impl Fn(&State) -> bool) -> State {
+pub(super) fn state(world: &mut World, task: u64, condition: impl Fn(&State) -> bool) -> State {
     for _ in 0..STEPS {
         let current = row(world, task).change.state;
         if condition(&current) {
@@ -109,12 +117,12 @@ fn state(world: &mut World, task: u64, condition: impl Fn(&State) -> bool) -> St
     panic!("change {task} at {:?}", row(world, task).change.state);
 }
 
-fn gated(world: &mut World, task: u64, head: u64) {
+pub(super) fn gated(world: &mut World, task: u64, head: u64) {
     let gating = state(world, task, |state| matches!(state, State::Gating { .. }));
     assert_eq!(gating.pinned_head(), Some(translate::commit(head)));
 }
 
-fn queued_first(world: &mut World, task: u64, head: u64) {
+pub(super) fn queued_first(world: &mut World, task: u64, head: u64) {
     let queued = state(world, task, |state| matches!(state, State::Queued { .. }));
     assert_eq!(queued.pinned_head(), Some(translate::commit(head)));
     let first = state(world, task, |state| matches!(state, State::First { .. }));
@@ -125,7 +133,7 @@ fn queued_first(world: &mut World, task: u64, head: u64) {
     }
 }
 
-fn panel(world: &World, task: u64) -> forge_top::Panel {
+pub(super) fn panel(world: &World, task: u64) -> forge_top::Panel {
     world
         .root
         .forge()
@@ -133,7 +141,7 @@ fn panel(world: &World, task: u64) -> forge_top::Panel {
         .expect("visible change panel")
 }
 
-fn no_pull_traffic(world: &World, head: u64) {
+pub(super) fn no_pull_traffic(world: &World, head: u64) {
     let reads = world.forge_reads.as_ref().expect("record reads");
     for (_, read) in reads {
         assert!(!matches!(read, Read::PullFor { .. } | Read::Pull { .. } | Read::Reviews { .. }), "{read:?}");
@@ -232,13 +240,13 @@ fn a_direct_change_under_the_turn_is_ready_without_a_pull() {
     world.close();
 }
 
-fn hint(world: &mut World, change: skein_forge::api::Change) {
+pub(super) fn hint(world: &mut World, change: skein_forge::api::Change) {
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: skein_forge::api::Hint { repository: forge_world::REPO, change, key: None },
     })));
 }
 
-fn held(world: &mut World, task: u64, cause: Cause) {
+pub(super) fn held(world: &mut World, task: u64, cause: Cause) {
     let held = state(world, task, |state| matches!(state, State::Held { .. }));
     assert!(matches!(&held, State::Held { hold, .. } if hold.cause == cause), "{held:?}");
     for _ in 0..STEPS {
@@ -250,7 +258,7 @@ fn held(world: &mut World, task: u64, cause: Cause) {
     panic!("the task did not take its hold");
 }
 
-fn release(world: &mut World, goal: &engine::Assignment, task: u64) {
+pub(super) fn release(world: &mut World, goal: &engine::Assignment, task: u64) {
     let revision = live_task(world, task).revisions.hold;
     let answer = world.scripted_call(goal, 95, engine::Tool::Release { target: task, revision, again: None });
     assert!(matches!(answer, engine::CallAnswer::Revised { .. }), "{answer:?}");

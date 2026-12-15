@@ -751,6 +751,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
@@ -886,6 +887,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
@@ -1014,6 +1016,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }

@@ -185,7 +185,8 @@ fn moved_delegate_base(change: &Change, facts: &Facts) -> Option<[u8; 32]> {
             | Repair::Gate(_)
             | Repair::Review { .. }
             | Repair::TemperDir { .. }
-            | Repair::Owner { .. } => Some(facts.base_tip),
+            | Repair::Owner { .. }
+            | Repair::Approval { .. } => Some(facts.base_tip),
         },
         State::Taking { .. }
         | State::Producing { .. }
@@ -2279,6 +2280,7 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
             Repair::Review { .. } => copy_of(b"Review requested changes"),
             Repair::TemperDir { .. } => copy_of(b".temper/ check failed"),
             Repair::Owner { .. } => copy_of(b"An owner requested changes in temper"),
+            Repair::Approval { .. } => copy_of(b"A rule approver requested changes in temper"),
             Repair::Gate(number) => skein_lib::bytes::concat(&[b"Gate ", Decimal::of(number).as_bytes(), b" failed"]),
         };
         return hold_copy(change, holder, head, why, &words, now);
@@ -2304,7 +2306,8 @@ fn repair_due(mut change: Change, why: Repair, facts: &Facts, now: Wall, limits:
         | Repair::Landing { .. }
         | Repair::Review { .. }
         | Repair::TemperDir { .. }
-        | Repair::Owner { .. } => {
+        | Repair::Owner { .. }
+        | Repair::Approval { .. } => {
             change.clean = Box::new([]);
         }
     }
@@ -2432,7 +2435,7 @@ fn repairing(
         }
     }
     if !requested {
-        if let Repair::TemperDir { head } | Repair::Owner { head } = why {
+        if let Repair::TemperDir { head } | Repair::Owner { head } | Repair::Approval { head } = why {
             let Some(observed) = facts.branch else { return waiting(change, facts, now, limits) };
             if observed != head {
                 return take_pushed_head(change, observed, now, facts.direct);

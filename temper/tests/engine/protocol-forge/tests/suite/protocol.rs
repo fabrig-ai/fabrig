@@ -112,6 +112,7 @@ fn change_row() -> top::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -611,6 +612,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::OwnerApproval { .. }
+                | top::Request::RuleApproval { .. }
                 | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Resource { .. }
                 | top::Request::Adopted { .. }

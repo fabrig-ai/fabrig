@@ -166,6 +166,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::StartConflicted { .. }
             | forge::Event::ReviewRequested { .. }
             | forge::Event::OwnerAskLinked { .. }
+            | forge::Event::RuleApprovalLinked { .. }
             | forge::Event::OwnerAskUnavailable { .. }
             | forge::Event::OwnerAskEnded { .. }
             | forge::Event::ReviewsChanged { .. }

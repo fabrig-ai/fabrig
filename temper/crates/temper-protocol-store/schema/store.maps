@@ -243,7 +243,7 @@ record LandedBelow = c::Landed
 record LandingBelow by hand
 record LandingSettlement = c::Settlement { files slice }
 record LandingRepairAt
-enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head } }
+enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head }, approval { commit = head } }
 record RepairValue stands for why
 record DelegateGate
 record MergeDelegate
@@ -309,6 +309,11 @@ record ChangeFailure
 enum ChangeEnding = d::Ending
 record SignOff = d::SignOff { at via s::wall }
 record OwnerAsk = d::OwnerAsk { since via s::wall }
+record ApprovalKey = d::ApprovalKey
+record RuleApprovalAsk = d::RuleApprovalAsk
+record RuleSignOff = d::RuleSignOff
+record ApprovalDecline = d::ApprovalDecline
+record DirectApprovals = d::DirectApprovals { asks slice, signed slice }
 record ChangeFollows = d::ChangeFollows { commits slice }
 enum Phase = temper_engine_domain_forge_issues::Phase
 record PlanItem = temper_engine_domain_forge_issues::PlanItem { text via s::text }

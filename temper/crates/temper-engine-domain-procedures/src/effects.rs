@@ -353,6 +353,15 @@ pub fn landing_reviewers(
     evidence: &forge::ChangeEvidence,
     roster: &jig_domain_contract::settings::Roster,
 ) -> Option<forge::ReviewFacts> {
+    if row.direct {
+        return Some(forge::ReviewFacts {
+            head: evidence.head,
+            size: None,
+            reviews_complete: true,
+            reviewers: Box::new([]),
+            unmapped: Box::new([]),
+        });
+    }
     let mut unmapped = List::with_capacity(env.limits.forge.client.inbox);
     let mut reviews = List::with_capacity(env.limits.forge.client.inbox);
     for review in &evidence.reviews {

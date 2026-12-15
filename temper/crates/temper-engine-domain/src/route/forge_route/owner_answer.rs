@@ -20,34 +20,50 @@ pub(in crate::route) fn refusal(
     let Actor::Party { sign_in, .. } = act.by else { return None };
     for op in &act.ops {
         if let Op::TakePerson { task } | Op::AnswerPerson { task, .. } = op {
-            let Some(project) = asks_project(domain, *task) else { continue };
+            let Some((project, change, key)) = ask_address(domain, *task) else { continue };
+            let role = if let Some(key) = key { key.role } else { people::Role::Owner.number() };
             let party = crate::route::page_reads::frame(domain, env, decision, sign_in).ok()?.party;
             let connector = jig_domain_contract::Connector(domain.config.forge_connector);
             let roster = super::project_roster(&mut domain.engine, env, connector, project)?;
-            let mut owner = false;
+            let mut eligible = false;
             for member in &roster.members {
                 if member.number == party
                     && member.kind == jig_domain_contract::settings::PartyKind::Person
-                    && member.role == people::Role::Owner
+                    && member.role.number() == role
                 {
-                    owner = true;
+                    eligible = true;
                     break;
                 }
             }
-            if !owner {
+            if !eligible {
                 return Some(people::Refusal::Unknown);
+            }
+            if let Some(key) = key
+                && let Some(row) = domain.forge.change(change)
+                && let Some(head) = row.change.last_head
+                && let Some(approvals) = &row.direct_approvals
+                && approvals.approved(key, head, party)
+            {
+                return Some(people::Refusal::Recipe {
+                    words: b"you have approved this head already".as_slice().into(),
+                });
             }
         }
     }
     None
 }
 
-fn asks_project(domain: &Domain, task: u64) -> Option<u32> {
+fn ask_address(domain: &Domain, task: u64) -> Option<(u32, u64, Option<forge::ApprovalKey>)> {
     for (_, row) in domain.forge.changes() {
         if let Some(ask) = row.owner_ask
             && ask.task == task
         {
-            return Some(domain.forge.repository(row.repository)?.project);
+            return Some((domain.forge.repository(row.repository)?.project, row.task, None));
+        }
+        if let Some(approvals) = &row.direct_approvals
+            && let Some(entry) = approvals.asked(task)
+        {
+            return Some((domain.forge.repository(row.repository)?.project, row.task, Some(entry.key)));
         }
     }
     None
@@ -57,8 +73,18 @@ pub(in crate::route) fn saved(domain: &mut Domain, record: &core::Record) {
     let core::Record::Tasks(tasks::Stored::Ended(task)) = record else { return };
     let tasks::Party::Task(change) = task.requester else { return };
     let Some(row) = domain.forge.change(change) else { return };
-    let Some(ask) = row.owner_ask else { return };
-    if ask.task != task.number {
+    let ask = if let Some(ask) = row.owner_ask
+        && ask.task == task.number
+    {
+        ask
+    } else if let Some(approvals) = &row.direct_approvals
+        && let Some(entry) = approvals.asked(task.number)
+    {
+        entry.ask
+    } else {
+        return;
+    };
+    if row.change.last_head != Some(ask.head) {
         return;
     }
     let tasks::Phase::Ended(end) = &task.phase else { return };

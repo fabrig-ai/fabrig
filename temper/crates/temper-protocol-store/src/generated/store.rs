@@ -3752,6 +3752,9 @@ pub fn repair_to_record(value: &temper_engine_domain_forge_change::Repair) -> Re
         temper_engine_domain_forge_change::Repair::Owner { head: field_000000 } => crate::v25::Repair::Owner(crate::v25::Commit {
             commit: *field_000000
         }),
+        temper_engine_domain_forge_change::Repair::Approval { head: field_000000 } => crate::v25::Repair::Approval(crate::v25::Commit {
+            commit: *field_000000
+        }),
     })
 }
 
@@ -3806,6 +3809,12 @@ pub fn repair_to_domain(record: crate::v25::Repair) -> temper_engine_domain_forg
         crate::v25::Repair::Owner(held) => {
             let crate::v25::Commit { commit: field_000000 } = held;
             temper_engine_domain_forge_change::Repair::Owner {
+                head: field_000000
+            }
+        },
+        crate::v25::Repair::Approval(held) => {
+            let crate::v25::Commit { commit: field_000000 } = held;
+            temper_engine_domain_forge_change::Repair::Approval {
                 head: field_000000
             }
         },
@@ -4703,6 +4712,149 @@ pub fn owner_ask_to_domain(record: crate::v25::OwnerAsk) -> temper_engine_domain
         revision: field_000001,
         head: field_000002,
         since: skein_codec::convert::wall_to_domain(field_000003)
+    }
+}
+
+#[must_use]
+pub fn approval_key_to_record(value: &temper_engine_domain_forge_vocabulary::ApprovalKey) -> crate::v25::ApprovalKey {
+    let temper_engine_domain_forge_vocabulary::ApprovalKey { scope: field_000000, rule: field_000001, role: field_000002 } = value;
+    crate::v25::ApprovalKey {
+        scope: *field_000000,
+        rule: *field_000001,
+        role: *field_000002
+    }
+}
+
+#[must_use]
+pub fn approval_key_to_domain(record: crate::v25::ApprovalKey) -> temper_engine_domain_forge_vocabulary::ApprovalKey {
+    let crate::v25::ApprovalKey { scope: field_000000, rule: field_000001, role: field_000002 } = record;
+    temper_engine_domain_forge_vocabulary::ApprovalKey {
+        scope: field_000000,
+        rule: field_000001,
+        role: field_000002
+    }
+}
+
+#[must_use]
+pub fn rule_approval_ask_to_record(value: &temper_engine_domain_forge_vocabulary::RuleApprovalAsk) -> crate::v25::RuleApprovalAsk {
+    let temper_engine_domain_forge_vocabulary::RuleApprovalAsk { key: field_000000, ask: field_000001 } = value;
+    crate::v25::RuleApprovalAsk {
+        key: approval_key_to_record(field_000000),
+        ask: owner_ask_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn rule_approval_ask_to_domain(record: crate::v25::RuleApprovalAsk) -> temper_engine_domain_forge_vocabulary::RuleApprovalAsk {
+    let crate::v25::RuleApprovalAsk { key: field_000000, ask: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::RuleApprovalAsk {
+        key: approval_key_to_domain(field_000000),
+        ask: owner_ask_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn rule_sign_off_to_record(value: &temper_engine_domain_forge_vocabulary::RuleSignOff) -> crate::v25::RuleSignOff {
+    let temper_engine_domain_forge_vocabulary::RuleSignOff { key: field_000000, signed: field_000001 } = value;
+    crate::v25::RuleSignOff {
+        key: approval_key_to_record(field_000000),
+        signed: sign_off_to_record(field_000001)
+    }
+}
+
+#[must_use]
+pub fn rule_sign_off_to_domain(record: crate::v25::RuleSignOff) -> temper_engine_domain_forge_vocabulary::RuleSignOff {
+    let crate::v25::RuleSignOff { key: field_000000, signed: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::RuleSignOff {
+        key: approval_key_to_domain(field_000000),
+        signed: sign_off_to_domain(field_000001)
+    }
+}
+
+#[must_use]
+pub fn approval_decline_to_record(value: &temper_engine_domain_forge_vocabulary::ApprovalDecline) -> crate::v25::ApprovalDecline {
+    let temper_engine_domain_forge_vocabulary::ApprovalDecline { key: field_000000, words: field_000001 } = value;
+    crate::v25::ApprovalDecline {
+        key: approval_key_to_record(field_000000),
+        words: field_000001.clone()
+    }
+}
+
+#[must_use]
+pub fn approval_decline_to_domain(record: crate::v25::ApprovalDecline) -> temper_engine_domain_forge_vocabulary::ApprovalDecline {
+    let crate::v25::ApprovalDecline { key: field_000000, words: field_000001 } = record;
+    temper_engine_domain_forge_vocabulary::ApprovalDecline {
+        key: approval_key_to_domain(field_000000),
+        words: field_000001
+    }
+}
+
+pub fn direct_approvals_to_record(value: &temper_engine_domain_forge_vocabulary::DirectApprovals) -> Result<crate::v25::DirectApprovals, crate::v25::Problem> {
+    let temper_engine_domain_forge_vocabulary::DirectApprovals { head: field_000000, asks: field_000001, signed: field_000002, decline: field_000003 } = value;
+    Ok(crate::v25::DirectApprovals {
+        head: *field_000000,
+        asks: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::DIRECT_APPROVALS_ASKS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = rule_approval_ask_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        signed: {
+            let source = field_000002;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::v25::paths::DIRECT_APPROVALS_SIGNED.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = rule_sign_off_to_record(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        decline: match field_000003 {
+            Some(item) => {
+                let converted = approval_decline_to_record(item);
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn direct_approvals_to_domain(record: crate::v25::DirectApprovals) -> temper_engine_domain_forge_vocabulary::DirectApprovals {
+    let crate::v25::DirectApprovals { head: field_000000, asks: field_000001, signed: field_000002, decline: field_000003 } = record;
+    temper_engine_domain_forge_vocabulary::DirectApprovals {
+        head: field_000000,
+        asks: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = rule_approval_ask_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        signed: {
+            let source = field_000002;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = rule_sign_off_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        decline: match field_000003 {
+            Some(item) => {
+                let converted = approval_decline_to_domain(item);
+                Some(converted)
+            }
+            None => None,
+        }
     }
 }
 

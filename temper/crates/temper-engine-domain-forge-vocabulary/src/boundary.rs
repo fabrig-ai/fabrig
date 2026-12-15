@@ -1599,6 +1599,7 @@ pub struct ChangeRow {
     pub owner_ask: Option<OwnerAsk>,
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
+    pub direct_approvals: Option<Box<DirectApprovals>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
@@ -1780,6 +1781,7 @@ pub struct ChangeHot {
     pub owner_ask: Option<OwnerAsk>,
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
+    pub direct_approvals: Option<Box<DirectApprovals>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
@@ -1886,6 +1888,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -1984,6 +1987,7 @@ impl ChangeRow {
                 owner_ask,
                 owner_signed,
                 owner_words,
+                direct_approvals,
                 runner_ci,
                 close_at,
                 close_failures,
@@ -2082,6 +2086,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -2168,6 +2173,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -3920,6 +3926,12 @@ pub enum Event {
         change: u64,
         ask: OwnerAsk,
     },
+    /// Jig made an approval ask for a rule, or the root found an unlinked live one.
+    RuleApprovalLinked {
+        change: u64,
+        key: ApprovalKey,
+        ask: OwnerAsk,
+    },
     /// The project has no person who can take this owner ask.
     OwnerAskUnavailable {
         task: u64,
@@ -4627,11 +4639,18 @@ pub enum Request {
         what: Box<[u8]>,
         until: skein_lib::Wall,
     },
+    /// This step waits for a rule's approval in temper at the change's own head.
+    RuleApproval {
+        task: u64,
+        head: skein_forge::api::Commit,
+        key: ApprovalKey,
+        people: u32,
+    },
     /// Cancel an ask as its change clears the link.
     WithdrawOwnerAsk {
         change: u64,
         task: u64,
-        reason: &'static [u8],
+        reason: Box<[u8]>,
     },
     /// Fresh observations are ready to be judged under the deployment’s current budget enforcement.
     JudgeChange {
@@ -5043,6 +5062,80 @@ pub struct OwnerAsk {
     pub revision: u64,
     pub head: skein_forge::api::Commit,
     pub since: skein_lib::Wall,
+}
+
+/// One enforcing rule's approval (temper/docs/design/domain/forge/change/direct.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ApprovalKey {
+    pub scope: u32,
+    pub rule: u32,
+    pub role: u32,
+}
+
+/// The link to the current person task for one rule approval.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RuleApprovalAsk {
+    pub key: ApprovalKey,
+    pub ask: OwnerAsk,
+}
+
+/// A person's sign-off for one rule approval, not for the owners' guard.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RuleSignOff {
+    pub key: ApprovalKey,
+    pub signed: SignOff,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ApprovalDecline {
+    pub key: ApprovalKey,
+    pub words: Box<[u8]>,
+}
+
+/// Direct rule approvals, kept on the change, at its own head.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct DirectApprovals {
+    pub head: skein_forge::api::Commit,
+    pub asks: Box<[RuleApprovalAsk]>,
+    pub signed: Box<[RuleSignOff]>,
+    pub decline: Option<ApprovalDecline>,
+}
+
+impl DirectApprovals {
+    #[must_use]
+    pub fn refused(&self, key: ApprovalKey, head: Option<skein_forge::api::Commit>) -> bool {
+        if let Some(decline) = &self.decline { decline.key == key && head == Some(self.head) } else { false }
+    }
+
+    #[must_use]
+    pub fn asking(&self, key: ApprovalKey) -> bool {
+        for entry in &self.asks {
+            if entry.key == key {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[must_use]
+    pub fn asked(&self, task: u64) -> Option<RuleApprovalAsk> {
+        for entry in &self.asks {
+            if entry.ask.task == task {
+                return Some(*entry);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn approved(&self, key: ApprovalKey, head: skein_forge::api::Commit, person: u64) -> bool {
+        for entry in &self.signed {
+            if entry.key == key && entry.signed.head == head && entry.signed.person == person {
+                return true;
+            }
+        }
+        false
+    }
 }
 
 /// A linked ask's ending as admitted by jig (temper/docs/design/domain/forge/temper-dir.md, 5.3).

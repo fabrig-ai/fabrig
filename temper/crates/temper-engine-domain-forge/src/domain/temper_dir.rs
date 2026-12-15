@@ -195,14 +195,35 @@ pub(crate) fn covered(touch: Touch, head_method: bool, base_method: bool) -> boo
 }
 
 fn eligible(d: &Domain, row: &ChangeRow, repository: &Repository) -> bool {
-    guards(row, repository)
+    guards_change(d, row, repository)
         // Already joined members use the turn's candidate, not this check of their own head.
         && !(row.change.way == change::Way::Turn && d.landing_of(row.task).is_some())
 }
 
-/// The check only guards a writable repository's landing branch.
+fn writable(repository: &Repository) -> bool {
+    repository.role != Role::Context && repository.kinds.push
+}
+
+/// The check guards a writable repository's landing branch.
 pub(crate) fn guards(row: &ChangeRow, repository: &Repository) -> bool {
-    repository.role != Role::Context && repository.kinds.push && row.base == repository.landing
+    writable(repository) && row.base == repository.landing
+}
+
+/// The `.temper/` guard also follows direct changes into an adopted goal's branch.
+fn guards_change(d: &Domain, row: &ChangeRow, repository: &Repository) -> bool {
+    if !writable(repository) {
+        return false;
+    }
+    if row.base == repository.landing {
+        return true;
+    }
+    if row.direct
+        && let DotGoal::Goal | DotGoal::Project | DotGoal::Documents =
+            d.dot_goal(&crate::tiers::name(row.repository, &row.base))
+    {
+        return true;
+    }
+    false
 }
 
 fn goal_owner(d: &Domain, row: &ChangeRow) -> Option<u64> {
@@ -245,7 +266,13 @@ fn can_check(d: &Domain, row: &ChangeRow, repository: &Repository, step: &Pendin
     {
         return false;
     }
-    if let Some(pull) = &step.pull { pull.state == State::Open && pull.merged.is_none() } else { false }
+    if row.direct {
+        true
+    } else if let Some(pull) = &step.pull {
+        pull.state == State::Open && pull.merged.is_none()
+    } else {
+        false
+    }
 }
 
 pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decision: &change::Decision) -> bool {
@@ -255,7 +282,12 @@ pub(super) fn needs_probe(d: &Domain, row: &ChangeRow, step: &PendingStep, decis
     let landing = if let change::Decision::Effect(change::Effect::Merge { .. }) = decision {
         !d.landing.held
     } else if let change::Decision::Ready = decision {
-        row.change.way == change::Way::Turn
+        row.direct || row.change.way == change::Way::Turn
+    } else if row.direct
+        && let change::Decision::Wait { .. } = decision
+        && let change::State::Queued { .. } | change::State::First { .. } = row.change.state
+    {
+        true
     } else if let change::Decision::Wait { .. } = decision
         && row.change.way == change::Way::Turn
         && let change::State::Ready { .. } = row.change.state
@@ -1070,6 +1102,11 @@ pub(super) fn withdraw_saved(d: &mut Domain, task: u64, reason: &'static [u8], o
 
 fn withdraw(row: &mut ChangeRow, reason: &'static [u8], out: &mut Queue<Request>) -> bool {
     let Some(ask) = row.owner_ask.take() else { return false };
+    let reason = if row.direct && row.change.last_head != Some(ask.head) {
+        super::approval_ask::new_head(row.change.last_head)
+    } else {
+        Box::from(reason)
+    };
     super::emit(out, Request::WithdrawOwnerAsk { change: row.task, task: ask.task, reason });
     true
 }
@@ -1084,7 +1121,7 @@ pub(super) fn withdraw_if_superseded(d: &Domain, row: &mut ChangeRow, out: &mut 
     } else if row.change.last_head != Some(ask.head) {
         b"its change has a new head"
     } else if let Some(repository) = d.repository(row.repository)
-        && guards(row, repository)
+        && guards_change(d, row, repository)
     {
         return false;
     } else {
@@ -1164,9 +1201,10 @@ impl Domain {
         let judged = pending.temper_dir.judged.expect("only a passed check asks for sign-off");
         let head = judged.tree;
         if self.temper_dir_sign_off(repository, evidence(self, row, &pending)).is_some() {
-            let reviews = (reviews.0, owner_at(row, Some(judged.pair.head), reviews.1));
+            let owner = owner_at(row, Some(judged.pair.head), reviews.1);
+            let (reviews, complete) = if row.direct { (&[][..], true) } else { (reviews.0, pending.reviews_complete) };
             pending.temper_dir.fact =
-                match judge::temper_dir_approval(head, &row.change.clean, reviews, pending.reviews_complete) {
+                match judge::temper_dir_approval(head, &row.change.clean, (reviews, owner), complete) {
                     (crate::JudgeVerdict::Met, _) => change::TemperDir::Passed,
                     (crate::JudgeVerdict::Wait, _) => change::TemperDir::AwaitingOwner {
                         until: Wall::from_nanos(env.wall.as_nanos().saturating_add(env.limits.queue_window.as_nanos())),
@@ -1193,7 +1231,8 @@ impl Domain {
                 | change::TemperDir::GoalBase => false,
             };
         }
-        if pending.temper_dir.fact == change::TemperDir::Passed
+        if !row.direct
+            && pending.temper_dir.fact == change::TemperDir::Passed
             && !pending.woken
             && let Some(ask) = row.owner_ask
             && ask.head == judged.pair.head
