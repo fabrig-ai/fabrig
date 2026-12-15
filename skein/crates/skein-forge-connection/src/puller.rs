@@ -2,14 +2,14 @@
 use crate::Limits;
 use alloc::boxed::Box;
 use skein_forge::{api, github::log};
-use skein_lib::{Env, Time, Token};
+use skein_lib::{Env, Queue, Time, Token};
 
 #[derive(Debug)]
 pub enum State {
     Resting,
     Reading,
     Delivery { id: u64 },
-    Holding { hint: Option<api::Hint>, offer: bool },
+    Holding { hint: Option<api::Hint> },
 }
 #[derive(Debug)]
 pub struct Poll {
@@ -21,65 +21,112 @@ pub struct Poll {
     next: Option<log::Cursor>,
     installations: bool,
 }
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Health {
+    Starting,
+    Delivering,
+    Failed,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Retry {
+    Waiting,
+    Ready,
+    Offered,
+}
 #[derive(Debug)]
 pub struct Puller {
-    pub newest: Option<[u8; 16]>,
-    pub due: Option<Time>,
-    pub state: State,
-    pub source: Option<Token>,
-    pub poll: Option<Poll>,
+    newest: Option<[u8; 16]>,
+    due: Option<Time>,
+    state: State,
+    source: Option<Token>,
+    poll: Option<Poll>,
+    primed: bool,
+    health: Health,
+    returned: Queue<api::Hint>,
+    retry: Retry,
 }
 #[derive(Debug)]
 pub enum Action {
     Idle,
     Progress,
     Installations,
-    Gap { reread: bool },
+    Finished { gap: bool, reread: bool },
     Hint(api::Hint),
 }
 impl Puller {
     pub fn new() -> Self {
-        Self { newest: None, due: None, state: State::Resting, source: None, poll: None }
+        Self {
+            newest: None,
+            due: None,
+            state: State::Resting,
+            source: None,
+            poll: None,
+            primed: false,
+            health: Health::Starting,
+            returned: Queue::uncapped(),
+            retry: Retry::Waiting,
+        }
     }
     pub fn pause(&mut self) {
         self.state = State::Resting;
         self.poll = None;
         self.source = None;
         self.due = None;
+        self.health = Health::Starting;
+        self.returned.clear();
+        self.retry = Retry::Waiting;
+    }
+    pub fn answered(&mut self) -> bool {
+        core::mem::replace(&mut self.health, Health::Delivering) != Health::Delivering
+    }
+    pub fn failed(&mut self, env: &Env<Limits>) -> bool {
+        self.finish(env, false);
+        core::mem::replace(&mut self.health, Health::Failed) != Health::Failed
     }
     pub fn finish(&mut self, env: &Env<Limits>, commit: bool) {
         if let Some(poll) = self.poll.take()
             && commit
         {
             self.newest = poll.newest.or(self.newest);
+            self.primed = true;
         }
         self.state = State::Resting;
         self.due = Some(env.now.saturating_add(env.limits.log_poll));
     }
     // Admission has had an entry point to refuse the preceding offer.
     pub fn admitted(&mut self) {
+        if self.retry == Retry::Offered {
+            self.retry = Retry::Waiting;
+        }
         match &self.state {
             State::Holding { hint: None, .. } => self.state = State::Reading,
             State::Resting | State::Reading | State::Delivery { .. } | State::Holding { hint: Some(_), .. } => {}
         }
     }
     pub fn refused(&mut self, hint: api::Hint) {
-        match &mut self.state {
-            State::Holding { hint: held, offer } => {
-                *held = Some(hint);
-                *offer = false;
-            }
-            State::Resting | State::Reading | State::Delivery { .. } => {}
-        }
+        // A later drive may already have selected or read a new delivery.
+        self.returned.push(hint);
     }
     pub fn offer(&mut self) {
-        match &mut self.state {
-            State::Holding { offer, .. } => *offer = true,
-            State::Resting | State::Reading | State::Delivery { .. } => {}
+        if !self.returned.is_empty() {
+            self.retry = Retry::Ready;
         }
     }
-    pub fn hold(&mut self, hint: api::Hint) {
-        self.state = State::Holding { hint: Some(hint), offer: true };
+    fn retrying(&self) -> bool {
+        self.retry == Retry::Offered || !self.returned.is_empty()
+    }
+    pub fn deadline(&self) -> Option<Time> {
+        if self.retrying() { None } else { self.due }
+    }
+    pub const fn newest(&self) -> Option<[u8; 16]> {
+        self.newest
+    }
+    pub const fn source(&self) -> Option<Token> {
+        self.source
+    }
+    pub fn hold(&mut self, source: Token, hint: api::Hint) {
+        self.source = Some(source);
+        self.state = State::Holding { hint: Some(hint) };
     }
     pub fn reading(&mut self) {
         self.state = State::Reading;
@@ -103,6 +150,9 @@ impl Puller {
         }
     }
     pub fn wants_request(&self) -> bool {
+        if self.retrying() {
+            return false;
+        }
         match self.state {
             State::Reading => self.poll.as_ref().expect("active poll").ask.is_some(),
             State::Delivery { .. } => true,
@@ -117,6 +167,9 @@ impl Puller {
         poll.next = page.next;
     }
     pub fn fire(&mut self, env: &Env<Limits>) -> bool {
+        if self.retrying() {
+            return false;
+        }
         match self.state {
             State::Resting => {}
             State::Reading | State::Delivery { .. } | State::Holding { .. } => return false,
@@ -139,6 +192,13 @@ impl Puller {
         true
     }
     pub fn local(&mut self, env: &Env<Limits>) -> Action {
+        if self.retry == Retry::Ready {
+            self.retry = Retry::Offered;
+            return Action::Hint(self.returned.pop().expect("offered a refused hint"));
+        }
+        if self.retrying() {
+            return Action::Idle;
+        }
         match &mut self.state {
             State::Resting => {
                 if self.fire(env) {
@@ -147,16 +207,10 @@ impl Puller {
                     Action::Idle
                 }
             }
-            State::Holding { hint, offer } => {
-                if *offer {
-                    match hint.take() {
-                        Some(hint) => Action::Hint(hint),
-                        None => Action::Idle,
-                    }
-                } else {
-                    Action::Idle
-                }
-            }
+            State::Holding { hint } => match hint.take() {
+                Some(hint) => Action::Hint(hint),
+                None => Action::Idle,
+            },
             State::Delivery { .. } => Action::Idle,
             State::Reading => self.row(env),
         }
@@ -184,7 +238,7 @@ impl Puller {
         if poll.newest.is_none() {
             poll.newest = Some(row.guid);
         }
-        if self.newest.is_none() || self.newest == Some(row.guid) {
+        if !self.primed || self.newest == Some(row.guid) {
             return self.end(env, false);
         }
         if env.wall.as_nanos().saturating_sub(row.delivered_at.as_nanos()) > env.limits.log_catch_up.as_nanos() {
@@ -210,6 +264,6 @@ impl Puller {
         let reread = !self.poll.as_ref().expect("active poll").installations;
         let gap = gap && self.newest.is_some();
         self.finish(env, true);
-        if gap { Action::Gap { reread } } else { Action::Progress }
+        Action::Finished { gap, reread }
     }
 }

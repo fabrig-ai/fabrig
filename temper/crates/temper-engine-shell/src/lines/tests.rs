@@ -208,6 +208,24 @@ fn records_and_installation_notes_name_the_forge_and_reason() {
 }
 
 #[test]
+fn delivery_log_lines_name_the_forge_and_outcome() {
+    use skein_forge::api::Error;
+    use temper_engine_service::Note;
+    assert_eq!(
+        note_line("temper-box", Note::ForgeLogReading { number: 1 }),
+        "temper-box serve: forge 1: delivery log: reading\n"
+    );
+    assert_eq!(
+        note_line("temper-box", Note::ForgeLogFailed { number: 2, error: Error::Timeout }),
+        "temper-box serve: forge 2: delivery log: poll failed: forge timed out\n"
+    );
+    assert_eq!(
+        note_line("temper", Note::ForgeLogGap { number: 7 }),
+        "temper serve: forge 7: delivery log: gap: older deliveries not read, polling finds them\n"
+    );
+}
+
+#[test]
 fn unresolved_github_log_line_names_the_origins_scheme_host_and_port() {
     use skein_forge::github::redirect::Origin;
     use temper_engine_service::Note;

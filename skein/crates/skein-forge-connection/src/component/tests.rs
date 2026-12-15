@@ -478,7 +478,7 @@ fn an_own_exchange_goes_with_its_connection() {
             let owner = entry.base.own.expect("own connection");
             assert!(!entry.dialect.test_exchange_fresh(), "{name} {end:?}: held before");
             match end {
-                End::Loss => h.component.own_closed(owner, false, &h.env, &mut h.up),
+                End::Loss => h.component.own_closed(owner, false, api::Error::Timeout, &h.env, &mut h.up),
                 End::Connect => {
                     let access = entry.base.forge.access.clone().expect("fixture access");
                     h.component.connect(&h.env, fixtures::FORGE, access, &mut h.up, &mut h.io);

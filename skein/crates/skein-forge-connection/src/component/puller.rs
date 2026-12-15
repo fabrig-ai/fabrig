@@ -64,39 +64,38 @@ impl Common {
                 data.reread = true;
                 true
             }
-            Action::Gap { reread } => {
-                data.reread |= reread;
-                up.push(Event::Fact { forge, fact: Fact::Gap });
+            Action::Finished { gap, reread } => {
+                Self::github_log_answered(forge, gh, up);
+                if gap {
+                    gh.state.reread |= reread;
+                    up.push(Event::Fact { forge, fact: Fact::Gap });
+                }
                 true
             }
             Action::Hint(hint) => {
-                up.push(Event::Hint(Hinted { connection: data.puller.source.expect("delivery source"), hint }));
+                up.push(Event::Hint(Hinted { connection: data.puller.source().expect("delivery source"), hint }));
                 self.wake = Some(env.now);
                 false
             }
         }
     }
-    pub(super) fn github_log_failed(gh: &mut GitHubForge, env: &Env<Limits>) {
-        let delivery = match &gh.plan {
-            Some(OwnPlan::GitHubLogDelivery(_)) => true,
-            Some(OwnPlan::GitHubLogPage(_)) => false,
-            Some(OwnPlan::GitHubInstallations(_) | OwnPlan::GitHubMinting(_) | OwnPlan::GitHubIdentity(_)) | None => {
-                unreachable!("active log read")
-            }
-        };
-        let data = &mut gh.state;
-        if delivery {
-            data.puller.reading();
-        } else {
-            data.puller.finish(env, false);
+    pub(super) fn github_log_answered(forge: u16, gh: &mut GitHubForge, up: &mut Queue<Event>) {
+        if gh.state.puller.answered() {
+            up.push(Event::Fact { forge, fact: Fact::Delivering });
         }
-        gh.plan = None;
     }
-    pub(super) fn github_log_error(base: &mut Base, gh: &mut GitHubForge, env: &Env<Limits>, up: &mut Queue<Event>) {
+    pub(super) fn github_log_failed(
+        base: &mut Base,
+        gh: &mut GitHubForge,
+        env: &Env<Limits>,
+        error: api::Error,
+        up: &mut Queue<Event>,
+    ) {
+        gh.plan = None;
         if gh.state.status == Some(401) {
             Self::github_stop(base, gh, Stopped::KeyRefused, up);
-        } else {
-            gh.state.puller.finish(env, false);
+        } else if gh.state.puller.failed(env) {
+            up.push(Event::Fact { forge: base.forge.number, fact: Fact::LogFailed { error } });
         }
     }
     pub(super) fn github_log_delivery(
@@ -104,16 +103,18 @@ impl Common {
         base: &mut Base,
         gh: &mut GitHubForge,
         answer: Result<github::log::Logged, api::Error>,
+        env: &Env<Limits>,
         up: &mut Queue<Event>,
     ) {
-        gh.state.puller.reading();
         match answer {
-            Ok(logged) => self.github_logged(base, gh, logged, up),
-            Err(_) => {
-                if gh.state.status == Some(401) {
-                    Self::github_stop(base, gh, Stopped::KeyRefused, up);
-                }
+            Ok(logged) => {
+                gh.state.puller.reading();
+                self.github_logged(base, gh, logged, up);
             }
+            Err(api::Error::InvalidAnswer | api::Error::TooLarge(_)) if gh.state.status == Some(200) => {
+                gh.state.puller.reading();
+            }
+            Err(error) => Self::github_log_failed(base, gh, env, error, up),
         }
     }
     pub(super) fn github_logged(
@@ -166,8 +167,11 @@ impl Common {
                     self.github_tables.drop_repository(hint.repository);
                 }
             }
-            gh.state.puller.source = base.own;
-            gh.state.puller.hold(hint);
+            let source = match gh.state.puller.source() {
+                Some(source) => source,
+                None => self.fresh_token(),
+            };
+            gh.state.puller.hold(source, hint);
         }
     }
 }
