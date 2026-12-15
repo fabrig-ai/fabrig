@@ -32,6 +32,12 @@ pub enum Note {
         attempt: u64,
         why: Box<[u8]>,
     },
+    /// An attempt could not build its own reach (domain/worker/reach.md, 8–9).
+    FencePlanFailed {
+        run: u64,
+        attempt: u64,
+        detail: Box<[u8]>,
+    },
     FenceSpawnFailed {
         run: u64,
         attempt: u64,

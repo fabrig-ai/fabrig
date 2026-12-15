@@ -37,16 +37,20 @@ const MACHINE: &[&str] = &[
     "/etc/alternatives",
 ];
 
-pub(super) fn machine(
+pub(super) fn protected(
     configuration: &Path,
     data: &Path,
     programs: &Path,
     worker: &Path,
-) -> Result<Box<[Box<[u8]>]>, String> {
-    let protected = [("configuration", configuration), ("data", data), ("programs", programs), ("worker root", worker)]
-        .map(|(name, path)| protected_path(name, path));
-    let protected = protected.into_iter().collect::<Result<Vec<_>, _>>()?;
-    machine_with(&protected, Path::canonicalize)
+) -> Result<Vec<Protected>, String> {
+    [("configuration", configuration), ("data", data), ("programs", programs), ("worker root", worker)]
+        .into_iter()
+        .map(|(name, path)| protected_path(name, path))
+        .collect()
+}
+
+pub(super) fn machine(protected: &[Protected]) -> Result<Box<[Box<[u8]>]>, String> {
+    machine_with(protected, Path::canonicalize)
 }
 
 type Protected = (&'static str, PathBuf);
@@ -149,7 +153,7 @@ pub(super) fn rule_bound(
     machine: &[Box<[u8]>],
     repositories: u32,
     extra: &[GrantedPath],
-    program: Option<&Path>,
+    program_source: bool,
 ) -> Result<(), String> {
     let mut grants: Vec<(&Path, Rights)> = Vec::new();
     let devices = ReachRuntime::DEVICES.iter().map(|device| (path(device), Rights::READ_WRITE_FILE));
@@ -157,17 +161,17 @@ pub(super) fn rule_bound(
         .chain(devices)
         .chain([(Path::new("/proc"), Rights::READ)])
         .chain(extra.iter().map(|entry| (path(&entry.path), entry.rights)))
-        .chain(program.map(|executable| (executable, Rights::READ_EXECUTE)))
     {
         if !grants.iter().any(|(parent, more)| more.contains(rights) && at.starts_with(parent)) {
             grants.retain(|(child, less)| !(rights.contains(*less) && child.starts_with(at)));
             grants.push((at, rights));
         }
     }
-    // Two pinned files, scratch, documents, and for a program the source and
-    // private program directories. Each repository also needs its tree and two object stores.
-    let directories = if program.is_some() { 6 } else { 4 };
-    let count = grants.len() + directories + usize::try_from(repositories).expect("repository bound") * 3;
+    // Two pinned files, scratch and documents. A program adds its source,
+    // private program directory and one executable wherever it may resolve.
+    // Each repository also needs its tree and two object stores.
+    let local = if program_source { 7 } else { 4 };
+    let count = grants.len() + local + usize::try_from(repositories).expect("repository bound") * 3;
     if count > Reach::RULES {
         return Err(problem("reach", &format!("a run may need {count} rules, past skein's {}", Reach::RULES)));
     }
@@ -258,12 +262,17 @@ mod tests {
         let machine = [Box::from(b"/usr".as_slice())];
         let entry = GrantedPath { path: b"/usr/share/ca.der".as_slice().into(), rights: Rights::READ };
         let extra = [entry];
-        let program = Some(Path::new("/usr/bin/claude"));
-        // 1 machine, 5 devices, /proc, 6 local or workspace rules, 3 per repo.
-        assert_eq!(rule_bound(&machine, 17, &extra, program), Ok(()));
+        // With a source, 1 machine, 5 devices, /proc, 7 local or workspace
+        // rules, 3 per repository. Without a source or machine rule, 18 repositories fit.
+        assert_eq!(rule_bound(&[], 18, &[], false), Ok(()));
         assert_eq!(
-            rule_bound(&machine, 18, &extra, program).unwrap_err(),
-            "reach: a run may need 67 rules, past skein's 64"
+            rule_bound(&machine, 18, &extra, true).unwrap_err(),
+            "reach: a run may need 68 rules, past skein's 64"
+        );
+        assert_eq!(rule_bound(&[], 17, &[], true), Ok(()));
+        assert_eq!(
+            rule_bound(&machine, 17, &extra, true).unwrap_err(),
+            "reach: a run may need 65 rules, past skein's 64"
         );
         // The extra command byte includes framing, the environment bindings,
         // conditional program files and the worker's existing diagnostic entry.

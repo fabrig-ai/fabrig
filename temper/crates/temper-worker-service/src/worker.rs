@@ -3,6 +3,7 @@
 pub(crate) mod credentials;
 mod diagnostics;
 mod jobs;
+mod program_walk;
 mod reach;
 mod run_files;
 pub use reach::{ProgramReach, ReachRuntime};
@@ -98,6 +99,7 @@ pub struct Worker {
     source_files: crate::program_sources::FileStage,
     start_hooks: start_hooks::Reader,
     reach: Option<ReachRuntime>,
+    program_walks: program_walk::Walks,
     run_files: run_files::Files,
     operations: u32,
     link: link::Component,
@@ -236,6 +238,7 @@ impl Worker {
             source_files: crate::program_sources::FileStage::new(crate::tokens::worker(0).expect("worker prefix")),
             start_hooks: start_hooks::Reader::new(slots),
             reach,
+            program_walks: program_walk::Walks::new(slots),
             run_files: run_files::Files::new(slots, seed),
             operations,
             link,
@@ -447,7 +450,7 @@ impl Worker {
     /// spawning among them (protocol/service-process.md, section 1).
     #[must_use]
     pub fn agents_ended(&self) -> bool {
-        self.processes.is_empty() && self.run_files.idle()
+        self.processes.is_empty() && self.program_walks.idle() && self.run_files.idle()
     }
     /// End immediately, dropping domain work and aborting every owned IO entity.
     pub fn abort(&mut self) {
@@ -1231,50 +1234,109 @@ impl Worker {
         }
     }
 
-    fn process_spawn(&mut self, agent: Token, deadline: Time) {
-        let launch = host::Launch {
+    fn agent_launch(&self) -> host::Launch {
+        host::Launch {
             program: self.program.clone(),
             arguments: self.arguments.clone(),
             environment: self.environment.clone(),
             root: self.directory.expect("prepared worker root"),
             directory: b".".as_slice().into(),
             reach: None,
-        };
-        let owner = self.next_owner();
-        let Some((hosting, required, start)) = self.root.spawning(agent) else {
-            return self.cannot_spawn(agent, b"agent launch has no hosted attempt");
-        };
-        if required {
-            if !self.reach_prepared() {
-                return self.cannot_spawn(agent, b"the worker's fence is unavailable");
-            }
-            let confined = self.reach.as_ref().expect("prepared stock fence");
-            let name = reach::run_name(owner);
-            let plan = match confined.plan(&self.root, start, &self.path, &self.configuration, &name, launch) {
-                Ok(plan) => plan,
-                Err(why) => return self.cannot_spawn(agent, why),
-            };
-            let starting = Box::new(run_files::Starting {
-                plan,
-                run: hosting.run.raw(),
-                attempt: hosting.attempt.raw(),
-                deadline,
-            });
-            if !self.run_files.make(owner, agent, name, starting, &mut self.submitted) {
-                self.cannot_spawn(agent, b"the worker's scratch is not prepared");
-            }
-            return;
         }
-        self.notes.push(crate::worker_alone::Note::AgentReach {
-            run: hosting.run.raw(),
-            attempt: hosting.attempt.raw(),
-            reach: SpawnReach::Unconfined,
-        });
-        self.launch_agent(owner, agent, deadline, launch);
     }
 
-    fn cannot_spawn(&mut self, agent: Token, detail: &'static [u8]) {
-        self.process_events.push(host::ProcessEvent::Unspawned { agent, exit: None, detail: detail.into() });
+    fn process_spawn(&mut self, agent: Token, deadline: Time) {
+        let owner = self.next_owner();
+        let Some((hosting, required, start)) = self.root.spawning(agent) else {
+            return self.cannot_spawn(agent, b"agent launch has no hosted attempt".as_slice().into());
+        };
+        if !required {
+            self.notes.push(crate::worker_alone::Note::AgentReach {
+                run: hosting.run.raw(),
+                attempt: hosting.attempt.raw(),
+                reach: SpawnReach::Unconfined,
+            });
+            return self.launch_agent(owner, agent, deadline, self.agent_launch());
+        }
+        if !self.reach_prepared() {
+            return self.cannot_spawn(agent, b"the worker's fence is unavailable".as_slice().into());
+        }
+        if !reach::uses_program(start) {
+            return self.prepare_confined(owner, agent, deadline, None);
+        }
+        let confined = self.reach.as_ref().expect("prepared stock fence");
+        let Some(program) = &confined.program else {
+            return self.cannot_spawn(
+                agent,
+                b"the program source has no prepared programs root and executable".as_slice().into(),
+            );
+        };
+        let outcome = self.program_walks.start(
+            owner,
+            agent,
+            deadline,
+            confined.machine,
+            &program.configured,
+            &mut self.submitted,
+        );
+        self.walk_outcome(owner, outcome);
+    }
+
+    fn walk_outcome(&mut self, owner: Token, outcome: program_walk::Outcome) {
+        if self.aborted.is_some() {
+            return;
+        }
+        match outcome {
+            program_walk::Outcome::Pending => {}
+            program_walk::Outcome::Resolved { agent, deadline, path } => {
+                let confined = self.reach.as_ref().expect("prepared stock fence");
+                let program = confined.program.as_ref().expect("prepared program");
+                for directory in confined.protected.iter().chain(core::iter::once(&program.directory)) {
+                    if reach::covers(directory, &path) {
+                        let why = skein_lib::bytes::concat(&[b"in a protected worker directory ", directory]);
+                        return self.cannot_spawn(agent, program_walk::detail(&program.configured, &path, &why));
+                    }
+                }
+                self.prepare_confined(owner, agent, deadline, Some(&path));
+            }
+            program_walk::Outcome::Failed { agent, detail } => self.cannot_spawn(agent, detail),
+        }
+    }
+
+    fn prepare_confined(&mut self, owner: Token, agent: Token, deadline: Time, executable: Option<&[u8]>) {
+        let Some((hosting, true, start)) = self.root.spawning(agent) else {
+            return self.cannot_spawn(agent, b"agent launch has no confined attempt".as_slice().into());
+        };
+        let confined = self.reach.as_ref().expect("prepared stock fence");
+        let name = reach::run_name(owner);
+        let plan = match confined.plan(
+            &self.root,
+            start,
+            &self.path,
+            &self.configuration,
+            &name,
+            self.agent_launch(),
+            executable,
+        ) {
+            Ok(plan) => plan,
+            Err(why) => return self.cannot_spawn(agent, why.into()),
+        };
+        let starting =
+            Box::new(run_files::Starting { plan, run: hosting.run.raw(), attempt: hosting.attempt.raw(), deadline });
+        if !self.run_files.make(owner, agent, name, starting, &mut self.submitted) {
+            self.cannot_spawn(agent, b"the worker's scratch is not prepared".as_slice().into());
+        }
+    }
+
+    fn cannot_spawn(&mut self, agent: Token, detail: Box<[u8]>) {
+        if let Some((hosting, true, _)) = self.root.spawning(agent) {
+            self.notes.push(crate::worker_alone::Note::FencePlanFailed {
+                run: hosting.run.raw(),
+                attempt: hosting.attempt.raw(),
+                detail: detail.clone(),
+            });
+        }
+        self.process_events.push(host::ProcessEvent::Unspawned { agent, exit: None, detail });
     }
 
     fn fence_spawn_failed(&mut self, owner: Token, agent: Token, why: io::kernel::Unenforced) {
@@ -1698,6 +1760,14 @@ impl Worker {
     }
 
     pub fn complete(&mut self, now: Time, complete: io::kernel::Complete) -> Result<(), io::kernel::Complete> {
+        let owner = complete.op;
+        let complete = match self.program_walks.complete(now, self.aborted.is_some(), complete, &mut self.submitted) {
+            Ok(outcome) => {
+                self.walk_outcome(owner, outcome);
+                return Ok(());
+            }
+            Err(complete) => complete,
+        };
         let complete = if let Some(root) = self.directory {
             match self.run_files.complete(now, root, self.aborted.is_some(), complete, &mut self.submitted) {
                 Ok(outcome) => {

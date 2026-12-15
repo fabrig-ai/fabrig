@@ -58,8 +58,19 @@ pub struct IndexOverride {
 pub enum Node {
     Directory,
     File(Box<[u8]>),
-    Link,
+    Link(Box<[u8]>),
 }
+
+impl Node {
+    fn kind(&self) -> kernel::Kind {
+        match self {
+            Self::Directory => kernel::Kind::Directory,
+            Self::File(_) => kernel::Kind::File,
+            Self::Link(_) => kernel::Kind::Symlink,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Pipe {
     bytes: Box<[u8]>,
@@ -98,6 +109,7 @@ pub struct Below {
     pub remove_failure: Option<(Vec<u8>, kernel::Error)>,
     pub spawns: u32,
     pub file_calls: u32,
+    pub read_links: u32,
     pub view_steps: u32,
     pub view_attempts: u8,
     view_step: u32,
@@ -128,6 +140,7 @@ impl Below {
             remove_failure: None,
             spawns: 0,
             file_calls: 0,
+            read_links: 0,
             view_steps: 0,
             view_attempts: 0,
             view_step: 0,
@@ -149,6 +162,7 @@ impl Below {
         self.script = script;
         self.spawns = 0;
         self.file_calls = 0;
+        self.read_links = 0;
         self.view_steps = 0;
         self.view_attempts = 0;
         self.view_step = 0;
@@ -186,6 +200,9 @@ impl Below {
         while let Some(mut submit) = self.out.kernel.pop() {
             assert!(submit.kind.is_valid(), "valid file operation: {:?}", submit.kind);
             self.file_calls += 1;
+            if matches!(submit.kind, kernel::Op::ReadLink { .. }) {
+                self.read_links += 1;
+            }
             if matches!(&submit.kind, kernel::Op::Open { path, how: kernel::OpenHow::DirectoryNoFollow, .. } if path.starts_with(b"workspaces/") && path.ends_with(b"/.git"))
             {
                 self.view_attempts += 1;
@@ -357,7 +374,7 @@ impl Below {
                 .and_then(|rest| rest.strip_prefix(b"/"));
             let contents = match relative.and_then(|path| self.tree.get(path)) {
                 Some(Node::File(bytes)) => Some(bytes.clone()),
-                Some(Node::Directory | Node::Link) | None => None,
+                Some(Node::Directory | Node::Link(_)) | None => None,
             };
             self.index_overrides.push(IndexOverride { spawn: self.spawns, path: path.into(), contents });
         }
@@ -518,11 +535,7 @@ impl Below {
                 break;
             }
             names[start..start + name.len()].copy_from_slice(&name);
-            let kind = match self.tree[&self.path(fd, &name)] {
-                Node::Directory => kernel::Kind::Directory,
-                Node::File(_) => kernel::Kind::File,
-                Node::Link => kernel::Kind::Symlink,
-            };
+            let kind = self.tree[&self.path(fd, &name)].kind();
             entries[count] = kernel::Entry {
                 kind,
                 start: u32::try_from(start).expect("small name"),
@@ -549,7 +562,9 @@ impl Below {
                         prefix.push(b'/');
                     }
                     prefix.extend_from_slice(part);
-                    if matches!(self.tree.get(&prefix), Some(Node::Link)) {
+                    if matches!(self.tree.get(&prefix), Some(Node::Link(_)))
+                        && !(*how == kernel::OpenHow::PathNoFollow && prefix == path)
+                    {
                         return Err(Error::TooManyLinks);
                     }
                 }
@@ -632,8 +647,31 @@ impl Below {
                 self.moving(*from_dir, from, *to_dir, to, *no_replace)
             }
             Op::List { fd, entries, names } => Ok(self.listing(*fd, entries, names)),
+            Op::ReadLink { dir, name, buf } => {
+                if name.len() > kernel::LONGEST_NAME {
+                    return Err(Error::NameTooLong);
+                }
+                let node = self.tree.get(&self.path(*dir, name)).ok_or(Error::NotFound)?;
+                let Node::Link(target) = node else { return Err(Error::NotALink) };
+                buf[..target.len()].copy_from_slice(target);
+                Ok(Done::Count(u32::try_from(target.len()).expect("small target")))
+            }
+            Op::Stat { fd } => {
+                let node = self.tree.get(&self.files[fd].path).ok_or(Error::NotFound)?;
+                let (size, mode) = match node {
+                    Node::Directory => (0, 0o700),
+                    Node::File(bytes) => (bytes.len(), 0o700),
+                    Node::Link(target) => (target.len(), 0o777),
+                };
+                Ok(Done::Stat(kernel::Stat {
+                    kind: node.kind(),
+                    size: u64::try_from(size).expect("fixture file size"),
+                    mode,
+                    owner: 0,
+                    links: 1,
+                }))
+            }
             other @ (Op::HardLink { .. }
-            | Op::ReadLink { .. }
             | Op::Lock { .. }
             | Op::Socket { .. }
             | Op::Bind { .. }
@@ -645,7 +683,6 @@ impl Below {
             | Op::Shutdown { .. }
             | Op::Append { .. }
             | Op::Truncate { .. }
-            | Op::Stat { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
             | Op::ReapWithUsage { .. }

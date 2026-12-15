@@ -562,6 +562,19 @@ fn a_confined_run_line_names_paths_and_rights() {
 }
 
 #[test]
+fn a_refused_program_walk_line_names_both_paths_and_escapes_the_detail() {
+    let detail = b"program path /home/u/.local/bin/claude reached /home/u/missing\nname: no such file or directory";
+    assert_eq!(
+        worker_note_words(
+            BINARY,
+            worker::Note::FencePlanFailed { run: 1234, attempt: 2, detail: detail.as_slice().into() }
+        ),
+        "run 1234 attempt 2: confined spawn failed: program path /home/u/.local/bin/claude reached \
+         /home/u/missing\\nname: no such file or directory\n"
+    );
+}
+
+#[test]
 fn an_unconfined_run_line_names_its_mode() {
     let reach = worker::SpawnReach::Unconfined;
     assert_eq!(

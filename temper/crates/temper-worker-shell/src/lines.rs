@@ -89,6 +89,12 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
             let why = String::from_utf8_lossy(&why);
             format!("{binary} worker: run {run} attempt {attempt} refused: {why}\n")
         }
+        service::Note::FencePlanFailed { run, attempt, detail } => {
+            let mut line = format!("run {run} attempt {attempt}: confined spawn failed: ");
+            escape_detail(&mut line, &detail);
+            line.push('\n');
+            line
+        }
         service::Note::FenceSpawnFailed { run, attempt, path, why } => {
             use std::fmt::Write as _;
             let mut line = format!("run {run} attempt {attempt}: confined spawn failed");

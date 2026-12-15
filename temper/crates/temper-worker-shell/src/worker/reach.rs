@@ -32,7 +32,8 @@ pub(super) fn prepare(
         return Err(Unenforced::Unsupported.to_string());
     }
     let worker = path(&runtime.path);
-    let paths = configuration::machine(path(&directories.config), path(&directories.data), programs, worker)?;
+    let protected = configuration::protected(path(&directories.config), path(&directories.data), programs, worker)?;
+    let paths = configuration::machine(&protected)?;
     let source = agent.agent.programs.first();
     configuration::command_bound(
         &runtime.path,
@@ -65,18 +66,17 @@ pub(super) fn prepare(
     }
     let program = source
         .map(|program| {
-            let executable = resolved(path(&program.path))?;
             let directory = path(&program.directory)
                 .canonicalize()
                 .map_err(|why| format!("programs directory {}: {why}", path(&program.directory).display()))?;
-            Ok::<_, String>((executable, directory))
+            Ok::<_, String>((program.path.clone(), directory))
         })
         .transpose()?;
-    configuration::rule_bound(&paths, repositories, &extra, program.as_ref().map(|(exe, _)| exe.as_path()))?;
+    configuration::rule_bound(&paths, repositories, &extra, program.is_some())?;
     let outside_path = configuration::outside_path(&paths, &extra, &agent.environment);
     make_private(&worker.join("scratch"), skein_shell::effective_user())?;
     let machine = skein_shell::open_root(Path::new("/")).map_err(|why| format!("reach: open /: errno {why}"))?;
-    let program = if let Some((executable, directory)) = program {
+    let program = if let Some((configured, directory)) = program {
         let root = match skein_shell::open_root(&directory) {
             Ok(root) => root,
             Err(why) => {
@@ -85,12 +85,13 @@ pub(super) fn prepare(
             }
         };
         owned.push(root);
-        Some(ProgramReach { root, directory: bytes(&directory), executable: bytes(&executable) })
+        Some(ProgramReach { root, directory: bytes(&directory), configured })
     } else {
         None
     };
     owned.push(machine);
-    Ok(ReachRuntime { machine, paths, program, extra: extra.into_boxed_slice(), outside_path })
+    let protected = protected.iter().map(|(_, directory)| bytes(directory)).collect();
+    Ok(ReachRuntime { machine, paths, program, protected, extra: extra.into_boxed_slice(), outside_path })
 }
 
 fn prepare_trace(trace: &Path) -> Result<(), String> {
@@ -139,4 +140,48 @@ fn grant(path: &Path, rights: Rights) -> GrantedPath {
 
 fn bytes(path: &Path) -> Box<[u8]> {
     path.as_os_str().as_bytes().into()
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reach_preparation_keeps_a_broken_program_link_unresolved() {
+        let scratch = skein_scratch::Scratch::new("reach-broken-program");
+        let directory = scratch.path();
+        let directories = crate::tests::configuration::directories(directory);
+        let worker = directory.join("worker");
+        let programs = directory.join("programs");
+        let configured = directory.join("claude");
+        let user = skein_shell::effective_user();
+        make_private(&worker, user).expect("worker directory");
+        make_private(&programs, user).expect("programs directory");
+        std::os::unix::fs::symlink("missing-version", &configured).expect("broken link");
+
+        let (document, _) = crate::tests::worker_document(directory);
+        let mut document: serde_json::Value = serde_json::from_slice(&document).expect("agent fixture");
+        document["programs"] = serde_json::json!({"claude_code":{"path":configured, "directory":programs}});
+        document["endpoints"][0]["program"] = "claude_code".into();
+        let document = serde_json::to_vec(&document).expect("agent fixture").into_boxed_slice();
+        fs::write(directory.join("root.der"), skein_tls_kit::pki::ROOT).expect("fixture trust root");
+        let prepared = agent::prepare_bytes(document.clone()).expect("prepared agent document");
+        let root = skein_shell::open_root(&worker).expect("worker descriptor");
+        let pinned = worker.join("agent.json");
+        fs::write(&pinned, document).expect("pinned document");
+        let temper = worker.join("temper");
+        fs::write(&temper, b"fixture executable").expect("pinned executable");
+        let runtime = WorkerRuntime {
+            root,
+            path: bytes(&worker),
+            agent: crate::testing::launch(&temper, &pinned, &[]),
+            reach: Err(Box::new([])),
+        };
+        let mut owned = vec![root];
+        let reach = prepare(1, &runtime, &prepared, &directories, &programs, None, None, &mut owned);
+        temper_service_shell::close(owned);
+        let program = reach.expect("a broken program link does not prevent fence readiness").program.expect("source");
+        assert_eq!(program.configured, bytes(&configured));
+        assert_eq!(program.directory, bytes(&programs));
+    }
 }

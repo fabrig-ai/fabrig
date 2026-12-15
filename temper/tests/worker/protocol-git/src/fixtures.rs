@@ -425,7 +425,7 @@ pub fn sweep() -> Scenario {
     {
         scenario.files.insert(path.as_bytes().to_vec(), Node::File(Box::from(&b"payload"[..])));
     }
-    scenario.files.insert(b"trash/wide/link".to_vec(), Node::Link);
+    scenario.files.insert(b"trash/wide/link".to_vec(), Node::Link(b"missing".as_slice().into()));
     scenario
 }
 /// Make sets these files aside before the world's fault stream marks one stuck.

@@ -43,7 +43,7 @@ impl Check {
     fn bytes(&self, name: &[u8]) -> Option<&[u8]> {
         match self.world.below.tree.get(&self.path(name)) {
             Some(Node::File(bytes)) => Some(bytes),
-            Some(Node::Directory | Node::Link) => panic!("check artifact must be a file"),
+            Some(Node::Directory | Node::Link(_)) => panic!("check artifact must be a file"),
             None => None,
         }
     }

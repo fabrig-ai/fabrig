@@ -79,7 +79,7 @@ fn a_missing_file_or_link_in_place_of_a_directory_is_set_aside_before_init() {
                 scenario.files.insert(directory, Node::File(b"gitdir: elsewhere\n".as_slice().into()));
             }
             2 => {
-                scenario.files.insert(directory, Node::Link);
+                scenario.files.insert(directory, Node::Link(b"elsewhere".as_slice().into()));
             }
             3 => {
                 scenario.files.insert(
@@ -100,8 +100,12 @@ fn a_missing_file_or_link_in_place_of_a_directory_is_set_aside_before_init() {
 fn the_view_replaces_target_and_temporary_links_without_following_them() {
     let mut scenario = fixtures::view();
     repair_script(&mut scenario);
-    scenario.files.insert(b"workspaces/7/specimen/.git/HEAD".to_vec(), Node::Link);
-    scenario.files.insert(b"workspaces/7/specimen/.git/temper-view.tmp".to_vec(), Node::Link);
+    scenario
+        .files
+        .insert(b"workspaces/7/specimen/.git/HEAD".to_vec(), Node::Link(b"refs/heads/main".as_slice().into()));
+    scenario
+        .files
+        .insert(b"workspaces/7/specimen/.git/temper-view.tmp".to_vec(), Node::Link(b"HEAD".as_slice().into()));
     let outcome = world::run(&scenario, fixtures::SEED);
     assert_eq!(outcome.verdict, Verdict::Passed);
     for (path, node) in &scenario.files {
@@ -165,7 +169,7 @@ fn nonwriting_operations_and_failed_writers_start_no_view() {
     }
     // A source read is a worker failure, not a reason to remake the run's directory.
     let mut scenario = fixtures::view();
-    scenario.files.insert(b"gitdirs/7/specimen/HEAD".to_vec(), Node::Link);
+    scenario.files.insert(b"gitdirs/7/specimen/HEAD".to_vec(), Node::Link(b"refs/heads/main".as_slice().into()));
     scenario.expected = Expected::fault(git::Fault::Broken);
     let outcome = world::run(&scenario, fixtures::SEED);
     view_broken(&outcome);

@@ -205,25 +205,56 @@ fn assigned(repository: bool) -> jig_protocol_worker_link::Request {
     }
 }
 
+pub(crate) const PROGRAM_PATH: &[u8] = b"/home/u/.local/bin/claude";
+pub(crate) const PROGRAM_VERSION: &[u8] = b"/home/u/.local/share/claude/versions/1";
+
+#[expect(clippy::disallowed_types, clippy::disallowed_methods, reason = "the fake filesystem uses Vec keys")]
+pub(crate) fn machine_path(absolute: &[u8]) -> Vec<u8> {
+    assert!(absolute.starts_with(b"/"));
+    [b"machine".as_slice(), absolute].concat()
+}
+
 // Fake every syscall below the same worker used by the admission tests.
 pub(crate) fn reach_stand(preparation_error: Option<&[u8]>) -> super::WorkerStand {
     use crate::worker_alone::GrantedPath;
     use skein_io::kernel::{Fd, Rights};
+    use temper_worker_protocol_git_world::io::Node;
 
     let mut stand = super::WorkerStand::new();
+    // The fake worker's local `home` and the machine's `/home` are different roots.
+    stand.below.tree.insert(b"machine".as_slice().into(), Node::Directory);
+    for directory in [
+        b"/home".as_slice(),
+        b"/home/u",
+        b"/home/u/.local",
+        b"/home/u/.local/bin",
+        b"/home/u/.local/share",
+        b"/home/u/.local/share/claude",
+        b"/home/u/.local/share/claude/versions",
+        b"/programs",
+    ] {
+        stand.below.tree.insert(machine_path(directory), Node::Directory);
+    }
+    stand.below.tree.insert(machine_path(PROGRAM_VERSION), Node::File(Box::new([])));
+    stand.below.tree.insert(machine_path(PROGRAM_PATH), Node::Link(PROGRAM_VERSION.into()));
+    stand.below.adopt_directory(Fd::new(10), b"machine");
+    stand.below.adopt_directory(Fd::new(11), b"machine/programs");
     let mut settings = worker_settings();
     settings.jig.slots = 3;
-    settings.jig.limits.as_mut().unwrap().hub.slots = 3;
+    let hub = &mut settings.jig.limits.as_mut().unwrap().hub;
+    hub.slots = 3;
+    hub.detail_bytes = 512;
     let mut runtime = super::worker_runtime();
     runtime.reach = match preparation_error {
         None => Ok(crate::ReachRuntime {
             outside_path: Box::new([b"/opt/tools".as_slice().into()]),
             machine: Fd::new(10),
             paths: Box::new([b"/usr".as_slice().into(), b"/etc/ssl".as_slice().into()]),
+            protected: Box::new([b"/config".as_slice(), b"/data", b"/programs", b"/worker"].map(Box::from)),
             program: Some(crate::ProgramReach {
                 root: Fd::new(11),
                 directory: b"/programs".as_slice().into(),
-                executable: b"/opt/bin/claude".as_slice().into(),
+                configured: PROGRAM_PATH.into(),
             }),
             extra: Box::new([
                 GrantedPath { path: b"/config/root.der".as_slice().into(), rights: Rights::READ },
@@ -238,6 +269,7 @@ pub(crate) fn reach_stand(preparation_error: Option<&[u8]>) -> super::WorkerStan
     limits.checkout.workspaces = 3;
     let mut agent = worker_agent();
     agent.host_limits.directories = 3;
+    agent.host_limits.detail_bytes = 512;
     stand.worker = crate::Worker::new(&settings, &agent, &limits, &worker_files(), runtime, stand.seed).unwrap();
     stand
 }
