@@ -22,9 +22,11 @@ fn the_document_names_the_files_its_caller_reads() {
 
 #[test]
 fn both_jig_profiles_have_usable_store_edges() {
-    // Each profile’s store envelope has room for every derived row.
+    // Each profile's store envelope has room for every derived row.
+    // RunPolicy's subagents and later enlarge the inline Charter charged
+    // for both sets of settings in a revision, the small profile's largest value.
     for (label, name, value, commit, ops) in [
-        ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_721_284, 398_854_050, 62_461),
+        ("small", crate::limits::small(&jig_protocol_config_fixtures::small()), 39_721_476, 398_854_050, 62_461),
         ("standard", crate::limits::stock(&jig_protocol_config::stock()), 122_117_688, 2_033_451_378, 459_631),
     ] {
         let limits = name;

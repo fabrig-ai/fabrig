@@ -146,12 +146,28 @@ pub fn wire_setting_hosts(value: &c::SettingHosts) -> w::SettingHosts {
 pub fn restore_setting_hosts(value: &w::SettingHosts) -> c::SettingHosts {
     client::setting_hosts_to_domain(value.clone())
 }
+fn wire_setting_models(values: &List<c::SettingModel>) -> List<w::SettingModel> {
+    let mut models = List::with_capacity(values.len());
+    for value in values {
+        models.push(wire_setting_model(value)).expect("same capacity");
+    }
+    models
+}
+fn wire_optional_models(values: Option<&List<c::SettingModel>>) -> Option<List<w::SettingModel>> {
+    match values {
+        Some(values) => Some(wire_setting_models(values)),
+        None => None,
+    }
+}
+fn wire_charter_later(value: &c::CharterLater) -> w::CharterLater {
+    w::CharterLater {
+        model: wire_setting_model(&value.model),
+        alternatives: wire_setting_models(&value.alternatives),
+        subagents: wire_optional_models(value.subagents.as_ref()),
+    }
+}
 #[must_use]
 pub fn wire_charter(value: &c::Charter) -> w::Charter {
-    let mut alternatives = List::with_capacity(value.alternatives.len());
-    for item in &value.alternatives {
-        alternatives.push(wire_setting_model(item)).expect("same capacity");
-    }
     let mut documents = List::with_capacity(value.documents.len());
     for item in &value.documents {
         documents.push(client::charter_document_to_record(item)).expect("same capacity");
@@ -180,7 +196,12 @@ pub fn wire_charter(value: &c::Charter) -> w::Charter {
         reserve_turns: value.reserve_turns,
         reserve_time: value.reserve_time,
         model: wire_setting_model(&value.model),
-        alternatives,
+        alternatives: wire_setting_models(&value.alternatives),
+        subagents: wire_optional_models(value.subagents.as_ref()),
+        later: match &value.later {
+            Some(value) => Some(wire_charter_later(value)),
+            None => None,
+        },
         call_timeout: value.call_timeout,
         tools: value.tools,
         hosts: wire_setting_hosts(&value.hosts),
@@ -188,11 +209,29 @@ pub fn wire_charter(value: &c::Charter) -> w::Charter {
         wake: super::asks::wire_owner_wake_policy(&value.wake),
     }
 }
-pub fn restore_charter(value: &w::Charter) -> Result<c::Charter, w::Problem> {
-    let mut alternatives = List::with_capacity(value.alternatives.len());
-    for item in &value.alternatives {
-        alternatives.push(restore_setting_model(item)?).expect("same capacity");
+fn restore_setting_models(values: &List<w::SettingModel>) -> Result<List<c::SettingModel>, w::Problem> {
+    let mut models = List::with_capacity(values.len());
+    for value in values {
+        models.push(restore_setting_model(value)?).expect("same capacity");
     }
+    Ok(models)
+}
+fn restore_optional_models(
+    values: Option<&List<w::SettingModel>>,
+) -> Result<Option<List<c::SettingModel>>, w::Problem> {
+    Ok(match values {
+        Some(values) => Some(restore_setting_models(values)?),
+        None => None,
+    })
+}
+fn restore_charter_later(value: &w::CharterLater) -> Result<c::CharterLater, w::Problem> {
+    Ok(c::CharterLater {
+        model: restore_setting_model(&value.model)?,
+        alternatives: restore_setting_models(&value.alternatives)?,
+        subagents: restore_optional_models(value.subagents.as_ref())?,
+    })
+}
+pub fn restore_charter(value: &w::Charter) -> Result<c::Charter, w::Problem> {
     let mut documents = List::with_capacity(value.documents.len());
     for item in &value.documents {
         documents.push(client::charter_document_to_domain(item.clone())).expect("same capacity");
@@ -220,7 +259,12 @@ pub fn restore_charter(value: &w::Charter) -> Result<c::Charter, w::Problem> {
         reserve_turns: value.reserve_turns,
         reserve_time: value.reserve_time,
         model: restore_setting_model(&value.model)?,
-        alternatives,
+        alternatives: restore_setting_models(&value.alternatives)?,
+        subagents: restore_optional_models(value.subagents.as_ref())?,
+        later: match &value.later {
+            Some(value) => Some(restore_charter_later(value)?),
+            None => None,
+        },
         inspect: value.inspect,
         modify: value.modify,
         shell: value.shell,
@@ -789,16 +833,6 @@ pub(crate) fn model_act_to_domain(value: w::ModelAct, limits: &Limits) -> Result
 
 #[must_use]
 pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
-    let alternatives = match &value.alternatives {
-        Some(items) => {
-            let mut alternatives = List::with_capacity(items.len());
-            for item in items {
-                alternatives.push(wire_setting_model(item)).expect("same capacity");
-            }
-            Some(alternatives)
-        }
-        None => None,
-    };
     let documents = match &value.documents {
         Some(items) => {
             let mut documents = List::with_capacity(items.len());
@@ -833,7 +867,16 @@ pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
             Some(item) => Some(wire_setting_model(item)),
             None => None,
         },
-        alternatives,
+        alternatives: wire_optional_models(value.alternatives.as_ref()),
+        subagents: match &value.subagents {
+            Some(values) => Some(wire_optional_models(values.as_ref())),
+            None => None,
+        },
+        later: match &value.later {
+            Some(Some(value)) => Some(Some(wire_charter_later(value))),
+            Some(None) => Some(None),
+            None => None,
+        },
         documents,
         parts,
         tools: value.tools,
@@ -846,16 +889,6 @@ pub fn wire_overlay(value: &c::Overlay) -> w::Overlay {
 }
 
 pub fn restore_overlay(value: &w::Overlay) -> Result<c::Overlay, w::Problem> {
-    let alternatives = match &value.alternatives {
-        Some(items) => {
-            let mut alternatives = List::with_capacity(items.len());
-            for item in items {
-                alternatives.push(restore_setting_model(item)?).expect("same capacity");
-            }
-            Some(alternatives)
-        }
-        None => None,
-    };
     let documents = match &value.documents {
         Some(items) => {
             let mut documents = List::with_capacity(items.len());
@@ -893,7 +926,16 @@ pub fn restore_overlay(value: &w::Overlay) -> Result<c::Overlay, w::Problem> {
             Some(item) => Some(restore_setting_model(item)?),
             None => None,
         },
-        alternatives,
+        alternatives: restore_optional_models(value.alternatives.as_ref())?,
+        subagents: match &value.subagents {
+            Some(values) => Some(restore_optional_models(values.as_ref())?),
+            None => None,
+        },
+        later: match &value.later {
+            Some(Some(value)) => Some(Some(restore_charter_later(value)?)),
+            Some(None) => Some(None),
+            None => None,
+        },
         documents,
         parts,
         tools: value.tools,

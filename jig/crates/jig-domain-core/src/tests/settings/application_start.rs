@@ -493,6 +493,56 @@ fn jig_and_application_defaults_make_one_release_and_save_its_revision() {
 }
 
 #[test]
+fn a_new_default_later_under_a_first_order_overlay_makes_a_release_version() {
+    let mut env = environment();
+    env.limits.run_bytes = 4096;
+    let mut configured = configuration();
+    let selected = &mut configured.defaults.charters[0].policy;
+    let mut later = selected.model.clone();
+    later.effort = Some(b"low".as_slice().into());
+    selected.later =
+        Some(Box::new(charters::CharterLater { model: later, alternatives: Box::default(), subagents: None }));
+    let mut first = selected.model.clone();
+    first.effort = Some(b"high".as_slice().into());
+    let overlay = s::Overlay { model: Some(first.clone()), alternatives: Some(Box::default()), ..s::Overlay::empty() };
+    let mut original = new_core(configured.clone(), &env.limits).unwrap();
+    let action = original.start_begin(false, env.wall);
+    let out = complete(&mut original, &env, action, Box::new([default(3, true)]));
+    let mut rows = snapshot(&mut original, &out);
+    let setting = s::Setting::Charter(1);
+    let row = Record::Core(CoreRecord::Settings(s::Record::Changed {
+        setting,
+        changed: s::Changed { revision: 1, value: Some(s::Value::Overlay(Box::new(overlay))) },
+    }));
+    rows.insert(row.key(), row).unwrap();
+
+    for changed in [false, true] {
+        let mut given = configured.clone();
+        let later = given.defaults.charters[0].policy.later.as_mut().unwrap();
+        if changed {
+            later.model.effort = first.effort.clone();
+        }
+        let expected = later.clone();
+        let mut core = restart(given, &env, &rows);
+        let out = complete(&mut core, &env, Action::Step(Phase::LoadCore), Box::new([default(3, false)]));
+        let revisions = revisions(&out);
+        if changed {
+            assert_eq!(revisions.len(), 1);
+            assert_eq!(revisions[0].head.number, 2);
+            assert_eq!(revisions[0].items.len(), 1);
+            assert_eq!(revisions[0].items[0].setting, setting);
+        } else {
+            assert!(revisions.is_empty());
+        }
+        let charter = core.charter(1).unwrap();
+        assert_eq!(charter.policy.model, first);
+        assert_eq!(charter.policy.later, Some(expected));
+        let (_, origin) = core.settings.current().lookup(setting);
+        assert_eq!(origin.unwrap().1, if changed { 2 } else { 1 });
+    }
+}
+
+#[test]
 fn a_restored_change_holds_its_charters_against_the_supplied_defaults() {
     let (mut original, env, out) = first();
     let mut rows = snapshot(&mut original, &out);

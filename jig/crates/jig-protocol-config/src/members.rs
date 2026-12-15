@@ -26,7 +26,7 @@ pub struct Member {
 }
 
 /// Every object shape the engine and worker decoders read.
-pub static SHAPES: [Shape; 67] = [
+pub static SHAPES: [Shape; 68] = [
     Shape { name: "engine", paths: &["engine"], line: "The engine's configuration, read before startup." },
     Shape {
         name: "limits",
@@ -100,6 +100,11 @@ pub static SHAPES: [Shape; 67] = [
         name: "charter",
         paths: &["engine.charters[]"],
         line: "An offered charter and its run policy; absent models takes the rest of the catalogue.",
+    },
+    Shape {
+        name: "charter-later",
+        paths: &["engine.charters[].later"],
+        line: "The charter's order and sub-agents for runs after the first that do not resume.",
     },
     Shape {
         name: "charter-document",
@@ -360,7 +365,7 @@ pub static SHAPES: [Shape; 67] = [
 ];
 
 /// Every named member, including settings read only by the document-defaults bridge.
-pub static MEMBERS: [Member; 294] = [
+pub static MEMBERS: [Member; 298] = [
     Member {
         shape: "engine",
         name: "limits",
@@ -1439,6 +1444,42 @@ pub static MEMBERS: [Member; 294] = [
         bound: "4096 bytes per name",
         required: false,
         line: "Names the other configured models its sub-agents may use.",
+        gone: None,
+    },
+    Member {
+        shape: "charter",
+        name: "subagents",
+        kind: "list of text",
+        bound: "64 names, 4096 bytes per name",
+        required: false,
+        line: "Names the sub-agents' models; absent takes the order's other models.",
+        gone: None,
+    },
+    Member {
+        shape: "charter",
+        name: "later",
+        kind: "object",
+        bound: "",
+        required: false,
+        line: "Gives the order and sub-agents of the later phase.",
+        gone: None,
+    },
+    Member {
+        shape: "charter-later",
+        name: "models",
+        kind: "list of text",
+        bound: "1 to 64 names, 4096 bytes per name",
+        required: true,
+        line: "Names the later phase's choices in order.",
+        gone: None,
+    },
+    Member {
+        shape: "charter-later",
+        name: "subagents",
+        kind: "list of text",
+        bound: "64 names, 4096 bytes per name",
+        required: false,
+        line: "Names the later phase's sub-agents' models; absent follows the charter's subagents.",
         gone: None,
     },
     Member {

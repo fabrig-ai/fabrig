@@ -442,6 +442,9 @@ pub fn restore_fit(setting: Setting, value: &Value, limits: &Limits) -> Result<(
     let valid = match value {
         Value::Overlay(value) => return overlay_fit(setting, value, limits),
         Value::Charter(value) => {
+            if !charter_lists_fit(&value.policy, limits) {
+                return Err(Failure { setting, fault: Fault::Count, detail: None });
+            }
             if let Some(detail) = documents_fit(&value.documents, limits) {
                 return Err(document_failure(setting, detail));
             }
@@ -499,14 +502,19 @@ fn overlay_fit(setting: Setting, overlay: &super::Overlay, limits: &Limits) -> R
     {
         return Err(document_failure(setting, detail));
     }
-    if let Some(alternatives) = &overlay.alternatives
-        && alternatives.len() > skein_lib::usize_of(limits.settings.alternatives)
-    {
+    let subagents = match &overlay.subagents {
+        Some(value) => value.as_deref(),
+        None => None,
+    };
+    let later = match &overlay.later {
+        Some(value) => value.as_deref(),
+        None => None,
+    };
+    if !lists_fit(overlay.alternatives.as_deref().unwrap_or(&[]), subagents, later, limits) {
         return Err(Failure { fault: Fault::Count, ..failure });
     }
-    let bytes = crate::limits::overlay_policy_bytes(overlay).ok_or(failure)?;
-    if bytes > u64::from(limits.run_bytes) {
-        return Err(failure);
+    if let Some(supplied) = policy_past(crate::limits::overlay_policy_bytes(overlay), limits.run_bytes) {
+        return Err(stored_policy_failure(setting, supplied, limits.run_bytes));
     }
     Ok(())
 }
@@ -766,10 +774,51 @@ pub fn return_position(current: &Current, items: &[Item], failure: Failure, limi
 }
 
 fn named_fault(charter: &crate::Charter, models: &[crate::Model], limits: &Limits) -> Option<Fault> {
-    if charter.policy.alternatives.len() > skein_lib::length::usize_of(limits.settings.alternatives) {
+    let policy = &charter.policy;
+    if !charter_lists_fit(policy, limits) {
         return Some(Fault::Count);
     }
-    for named in core::iter::once(&charter.policy.model).chain(charter.policy.alternatives.iter()) {
+    if let Some(fault) = list_fault(Some(&policy.model), &policy.alternatives, models) {
+        return Some(fault);
+    }
+    if let Some(list) = &policy.subagents
+        && let Some(fault) = list_fault(None, list, models)
+    {
+        return Some(fault);
+    }
+    if let Some(later) = &policy.later {
+        if let Some(fault) = list_fault(Some(&later.model), &later.alternatives, models) {
+            return Some(fault);
+        }
+        if let Some(list) = &later.subagents {
+            return list_fault(None, list, models);
+        }
+    }
+    None
+}
+
+fn charter_lists_fit(policy: &crate::RunPolicy, limits: &Limits) -> bool {
+    lists_fit(&policy.alternatives, policy.subagents.as_deref(), policy.later.as_deref(), limits)
+}
+
+fn lists_fit(
+    alternatives: &[crate::Model],
+    subagents: Option<&[crate::Model]>,
+    later: Option<&super::charters::CharterLater>,
+    limits: &Limits,
+) -> bool {
+    let bound = skein_lib::usize_of(limits.settings.alternatives.min(tasks::MODELS));
+    if alternatives.len() > bound || subagents.unwrap_or(&[]).len() > bound {
+        return false;
+    }
+    if let Some(later) = later {
+        return later.alternatives.len() <= bound && later.subagents.as_deref().unwrap_or(&[]).len() <= bound;
+    }
+    true
+}
+
+fn list_fault(main: Option<&crate::Model>, list: &[crate::Model], models: &[crate::Model]) -> Option<Fault> {
+    for named in main.into_iter().chain(list) {
         let mut found = false;
         for model in models {
             // The charter selects a speed from the catalogue; its copy does not declare it.
@@ -779,8 +828,8 @@ fn named_fault(charter: &crate::Charter, models: &[crate::Model], limits: &Limit
             return Some(Fault::Reference);
         }
     }
-    for (at, model) in charter.policy.alternatives.iter().enumerate() {
-        for previous in charter.policy.alternatives.iter().take(at) {
+    for (at, model) in list.iter().enumerate() {
+        for previous in main.into_iter().chain(list.iter().take(at)) {
             if model.name == previous.name {
                 return Some(Fault::Shape);
             }
@@ -790,7 +839,7 @@ fn named_fault(charter: &crate::Charter, models: &[crate::Model], limits: &Limit
 }
 fn charter_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) -> Option<Failure> {
     let policy = &charter.policy;
-    if policy.alternatives.len() > skein_lib::length::usize_of(limits.settings.alternatives.min(tasks::MODELS)) {
+    if !charter_lists_fit(policy, limits) {
         return Some(Failure { setting, fault: Fault::Count, detail: None });
     }
     if !policy.bounds_hold_reserve() {
@@ -812,7 +861,11 @@ fn parts_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) -> O
         WordsFault::Reasons => return Some(Failure { setting, fault: Fault::Shape, detail: None }),
         WordsFault::Bytes { supplied } => supplied,
     };
-    Some(Failure {
+    Some(stored_policy_failure(setting, supplied, limits.run_bytes))
+}
+
+fn stored_policy_failure(setting: Setting, supplied: u32, bound: u32) -> Failure {
+    Failure {
         setting,
         fault: Fault::Shape,
         detail: Some(people::SettingDetail {
@@ -821,9 +874,9 @@ fn parts_fault(setting: Setting, charter: &crate::Charter, limits: &Limits) -> O
             segment: 0,
             rule: people::SettingRule::Maximum,
             supplied,
-            bound: limits.run_bytes,
+            bound,
         }),
-    })
+    }
 }
 pub(super) enum WordsFault {
     Parts,
@@ -844,10 +897,14 @@ pub(super) fn words_fault(parts: &[crate::CharterPart], policy: Option<u64>, lim
         (Some(policy), Some(parts)) => policy.checked_add(parts),
         (None, _) | (_, None) => None,
     };
+    Some(WordsFault::Bytes { supplied: policy_past(bytes, limits.run_bytes)? })
+}
+
+fn policy_past(bytes: Option<u64>, bound: u32) -> Option<u32> {
     match bytes {
-        Some(bytes) if bytes <= u64::from(limits.run_bytes) => None,
-        Some(bytes) => Some(WordsFault::Bytes { supplied: u32::try_from(bytes).unwrap_or(u32::MAX) }),
-        None => Some(WordsFault::Bytes { supplied: u32::MAX }),
+        Some(bytes) if bytes <= u64::from(bound) => None,
+        Some(bytes) => Some(u32::try_from(bytes).unwrap_or(u32::MAX)),
+        None => Some(u32::MAX),
     }
 }
 

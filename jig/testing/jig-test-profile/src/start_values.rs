@@ -222,6 +222,8 @@ pub fn charter() -> jig_domain_core::Charter {
                 speed: None,
             },
             alternatives: Box::new([]),
+            subagents: None,
+            later: None,
             inspect: true,
             modify: true,
             shell: true,

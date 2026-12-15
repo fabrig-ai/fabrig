@@ -69,6 +69,17 @@ pub fn overlay_owned_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
             bytes = bytes.checked_add(model_owned_bytes(model)?)?;
         }
     }
+    if let Some(Some(models)) = &overlay.subagents {
+        bytes = bytes.checked_add(models_owned_bytes(models)?)?;
+    }
+    if let Some(Some(later)) = &overlay.later {
+        bytes = bytes.checked_add(sizeof(size_of::<crate::CharterLater>())?)?;
+        bytes = bytes.checked_add(model_owned_bytes(&later.model)?)?;
+        bytes = bytes.checked_add(models_owned_bytes(&later.alternatives)?)?;
+        if let Some(models) = &later.subagents {
+            bytes = bytes.checked_add(models_owned_bytes(models)?)?;
+        }
+    }
     if let Some(documents) = &overlay.documents {
         bytes = bytes.checked_add(sizeof(documents.len())?.checked_mul(sizeof(size_of::<crate::Document>())?)?)?;
         for document in documents {
@@ -118,42 +129,100 @@ const _: () = assert!(
 /// longest declared effort chosen (domain/engine/executors.md, 1).
 #[must_use]
 pub fn policy_owned_bytes(policy: &crate::RunPolicy) -> Option<u64> {
-    policy_bytes(&policy.instructions, &policy.model, &policy.alternatives)
+    PolicyBytes::policy(policy)?.total()
 }
 
-pub(crate) fn policy_bytes(instructions: &[u8], main: &crate::Model, alternatives: &[crate::Model]) -> Option<u64> {
-    let mut largest = model_owned_bytes(main)?;
-    let mut bytes = sizeof(size_of::<crate::RunPolicy>())?
-        .checked_add(len_u64(instructions.len()))?
-        .checked_add(largest)?
-        .checked_add(len_u64(alternatives.len()).checked_add(1)?.checked_mul(sizeof(size_of::<crate::Model>())?)?)?;
-    for model in alternatives {
-        let owned = model_owned_bytes(model)?;
-        bytes = bytes.checked_add(owned)?;
-        largest = largest.max(owned);
+/// Count every list of the stored policy, including room for the run's main
+/// model when its sub-agents name it again (domain/engine/settings-catalogue.md, 1).
+#[derive(Clone, Copy)]
+pub(crate) struct PolicyBytes {
+    bytes: u64,
+    largest: u64,
+}
+
+impl PolicyBytes {
+    fn new(instructions: &[u8]) -> Option<Self> {
+        // The stored policy bound prices the first phase's fixed fields,
+        // and prices each optional phase member only where it has a value.
+        let fixed = sizeof(size_of::<crate::RunPolicy>())?
+            .checked_sub(sizeof(size_of::<Option<Box<[crate::Model]>>>())?)?
+            .checked_sub(sizeof(size_of::<Option<Box<crate::CharterLater>>>())?)?;
+        Some(Self { bytes: fixed.checked_add(len_u64(instructions.len()))?, largest: 0 })
     }
-    bytes.checked_add(largest)
+
+    pub(crate) fn policy(policy: &crate::RunPolicy) -> Option<Self> {
+        let mut size = Self::new(&policy.instructions)?;
+        size.bytes = size.bytes.checked_add(sizeof(size_of::<crate::Model>())?)?;
+        size = size.with_model(&policy.model, false)?;
+        size = size.with_list(&policy.alternatives)?;
+        if let Some(models) = &policy.subagents {
+            size = size.with_subagents(models)?;
+        }
+        if let Some(later) = &policy.later {
+            size = size.with_later(later)?;
+        }
+        Some(size)
+    }
+
+    fn with_subagents(mut self, models: &[crate::Model]) -> Option<Self> {
+        self.bytes = self.bytes.checked_add(sizeof(size_of::<Box<[crate::Model]>>())?)?;
+        self.with_list(models)
+    }
+
+    fn with_later(mut self, later: &crate::CharterLater) -> Option<Self> {
+        self.bytes = self
+            .bytes
+            .checked_add(sizeof(size_of::<Box<crate::CharterLater>>())?)?
+            .checked_add(sizeof(size_of::<crate::CharterLater>())?)?;
+        self.with_model(&later.model, false)?
+            .with_list(&later.alternatives)?
+            .with_list(later.subagents.as_deref().unwrap_or(&[]))
+    }
+
+    fn with_list(mut self, models: &[crate::Model]) -> Option<Self> {
+        for model in models {
+            self = self.with_model(model, true)?;
+        }
+        Some(self)
+    }
+
+    pub(crate) fn with_model(self, model: &crate::Model, in_list: bool) -> Option<Self> {
+        let owned = model_owned_bytes(model)?;
+        let mut bytes = self.bytes.checked_add(owned)?;
+        if in_list {
+            bytes = bytes.checked_add(sizeof(size_of::<crate::Model>())?)?;
+        }
+        Some(Self { bytes, largest: self.largest.max(owned) })
+    }
+
+    pub(crate) fn total(self) -> Option<u64> {
+        self.bytes.checked_add(self.largest)
+    }
 }
 
 /// Stored overlay policy and parts, bounded as a charter's (domain/engine/overlays.md, 7).
 #[must_use]
 pub fn overlay_policy_bytes(overlay: &crate::settings::Overlay) -> Option<u64> {
-    let mut bytes = sizeof(size_of::<crate::RunPolicy>())?
-        .checked_add(len_u64(overlay.instructions.len()))?
-        .checked_add(parts_owned_bytes(&overlay.parts)?)?;
-    let mut largest = 0;
+    let mut size = PolicyBytes::new(&overlay.instructions)?;
     if let Some(model) = &overlay.model {
-        largest = model_owned_bytes(model)?;
-        bytes = bytes.checked_add(sizeof(size_of::<crate::Model>())?)?.checked_add(largest)?;
+        size = size.with_model(model, true)?;
     }
-    if let Some(models) = &overlay.alternatives {
-        for model in models {
-            let owned = model_owned_bytes(model)?;
-            bytes = bytes.checked_add(sizeof(size_of::<crate::Model>())?)?.checked_add(owned)?;
-            largest = largest.max(owned);
-        }
+    size = size.with_list(overlay.alternatives.as_deref().unwrap_or(&[]))?;
+    if let Some(Some(models)) = &overlay.subagents {
+        size = size.with_subagents(models)?;
     }
-    bytes.checked_add(largest)
+    if let Some(Some(later)) = &overlay.later {
+        size = size.with_later(later)?;
+    }
+    size.total()?.checked_add(parts_owned_bytes(&overlay.parts)?)
+}
+
+fn models_owned_bytes(models: &[crate::Model]) -> Option<u64> {
+    let mut bytes = len_u64(models.len()).checked_mul(sizeof(size_of::<crate::Model>())?)?;
+    for model in models {
+        bytes = bytes.checked_add(model_owned_bytes(model)?)?;
+    }
+    Some(bytes)
 }
 
 /// A model's owned bytes, including its declared speeds and its chosen effort, at most its longest.

@@ -490,6 +490,8 @@ pub fn config(seed: u64) -> root::Config {
                         reserve_time: Duration::from_secs(10),
                         model: scripted_model(),
                         alternatives: Box::new([]),
+                        subagents: None,
+                        later: None,
                         inspect: true,
                         modify: true,
                         shell: true,

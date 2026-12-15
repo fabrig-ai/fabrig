@@ -60,6 +60,8 @@ impl Fixture {
                 })
                 .collect(),
             models: Some(configured),
+            later: None,
+            extra: Box::default(),
         };
         let limits = jig_test_profile::limits();
         let kept = Kept { revisions: limits.engine.settings.revisions, versions: limits.engine.settings.versions };

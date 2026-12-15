@@ -4895,9 +4895,76 @@ pub fn charter_part_to_domain(record: jig_client_protocol_wire::v44::CharterPart
     }
 }
 
+pub fn charter_later_to_record(value: &jig_domain_core_vocabulary::CharterLater) -> Result<jig_client_protocol_wire::v44::CharterLater, jig_client_protocol_wire::v44::Problem> {
+    let jig_domain_core_vocabulary::CharterLater { model: field_000000, alternatives: field_000001, subagents: field_000002 } = value;
+    Ok(jig_client_protocol_wire::v44::CharterLater {
+        model: crate::translate::client::setting_model_to_record(field_000000)?,
+        alternatives: {
+            let source = field_000001;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::CHARTER_LATER_ALTERNATIVES.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = crate::translate::client::setting_model_to_record(item)?;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::CHARTER_LATER_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.as_ref() {
+                        let converted = crate::translate::client::setting_model_to_record(item)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
+        }
+    })
+}
+
+#[must_use]
+pub fn charter_later_to_domain(record: jig_client_protocol_wire::v44::CharterLater) -> jig_domain_core_vocabulary::CharterLater {
+    let jig_client_protocol_wire::v44::CharterLater { model: field_000000, alternatives: field_000001, subagents: field_000002 } = record;
+    jig_domain_core_vocabulary::CharterLater {
+        model: crate::translate::client::setting_model_to_domain(field_000000),
+        alternatives: {
+            let source = field_000001;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = crate::translate::client::setting_model_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = crate::translate::client::setting_model_to_domain(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    Box::from(translated)
+                };
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 pub fn overlay_to_record(value: &jig_domain_core_vocabulary::settings::Overlay) -> Result<jig_client_protocol_wire::v44::Overlay, jig_client_protocol_wire::v44::Problem> {
-    let jig_domain_core_vocabulary::settings::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019 } = value;
+    let jig_domain_core_vocabulary::settings::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019, subagents: field_000020, later: field_000021 } = value;
     Ok(jig_client_protocol_wire::v44::Overlay {
         rest: match field_000000 {
             Some(item) => {
@@ -5053,6 +5120,41 @@ pub fn overlay_to_record(value: &jig_domain_core_vocabulary::settings::Overlay) 
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        subagents: match field_000020 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = {
+                            let source = item;
+                            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(jig_client_protocol_wire::v44::paths::OVERLAY_SUBAGENTS.problem(skein_codec::Reason::Bound)) };
+                            let mut translated = skein_lib::List::with_capacity(count);
+                            for item in source.as_ref() {
+                                let converted = crate::translate::client::setting_model_to_record(item)?;
+                                assert!(translated.push(converted).is_ok(), "one output per source item");
+                            }
+                            translated
+                        };
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000021 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = charter_later_to_record(item)?;
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
@@ -5060,7 +5162,7 @@ pub fn overlay_to_record(value: &jig_domain_core_vocabulary::settings::Overlay) 
 #[expect(clippy::too_many_lines, reason = "one translation step per field or variant (data/codec/maps.md, 4.1)")]
 #[must_use]
 pub fn overlay_to_domain(record: jig_client_protocol_wire::v44::Overlay) -> jig_domain_core_vocabulary::settings::Overlay {
-    let jig_client_protocol_wire::v44::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019 } = record;
+    let jig_client_protocol_wire::v44::Overlay { rest: field_000000, model: field_000001, alternatives: field_000002, inspect: field_000003, modify: field_000004, shell: field_000005, agents: field_000006, tools: field_000007, hosts: field_000008, waiting: field_000009, resume: field_000010, turns: field_000011, time: field_000012, reserve_turns: field_000013, reserve_time: field_000014, call_timeout: field_000015, spend: field_000016, documents: field_000017, instructions: field_000018, parts: field_000019, subagents: field_000020, later: field_000021 } = record;
     jig_domain_core_vocabulary::settings::Overlay {
         rest: match field_000000 {
             Some(item) => {
@@ -5216,6 +5318,41 @@ pub fn overlay_to_domain(record: jig_client_protocol_wire::v44::Overlay) -> jig_
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)
+        },
+        subagents: match field_000020 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = {
+                            let source = item;
+                            let count = source.len();
+                            let mut translated = skein_lib::List::with_capacity(count);
+                            for item in source.into_boxed() {
+                                let converted = crate::translate::client::setting_model_to_domain(item);
+                                assert!(translated.push(converted).is_ok(), "one output per source item");
+                            }
+                            Box::from(translated)
+                        };
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
+        },
+        later: match field_000021 {
+            Some(item) => {
+                let converted = match item {
+                    Some(item) => {
+                        let converted = Box::new(charter_later_to_domain(item));
+                        Some(converted)
+                    }
+                    None => None,
+                };
+                Some(converted)
+            }
+            None => None,
         }
     }
 }

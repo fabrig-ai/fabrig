@@ -175,6 +175,7 @@ fn settings_finish_drops_cross_record_revision_rules() {
                         charter: 1,
                         revision,
                         value: CharterVersion {
+                            named: None,
                             overlay: None,
                             charter: Some(Box::new(core.charter(1).expect("charter").clone())),
                         },
@@ -559,7 +560,11 @@ fn held_rows_past_each_limit_keep_their_refusal_detail() {
         let (row, which) = if versions {
             env.limits.settings.versions = 0;
             (
-                Record::Charter { charter: 7, revision: 2, value: CharterVersion { overlay: None, charter: None } },
+                Record::Charter {
+                    charter: 7,
+                    revision: 2,
+                    value: CharterVersion { named: None, overlay: None, charter: None },
+                },
                 HeldLimit::Versions,
             )
         } else {
@@ -721,7 +726,11 @@ fn a_stored_head_does_not_rejudge_revision_order() {
 fn restored_refusals_keep_the_first_cause_across_families() {
     let (mut core, mut env) = loaded();
     env.limits.settings.versions = 0;
-    let row = Record::Charter { charter: 7, revision: 2, value: CharterVersion { overlay: None, charter: None } };
+    let row = Record::Charter {
+        charter: 7,
+        revision: 2,
+        value: CharterVersion { named: None, overlay: None, charter: None },
+    };
     assert_eq!(restore(&mut core, &env, row), Restored::Rejected);
     env.limits.policy_bytes = 0;
     assert!(!core.restore_policy(&env.limits, 1, "Project".into(), policy()));

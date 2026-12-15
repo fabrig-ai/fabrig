@@ -123,6 +123,15 @@ pub struct Charter {
     pub hosts: SettingHosts,
     pub spend: u64,
     pub wake: WakePolicy,
+    pub subagents: Option<List<SettingModel>>,
+    pub later: Option<CharterLater>,
+}
+/// The charter's subsequent phase (jig/docs/design/domain/tasks/models.md, 6).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CharterLater {
+    pub model: SettingModel,
+    pub alternatives: List<SettingModel>,
+    pub subagents: Option<List<SettingModel>>,
 }
 /// Fields replaced and text appended over a charter's default (domain/engine/overlays.md, 1).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -147,6 +156,8 @@ pub struct Overlay {
     pub documents: Option<List<CharterDocument>>,
     pub instructions: Text,
     pub parts: List<CharterPart>,
+    pub subagents: Option<Option<List<SettingModel>>>,
+    pub later: Option<Option<CharterLater>>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingPolicy {

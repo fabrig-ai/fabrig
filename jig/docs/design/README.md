@@ -515,7 +515,8 @@ application as its first user.
   (`providers.md`) and a program's login in a lent terminal
   (`terminal-login.md`), and testing. Its `README.md` gives the reading order
   and the names, and the decisions it took on what this document left
-  open. The tasks' documents include failures and holds (`tasks/lifecycle-holds.md`),
+  open. The tasks' documents include a task's LLM choice and account
+  (`tasks/models.md`), failures and holds (`tasks/lifecycle-holds.md`),
   dependencies and endings (`tasks/lifecycle-endings.md`), a parked
   task found stuck (`tasks/stuck.md`), work handed to a task and
   reminded while owed (`tasks/holdings.md`), a holding deferred

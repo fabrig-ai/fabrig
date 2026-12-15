@@ -309,6 +309,67 @@ fn a_charter_may_name_models_at_two_endpoints() {
 }
 
 #[test]
+fn configuration_reads_each_charter_phase_and_inherits_its_models_speeds() {
+    let bare = fixtures::engine(fixtures::ENGINE_SMALL).unwrap();
+    assert!(bare.charters[0].policy.subagents.is_none());
+    assert!(bare.charters[0].policy.later.is_none());
+    let extra = br#""models": [
+        {"name":"other","endpoint":"fake","window":8192,"output":1024,
+        "prices":{"input":1,"cached":1,"output":1,"unit":1000},
+        "speeds":[{"name":"fast","prices":{"input":2,"cached":2,"output":2}}],"speed":"fast"},
+        {"name":"agent","endpoint":"fake","window":8192,"output":1024,
+        "prices":{"input":1,"cached":1,"output":1,"unit":1000}},"#;
+    let document = fixtures::with(fixtures::ENGINE_SMALL, br#""models": ["#, extra);
+    let document = fixtures::with(&document, br#""models":["small"]"#, br#""models":["small","other","agent"]"#);
+    let document = fixtures::with(
+        &document,
+        br#""model": "small", "alternatives": []"#,
+        br#""models": ["small", "other"], "subagents": ["agent"], "later": {"models": ["other"]}"#,
+    );
+    let engine = fixtures::engine(&document).unwrap();
+    let policy = &engine.charters[0].policy;
+    assert_eq!(policy.model.name.as_ref(), b"small");
+    assert_eq!(policy.alternatives.len(), 1);
+    let mut other = engine.llm.models[0].model.clone();
+    assert_eq!(other.name.as_ref(), b"other");
+    assert_eq!(other.speed.as_deref(), Some(b"fast".as_slice()));
+    other.speed = None;
+    assert_eq!(policy.alternatives[0], other);
+    let agents = policy.subagents.as_ref().unwrap();
+    assert_eq!(agents.len(), 1);
+    assert_eq!(agents[0].name.as_ref(), b"agent");
+    let later = policy.later.as_ref().unwrap();
+    assert_eq!(later.model, other);
+    assert!(later.alternatives.is_empty());
+    assert!(later.subagents.is_none());
+    assert!(policy.resume);
+    assert!(!policy.takes_later(false));
+}
+
+#[test]
+fn invalid_charter_phase_lists_are_refused_at_their_paths() {
+    let charter = fixtures::path(&[b"charters"]).child(crate::Segment::Index(0));
+    let later = charter.member(b"later");
+    let order = later.member(b"models");
+    let at = |path: crate::Path, at| path.child(crate::Segment::Index(at));
+    for (members, path, what) in [
+        (br#""later": {"subagents": ["small"]},"#.as_slice(), order.clone(), What::Missing),
+        (br#""later": {"models": []},"#, order.clone(), What::Refers),
+        (br#""later": {"models": ["absent"]},"#, at(order, 0), What::Refers),
+        (br#""subagents": ["small", "small"],"#, at(charter.member(b"subagents"), 1), What::Unique),
+        (
+            br#""later": {"models": ["small"], "subagents": ["small", "small"]},"#,
+            at(later.member(b"subagents"), 1),
+            What::Unique,
+        ),
+    ] {
+        let document = fixtures::with(fixtures::ENGINE_SMALL, br#""model": "small", "alternatives": [],"#, members);
+        let problems = fixtures::engine(&document).unwrap_err();
+        assert_eq!(problems.problems.get(0), Some(&crate::Problem { path, what }));
+    }
+}
+
+#[test]
 fn charters_configuration_problems_name_the_invalid_fields() {
     table([
         ("a_part_refuses_an_unknown_reason", a_part_refuses_an_unknown_reason),

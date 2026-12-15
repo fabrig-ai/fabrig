@@ -37,13 +37,13 @@ with context crate::translate::client::retained_action_to_record
 
 refuses crate::translate::client::charter_to_record
 refuses crate::translate::client::catalogue_entry_to_record
-refuses crate::translate::client::setting_model_to_record
 refuses crate::translate::client::setting_policy_to_record
 refuses crate::translate::client::setting_policy_to_domain
 refuses crate::translate::client::rules_to_record
 refuses crate::translate::client::rules_to_domain
 refuses crate::translate::client::template_to_record
 refuses crate::translate::client::template_to_domain
+refuses crate::translate::client::setting_model_to_record
 refuses crate::translate::client::charter_document_to_record
 with context crate::translate::client::setting_policy_to_record
 with context crate::translate::client::setting_policy_to_domain
@@ -736,8 +736,9 @@ record CatalogueEntry by hand
 enum SettingHosts = f::Kinds both ways
 record CharterDocument by hand
 record CharterPart = c::CharterPart both ways { on via cv::reasons }
+record CharterLater = c::CharterLater both ways { alternatives slice, subagents slice }
 record Charter by hand
-record Overlay = st::Overlay both ways { alternatives slice, tools via cv::tools, documents slice, parts slice }
+record Overlay = st::Overlay both ways { alternatives slice, tools via cv::tools, documents slice, parts slice, subagents slice, later boxed }
 record SettingPolicy by hand
 record Rules by hand
 record ApplicationValue stands for bytes

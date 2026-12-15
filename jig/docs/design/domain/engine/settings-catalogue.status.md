@@ -1,6 +1,7 @@
 # settings-catalogue: status
 
-2026-12-03. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
+2026-12-15. Where the tree's code lags or departs from [settings-catalogue.md](settings-catalogue.md).
+
 
 
 - **Design departs:** 1: from the request of 2026-12-02 that an own
