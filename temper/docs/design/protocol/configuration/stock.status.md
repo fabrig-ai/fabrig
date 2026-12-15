@@ -2,7 +2,6 @@
 
 2026-12-14. Where the tree's code lags or departs from [stock.md](stock.md).
 
-- **Not yet:** 3, *Where the charters find `under`'s items*: the chat's and the goal's agent's charters still name `.temper/ways.toml` (`temper-engine-service-stock/charters/chat.md`, `goal.md`).
 
 
 

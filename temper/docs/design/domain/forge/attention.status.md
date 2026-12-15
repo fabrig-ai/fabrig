@@ -2,8 +2,6 @@
 
 2026-12-14. Where the tree's code lags or departs from [attention.md](attention.md).
 
-- **Not yet:** 5, *The table that judges a call* and *The items a run may name*: the root reads a work's classes for a call and the forge falls back to the project's, in no function a brief shares, and no brief lists a run's items with words (`temper-engine-domain`, `route/decided.rs`; `temper-engine-domain-forge`, `away.rs`).
-- **Not yet:** 5, *The items a run may name*, *a copy chat's groups*: no chat's brief groups the items of the questions it answers.
 
 
 
