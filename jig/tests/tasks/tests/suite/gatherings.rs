@@ -481,6 +481,7 @@ fn recipe(name: &[u8], member: &t::New) -> t::Recipe {
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

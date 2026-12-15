@@ -64,6 +64,7 @@ pub fn nested() -> Box<tasks::RunContext> {
                     },
                     delegates: Box::new([]),
                     gathers: None,
+                    kinds: Box::new([]),
                     parameters: Box::new([]),
                 }]),
             };

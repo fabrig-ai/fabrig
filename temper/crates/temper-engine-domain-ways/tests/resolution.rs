@@ -431,6 +431,46 @@ fn a_delegate_digest_pins_resolved_recipe_changes_not_the_catalogue_location() {
 }
 
 #[test]
+fn only_change_executors_resolve_with_an_alternate_result_kind() {
+    use temper_protocol_temper_dir::Executor;
+
+    let room = Room::new();
+    let check = |input: &Resolving<'_>, way: &Way| {
+        let work = resolve(input, way).unwrap();
+        for source in &way.tasks {
+            let resolved = recipe(&work, &source.name);
+            if source.executor == Executor::Change {
+                assert_eq!(resolved.kinds.as_ref(), [2]);
+                assert_eq!(
+                    resolved.template.contract,
+                    Contract::Change { connector: FORGE, kind: 1, words: RESULT_BYTES, choices: Box::default() }
+                );
+            } else {
+                assert!(resolved.kinds.is_empty(), "{:?}", source.executor);
+            }
+        }
+        work
+    };
+    for file in stock_ways() {
+        let way = read_way(file.name, file.text).unwrap();
+        check(&room.input(&way.name, &WorkValues::EMPTY), &way);
+    }
+    let way = read_way(b"release", PROJECT.as_bytes()).unwrap();
+    let input = Resolving {
+        stock: false,
+        charters: &project_charters(),
+        composed: &composed(),
+        ..room.input(&way.name, &WorkValues::EMPTY)
+    };
+    let work = check(&input, &way);
+    // An agent's change contract does not make it a change executor.
+    assert_eq!(
+        recipe(&work, b"build").template.contract,
+        Contract::Change { connector: FORGE, kind: 2, words: RESULT_BYTES, choices: Box::default() }
+    );
+}
+
+#[test]
 fn stock_change_resolves_its_procedure_and_capped_reviewer() {
     let room = Room::new();
     let hand = stock(b"change");
@@ -715,6 +755,7 @@ fn stock_chat_resolves_a_non_delegating_copy_and_its_handed_change() {
     let copy = recipe(&work, b"chat");
     assert_eq!(copy.template.executor, RecipeExecutor::Agent(RecipeCharter::Deployment(CHAT)));
     assert!(copy.delegates.is_empty() && copy.gathers.is_none());
+    assert!(copy.kinds.is_empty());
     assert_eq!(copy.template.flags.ended_by, EndedBy::Result);
     assert!(copy.template.flags.conversation && copy.template.flags.listed);
     assert_eq!(copy.template.tracked, None);

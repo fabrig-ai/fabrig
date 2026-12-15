@@ -25,6 +25,7 @@ fn recipe(name: &[u8], executor: RecipeExecutor) -> Recipe {
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

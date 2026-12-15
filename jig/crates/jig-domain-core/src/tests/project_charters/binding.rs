@@ -834,6 +834,7 @@ fn recipe(name: &[u8], charter: u32, contract: tasks::Contract) -> tasks::Recipe
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }
