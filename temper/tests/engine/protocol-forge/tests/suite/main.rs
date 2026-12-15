@@ -1,6 +1,7 @@
 mod protocol;
 
 mod fuzzy {
+    mod github_goal;
     mod protocol;
 }
 

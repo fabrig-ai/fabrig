@@ -42,6 +42,7 @@ pub struct Protocol {
     item_pages: Vec<u64>,
     item_start: u64,
     request_times: Vec<Wall>,
+    observation_times: Vec<Wall>,
     hints_forwarded: usize,
     merge_cut: Option<usize>,
     cut_taken: bool,
@@ -226,6 +227,13 @@ impl Protocol {
         let config = &mut joint.fake_env.limits;
         config.limits.content_bytes =
             config.limits.content_bytes.max(u32::try_from(NEUTRAL_LANDING.len()).expect("bounded fixture"));
+        if hooked && fixture.kind == skein_forge_connection::settings::Kind::GitHub {
+            // Room for main, the goal and its three changes, including their updated heads.
+            config.limits.branches = 5;
+            config.limits.statuses = 16;
+            config.limits.files = 8;
+            config.limits.content_bytes = config.limits.content_bytes.max(256);
+        }
         joint.domain = forge::Domain::new(config, seed);
         forge::repository(
             &mut joint.domain,
@@ -265,6 +273,7 @@ impl Protocol {
             item_pages: Vec::new(),
             item_start: 0,
             request_times: Vec::new(),
+            observation_times: Vec::new(),
             hints_forwarded: 0,
             merge_cut: None,
             cut_taken: false,
@@ -382,6 +391,11 @@ impl Protocol {
     pub fn observations(&self) -> &[forge::Observation] {
         &self.joint.observations
     }
+    /// Observations at the wall time of the fake's turn, not the owner's next wake.
+    pub fn timed_observations(&self) -> impl Iterator<Item = (Wall, &forge::Observation)> {
+        self.observation_times.iter().copied().zip(self.observations())
+    }
+
     #[must_use]
     pub fn seen(&self) -> &[top::Request] {
         self.seen.as_slice()
@@ -440,7 +454,13 @@ impl Protocol {
         self.produce_file(branch, b"file", b"change");
     }
     pub fn produce_file(&mut self, branch: &[u8], path: &[u8], content: &[u8]) {
-        self.external(raw::Op::Git(raw::Git::Create { branch: Box::from(branch), commit: self.branch(b"main") }), 2);
+        self.produce_from(b"main", branch, path, content);
+    }
+    pub fn produce_from(&mut self, base: &[u8], branch: &[u8], path: &[u8], content: &[u8]) {
+        assert_eq!(
+            self.external(raw::Op::Git(raw::Git::Create { branch: branch.into(), commit: self.branch(base) }), 2),
+            raw::Answer::Branch(raw::Created::Created)
+        );
         self.push_file(branch, path, content);
     }
     pub fn preload_history(&mut self, count: u32) {
@@ -710,6 +730,7 @@ impl Protocol {
         let mut schedule = None;
         for _ in 0..200_000 {
             self.joint.tick();
+            self.observation_times.resize(self.joint.observations.len(), self.joint.env.wall);
             if let Some(after) = self.merge_cut
                 && self.joint.observations.iter().skip(after).any(|o| matches!(o, forge::Observation::Merged { .. }))
             {
