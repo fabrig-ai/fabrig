@@ -95,4 +95,3 @@ unknown-proposal explanation; the generated help states the same limit.
   and its arguments, as an agent task's `--rev 8 CHANGE... REASON` does:
   `person_call` (`render/document.rs`) gives an answer alone its arguments.  the authority-entry bound remains `bounds.status.md`, 1.
 
-- **Not yet:** 1, *A result*: a result's raised lines are not printed, nor carried in JSON [in flight: change 41087].

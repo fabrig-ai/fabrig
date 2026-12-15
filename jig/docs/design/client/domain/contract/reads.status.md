@@ -33,4 +33,3 @@ times reach the accounts watch without marking an unchanged offer.
 - **Not yet:** 1: a turn read past its transcript's horizon: the client reads `Gone`, and no engine path answers it.
 
 
-- **Not yet:** 1: `task_text`'s result field reads no raised lines, and a client's result carries none [in flight: change 41087].

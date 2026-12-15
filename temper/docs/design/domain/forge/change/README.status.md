@@ -129,4 +129,3 @@ a change's merge job from the engine through its worker to the fake forge
   -  upstream contributions remain `../README.status.md`, 8.
   -  the rule-change gate stories remain `gates.status.md`, 3.
 
-- **Not yet:** 2, step 7: a change's result carries no raised lines of its producing runs [in flight: change 41089].

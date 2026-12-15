@@ -31,5 +31,3 @@
   where the request asks for nothing lost. The stock's instructions alone
   decide what a model cuts and lists; no tool checks that list.
 
-- **Not yet:** 3, *`raised`*: `finish` offers no `raised` field, and a run's brief and inbox show no raised lines [in flight: change 41088].
-- **Not yet:** 3, *`raised`*: `temper ctl task show` and `task text` print no raised lines [in flight: change 41087].
