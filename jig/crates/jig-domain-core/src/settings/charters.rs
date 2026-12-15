@@ -17,13 +17,10 @@ pub(crate) fn left_out(charter: &Charter, models: &[CatalogueModel], limits: &Li
 pub(crate) fn rebuild(current: &mut Current, limits: &Limits) {
     let models = super::catalogue::entries(current);
     current.resolved = Map::with_capacity(limits.tasks.charters);
-    current.named_orders = Map::with_capacity(limits.tasks.charters);
     for number in current.offered_charters() {
         let charter = current.made_charter(number, false, &[]).expect("offered charter");
-        let (resolved, _, named) = with_named_orders(&charter, &models, limits);
-        if let Some(resolved) = resolved {
+        if let Some(resolved) = resolved(&charter, &models, limits) {
             current.resolved.insert(number, resolved).expect("checked charter count");
-            current.named_orders.insert(number, named).expect("checked charter count");
         }
     }
 }
@@ -63,9 +60,7 @@ pub(crate) fn version_items(
             None => (None, None),
         };
         let before = current.resolved_charter(number).expect("offered resolution");
-        if after.as_ref() != Some(before)
-            || named.as_ref() != current.named_orders.get(&number)
-            || reindexed(current, items, before)
+        if after.as_ref() != Some(before) || named != current.named_orders(number) || reindexed(current, items, before)
         {
             result.push(Item { setting, edit: Edit::Set(value.clone()) }).expect("implicit charter items");
         }
