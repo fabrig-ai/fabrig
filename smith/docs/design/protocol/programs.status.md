@@ -30,8 +30,6 @@ fake status supplies it; this does not establish a real-login render check.
 
 
 
-- **Not yet:** 3: a status check whose program the program child could
-  not run reads as not signed in, since the child exits 1. [in flight: change 40909]
 
 - **Not yet:** `ui-ask-m1`'s `proposal-read` part was never designed,
   according to the retirement brief. Its landed run proposal read needs

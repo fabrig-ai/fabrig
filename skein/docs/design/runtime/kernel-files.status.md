@@ -4,5 +4,4 @@
 
 - **Not yet:** 1, 2: tree metadata records, including `StatEntry`,
   `MakeLink`, `SetMode`, `SetOwner`, attributes, times and owners.
-- **Not yet:** 2: `ReadLink`. [in flight: change 40908]
 - **Not yet:** 3: filesystem status and sync, and btrfs subvolume records.
