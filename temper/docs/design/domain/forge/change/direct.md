@@ -54,12 +54,22 @@ there.
   `up_to_date` are read. A change whose way asks CI or up to date
   (`../../ways/README.md`, 7) asks a pull request too. A deployment's rule
   asking a pull request on every branch so keeps one on every branch.
-- **Fixed at its making:** the decision that makes a change's record reads
-  `Requires` for its landing branch once, with `Touched::UNKNOWN`, since no
-  head is walked yet (`gates.md`, 2, *What a change touches*), so a rule by
-  path errs on the side of asking. Where it asks no pull request the
-  change is direct, kept on its record (`ChangeRow`'s `direct`) and never
-  changed. Its gates and approvals still follow the rules held at each
+- **Fixed at its making:** the change procedure's admission reads
+  `Requires` for its landing branch once, from the rules and way the forge
+  reads, with `Touched::UNKNOWN`, since no head is walked yet (`gates.md`,
+  2, *What a change touches*), so a rule by path errs on the side of
+  asking. Where it asks no pull request the change is direct: its task is
+  admitted with a change's result of kind 2, the repository's, in place
+  of kind 1, a pull request, so the core holds its result to that kind
+  (jig's `domain/tasks/README.md`, 3). The decision that makes its record
+  takes `direct` from the admitted kind (`ChangeRow`'s `direct`), never
+  judging it again, and it is never changed.
+- **A change made from a work's recipe** (`../../ways/README.md`, 4)
+  takes kind 2 only where its recipe lists it among its `kinds` (jig's
+  `domain/tasks/recipes.md`, 2), as temper's change recipes do; a recipe
+  that lists none is admitted at kind 1 and opens a pull request, so a
+  work started before this build keeps pull requests for its changes
+  until it moves to newer recipes (jig's `domain/tasks/recipes.md`, 5). Its gates and approvals still follow the rules held at each
   step, as every change's do; whether it has a pull request, and so
   whether CI or an update can be asked of it, does not.
 - **Why at its making:** a change can't take a pull request it never
@@ -304,6 +314,8 @@ producing ─► gating ─► queued ─► first ─► landing ─► landed
   `../../../protocol/store-versions.md`, 1).
 - **A landing formed before this build** opens its pull request, as
   before.
+- **A work started before this build** keeps recipes listing no `kinds`:
+  its changes open pull requests until it moves to newer recipes (2).
 - **A rule stored before this build,** kind 1's, reads `pull_request`
   true; a home's file with no such key reads it true
   (`../../../protocol/landing-file.md`, 8).
