@@ -143,7 +143,10 @@ fn text_started(failure: bool, cap: u64) -> Referee<Meeting> {
     let mut referee = Referee::new(Meeting::default());
     let rule = TextSpec {
         max: 8,
-        fields: Box::new([FieldRule { optional: false, name: b"source".as_slice().into(), max: 3, line: None }]),
+        fields: Box::new([
+            FieldRule { optional: false, name: b"source".as_slice().into(), max: 3, line: None },
+            FieldRule { optional: true, name: b"note".as_slice().into(), max: 3, line: None },
+        ]),
     };
     referee.observe(
         Time::ZERO,
@@ -178,6 +181,31 @@ fn an_accepted_report_that_omits_the_hosts_field_is_rejected() {
         },
         "an accepted result meets the host contract and byte cap",
     );
+}
+
+#[test]
+fn an_optional_report_field_can_be_omitted_but_its_value_is_checked() {
+    for (note, valid) in [(None, true), (Some(b"yes".as_slice()), true), (Some(b""), false), (Some(b"long"), false)] {
+        let mut fields = vec![Field { name: b"source".as_slice().into(), value: b"ref".as_slice().into() }];
+        if let Some(value) = note {
+            fields.push(Field { name: b"note".as_slice().into(), value: value.into() });
+        }
+        let answer = Seen::Answered {
+            answer: Answer::Accepted {
+                outcome: Declared::Report(Report { text: Box::new([]), fields: fields.into_boxed_slice() }),
+                spent: Spend::ZERO,
+                turns: 0,
+            },
+            pending: 0,
+        };
+        let mut referee = text_started(false, 1024);
+        if valid {
+            referee.observe(Time::ZERO, answer, &mut Vec::new());
+            assert_eq!(referee.verdict(), Verdict::Passed, "note: {note:?}");
+        } else {
+            broken(referee, answer, "an accepted result meets the host contract and byte cap");
+        }
+    }
 }
 
 #[test]

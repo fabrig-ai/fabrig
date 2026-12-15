@@ -787,6 +787,16 @@ fn release_words(
                         "the exact failure key and base commit the check reports and why it is inherited.",
                     ),
                 ),
+                (
+                    "- **Not yours:** the project's design documents and drafts: what the code taught goes in your report.",
+                    concat!(
+                        "- **Documents follow the project's convention;** the design's decisions stay its designer's. ",
+                        "Edit a document where your spec or the project's guide has you do so. In `finish`'s `raised`, ",
+                        "one line each naming the document and section, give each place where what you built departs ",
+                        "from the design or your spec, and each sentence you found false in a document you read; ",
+                        "leave `raised` out when there is none.",
+                    ),
+                ),
             ],
         );
     }
@@ -831,11 +841,7 @@ fn release_words(
             match (stock.number, index) {
                 (COORDINATOR, DESIGNER_PART) => release_designer(&old.instructions, &new.instructions),
                 (COORDINATOR, QUESTION_PART) => release_question(&old.instructions, &new.instructions),
-                (COORDINATOR, RESULTS_PART) => assert_word_edits(
-                    &old.instructions,
-                    &new.instructions,
-                    &[("or one subscribed to", "or one marked `wake`")],
-                ),
+                (COORDINATOR, RESULTS_PART) => release_results(&old.instructions, &new.instructions),
                 (13..=16, _) => release_role(stock.number, index, &old.instructions, &new.instructions),
                 _ => {}
             }
@@ -853,10 +859,32 @@ fn release_designer(old: &[u8], stock: &[u8]) {
                 "don't arrive: read the tree for state or `subscribe` to the change.",
                 "don't arrive by default: read the tree for state, or mark the change `wake` (`amend` with `wake: true`).",
             ),
-            ("failure, subscribed task, escalation", "failure, change marked `wake`, escalation"),
+            (
+                "; start independent surveys together to read in parallel. Usually ask per family of sites for readers of the touched",
+                ", with independent surveys in parallel. Usually ask by family for readers of touched",
+            ),
+            (
+                "failure, subscribed task, escalation, words or red wakes it.",
+                concat!(
+                    "failure, change marked `wake` or raising lines, escalation, words or red wakes it: ",
+                    "a change with something to report wakes it by itself, so mark none `wake` just for that.",
+                ),
+            ),
             (
                 "While waiting, even for your person's answer or a change that must land before delivery, `subscribe` and go on with independent work.",
                 "While waiting for a change that must land before delivery, mark it `wake`. Go on with independent work while waiting for it or for your person's answer.",
+            ),
+            (
+                "Patterns, not a procedure: take what fits this goal, skip what would be overkill, and do otherwise where you see a better way.",
+                "Patterns, not a procedure: use what fits, skip overkill, and take a better way if you see one.",
+            ),
+            (
+                "While they wait on design, send easy, certain work within minutes (an independent fix or a draft-given contract surface).",
+                "Send easy, certain work within minutes (an independent fix or draft-given contract surface).",
+            ),
+            (
+                "Send each as soon as certain; never hold a ready change for the rest of the design.",
+                "Send each as soon as certain, without waiting for the rest of the design.",
             ),
             (
                 "If cutting several changes, cut the first before designing the next part.\n",
@@ -872,6 +900,71 @@ fn release_designer(old: &[u8], stock: &[u8]) {
                     "- **A spec repeats the standing rules** its change works under (fakes, fixtures, what not to ",
                     "touch): its implementer starts from the spec alone.\n",
                     "- **Once delivered, a design section binds**",
+                ),
+            ),
+        ],
+    );
+}
+
+fn release_results(old: &[u8], stock: &[u8]) {
+    assert_word_edits(
+        old,
+        stock,
+        &[
+            (
+                concat!(
+                    ", or one subscribed to): check it against what your design assumes. Where it changes the plan, ",
+                    "revise the design and deliver it, then amend or cut what follows, and update your note.",
+                ),
+                concat!(
+                    ", one marked `wake`, or one whose result raises lines): check design assumptions. On a plan change, ",
+                    "revise and deliver the design, then amend or cut what follows and update your note.",
+                ),
+            ),
+            (") shows gaps or errors in design or spec", ") or its raised lines show gaps or errors in design or spec"),
+            (
+                "- **A failure:**",
+                concat!(
+                    "- **Raised lines:** read every result that raises lines, under `Raised:` after its words. ",
+                    "For each line, fix the design, record the departure as **How this project keeps design** says, ",
+                    "or amend what follows, and note it in your report note as handled.\n",
+                    "- **A failure:**",
+                ),
+            ),
+            (
+                concat!(
+                    "Release it when the cause has passed; amend it, then release it, when it needs more ",
+                    "(a bound, a budget, a wider scope, a dependency); cancel it when its work is no longer the goal's; ",
+                    "or pass it up to your person with `decide_escalation`, saying why. A change held past its questions ",
+                    "passes its question up to you once you release it.",
+                ),
+                concat!(
+                    "Release once its cause passes; amend before release if it needs more (bound, budget, scope, dependency); ",
+                    "cancel it if its work isn't the goal's; or pass it up to your person with `decide_escalation`, saying why. ",
+                    "A change held past its questions passes its question up to you when released.",
+                ),
+            ),
+            (
+                concat!(
+                    "landing past its bounds, or closer held): read what failed and why. Release once the cause passes ",
+                    "or an amendment naming it suffices. For landing work, cut into g, then release: ",
+                    "the closer waits for it and lands the new head.",
+                ),
+                concat!(
+                    "landing past bounds, or closer held): read what failed and why. Release once that cause ends ",
+                    "or an amendment naming it suffices. Cut landing work into g before release: ",
+                    "the closer waits and lands the new head.",
+                ),
+            ),
+            (
+                concat!(
+                    "their answer. It settles that choice now: apply it before anything else (revise and deliver the design, ",
+                    "amend or cut what it decides, answer the change waiting for it) and mark it settled in your note. ",
+                    "Never park with an answer you have received written up as pending: record it with",
+                ),
+                concat!(
+                    "apply their answer first: revise and deliver the design, amend or cut what it decides, answer the waiting change. ",
+                    "Note it settled; never park with it pending. Record it with",
                 ),
             ),
         ],
