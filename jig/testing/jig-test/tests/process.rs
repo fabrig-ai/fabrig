@@ -44,7 +44,7 @@ fn jig_test_serves_smiths_agent_modes() {
         (
             "child refused",
             vec![OsString::from("--program-child")],
-            1,
+            125,
             b"".as_slice(),
             b"smith-agent: program child: missing parent\n".as_slice(),
             None,
