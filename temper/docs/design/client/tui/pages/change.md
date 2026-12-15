@@ -66,8 +66,9 @@ landed · into temper/12/g12 as 0123456 · 12 min ago
   `and N more` past them; `files not read yet` while the panel names
   none, the address standing alone. A change with a pull request names
   its pull request's address, where the forge shows its files.
-- **Its landing:** once landed, the branch it landed into, its commit at
-  7 digits, and when; then its tiers as the web's
+- **Its landing:** once landed, the branch it landed into and its commit
+  at 7 digits, as the web's page names them (the panel carries no time
+  of landing); then its tiers as the web's
   page says them while it verifies, is red or is cleared.
 - **Long text** is cut at the row's end with `…`, as a list's rows are
   (`launchpad.md`, 5); the page scrolls with the conversation's keys
