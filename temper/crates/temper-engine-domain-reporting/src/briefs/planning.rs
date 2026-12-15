@@ -227,7 +227,16 @@ impl Planning<'_> {
             if let Some(source) = self.forge.findings_brief(context.project, context.task, limit) {
                 self.plan_forge_section(context.task, source, None, 5, limit, &mut plan);
             }
-            if let Some(source) = agent.decided {
+            // The preparation's slots already exclude the charter's documents.
+            let mut slots = context.slots;
+            for section in &plan {
+                if section.document.is_none() {
+                    slots = slots.saturating_sub(1);
+                }
+            }
+            if slots != 0
+                && let Some(source) = agent.decided
+            {
                 let limit = forge_brief_budget(&ForgeBriefKind::DecidedItems, &self.limits.brief);
                 self.plan_forge_section(context.task, source, None, 6, limit, &mut plan);
             }
