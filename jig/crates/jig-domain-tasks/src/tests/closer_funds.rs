@@ -7,6 +7,7 @@ use crate::{
 use skein_lib::Queue;
 
 mod census;
+mod forced;
 
 const TASK: u64 = 1;
 const CLOSER: u64 = 2;
@@ -77,12 +78,17 @@ fn claim(number: u64, attempt: u64, budget: u64, reasons: Reasons) -> Event {
     }
 }
 
-pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
-    let context = prepare(h, number);
+fn begin(h: &mut Harness, number: u64, budget: u64, context: &crate::RunContext) -> u64 {
     let attempt = context.previous_attempt.checked_add(1).expect("fixture attempt");
     h.send(claim(number, attempt, budget, context.reasons));
     h.send(Event::Started { task: number, attempt });
     assert_eq!(h.domain.task(number).expect("claimed task").phase, Phase::Active(Active::Running { attempt }));
+    attempt
+}
+
+pub(super) fn start(h: &mut Harness, number: u64, budget: u64) {
+    let context = prepare(h, number);
+    let attempt = begin(h, number, budget, &context);
     if let Some(word) = context.inbox.last() {
         h.send(Event::Turn {
             reply_to: to(),

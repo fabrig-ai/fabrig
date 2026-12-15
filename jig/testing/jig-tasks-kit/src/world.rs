@@ -1886,13 +1886,13 @@ fn result_notice(ending: Ending) -> (ResultKind, Box<[u8]>) {
                 };
                 (ResultKind::Approved { state, words_present }, words)
             }
-            TaskResult::NoChange { words, .. } => (ResultKind::NoChange { raised: Box::new([]) }, words),
-            TaskResult::Report { words, .. } => (ResultKind::Report { raised: Box::new([]) }, words),
-            TaskResult::Verdict { code, words, fields, .. } => {
-                (ResultKind::Verdict { raised: Box::new([]), code, fields }, words)
+            TaskResult::NoChange { words, raised } => (ResultKind::NoChange { raised }, words),
+            TaskResult::Report { words, raised } => (ResultKind::Report { raised }, words),
+            TaskResult::Verdict { code, words, fields, raised } => {
+                (ResultKind::Verdict { code, fields, raised }, words)
             }
-            TaskResult::Change { connector, kind, resource, words, .. } => {
-                (ResultKind::Change { raised: Box::new([]), connector, kind, resource }, words)
+            TaskResult::Change { connector, kind, resource, words, raised, .. } => {
+                (ResultKind::Change { connector, kind, resource, raised }, words)
             }
             TaskResult::Failure { reason } => (ResultKind::Failed, reason),
         },

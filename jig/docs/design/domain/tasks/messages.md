@@ -103,7 +103,9 @@ them (decided 2026-11-24).
 
 **A forced result always wakes its requester** (`../model.md`, 12). A
 delegate's result is *forced* where the delegate ends marked `wake` by
-its requester (below), or is a person task, whose result is an answer.
+its requester (below), is a person task, whose result is an answer, or
+ends done with a raised result, its producer's own flag (`lifecycle.md`,
+7; the user, 2026-12-15). A cancelled task's kept result forces nothing.
 The tasks child decides it in the decision that ends the delegate and
 keeps it with the result, as the delegate leaves its requester's live
 list, so a restore keeps it. A forced result wakes its requester at

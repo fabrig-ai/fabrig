@@ -360,6 +360,10 @@ fn end_task(domain: &mut Domain, env: &Env<Limits>, number: u64, ending: Ending,
         || match ended.executor() {
             Executor::Person(_) => true,
             Executor::Agent { .. } | Executor::Procedure { .. } | Executor::Job { .. } => false,
+        }
+        || match &ending {
+            Ending::Done(result) => !result.raised().is_empty(),
+            Ending::Failed { .. } | Ending::Cancelled { .. } => false,
         };
     ended.placed = None;
     if let Some(part) = ended.procedure_mut() {
