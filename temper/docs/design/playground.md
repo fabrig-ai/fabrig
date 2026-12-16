@@ -87,7 +87,7 @@ desktop browsers are well supported (the user, 10-26).
 
 | Crate | Where | What |
 |---|---|---|
-| `temper-playground` | `crates/` | the world's composition and its stories' documents, with the kept arrival log beside them (section 9); on wasm32, the worker's start |
+| `temper-playground` | `crates/` | the world's composition and its stories' documents, with the kept arrival log (section 9) and the laid Whiteboard kept (`protocol/setup/playground-laying.md`, 6) beside them; on wasm32, the worker's start |
 | `temper-playground-page` | `crates/` | the page's entry, a `cdylib` for wasm32 with a bundle of its own: skein's worker platform for the shipped shell's loop, the starter, the frame with each story's description, the failure page and the page's files (`index.html`, `playground.css`) (section 6; `client/web/shell.md`, 1); the build takes the page's `headers` from temper-engine-service-component, beside the policy it writes out |
 | `temper-fake-git-hosted` | `crates/` | moved from `testing/`, its fixtures staying with the tests: the fake git program the world hosts ships in it; what the composition takes from `tests/fake-checkout` moves to it too |
 | `temper-playground-world` | `tests/playground` | the stories walked natively, through the client's host (section 9) |
@@ -181,8 +181,10 @@ desktop browsers are well supported (the user, 10-26).
   The page and the client do not link the screenplay. The old Widget
   documents can still be used by tests that explicitly run that fixture.
 - **Exported for tests:** `temper_playground::stories` exposes the
-  Whiteboard composition and the separate arrival log (section 9),
-  which stays out of the worker's module. The Widget fixture still gives
+  Whiteboard composition, the separate arrival log (section 9) and the
+  laid Whiteboard kept for `tests/engine`'s tests that start from it
+  (`protocol/setup/playground-laying.md`, 6), both of which stay out of
+  the worker's module. The Widget fixture still gives
   tests that name it their original documents. Another package reads
   them through this API, never by path (`draft/archive/own-files.md`, 2).
 - **Its pace** is the fakes' latencies from their documents
