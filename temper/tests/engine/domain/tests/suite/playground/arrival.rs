@@ -14,7 +14,7 @@ pub(super) fn assignment(d: &Driver, which: impl Fn(&engine::Assignment) -> bool
         .iter()
         .rev()
         .find_map(|value| match value {
-            Delivery::Assigned { assignment, .. } if which(assignment) => Some(assignment.clone()),
+            Delivery::Assigned { assignment, .. } if which(assignment) => Some(assignment.as_ref().clone()),
             _ => None,
         })
         .unwrap_or_else(|| {

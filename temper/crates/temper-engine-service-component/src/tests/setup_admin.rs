@@ -1423,7 +1423,7 @@ fn a_managed_forge_elsewhere_is_served_no_listener() {
     remote.place.api.host = b"192.0.2.9".as_slice().into();
     remote.place.api.port = 443;
     remote.place.api.tls = Some(b"forge.example".as_slice().into());
-    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(remote));
+    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(Box::new(remote)));
     let engine = service.engine.as_ref().unwrap();
     let host::Kind::Forgejo(given) = &engine.setup.served.get(&2).unwrap().kind else { panic!("Forgejo") };
     assert!(given.listener.is_none());

@@ -64,7 +64,7 @@ impl Engine {
                 record: temper_engine_domain_forge::Stored::Forge(record.clone()),
             })),
         );
-        crate::route::request(self, root::Request::ForgeKept(record));
+        crate::route::request(self, root::Request::ForgeKept(Box::new(record)));
     }
     #[must_use]
     pub fn forge_endpoint(&self, number: u16) -> Option<skein_io::Addr> {

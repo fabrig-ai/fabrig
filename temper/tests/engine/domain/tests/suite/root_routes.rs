@@ -1555,11 +1555,9 @@ fn assigned(driver: &Driver) -> engine::Assignment {
     driver
         .delivered
         .iter()
-        .find_map(
-            |delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
-            },
-        )
+        .find_map(|delivery| {
+            if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.as_ref().clone()) } else { None }
+        })
         .unwrap_or_else(|| panic!("assigned chat: {:?}", driver.delivered))
 }
 
@@ -2680,7 +2678,7 @@ fn assigned_task(driver: &Driver, task: u64) -> engine::Assignment {
             if let Delivery::Assigned { assignment, .. } = item
                 && assignment.task == task
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }
@@ -3859,7 +3857,7 @@ fn an_ended_delegate_can_be_named_as_a_later_tasks_input() {
             Delivery::Assigned { assignment, .. }
                 if assignment.task == parent.task && assignment.attempt > parent.attempt =>
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             }
             _ => None,
         })
@@ -4562,7 +4560,11 @@ fn restored_unreported_claim_spends_no_try_without_committed_work() {
             .delivered
             .iter()
             .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
+                if let Delivery::Assigned { assignment, .. } = delivery {
+                    Some(assignment.as_ref().clone())
+                } else {
+                    None
+                }
             })
             .expect("actual worker assignment before loss");
         if kept_turn {

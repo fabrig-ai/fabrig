@@ -181,9 +181,9 @@ pub enum Delivery {
     Assigned {
         /// Worker protocol destination, bounded by fleet worker room.
         channel: Token,
-        /// Complete claim/brief/grant; section slots and owned bytes validated at journal
-        /// admission.
-        assignment: crate::Assignment,
+        /// Complete claim/brief/grant, boxed so small deliveries do not reserve assignment space.
+        /// Section slots and owned bytes are validated at journal admission.
+        assignment: Box<crate::Assignment>,
     },
     /// Root to web: one terminal people reply, after the decision it names.
     WebReply {
@@ -276,9 +276,10 @@ pub enum Delivery {
         words: Box<[u8]>,
     },
     /// Complete a public read after its barrier (jig/docs/design/domain/people/public-reading.md, 10).
+    /// Keep the public document's envelope out of other delivery slots.
     Public {
         reply: ReplyTo,
-        answer: jig_domain_core::PublicAnswer,
+        answer: Box<jig_domain_core::PublicAnswer>,
     },
 }
 
