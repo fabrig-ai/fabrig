@@ -32,6 +32,18 @@ The reasons behind `fast-focused.md`, from a chat with the user, 2026-12-16 (tas
   The measurement here is temper's (−180 G); the sign-off is still asked (7).
 - **Instructions, not seconds:** the measurements shared a busy worker, whose seconds moved and whose counts
   did not; the draft's figures are counts, and seconds are counts at main's rate on the gate's builder.
+- **Prepared, not generated:** the user's "possibly 'rendered' statically when it makes sense". The draft
+  first had the codec generator emit each wire's tables. Its second reader found that jig already takes schemas
+  parsed once per process from its shell (`jig/docs/design/protocol/store/opening-owners.md`, 1), that the
+  plans mix what the texts fix with checks of limits, roots and peer texts that must stay at run time, and
+  that decoded sizes move with the compiler (`skein/docs/design/data/codec/golden.md`, 1). So 4.2 extends the
+  existing seam, and rendering at build time is kept for facts no compiler moves.
+- **The review,** 2026-12-16, by a second reader on another model: it asked for the aim's figures kept apart
+  by selection, coverage listed before any story slims or moves, runtime checks kept out of what is prepared,
+  the sweeps' package shown isolated, the laid state's boundary named, the fixtures' claims corrected (the view
+  kit already loads its words once; not every engine component test starts an engine; words shared, roots
+  not), the meter's overcount bound checked, and the status completed. Each is in the draft. Moving the long
+  stories after landing became the user's call (3.2), since the gate runs the layers that replay.
 - **Left out:** moving step tests into data tables under one runner, which costs a rewrite and saves nothing
   unless the runner also shares the setup that 4.3 and 4.4 make cheap; building whole suites optimized, which
   the strategy rules out.
