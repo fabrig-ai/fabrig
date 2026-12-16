@@ -2,7 +2,6 @@
 
 2026-12-16. Where temper's code lags or departs from [wires.md](wires.md).
 
-- **Not yet:** 2 and 6: `wire::layout`, `spoken` and `application` take no prepared schemas. [in flight: change 41572]
 - **Not yet:** 4: the engine and the worker compute their wires by parsing the texts at each start, not from the schemas prepared once a process. [in flight: change 41574]
 
 

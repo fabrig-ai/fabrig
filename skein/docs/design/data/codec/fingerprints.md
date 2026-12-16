@@ -93,7 +93,8 @@ impl Fingerprints {
 }
 ```
 
-`Fingerprints` derives `Debug` alone, as `Schema` does.
+`Fingerprints` derives `Debug` alone; `Schema` derives `Debug` and
+`Clone` (run-time.md, 1.3).
 
 ### 1.3 Tests
 
