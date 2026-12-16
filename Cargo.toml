@@ -1012,10 +1012,6 @@ opt-level = 3
 [profile.dev.package.skein-deflate]
 opt-level = 3
 
-# The counting allocator runs on every allocation of each world that installs it.
-[profile.dev.package.skein-heap]
-opt-level = 3
-
 [profile.dev.package.rustls]
 debug-assertions = false
 
