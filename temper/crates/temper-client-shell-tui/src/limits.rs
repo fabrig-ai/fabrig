@@ -2,6 +2,8 @@
 use skein_lib::Duration;
 use skein_ui_screen::Size;
 use temper_client_shell_terminal::limits as native;
+use temper_client_tui::words::Words;
+use temper_client_view::words::Words as ViewWords;
 
 pub const MOST: Size = Size { rows: 200, columns: 500 };
 pub const LINK: u32 = 512;
@@ -32,13 +34,51 @@ fn stock(native: &native::Limits, tree: &skein_ui::Limits) -> Limits {
     Limits { native: *native, view, most: MOST, paste: native.client.client.domain.long_text, interval: INTERVAL }
 }
 
-/// Stock bounds and words pass the same checks as configured bounds, without rebuilding the words.
-pub(crate) fn checked_tui() -> (Limits, temper_client_tui::words::Words) {
-    let native = native::native();
-    let (view, words) = native::checked(&native).expect("native capacities are checked");
-    let limits = stock(&native, &view.tree);
-    let words = checked_words(&limits, &limits.view, words).expect("TUI capacities are checked");
-    (limits, words)
+/// Run bounds paired with the English words used to check them.
+#[derive(Clone)]
+pub struct Checked {
+    limits: Limits,
+    words: Words,
+}
+
+impl Checked {
+    /// Prepare configured bounds, or refuse them before the run starts.
+    #[must_use]
+    pub fn new(limits: Limits) -> Option<Self> {
+        let words = checked(&limits)?;
+        Some(Self { limits, words })
+    }
+
+    /// Prepare the shipped bounds without reloading the view words to build the host.
+    #[must_use]
+    pub fn stock() -> Self {
+        let native = native::native();
+        let (view, words) = native::checked(&native).expect("native capacities are checked");
+        Self::stock_with_words(&native, &view.tree, words)
+    }
+
+    fn stock_with_words(native: &native::Limits, tree: &skein_ui::Limits, words: ViewWords) -> Self {
+        let limits = stock(native, tree);
+        let words = checked_words(&limits, &limits.view, words).expect("TUI capacities are checked");
+        Self { limits, words }
+    }
+
+    #[must_use]
+    pub const fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
+    pub(crate) fn into_parts(self) -> (Limits, Words) {
+        (self.limits, self.words)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stock_with_zone(zone_minutes: i32) -> Self {
+        let native = native::native();
+        let (view, mut words) = native::checked(&native).expect("native capacities are checked");
+        words.zone_minutes = zone_minutes;
+        Self::stock_with_words(&native, &view.tree, words)
+    }
 }
 
 #[must_use]
@@ -46,7 +86,7 @@ pub fn valid(limits: &Limits) -> bool {
     checked(limits).is_some()
 }
 /// Validate once and keep the words for the host's view.
-pub(crate) fn checked(limits: &Limits) -> Option<temper_client_tui::words::Words> {
+pub(crate) fn checked(limits: &Limits) -> Option<Words> {
     let (view, words) = native::checked(&limits.native)?;
     let required = view_room(&limits.native, &view.tree, limits.most)?;
     checked_words(limits, &required, words)
@@ -61,11 +101,7 @@ fn view_room(native: &native::Limits, tree: &skein_ui::Limits, most: Size) -> Op
     Some(view)
 }
 
-fn checked_words(
-    limits: &Limits,
-    required: &skein_ui::Limits,
-    words: temper_client_view::words::Words,
-) -> Option<temper_client_tui::words::Words> {
+fn checked_words(limits: &Limits, required: &skein_ui::Limits, words: ViewWords) -> Option<Words> {
     let usable = skein_ui::valid(&limits.view)
         && limits.view.nodes >= required.nodes
         && limits.view.depth >= required.depth
@@ -87,7 +123,7 @@ fn checked_words(
     if !usable {
         return None;
     }
-    temper_client_tui::words::Words::english(words, &limits.native.client).ok()
+    Words::english(words, &limits.native.client).ok()
 }
 
 #[must_use]

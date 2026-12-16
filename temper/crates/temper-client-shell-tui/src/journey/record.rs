@@ -1,9 +1,6 @@
 //! Keep the host's seam (temper/docs/design/client/tui/journeys.md, 3.1–3.4).
 use super::{FileRead, Line, Sent, Streamed};
-use crate::{
-    host::{Duties, Host, Report, Settings, Start},
-    limits,
-};
+use crate::host::{Duties, Host, Report, Settings, Start};
 use jig_client::{Event, Request};
 use skein_lib::{Secret, Time, Wall};
 use skein_ui_screen::{Rgb, Size};
@@ -43,7 +40,7 @@ impl Facts {
     /// Make the host as `Run::new` does, leaving Start to its first turn.
     #[must_use]
     pub fn start(&self) -> (Host, Report) {
-        let (limits, words) = limits::checked_tui();
+        let (limits, words) = crate::testing::stock().into_parts();
         let host = Host::with_checked_words(
             &Settings { limits, download_directory: self.download_directory },
             words,

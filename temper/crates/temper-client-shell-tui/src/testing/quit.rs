@@ -1,8 +1,5 @@
 //! Wire facts for the quit key's order against a chat's work (temper/docs/design/client/tui/box.md, 11).
-use crate::{
-    host::{Host, Report, Settings, Start},
-    limits,
-};
+use crate::host::{Host, Report, Settings, Start};
 use jig_client_protocol_wire as w;
 use skein_lib::{Time, Wall};
 use skein_ui_screen::Size;
@@ -17,7 +14,7 @@ pub struct Hosts {
 impl Hosts {
     #[must_use]
     pub fn new(most: Size) -> Self {
-        let (mut limits, words) = limits::checked_tui();
+        let (mut limits, words) = super::stock().into_parts();
         limits.most = most;
         Self { settings: Settings { limits, download_directory: false }, words }
     }

@@ -134,6 +134,12 @@ impl NativeClient {
             loaded: false,
         })
     }
+    /// The checked bounds of this client's semantic view.
+    #[must_use]
+    pub const fn view_limits(&self) -> &view::Limits {
+        self.view.limits()
+    }
+
     #[must_use]
     pub fn tree(&self) -> &skein_ui::Tree {
         self.view.tree()

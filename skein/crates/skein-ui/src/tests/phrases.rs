@@ -161,6 +161,68 @@ fn plural_selection_hole_values_and_longest_language_capacity_are_checked() {
     plural_capacity();
 }
 
+#[test]
+fn a_clone_keeps_every_saying_and_capacity() {
+    let wall_id = PhraseId { owner: ID.owner, number: 0 };
+    let empty_id = PhraseId { owner: ID.owner, number: 2 };
+    let shapes = Box::new([
+        shape()[0].clone(),
+        PhraseShape { id: wall_id, holes: Box::new([HoleShape { kind: HoleKind::Wall, bytes: 0 }]), plural: None },
+        PhraseShape { id: empty_id, holes: Box::new([]), plural: None },
+    ]);
+    let languages = [false, true].map(|long| {
+        let mut words = language(long);
+        let [mut plural] = *Box::<[Phrase; 1]>::try_from(words.phrases).unwrap();
+        let wall = Phrase {
+            id: wall_id,
+            forms: Box::new([Form {
+                class: PluralClass::Other,
+                segments: Box::new([Segment::Text(Box::new([])), Segment::Hole { index: 0, kind: HoleKind::Wall }]),
+            }]),
+        };
+        let empty =
+            Phrase { id: empty_id, forms: Box::new([Form { class: PluralClass::Other, segments: Box::new([]) }]) };
+        words.phrases = if long {
+            words.span_unit = SpanUnit::Seconds;
+            words.wall = WallFormat::Clock;
+            plural.forms.reverse();
+            Box::new([empty, wall, plural])
+        } else {
+            Box::new([plural, wall, empty])
+        };
+        words
+    });
+    let limits = PhraseLimits { phrases: 3, ..LIMITS };
+    let book = Phrasebook::load(shapes, Box::new(languages), &limits).unwrap();
+    let values = [1, 2].map(|count| {
+        [
+            Hole::Number(count),
+            Hole::Name(b"name".as_slice().into()),
+            Hole::Amount(3),
+            Hole::Span(Duration::from_secs(4)),
+            Hole::Wall(Wall::from_nanos(3_720_000_000_000)),
+            Hole::Reference { number: 9, name: b"a *chip*".as_slice().into() },
+        ]
+    });
+    let wall = [Hole::Wall(Wall::from_nanos(3_660_000_000_000))];
+    let rows = [(ID, values[0].as_slice()), (ID, values[1].as_slice()), (wall_id, wall.as_slice()), (empty_id, &[])];
+    let expected =
+        [0, 1].map(|language| rows.map(|(id, values)| (book.say(language, id, values).unwrap(), book.capacity(id))));
+    let copy = book.clone();
+    assert_eq!(copy.limits(), &limits);
+    let check = |candidate: &Phrasebook| {
+        for (language, sayings) in [0, 1].into_iter().zip(&expected) {
+            for ((id, values), (saying, capacity)) in rows.into_iter().zip(sayings) {
+                assert_eq!(candidate.say(language, id, values).as_ref(), Ok(saying), "language {language}, {id:?}");
+                assert_eq!(candidate.capacity(id), *capacity);
+            }
+        }
+    };
+    check(&copy);
+    drop(copy);
+    check(&book);
+}
+
 fn clock_words() {
     let mut clock = language(false);
     clock.wall = WallFormat::Clock;
@@ -247,6 +309,31 @@ fn shuffled_languages_keep_owner_scoped_ids_capacities_and_whole_load_refusals()
         Phrasebook::load(shapes, Box::new([unknown_language]), &limits).unwrap_err(),
         Invalid::Unknown { id: absent },
     );
+}
+
+#[test]
+fn a_shuffled_declaration_load_agrees_with_sorted_input_at_the_text_limit() {
+    let shapes = shuffled_shapes();
+    let words = shuffled_language(false);
+    let mut sorted = shapes.clone();
+    sorted.sort_unstable();
+    let mut ordered_words = words.clone();
+    ordered_words.phrases.sort_unstable();
+    let mut text_bytes = 0_u32;
+    for (_, text) in ROWS {
+        text_bytes = text_bytes.checked_add(u32::try_from(text.len()).unwrap()).unwrap();
+    }
+    let limits = PhraseLimits { phrases: 6, segments: 6, text_bytes, ..LIMITS };
+    let reference = Phrasebook::load(sorted.clone(), Box::new([ordered_words.clone()]), &limits).unwrap();
+    let shuffled = Phrasebook::load(shapes.clone(), Box::new([words.clone()]), &limits).unwrap();
+    for (id, _) in ROWS {
+        assert_eq!(shuffled.capacity(id), reference.capacity(id));
+        assert_eq!(shuffled.say(0, id, &[]), reference.say(0, id, &[]));
+    }
+    let smaller = PhraseLimits { text_bytes: text_bytes - 1, ..limits };
+    for (shapes, language) in [(shapes, words), (sorted, ordered_words)] {
+        assert_eq!(Phrasebook::load(shapes, Box::new([language]), &smaller).unwrap_err(), Invalid::Limit);
+    }
 }
 
 fn twice(bytes: &[u8]) -> Box<[u8]> {

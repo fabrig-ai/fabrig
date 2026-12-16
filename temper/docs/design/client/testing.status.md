@@ -1,6 +1,6 @@
 # testing: status
 
-2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
+2026-12-16. Where the tree's code lags or departs from [testing.md](testing.md).
 
 - **Not yet:** the whole document: a walk through planning, a live report and
   delegate tasks, Pause, Resume, a message and Close, which the request
@@ -27,6 +27,19 @@
   the welcome role-scope gap remains `pages/welcome.status.md`, 1.
   the unfinished-forge name remains `forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `forge/records.status.md` (Not yet).
    the App-not-installed reason remains `forge/family.status.md`, 6.
+- **Not yet:** 1, *What the step fixtures build*: the TUI's lib tests keep the 40 ms guide at
+  the median (136 M instructions, about 31 ms), but 98 of its 446 count past it alone, the
+  foot's state table about 383 ms, in building, driving and drawing the real domain roots
+  they check.
+- **Departs:** 1, *What the step fixtures build*: the TUI's presentation tables whose rows
+  vary only the shell's state, such as the welcome table's rows of an empty root, read one
+  root no row changes, while each row builds its own view and copy of the words, because
+  rebuilding a root no row changes checks nothing more.
+- **Not yet:** 1, *What the step fixtures build*: the shell TUI's lib tests load the words
+  once per process and keep the 40 ms guide at the median (169 M instructions, about
+  38 ms), but 229 of its 489 count past it alone. A third of a test's count is still the
+  first preparation of the stock limits in each process (56 M), most of it packing the
+  phrasebooks and assembling the view's English words.
 - **Design departs:** `pages/README.md` and `pages/settings.md`, section 2 and `testing.md`, from the request `ui-walk-large` of 2026-11-06:
   -  a proposal of settings shows in the Needs you of a project's owner who also
     owns the deployment, those who can decide it, by that plan's cut: a project's owner
