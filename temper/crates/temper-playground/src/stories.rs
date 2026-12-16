@@ -53,6 +53,10 @@ pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");
 /// The kept Whiteboard arrival. Separate from `Story` so the worker does not link it.
 pub const WHITEBOARD_RECORDING: &[u8] = include_bytes!("../stories/whiteboard/arrival.log");
 
+/// The engine domain world's laid Whiteboard (temper/docs/design/protocol/setup/playground-laying.md, 6).
+/// Separate from `Story` so the worker does not link it.
+pub const WHITEBOARD_LAID: &[u8] = include_bytes!("../stories/whiteboard/laid.bin");
+
 /// The frame offers Whiteboard; Widget is an explicit fixture.
 #[must_use]
 pub fn all() -> &'static [Story] {

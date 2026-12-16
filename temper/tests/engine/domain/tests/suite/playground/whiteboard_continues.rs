@@ -1,5 +1,5 @@
 //! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
-use super::{Driver, core, engine, history, laid, whiteboard::lay_whiteboard};
+use super::{Driver, core, engine, history, laid, whiteboard::load_whiteboard};
 use core::{reads, tasks as t};
 use jig_domain_contract::ops::{Batch, MessageKind, Op, party};
 use jig_domain_host::LinkUp;
@@ -98,7 +98,7 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
 
 #[test]
 fn whiteboard_cursor_fix_lands_after_its_laid_ci() {
-    land_cursor(lay_whiteboard());
+    land_cursor(load_whiteboard());
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn land_cursor(
 
 #[test]
 fn whiteboard_translations_land_and_the_chat_hears() {
-    let (mut driver, numbers, screenplay) = lay_whiteboard();
+    let (mut driver, numbers, screenplay) = load_whiteboard();
     let japanese = laid::task(&numbers, JAPANESE);
     let chat = laid::task(&numbers, b"japanese-chat");
     let checking = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
@@ -337,7 +337,7 @@ fn move_main(driver: &mut Driver, path: &[u8], content: &[u8]) -> api::Commit {
 #[test]
 fn whiteboard_ask_temper_answers_a_fresh_opening() {
     const ASK_CHARTER: u32 = 11;
-    let (mut driver, _, screenplay) = lay_whiteboard();
+    let (mut driver, _, screenplay) = load_whiteboard();
     connect(&mut driver);
     let words = b"What can I configure through you, and what is set in whiteboard's .temper/ files instead?";
     let ask = driver.chat_ask(laid::PROJECT, words);
