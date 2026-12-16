@@ -26,20 +26,38 @@ as well, every time.
 | what a task may start | the policy's delegation | — | `delegates`, `gathers` | — |
 | when a task wakes | — | the charter's wake policy | `wakes` | — |
 
-- **A way's models, at each creation** (`../../draft/ways-recipes.md`,
-  2): a task made from an agent recipe takes the recipe's models, the
-  work's own over them (below), as far as the catalogue, its settings
-  charter at the newest settings and its authority allow them at that
-  creation (jig's `domain/tasks/README.md`, 3); a change's producer and
-  gates take theirs the same way once, when the change starts, as the
-  `change` tool's roles are taken (`README.md`, 6). What none allows is
-  dropped, part by part: a model with its effort and speed; an effort or
-  a speed alone, its model kept; a sub-agent's model; `later` whole on a
-  charter that resumes. The task runs by its charter's choice for what
-  is dropped: a choice keeping only sub-agents or `later` takes the
-  charter's first model as its main, and keeps nothing where that main
-  can't run. It names no choice where nothing is kept, so a way runs
-  on any deployment and no task is refused for a way's model.
+- **A way's models, at each creation, member by member**
+  (`../../draft/ways-recipes.md`, 2; `../../draft/charter-models.md`,
+  4): a run's models have four members, the first phase's main and
+  sub-agents and the later phase's. A task made from an agent recipe
+  takes the members the recipe names, the work's own over them (below),
+  as far as the catalogue, its settings charter at the newest settings
+  and its authority allow them at that creation (jig's
+  `domain/tasks/README.md`, 3), and leaves the rest to its charter at
+  each run's check (jig's `domain/tasks/models.md`, 1): a main left
+  through the charter's order and usable accounts, sub-agents left the
+  charter's. So a recipe naming only `sub_agents` or `later` fixes no
+  main. `sub_agents = []` names none and `sub_agents` absent leaves
+  them (`../../protocol/way-file.md`, 3.1). An `effort` or `speed` with
+  no `model` names the settings charter's first model of that phase's
+  order at that effort or speed, which names a main; in `later`, the
+  first of the charter's later order where it has one, else its first.
+  On a later run each member is `later`'s where it names it, else the
+  recipe's first where it names that, else the charter's later phase's.
+- **Dropped is left:** what none of the three allows is dropped, part by
+  part, and left to the charter: a model with its effort and speed; an
+  effort or a speed alone, its model kept; a sub-agent's model, a list
+  whose every model is dropped being left, not empty; `later` whole on a
+  charter that resumes, and of a `later` group, the members dropped. A
+  choice that keeps no member and no account is none, so a way runs on
+  any deployment and no task is refused for a way's model.
+- **A change's roles stay whole:** a change's producer and gates take
+  their recipes' models once, when the change starts, as the `change`
+  tool's roles are taken (`README.md`, 6), each dropped as above; a role
+  whose recipe keeps any member is completed from the role's settings
+  charter, a main left its order's first, sub-agents left none, and no
+  `later`, since a change's role choice names a main and its sub-agents
+  (`../agent/tools-change.md`, 1).
 - **Said by `way list`:** what this deployment drops of each offered
   way's models, at the project's newest revision, the catalogue and
   each recipe's settings charter as they stand (`../../client/ctl/ways.md`,
@@ -48,9 +66,13 @@ as well, every time.
 - **The work's own over the way's, member by member:** a start's
   `--model` replaces the start recipe's model with its effort and speed;
   its `--effort` and `--speed` replace the recipe's own; the recipe's
-  `sub_agents` and `later` stay. A choice a start gives whole in jig's
-  form, and a role the `change` tool's `llm` names, replace the
-  recipe's whole.
+  `sub_agents` and `later` stay. A start that names an account and no
+  model leaves the main as the recipe leaves it: the account is the
+  first step of each run's ladder (`../../draft/charter-models.md`, 3),
+  kept where the start's offer serves it for some model of the settings
+  charter's first order, else ignored and said. A choice a start gives
+  whole in jig's form, and a role the `change` tool's `llm` names,
+  replace the recipe's whole.
 - **A value the work sets that it can't use is ignored and said:** a
   model, effort or speed the start names that the recipe's settings
   charter doesn't offer is dropped, and the start's answer names it; a

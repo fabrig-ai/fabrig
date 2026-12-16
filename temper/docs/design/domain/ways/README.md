@@ -266,11 +266,12 @@ Moved to [`values.md`](values.md), section 1.
   (`../landing-share.md`, 6).
 - **A change's agents take their recipes' models:** when a change of
   the work starts, its producer recipe's models, taken as `values.md`, 1,
-  says for the producer's charter and the change's authority, become
-  its producer choice where its LLM parameter names none
+  says for the producer's charter and the change's authority and
+  completed whole from that charter, become its producer choice where
+  its LLM parameter names none
   (`../forge/change/README.md`, 1), so its producer, repairs, resolutions
   and checks run by them. Each of the way's own agent gates keeps its
-  recipe's models, taken the same way for its charter, and runs by them
+  recipe's models, taken and completed the same way for its charter, and runs by them
   where the parameter names no review choice. A way's gate that is the floor's review (7) runs as that
   review does. A model the deployment drops while the change runs fares
   as a producer choice the `change` tool gave would.
@@ -433,6 +434,12 @@ Moved to [`roles.md`](roles.md), section 1.
   had. The clients' wire gains `way list`'s ignored lines, each a field
   with its default (`../../client/ctl/ways.md`, 4). No worker sees
   anything new: a task's choice reaches its runs as any task's does.
+- **Models by member:** a recipe's models text written before
+  `sub_agents = []` was told from absent reads as
+  `../../protocol/way-file.md`, 11 says; a task a recipe made before
+  holds its choice whole and runs as before, since a stored choice that
+  names every member means what it did (`../../draft/charter-models.md`,
+  4).
 - **Each build talks to the one before:** a client of the build before
   sends no start of a way and reads no ways; a worker sees assembled
   text, as from any charter.
@@ -517,13 +524,17 @@ temper's world.
 - **Reaches:** a decision in a way's work judged by its classes, the
   path sets still winning.
 - **Models:** a start, a goal tool's task and a gathered goal taking
-  their recipe's models; each part dropped alone where the catalogue,
-  the settings charter or the authority refuses it, `later` on a charter
-  that resumes, and no choice where nothing is kept; the start's flags
-  over the recipe's, member by member, and its ignored flags still said;
-  a change's producer, a repair and a way's gate taking their recipes'
-  models, the `change` tool's roles replacing them; a record without
-  models running as before. Fuzzy: any choice within the bounds, against
+  the members their recipe names and leaving the rest: a recipe of
+  `sub_agents` alone naming no main, `sub_agents = []` naming none and
+  absent leaving them, an `effort` with no `model` naming the charter's
+  first; each part dropped alone where the catalogue, the settings
+  charter or the authority refuses it and left, a list wholly dropped
+  left, `later` on a charter that resumes, and no choice where nothing
+  is kept; the start's flags over the recipe's, member by member, a
+  start's account with no model leaving the main, and its ignored flags
+  still said; a change's producer, a repair and a way's gate taking
+  their recipes' models completed whole, the `change` tool's roles
+  replacing them; a record without models running as before. Fuzzy: any choice within the bounds, against
   any catalogue and charter, makes a creation jig admits.
 - **Priority and deadline:** a recipe leaving them out taking its
   shape's template as the project's policy overrides it, of each shape;
