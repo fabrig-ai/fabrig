@@ -49,6 +49,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Tracked { .. }
         | Op::PushLeased { .. }
         | Op::ChatFiles { .. }
+        | Op::Base { .. }
         | Op::Documents { .. } => panic!("read-only prepare does not ask this operation"),
     }
 }
@@ -82,6 +83,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
                 write: None,
                 land: None,
                 trial: None,
+                warm: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
                 refusal: false,
@@ -128,9 +130,11 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::CancelRead { .. }
             | Request::Source { .. }
             | Request::SourceFault
-            | Request::Hello(_)
+            | Request::Hello { .. }
             | Request::Answer { .. }
             | Request::Trial { .. }
+            | Request::Warm { .. }
+            | Request::WarmNote(_)
             | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }

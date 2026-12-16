@@ -161,6 +161,7 @@ fn a_kept_delegate_restarts_then_wakes_and_finishes_after_its_dependency_is_done
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

@@ -353,6 +353,8 @@ fn a_broken_run_skips_occupied_trash_names_and_uses_the_workers_format() {
     }
     assert_eq!(s.file_operation(), Op::Close { fd: Fd::new(22) });
     s.complete_ok();
+    // The completed trash move wakes a sweep independently of the view's rebuild.
+    s.empty_sweep();
     argv(&s, &[b"--git-dir=gitdirs/0/fabrig", b"rev-parse", b"--show-object-format"]);
     invocation(&mut s, b"sha256\n", 0);
     argv(&s, &[b"init", b"--quiet", b"--object-format=sha256", b"--", b"workspaces/0/fabrig"]);

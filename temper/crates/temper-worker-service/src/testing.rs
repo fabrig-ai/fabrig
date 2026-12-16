@@ -17,7 +17,9 @@ pub fn startup_hello(service: &mut crate::worker_alone::Service) -> Option<jig_d
     let worker = &mut service.worker;
     let mut out = skein_lib::Queue::uncapped();
     root::step(&mut worker.root, &worker.env, root::Event::Ready, &mut out);
-    if let Some(root::Request::Hello(hello)) = out.pop() { Some(hello) } else { None }
+    let Some(root::Request::Hello { mut hello, bases }) = out.pop() else { return None };
+    hello.application = crate::worker_route::hello_bases(bases);
+    Some(hello)
 }
 
 pub const JOB: Token = Token::new(81);

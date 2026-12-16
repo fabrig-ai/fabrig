@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, List, Token, bytes};
 use temper_worker_domain_checkout::{self as checkout, git};
+pub(crate) mod bases;
 mod chat;
 mod documents;
 mod index;
@@ -29,6 +30,8 @@ pub(crate) struct Directories {
     pub gitdirs: Option<Fd>,
     pub stores: Option<Fd>,
     pub making: Option<Fd>,
+    pub bases: Option<Fd>,
+    pub warming: Option<Fd>,
     pub serial: u64,
 }
 impl Directories {
@@ -44,6 +47,8 @@ impl Directories {
             gitdirs: None,
             stores: None,
             making: None,
+            bases: None,
+            warming: None,
             serial,
         }
     }
@@ -62,6 +67,8 @@ pub(crate) struct Task {
     pub word: Option<&'static [u8]>,
     pub pending: Token,
     pub phase: Phase,
+    /// A completed move into trash wakes the sweep, even if a later step failed.
+    pub moved_to_trash: bool,
 }
 #[derive(Debug)]
 pub(crate) enum Phase {
@@ -71,6 +78,10 @@ pub(crate) enum Phase {
     Results(results::File),
     Layout(Layout, Option<kept::Layout>),
     KeptLayout(kept::Layout),
+    BaseLayout(bases::Layout),
+    BasePrepare(bases::Prepare),
+    BasePlace(bases::Place),
+    BaseAside(bases::Aside),
     Keep(kept::File),
     Make(Make),
     Look(Look),
@@ -92,6 +103,11 @@ pub(crate) enum Layout {
     Making,
     NewMaking,
     OpenMaking,
+    AsideWarming,
+    NewWarming,
+    OpenWarming,
+    NewBases,
+    OpenBases,
     NewStores,
     OpenStores,
     NewWorkspaces,
@@ -116,8 +132,14 @@ pub(crate) struct Scan {
 pub enum Action {
     Run(Op),
     Layout(Result<(), Error>),
+    /// Startup layout collected the valid bases; the copy probe can run.
+    BasesReady(Box<[checkout::bases::Kept]>),
     Operation(Next),
-    Swept { changed: bool, set_aside: bool, refused_removal: bool },
+    Swept {
+        changed: bool,
+        set_aside: bool,
+        refused_removal: bool,
+    },
     Closed,
 }
 fn open(root: Fd, path: Box<[u8]>, how: OpenHow) -> Op {
@@ -151,29 +173,17 @@ impl Task {
         marker: bool,
         rerun: Option<u32>,
     ) -> Task {
-        Task {
-            word: Some(b"reds"),
-            pending: Token::new(0),
-            phase: Phase::Reds(reds::Files::new(directory, content, watch, marker, rerun)),
-        }
+        Task::new(Some(b"reds"), Phase::Reds(reds::Files::new(directory, content, watch, marker, rerun)))
     }
     pub fn documents(
         at: temper_worker_domain_checkout::documents::Place,
         files: Option<Box<[temper_worker_domain_checkout::documents::File]>>,
     ) -> Task {
         let word = if files.is_some() { b"prepare documents".as_slice() } else { b"scan documents".as_slice() };
-        Task {
-            word: Some(word),
-            pending: Token::new(0),
-            phase: Phase::Documents(Box::new(documents::Directory::new(at, files))),
-        }
+        Task::new(Some(word), Phase::Documents(Box::new(documents::Directory::new(at, files))))
     }
     pub fn chat_files(at: checkout::files::Place, operation: checkout::files::Operation) -> Self {
-        Self {
-            word: Some(b"chat files"),
-            pending: Token::new(0),
-            phase: Phase::ChatFiles(Box::new(chat::Directory::new(at, operation))),
-        }
+        Task::new(Some(b"chat files"), Phase::ChatFiles(Box::new(chat::Directory::new(at, operation))))
     }
     pub fn is_chat_files(&self) -> bool {
         match &self.phase {
@@ -181,6 +191,10 @@ impl Task {
             Phase::Documents(_)
             | Phase::Layout(_, _)
             | Phase::KeptLayout(_)
+            | Phase::BaseLayout(_)
+            | Phase::BasePrepare(_)
+            | Phase::BasePlace(_)
+            | Phase::BaseAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)
@@ -199,40 +213,90 @@ impl Task {
         if let Phase::Documents(directory) = &self.phase { directory.writing() } else { false }
     }
     pub fn results(directory: Box<[u8]>) -> Task {
-        Task { word: Some(b"results"), pending: Token::new(0), phase: Phase::Results(results::File::new(directory)) }
+        Task::new(Some(b"results"), Phase::Results(results::File::new(directory)))
     }
     pub fn layout(limits: temper_worker_domain_checkout::Limits) -> Task {
-        Task {
-            word: None,
-            pending: Token::new(0),
-            phase: Phase::Layout(Layout::Trash, Some(kept::Layout::new(limits))),
+        Task::new(None, Phase::Layout(Layout::Trash, Some(kept::Layout::new(limits))))
+    }
+    pub fn base_make(base: Token, next: Next) -> Task {
+        Task::new(Some(b"make base"), Phase::BasePrepare(bases::Prepare::new(base, next, true)))
+    }
+    pub fn base_copy(base: Token, next: Next) -> Task {
+        Task::new(Some(b"copy base"), Phase::BasePrepare(bases::Prepare::new(base, next, false)))
+    }
+    pub fn base_alternates(base: Token, next: Next) -> Task {
+        Task::new(Some(b"alternates"), Phase::WriteFile(bases::alternates(base, next)))
+    }
+    pub fn base_place(base: Token, remote: &[u8], head: git::Commit, when: u64) -> Task {
+        Task::new(Some(b"place base"), Phase::BasePlace(bases::Place::new(base, remote, head, when)))
+    }
+    pub fn base_discard(base: Token) -> Task {
+        Task::new(Some(b"discard base"), Phase::BaseAside(bases::Aside::base(base, false)))
+    }
+    pub fn base_retire(base: Token) -> Task {
+        Task::new(Some(b"retire base"), Phase::BaseAside(bases::Aside::base(base, true)))
+    }
+    pub fn base_view(
+        base: Token,
+        done: Box<git::Done>,
+        retry: bool,
+        remake: bool,
+        format: Option<invocation::Format>,
+    ) -> Task {
+        Task::new(Some(b"view"), Phase::View(view::View::base(base, done, retry, remake, format)))
+    }
+    pub fn probe_write() -> Task {
+        let file = WriteFile::create(Box::from(bases::PROBE), Box::new([0]), Next::End(git::Done::Succeeded));
+        Task::new(None, Phase::WriteFile(file))
+    }
+    pub fn probe_cleanup() -> Task {
+        Task::new(None, Phase::BaseAside(bases::Aside::probe()))
+    }
+    fn new(word: Option<&'static [u8]>, phase: Phase) -> Task {
+        Task { word, pending: Token::new(0), phase, moved_to_trash: false }
+    }
+    /// Once the first placement rename is submitted, a caller's cancel lets the moves settle.
+    pub fn base_moves_started(&self) -> bool {
+        match &self.phase {
+            Phase::BasePlace(place) => place.moving(),
+            Phase::Documents(_)
+            | Phase::ChatFiles(_)
+            | Phase::Reds(_)
+            | Phase::Results(_)
+            | Phase::Layout(_, _)
+            | Phase::KeptLayout(_)
+            | Phase::BaseLayout(_)
+            | Phase::BasePrepare(_)
+            | Phase::BaseAside(_)
+            | Phase::Keep(_)
+            | Phase::Make(_)
+            | Phase::Look(_)
+            | Phase::Store(_)
+            | Phase::WriteFile(_)
+            | Phase::View(_)
+            | Phase::Scan(_)
+            | Phase::Index(_)
+            | Phase::Sweep(_)
+            | Phase::Closing => false,
         }
     }
     pub fn keep(workspace: Token, mark: Option<&git::Kept>) -> Task {
-        Task { word: Some(b"keep"), pending: Token::new(0), phase: Phase::Keep(kept::File::new(workspace, mark)) }
+        Task::new(Some(b"keep"), Phase::Keep(kept::File::new(workspace, mark)))
     }
     pub fn make(workspace: Token, stores: Box<[Token]>) -> Task {
-        Task { word: None, pending: Token::new(0), phase: Phase::Make(Make::new(workspace, stores)) }
+        Task::new(None, Phase::Make(Make::new(workspace, stores)))
     }
     pub fn look(directory: Box<[u8]>) -> Task {
-        Task { word: Some(b"look"), pending: Token::new(0), phase: Phase::Look(Look::new(directory)) }
+        Task::new(Some(b"look"), Phase::Look(Look::new(directory)))
     }
     pub fn store(store: Token, aside: Option<Token>, remote: Box<[u8]>) -> Task {
-        Task { word: Some(b"store"), pending: Token::new(0), phase: Phase::Store(Store::new(store, aside, remote)) }
+        Task::new(Some(b"store"), Phase::Store(Store::new(store, aside, remote)))
     }
     pub fn install(store: Token, directory: &[u8], done: Box<git::Done>) -> Task {
-        Task {
-            word: Some(b"install"),
-            pending: Token::new(0),
-            phase: Phase::Store(Store::install(store, directory, done)),
-        }
+        Task::new(Some(b"install"), Phase::Store(Store::install(store, directory, done)))
     }
     pub fn alternates(at: &git::Place, store: Token, remote: Box<[u8]>, format: invocation::Format) -> Task {
-        Task {
-            word: Some(b"alternates"),
-            pending: Token::new(0),
-            phase: Phase::WriteFile(WriteFile::alternates(at, store, remote, format)),
-        }
+        Task::new(Some(b"alternates"), Phase::WriteFile(WriteFile::alternates(at, store, remote, format)))
     }
     pub fn merge_head(at: &git::Place, merging: git::Commit, format: invocation::Format, conflict: bool) -> Task {
         let path = invocation::joined(&[&invocation::git_dir(at), b"/MERGE_HEAD"]);
@@ -242,11 +306,7 @@ impl Task {
         } else {
             Next::End(git::Done::Merged)
         };
-        Task {
-            word: Some(b"merge-head"),
-            pending: Token::new(0),
-            phase: Phase::WriteFile(WriteFile::replace(path, bytes, next)),
-        }
+        Task::new(Some(b"merge-head"), Phase::WriteFile(WriteFile::replace(path, bytes, next)))
     }
     pub fn view(
         at: &git::Place,
@@ -255,18 +315,13 @@ impl Task {
         remake: bool,
         format: Option<invocation::Format>,
     ) -> Task {
-        Task {
-            word: Some(b"view"),
-            pending: Token::new(0),
-            phase: Phase::View(view::View::new(at, done, retry, remake, format)),
-        }
+        Task::new(Some(b"view"), Phase::View(view::View::new(at, done, retry, remake, format)))
     }
     pub fn scan(files: Box<[Box<[u8]>]>, place: Box<[u8]>, cut: bool) -> Task {
         let marked = List::with_capacity(u32::try_from(files.len()).expect("validated conflict count"));
-        Task {
-            word: Some(b"scan"),
-            pending: Token::new(0),
-            phase: Phase::Scan(Scan {
+        Task::new(
+            Some(b"scan"),
+            Phase::Scan(Scan {
                 next: if cut {
                     invocation::Command::UpdateIndex { paths: crate::output::path_input(&files) }
                 } else {
@@ -282,16 +337,16 @@ impl Task {
                 failed: false,
                 place,
             }),
-        }
+        )
     }
     pub fn copy_index(directory: Box<[u8]>, next: Next) -> Task {
-        Task { word: Some(b"scan"), pending: Token::new(0), phase: Phase::Index(index::File::copy(directory, next)) }
+        Task::new(Some(b"scan"), Phase::Index(index::File::copy(directory, next)))
     }
     pub fn remove_index(directory: Box<[u8]>, next: Next, word: Option<&'static [u8]>) -> Task {
-        Task { word, pending: Token::new(0), phase: Phase::Index(index::File::remove(directory, next)) }
+        Task::new(word, Phase::Index(index::File::remove(directory, next)))
     }
     pub fn sweep() -> Task {
-        Task { word: None, pending: Token::new(0), phase: Phase::Sweep(Sweep::new()) }
+        Task::new(None, Phase::Sweep(Sweep::new()))
     }
     /// Each sweep completion can set at most one path aside.
     pub fn take_set_aside(&mut self) -> Option<SetAside> {
@@ -303,6 +358,10 @@ impl Task {
             | Phase::ChatFiles(_)
             | Phase::Layout(_, _)
             | Phase::KeptLayout(_)
+            | Phase::BaseLayout(_)
+            | Phase::BasePrepare(_)
+            | Phase::BasePlace(_)
+            | Phase::BaseAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)
@@ -315,7 +374,7 @@ impl Task {
         }
     }
     pub fn closing() -> Task {
-        Task { word: None, pending: Token::new(0), phase: Phase::Closing }
+        Task::new(None, Phase::Closing)
     }
     pub fn first(&mut self, dirs: &mut Directories, settings: &Settings, limits: &Limits) -> Action {
         match &mut self.phase {
@@ -325,6 +384,10 @@ impl Task {
             Phase::ChatFiles(directory) => directory.first(dirs),
             Phase::Layout(_, _) => Action::Run(mkdir(settings.root, b"trash")),
             Phase::KeptLayout(layout) => layout.first(dirs, settings),
+            Phase::BaseLayout(layout) => layout.first(dirs, limits),
+            Phase::BasePrepare(prepare) => prepare.first(dirs),
+            Phase::BasePlace(place) => place.first(dirs),
+            Phase::BaseAside(aside) => aside.first(dirs),
             Phase::Keep(file) => file.first(dirs),
             Phase::Make(make) => make.first(dirs),
             Phase::Look(look) => look.first(settings),
@@ -345,14 +408,79 @@ impl Task {
         limits: &Limits,
         stop: bool,
     ) -> Action {
-        if !stop && complete.result == Err(Error::Exists) {
+        if let Some(op) = self.retry_trash_move(&complete, dirs, stop) {
+            return Action::Run(op);
+        }
+        match &mut self.phase {
+            Phase::Reds(files) => files.complete(complete.result, settings, stop),
+            Phase::Results(file) => file.complete(complete, settings, stop),
+            Phase::Documents(directory) => directory.complete(complete, dirs, limits, stop),
+            Phase::ChatFiles(directory) => directory.complete(complete, limits.read_bytes, stop),
+            Phase::Layout(stage, kept) => {
+                let action = layout(stage, complete.result, dirs, settings);
+                if stop {
+                    return Action::Layout(Err(Error::Cancelled));
+                }
+                match action {
+                    Action::Layout(Ok(())) => {
+                        let kept = kept.take().expect("layout continuation");
+                        self.phase = Phase::KeptLayout(kept);
+                        self.first(dirs, settings, limits)
+                    }
+                    other @ (Action::Run(_)
+                    | Action::Layout(Err(_))
+                    | Action::BasesReady(_)
+                    | Action::Operation(_)
+                    | Action::Swept { .. }
+                    | Action::Closed) => other,
+                }
+            }
+            Phase::KeptLayout(layout) => {
+                let action = layout.complete(complete, dirs, settings);
+                if stop {
+                    return Action::Layout(Err(Error::Cancelled));
+                }
+                match action {
+                    Action::Layout(Ok(())) => {
+                        self.phase = Phase::BaseLayout(bases::Layout::new());
+                        self.first(dirs, settings, limits)
+                    }
+                    other @ (Action::Run(_)
+                    | Action::Layout(Err(_))
+                    | Action::BasesReady(_)
+                    | Action::Operation(_)
+                    | Action::Swept { .. }
+                    | Action::Closed) => other,
+                }
+            }
+            Phase::BaseLayout(layout) => layout.complete(complete, dirs, limits, stop),
+            Phase::BasePrepare(prepare) => prepare.complete(complete.result, dirs, stop),
+            Phase::BasePlace(place) => place.complete(complete.result, dirs, stop),
+            Phase::BaseAside(aside) => aside.complete(complete.result, dirs, stop),
+            Phase::Keep(file) => file.complete(complete.result, dirs, stop),
+            Phase::Make(make) => make.complete(complete.result, dirs, settings, stop),
+            Phase::Look(look) => look.complete(complete.result, stop),
+            Phase::Store(store) => store.complete(complete.result, dirs, stop),
+            Phase::WriteFile(file) => file.complete(complete.result, stop),
+            Phase::View(view) => view.complete(complete, dirs, settings, limits, stop),
+            Phase::Scan(scan) => scan.complete(complete, settings, limits, stop),
+            Phase::Index(file) => file.complete(complete, settings, limits, stop),
+            Phase::Sweep(sweep) => sweep.complete(complete, dirs, settings, limits, stop),
+            Phase::Closing => closing(dirs),
+        }
+    }
+    fn retry_trash_move(&mut self, complete: &kernel::Complete, dirs: &mut Directories, stop: bool) -> Option<Op> {
+        if complete.result.is_ok() || complete.result == Err(Error::Exists) {
             match &complete.kind {
-                Op::Rename { from_dir, from, to_dir, no_replace, .. } => {
-                    if *no_replace && Some(*to_dir) == dirs.trash {
-                        return Action::Run(dirs.rename_to(*from_dir, from.clone(), *to_dir));
+                Op::Rename { from_dir, from, to_dir, no_replace, .. } if *no_replace && Some(*to_dir) == dirs.trash => {
+                    if complete.result.is_ok() {
+                        self.moved_to_trash = true;
+                    } else if !stop || self.base_moves_started() || self.settling_store_aside() {
+                        return Some(dirs.rename_to(*from_dir, from.clone(), *to_dir));
                     }
                 }
-                Op::HardLink { .. }
+                Op::Rename { .. }
+                | Op::HardLink { .. }
                 | Op::ReadLink { .. }
                 | Op::Lock { .. }
                 | Op::Socket { .. }
@@ -386,43 +514,30 @@ impl Task {
                 | Op::Cancel { .. } => {}
             }
         }
-        match &mut self.phase {
-            Phase::Reds(files) => files.complete(complete.result, settings, stop),
-            Phase::Results(file) => file.complete(complete, settings, stop),
-            Phase::Documents(directory) => directory.complete(complete, dirs, limits, stop),
-            Phase::ChatFiles(directory) => directory.complete(complete, limits.read_bytes, stop),
-            Phase::Layout(stage, kept) => {
-                let action = layout(stage, complete.result, dirs, settings);
-                if stop {
-                    return Action::Layout(Err(Error::Cancelled));
-                }
-                match action {
-                    Action::Layout(Ok(())) => {
-                        let kept = kept.take().expect("layout continuation");
-                        self.phase = Phase::KeptLayout(kept);
-                        self.first(dirs, settings, limits)
-                    }
-                    other @ (Action::Run(_)
-                    | Action::Layout(Err(_))
-                    | Action::Operation(_)
-                    | Action::Swept { .. }
-                    | Action::Closed) => other,
-                }
-            }
-            Phase::KeptLayout(layout) => {
-                let action = layout.complete(complete, dirs, settings);
-                if stop { Action::Layout(Err(Error::Cancelled)) } else { action }
-            }
-            Phase::Keep(file) => file.complete(complete.result, dirs, stop),
-            Phase::Make(make) => make.complete(complete.result, dirs, settings, stop),
-            Phase::Look(look) => look.complete(complete.result, stop),
-            Phase::Store(store) => store.complete(complete.result, dirs, stop),
-            Phase::WriteFile(file) => file.complete(complete.result, stop),
-            Phase::View(view) => view.complete(complete, dirs, settings, limits, stop),
-            Phase::Scan(scan) => scan.complete(complete, settings, limits, stop),
-            Phase::Index(file) => file.complete(complete, settings, limits, stop),
-            Phase::Sweep(sweep) => sweep.complete(complete, dirs, settings, limits, stop),
-            Phase::Closing => closing(dirs),
+        None
+    }
+    fn settling_store_aside(&self) -> bool {
+        match &self.phase {
+            Phase::Store(store) => store.settling_aside(),
+            Phase::Documents(_)
+            | Phase::ChatFiles(_)
+            | Phase::Reds(_)
+            | Phase::Results(_)
+            | Phase::Layout(_, _)
+            | Phase::KeptLayout(_)
+            | Phase::BaseLayout(_)
+            | Phase::BasePrepare(_)
+            | Phase::BasePlace(_)
+            | Phase::BaseAside(_)
+            | Phase::Keep(_)
+            | Phase::Make(_)
+            | Phase::Look(_)
+            | Phase::WriteFile(_)
+            | Phase::View(_)
+            | Phase::Scan(_)
+            | Phase::Index(_)
+            | Phase::Sweep(_)
+            | Phase::Closing => false,
         }
     }
 }
@@ -434,6 +549,12 @@ fn closing(dirs: &mut Directories) -> Action {
         return close(fd);
     }
     if let Some(fd) = dirs.kept.take() {
+        return close(fd);
+    }
+    if let Some(fd) = dirs.warming.take() {
+        return close(fd);
+    }
+    if let Some(fd) = dirs.bases.take() {
         return close(fd);
     }
     if let Some(fd) = dirs.making.take() {
@@ -460,15 +581,20 @@ fn layout(
     settings: &Settings,
 ) -> Action {
     let allowed = match stage {
-        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs => result == Err(Error::Exists),
-        Layout::Making | Layout::Home => result == Err(Error::NotFound),
+        Layout::Trash | Layout::NewStores | Layout::NewWorkspaces | Layout::NewGitdirs | Layout::NewBases => {
+            result == Err(Error::Exists)
+        }
+        Layout::Making | Layout::Home | Layout::AsideWarming => result == Err(Error::NotFound),
         Layout::OpenTrash
         | Layout::NewMaking
         | Layout::OpenMaking
         | Layout::NewHome
         | Layout::OpenWorkspaces
         | Layout::OpenGitdirs
-        | Layout::OpenStores => false,
+        | Layout::OpenStores
+        | Layout::NewWarming
+        | Layout::OpenWarming
+        | Layout::OpenBases => false,
     };
     if let Err(error) = result
         && !allowed
@@ -504,6 +630,21 @@ fn layout(
         }
         Layout::OpenMaking => {
             dirs.making = Some(fd(result).expect("successful open"));
+            (Layout::AsideWarming, dirs.rename(settings.root, Box::from(b"warming".as_slice())))
+        }
+        Layout::AsideWarming => (Layout::NewWarming, mkdir(settings.root, b"warming")),
+        Layout::NewWarming => {
+            (Layout::OpenWarming, open(settings.root, Box::from(b"warming".as_slice()), OpenHow::DirectoryNoFollow))
+        }
+        Layout::OpenWarming => {
+            dirs.warming = Some(fd(result).expect("successful open"));
+            (Layout::NewBases, mkdir(settings.root, b"bases"))
+        }
+        Layout::NewBases => {
+            (Layout::OpenBases, open(settings.root, Box::from(b"bases".as_slice()), OpenHow::DirectoryNoFollow))
+        }
+        Layout::OpenBases => {
+            dirs.bases = Some(fd(result).expect("successful open"));
             return Action::Layout(Ok(()));
         }
     };

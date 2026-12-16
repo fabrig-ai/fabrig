@@ -891,6 +891,7 @@ fn program_host(core: &mut Core, env: &Env<Limits>, worker: u32, channel: Token)
             channel,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

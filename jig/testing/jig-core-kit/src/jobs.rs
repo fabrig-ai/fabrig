@@ -38,6 +38,7 @@ pub fn hello_hosting_on(world: &mut World, channel: Token, task: u64, attempt: u
             worker: 1,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([bound(7)]),

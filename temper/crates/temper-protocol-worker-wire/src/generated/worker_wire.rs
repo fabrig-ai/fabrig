@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 12;
 pub const LAYOUT: [u8; 32] = [
-    0xa3, 0xed, 0x97, 0x25, 0x5b, 0x0e, 0xd1, 0x49, 0xc3, 0xd4, 0x18, 0x13, 0xa4, 0xe4, 0x31, 0xa8, 0x02, 0x21, 0x36,
-    0x72, 0xf8, 0x8e, 0xbc, 0x9e, 0x68, 0xa3, 0xa7, 0xd3, 0x51, 0x4a, 0x7a, 0xa6,
+    0xb7, 0xfb, 0xec, 0x3d, 0x93, 0x1a, 0x44, 0x56, 0xfd, 0x26, 0x95, 0xd9, 0xea, 0xee, 0x19, 0x65, 0x5c, 0x01, 0x7b,
+    0xcb, 0x67, 0x00, 0x65, 0x84, 0x79, 0x1c, 0x91, 0x8e, 0xc1, 0x3e, 0xba, 0x4f,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -115,6 +115,10 @@ pub struct Limits {
     pub land_member_message: u32,
     pub land_member_squash: u32,
     pub land_request_branch: u32,
+    pub warm_request_repository: u32,
+    pub warm_request_branch: u32,
+    pub base_remote: u32,
+    pub bases_bases: u32,
 }
 
 pub const CEILINGS: Limits = Limits {
@@ -216,6 +220,10 @@ pub const CEILINGS: Limits = Limits {
     land_member_message: 4_096,
     land_member_squash: 4_096,
     land_request_branch: 1_024,
+    warm_request_repository: 1_024,
+    warm_request_branch: 1_024,
+    base_remote: 1_024,
+    bases_bases: 256,
 };
 
 pub const LIMIT_NAMES: &[&str] = &[
@@ -317,9 +325,14 @@ pub const LIMIT_NAMES: &[&str] = &[
     "land_member_message",
     "land_member_squash",
     "land_request_branch",
+    "warm_request_repository",
+    "warm_request_branch",
+    "base_remote",
+    "bases_bases",
 ];
 
 impl Limits {
+    #[expect(clippy::too_many_lines, reason = "one operation per schema field or limit")]
     #[must_use]
     pub fn values(&self) -> List<u32> {
         List::from_boxed([
@@ -421,6 +434,10 @@ impl Limits {
             self.land_member_message,
             self.land_member_squash,
             self.land_request_branch,
+            self.warm_request_repository,
+            self.warm_request_branch,
+            self.base_remote,
+            self.bases_bases,
         ].into())
     }
 
@@ -527,6 +544,10 @@ impl Limits {
             land_member_message: self.land_member_message.min(most),
             land_member_squash: self.land_member_squash.min(most),
             land_request_branch: self.land_request_branch.min(most),
+            warm_request_repository: self.warm_request_repository.min(most),
+            warm_request_branch: self.warm_request_branch.min(most),
+            base_remote: self.base_remote.min(most),
+            bases_bases: self.bases_bases.min(most),
         }
     }
 
@@ -641,6 +662,10 @@ const LIMIT_PATHS: &[Path] = &[
     paths::LAND_MEMBER_MESSAGE,
     paths::LAND_MEMBER_SQUASH,
     paths::LAND_REQUEST_BRANCH,
+    paths::WARM_REQUEST_REPOSITORY,
+    paths::WARM_REQUEST_BRANCH,
+    paths::BASE_REMOTE,
+    paths::BASES_BASES,
 ];
 
 pub fn check_limits(limits: &Limits) -> Result<(), Problem> {
@@ -963,6 +988,20 @@ pub mod paths {
     pub const LAND_STALE_TIP: Path = Path::new("LandStale.tip");
     pub const LAND_STALE_TAIL: Path = Path::new("LandStale (tail)");
     pub const LAND_ANSWER_TAG: Path = Path::new("LandAnswer (tag)");
+    pub const WARM_REQUEST_REPOSITORY: Path = Path::new("WarmRequest.repository");
+    pub const WARM_REQUEST_BRANCH: Path = Path::new("WarmRequest.branch");
+    pub const WARM_REQUEST_HEAD: Path = Path::new("WarmRequest.head");
+    pub const WARM_REQUEST_TAIL: Path = Path::new("WarmRequest (tail)");
+    pub const WARMED_HEAD_HEAD: Path = Path::new("WarmedHead.head");
+    pub const WARMED_HEAD_TAIL: Path = Path::new("WarmedHead (tail)");
+    pub const WARM_END_TAG: Path = Path::new("WarmEnd (tag)");
+    pub const WARM_RESULT_END: Path = Path::new("WarmResult.end");
+    pub const WARM_RESULT_TAIL: Path = Path::new("WarmResult (tail)");
+    pub const BASE_REMOTE: Path = Path::new("Base.remote");
+    pub const BASE_HEAD: Path = Path::new("Base.head");
+    pub const BASE_TAIL: Path = Path::new("Base (tail)");
+    pub const BASES_BASES: Path = Path::new("Bases.bases");
+    pub const BASES_TAIL: Path = Path::new("Bases (tail)");
 }
 
 // Type: Merge.
@@ -6561,6 +6600,326 @@ impl Record for LandAnswer {
     }
 }
 
+// Type: WarmRequest.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WarmRequest {
+    pub repository: Box<[u8]>,
+    pub branch: Box<[u8]>,
+    pub head: [u8; 32],
+}
+
+// Record: WarmRequest.
+impl WarmRequest {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, warm_request_repository) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, warm_request_branch) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 40;
+}
+
+impl Record for WarmRequest {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARM_REQUEST_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmRequest")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmRequest")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.warm_request_repository.min(CEILINGS.warm_request_repository) }, &self.repository, limits, out, paths::WARM_REQUEST_REPOSITORY)?;
+        field::write(field::Bytes { limit: limits.warm_request_branch.min(CEILINGS.warm_request_branch) }, &self.branch, limits, out, paths::WARM_REQUEST_BRANCH)?;
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::WARM_REQUEST_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            repository: field::read(field::Bytes { limit: limits.warm_request_repository.min(CEILINGS.warm_request_repository) }, limits, reader, paths::WARM_REQUEST_REPOSITORY)?,
+            branch: field::read(field::Bytes { limit: limits.warm_request_branch.min(CEILINGS.warm_request_branch) }, limits, reader, paths::WARM_REQUEST_BRANCH)?,
+            head: field::read(field::Fixed::<32>, limits, reader, paths::WARM_REQUEST_HEAD)?,
+        })
+    }
+}
+
+// Type: WarmedHead.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WarmedHead {
+    pub head: [u8; 32],
+}
+
+// Record: WarmedHead.
+impl WarmedHead {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 32;
+}
+
+impl Record for WarmedHead {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARMED_HEAD_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmedHead")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmedHead")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::WARMED_HEAD_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            head: field::read(field::Fixed::<32>, limits, reader, paths::WARMED_HEAD_HEAD)?,
+        })
+    }
+}
+
+// Type: WarmEnd.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum WarmEnd {
+    Warmed(WarmedHead),
+    NoHook,
+}
+
+// Record: WarmEnd.
+impl WarmEnd {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WarmedHead"),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for WarmEnd {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARM_END_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmEnd")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmEnd")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Warmed(value) => { field::put(out, &[0], paths::WARM_END_TAG)?; value.write(limits, out) },
+            Self::NoHook => field::put(out, &[1], paths::WARM_END_TAG),
+        }
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::WARM_END_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Warmed(WarmedHead::read(limits, reader)?)),
+            1 => Ok(Self::NoHook),
+            2..=u8::MAX => Err(Problem { path: paths::WARM_END_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: WarmResult.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WarmResult {
+    pub end: WarmEnd,
+}
+
+// Record: WarmResult.
+impl WarmResult {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WarmEnd"),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 33;
+}
+
+impl Record for WarmResult {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARM_RESULT_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmResult")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmResult")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Nested, &self.end, limits, out, paths::WARM_RESULT_END)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            end: field::read(field::Nested, limits, reader, paths::WARM_RESULT_END)?,
+        })
+    }
+}
+
+// Type: Base.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Base {
+    pub remote: Box<[u8]>,
+    pub head: [u8; 32],
+}
+
+// Record: Base.
+impl Base {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, base_remote) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 36;
+}
+
+impl Record for Base {
+    type Limits = Limits;
+    const TAIL: Path = paths::BASE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Base")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Base")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Bytes { limit: limits.base_remote.min(CEILINGS.base_remote) }, &self.remote, limits, out, paths::BASE_REMOTE)?;
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::BASE_HEAD)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            remote: field::read(field::Bytes { limit: limits.base_remote.min(CEILINGS.base_remote) }, limits, reader, paths::BASE_REMOTE)?,
+            head: field::read(field::Fixed::<32>, limits, reader, paths::BASE_HEAD)?,
+        })
+    }
+}
+
+// Type: Bases.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Bases {
+    pub bases: List<Base>,
+}
+
+// Record: Bases.
+impl Bases {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("Base"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, bases_bases), item: 0, size: size_of::<Base>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[1] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 4;
+}
+
+impl Record for Bases {
+    type Limits = Limits;
+    const TAIL: Path = paths::BASES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Bases")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Bases")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Sequence { limit: limits.bases_bases.min(CEILINGS.bases_bases), minimum: 36, item: field::Nested }, &self.bases, limits, out, paths::BASES_BASES)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            bases: field::read(field::Sequence { limit: limits.bases_bases.min(CEILINGS.bases_bases), minimum: 36, item: field::Nested }, limits, reader, paths::BASES_BASES)?,
+        })
+    }
+}
+
 // Bounds: one postordered shape per declaration, sorted by name.
 pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Access", nodes: Access::SHAPE },
@@ -6569,6 +6928,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AdmitPublication", nodes: AdmitPublication::SHAPE },
     skein_codec::bounds::Declaration { name: "Answer", nodes: Answer::SHAPE },
     skein_codec::bounds::Declaration { name: "Ask", nodes: Ask::SHAPE },
+    skein_codec::bounds::Declaration { name: "Base", nodes: Base::SHAPE },
+    skein_codec::bounds::Declaration { name: "Bases", nodes: Bases::SHAPE },
     skein_codec::bounds::Declaration { name: "Branch", nodes: Branch::SHAPE },
     skein_codec::bounds::Declaration { name: "CheckOfferWay", nodes: CheckOfferWay::SHAPE },
     skein_codec::bounds::Declaration { name: "CheckResults", nodes: CheckResults::SHAPE },
@@ -6651,6 +7012,10 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Verdict", nodes: Verdict::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitingFile", nodes: WaitingFile::SHAPE },
     skein_codec::bounds::Declaration { name: "WaitingPiece", nodes: WaitingPiece::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmEnd", nodes: WarmEnd::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmRequest", nodes: WarmRequest::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmResult", nodes: WarmResult::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmedHead", nodes: WarmedHead::SHAPE },
     skein_codec::bounds::Declaration { name: "Writable", nodes: Writable::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteFile", nodes: WriteFile::SHAPE },
     skein_codec::bounds::Declaration { name: "WriteRequest", nodes: WriteRequest::SHAPE },
@@ -6755,6 +7120,10 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.land_member_message,
     CEILINGS.land_member_squash,
     CEILINGS.land_request_branch,
+    CEILINGS.warm_request_repository,
+    CEILINGS.warm_request_branch,
+    CEILINGS.base_remote,
+    CEILINGS.bases_bases,
 ];
 
 #[must_use]

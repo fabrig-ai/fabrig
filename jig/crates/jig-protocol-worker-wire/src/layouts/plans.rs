@@ -70,7 +70,8 @@ impl Plans {
         roots: &List<Root>,
         written: &List<Written>,
     ) -> Result<Self, Box<[u8]>> {
-        let mut wires = List::uncapped();
+        let count = u32::try_from(texts.len()).expect("the engine's wire texts fit in a list");
+        let mut wires = List::with_capacity(count);
         for text in texts {
             let schema = match schema::parse(text.as_bytes()) {
                 Ok(schema) => schema,

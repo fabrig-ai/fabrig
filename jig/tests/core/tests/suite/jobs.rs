@@ -417,6 +417,7 @@ fn list_for_job_worker(world: &mut World, channel: Token, position: u32, (task, 
             worker: position,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([bound(7)]),

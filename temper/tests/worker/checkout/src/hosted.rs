@@ -23,6 +23,7 @@ pub fn identity() -> Identity {
 pub fn spawn_of(command: &Command) -> Spawn {
     let kind = match command {
         Command::Documents(_) => panic!("documents plumbing is tested at its own protocol boundary"),
+        Command::Base(_) => panic!("base invocations are not admitted by fake git"),
         Command::CountObjects { .. } | Command::Repack { .. } => Some(git::Kind::Pack),
         Command::Reds(_) => Some(git::Kind::Reds),
         Command::MergeBases { .. } | Command::BringsList { .. } => Some(git::Kind::Brings),

@@ -1866,6 +1866,7 @@ fn workers_restore_replace_and_refuse_removing_a_linked_channel() {
             worker: 0,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

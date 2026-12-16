@@ -299,7 +299,7 @@ impl World {
             | Request::SourceFault => {
                 panic!("this fixture declares no program sources")
             }
-            Request::Hello(hello) => {
+            Request::Hello { hello, .. } => {
                 assert_eq!(hello.stop_bound, crate::STOP_BOUND);
                 assert!(hello.hosting.len() <= 1);
             }
@@ -339,6 +339,8 @@ impl World {
                 self.owed.push_back(Event::Done { owner, done });
             }
             Request::Trial { .. }
+            | Request::Warm { .. }
+            | Request::WarmNote(_)
             | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
@@ -452,7 +454,9 @@ impl World {
 
     fn git(&mut self, op: Op) -> Done {
         match op {
-            Op::Documents { .. } | Op::ChatFiles { .. } => unreachable!("not a documents fixture"),
+            Op::Base { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
+                unreachable!("not a workspace operation in this fixture")
+            }
             Op::Replay { .. } | Op::FinishHook { .. } => unreachable!("not a copy fixture"),
             Op::Reds { .. }
             | Op::Reset { .. }

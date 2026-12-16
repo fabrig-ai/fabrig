@@ -51,8 +51,10 @@ fn a_stuck_path_refuses_every_removal_but_not_its_neighbours() {
 fn trash_is_due_after_a_successful_pass_and_pending_after_a_refused_removal() {
     let mut world = World::new(fixtures::SEED, BTreeMap::new());
     let make = fixtures::operations().remove(0).1;
+    let startup_serial = world.component.sweep_state().3.expect("startup pass ended");
+    let make_serial = Some(startup_serial + 2);
     assert_eq!(world.run(&make).expect("inspection").verdict, Verdict::Passed);
-    assert_eq!(world.component.sweep_state(), (false, 0, false, Some(1004)));
+    assert_eq!(world.component.sweep_state(), (false, 0, false, make_serial));
     let mut inspected = inspection();
     inspect_trash(&world.component, &[b"17"], &mut inspected);
     let table = &inspected.tables()[0];
@@ -74,7 +76,7 @@ fn trash_is_due_after_a_successful_pass_and_pending_after_a_refused_removal() {
         let Some(Input::Kernel(complete)) = world.below.next(&mut 0) else { panic!("Make completion") };
         world.component.complete(Time::ZERO, complete, &mut world.below.out);
     }
-    assert_eq!(world.component.sweep_state(), (true, 0, false, Some(1004)));
+    assert_eq!(world.component.sweep_state(), (true, 0, false, make_serial));
     let mut running = inspection();
     inspect_trash(&world.component, &[b"17"], &mut running);
     assert_eq!(running.tables()[0].entries[0].release, Release::Pending);
@@ -83,7 +85,7 @@ fn trash_is_due_after_a_successful_pass_and_pending_after_a_refused_removal() {
 
     let mut world = World::with_trash_faults(Streams::new(fixtures::SEED));
     assert_eq!(world.run(&fixtures::trash_make()).expect("inspection").verdict, Verdict::Passed);
-    assert_eq!(world.component.sweep_state(), (true, 2, true, Some(1004)));
+    assert_eq!(world.component.sweep_state(), (true, 2, true, make_serial));
     let mut inspected = inspection();
     let names = world.below.trash();
     let names: Vec<_> = names.iter().map(Vec::as_slice).collect();
@@ -106,15 +108,8 @@ fn trash_created_after_the_last_pass_waits_for_the_next_pass() {
 
     let mut world = World::new(fixtures::SEED, BTreeMap::new());
     let ended_serial = world.component.sweep_state().3.expect("startup pass ended");
-    let mut store = fixtures::operations().into_iter().find(|(name, _)| *name == "store").expect("Store").1;
-    let temper_worker_domain_checkout::git::Op::Store { aside, .. } = &mut store.op else { panic!("Store fixture") };
-    *aside = Some(Token::new(8));
-    store.files.insert(b"stores/8".to_vec(), Node::Directory);
-    store.files.insert(b"stores/8/old".to_vec(), Node::File(b"old store".as_slice().into()));
-    store.files.insert(b"stores/9".to_vec(), Node::Directory);
-    assert_eq!(world.run(&store).expect("fresh trash is pending").verdict, Verdict::Passed);
+    world.below.tree.insert(format!("trash/{ended_serial}").into_bytes(), Node::File(b"fresh".as_slice().into()));
     assert_eq!(world.component.sweep_state(), (false, 0, false, Some(ended_serial)));
-    assert!(world.below.tree.contains_key(format!("trash/{ended_serial}/old").as_bytes()));
 
     let old = (ended_serial - 1).to_string();
     let fresh = ended_serial.to_string();
@@ -125,6 +120,9 @@ fn trash_created_after_the_last_pass_waits_for_the_next_pass() {
     assert_eq!(entries[0].release, Release::Due, "pre-pass leftovers are due");
     assert!(entries[1..].iter().all(|entry| entry.release == Release::Pending));
     world.check_trash().expect("the world's fresh entry passes");
+    let make = fixtures::operations().remove(0).1;
+    assert_eq!(world.run(&make).expect("the next pass settles").verdict, Verdict::Passed);
+    assert!(world.below.trash().is_empty(), "the next pass sweeps the fresh entry");
     world.shutdown();
 }
 
@@ -132,6 +130,7 @@ fn trash_created_after_the_last_pass_waits_for_the_next_pass() {
 fn a_stuck_workspace_is_counted_and_later_operations_end_as_before() {
     let mut stuck = World::with_trash_faults(Streams::new(fixtures::SEED));
     let mut ordinary = World::new(fixtures::SEED, BTreeMap::new());
+    let startup_serial = stuck.component.sweep_state().3.expect("startup pass ended");
     let scenarios = [fixtures::trash_make(), fixtures::point(), fixtures::fetch(), fixtures::operations().remove(0).1];
     for scenario in scenarios {
         let actual = stuck.run(&scenario).expect("stuck trash inspection");
@@ -146,7 +145,7 @@ fn a_stuck_workspace_is_counted_and_later_operations_end_as_before() {
     }
     let (pending, failures, refused, ended_serial) = stuck.component.sweep_state();
     assert_eq!((pending, failures, refused), (true, 4, true));
-    assert!(ended_serial >= Some(1008), "the sweep can move nested directories into new trash names");
+    assert!(ended_serial >= Some(startup_serial + 6), "three Make requests took two serials each");
     assert_eq!(stuck.ledger.entries().len(), 1);
     assert_eq!(stuck.ledger.entries()[0].until, None);
     ordinary.shutdown();

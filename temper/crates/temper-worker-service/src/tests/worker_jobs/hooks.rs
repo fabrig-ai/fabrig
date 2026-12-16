@@ -1,4 +1,6 @@
 //! The checkout decides whether a job can run its hook (temper/docs/design/protocol/hooks.md, 4.3).
+#[path = "warm.rs"]
+mod warm;
 use super::{CHILD, DEADLINE, JOB, STDERR, Worker, demand, eof, event, fixtures, released};
 use crate::testing::{jobs_deadline, request_command, request_with_hooks, take_spawn};
 use jig_domain_link::JobKind;

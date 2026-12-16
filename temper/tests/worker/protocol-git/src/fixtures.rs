@@ -48,6 +48,7 @@ pub fn limits() -> Limits {
 pub fn settings() -> Settings {
     Settings {
         git: Some(Box::from(&b"/bin/git"[..])),
+        cp: None,
         home: Box::from(&b"/worker/home"[..]),
         root: kernel::Fd::new(3),
         prefix: (6_u64 << 60) + (1_u64 << 48),

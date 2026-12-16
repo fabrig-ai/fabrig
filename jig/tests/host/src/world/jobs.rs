@@ -69,10 +69,10 @@ impl World {
     }
 
     pub(super) fn job_opened(&self) -> Event {
-        let Event::Opened { stop_bound, workstreams, bounds, jobs: _ } = crate::fixtures::opened() else {
+        let Event::Opened { stop_bound, workstreams, bounds, application, jobs: _ } = crate::fixtures::opened() else {
             unreachable!("opened fixture");
         };
-        Event::Opened { stop_bound, workstreams, bounds, jobs: self.job_kinds.clone() }
+        Event::Opened { stop_bound, workstreams, bounds, jobs: self.job_kinds.clone(), application }
     }
 }
 

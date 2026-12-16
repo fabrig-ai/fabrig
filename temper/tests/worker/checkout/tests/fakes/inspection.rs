@@ -111,7 +111,8 @@ fn records_name_operations_permits_and_idle_workspaces() {
     let mut f = Fixture::new(1);
     let idle = f.prepare(b"idle");
     f.settle();
-    let idle_workspace = f.domain.held().iter().find(|(id, _)| id.token() == idle).expect("held").1.workspace();
+    let idle_workspace =
+        f.domain.held().iter().find(|(id, _)| id.token() == idle).expect("held").1.workspace().expect("workspace hold");
     f.step(Event::Release { hold: idle });
     f.domain.reclaim();
     let first = f.prepare(b"first");
@@ -171,7 +172,7 @@ fn locks_find_trusted_workspaces_but_pass_after_a_timeout() {
     let mut f = Fixture::new(1);
     let hold = f.prepare(b"first");
     f.settle();
-    let workspace = f.domain.held().iter().next().expect("hold").1.workspace();
+    let workspace = f.domain.held().iter().next().expect("hold").1.workspace().expect("workspace hold");
     let index = [layout::path(workspace, b"app"), b"/.git/index.lock".to_vec()].concat();
     let store = f.domain.stores().iter().next().expect("store").1.token();
     let reference =
@@ -216,7 +217,7 @@ fn a_store_lock_is_due_only_while_the_workspace_uses_that_store() {
     f.domain = Domain::new(&f.env.limits);
     f.forge.repository(b"forge/other", b"main", Tree::from([(b"other".to_vec(), b"contents".to_vec())]));
     let first = f.prepare(b"first");
-    let workspace = f.domain.held().iter().next().expect("hold").1.workspace();
+    let workspace = f.domain.held().iter().next().expect("hold").1.workspace().expect("workspace hold");
     // A cut fetch leaves its store's ref lock and spoils the workspace.
     while let Some((owner, op, _)) = f.operations.pop_front() {
         let cut = matches!(op, Op::Fetch { .. });
@@ -235,7 +236,7 @@ fn a_store_lock_is_due_only_while_the_workspace_uses_that_store() {
     f.domain.reclaim();
     let second = f.prepare_remote(b"second", b"forge/other");
     f.settle();
-    assert_eq!(f.domain.held().iter().next().expect("hold").1.workspace(), workspace, "eviction keeps the token");
+    assert_eq!(f.domain.held().iter().next().expect("hold").1.workspace(), Some(workspace), "eviction keeps the token");
     assert!(f.disk.exists(&old_lock), "Make names only the new repositories' stores");
     let found = f.inspect();
     assert_eq!(check_tables(&[&found], f.moment()), Ok(()), "the old store is not trusted by this workspace");
@@ -270,7 +271,7 @@ fn pack_counts_pass_at_seventy_five_and_find_seventy_six() {
     f.prepare(b"first");
     f.settle();
     let store = f.domain.stores().iter().next().expect("store").1.token();
-    let workspace = f.domain.held().iter().next().expect("hold").1.workspace();
+    let workspace = f.domain.held().iter().next().expect("hold").1.workspace().expect("workspace hold");
     for (place, key) in [
         (layout::store_path(store), format!("store {}", store.raw())),
         ([layout::path(workspace, b"app"), b"/.git".to_vec()].concat(), format!("workspace {} app", workspace.raw())),

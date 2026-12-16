@@ -109,6 +109,7 @@ fn a_person_without_a_project_runs_on_a_worker_and_restores_live() {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

@@ -263,6 +263,7 @@ fn a_delegate_waits_for_a_host_declaring_its_charters_model() {
             worker: 1,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -314,6 +315,7 @@ fn rejoin(world: &mut World) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -475,6 +477,7 @@ fn worker_with_affinity(world: &mut World, task: u64) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

@@ -458,17 +458,23 @@ fn a_store_already_there_is_closed_and_succeeds_without_making_or_invoking_git()
         request(&mut s, op, true);
         assert!(s.below.out.io.is_empty(), "store lookup precedes even an item's version check");
         if aside.is_some() {
-            assert_eq!(
-                s.file_operation(),
-                Op::Rename {
-                    from_dir: fixtures::STORES,
-                    from: Box::from(&b"8"[..]),
-                    to_dir: fixtures::TRASH,
-                    to: Box::from(&b"1000"[..]),
-                    no_replace: true,
-                }
-            );
-            s.complete_ok();
+            for (from_dir, to, result) in [
+                (fixtures::STORES, b"1000", Ok(Done::Nothing)),
+                (fixtures::BASES, b"1001", Ok(Done::Nothing)),
+                (fixtures::WARMING, b"1002", Err(Error::NotFound)),
+            ] {
+                assert_eq!(
+                    s.file_operation(),
+                    Op::Rename {
+                        from_dir,
+                        from: Box::from(b"8".as_slice()),
+                        to_dir: fixtures::TRASH,
+                        to: Box::from(to.as_slice()),
+                        no_replace: true,
+                    }
+                );
+                s.complete(result);
+            }
         }
         assert_eq!(s.file_operation(), store_open());
         s.complete(Ok(Done::Fd(Fd::new(8))));
@@ -477,6 +483,9 @@ fn a_store_already_there_is_closed_and_succeeds_without_making_or_invoking_git()
         s.complete_ok();
         assert_eq!(s.done(), Some((fixtures::OWNER, git::Done::Succeeded)));
         assert!(s.below.out.io.is_empty(), "no invocation");
+        if aside.is_some() {
+            s.empty_sweep();
+        }
         assert!(s.below.out.kernel.is_empty(), "nothing in making");
     }
 }
@@ -500,12 +509,7 @@ fn a_store_check_closes_its_directory_during_shutdown() {
     s.complete(Ok(Done::Fd(Fd::new(8))));
     assert_eq!(s.file_operation(), Op::Close { fd: Fd::new(8) });
     s.complete_ok();
-    for fd in
-        [fixtures::KEPT, fixtures::MAKING, fixtures::STORES, fixtures::GITDIRS, fixtures::WORKSPACES, fixtures::TRASH]
-    {
-        assert_eq!(s.file_operation(), Op::Close { fd });
-        s.complete_ok();
-    }
+    s.close_directories();
     assert!(s.component.is_empty());
     assert!(s.below.out.io.is_empty());
 }

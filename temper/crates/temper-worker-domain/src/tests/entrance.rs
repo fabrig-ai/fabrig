@@ -136,7 +136,7 @@ fn a_worker_shutting_down_still_says_its_slots() {
     let mut h = Harness::new();
     h.step(Event::Shutdown { drain: true });
     let rows = h.step(Event::Ready);
-    let [Request::Hello(hello), Request::Link(host::LinkUp::Draining)] = &*rows else {
+    let [Request::Hello { hello, .. }, Request::Link(host::LinkUp::Draining)] = &*rows else {
         panic!("hello and draining: {rows:?}");
     };
     assert_eq!(hello.slots, 2);
@@ -146,7 +146,7 @@ fn a_worker_shutting_down_still_says_its_slots() {
 fn the_hello_states_the_configured_stop_bound_whole() {
     let mut h = Harness::new();
     let rows = h.step(Event::Ready);
-    let [Request::Hello(hello)] = &*rows else { panic!("one hello: {rows:?}") };
+    let [Request::Hello { hello, .. }] = &*rows else { panic!("one hello: {rows:?}") };
     assert_eq!(hello.stop_bound, Duration::from_secs(20));
 }
 

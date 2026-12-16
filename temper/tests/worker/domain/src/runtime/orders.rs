@@ -152,10 +152,12 @@ impl Driver {
                     | Request::AdmitAsk { .. }
                     | Request::AdmitAnswer { .. }
                     | Request::SourceFault
-                    | Request::Hello(_)
+                    | Request::Hello { .. }
                     | Request::Link(_)
                     | Request::Answer { .. }
                     | Request::Trial { .. }
+                    | Request::Warm { .. }
+                    | Request::WarmNote(_)
                     | Request::EncodeLand { .. }
                     | Request::EncodeFinish { .. }
                     | Request::JobAnswer { .. }

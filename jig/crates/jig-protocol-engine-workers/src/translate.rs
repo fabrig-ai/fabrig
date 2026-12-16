@@ -48,6 +48,7 @@ pub(crate) fn hello(record: wire::Hello) -> Option<Hello> {
     }
     Some(Hello {
         fresh: record.fresh,
+        application: record.application,
         reads_usage: false,
         models: false,
         jobs: jobs.into_boxed(),

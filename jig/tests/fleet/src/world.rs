@@ -1005,6 +1005,7 @@ impl World {
                     channel: token,
                     hello: Hello {
                         fresh: false,
+                        application: Box::new([]),
                         reads_usage: true,
                         models: false,
                         jobs: self.settings.job.into_iter().collect(),

@@ -36,7 +36,10 @@ impl Worker {
             self.job_check(owner, spawn, deadline, &program, trial::HOOK, tooling::Hooks::new(true, ceiling))
         };
         match found {
-            Ok(()) => self.jobs.checks.get_mut(&owner).expect("trial discovery in flight").trial = true,
+            Ok(()) => {
+                self.jobs.checks.get_mut(&owner).expect("trial discovery in flight").discovery =
+                    hooks::Discovery::Trial;
+            }
             Err(words) => self.events.push(root::Event::Trial { owner, event: trial::Event::NotFound { words } }),
         }
     }

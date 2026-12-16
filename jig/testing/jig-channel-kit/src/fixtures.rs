@@ -481,6 +481,7 @@ pub(crate) fn peer_hello() -> skein_channel::Frame {
     };
     let hello = wire::Hello {
         fresh: false,
+        application: Box::new([]),
         slots: 1,
         stop_bound: Duration::from_secs(15),
         workstreams: List::with_capacity(0),

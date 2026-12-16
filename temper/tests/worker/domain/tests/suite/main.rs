@@ -20,6 +20,7 @@ mod restarts;
 mod runtime;
 mod runtime_memory;
 mod trial;
+mod warm;
 mod whole;
 mod workload;
 mod write;

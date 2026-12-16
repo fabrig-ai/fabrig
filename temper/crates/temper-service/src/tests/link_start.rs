@@ -189,6 +189,7 @@ impl Joint {
                     | temper_worker_domain::Event::ModelDecoded { .. }
                     | temper_worker_domain::Event::EncodedGuides { .. }
                     | temper_worker_domain::Event::Trial { .. }
+                    | temper_worker_domain::Event::Warm { .. }
                     | temper_worker_domain::Event::FinishEncoded { .. }
                     | temper_worker_domain::Event::LandEncoded { .. }
                     | temper_worker_domain::Event::Encoded { .. }

@@ -191,7 +191,7 @@ impl World {
 
     fn take(&mut self, worker: usize, request: Request) {
         let event = match request {
-            Request::Hello(hello) => {
+            Request::Hello { hello, .. } => {
                 assert!(hello.hosting.len() <= 3);
                 None
             }

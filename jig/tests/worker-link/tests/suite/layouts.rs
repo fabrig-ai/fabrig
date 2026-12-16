@@ -827,6 +827,7 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
         stop_bound: Duration::ZERO,
         slots: 1,
         fresh: hello.fresh,
+        application: hello.application.clone(),
     };
     let mut out = Queue::uncapped();
     fleet::step(&mut fleet, &env, fleet::Event::Needs(needs), &mut out);

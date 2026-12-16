@@ -522,6 +522,7 @@ fn an_open_chat_on_a_program_endpoint_starts() {
     program_bounds.program_endpoints = Box::new([charter().policy.model.endpoint]);
     let program_hello = jig_domain_link::Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::default(),

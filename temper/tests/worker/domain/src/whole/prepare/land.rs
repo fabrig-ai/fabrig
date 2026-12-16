@@ -134,6 +134,7 @@ pub fn run(seed: u64, case: Case) -> Result<(), String> {
         spec: Ok(wire::JobSpec {
             finish: None,
             write: None,
+            warm: None,
             trial: None,
             land: Some(Box::new(wire::LandRequest { branch: branch.into(), tip: expected, land })),
             command: Box::new([]),

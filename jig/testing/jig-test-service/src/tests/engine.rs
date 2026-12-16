@@ -1134,6 +1134,7 @@ fn pass_by_run() -> (fixtures::Driven, u64, u64) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

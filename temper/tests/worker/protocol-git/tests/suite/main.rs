@@ -3,6 +3,7 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
+mod bases;
 mod protocol_git;
 mod publication;
 mod transcripts;

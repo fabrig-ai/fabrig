@@ -17,6 +17,7 @@ fn hello(world: &mut World, channel: Token, hosting: Box<[Hosting]>) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 slots: 1,

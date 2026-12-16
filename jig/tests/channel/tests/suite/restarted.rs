@@ -52,6 +52,7 @@ fn a_new_worker_process_suspends_two_attempts_but_a_reconnect_keeps_their_grace(
                 worker: 0,
                 hello: Hello {
                     fresh,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     slots: 2,

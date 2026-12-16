@@ -64,11 +64,11 @@ Provisional, 2026-11-27, from `../draft/hooks.md`, with `pre-merge` from `../dra
 
 ### 2.4 How `warm` runs
 
-- **As a job's command runs** (`tooling.md`, section 2): in the worker's account, its process group killed whole at its time and reaped before anything is put in place, with no credential and no token. Its directory is the base's tree being updated, its argument list the hook's path, then `warm`. Its output goes to the worker's log, bounded as a job's (`../domain/worker/output.md`).
+- **As a job's command runs** (`tooling.md`, section 2): in the worker's account, its process group killed whole at its time and reaped before anything is put in place, with no credential and no token. Its directory is the base's tree being updated, its argument list the hook's path, then `warm`. Its output is its warm job's, bounded and told up the link as a job's (`../domain/worker/output.md`; `../domain/worker/jobs.md`, 2, kind 11).
 - **Unconfined** (the user, 2026-12-15): no Landlock reach, as no job has one (`../domain/worker/reach.md`, section 1). It is landed code, with the trust a merge or a close job's hook already has.
 - **Its environment** is the agents' own, `application.environment` (`configuration/worker.md`, section 1), not a job's command's (`tooling.md`, section 2): its `PATH`, the toolchains and the caches it names, `CARGO_HOME` among them, are those a run builds with. `HOME` and `TMPDIR` are the base's own private directory, which no run and no other base shares. The worker adds nothing else, no credential, no token and no variable of its own, and the agents' environment holds no forge credential.
 - **Its network** is the machine's, and unlike a job's command it may use it: it fetches what the head's build needs from where the build names, third-party crates among them. It never reaches the forge, holding no credential for it. This is `warm`'s departure, its alone, from section 3's *A hook uses only what its checkout holds* and from `tooling.md`, section 2 (the user, 2026-12-15).
-- **What it leaves reaches every copy,** as the head's code does: what it builds is the outputs each workspace copied from the base starts with. So the worker checks after it that the head's tracked files are as the check out wrote them, any difference failing the update as the hook's fault (`../draft/warm-bases.md`, 5.2, step 6).
+- **What it leaves reaches every copy,** as the head's code does: what it builds is the outputs each workspace copied from the base starts with. So the worker checks after it that the head's tracked files are as the check out wrote them, any difference failing the update as the hook's fault (`../domain/worker/bases.md`, 3.2, step 7).
 
 ## 3. From its own branch
 
@@ -117,9 +117,9 @@ Provisional, 2026-11-27, from `../draft/hooks.md`, with `pre-merge` from `../dra
 
 ### 4.4 `warm`: in the base being updated
 
-- **Found as a merge or close job's hook is** (4.3), by the job that updates the base (`../draft/warm-bases.md`, 5.1): once the worker has checked the head out in the base being updated, it looks at the repository's `.temper/hooks` there, without following a link.
-  - **A directory holding `warm`:** the entry is checked by 2.2 and timed by 2.3, `config.toml` read beside it, and runs only if both pass. A hook refused or a fault of `config.toml` fails the update as the hook's fault, spawning nothing, the line naming the hook and why, and the base stays at its previous head.
-  - **Nothing there, or no directory:** the head has no hook, and the repository keeps no base: one it had is retired (`../draft/warm-bases.md`, 3.1).
+- **Found as a merge or close job's hook is** (4.3), by the job that updates the base (`../domain/worker/jobs.md`, 2, kind 11), in two looks that give one answer, since a check out writes the head's tree exactly: first the head's tree, read in the store once the head is fetched and before the base is copied, then the files, once the worker has checked the head out in the base being updated, at the repository's `.temper/hooks` there, without following a link (`../domain/worker/bases.md`, 3.2).
+  - **`.temper/hooks/warm` in the tree, then in the files:** the entry is checked by 2.2 and timed by 2.3, `config.toml` read beside it, and runs only if both pass. A hook refused or a fault of `config.toml` fails the update as the hook's fault, spawning nothing, the line naming the hook and why, and the base stays at its previous head.
+  - **No such entry in the tree,** `.temper/hooks` missing or no tree: the head has no hook, and the repository keeps no base: one it had is retired, with no copy and no check out (`../domain/worker/bases.md`, 3.2).
 - **The hook is the only switch:** no setting of the worker's or the deployment's turns a base on or off. A project turns its bases on by landing `warm` and off by removing it, and its owners see either land as any change to `.temper/hooks/` (section 3).
 
 ## 5. Hooks alone

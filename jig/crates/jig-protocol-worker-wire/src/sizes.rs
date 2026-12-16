@@ -114,6 +114,7 @@ pub fn limits(sizes: &Sizes) -> Option<v22::Limits> {
         job_failed_detail: sizes.detail,
         hello_workstreams: sizes.workstreams,
         hello_hosting: sizes.slots,
+        hello_application: v22::CEILINGS.hello_application,
         turn_refused: sizes.inbox,
         turn_body: sizes.turn,
         part_body: sizes.turn,

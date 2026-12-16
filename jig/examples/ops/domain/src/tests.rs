@@ -687,6 +687,7 @@ fn worker_hello() -> Event {
             hello: host::Hello {
                 slots: 1,
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 stop_bound: Duration::ZERO,

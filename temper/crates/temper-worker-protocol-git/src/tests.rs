@@ -1,3 +1,4 @@
+mod bases;
 mod component;
 mod copies;
 mod files;

@@ -14,27 +14,48 @@ pub enum Fault {
 #[derive(Clone, Debug)]
 pub struct Invocation {
     word: Box<[u8]>,
+    copy: Option<Copy>,
     pub exit: u8,
     pub stdout: Box<[u8]>,
     pub stderr: Box<[u8]>,
     pub fault: Fault,
 }
+#[derive(Clone, Debug)]
+struct Copy {
+    program: Box<[u8]>,
+    args: Box<[Box<[u8]>]>,
+}
+
 impl Invocation {
     #[must_use]
     pub fn captured(case: &str) -> Self {
         let Transcript { argv, exit, stdout, stderr } = transcripts::read(case);
-        let word = argv.split(|byte| *byte == b'\n').skip(27).find(|word| is_command(word)).expect("captured command");
-        Self { word: word.into(), exit, stdout, stderr, fault: Fault::None }
+        let word = git_command(argv.split(|byte| *byte == b'\n').skip(1)).expect("captured command");
+        Self { word: word.into(), copy: None, exit, stdout, stderr, fault: Fault::None }
     }
     #[must_use]
     pub fn scripted(word: &[u8], exit: u8, stdout: &[u8], stderr: &[u8]) -> Self {
-        Self { word: word.into(), exit, stdout: stdout.into(), stderr: stderr.into(), fault: Fault::None }
+        Self { word: word.into(), copy: None, exit, stdout: stdout.into(), stderr: stderr.into(), fault: Fault::None }
+    }
+    /// A scripted cp checks its program and whole argv, including the two final paths.
+    #[must_use]
+    pub fn cp(program: &[u8], args: &[&[u8]], exit: u8, stderr: &[u8]) -> Self {
+        Self {
+            copy: Some(Copy { program: program.into(), args: args.iter().map(|arg| Box::from(*arg)).collect() }),
+            ..Self::scripted(b"cp", exit, b"", stderr)
+        }
     }
 }
-/// Identify the git command word after the common settings.
-#[must_use]
-pub fn is_command(word: &[u8]) -> bool {
-    !word.starts_with(b"-") && word != b"remote.origin.promisor=true"
+/// Identify the git command word after global options, including each `-c` pair.
+pub fn git_command<'a>(mut args: impl Iterator<Item = &'a [u8]>) -> Option<&'a [u8]> {
+    while let Some(arg) = args.next() {
+        if arg == b"-c" {
+            args.next()?;
+        } else if !arg.starts_with(b"-") {
+            return Some(arg);
+        }
+    }
+    None
 }
 #[derive(Debug, Default)]
 pub struct Script {
@@ -311,7 +332,12 @@ impl Below {
     fn spawn(&mut self, owner: Token, spawn: kernel::Spawn) {
         self.spawns += 1;
         let invocation = self.script.invocations.pop_front().expect("script supplies each invocation");
-        let word = spawn.args.iter().skip(26).map(AsRef::as_ref).find(|word| is_command(word));
+        let word = if let Some(copy) = &invocation.copy {
+            self.copy(&spawn, &invocation, copy);
+            Some(b"cp".as_slice())
+        } else {
+            git_command(spawn.args.iter().map(AsRef::as_ref))
+        };
         assert_eq!(word, Some(invocation.word.as_ref()), "command agrees with the script");
         assert!(spawn.dir.is_empty(), "every worker invocation runs at its root");
         for argument in &spawn.args {
@@ -362,6 +388,23 @@ impl Below {
         self.messages.push(Vec::new());
         if self.script.exit_first {
             self.exit(child);
+        }
+    }
+    fn copy(&mut self, spawn: &kernel::Spawn, invocation: &Invocation, copy: &Copy) {
+        assert_eq!(spawn.program, copy.program, "cp uses the configured program");
+        assert_eq!(spawn.args, copy.args, "cp argv agrees with the script");
+        let [.., from, to] = spawn.args.as_ref() else { panic!("cp has two operands") };
+        assert!(self.tree.contains_key(from.as_ref()), "cp source exists");
+        assert!(!self.tree.contains_key(to.as_ref()), "cp destination was cleared first");
+        if invocation.exit == 0 && invocation.fault == Fault::None {
+            let prefix = [from.as_ref(), b"/"].concat();
+            let copied: Vec<_> = self
+                .tree
+                .iter()
+                .filter(|(path, _)| path.as_slice() == from.as_ref() || path.starts_with(&prefix))
+                .map(|(path, node)| ([to.as_ref(), &path[from.len()..]].concat(), node.clone()))
+                .collect();
+            self.tree.extend(copied);
         }
     }
     fn observe_indexes(&mut self, env: &[Box<[u8]>]) {

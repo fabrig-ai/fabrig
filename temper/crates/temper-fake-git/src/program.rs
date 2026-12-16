@@ -132,7 +132,7 @@ impl<T: Transport> Git<T> {
             match &checked.command {
                 Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
                 Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-                Command::Contents(_) | Command::TreeMerge(_) => {
+                Command::Base(_) | Command::Contents(_) | Command::TreeMerge(_) => {
                     unreachable!("not admitted by fake git")
                 }
                 Command::Version
@@ -243,7 +243,7 @@ impl<T: Transport> Git<T> {
         match &checked.command {
             Command::Tracked { .. } => unreachable!("tracked scans are not admitted by this fake"),
             Command::UpdateIndex { .. } => unreachable!("private paging is not admitted by fake git"),
-            Command::Contents(_) | Command::TreeMerge(_) => {
+            Command::Base(_) | Command::Contents(_) | Command::TreeMerge(_) => {
                 unreachable!("not admitted by fake git")
             }
             Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,

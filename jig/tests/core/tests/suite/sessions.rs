@@ -386,6 +386,7 @@ pub(super) fn restart(world: &mut World, child: (u64, u64)) {
             worker: 0,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),
@@ -561,6 +562,7 @@ fn an_engine_stop_preserves_the_activation_and_session() {
             worker: 0,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

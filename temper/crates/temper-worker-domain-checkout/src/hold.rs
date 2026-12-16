@@ -162,15 +162,30 @@ use skein_lib::{Duration, Env, Id, List, Map, Queue, Slab, Time, Token, Writer};
 use crate::boundary::{
     Conflicts, Failure, Landing, Message, Outcome, Prepared, Refusal, Repository, Request, Spec, Start,
 };
-use crate::cache::{Cache, Claim, Workspace, count};
+use crate::cache::{Cache, Claim, SettledStore, Workspace, count};
 use crate::domain::Domain;
 use crate::facts::{Cached, Ending, Fact, Facts, Preparation, Tally, Target};
 use crate::git::{Commit, Done, Fault, Into, Missing, Op, Place, PushDiagnostic, Want};
 use crate::limits::Limits;
+use crate::update::{self, Update};
+
+/// A checkout place, held by a workspace or a base update.
+#[derive(Debug)]
+pub struct Hold(Holder);
+
+#[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "workspace holds stay inline in the slab; updates own their smaller state"
+)]
+enum Holder {
+    Workspace(Checkout),
+    Update(Box<Update>),
+}
 
 #[derive(Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "cut, lane progress, release and mark presence are independent")]
-pub struct Hold {
+pub(crate) struct Checkout {
     holding: Holding,
     state: State,
     cut: bool,
@@ -193,15 +208,79 @@ struct MarkedTip {
 }
 
 impl Hold {
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    pub(crate) fn update(update: Update) -> Self {
+        Hold(Holder::Update(Box::new(update)))
+    }
+
+    pub(crate) fn warming_mut(&mut self) -> Option<&mut Update> {
+        match &mut self.0 {
+            Holder::Workspace(_) => None,
+            Holder::Update(update) => Some(update),
+        }
+    }
+
+    pub(crate) const fn checkout(&self) -> Option<&Checkout> {
+        match &self.0 {
+            Holder::Workspace(hold) => Some(hold),
+            Holder::Update(_) => None,
+        }
+    }
+
+    fn checkout_mut(&mut self) -> &mut Checkout {
+        match &mut self.0 {
+            Holder::Workspace(hold) => hold,
+            Holder::Update(_) => unreachable!("a workspace operation names a workspace hold"),
+        }
+    }
+
+    /// The workspace owned by this hold. An update borrows only a store.
     #[must_use]
-    pub const fn workspace(&self) -> Token {
-        self.holding.workspace.token()
+    pub const fn workspace(&self) -> Option<Token> {
+        match self.checkout() {
+            Some(hold) => Some(hold.holding.workspace.token()),
+            None => None,
+        }
     }
 
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
     #[must_use]
-    pub const fn queued_since(&self) -> Option<Time> {
+    pub fn queued_since(&self) -> Option<Time> {
+        match &self.0 {
+            Holder::Workspace(hold) => hold.queued_since(),
+            Holder::Update(update) => update.queued_since(),
+        }
+    }
+
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn is_preparing(&self) -> bool {
+        match &self.0 {
+            Holder::Workspace(hold) => hold.is_preparing(),
+            Holder::Update(update) => update.is_preparing(),
+        }
+    }
+
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn is_ended(&self) -> bool {
+        match &self.0 {
+            Holder::Workspace(hold) => hold.is_ended(),
+            Holder::Update(update) => update.is_ended(),
+        }
+    }
+
+    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
+    #[must_use]
+    pub fn operation_deadline(&self) -> Option<Time> {
+        match &self.0 {
+            Holder::Workspace(hold) => hold.operation,
+            Holder::Update(update) => update.operation_deadline(),
+        }
+    }
+}
+
+impl Checkout {
+    const fn queued_since(&self) -> Option<Time> {
         match self.state {
             State::Queued { .. } => Some(self.holding.arrived),
             State::Preparing { .. }
@@ -216,15 +295,11 @@ impl Hold {
         }
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
-    #[must_use]
-    pub fn is_preparing(&self) -> bool {
+    fn is_preparing(&self) -> bool {
         active(&self.state) || self.holding.recovering
     }
 
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
-    #[must_use]
-    pub const fn is_ended(&self) -> bool {
+    const fn is_ended(&self) -> bool {
         match self.state {
             State::Closed => self.operation.is_none(),
             State::Queued { .. }
@@ -237,12 +312,6 @@ impl Hold {
             | State::Pushing { .. }
             | State::Keeping { .. } => false,
         }
-    }
-
-    /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
-    #[must_use]
-    pub const fn operation_deadline(&self) -> Option<Time> {
-        self.operation
     }
 }
 
@@ -393,6 +462,7 @@ enum PrepareStep {
     Store {
         repository: u32,
         look: bool,
+        aside: Option<Token>,
     },
     Look {
         repository: u32,
@@ -731,7 +801,7 @@ pub(crate) fn prepare(
         candidate,
         pre_merge: if pre_merge { pre_merge::Mode::Enabled } else { pre_merge::Mode::Disabled },
     };
-    let hold = Hold {
+    let hold = Hold(Holder::Workspace(Checkout {
         holding,
         state: State::Closed,
         cut: false,
@@ -741,14 +811,14 @@ pub(crate) fn prepare(
         releasing: false,
         marked: false,
         hand_pending: false,
-    };
+    }));
     let id = domain.holds.insert(hold).expect("room for a hold for each workspace, and as many released");
     out.push(Request::Held { client, hold: id.token() });
     let admitted = domain.active < env.limits.preparations;
     if admitted {
         admit(domain, env, id, cached, out);
     } else {
-        domain.holds.get_mut(id).expect("inserted above").state = State::Queued { cached };
+        domain.holds.get_mut(id).expect("inserted above").checkout_mut().state = State::Queued { cached };
         domain.queued.push(id);
         domain.facts.push(Fact::Queued { client });
     }
@@ -759,7 +829,7 @@ pub(crate) fn prepare(
 /// those admitted from the queue. Its io deadlines start at this step's now.
 fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, out: &mut Queue<Request>) {
     domain.active = domain.active.checked_add(1).expect("one active prepare per held workspace");
-    let hold = domain.holds.get_mut(id).expect("an admitted hold lives");
+    let hold = domain.holds.get_mut(id).expect("an admitted hold lives").checkout_mut();
     hold.holding.admitted = env.now;
     hold.state = if hold.holding.kept.is_some() {
         prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Unkeep, env, out)
@@ -782,13 +852,18 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
 
 /// Store successors are resumed before new admissions, preserving the oldest
 /// store waiter's claim when a maker fails. All admissions are in this step.
-fn admissions(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+pub(crate) fn admissions(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     for _ in 0..domain.queued.len() {
         if domain.active >= env.limits.preparations {
             break;
         }
         let id = domain.queued.pop().expect("the queued prepares to admit");
-        let cached = match domain.holds.get(id).expect("a queued hold lives").state {
+        let hold = domain.holds.get(id).expect("a queued hold lives");
+        let Some(hold) = hold.checkout() else {
+            update::admit(domain, env, id, out);
+            continue;
+        };
+        let cached = match hold.state {
             State::Queued { cached } => cached,
             State::Preparing { .. }
             | State::Waiting { .. }
@@ -835,7 +910,7 @@ fn start(domain: &mut Domain, env: &Env<Limits>, hold: Token, to: To, message: M
     let Some(id) = addressed(&domain.holds, hold) else {
         return;
     };
-    let hold = domain.holds.get_mut(id).expect("addressed above");
+    let hold = domain.holds.get_mut(id).expect("addressed above").checkout_mut();
     let was_active = active(&hold.state) || hold.holding.recovering;
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
@@ -880,7 +955,7 @@ pub(crate) fn dependency_landed(
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
     let mark = out.len();
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let was_active = active(&hold.state) || hold.holding.recovering;
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
@@ -925,7 +1000,7 @@ pub(crate) fn push_admission(
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let mark = out.len();
     let was_active = active(&hold.state) || hold.holding.recovering;
     hold.state = match mem::replace(&mut hold.state, State::Closed) {
@@ -1020,7 +1095,7 @@ pub(crate) fn documents_told(
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
-    let entry = domain.holds.get_mut(id).expect("addressed hold");
+    let entry = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let mark = out.len();
     entry.state = match mem::replace(&mut entry.state, State::Closed) {
         State::Pushing { push, step: PushStep::Documents(documents::Step::Tell { files }), asked } => {
@@ -1043,7 +1118,7 @@ pub(crate) fn documents_told(
 
 pub(crate) fn hand_files(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &mut Queue<Request>) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
-    let entry = domain.holds.get_mut(id).expect("addressed hold");
+    let entry = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     assert!(entry.holding.files.is_some(), "only a workspace with chat files hands them");
     assert!(matches_ready(&entry.state) || reds_in_flight(&entry.state), "after the save and delivery");
     assert!(!entry.hand_pending, "one step 7 per hold");
@@ -1060,7 +1135,7 @@ pub(crate) fn files_answered(
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
-    let entry = domain.holds.get_mut(id).expect("addressed hold");
+    let entry = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let mark = out.len();
     let was_active = active(&entry.state);
     let holding = &mut entry.holding;
@@ -1198,7 +1273,7 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &m
 /// Unlike Abort, a stop-bound cut cancels pushes and saves too, and is sticky.
 pub(crate) fn cut(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &mut Queue<Request>) {
     let Some(id) = addressed(&domain.holds, hold) else { return };
-    let hold = domain.holds.get_mut(id).expect("addressed above");
+    let hold = domain.holds.get_mut(id).expect("addressed above").checkout_mut();
     if hold.cut {
         return;
     }
@@ -1235,7 +1310,7 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
     let Some(id) = addressed(&domain.holds, hold) else {
         return;
     };
-    let hold = domain.holds.get_mut(id).expect("addressed above");
+    let hold = domain.holds.get_mut(id).expect("addressed above").checkout_mut();
     let was_active = active(&hold.state) || hold.holding.recovering;
     let state = mem::replace(&mut hold.state, State::Closed);
     hold.state = match state {
@@ -1377,7 +1452,7 @@ fn optional(state: &State) -> bool {
 pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: Done, out: &mut Queue<Request>) {
     let mark = out.len();
     let id = Id::from_token(owner);
-    let hold = domain.holds.get_mut(id).expect("a hold lives until its operation has ended");
+    let hold = domain.holds.get_mut(id).expect("a hold lives until its operation has ended").checkout_mut();
     let done = bounded_done(done, &env.limits, &hold.state);
     hold.operation = None;
     if hold.marking {
@@ -1419,8 +1494,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
         | State::Closed => Asked::Nothing,
     };
     let holding = &mut hold.holding;
-    let mut waiters = Queue::uncapped();
-    let mut store_succeeded = false;
+    let mut store_ended = None;
     hold.state = match state {
         State::Keeping { mark } => {
             if done == Done::Succeeded {
@@ -1442,11 +1516,11 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
         State::Preparing { step, asked, timing } => {
             pre_merge::merged(holding, step, &done, asked, out);
             let detail = detail::preparation_detail(holding, step, &done, timing, env.now);
-            store_succeeded = done == Done::Succeeded;
+            let store_succeeded = done == Done::Succeeded;
             let next = prepared(holding, &mut domain.cache, step, done, &env.limits);
             match step {
                 PrepareStep::Store { repository, .. } => {
-                    waiters = domain.cache.finished(borrowed(holding, repository).store, id, store_succeeded);
+                    store_ended = Some(domain.cache.finished(borrowed(holding, repository).store, id, store_succeeded));
                 }
                 PrepareStep::Unkeep
                 | PrepareStep::Mark
@@ -1516,34 +1590,59 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
     saved_or_recover(hold, &mut domain.cache, id, recovery_asked, env, out, mark);
     rewrite_mark(hold, previous, id, env, out);
     conclude(domain, env, id, was_active, out, mark);
-    for _ in 0..waiters.len() {
-        let waiter = waiters.pop().expect("the waiters to resume");
-        let mark = out.len();
-        let hold = domain.holds.get_mut(waiter).expect("a queued waiter lives until it is resumed or removed");
-        hold.state = match hold.state {
-            State::Waiting { repository, look } => {
-                let from = if store_succeeded { after(repository) } else { repository };
-                stores_step(&mut hold.holding, &mut domain.cache, waiter, from, look, env, out)
-            }
-            State::Queued { .. }
-            | State::Preparing { .. }
-            | State::Ready
-            | State::Reds(_)
-            | State::Unprepared
-            | State::Handing { .. }
-            | State::Pushing { .. }
-            | State::Keeping { .. }
-            | State::Closed => {
-                unreachable!("only waiting holds are queued");
-            }
-        };
-        conclude(domain, env, waiter, true, out, mark);
+    if let Some(settled) = store_ended {
+        resume_store(domain, env, settled, out);
     }
     admissions(domain, env, out);
 }
 
+pub(crate) fn resume_store(domain: &mut Domain, env: &Env<Limits>, settled: SettledStore, out: &mut Queue<Request>) {
+    let SettledStore { mut waiters, reborrower, succeeded } = settled;
+    for _ in 0..waiters.len() {
+        let waiter = waiters.pop().expect("the waiters to resume");
+        resume_waiter(domain, env, waiter, succeeded, out);
+    }
+    if let Some(waiter) = reborrower {
+        resume_waiter(domain, env, waiter, false, out);
+    }
+}
+
+fn resume_waiter(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    waiter: Id<Hold>,
+    store_succeeded: bool,
+    out: &mut Queue<Request>,
+) {
+    if domain.holds.get(waiter).expect("a store waiter lives").checkout().is_none() {
+        update::resume_store(domain, env, waiter, out);
+        return;
+    }
+    let mark = out.len();
+    let hold =
+        domain.holds.get_mut(waiter).expect("a queued waiter lives until it is resumed or removed").checkout_mut();
+    hold.state = match hold.state {
+        State::Waiting { repository, look } => {
+            let from = if store_succeeded { after(repository) } else { repository };
+            stores_step(&mut hold.holding, &mut domain.cache, waiter, from, look, env, out)
+        }
+        State::Queued { .. }
+        | State::Preparing { .. }
+        | State::Ready
+        | State::Reds(_)
+        | State::Unprepared
+        | State::Handing { .. }
+        | State::Pushing { .. }
+        | State::Keeping { .. }
+        | State::Closed => {
+            unreachable!("only waiting holds are queued");
+        }
+    };
+    conclude(domain, env, waiter, true, out, mark);
+}
+
 fn saved_or_recover(
-    hold: &mut Hold,
+    hold: &mut Checkout,
     cache: &mut Cache,
     id: Id<Hold>,
     recovery_asked: Asked,
@@ -1580,7 +1679,7 @@ fn saved_or_recover(
 /// (5.2).
 fn addressed(holds: &Slab<Hold>, hold: Token) -> Option<Id<Hold>> {
     let id = Id::from_token(hold);
-    match &holds.get(id)?.state {
+    match &holds.get(id)?.checkout()?.state {
         State::Queued { .. }
         | State::Preparing { .. }
         | State::Waiting { .. }
@@ -1603,7 +1702,7 @@ fn conclude(
     out: &mut Queue<Request>,
     mark: u32,
 ) {
-    let hold = domain.holds.get_mut(id).expect("a hold lives until it is retired");
+    let hold = domain.holds.get_mut(id).expect("a hold lives until it is retired").checkout_mut();
     if hold.hand_pending {
         if matches_closed(&hold.state) || (hold.cut && matches_ready(&hold.state)) {
             out.push(Request::FilesHanded { client: hold.holding.client, report: crate::files::Report::empty() });
@@ -1659,6 +1758,8 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
             | Request::Held { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. } => continue,
             Request::Prepared { client, prepared } => {
@@ -1693,6 +1794,7 @@ fn ending(done: &Done) -> Ending {
         Done::Brings { brings } => Ending::Brings { brings: *brings },
         Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Message { .. }
@@ -1728,7 +1830,7 @@ fn preparation(prepared: &Prepared) -> Preparation {
     }
 }
 
-fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
+pub(crate) fn paths_fit(files: &[Box<[u8]>], limits: &Limits) -> bool {
     let Ok(length) = u32::try_from(files.len()) else {
         return false;
     };
@@ -1786,6 +1888,7 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
         }
         other @ (Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Succeeded
@@ -1811,7 +1914,7 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
 /// What a hold's state implies, applied after every transition: a closed
 /// hold is retired, and its workspace is idle again.
 fn follow(holds: &mut Slab<Hold>, cache: &mut Cache, id: Id<Hold>) {
-    let hold = holds.get(id).expect("a hold lives until it is retired");
+    let hold = holds.get(id).expect("a hold lives until it is retired").checkout().expect("workspace hold");
     match hold.state {
         State::Closed => {
             if hold.operation.is_none() && hold.pending.is_empty() {
@@ -1870,6 +1973,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -1922,6 +2026,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 | Done::Rejected
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -1967,11 +2072,12 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         PrepareStep::Candidate { .. } | PrepareStep::Head { .. } | PrepareStep::Replay { .. } => {
             unreachable!("special preparation was dispatched before the fetch memo")
         }
-        PrepareStep::Store { repository, look } => match done {
+        PrepareStep::Store { repository, look, .. } => match done {
             Done::Succeeded => Next::Stores { from: after(repository), look },
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -1995,6 +2101,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::ParentUnreachable { .. } => unreachable!("a look has no snapshot"),
             Done::ChatFiles(_)
             | Done::DocumentFiles { .. }
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. } => {
@@ -2038,6 +2145,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2068,6 +2176,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2100,6 +2209,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2132,6 +2242,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2162,6 +2273,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2189,6 +2301,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2218,6 +2331,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2244,6 +2358,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Succeeded
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2272,6 +2387,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2298,6 +2414,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2330,6 +2447,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2360,6 +2478,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Succeeded
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2412,6 +2531,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2459,6 +2579,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2479,6 +2600,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2507,6 +2629,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2553,6 +2676,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Exists
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2585,6 +2709,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Merged
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2615,6 +2740,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Merged
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2643,6 +2769,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2673,6 +2800,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2696,6 +2824,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2720,6 +2849,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -3277,7 +3407,7 @@ fn prepare_step(
             let repository = nth(holding, repository);
             Op::Look { at: place(workspace, repository), remote: copy_of(&repository.remote), store }
         }
-        PrepareStep::Store { repository, .. } => {
+        PrepareStep::Store { repository, aside, .. } => {
             let store = borrowed(holding, repository);
             let (remote, identity, account, git) =
                 if let Some(spec) = holding.repositories.get(skein_lib::usize_of(repository)) {
@@ -3286,14 +3416,7 @@ fn prepare_step(
                     let item = &holding.documents.as_deref().expect("documents store").item;
                     (&item.remote, item.identity, item.account, &item.git)
                 };
-            Op::Store {
-                store: store.token,
-                aside: store.aside,
-                remote: remote.clone(),
-                identity,
-                account,
-                git: git.clone(),
-            }
+            Op::Store { store: store.token, aside, remote: remote.clone(), identity, account, git: git.clone() }
         }
         PrepareStep::Make => {
             let mut stores = List::with_capacity(count(holding.stores.len()));
@@ -3680,6 +3803,7 @@ fn pushed(
                 | Done::Unchanged
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -3835,6 +3959,7 @@ fn pushed(
                 | Done::Merged
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -3917,6 +4042,7 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4043,6 +4169,7 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
         | Done::Unchanged
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4110,6 +4237,7 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4234,7 +4362,7 @@ fn refuse_prepare(facts: &mut Facts, client: Token, refusal: Refusal, out: &mut 
     out.push(Request::Prepared { client, prepared: Prepared::Refused { refusal } });
 }
 
-fn operation_timeout(op: &Op, limits: &Limits) -> Duration {
+pub(crate) fn operation_timeout(op: &Op, limits: &Limits) -> Duration {
     if op.is_remote() { limits.remote_timeout } else { limits.local_timeout }
 }
 
@@ -4257,6 +4385,7 @@ const fn damages(done: &Done) -> bool {
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4275,7 +4404,7 @@ const fn damages(done: &Done) -> bool {
 
 /// Why a prepare failed, from an operation's fault for the repository at
 /// `repository`.
-const fn failure(repository: u32, fault: Fault) -> Failure {
+pub(crate) const fn failure(repository: u32, fault: Fault) -> Failure {
     match fault {
         Fault::Missing { missing } => Failure::Missing { repository, missing },
         Fault::Refused | Fault::Workflows => Failure::Refused { repository },
@@ -4298,6 +4427,7 @@ fn failed_landing(done: Done) -> Landing {
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4554,7 +4684,7 @@ fn message_fits(message: &Message, limits: &Limits) -> bool {
     within && !message.title.is_empty()
 }
 
-fn named(bytes: &[u8], limits: &Limits) -> bool {
+pub(crate) fn named(bytes: &[u8], limits: &Limits) -> bool {
     let within = match u32::try_from(bytes.len()) {
         Ok(len) => len <= limits.name_bytes,
         Err(_) => false,
@@ -4650,7 +4780,9 @@ fn stores_step(
     for repository in from..count(holding.stores.len()) {
         match cache.claim(borrowed(holding, repository).store, id) {
             Claim::Made => {}
-            Claim::Make => return prepare_step(holding, cache, id, PrepareStep::Store { repository, look }, env, out),
+            Claim::Make { aside } => {
+                return prepare_step(holding, cache, id, PrepareStep::Store { repository, look, aside }, env, out);
+            }
             Claim::Waiting => return State::Waiting { repository, look },
         }
     }
@@ -4697,7 +4829,7 @@ pub(crate) fn reds(
 ) {
     let Some(id) = addressed(&domain.holds, token) else { return };
     let mark = out.len();
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let was_active = active(&hold.state) || hold.holding.recovering;
     if hold.cut {
         reds::interrupted(&hold.holding, &action, out);
@@ -4758,7 +4890,7 @@ pub(crate) fn keep(domain: &mut Domain, env: &Env<Limits>, token: Token, out: &m
     let Some(id) = addressed(&domain.holds, token) else {
         return;
     };
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let Some(repositories) = hold.holding.saved.take() else {
         release(domain, env, token, out);
         return;
@@ -4794,7 +4926,7 @@ fn matches_ready(state: &State) -> bool {
 /// Gate a new save step at dispatch, including IO that waited behind a held mark.
 /// Once a documents admission was sent, its write and settlement belong to that
 /// in-flight step. The next repository's dispatch checks again after `DocumentsTold`.
-fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> bool {
+fn expire_before_step(hold: &mut Checkout, now: Time, out: &mut Queue<Request>) -> bool {
     let State::Pushing { push, step, .. } = &hold.state else { return false };
     if !push.expired(now) {
         return false;
@@ -4838,7 +4970,7 @@ fn expire_before_step(hold: &mut Hold, now: Time, out: &mut Queue<Request>) -> b
 
 /// One IO lane per held workspace keeps rewrites, subsequent git operations and
 /// removal in order. Only the first mark participates in preparation.
-fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>, mark: u32) {
+fn schedule(hold: &mut Checkout, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>, mark: u32) {
     let mut next = if hold.operation.is_none() { hold.pending.pop() } else { None };
     let mut produced = Queue::uncapped();
     let length = out.len();
@@ -4897,6 +5029,8 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. }) => produced.push(other),
         }
@@ -4971,7 +5105,7 @@ fn held_tips(holding: &Holding) -> Box<[MarkedTip]> {
 }
 
 fn rewrite_mark(
-    hold: &Hold,
+    hold: &Checkout,
     previous: Option<Box<[MarkedTip]>>,
     id: Id<Hold>,
     env: &Env<Limits>,
@@ -5025,19 +5159,19 @@ fn held_mark(holding: &Holding, env: &Env<Limits>) -> Option<crate::git::Kept> {
     })
 }
 
-pub(crate) fn job_git(hold: &Hold, cache: &mut Cache, op: &Op) {
+pub(crate) fn job_git(hold: &Checkout, cache: &mut Cache, op: &Op) {
     assert!(matches_ready(&hold.state), "the job borrows a prepared clone");
     cache.asked(hold.holding.workspace, &hold.holding.stores, op);
 }
 
 /// A prepared repository's object store, still borrowed by its hold.
-pub(crate) fn prepared_store(hold: &Hold, repository: u32) -> Option<Token> {
+pub(crate) fn prepared_store(hold: &Checkout, repository: u32) -> Option<Token> {
     hold.holding.repositories.get(usize::try_from(repository).expect("repository index fits"))?;
     Some(borrowed(&hold.holding, repository).token)
 }
 
 /// The checkout's head, never a requested start or a fetched input.
-pub(crate) fn prepared_head(hold: &Hold, repository: u32) -> Option<Commit> {
+pub(crate) fn prepared_head(hold: &Checkout, repository: u32) -> Option<Commit> {
     Some(hold.holding.tips.get(repository)?.head)
 }
 

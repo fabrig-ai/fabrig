@@ -120,3 +120,13 @@ enum Land { member: LandMember, commit: Commit }
 record LandRequest { branch: bytes 1024 tip: fixed 32 land: Land }
 record LandStale { tip: option fixed 32 }
 enum LandAnswer { landed: Commit, conflict: Files, stale: LandStale }
+
+# The warm job's request and result (temper/docs/design/domain/worker/jobs.md, kind 11).
+record WarmRequest { repository: bytes 1024 branch: bytes 1024 head: fixed 32 }
+record WarmedHead { head: fixed 32 }
+enum WarmEnd { warmed: WarmedHead, no_hook }
+record WarmResult { end: WarmEnd }
+
+# The worker hello's application bytes (temper/docs/design/protocol/channel.md, 2).
+record Base { remote: bytes 1024 head: fixed 32 }
+record Bases { bases: list 256 Base }

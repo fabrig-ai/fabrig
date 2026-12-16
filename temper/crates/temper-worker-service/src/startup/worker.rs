@@ -238,7 +238,7 @@ impl WorkerPart {
                 program: Box::default(),
                 arguments: Box::default(),
             },
-            worker: settings::Worker { jig, root: own.root, git: own.git },
+            worker: settings::Worker { jig, root: own.root, git: own.git, cp: None },
             limits,
             files: Box::default(),
             claude: own.claude,
@@ -295,7 +295,7 @@ pub fn worker_part(
             program: Box::default(),
             arguments: Box::default(),
         },
-        worker: settings::Worker { jig, root: own.root, git: own.git },
+        worker: settings::Worker { jig, root: own.root, git: own.git, cp: None },
         limits,
         files,
         claude: own.claude,
@@ -313,7 +313,7 @@ pub fn worker_alone(
     seed: u64,
 ) -> Result<Service, Problems> {
     check_worker_part(&mut part, files, agent)?;
-    match Service::new(&part.worker, &part.limits, agent, files, runtime, seed) {
+    match Service::new(&part.worker, &part.limits, agent, files, runtime, seed, &part.environment) {
         Ok(mut service) => {
             if let Some(figures) = part.figures {
                 service.built_from(figures);

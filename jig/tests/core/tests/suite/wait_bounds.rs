@@ -343,6 +343,7 @@ fn a_timer_run_kept_across_restart_parks_afresh() {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

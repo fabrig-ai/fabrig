@@ -57,6 +57,13 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
                 return done;
             }
             Next::ReadDocuments
+            | Next::BaseMake
+            | Next::BaseCopy { .. }
+            | Next::BaseAlternates { .. }
+            | Next::BasePlace
+            | Next::BaseDiscard
+            | Next::BaseRetire
+            | Next::Probed { .. }
             | Next::WriteDocuments { .. }
             | Next::Results { .. }
             | Next::Reds { .. }

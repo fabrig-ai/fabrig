@@ -90,6 +90,7 @@ pub fn bounds() -> Bounds {
 #[must_use]
 pub fn opened() -> Event {
     Event::Opened {
+        application: Box::new([]),
         jobs: Box::default(),
         stop_bound: Duration::from_secs(2),
         workstreams: Box::new([3]),

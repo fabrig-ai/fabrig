@@ -46,6 +46,35 @@ fn the_box_keeps_entries_then_its_own_home_and_path() {
 }
 
 #[test]
+fn a_box_keeps_its_workers_resolved_copy_program() {
+    const CP: &[u8] = b"/fixture/bin/cp";
+    let input = fixtures::stock_document();
+    let directories = jig_protocol_config::Directories::working();
+    let given = &crate::stock::Given::Stock;
+    let agent = fixtures::parsed_agent(fixtures::stock_configuration(106_464, 128_000).unwrap());
+    let mut part = startup::box_worker(&input, &directories, given, &crate::stock::agents(), None, &[])
+        .unwrap()
+        .expect("box worker");
+    assert_eq!(part.worker.cp, None, "no copy program is read from the document");
+    part.worker.cp = Some(CP.into());
+    let checked = startup::checked_start_with_worker(
+        &input,
+        &directories,
+        &fixtures::stock_files(),
+        Some(&agent),
+        &fixtures::seeds(),
+        skein_lib::List::with_capacity(0),
+        None,
+        given,
+        None,
+        Some(part),
+    )
+    .unwrap();
+    let (worker, _) = checked.worker.expect("checked box worker");
+    assert_eq!(worker.cp.as_deref(), Some(CP));
+}
+
+#[test]
 fn the_box_builds_at_local_places_not_document_slots() {
     let mut document: serde_json::Value = serde_json::from_slice(&fixtures::stock_document()).unwrap();
     let directories = jig_protocol_config::Directories::working();

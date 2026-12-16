@@ -527,8 +527,12 @@ fn measure_worker() {
         arguments: Box::default(),
         configuration: b"agent.json".as_slice().into(),
     });
-    let worker =
-        crate::settings::Worker { jig, root: b"/worker".as_slice().into(), git: Some(b"/bin/git".as_slice().into()) };
+    let worker = crate::settings::Worker {
+        jig,
+        root: b"/worker".as_slice().into(),
+        git: Some(b"/bin/git".as_slice().into()),
+        cp: None,
+    };
     let agent = worker_agent(fixtures::stock_configuration(106_464, 128_000).expect("stock agent"));
     let mut files = crate::settings::Files { entries: skein_lib::List::with_capacity(1) };
     files

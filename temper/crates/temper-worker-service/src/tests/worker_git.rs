@@ -11,6 +11,55 @@ use temper_worker_domain::{
 use temper_worker_protocol_git_world::io::Invocation;
 
 #[test]
+fn startup_reports_the_copy_probe_once_after_it_settles() {
+    use crate::worker_alone::Note;
+    use skein_lib::stream;
+
+    const CP: &[u8] = b"/fixture/bin/cp";
+    const WHY: &[u8] = b"cp: Operation not supported";
+    for (code, expected) in [(0, Note::CopiesByClone), (1, Note::CopiesByBytes { why: WHY.into() })] {
+        let mut settings = crate::settings::Worker { cp: Some(CP.into()), ..fixtures::worker_settings() };
+        // Fit a worker Hello with its application bytes and frame overhead.
+        settings.jig.limits.as_mut().expect("worker limits").io.output = 2 * 1_048_576;
+        let mut stand = fixtures::WorkerStand::with_worker(fixtures::worker_with(&settings));
+        fixtures::read_unavailable_fence(&mut stand.worker);
+        let (owner, spawn) = stand.answer_until_spawn(b"warming/probe");
+        assert_eq!(spawn.program.as_ref(), CP);
+        let args = [b"--reflink=always".as_slice(), b"--", b"warming/probe", b"warming/probe-clone"];
+        assert_eq!(spawn.args.len(), args.len());
+        for (actual, expected) in spawn.args.iter().zip(args) {
+            assert_eq!(actual.as_ref(), expected);
+        }
+        assert!(!stand.worker.git_ready());
+        assert!(stand.worker.notes().is_empty());
+        let child = Token::new(1);
+        let stdout = Token::new(2);
+        let stderr = Token::new(3);
+        stand.worker.up(fixtures::NOW, io::Event::Spawned { owner, child, pipes: Box::new([stdout, stderr]) });
+        if code != 0 {
+            stand.worker.up(fixtures::NOW, io::Event::Stream { owner: stderr, up: stream::Up::Bytes(WHY.into()) });
+        }
+        for owner in [stdout, stderr] {
+            stand.worker.up(fixtures::NOW, io::Event::Stream { owner, up: stream::Up::End });
+        }
+        stand.worker.up(fixtures::NOW, io::Event::Exited { owner, exit: kernel::Exit::Code(code) });
+        stand.worker.up(fixtures::NOW, io::Event::Closed { owner: child });
+        stand.worker.io().clear(); // The scripted child and pipes have all ended.
+        assert!(stand.worker.notes().is_empty(), "the probe's cleanup has not settled");
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                break;
+            }
+        }
+        assert!(stand.worker.git_ready());
+        assert_eq!(stand.worker.notes().pop(), Some(expected));
+        assert!(stand.worker.notes().is_empty());
+        assert!(!stand.turn());
+        assert!(stand.worker.notes().is_empty(), "only one note per start");
+    }
+}
+
+#[test]
 fn the_worker_takes_an_unswept_entry_as_a_note() {
     use temper_worker_protocol_git_world::io::Node;
     let mut stand = fixtures::WorkerStand::new();
@@ -20,6 +69,7 @@ fn the_worker_takes_an_unswept_entry_as_a_note() {
     for _ in 0_u16..1000 {
         if !stand.turn() {
             assert!(stand.worker.git.ready);
+            fixtures::read_no_cp(&mut stand.worker);
             assert_eq!(
                 stand.worker.notes().pop(),
                 Some(crate::worker_alone::Note::Unswept {
@@ -447,5 +497,118 @@ fn assert_header(spawn: &kernel::Spawn, token: &[u8]) {
     assert_eq!(headers, 1);
     for argument in &spawn.args {
         assert_eq!(skein_lib::bytes::find(argument, token), None, "no token in an argument");
+    }
+}
+
+#[test]
+fn the_first_hello_names_bases_the_git_start_kept_newest_first() {
+    use fixtures::worker_peers::LinkPeer;
+    use temper_protocol_worker_wire::v1::{Base, Bases, CEILINGS, Record};
+    use temper_worker_protocol_git_world::io::Node;
+
+    let settings = fixtures::hello_settings();
+    for populated in [false, true] {
+        let mut stand = fixtures::WorkerStand::with_worker(fixtures::worker_with(&settings));
+        let newer = Base { remote: b"https://forge.example/org/newer".as_slice().into(), head: [0x22; 32] };
+        let older = Base { remote: b"https://forge.example/org/older".as_slice().into(), head: [0x11; 32] };
+        if populated {
+            stand.below.tree.insert(b"stores".as_slice().into(), Node::Directory);
+            stand.below.tree.insert(b"bases".as_slice().into(), Node::Directory);
+            write_base(&mut stand, &older, 20);
+            write_base(&mut stand, &newer, 21);
+        }
+        fixtures::read_unavailable_fence(&mut stand.worker);
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                break;
+            }
+        }
+        assert!(stand.worker.git_ready());
+        let mut link = LinkPeer::with_settings(&settings, &fixtures::worker_agent());
+        let hello = link.first_hello(&mut stand.worker);
+        let mut reader = skein_lib::Reader::new(&hello.application);
+        let listed = Bases::decode(&CEILINGS, &mut reader).expect("first framed hello contains a Bases record");
+        assert!(reader.is_empty());
+        let kept = [newer, older];
+        let expected = if populated { kept.as_slice() } else { &[] };
+        assert_eq!(listed.bases.into_boxed().as_ref(), expected);
+    }
+}
+
+fn write_base(stand: &mut fixtures::WorkerStand, base: &temper_protocol_worker_wire::v1::Base, when: u64) {
+    use skein_lib::{Decimal, Writer, bytes};
+    use temper_worker_protocol_git_world::io::Node;
+    let digest = skein_lib::sha256::digest(&base.remote);
+    let token = Decimal::of(u64::from_be_bytes(*digest.first_chunk::<8>().expect("SHA-256 prefix")));
+    let token = token.as_bytes();
+    let root = bytes::concat(&[b"bases/", token]);
+    for dir in [
+        bytes::concat(&[b"stores/", token]),
+        root.clone(),
+        bytes::concat(&[&root, b"/tree"]),
+        bytes::concat(&[&root, b"/git"]),
+    ] {
+        stand.below.tree.insert(dir.into(), Node::Directory);
+    }
+    let mut hex = Writer::new(64);
+    for byte in base.head {
+        hex.put(&[bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 0x0f)]).expect("head as hex");
+    }
+    let hex = hex.finish();
+    let when = Decimal::of(when);
+    let record = bytes::concat(&[b"temper-base 1\n", &base.remote, b"\n", &hex, b"\n", when.as_bytes(), b"\n"]);
+    for (name, body) in [(b"/head".as_slice(), record), (b"/git/HEAD", bytes::concat(&[&hex, b"\n"]))] {
+        stand.below.tree.insert(bytes::concat(&[&root, name]).into(), Node::File(body));
+    }
+}
+
+#[test]
+fn the_largest_bases_record_fits_in_a_hello() {
+    use skein_lib::{Decimal, List, bytes};
+    use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record};
+
+    let mut kept = List::with_capacity(CEILINGS.bases_bases);
+    let prefix = b"https://forge.example/org/";
+    let width = skein_lib::usize_of(CEILINGS.base_remote) - prefix.len();
+    for index in 0..CEILINGS.bases_bases {
+        let suffix = Decimal::of(u64::from(index));
+        let padding = "0".repeat(width - suffix.as_bytes().len());
+        let remote = bytes::concat(&[prefix, padding.as_bytes(), suffix.as_bytes()]);
+        kept.push(root::checkout::bases::Kept {
+            remote,
+            head: git::Commit::new([2; 32]),
+            when: u64::from(CEILINGS.bases_bases - index),
+        })
+        .expect("one row per retained base");
+    }
+    let application = crate::worker_route::hello_bases(kept.into_boxed());
+    let encoded = skein_lib::len_u64(application.len());
+    let budget = u64::from(jig_domain_link::HELLO_APPLICATION_BYTES);
+    assert!(encoded <= budget, "largest Bases record is {encoded} bytes (hello application bound: {budget})");
+    assert_eq!(encoded, Bases::encoded_bound(&CEILINGS).expect("bounded Bases record"));
+}
+
+#[test]
+fn the_hello_limits_its_bases_to_the_first_256() {
+    use skein_lib::{Decimal, List, bytes};
+    use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record};
+    let mut kept = List::with_capacity(257);
+    for when in (0_u64..257).rev() {
+        kept.push(root::checkout::bases::Kept {
+            remote: bytes::concat(&[b"forge.example/org/", Decimal::of(when).as_bytes()]),
+            head: git::Commit::new([2; 32]),
+            when,
+        })
+        .expect("one row per retained base");
+    }
+    let kept = kept.into_boxed();
+    let application = crate::worker_route::hello_bases(kept.clone());
+    let mut reader = skein_lib::Reader::new(&application);
+    let listed = Bases::decode(&CEILINGS, &mut reader).expect("bounded bases in hello");
+    assert!(reader.is_empty());
+    assert_eq!(listed.bases.len(), 256);
+    for (listed, kept) in listed.bases.iter().zip(&kept) {
+        assert_eq!(listed.remote, kept.remote);
+        assert_eq!(listed.head, kept.head.raw());
     }
 }

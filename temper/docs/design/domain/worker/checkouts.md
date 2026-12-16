@@ -7,7 +7,7 @@ make a store, clone, fetch, point a reference, check out, merge, commit,
 push, pack), which the protocol layer
 runs as contained processes and whose output it parses.
 
-Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushing from one, saving included, is in [`checkouts-push.md`](checkouts-push.md).
+Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushing from one, saving included, is in [`checkouts-push.md`](checkouts-push.md); a repository's base, which the checkout keeps beside its store, is in [`bases.md`](bases.md).
 
 ## 1. A cache, keyed by workstream
 
@@ -57,10 +57,12 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
   bytes of the SHA-256 digest of the remote's bytes read big-endian, so a
   restart finds each remote's store under the name it had, whatever order
   prepares name remotes in. The cache keeps at most
-  `checkout.workspaces` times `checkout.repositories` stores
-  (`../../protocol/configuration/limits.md`), the most its checkouts can
-  borrow at once; a remote that finds them all taken takes the slot of
-  one no workspace borrows, whose store is set aside. A store is never
+  `checkout.workspaces` times (`checkout.repositories` plus two) stores
+  (`../../protocol/configuration/limits.md`), the most its checkouts,
+  their documents and the bases' updates can borrow at once
+  (`bases.md`, section 2); a remote that finds them all taken takes the
+  slot of one nothing borrows, whose store is set aside, one holding a
+  base only where each such store holds one, and its base goes with it. A store is never
   made again for a fault: git writes each object whole, under its name, so
   a git killed in a store leaves at most the references it was writing,
   which are its workspace's alone and set aside when that workspace is
@@ -130,6 +132,8 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
   ready asks first, in the spec's order, one `Pack` for each repository
   whose store or itself is due, naming the store only where it is due:
   so the stores and the worker's git directories are both kept packed.
+  A base's git directory has its count too, and its update packs it
+  where due (`bases.md`, sections 2 and 3.2).
   Its repository is its own workspace's, which no job uses while it
   prepares. Its store other workspaces' jobs may be reading, which git
   allows: a repack puts its new pack in place before it deletes the old

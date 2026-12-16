@@ -90,6 +90,7 @@ pub(super) fn pushed(
             }
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -128,6 +129,7 @@ pub(super) fn pushed(
         }
         other @ (Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -158,6 +160,7 @@ pub(super) fn pushed(
             }
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -192,6 +195,7 @@ pub(super) fn pushed(
             }
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -223,6 +227,7 @@ pub(super) fn pushed(
             }
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -248,6 +253,7 @@ pub(super) fn pushed(
             Done::Merged => Step::Commit,
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -274,6 +280,7 @@ pub(super) fn pushed(
             Done::Succeeded => Step::Paths,
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -297,7 +304,11 @@ pub(super) fn pushed(
         },
         Step::Paths => match done {
             Done::ParentUnreachable { .. } => unreachable!("a path query has no snapshot"),
-            Done::DocumentFiles { .. } | Done::InvalidDocuments(_) | Done::ChatFiles(_) | Done::Results { .. } => {
+            Done::DocumentFiles { .. }
+            | Done::InvalidDocuments(_)
+            | Done::ChatFiles(_)
+            | Done::Results { .. }
+            | Done::Base(_) => {
                 unreachable!("results terminal for a path query")
             }
             Done::Paths { files, goal_plan } => {

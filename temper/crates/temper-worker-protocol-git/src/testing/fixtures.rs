@@ -32,6 +32,7 @@ pub fn limits() -> Limits {
 pub fn settings() -> crate::Settings {
     crate::Settings {
         git: Some(Box::from(&b"/bin/git"[..])),
+        cp: None,
         home: Box::from(HOME),
         root: skein_io::kernel::Fd::new(3),
         prefix: 6_u64 << 60_u32,

@@ -113,7 +113,8 @@ fn the_engine_cap_for_one_slot_is_the_hand_summed_bytes() {
 
 // Answer's bound: option tag, variant tag, u64. Cut: count and sixteen length-prefixed descriptions.
 const ANSWER_STOPPED: u32 = (1 + 1 + 8) + (4 + 16 * (4 + 256));
-// Hello399 (114 + fresh1 + endpoint count4 + 64 * 4 + jobs count4 + bound20),
+// Hello399 (114 + fresh1 + endpoint count4 + 64 * 4 + jobs count4 + bound20)
+// plus length-prefixed application bytes,
 // Turn71, Answer259 (including ModelFailure.refusal) plus stopped fields, Model168
 // (larger than Call87), Unauthorized28, Limited29, AccountRefused60, and seven headers.
 // Then Logins678, two SignedOut66, ListRead96021 (read8 + tag1 + count4 + 256 rows375 + header8),
@@ -121,6 +122,7 @@ const ANSWER_STOPPED: u32 = (1 + 1 + 8) + (4 + 16 * (4 + 256));
 // Usage87, and UsageRead493 (read8 + tag1 + count4 + 8 windows59 + header8).
 // Job output adds 1,000 bytes of room plus its largest frame (begin: 32+1+4+256+8+8=309).
 const WORKER_WITHOUT_FACTS: u32 = 399
+    + (4 + 393_216)
     + 71
     + 259
     + ANSWER_STOPPED
