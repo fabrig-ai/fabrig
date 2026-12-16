@@ -60,10 +60,20 @@ pub const OWNER_SETS: protocol::OwnerSets = protocol::OwnerSets {
     sets: &[protocol::SKEIN_SET, protocol::SMITH_SET, jig_protocol_accounts::JIG_SET, temper_protocol_store::OWNER_SET],
 };
 
-/// Prepare the binary's owner texts in first-seen order (protocol/floor.md, 3).
+/// Prepare the binary's owner texts, then its worker wires, in first-seen order (protocol/floor.md, 3).
 #[must_use]
 pub fn prepare_schemas() -> Box<[skein_codec::schema::Schema]> {
-    OWNER_SETS.prepare()
+    let mut texts = List::uncapped();
+    for set in OWNER_SETS.sets {
+        for family in set.families {
+            texts.push(family.current).expect("the binary's texts fit a u32 count");
+        }
+    }
+    for text in jig_protocol_worker_wire::TEXTS {
+        texts.push(text).expect("the binary's texts fit a u32 count");
+    }
+    texts.push(temper_protocol_worker_wire::wire::TEXT).expect("the binary's texts fit a u32 count");
+    skein_codec::schema::prepare(texts.as_slice())
 }
 
 // Widen each version while the static wire row is evaluated.

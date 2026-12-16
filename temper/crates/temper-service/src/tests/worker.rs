@@ -8,9 +8,10 @@ use temper_protocol_worker_wire::v1::Record;
 fn the_workers_credential_uses_the_engines_table_entry() {
     let settings = fixtures::worker_settings();
     let payload = worker_settings::payload_limits(&fixtures::worker_limits()).unwrap();
-    let application = temper_protocol_worker_wire::application(&payload, &[]).expect("worker application");
+    let schemas = fixtures::link_setup::prepared_schemas();
+    let application = temper_protocol_worker_wire::application(&payload, schemas).expect("worker application");
     let credential = worker_settings::credential(&settings, b"worker-secret-value", application);
-    let engine = temper_engine_service::workers::application(&payload).unwrap();
+    let engine = temper_engine_service::workers::application(&payload, schemas).unwrap();
     assert_eq!(credential.application.spoken, engine.spoken);
     assert_eq!(credential.application.roots.len(), engine.roots.len());
     assert_eq!(engine.roots.len(), 9);
@@ -104,7 +105,7 @@ fn grant_sizes_take_credentials_source_names_and_generated_identities() {
     assert!(crate::workers::limits(&engine).is_none());
     worker.jig.limits.as_mut().expect("checked worker limits").hub.charter_bytes = u64::MAX;
     assert!(worker_settings::link_limits(&worker.jig, &payload, fixtures::worker_limits().peer.forges).is_none());
-    worker_settings::prepare(&worker, &fixtures::worker_agent(), &fixtures::worker_limits())
+    worker_settings::prepare(&worker, &fixtures::worker_agent(), &fixtures::worker_limits(), &[])
         .expect_err("an unrepresentable charter envelope is refused");
 }
 

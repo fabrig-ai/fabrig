@@ -244,7 +244,7 @@ fn service(inherited: &skein_world::Inherited, parameters: programs::Parameters)
     let files = ReadyWorld::files();
     let agent = temper_playground::documents::agent();
     let seeds = ReadyWorld::seeds(parameters.seed);
-    let mut start = temper_service::startup::checked_start_with_limits(
+    let start = temper_service::startup::checked_start_with_limits(
         &serde_json::to_vec(&document).expect("deployment bytes"),
         &jig_protocol_config::Directories::working(),
         &files,
@@ -256,9 +256,9 @@ fn service(inherited: &skein_world::Inherited, parameters: programs::Parameters)
         None,
         &document.jig,
         &document.limits,
+        crate::schemas::binary_schemas(),
     )
     .unwrap_or_else(|problems| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems))));
-    start.engine_mut().schemas = crate::schemas::binary_schemas();
     let mut service = temper_service::startup::from_checked(
         start,
         &files,

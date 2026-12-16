@@ -332,7 +332,7 @@ pub fn service_roots() -> Vec<StartupRoot> {
         StartupRoot { name: b"worker".as_slice().into(), path: b"worker".as_slice().into() },
     ]
 }
-/// Share the binary's parsed store texts across this process's opens.
+/// Share the binary's parsed store and wire texts across this process's starts.
 #[must_use]
 pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
     static SCHEMAS: OnceLock<Box<[skein_codec::schema::Schema]>> = OnceLock::new();
@@ -394,11 +394,11 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
         Some(b"/usr/bin/git"),
         &document.jig,
         &document.limits,
+        H::prepared_schemas().unwrap_or_else(prepared_schemas),
     )
     .unwrap_or_else(|problems| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems))));
     checked.engine_mut().demo = documents::playground(&typed_document);
     checked.engine_mut().welcome_without_box = typed_document["world_settings"]["playground"] == true;
-    checked.engine_mut().schemas = H::prepared_schemas().unwrap_or_else(prepared_schemas);
     H::configure_engine(&mut checked.engine_mut().jig, &typed_document);
     checked.engine_mut().directories =
         jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");

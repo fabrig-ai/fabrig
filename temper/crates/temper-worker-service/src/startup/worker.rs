@@ -311,9 +311,10 @@ pub fn worker_alone(
     agent: &settings::Agent,
     runtime: WorkerRuntime,
     seed: u64,
+    schemas: &[skein_codec::schema::Schema],
 ) -> Result<Service, Problems> {
     check_worker_part(&mut part, files, agent)?;
-    match Service::new(&part.worker, &part.limits, agent, files, runtime, seed) {
+    match Service::new(&part.worker, &part.limits, agent, files, runtime, seed, schemas) {
         Ok(mut service) => {
             if let Some(figures) = part.figures {
                 service.built_from(figures);

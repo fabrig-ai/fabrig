@@ -47,7 +47,7 @@ impl LinkPeer {
         agent: &crate::settings::Agent,
         own: &worker_settings::Limits,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own)
+        let prepared = worker_settings::prepare(settings, agent, own, crate::link_setup::prepared_schemas())
             .expect("channel fixture values and demands fit their bounds");
         let limits = engine_link::Limits {
             room: settings.jig.limits.as_ref().expect("checked worker limits").io.largest_room(),
@@ -74,7 +74,7 @@ impl LinkPeer {
         pipe: u32,
         room: u32,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own)
+        let prepared = worker_settings::prepare(settings, agent, own, crate::link_setup::prepared_schemas())
             .expect("channel fixture values and demands fit their bounds");
         Self {
             now: fixtures::NOW,

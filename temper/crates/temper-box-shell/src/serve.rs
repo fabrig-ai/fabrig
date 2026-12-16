@@ -260,6 +260,7 @@ pub fn prepare_with_limits(
         git.as_ref().map(|path| path.as_os_str().as_bytes()),
         part,
         &state.in_force,
+        engine::prepared_schemas(),
     );
     let mut start = match start {
         Ok(start) => start,
@@ -269,7 +270,6 @@ pub fn prepare_with_limits(
         }
     };
     start.engine_mut().build = build_name;
-    start.engine_mut().schemas = engine::prepared_schemas();
     start.engine_mut().demo = demo.as_ref().map(setup::playground);
     start.engine_mut().owned_forgejo = programs.forgejo.as_ref().map(|path| path.as_os_str().as_bytes().into());
     start.engine_mut().owned_runner = programs.runner.as_ref().map(|path| path.as_os_str().as_bytes().into());

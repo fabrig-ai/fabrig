@@ -12,7 +12,7 @@ fn worker_only_runtime_and_checks_use_the_same_composed_limits() {
         let mut agent = fixtures::startup_agent();
         agent.tool_payload = 40_960;
         let part = worker_document(bound);
-        let service = worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+        let service = worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
 
         fixtures::assert_worker_only(&service);
         let mut part = worker_document(bound);
@@ -33,7 +33,7 @@ fn explicit_short_call_inputs_refuse_every_worker_only_entrance() {
         let expected =
             call_input_lines("workers[0].limits.overrides.core.call_answer_bytes", bound, payload, 4096, 65_536);
         let found = [
-            worker_alone(worker_document(Some(bound)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7)
+            worker_alone(worker_document(Some(bound)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[])
                 .err()
                 .unwrap(),
             {
@@ -86,7 +86,7 @@ fn worker_document(bound: Option<u32>) -> WorkerPart {
 }
 fn worker_refusals(bound: u32, agent: &settings::Agent) -> [Problems; 2] {
     [
-        worker_alone(worker_document(Some(bound)), &fixtures::files(), agent, fixtures::worker_runtime(), 7)
+        worker_alone(worker_document(Some(bound)), &fixtures::files(), agent, fixtures::worker_runtime(), 7, &[])
             .err()
             .unwrap(),
         {
@@ -115,7 +115,8 @@ fn a_workers_call_answer_bound_must_hold_the_documentation_answer() {
         assert_eq!(core::str::from_utf8(&lines(&found)).unwrap(), expected);
     }
     let service =
-        worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+        worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[])
+            .unwrap();
     fixtures::assert_worker_only(&service);
 }
 
@@ -128,5 +129,5 @@ fn a_local_agents_tool_payload_must_hold_the_documentation_answer() {
         assert_eq!(core::str::from_utf8(&lines(&found)).unwrap(), expected);
     }
     agent.tool_payload = 2048;
-    worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+    worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
 }

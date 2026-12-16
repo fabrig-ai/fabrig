@@ -184,6 +184,7 @@ fn checked(document: &mut Configuration, socket: bool) -> temper_service::startu
         Some(b"/usr/bin/git"),
         &document.jig,
         &document.limits,
+        programs::prepared_schemas(),
     )
     .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
     documents::settings::seed_projects(&mut checked.engine_mut().jig, projects);

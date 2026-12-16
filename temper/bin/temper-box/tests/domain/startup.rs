@@ -624,7 +624,7 @@ fn shipped_bounds_fit_the_configured_charters_and_worker() {
             >= u64::from(agent.bounds.message_bytes)
     );
     assert!(u64::from(own.checkout.message_bytes) >= agent.host_limits.call_bytes);
-    let prepared = service::worker_settings::prepare(worker, agent, &service::limits::worker(own))
+    let prepared = service::worker_settings::prepare(worker, agent, &service::limits::worker(own), &[])
         .expect("complete worker bounds");
     // Each receiver one byte below its sender's bound fails its own rule.
     let mut short = prepared.root.clone();
@@ -741,6 +741,7 @@ fn prepare_box(
         None,
         part,
         &resolved,
+        &[],
     )
     .map_err(|why| problems_text(&why))?;
     construct_over(checked, files, Some(agent), &seeds, given)
@@ -945,7 +946,7 @@ fn the_live_github_configuration_passes_startup_admission() {
     )
     .expect("worker agent bytes");
     let agent = support::prepare_agent(bytes).agent;
-    let service = startup::worker::worker_alone(part, &files, &agent, support::admission::worker_runtime(), 7)
+    let service = startup::worker::worker_alone(part, &files, &agent, support::admission::worker_runtime(), 7, &[])
         .expect("live GitHub w1 admission");
     assert!(service.operations() > 0);
 }

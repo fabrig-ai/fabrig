@@ -92,6 +92,7 @@ fn start(room: u64, part: Option<usize>) -> Result<crate::Service, startup::Prob
         None,
         &document.jig,
         &document.own,
+        &[],
     )?;
     startup::from_checked(
         checked,
@@ -279,6 +280,7 @@ fn alone_start(
         Some(b"/usr/bin/git"),
         &document.jig,
         &document.own,
+        &[],
     )
 }
 

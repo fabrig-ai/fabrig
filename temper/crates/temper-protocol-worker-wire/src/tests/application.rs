@@ -2,7 +2,7 @@
 use super::fixtures;
 use crate::v1::Record;
 use crate::{v1, wire};
-use jig_protocol_worker_wire::Carried;
+use jig_protocol_worker_wire::{Carried, layouts::Plans};
 use skein_lib::List;
 
 #[test]
@@ -97,6 +97,35 @@ fn application_refuses_limits_past_the_wire_ceiling() {
     }
 }
 
+fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    use skein_codec::schema::{self, Schema};
+    static SCHEMAS: std::sync::OnceLock<Box<[Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| schema::prepare(&[wire::TEXT]))
+}
+
+#[test]
+fn a_missing_application_root_is_refused_with_or_without_prepared_wires() {
+    let (missing, _) = wire::TEXT.split_once("record Saved {").expect("first unsupplied root");
+    for schemas in [prepared_schemas(), &[]] {
+        let app = crate::application(&fixtures::limits(), schemas).unwrap();
+        let Err(refusal) = Plans::new(&[missing], &app.roots, schemas) else { panic!("missing root accepted") };
+        assert_eq!(refusal.as_ref(), b"wire temper-worker-wire Saved: no plan from the worker: no such root at Saved",);
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the parser's line is rendered as part of the expected diagnostic")]
+fn a_shortened_engine_text_is_refused_with_or_without_prepared_wires() {
+    let (short, _) = wire::TEXT.rsplit_once('}').expect("last record's closing brace");
+    let error = skein_codec::schema::parse(short.as_bytes()).unwrap_err();
+    let expected = format!("the engine's wire text does not parse at line {}", error.line);
+    for schemas in [prepared_schemas(), &[]] {
+        let app = crate::application(&fixtures::limits(), schemas).unwrap();
+        let refusal = Plans::new(&[short], &app.roots, schemas).unwrap_err();
+        assert_eq!(refusal.as_ref(), expected.as_bytes());
+    }
+}
+
 fn peer(worker: &skein_codec::schema::Schema) -> jig_protocol_worker_wire::layouts::Peer {
     peer_from(wire::TEXT, worker)
 }
@@ -105,7 +134,7 @@ fn peer_from(
     engine_text: &'static str,
     worker: &skein_codec::schema::Schema,
 ) -> jig_protocol_worker_wire::layouts::Peer {
-    use jig_protocol_worker_wire::layouts::{Plans, Theirs};
+    use jig_protocol_worker_wire::layouts::Theirs;
     let app = crate::application(&fixtures::limits(), &[]).unwrap();
     Plans::new(&[engine_text], &app.roots, &[])
         .unwrap()
