@@ -2,7 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [views.md](views.md).
 
-- **Not yet:** 1: an explicit template choice's preview filling each member it leaves as an omitted choice's preview does [in flight: change 41186].
 
 
 

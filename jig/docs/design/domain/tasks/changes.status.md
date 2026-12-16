@@ -2,7 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [changes.md](changes.md).
 
-- **Not yet:** 1: an amendment whose choice names no member and no account clearing the task's, leaving every member to its charter [in flight: change 41185].
 
 
 

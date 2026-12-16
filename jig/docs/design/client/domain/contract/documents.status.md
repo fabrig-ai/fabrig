@@ -2,8 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [documents.md](documents.md).
 
-- **Not yet:** 1: the task document's choice member by member, each marked where its charter gave it (`Task.charter_gave`) [in flight: change 41188].
-- **Not yet:** 1: an activity line of an amendment carrying the choice it set with its left members left, one that cleared it naming nothing [in flight: change 41187].
 
 
 

@@ -2,7 +2,6 @@
 
 2026-12-15. Where jig's code lags or departs from [configuration.md](configuration.md).
 
-- **Not yet:** 9: a template's `llm` taking `main` and `sub_agents`, and a `later`'s, each optional [in flight: change 41187].
 
 
 

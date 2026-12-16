@@ -2,8 +2,6 @@
 
 2026-12-15. Where the tree's code lags or departs from [requests.md](requests.md).
 
-- **Not yet:** 2: `Create` and `Amend` carrying a choice that leaves members on the client wire [in flight: change 41187].
-- **Not yet:** 2: `Amend` whose choice names no member and no account clearing the task's [in flight: change 41185].
 
 
 - **Not yet:** 2: `RemoveProject` of a project with a live task is admitted, not refused *live tasks* [in flight: change 628].

@@ -2,7 +2,6 @@
 
 2026-12-15. Where jig's code lags or departs from [README.md](README.md).
 
-- **Not yet:** 7, item 19: a task's choice leaving members on the client wire, each taken at its run's check from its charter [in flight: change 41187].
 
 
 
