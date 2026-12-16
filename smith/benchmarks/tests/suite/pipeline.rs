@@ -76,7 +76,12 @@ fn grading_and_archives_keep_agent_commits_and_untracked_files_outside_the_timer
         &clock,
         skein_world::end_to_end::Command {
             program: skein_scratch::paths::binary("smith-bench"),
-            arguments: vec!["attempt".into(), request.into_os_string()],
+            arguments: vec![
+                "attempt".into(),
+                request.into_os_string(),
+                "--repository".into(),
+                skein_scratch::paths::tree().into_os_string(),
+            ],
             environment: vec![
                 ("HOME".into(), root.join("user-home").into_os_string()),
                 ("PATH".into(), "/usr/bin:/bin".into()),
