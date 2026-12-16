@@ -30,7 +30,7 @@ fn prepared_values_equal_fresh_builds() {
             fixtures::channel_limits()
                 == jig_protocol_worker_link::channel_limits(&fixtures::LIMITS).expect("small channel"),
         ),
-        ("kept wires", fixtures::spoken() == wire::spoken()),
+        ("kept wires", fixtures::spoken() == wire::spoken(&[])),
         ("schema copy after changed terms", schema_after_changed_terms() == fresh_schema()),
     ] {
         assert!(equal, "prepared fixture differs from fresh build: {row}");

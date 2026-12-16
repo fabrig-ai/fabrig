@@ -2,6 +2,7 @@
 use jig_domain_link::{Form, Grant, Scheme};
 use jig_protocol_engine_workers::{Limits, PreparedWires, Worker};
 use jig_protocol_worker_wire::Record;
+use skein_codec::schema::{self, Schema};
 use skein_lib::sha256::digest;
 use skein_lib::{Duration, Secret, Writer};
 pub const WORKER_A: &[u8] = b"worker-a";
@@ -12,13 +13,21 @@ pub const SECRET_A: &[u8] = b"secret-a";
 pub const SECRET_B: &[u8] = b"secret-b";
 pub const APPLICATION_VERSION: u32 = 3;
 pub const OTHER_VERSION: u32 = 4;
+const APPLICATION_TEXT: &str = "family test-worker-wire 3\nrecord Test { value: u32 note: u8 = 0 }\n";
 
 #[must_use]
 pub fn application() -> skein_lib::List<jig_protocol_worker_wire::Spoken> {
     use jig_protocol_worker_wire::Spoken;
-    let text = "family test-worker-wire 3\nrecord Test { value: u32 note: u8 = 0 }\n";
-    let layout = skein_codec::schema::parse(text.as_bytes()).expect("test wire").fingerprints().family().digest();
-    skein_lib::List::from_boxed(Box::new([Spoken { name: "test-worker-wire", version: 3, layout, text }]))
+    let layout = schema::prepared(prepared_schemas(), APPLICATION_TEXT.as_bytes())
+        .expect("test wire")
+        .family_fingerprint()
+        .digest();
+    skein_lib::List::from_boxed(Box::new([Spoken {
+        name: "test-worker-wire",
+        version: 3,
+        layout,
+        text: APPLICATION_TEXT,
+    }]))
 }
 
 #[must_use]
@@ -169,8 +178,12 @@ pub(crate) fn engine_wires() -> PreparedWires {
     static WIRES: std::sync::OnceLock<PreparedWires> = std::sync::OnceLock::new();
     WIRES
         .get_or_init(|| {
-            PreparedWires::new(kept_wires(), jig_protocol_worker_wire::Application::opaque(application()))
-                .expect("engine fixture wires")
+            PreparedWires::new(
+                kept_wires(),
+                jig_protocol_worker_wire::Application::opaque(application()),
+                prepared_schemas(),
+            )
+            .expect("engine fixture wires")
         })
         .fresh()
 }
@@ -181,7 +194,17 @@ fn prepared_kept_wires() -> &'static skein_lib::List<jig_protocol_worker_wire::S
 fn prepared_channel() -> &'static (skein_channel::Schema, skein_lib::List<jig_protocol_worker_wire::Spoken>) {
     static CHANNEL: std::sync::OnceLock<(skein_channel::Schema, skein_lib::List<jig_protocol_worker_wire::Spoken>)> =
         std::sync::OnceLock::new();
-    CHANNEL.get_or_init(|| jig_protocol_worker_wire::schema_and_spoken(&codec()).expect("small schema and kept wires"))
+    CHANNEL.get_or_init(|| {
+        jig_protocol_worker_wire::schema_and_spoken(&codec(), prepared_schemas()).expect("small schema and kept wires")
+    })
+}
+
+fn prepared_schemas() -> &'static [Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| {
+        let texts: Vec<_> = jig_protocol_worker_wire::TEXTS.into_iter().chain([APPLICATION_TEXT]).collect();
+        schema::prepare(&texts)
+    })
 }
 #[must_use]
 pub fn peer(

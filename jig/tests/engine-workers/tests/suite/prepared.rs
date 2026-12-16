@@ -6,7 +6,7 @@ use skein_lib::List;
 
 fn fresh_statement(version: u32) -> List<wire::Wire> {
     List::from_boxed(
-        wire::spoken()
+        wire::spoken(&[])
             .iter()
             .chain(&fixtures::application())
             .map(|spoken| {
@@ -69,7 +69,7 @@ fn prepared_values_equal_fresh_builds_and_copies_are_independent() {
                 fixtures::schema() == wire::schema(&codec).expect("small schema")
             }
             Row::ChannelLimits => fixtures::channel_limits() == fresh_channel_limits(),
-            Row::KeptWires => fixtures::kept_wires() == wire::spoken(),
+            Row::KeptWires => fixtures::kept_wires() == wire::spoken(&[]),
             Row::Statement(version) => fixtures::statement(version) == fresh_statement(version),
             Row::ChangedStatementCopy => {
                 let mut changed = fixtures::statement(APPLICATION_VERSION);

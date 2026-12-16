@@ -10,6 +10,33 @@ use super::layouts::samples::{DOWN, ROOM, Shim, UP, frame as draw_frame, parse, 
 mod fixtures;
 use fixtures::{LIMITS, Layouts, Payloads, parts, turn, window};
 
+#[test]
+fn prepared_engine_texts_derive_the_same_plans_without_parsing_again() {
+    use skein_codec::schema::Schema;
+    use std::sync::OnceLock;
+
+    static ALL: OnceLock<Box<[Schema]>> = OnceLock::new();
+    static BASE: OnceLock<Box<[Schema]>> = OnceLock::new();
+    let layouts = Layouts::new();
+    let schemas = ALL.get_or_init(|| skein_codec::schema::prepare(&fixtures::TEXTS));
+    let partial = BASE.get_or_init(|| skein_codec::schema::prepare(&crate::TEXTS));
+    let mut fresh = Layouts::plans();
+    let mut prepared = Layouts::plans_with(schemas);
+    assert_eq!(fresh.engine_parses(), 5);
+    assert_eq!(prepared.engine_parses(), 0);
+    assert_eq!(Layouts::plans_with(partial).engine_parses(), 1);
+    for (worker, same) in [(&layouts.engine, true), (&layouts.worker, false)] {
+        let theirs = worker.each_ref().map(stated);
+        let expected = fresh.judge(&theirs).expect("fresh engine admits the worker");
+        let actual = prepared.judge(&theirs).expect("prepared engine admits the worker");
+        assert_eq!(actual.same(), same);
+        assert_eq!(actual.same(), expected.same());
+        assert!(actual.same_passes(&expected));
+        assert_eq!(actual.gaps(), expected.gaps());
+        assert_eq!(prepared.fit_table(&actual, &LIMITS), fresh.fit_table(&expected, &LIMITS));
+    }
+}
+
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
@@ -170,7 +197,7 @@ fn an_older_layout_refuses_each_output_kind_by_its_variant() {
     let older = parse(&text);
     let current = parse(crate::SCHEMA);
     let mut to_older_worker =
-        Plans::new(&[crate::SCHEMA], &List::uncapped()).unwrap().judge(&[stated(&older)]).unwrap();
+        Plans::new(&[crate::SCHEMA], &List::uncapped(), &[]).unwrap().judge(&[stated(&older)]).unwrap();
     for (kind, name, words, body) in [
         (
             Kind::OutputKept,
@@ -217,7 +244,7 @@ fn an_older_layout_refuses_each_output_kind_by_its_variant() {
 #[test]
 fn assignment_parts_gap_uses_the_untranslated_refusal_words() {
     let worker = parse(&replace(crate::SCHEMA, "    parts: bytes 134217728 = 0x\n", ""));
-    let mut peer = Plans::new(&[crate::SCHEMA], &List::uncapped())
+    let mut peer = Plans::new(&[crate::SCHEMA], &List::uncapped(), &[])
         .expect("current text")
         .judge(&[stated(&worker)])
         .expect("the worker's layout can connect");
@@ -372,7 +399,7 @@ fn a_derived_pieces_layout_does_not_cross() {
 fn a_part_without_a_root_crosses_as_written() {
     let layouts = Layouts::new();
     let ([engine, ..], [worker, ..]) = (&layouts.engine, &layouts.worker);
-    let mut peer = Plans::new(&[crate::SCHEMA], &List::uncapped())
+    let mut peer = Plans::new(&[crate::SCHEMA], &List::uncapped(), &[])
         .expect("no application roots")
         .judge(&[stated(worker)])
         .expect("frame plans");
@@ -412,7 +439,7 @@ fn written_whole_frames_lend_and_accept_the_kind_tag_with_the_body() {
         let layout = worker.layout(root, &[]).expect("whole frame layout").digest();
         entries.push(Written { wire: crate::wire::FAMILY, declaration, layout }).expect("one entry per direction");
     }
-    let mut peer = Plans::with_written(&[crate::SCHEMA], &List::uncapped(), &entries)
+    let mut peer = Plans::with_written(&[crate::SCHEMA], &List::uncapped(), &entries, &[])
         .expect("engine text")
         .judge(&[stated(&worker)])
         .expect("both written directions, with a kind table");

@@ -48,5 +48,5 @@ pub(crate) fn matching(schemas: &[Schema], text: &[u8]) -> Option<usize> {
 }
 
 pub(crate) fn find<'a>(prepared: &'a [Schema], text: &[u8]) -> Option<&'a Schema> {
-    prepared.get(matching(prepared, text)?)
+    schema::prepared(prepared, text)
 }

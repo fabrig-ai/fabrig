@@ -187,8 +187,8 @@ fn programs_valid(programs: &[settings::Program]) -> bool {
 
 /// The worker's current texts and application roots, in opening order.
 pub(crate) fn wires(limits: &v1::Limits) -> Result<Wires, v1::Problem> {
-    let application = payload::application(limits)?;
-    Ok(Wires { jig: jig_protocol_worker_wire::spoken(), application })
+    let application = payload::application(limits, &[])?;
+    Ok(Wires { jig: jig_protocol_worker_wire::spoken(&[]), application })
 }
 
 /// The application's wire is part of every worker's statement (protocol/wires.md, 4).

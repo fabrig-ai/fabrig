@@ -8,7 +8,7 @@ use temper_protocol_worker_wire::v1::Record;
 fn the_workers_credential_uses_the_engines_table_entry() {
     let settings = fixtures::worker_settings();
     let payload = worker_settings::payload_limits(&fixtures::worker_limits()).unwrap();
-    let application = temper_protocol_worker_wire::application(&payload).expect("worker application");
+    let application = temper_protocol_worker_wire::application(&payload, &[]).expect("worker application");
     let credential = worker_settings::credential(&settings, b"worker-secret-value", application);
     let engine = temper_engine_service::workers::application(&payload).unwrap();
     assert_eq!(credential.application.spoken, engine.spoken);

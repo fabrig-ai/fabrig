@@ -12,7 +12,7 @@ const APP: &str = "family convert-test-app 1
     enum Shape { common, engine_only }
     record Down { shape: Shape number: u16 engine_note: u32 = 7 }
     record Up { shape: Shape number: u16 engine_note: u64 = 7 }";
-const TEXTS: [&str; 5] =
+pub(super) const TEXTS: [&str; 5] =
     [crate::SCHEMA, smith_channel::PIECES_SCHEMA, smith_charter::SCHEMA, smith_transcript::SCHEMA, APP];
 
 pub(super) const LIMITS: wire::Limits = wire::Limits {
@@ -57,6 +57,10 @@ impl Layouts {
     }
 
     pub fn plans() -> Plans {
+        Self::plans_with(&[])
+    }
+
+    pub fn plans_with(prepared: &'static [Schema]) -> Plans {
         let mut roots = List::with_capacity(9);
         for (carried, declaration) in [
             (Carried::Items, "Down"),
@@ -71,7 +75,7 @@ impl Layouts {
         ] {
             roots.push(Root { carried, wire: "convert-test-app", declaration }).expect("one root per part");
         }
-        Plans::new(&TEXTS, &roots).expect("engine texts and roots")
+        Plans::with_written(&TEXTS, &roots, &List::uncapped(), prepared).expect("engine texts and roots")
     }
 
     pub fn peer(&self) -> Peer {

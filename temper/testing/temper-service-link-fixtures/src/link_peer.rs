@@ -97,14 +97,15 @@ impl LinkPeer {
                             .expect("channel fixture values and demands fit their bounds"),
                     )),
                 }]),
-                jig_protocol_worker_wire::spoken(),
+                jig_protocol_worker_wire::spoken(&[]),
                 {
                     let mut wires = List::with_capacity(1);
                     wires
-                        .push(temper_protocol_worker_wire::spoken())
+                        .push(temper_protocol_worker_wire::spoken(&[]))
                         .expect("channel fixture values and demands fit their bounds");
                     jig_protocol_worker_wire::Application::opaque(wires)
                 },
+                &[],
             )
             .expect("channel fixture values and demands fit their bounds"),
             out: Queue::with_capacity(64),

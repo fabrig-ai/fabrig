@@ -44,8 +44,8 @@ pub struct Wire {
 /// The engine's worker wire names and layouts in statement order.
 #[must_use]
 pub fn wires() -> List<Wire> {
-    let jig = jig_protocol_worker_wire::spoken();
-    let temper = temper_protocol_worker_wire::spoken();
+    let jig = jig_protocol_worker_wire::spoken(&[]);
+    let temper = temper_protocol_worker_wire::spoken(&[]);
     let mut wires = List::with_capacity(jig.len().checked_add(1).expect("one more wire"));
     for wire in &jig {
         wires.push(Wire { name: wire.name, layout: wire.layout }).expect("one slot per wire");
@@ -242,8 +242,9 @@ mod sizing_tests {
 
     #[test]
     fn the_display_table_lists_spoken_names_and_layouts_in_order() {
-        let jig = jig_protocol_worker_wire::spoken();
-        let application = temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS).unwrap();
+        let jig = jig_protocol_worker_wire::spoken(&[]);
+        let application =
+            temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS, &[]).unwrap();
         let table = super::wires();
         let mut entries = table.iter();
         for spoken in jig.iter().chain(&application.spoken) {
@@ -257,8 +258,8 @@ mod sizing_tests {
     fn the_kept_table_lists_frozen_versions_then_the_contract() {
         use temper_engine_smith::wire as contract;
 
-        let jig = jig_protocol_worker_wire::spoken();
-        let temper = temper_protocol_worker_wire::spoken();
+        let jig = jig_protocol_worker_wire::spoken(&[]);
+        let temper = temper_protocol_worker_wire::spoken(&[]);
         let mut kept = super::WIRES.iter();
         for spoken in jig.iter().chain([&temper]) {
             let entry = kept.next().expect("a kept version for each worker wire");

@@ -6,9 +6,20 @@ use skein_codec::schema::{Shape, VariantIx};
 #[test]
 fn prepared_tables_equal_the_separate_schema_and_statement() {
     let limits = super::fixtures::LIMITS;
-    let (schema, spoken) = crate::schema_and_spoken(&limits).expect("prepared tables");
+    let prepared = skein_codec::schema::prepare(&crate::TEXTS);
+    let (schema, spoken) = crate::schema_and_spoken(&limits, &prepared).expect("prepared tables");
+    assert_eq!(crate::schema_and_spoken(&limits, &[]), Ok((schema.clone(), spoken.clone())));
     assert_eq!(schema, crate::schema(&limits).expect("separate schema"));
-    assert_eq!(spoken, crate::spoken());
+    assert_eq!(spoken, crate::spoken(&[]));
+}
+
+#[test]
+fn prepared_texts_do_not_skip_kind_bounds() {
+    let prepared = skein_codec::schema::prepare(&crate::TEXTS);
+    let limits = crate::v22::Limits { turn_body: u32::MAX, ..super::fixtures::LIMITS };
+    for schemas in [&[][..], &*prepared] {
+        assert_eq!(crate::schema_and_spoken(&limits, schemas).err(), Some(crate::Overflow::Body));
+    }
 }
 
 fn record(kind: Kind) -> &'static [u8] {

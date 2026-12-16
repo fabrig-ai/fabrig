@@ -1062,7 +1062,7 @@ mod tests {
     #[test]
     fn a_process_builds_fresh_hellos_until_sources_admits_one() {
         let mut link =
-            Component::new(&fixtures::LIMITS, wire::spoken(), fixtures::credential(), 1).expect("worker link");
+            Component::new(&fixtures::LIMITS, wire::spoken(&[]), fixtures::credential(), 1).expect("worker link");
         for why in [Loss::Fault, Loss::Closed(Closed::RefusedPeer(wire::Reason::NotAdmitted.code()))] {
             open(&mut link);
             assert!(link.hello_record(fixtures::hello()).fresh);

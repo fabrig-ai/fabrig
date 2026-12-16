@@ -8,6 +8,7 @@ use jig_protocol_config::{self as config, Path, Problems, What};
 use jig_protocol_worker_wire::Part;
 pub use jig_protocol_worker_wire::convert::Converting;
 use skein_channel::{Lower, LowerEvent};
+use skein_codec::schema::Schema;
 use skein_io as io;
 use skein_lib::{Duration, List, Map, Queue, Time, Token, stream};
 
@@ -139,8 +140,9 @@ impl Workers {
         tokens: Tokens,
         application: jig_protocol_worker_wire::Application,
         limits: &Limits,
+        prepared: &'static [Schema],
     ) -> Result<Self, Problems> {
-        Self::build(config, tokens, application, limits, None)
+        Self::build(config, tokens, application, limits, None, prepared)
     }
     /// Constructs a fresh host with the immutable full channel table prepared for these limits.
     pub fn with_schema(
@@ -149,8 +151,9 @@ impl Workers {
         application: jig_protocol_worker_wire::Application,
         limits: &Limits,
         schema: skein_channel::Schema,
+        prepared: &'static [Schema],
     ) -> Result<Self, Problems> {
-        Self::build(config, tokens, application, limits, Some(schema))
+        Self::build(config, tokens, application, limits, Some(schema), prepared)
     }
     /// Constructs a fresh host without parsing its prepared wire texts again.
     pub fn with_prepared_wires(
@@ -170,14 +173,15 @@ impl Workers {
         application: jig_protocol_worker_wire::Application,
         limits: &Limits,
         schema: Option<skein_channel::Schema>,
+        prepared: &'static [Schema],
     ) -> Result<Self, Problems> {
         let codec = jig_protocol_worker_wire::sizes::limits(&limits.sizes).ok_or(invalid(What::Bound))?;
         let (schema, spoken) = match schema {
-            Some(schema) => (schema, jig_protocol_worker_wire::spoken()),
-            None => jig_protocol_worker_wire::schema_and_spoken(&codec).or(Err(invalid(What::Bound)))?,
+            Some(schema) => (schema, jig_protocol_worker_wire::spoken(prepared)),
+            None => jig_protocol_worker_wire::schema_and_spoken(&codec, prepared).or(Err(invalid(What::Bound)))?,
         };
-        let component =
-            Component::with_schema(limits, Box::new([]), spoken, application, schema).or(Err(invalid(What::Bound)))?;
+        let component = Component::with_schema(limits, Box::new([]), spoken, application, schema, prepared)
+            .or(Err(invalid(What::Bound)))?;
         Self::from_component(config, tokens, limits, component)
     }
     fn from_component(

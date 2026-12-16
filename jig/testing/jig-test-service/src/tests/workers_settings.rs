@@ -106,7 +106,7 @@ fn opening(driven: &mut Driven, connection: Token, secret: &[u8]) -> (Option<u16
     let limits = crate::limits::small(&config.limits).workers;
     let codec = wire::sizes::limits(&limits.sizes).unwrap();
     let mut wires = List::with_capacity(codec.credential_wires);
-    for spoken in wire::spoken().into_boxed() {
+    for spoken in wire::spoken(&[]).into_boxed() {
         wires
             .push(wire::Wire {
                 name: spoken.name.as_bytes().into(),

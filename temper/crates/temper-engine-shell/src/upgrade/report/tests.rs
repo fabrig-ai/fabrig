@@ -504,9 +504,9 @@ fn rehearsal() -> Report {
 }
 
 pub(super) fn configured() -> Workers {
-    let jig = jig_protocol_worker_wire::spoken();
+    let jig = jig_protocol_worker_wire::spoken(&[]);
     let application =
-        temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS).expect("application");
+        temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS, &[]).expect("application");
     Workers {
         defaults: List::from_boxed(Box::new([kept_worker(1, "w1", false), kept_worker(2, "w2", false)])),
         room: 4096,
@@ -706,7 +706,7 @@ fn drop_worker_fields(opening: &mut WorkerOpening, fields: &[(&str, &str)]) {
 }
 
 fn worker_layout_hex() -> String {
-    let layout = temper_protocol_worker_wire::wire::layout();
+    let layout = temper_protocol_worker_wire::wire::layout(&[]);
     let prefix = layout[..8].try_into().expect("eight layout bytes");
     format!("{:016x}", u64::from_be_bytes(prefix))
 }

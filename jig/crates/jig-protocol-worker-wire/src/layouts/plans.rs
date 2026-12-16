@@ -17,6 +17,8 @@ const WIRE_TEXT: usize = 65_536;
 pub struct Plans {
     wires: List<EngineWire>,
     current: Option<Box<CurrentBounds>>,
+    #[cfg(test)]
+    engine_parses: u32,
 }
 
 #[derive(Debug)]
@@ -29,12 +31,37 @@ struct CurrentBounds {
 struct EngineWire {
     name: Box<str>,
     layout: [u8; 32],
-    schema: Schema,
+    text: EngineText,
     needs: List<Need>,
     written: List<Written>,
     known: Queue<Cached>,
     #[cfg(test)]
     derivations: u32,
+}
+
+#[derive(Clone, Debug)]
+enum EngineText {
+    Prepared(&'static Schema),
+    Parsed(Box<Schema>),
+}
+
+impl EngineText {
+    fn parse(text: &[u8]) -> Result<Self, Box<[u8]>> {
+        match schema::parse(text) {
+            Ok(schema) => Ok(Self::Parsed(Box::new(schema))),
+            Err(error) => Err(words::join(
+                &[b"the engine's wire text does not parse at line ", Decimal::of(u64::from(error.line)).as_bytes()],
+                256,
+            )),
+        }
+    }
+
+    fn schema(&self) -> &Schema {
+        match self {
+            Self::Prepared(schema) => schema,
+            Self::Parsed(schema) => schema,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -59,31 +86,32 @@ struct Cached {
 }
 
 impl Plans {
-    /// Parses the engine's texts in order and checks its application's roots.
-    pub fn new(texts: &[&'static str], roots: &List<Root>) -> Result<Plans, Box<[u8]>> {
-        Self::with_written(texts, roots, &List::uncapped())
+    /// Reads the engine's texts in order and checks its application's roots.
+    pub fn new(texts: &[&'static str], roots: &List<Root>, prepared: &'static [Schema]) -> Result<Plans, Box<[u8]>> {
+        Self::with_written(texts, roots, &List::uncapped(), prepared)
     }
 
-    /// Parses engine texts and checks the roots and written entries against them.
+    /// Borrows prepared engine schemas, parses the rest, and checks roots and written entries.
     pub fn with_written(
         texts: &[&'static str],
         roots: &List<Root>,
         written: &List<Written>,
+        prepared: &'static [Schema],
     ) -> Result<Self, Box<[u8]>> {
         let mut wires = List::uncapped();
+        #[cfg(test)]
+        let mut engine_parses = 0_u32;
         for text in texts {
-            let schema = match schema::parse(text.as_bytes()) {
-                Ok(schema) => schema,
-                Err(error) => {
-                    return Err(words::join(
-                        &[
-                            b"the engine's wire text does not parse at line ",
-                            Decimal::of(u64::from(error.line)).as_bytes(),
-                        ],
-                        256,
-                    ));
+            let text = if let Some(schema) = schema::prepared(prepared, text.as_bytes()) {
+                EngineText::Prepared(schema)
+            } else {
+                #[cfg(test)]
+                {
+                    engine_parses = engine_parses.checked_add(1).expect("engine parse count fits");
                 }
+                EngineText::parse(text.as_bytes())?
             };
+            let schema = text.schema();
             let name = table::text(schema.spelled(schema.family()));
             for earlier in &wires {
                 let earlier: &EngineWire = earlier;
@@ -91,12 +119,12 @@ impl Plans {
                     return Err(words::wire(name, &[b": stated twice"]));
                 }
             }
-            let layout = schema.fingerprints().family().digest();
+            let layout = schema.family_fingerprint().digest();
             let mut needs = List::uncapped();
             if name == wire::FAMILY {
                 for mode in [Mode::Read, Mode::Keep] {
                     let (_, declaration) = table::direction(mode);
-                    add_need(name, &schema, &mut needs, Need { declaration, value: Value::Frame, mode })?;
+                    add_need(name, schema, &mut needs, Need { declaration, value: Value::Frame, mode })?;
                 }
             }
             for (nested, mode) in [
@@ -108,14 +136,14 @@ impl Plans {
             ] {
                 let (family, declaration) = nested.site();
                 if name == family {
-                    add_need(name, &schema, &mut needs, Need { declaration, value: Value::Part(nested), mode })?;
+                    add_need(name, schema, &mut needs, Need { declaration, value: Value::Part(nested), mode })?;
                 }
             }
             wires
                 .push(EngineWire {
                     name: Box::from(name),
                     layout,
-                    schema,
+                    text,
                     needs,
                     written: List::uncapped(),
                     known: Queue::with_capacity(MAX_TEXTS),
@@ -132,7 +160,7 @@ impl Plans {
                     let mode = if nested.crosses(Mode::Read) { Mode::Read } else { Mode::Keep };
                     add_need(
                         &wire.name,
-                        &wire.schema,
+                        wire.text.schema(),
                         &mut wire.needs,
                         Need { declaration: root.declaration, value: Value::Part(nested), mode },
                     )?;
@@ -148,7 +176,7 @@ impl Plans {
             let Some(wire) = engine_wire(&mut wires, entry.wire) else {
                 return Err(words::wire(entry.wire, &[b": the engine's written entry names an unspoken wire"]));
             };
-            if wire.schema.find(entry.declaration.as_bytes()).is_none() {
+            if wire.text.schema().find(entry.declaration.as_bytes()).is_none() {
                 return Err(words::wire(
                     entry.wire,
                     &[b": no declaration ", entry.declaration.as_bytes(), b" for the written entry"],
@@ -164,10 +192,20 @@ impl Plans {
             }
             wire.written.push(*entry).expect("one slot per written entry");
         }
-        Ok(Plans { wires, current: None })
+        Ok(Plans {
+            wires,
+            current: None,
+            #[cfg(test)]
+            engine_parses,
+        })
     }
 
-    /// Copies the validated engine texts and roots for a new engine with empty caches.
+    #[cfg(test)]
+    pub(crate) const fn engine_parses(&self) -> u32 {
+        self.engine_parses
+    }
+
+    /// Reuses the validated engine texts and roots for a new engine with empty caches.
     #[must_use]
     pub fn fresh(&self) -> Self {
         let mut wires = List::with_capacity(self.wires.len());
@@ -176,7 +214,7 @@ impl Plans {
                 .push(EngineWire {
                     name: wire.name.clone(),
                     layout: wire.layout,
-                    schema: wire.schema.clone(),
+                    text: wire.text.clone(),
                     needs: wire.needs.clone(),
                     written: wire.written.clone(),
                     known: Queue::with_capacity(MAX_TEXTS),
@@ -185,7 +223,12 @@ impl Plans {
                 })
                 .expect("one engine wire per prepared wire");
         }
-        Plans { wires, current: None }
+        Plans {
+            wires,
+            current: None,
+            #[cfg(test)]
+            engine_parses: 0,
+        }
     }
 
     /// Fits the worker's kinds. Workers at the engine's frame layout share
@@ -388,6 +431,7 @@ impl EngineWire {
     }
 
     fn derive(&mut self, worker: Schema) -> Result<Derived, Box<[u8]>> {
+        let engine_schema = self.text.schema();
         let mut passes = List::with_capacity(self.needs.len());
         let mut has_written = false;
         for need in &self.needs {
@@ -396,8 +440,8 @@ impl EngineWire {
                 self.derivations = self.derivations.checked_add(1).expect("test derivations fit");
             }
             if need.value == Value::Part(Nested::Carried(crate::Carried::Guides)) {
-                let engine = self.schema.find(need.declaration.as_bytes()).expect("checked application root");
-                if other_root(&self.schema, engine, &worker).is_none() {
+                let engine = engine_schema.find(need.declaration.as_bytes()).expect("checked application root");
+                if other_root(engine_schema, engine, &worker).is_none() {
                     // Workers before guide reports cannot send this optional part.
                     continue;
                 }
@@ -415,14 +459,14 @@ impl EngineWire {
             if has_written {
                 written = Some(Box::new(Texts {
                     wire: self.name.clone(),
-                    engine: self.schema.clone(),
+                    engine: engine_schema.clone(),
                     worker: worker.clone(),
                 }));
             }
-            Some(table::Frames::new(&self.schema, worker, read.passing.plan(), keep.passing.plan().is_none())?)
+            Some(table::Frames::new(engine_schema, worker, read.passing.plan(), keep.passing.plan().is_none())?)
         } else {
             if has_written {
-                written = Some(Box::new(Texts { wire: self.name.clone(), engine: self.schema.clone(), worker }));
+                written = Some(Box::new(Texts { wire: self.name.clone(), engine: engine_schema.clone(), worker }));
             }
             None
         };
@@ -430,8 +474,9 @@ impl EngineWire {
     }
 
     fn between(&self, worker: &Schema, need: Need) -> Result<Pass, Box<[u8]>> {
-        let engine = self.schema.find(need.declaration.as_bytes()).expect("engine roots are checked at construction");
-        let Some(worker_root) = other_root(&self.schema, engine, worker) else {
+        let engine_schema = self.text.schema();
+        let engine = engine_schema.find(need.declaration.as_bytes()).expect("engine roots are checked at construction");
+        let Some(worker_root) = other_root(engine_schema, engine, worker) else {
             return Err(words::no_plan(
                 &self.name,
                 need.declaration,
@@ -444,8 +489,8 @@ impl EngineWire {
         let engine = schema::Root { decl: engine, variant: None };
         let worker_root = schema::Root { decl: worker_root, variant: None };
         let (source, old, target, new) = match need.mode {
-            Mode::Read => (worker, worker_root, &self.schema, engine),
-            Mode::Keep => (&self.schema, engine, worker, worker_root),
+            Mode::Read => (worker, worker_root, engine_schema, engine),
+            Mode::Keep => (engine_schema, engine, worker, worker_root),
         };
         let pass = match Plan::between(need.mode, source, old, &[], target, new, &[]) {
             Ok(plan) => Passing::Plan(plan),

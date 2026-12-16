@@ -9,9 +9,10 @@ pub const WORKER_B: &[u8] = b"worker-b";
 pub const SECRET_A: &[u8] = b"secret-a";
 pub const SECRET_B: &[u8] = b"secret-b";
 pub const APPLICATION_VERSION: u32 = 3;
+pub(super) const APPLICATION_TEXT: &str = "family test-worker-wire 3\nrecord Test { value: u32 note: u8 = 0 }\n";
 pub fn application() -> skein_lib::List<jig_protocol_worker_wire::Spoken> {
     use jig_protocol_worker_wire::Spoken;
-    let text = "family test-worker-wire 3\nrecord Test { value: u32 note: u8 = 0 }\n";
+    let text = APPLICATION_TEXT;
     let layout = skein_codec::schema::parse(text.as_bytes()).expect("test wire").fingerprints().family().digest();
     skein_lib::List::from_boxed(Box::new([Spoken { name: "test-worker-wire", version: 3, layout, text }]))
 }
@@ -19,7 +20,7 @@ pub fn application() -> skein_lib::List<jig_protocol_worker_wire::Spoken> {
 pub fn statement(version: u32) -> skein_lib::List<jig_protocol_worker_wire::Wire> {
     use jig_protocol_worker_wire as wire;
     let mut wires = skein_lib::List::with_capacity(wire::CEILINGS.credential_wires);
-    for spoken in wire::spoken().iter().chain(&application()) {
+    for spoken in wire::spoken(&[]).iter().chain(&application()) {
         let (layout, text) = if spoken.name == "test-worker-wire" && version != APPLICATION_VERSION {
             ([0; 32], b"not a schema".as_slice())
         } else {
@@ -93,8 +94,9 @@ pub fn component() -> Component {
     Component::new(
         &LIMITS,
         workers(),
-        jig_protocol_worker_wire::spoken(),
+        jig_protocol_worker_wire::spoken(&[]),
         jig_protocol_worker_wire::Application::opaque(application()),
+        &[],
     )
     .expect("small component")
 }

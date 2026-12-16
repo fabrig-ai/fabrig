@@ -2055,7 +2055,7 @@ mod prepared_tests {
         let limits = fixtures::worker_limits();
         let files = fixtures::worker_files();
         let mut prepared = crate::worker_settings::prepare(&settings, &agent, &limits).expect("prepared bounds");
-        assert_eq!(prepared.wires.jig, wire::spoken());
+        assert_eq!(prepared.wires.jig, wire::spoken(&[]));
         // A distinct equivalent text proves construction uses the prepared description, not a fresh one.
         let application = prepared.wires.application.spoken.get_mut(0).expect("application wire");
         application.text = format!("{SCHEMA}\n").leak();

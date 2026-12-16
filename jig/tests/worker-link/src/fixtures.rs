@@ -118,7 +118,7 @@ pub fn spoken() -> List<wire::Spoken> {
 }
 fn prepared_spoken() -> &'static List<wire::Spoken> {
     static SPOKEN: std::sync::OnceLock<List<wire::Spoken>> = std::sync::OnceLock::new();
-    SPOKEN.get_or_init(wire::spoken)
+    SPOKEN.get_or_init(|| wire::spoken(&[]))
 }
 fn peer(schema: skein_channel::Schema) -> skein_fake_channel::ScriptedPeer {
     skein_fake_channel::ScriptedPeer::new(schema, skein_channel::Role::Responder, engine_channel_limits(), Box::new([]))

@@ -86,6 +86,7 @@ mod opening {
             fixtures::LIMITS.room,
             &limits,
             statement,
+            &[],
         )
     }
 

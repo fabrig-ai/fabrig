@@ -12,7 +12,7 @@ fn the_link_s_credential_names_temper_s_wire() {
     let wires = worker_settings::wires(&payload).unwrap();
     let credential = worker_settings::credential(&settings, secret, wires.application);
     assert_eq!(credential.application.spoken.len(), 1);
-    assert_eq!(credential.application.spoken.get(0), Some(&temper_protocol_worker_wire::spoken()));
+    assert_eq!(credential.application.spoken.get(0), Some(&temper_protocol_worker_wire::spoken(&[])));
     assert_eq!(credential.secret.expose(), b"worker-secret-value");
     assert_eq!(credential.name.as_ref(), b"worker-a");
 }

@@ -17,7 +17,7 @@ use temper_protocol_worker_wire::v1::Record;
 /// Temper's roots and spoken entry, without constructing the other
 /// families in the engine's statement (temper/docs/design/protocol/wires.md, 4 and 10).
 pub fn application(limits: &wire::Limits) -> Result<jig_protocol_worker_wire::Application, wire::Problem> {
-    temper_protocol_worker_wire::application(limits)
+    temper_protocol_worker_wire::application(limits, &[])
 }
 
 // The service calls the wire owner's function before taking another output
@@ -114,7 +114,7 @@ impl Workers {
         };
         let application = application(&encoding.limits).or(Err(kit::host::invalid(What::Bound)))?;
         let roots = application.roots.clone();
-        let host = kit::host::Workers::new(config, tokens, application, limits)?;
+        let host = kit::host::Workers::new(config, tokens, application, limits, &[])?;
         let mut table = crate::forges::Forges::with_capacity(own.forge.forges);
         for forge in forges {
             assert!(table.insert(forge), "unique fixture forges");

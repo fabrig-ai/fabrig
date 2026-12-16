@@ -98,12 +98,13 @@ impl LinkPeer {
                         fixtures::worker_files().contents(b"worker-secret").unwrap(),
                     )),
                 }]),
-                jig_protocol_worker_wire::spoken(),
+                jig_protocol_worker_wire::spoken(&[]),
                 {
                     let mut wires = List::with_capacity(1);
-                    wires.push(temper_protocol_worker_wire::spoken()).unwrap();
+                    wires.push(temper_protocol_worker_wire::spoken(&[])).unwrap();
                     jig_protocol_worker_wire::Application::opaque(wires)
                 },
+                &[],
             )
             .unwrap(),
             out: Queue::with_capacity(64),
