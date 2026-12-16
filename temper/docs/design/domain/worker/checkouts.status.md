@@ -30,7 +30,6 @@ saved start overtaken by a repair remains deferred (`../forge/README.md`, sectio
 
 - **Not yet:** the whole document and `README.md`, 8: git's invocations in contained process trees;
   `temper-worker-protocol-git` runs them as plain child processes.
-- **Not yet:** 2 and 4: the cache keeps, for each workspace, a store for each repository and one for its documents, none for a base's update, sets aside a store with no regard to a base, and counts no base's git directory. [in flight: change 41481]
 - **Departs:** the whole document and `README.md`, 8: with `TEMPER_INTERNAL_WORKSPACE_REUSE` in the worker's
   environment at its start, a workspace stays as it is between workstreams and
   across a restart; unset, which is the default and the only shipped form,
