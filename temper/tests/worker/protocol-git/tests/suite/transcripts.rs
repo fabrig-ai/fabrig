@@ -110,6 +110,21 @@ fn the_version_transcript_parses_as_at_least_two_forty_one() {
     }
 }
 #[test]
+fn the_copied_index_preserves_the_checkout_and_delivers_the_edit() {
+    let path = skein_scratch::paths::tree().join("tests/worker/protocol-git/facts.txt");
+    let facts = std::fs::read_to_string(path).expect("recorded git facts");
+    for name in [
+        "copy-keeps-unchanged-mtimes",
+        "copy-writes-changed-and-removes-deleted",
+        "copy-stages-nothing",
+        "copy-status-is-clean",
+        "copy-commits-an-edit-within-the-refresh-second",
+    ] {
+        assert!(facts.lines().any(|line| line.strip_prefix("holds ") == Some(name)), "{name} must hold:\n{facts}");
+    }
+}
+
+#[test]
 fn mutated_outputs_parse_to_none_never_to_another_value() {
     let mut mutations = transcripts::MutationBatch::default();
     for (case, expected) in FETCHES {
