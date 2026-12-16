@@ -11,7 +11,6 @@
   - 13: receipts from supplied completions, the scratch root over the
     test tree and smith's check from a supplied receipt. [in flight:
     change 14074]
-  - 5.1: the crate's directory is compiled in from `CARGO_MANIFEST_DIR`, so every command finds it whether it needs it or not. [in flight: change 41369]
 - **Departs:**
   - 5.3: the harness names the OpenAI tier table `codex`
     (`benchmarks/src/agent/mod.rs`, `Provider::Codex`, and every suite's
