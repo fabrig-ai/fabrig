@@ -6,4 +6,4 @@
 - **Not yet:** 2, by plan `forge-polls-quiet`: a tier polls its run in
   flight every `poll`, not at the client's `poll_at`.
 - **Not yet:** 2: a landing branch no tier, goal or change names is not
-  followed.
+  followed. [in flight: change 41705]
