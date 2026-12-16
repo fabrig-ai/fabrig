@@ -5,7 +5,7 @@ use skein_lib::bytes;
 
 const PROJECT: u32 = 5; // The forge tests' adopted home.
 const PARTS: u32 = 1; // Exits is a single part.
-const STOCK_MILESTONE: &[u8] = b"- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. ";
+const STOCK_MILESTONE: &[u8] = b"- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Accepting it lands what you made through `land` first, then starts the work. ";
 const BATCH: &[u8] = b"- `batch`, a delegate exit: Batch. ";
 const GOALS: &[u8] = b"` first: a line `## name: Title` for each; straight under it, before its words, \
     `After: name, name` where it waits for goals above it";
@@ -123,7 +123,7 @@ fn ordinary_exits_keep_their_words_in_both_budget_modes() {
 
 #[test]
 fn stock_exits_fit_and_keep_their_byte_bound() {
-    const STOCK_ON_BYTES: u32 = 731; // Four stock exit lines, with the goals and Budget instructions.
+    const STOCK_ON_BYTES: u32 = 885; // Four stock exit lines, with the goals and Budget instructions.
     const SHORT: u32 = STOCK_ON_BYTES - 1;
     let d = domain();
     for (limit, kept, omitted) in

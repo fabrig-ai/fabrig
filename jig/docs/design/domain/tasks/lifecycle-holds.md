@@ -21,7 +21,8 @@
   - *permanent until something on a system changes:* a resource missing,
     an identity refused, an assignment its host found invalid, a brief
     whose system answers wrongly or whose required section cannot fit
-    (../engine/briefs.md, 1.1);
+    (../engine/briefs.md, 1.1), a job whose named worker can never take
+    it (../engine/fleet.md, 2);
   - *the run's own:* it reported failing;
   - *the agent's:* it crashed, broke its channel's rules, stalled;
   - *lost:* its host went away;

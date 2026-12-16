@@ -210,7 +210,9 @@ pub fn latest(driver: &Driver, task: u64) -> engine::Assignment {
         .iter()
         .rev()
         .find_map(|d| match d {
-            engine::Delivery::Assigned { assignment, .. } if assignment.task == task => Some(assignment.clone()),
+            engine::Delivery::Assigned { assignment, .. } if assignment.task == task => {
+                Some(assignment.as_ref().clone())
+            }
             _ => None,
         })
         .expect("task assigned")

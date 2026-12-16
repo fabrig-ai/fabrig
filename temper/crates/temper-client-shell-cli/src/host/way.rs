@@ -10,7 +10,7 @@ use temper_client_tools::{
     },
     table::CHARTER_COPY_AT,
 };
-use temper_protocol_ways::{Name, way_copy};
+use temper_protocol_ways::{ExitKind, Name, STOCK_LAND, exit_kind, lands_first, read_way, way_copy};
 
 mod offer;
 
@@ -20,8 +20,15 @@ const BAD_PATH: &[u8] = b"way copy: invalid destination path";
 enum Check {
     Way(Copy),
     Offer(Target),
+    Landing { name: Name, target: Target, search: LandingSearch },
+    Land(Copy),
     Charter { words: CharterWords, target: Target },
 }
+struct LandingSearch {
+    current: offer::Current,
+    remaining: std::vec::IntoIter<Name>,
+}
+
 enum CharterWords {
     Gallery(&'static [u8]),
     Deployment(Name),
@@ -29,8 +36,8 @@ enum CharterWords {
 impl Check {
     fn target(&self) -> (&Target, u32) {
         match self {
-            Self::Way(file) => (&file.target, 0),
-            Self::Offer(target) => (target, offer::FILE_BYTES),
+            Self::Way(file) | Self::Land(file) => (&file.target, 0),
+            Self::Offer(target) | Self::Landing { target, .. } => (target, offer::FILE_BYTES),
             Self::Charter { target, .. } => (target, 0),
         }
     }
@@ -39,6 +46,8 @@ impl Check {
 pub(super) struct WayCopy {
     name: &'static [u8],
     json: bool,
+    destination: Destination,
+    lands_first: bool,
     checks: Vec<Check>,
     checking: Option<Check>,
     missing: Vec<(Name, Target)>,
@@ -55,6 +64,7 @@ impl WayCopy {
         let (way, charters) = copy.entry.files.split_first().expect("the built way's file comes first");
         let name = copy.entry.name;
         let text = way.text;
+        let lands_first = lands_first(&read_way(name, text).expect("the built-in way reads"));
         let into = if let Some(Value::Text(path)) = value(call, 1) { Some(path.as_ref()) } else { None };
         let destination = Destination::new(into).ok_or_else(|| BAD_PATH.to_vec())?;
         let target = destination.target(Kind::Way, name, json).ok_or_else(|| BAD_PATH.to_vec())?;
@@ -79,6 +89,8 @@ impl WayCopy {
         Ok(Self {
             name,
             json,
+            destination,
+            lands_first,
             checks,
             checking: None,
             missing: Vec::new(),
@@ -108,8 +120,30 @@ impl WayCopy {
             }
             Check::Offer(target) => {
                 self.first_offer = absent;
-                self.offer = offer::copy(self.name, target, event)?;
+                let current = offer::Current::read(target, event, self.name)?;
+                if self.lands_first {
+                    let remaining = current.offered().into_vec().into_iter();
+                    self.find_landing(LandingSearch { current, remaining })?;
+                } else {
+                    self.offer = current.copy(self.name, false)?;
+                }
             }
+            Check::Landing { name, target, search } => {
+                if let file::Event::Loaded { bytes, .. } = event {
+                    if read_way(&name, &bytes).is_ok_and(|way| exit_kind(&way) == Some(ExitKind::Landing)) {
+                        self.offer = search.current.copy(self.name, false)?;
+                    } else {
+                        self.find_landing(search)?;
+                    }
+                } else if absent || regular {
+                    self.find_landing(search)?;
+                } else {
+                    return Err(target.failed(&event));
+                }
+            }
+            Check::Land(file) if absent => self.files.push(file),
+            Check::Land(_) if regular => {}
+            Check::Land(file) => return Err(file.target.failed(&event)),
             Check::Charter { words, target } if absent => match words {
                 CharterWords::Gallery(text) => {
                     self.files.push(Copy { target, bytes: text.into(), expected: file::Expect::Absent });
@@ -118,6 +152,22 @@ impl WayCopy {
             },
             Check::Charter { .. } if regular => {}
             Check::Charter { target, .. } => return Err(target.failed(&event)),
+        }
+        Ok(())
+    }
+
+    fn find_landing(&mut self, mut search: LandingSearch) -> Result<(), Vec<u8>> {
+        if let Some(name) = search.remaining.find(|name| name.as_ref() != self.name) {
+            let target = self.destination.target(Kind::Way, &name, self.json).ok_or_else(|| BAD_PATH.to_vec())?;
+            self.checks.push(Check::Landing { name, target, search });
+        } else {
+            self.offer = search.current.copy(self.name, true)?;
+            let target = self.destination.target(Kind::Way, offer::LAND, self.json).ok_or_else(|| BAD_PATH.to_vec())?;
+            self.checks.push(Check::Land(Copy {
+                target,
+                bytes: STOCK_LAND.text.into(),
+                expected: file::Expect::Absent,
+            }));
         }
         Ok(())
     }

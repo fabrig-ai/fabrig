@@ -485,9 +485,13 @@ pub fn resolved_delegate_authority(
 /// One delegation waiting for the task child's durable creation reply.
 pub type Delegating = (CallKey, Box<[tasks::Stub]>, Option<jig_domain_people::Given>, Box<[tasks::Executor]>);
 
-/// A procedure's job takes its application's placement bounds and the connector's result contract
-/// (jig/docs/design/domain/engine/executors.md, 5).
-pub(crate) fn job_member(jobs: &[jig_domain_link::JobBound], member: &mut Delegate) -> Result<(), tasks::Refusal> {
+/// A procedure's job takes its application's bounds and may name a current worker
+/// (jig/docs/design/domain/engine/executors.md, 5; domain/engine/fleet.md, 2).
+pub(crate) fn job_member(
+    jobs: &[jig_domain_link::JobBound],
+    current: &crate::settings::Current,
+    member: &mut Delegate,
+) -> Result<(), tasks::Refusal> {
     let tasks::Executor::Job { kind } = member.executor else { return Ok(()) };
     let mut declared = None;
     for bound in jobs {
@@ -501,6 +505,7 @@ pub(crate) fn job_member(jobs: &[jig_domain_link::JobBound], member: &mut Delega
     if spec.bytes.len() > skein_lib::length::usize_of(bound.spec) || spec.deadline > bound.deadline {
         return Err(tasks::Refusal::Spec);
     }
+    check_job_worker(current, spec.worker)?;
     if member.llm.is_some() {
         return Err(tasks::Refusal::Executor);
     }
@@ -509,6 +514,16 @@ pub(crate) fn job_member(jobs: &[jig_domain_link::JobBound], member: &mut Delega
         return Ok(());
     }
     member.contract = tasks::Contract::Job { bytes: bound.result };
+    Ok(())
+}
+
+pub(crate) fn check_job_worker(current: &crate::settings::Current, worker: Option<u32>) -> Result<(), tasks::Refusal> {
+    let Some(number) = worker else { return Ok(()) };
+    let setting = current.value(crate::settings::Setting::Worker(number));
+    let Some(worker) = crate::settings::workers::worker(setting) else { return Err(tasks::Refusal::Spec) };
+    if worker.withdrawn {
+        return Err(tasks::Refusal::Spec);
+    }
     Ok(())
 }
 

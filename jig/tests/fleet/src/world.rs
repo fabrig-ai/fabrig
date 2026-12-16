@@ -1249,6 +1249,7 @@ impl World {
                 attempt: Token::new(attempt),
                 workstream: run,
                 job,
+                worker: None,
                 adopt: false,
             },
             None => Event::Start {
@@ -1443,10 +1444,12 @@ impl World {
                         attempt: token,
                         workstream: run.raw(),
                         job,
+                        worker: None,
                         adopt: true,
                     },
                     None => Event::Adopt {
                         kept_part: 0,
+                        job: None,
                         kept_output: 0,
                         worker: None,
                         holds: Box::new([]),

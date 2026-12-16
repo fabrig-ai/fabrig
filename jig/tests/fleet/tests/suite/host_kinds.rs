@@ -141,6 +141,7 @@ fn place(domain: &mut Domain, limits: Limits) -> Vec<Request> {
 }
 
 #[test]
+#[expect(clippy::too_many_lines, reason = "the story compares engine and worker restoration in the same restart")]
 fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_before_its_first_turn() {
     let limits = Limits { workers: 2, engine_slots: 1, ..jig_fleet_world::LIMITS };
     let mut domain = fleet_with_own_worker(&limits);
@@ -207,6 +208,7 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
             limits,
             Event::Adopt {
                 kept_part: 0,
+                job: None,
                 kept_output: 0,
                 worker: None,
                 holds: Box::new([]),
@@ -228,6 +230,7 @@ fn a_run_placed_on_the_engine_slots_is_settled_as_not_started_by_a_restart_befor
             limits,
             Event::Adopt {
                 kept_part: 0,
+                job: None,
                 kept_output: 0,
                 worker: None,
                 holds: Box::new([]),

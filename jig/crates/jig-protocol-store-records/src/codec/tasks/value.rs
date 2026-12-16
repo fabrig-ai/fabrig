@@ -125,9 +125,12 @@ pub(super) fn spec_with(value: &domain::Spec, context: &Context<'_>) -> Result<w
     let limits = context.limits;
     let domain::Spec { asks, words, parameters, inputs, job } = value;
     let job = match job {
-        Some(job) => {
-            Some(wire::JobSpec { bytes: job.bytes.clone(), deadline: job.deadline, layout: context.specs.writing() })
-        }
+        Some(job) => Some(wire::JobSpec {
+            bytes: job.bytes.clone(),
+            deadline: job.deadline,
+            layout: context.specs.writing(),
+            worker: job.worker,
+        }),
         None => None,
     };
     let members = super::pieces::parameters(parameters, limits, limits.spec_parameters, wire::paths::SPEC_PARAMETERS)?;
@@ -160,9 +163,9 @@ pub(super) fn read_spec_with(value: wire::Spec, context: &mut Context<'_>) -> Re
     let wire::Spec { words, parameters, inputs, asks, job } = value;
     let job = match job {
         Some(job) => {
-            let wire::JobSpec { bytes, deadline, layout } = job;
+            let wire::JobSpec { bytes, deadline, layout, worker } = job;
             let bytes = context.specs.read(layout, bytes, limits.job_spec_bytes)?;
-            Some(Box::new(domain::JobSpec { bytes, deadline }))
+            Some(Box::new(domain::JobSpec { bytes, deadline, worker }))
         }
         None => None,
     };

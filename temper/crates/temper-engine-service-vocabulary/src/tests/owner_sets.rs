@@ -63,7 +63,7 @@ fn a_fresh_store_registers_and_round_trips_the_job_spec() {
     }
     .encode(&v1::CEILINGS)
     .unwrap();
-    let spec = tasks::JobSpec { bytes, deadline: DEADLINE };
+    let spec = tasks::JobSpec { bytes, deadline: DEADLINE, worker: None };
     let Record::Tasks(tasks::Stored::Live(mut task)) = live_task(LIVE) else { panic!("live task fixture") };
     task.part = tasks::ExecutorPart::new(tasks::Executor::Job { kind: JOB_KIND });
     task.spec.job = Some(Box::new(spec.clone()));

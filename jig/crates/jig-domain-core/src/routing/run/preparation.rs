@@ -814,19 +814,7 @@ pub(crate) fn route_activate(
     let mut out = Queue::uncapped();
     match context.executor {
         tasks::Executor::Person(_) => unreachable!("people do not activate runs"),
-        tasks::Executor::Job { kind } => {
-            match super::jobs::admission_at(core, &context, (env.now, env.wall), Box::new([])) {
-                Ok(()) => {
-                    assert!(core.job_available(number, kind), "a due job has room");
-                    super::jobs::activate(core, work, number);
-                }
-                Err(crate::RunAdmission::Wait(_)) => unreachable!("a due job has passed admission"),
-                Err(crate::RunAdmission::Hold(why)) => {
-                    work.push(Work::Tasks(tasks::Event::HoldTask { task: number, why }));
-                }
-                Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
-            }
-        }
+        tasks::Executor::Job { kind } => super::jobs::activate(core, env, work, &context, kind),
         tasks::Executor::Procedure { connector, .. } => {
             if let Some(step) = context.previous_attempt.checked_add(1) {
                 core.tasks.offer_procedure(&context);

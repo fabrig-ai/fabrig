@@ -623,7 +623,7 @@ pub(crate) fn procedure_step(
         );
     }
     for member in &mut batch {
-        if let Err(why) = crate::runs::delegation::job_member(core.config.jobs(), member) {
+        if let Err(why) = crate::runs::delegation::job_member(core.config.jobs(), core.settings.current(), member) {
             return crate::routing::effect::procedure::refused(
                 core,
                 task,
@@ -857,6 +857,15 @@ pub(crate) fn procedure_holdings(
             task,
             step,
             crate::routing::effect::procedure::problem(task, tasks::Refusal::Holds),
+        );
+    }
+    // A worker can be withdrawn while the connector is preparing holdings.
+    if let Err(problem) = core.check_job_workers(&members) {
+        return crate::routing::effect::procedure::refused(
+            core,
+            task,
+            step,
+            crate::routing::effect::procedure::problem(task, problem.why),
         );
     }
     finish_procedure_holdings(core, env, work, task, step, decision, members, &checked)

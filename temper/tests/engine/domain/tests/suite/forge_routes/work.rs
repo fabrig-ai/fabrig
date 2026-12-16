@@ -1011,6 +1011,36 @@ fn a_pushed_diff_lands_before_the_named_goal_runs() {
 }
 
 #[test]
+fn a_pushed_diff_lands_before_the_stock_goal_runs() {
+    let mut world = world();
+    host_work(&mut world, Token::new(7));
+    let base = world.main_tip();
+    let head = push_source(&mut world, PERSON_BRANCH, base);
+    let before = world.root.deployment().tasks;
+    let request = source_request(Some(b"goal"), PERSON_BRANCH, None);
+    let answer = start_source(&mut world, 151, request);
+    let (goal, source, _) = started(ApplicationAnswer::Work(answer), b"goal");
+    assert!(source.starts_with(b"stock at temper-engine "));
+    let landing = before + 1;
+    assert_eq!(goal, landing + 1);
+    assert_eq!(live_task(&world, landing).recipe.as_deref(), Some(b"land".as_slice()));
+    assert_eq!(live_task(&world, goal).waiting_on.as_ref(), &[landing]);
+    assert!(!world.assigned.iter().any(|run| run.task == goal));
+
+    super::ways::until(&mut world, "stock Land opens its pull", |world| world.store.change(landing)?.pull);
+    goal_landing::status(&mut world, head, raw::Check::Passed);
+    goal_landing::await_landed(&mut world, landing);
+    let run = temper_engine_domain_world::starting::assigned(&mut world, goal);
+    let branch = run.workspace.repositories[0].push.as_deref().expect("goal branch");
+    let tip = world.main_tip();
+    assert_eq!(world.fake.branch(b"org/repo", branch), Some(tip));
+    let landed = world.fake.object(tip).expect("landed commit");
+    let pushed = world.fake.object(head).expect("source commit");
+    assert!(landed.tree.iter().eq(pushed.tree.iter()), "the landing contains the pushed tree");
+    world.close();
+}
+
+#[test]
 fn landing_and_goal_keep_their_own_budgets_and_dependencies() {
     const FIXED: u64 = 125; // land.toml's 1.25, in hundredths.
     let funded = land_with_budget("1.25");
@@ -1218,7 +1248,12 @@ fn pushed_work_refuses_source_and_way_mismatches_before_admission() {
             &mut stock,
             &[
                 (Some(b"land".as_slice()), None, "way `land` lands code you hand in: give --from BRANCH"),
-                (Some(b"milestone".as_slice()), Some(PERSON_BRANCH), "way `milestone` takes no code: leave out --from"),
+                (
+                    Some(b"milestone".as_slice()),
+                    Some(PERSON_BRANCH),
+                    "way `milestone` makes a milestone, which can't wait for your branch to land: offer it from a chat, or land the branch first",
+                ),
+                (Some(b"change".as_slice()), Some(PERSON_BRANCH), "way `change` takes no code: leave out --from"),
             ][..],
         ),
         (&mut no_diff, &[(None, Some(PERSON_BRANCH), "project-1 offers no way that lands code you hand in")][..]),

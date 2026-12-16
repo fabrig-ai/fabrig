@@ -30,8 +30,11 @@ fn control_task(executor: Executor) -> Harness {
                 creator: Party::Person(PERSON),
                 batch: Box::new([parent]),
             });
-            member.spec.job =
-                Some(Box::new(crate::JobSpec { bytes: Box::new([]), deadline: skein_lib::Duration::from_secs(1) }));
+            member.spec.job = Some(Box::new(crate::JobSpec {
+                bytes: Box::new([]),
+                deadline: skein_lib::Duration::from_secs(1),
+                worker: None,
+            }));
             member.spec.words = Box::new([]);
             member.contract = crate::Contract::Job { bytes: 0 };
             member.numbers.budget = 0;

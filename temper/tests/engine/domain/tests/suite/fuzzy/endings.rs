@@ -81,7 +81,7 @@ fn root_run(seed: u64, child: bool, finite: bool) -> (Driver, engine::Assignment
         .delivered
         .iter()
         .find_map(|item| match item {
-            Delivery::Assigned { assignment, .. } => Some(assignment.clone()),
+            Delivery::Assigned { assignment, .. } => Some(assignment.as_ref().clone()),
             _ => None,
         })
         .unwrap_or_else(|| panic!("committed chat assigned, seed {seed}: {:?}", driver.delivered));

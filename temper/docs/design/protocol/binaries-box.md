@@ -237,7 +237,7 @@ default; the document is `temper.json` in the configuration directory
   `alternatives` and not its `later` while the default the start records
   for it holds a `later` other than the store's last default for it does,
   none among them (`configuration/stock.md`, 8;
-  `../draft/charter-models.md`, 8): `charter {n}: its overlay replaces
+  `../draft/archive/charter-models.md`, 8): `charter {n}: its overlay replaces
   {members}; its later runs will take the new default's later: {models}`,
   `{members}` those of `model` and `alternatives` it replaces, in
   `FIELDS`' order, and `{models}` that `later`'s order, each `{name}

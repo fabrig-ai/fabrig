@@ -44,7 +44,7 @@ pub struct Charter {
     pub documents: List<CharterDocument>,
     pub parts: List<CharterPart>,
 }
-/// The charter's subsequent phase (temper/docs/design/draft/charter-models.md, 2).
+/// The charter's subsequent phase (temper/docs/design/draft/archive/charter-models.md, 2).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CharterLater {
     pub model: SettingModel,

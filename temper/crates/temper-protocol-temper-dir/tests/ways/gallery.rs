@@ -1,7 +1,7 @@
 //! Repository judgement over the shipped gallery files (temper/docs/design/protocol/way-gallery.md, 5).
 use super::*;
 use alloc::collections::BTreeSet;
-use temper_protocol_ways::{GalleryEntry, GalleryKind, gallery, read_way};
+use temper_protocol_ways::{GalleryEntry, GalleryKind, STOCK_LAND, gallery, lands_first, read_way};
 
 fn stock_charter(name: &[u8]) -> Option<&'static [u8]> {
     match name {
@@ -20,6 +20,7 @@ fn gallery_tree(entry: &GalleryEntry) -> Tree {
     tree.dir(WAYS);
     tree.dir(CHARTERS);
     let mut offers = false;
+    let mut needs_land = false;
     let mut stock = BTreeSet::new();
     for file in entry.files {
         let path = str::from_utf8(file.path).expect("gallery paths are UTF-8");
@@ -30,6 +31,7 @@ fn gallery_tree(entry: &GalleryEntry) -> Tree {
         offers |= path == OFFERS;
         if let Some(name) = path.strip_prefix(".temper/ways/").and_then(|path| path.strip_suffix(".toml")) {
             let way = read_way(name.as_bytes(), file.text).expect("gallery way supplies charter names");
+            needs_land |= lands_first(&way);
             for recipe in way.tasks {
                 if let Executor::Agent { charter: AgentCharter::Named(charter), .. } = recipe.executor
                     && stock_charter(&charter).is_some()
@@ -41,7 +43,14 @@ fn gallery_tree(entry: &GalleryEntry) -> Tree {
     }
     if entry.kind == GalleryKind::Way && !offers {
         let name = str::from_utf8(entry.name).expect("gallery names are UTF-8");
-        tree.file(OFFERS, format!("offer = [\"{name}\"]\n").as_bytes());
+        // A standalone way is installed as `way copy` installs it.
+        let prefix = if needs_land {
+            tree.file(".temper/ways/land.toml", STOCK_LAND.text);
+            "\"land\", "
+        } else {
+            ""
+        };
+        tree.file(OFFERS, format!("offer = [{prefix}\"{name}\"]\n").as_bytes());
     }
     for charter in stock {
         let name = str::from_utf8(&charter).expect("stock charter names are UTF-8");

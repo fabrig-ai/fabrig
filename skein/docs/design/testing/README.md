@@ -367,11 +367,13 @@ What of this document is not built is in [`README.status.md`](README.status.md).
   changes need a profile of their cause first.
 - **The counting allocator's remaining cost** (`service-tiers.md`, 1). One thread-local
   access, its cells, layout construction and preconditions, allocation
-  numbers, size conversions and System allocation remain necessary.
-  Whether to add a `[profile.dev.package.skein-heap]` override for the
-  remaining unoptimized work is the user's decision under
-  ../../foundation/testing-strategy.md, 8. The instruction counts and each cause's share
-  are in `skein/docs/development/world-costs.md`.
+  numbers, size conversions and System allocation remain necessary. The
+  crate builds optimized in test builds, the user's sign-off of 2026-12-16
+  under ../../foundation/testing-strategy.md, 8, beside its override in the root
+  `Cargo.toml`. The instruction counts and each cause's share are in
+  `skein/docs/development/world-costs.md`. The highs' merge frees at least
+  a quarter of the meter's table a pass, smallest spans first, so that a new
+  high's cost is amortized, within the overcount `service-tiers.md`, 1 bounds.
 - **Deployment-world allocation and fork costs** (`service-tiers.md`, 1; `layout.md`, 1). Required checked
   allocation-header layout and the kernel's fork, wait and copy-on-write
   work remain. User-space instruction counts do not measure that kernel

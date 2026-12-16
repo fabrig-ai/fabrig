@@ -203,6 +203,7 @@ class Plan:
         self.line_cache = {}
         self.edited_away_rows = set()
         self.edits = collections.defaultdict(dict)
+        self.untouched = set()
         self.consumed = collections.defaultdict(list)
         self.rewritten, self.rewritten_files = 0, set()
         self.bare_rewritten = 0
@@ -673,7 +674,10 @@ class Plan:
 
     def extra_citations(self, tree, path, text, ordinary, include_names=False):
         """Citation-shaped literal and otherwise unread text, with source coordinates."""
-        if path in (c.ALLOW, READ_BY_TESTS) or skipped_text(path) or not readable_text(Path(tree.root), path) or "\0" in text:
+        if path in (c.ALLOW, READ_BY_TESTS) or skipped_text(path) or ".md" not in text:
+            # Every reading below is read from a span holding .md.
+            return []
+        if not readable_text(Path(tree.root), path) or "\0" in text:
             return []
         if path.endswith(c.CODE_EXT):
             spans = literals(path, text)
@@ -683,10 +687,14 @@ class Plan:
                     max(cite.numbers[-1].end if cite.numbers else cite.end,
                         cite.link.tail_end if cite.link else cite.end)) for cite in ordinary]
         logical = []
+        # Spans come in order, so their lines are counted from the previous one's.
+        counted, line_count = 0, 1
         for start, end in spans:
             if ".md" not in text[start:end]:
                 continue
-            line = text.count("\n", 0, start) + 1
+            line_count += text.count("\n", counted, start)
+            counted = start
+            line = line_count
             column = start - text.rfind("\n", 0, start)
             parts, marks, offset = [], [], 0
             for part in text[start:end].splitlines(True):
@@ -699,7 +707,7 @@ class Plan:
                 logical.append((" ".join(parts), marks))
         out = []
         lines = text.split("\n")
-        for cite in c.citations(tree, path, [], not path.endswith(".md"), logical=logical):
+        for cite in c.citations(tree, path, [], not path.endswith(".md"), logical=logical, paths_only=True):
             if cite.kind != "path" or not cite.target or (not cite.numbers and not include_names):
                 continue
             if any(a <= cite.start < b for a, b in covered):
@@ -941,15 +949,31 @@ class Plan:
         if label != cite.link.text:
             self.edit(cite.link.start, cite.link.end, label)
 
+    def touched(self):
+        """Every path whose place, headings or rows the map changes, with its companions.
+
+        A file outside it that holds none of its last components can't change its reading:
+        a token resolves only to a path with the token's last component (resolve, by
+        exists and suffix_candidates), and a bare or status number reads the file's own
+        document or one of its tokens'. Its headings stay, and rewrite edits a citation
+        only where a reading's path or number moves. So both passes leave it unread, the
+        same as reading it, which finds it agreeing with itself.
+        """
+        paths = (set(self.rows) | self.layout_sources | set(self.moves) | set(self.moves.values())
+                 | self.created | self.renumbers)
+        companions = {p[:-3] + ".status.md" for p in paths if p.endswith(".md")}
+        return paths | companions | {c.doc_of_status(p) for p in paths | companions}
+
     def rewrite(self):
         before = c.Tree(str(self.root), self.tracked)
         before.docs = sorted((p for p, _ in c.walk(str(self.root), every_md=True) if p in self.tracked), key=c.document_order)
         self.before = before
         self.anchor_expected = {}
         after = c.Tree(str(self.root), self.final_tracked)
-        after.docs = [self.moves.get(p, p) for p in before.docs]
-        after.docs += sorted(self.created | {p[:-3] + ".status.md" for p in self.created})
-        after.docs.sort(key=c.document_order)
+        # Assigned whole, since the tree indexes its documents' names on assignment.
+        after.docs = sorted([self.moves.get(p, p) for p in before.docs]
+                            + sorted(self.created | {p[:-3] + ".status.md" for p in self.created}),
+                            key=c.document_order)
         self.final_docs = after.docs
         self.after = after
         # Future headings must come from the layout, never from an occupied old pathname.
@@ -965,6 +989,8 @@ class Plan:
                 anchors[e.src, h.start + 1] = (e.dst, "")
         introduced = collections.defaultdict(list)
         checked = dict(c.walk(str(self.root)))
+        touched = self.touched()
+        names = sorted({os.path.basename(p) for p in touched})
         for path in sorted(self.tracked):
             if skipped_text(path) or not readable_text(self.root, path):
                 continue
@@ -973,6 +999,10 @@ class Plan:
                 continue
             is_code = checked.get(path, True)
             if is_code and ".md" not in text:
+                continue
+            if path not in touched and not any(name in text for name in names):
+                # Untouched, it reads the same before and after and gets no edit (touched).
+                self.untouched.add(path)
                 continue
             readings = ([self.decide_bare(cite, text.split("\n"), record=True)
                          for cite in self.read_citations(before, path, text.split("\n"), is_code)]
@@ -1280,7 +1310,14 @@ class Plan:
                 continue
             if not readable_text(self.root, path):
                 continue
-            for ln, line in enumerate(self.read(path).splitlines(), 1):
+            # Every token read below names a source's last component, so text holding none
+            # of them holds no such name.
+            text = self.read(path)
+            if not any(name in text for name in basenames):
+                continue
+            for ln, line in enumerate(text.splitlines(), 1):
+                if not any(name in line for name in basenames):
+                    continue
                 for m in pattern.finditer(line):
                     tok = m.group().rstrip(".")
                     key = tok.lstrip("/")
@@ -1452,10 +1489,18 @@ class Plan:
         for path in sorted(set(checked) | extra_paths):
             if path not in self.final_tracked or not readable_text(root, path):
                 continue
+            if path in self.untouched and not self.edits.get(path):
+                # Never moved or edited, and agreeing with itself (touched).
+                readings[path] = []
+                continue
             with (root / path).open(encoding="utf-8", errors="surrogateescape") as fh:
                 text = fh.read()
             texts[path] = text.split("\n")
             is_code = checked.get(path, True)
+            if is_code and ".md" not in text:
+                # Code holds path readings alone, each naming a .md file; rewrite skips it too.
+                readings[path] = []
+                continue
             cites = ([self.decide_bare(cite, texts[path])
                       for cite in self.read_citations(tree, path, texts[path], is_code)]
                      if path in checked else [])

@@ -91,6 +91,27 @@ with the sender's payloads (the protocol layer's), and the memory test
 accounts for that input's size when checking the receiving step's peak
 under its scenario's ceiling.
 
+**A step's own, past the highs the meter keeps.** The meter keeps the
+moments a step's heap reached a new high, 256 of them, and checks the
+step at the most it held of its own at any. Past them, a pass makes
+room by merging adjacent highs: a merged high counts the later's heap
+against what was handed out by the earlier's moment, which is never
+less than the step held of its own at any moment it stands for, and
+more by at most the heap those moments span. A pair's span is the heap
+from the earlier's first moment to the later's last. A pass merges the
+smallest spans first: it takes the pairs in order, merging each whose
+span is no wider than the 128th narrowest of the table's 255, their
+median, unless its earlier high has just merged. At least 128 pairs
+are that narrow, so a pass frees at least a quarter of the table, and
+a new high costs amortized constant work however long a step's heap
+rises, as when a large value decodes. The 255 spans cover the heap's
+rise since the step's start at most twice, so the median, and with it
+every merged high's span, is at most a 64th of that rise. A check's
+own is the step's exact own, or more by at most a 64th, rounded down,
+of what its heap grew by from its start to its peak; never less. A
+step's peak (`Measured::peak`) is exact, and so is the own of a step
+with no more than 256 highs.
+
 **Exact checks are contracts:** zero after release, the ledger's account,
 a byte price equal to what the allocator saw, or an edge formula equal
 to the size it bounds. Other memory checks hold peaks under named

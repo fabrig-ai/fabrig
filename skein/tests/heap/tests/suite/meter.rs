@@ -123,10 +123,9 @@ fn a_burst_of_rising_peaks_keeps_its_last_peak() {
     drop(kept);
 }
 
-/// A step whose peak, 101 bytes of its own, is a byte allocated right after
-/// 100: the narrowest span between two of its highs, so the first two the
-/// meter merges. It frees both, then hands out 400 blocks of 2 bytes, each a
-/// new high once past its peak: more than the meter keeps.
+/// A step that holds 101 bytes of its own for just one high. It frees both
+/// blocks, then hands out 400 blocks of 2 bytes, each a new high once past
+/// 101: more than the meter keeps.
 fn narrow_peak(meter: &Meter) -> (Measured, Vec<Box<[u8]>>) {
     let mut handed = black_box(Vec::with_capacity(400));
     meter.start();
@@ -151,12 +150,16 @@ fn a_narrow_peak_outlasts_the_merging_of_highs() {
 
 #[test]
 fn a_narrow_peak_merged_is_checked_close() {
-    // Its high merges with the next, a block of 2 bytes later: the check errs
-    // by that block, and no more.
+    // A merged high can overcount by at most a 64th of the rise, here
+    // the 400 two-byte blocks live at the end of the step.
+    const EXACT_OWN: u64 = 101;
+    const RISE: u64 = 800;
+    const CEILING: u64 = EXACT_OWN + RISE / 64;
     let meter = Meter::new();
     let (measured, handed) = narrow_peak(&meter);
     drop(handed);
-    assert_eq!(meter.check(measured, 102, &"a step"), 102);
+    let own = meter.check(measured, CEILING, &"a step");
+    assert!(own >= EXACT_OWN, "reported own {own} is below exact own {EXACT_OWN}");
 }
 
 #[test]

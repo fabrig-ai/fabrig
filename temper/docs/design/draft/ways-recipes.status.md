@@ -1,6 +1,6 @@
 # ways-recipes: status
 
-2026-12-03. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
+2026-12-16. Where the design lags or departs from [ways-recipes.md](ways-recipes.md).
 
 - **Design departs:**
   - 3: `after-each-landing` keeps one catch-up of a branch live at a time, and the next takes its base's tip as it is then, one per tip, rather than one per landing (`../domain/forge/updates.md`, 1, *A catch-up by way*): landings while one runs are taken together, and a tip whose catch-up didn't land isn't asked again, so a conflict can't loop. A milestone's branch is caught up after its `Conclude` too, until its closer is made, as its goals still land into it. Goal 21406's designer decided, 2026-11-29, keeping the draft's intent.
@@ -13,4 +13,5 @@
   - 5: each entry's world test runs focused; the fuzzy suite seeds the path's derivation over any way the judgement takes and any floor, rather than a world per seed (`../protocol/way-gallery.md`, 5): the derivation is where seeds find a case, and a world per seed is the cost the request's cheap tests rule out. Goal 21403's designer decided, 2026-11-29.
   - 5: a way's path is derived over a piece of work's record, drawn as its floor's path with the work's rule as one more rule; a way's agent plans and makes no close-out, having no template's work (`../domain/forge/change/branch-path.md`, 2.1). Goal 21403's designer decided, 2026-11-29.
   - 3: a unit joins a landing only where the changes already in it admit its changes' ways and its changes admit theirs, not only where the joining unit's changes allow the landing's ways (`../domain/landing-share.md`, 3): read as written, a change with no `share` would join a night batch whose `with` refuses it. Goal 21405's designer decided, 2026-11-29, keeping `with`'s meaning.
+  - 4: the stock Milestone takes `diff` beside `words` and `documents` ([../protocol/way-file.md](../protocol/way-file.md), 8), so that a chat's code lands through `land` before the milestone starts, and with none nothing lands. Free Ekanayaka asked, 2026-12-16.
   - 4: the narrow `findings` item Hand it over's and Milestone's tables write out reads "routine repairs after landing", where the draft has "a repair goal for a routine red after landing", so that Decided for you names the rule alone (`../protocol/way-file.md`, section 8; `../domain/red-repairs.md`, section 9). The user decided, 2026-12-02.

@@ -286,8 +286,10 @@ impl Core {
                 grants.push(fleet_grant(grant)).expect("credential grant room");
             }
         }
+        let job = self.restored_named_job(task);
         self.lifecycle.hold_adoption(fleet::Event::Adopt {
             worker: position,
+            job,
             holds: holds.into_boxed(),
             grants: grants.into_boxed(),
             kind,

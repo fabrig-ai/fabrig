@@ -478,7 +478,7 @@ pub fn assignments(root: &Driver) -> Vec<engine::Assignment> {
     let mut assignments = Vec::new();
     for delivery in &root.delivered {
         if let Delivery::Assigned { assignment, .. } = delivery {
-            assignments.push(assignment.clone());
+            assignments.push(assignment.as_ref().clone());
         }
     }
     assignments

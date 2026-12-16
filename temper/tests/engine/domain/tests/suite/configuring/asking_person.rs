@@ -96,7 +96,7 @@ fn wait_assignment(
             if let Delivery::Assigned { assignment, .. } = delivery
                 && world.driver.task(assignment.task).is_some_and(|row| wanted(assignment, row))
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }
@@ -236,7 +236,7 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
             if let Delivery::Assigned { assignment, .. } = delivery
                 && assignment.task == made[1].task
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }
@@ -250,7 +250,7 @@ pub(crate) fn world(document_rows: u32, load_rows: u32) -> PersonWorld {
             if let Delivery::Assigned { assignment, .. } = delivery
                 && assignment.task == made[0].task
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }

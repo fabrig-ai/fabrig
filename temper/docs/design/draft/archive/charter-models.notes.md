@@ -29,7 +29,7 @@ The reasons behind [charter-models.md](charter-models.md), read from the code on
   `model` and `alternatives` to charter 17, and the stock gave charters 2
   and 4 Opus 5.5 then Sol. Main at `a4f0947749`, read on 2026-12-14, copies
   hosts, `inspect`, `modify`, `shell` and `agents` alone, "the target's
-  models ... remain its own", and stock.md, 3 and 8 give charters 2 and 4
+  models ... remain its own", and ../../protocol/configuration/stock.md, 3 and 8 give charters 2 and 4
   Sol then Sonnet and the chat its own models (the user, 2026-12-14). So
   charter 17's `subagents` and `later` are its own. The link applies only
   where charter 17 is a default or an overlay; temper sets it at its start

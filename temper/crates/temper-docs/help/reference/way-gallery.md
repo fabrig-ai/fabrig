@@ -111,7 +111,7 @@ Build one goal on its own branch and land it when done.
 headline = "Goal"
 line = "Build one goal on its own branch and land it when done."
 start = "goal"
-takes = ["words", "documents"]
+takes = ["diff", "words", "documents"]
 
 [tasks.goal]
 executor = { agent = "goal" }
@@ -177,7 +177,7 @@ Design first, then build each goal on its own branch and land the branch when th
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
-takes = ["words", "documents"]
+takes = ["diff", "words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"
@@ -245,7 +245,7 @@ Skip CI when a change touches only documentation; wait for it on all other chang
 
 ```
 format = 1
-offer = ["change", "milestone"]
+offer = ["land", "change", "milestone"]
 
 [[defaults.sets]]
 name = "docs"
@@ -259,6 +259,26 @@ up_to_date = true
 sets = ["docs"]
 unless_only = true
 ci = true
+```
+
+### `.temper/ways/land.toml`
+
+```
+# .temper/ways/land.toml: Land this, the chat's own change
+format = 1
+headline = "Land"
+line = "The change you made together, checked by CI, lands in main."
+start = "land"
+takes = ["diff"]
+
+[tasks.land]
+executor = "change"
+into = "base"
+producer = "handed"
+gates = []                                      # no review: you were there
+landing = { up_to_date = true }
+
+[reaches]                                       # present and empty: everything asks, as Pair's did
 ```
 
 ### `.temper/ways/change.toml`
@@ -317,7 +337,7 @@ class = "must-ask"
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
-takes = ["words", "documents"]
+takes = ["diff", "words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"
@@ -380,7 +400,7 @@ up_to_date = true
 gates = [{ number = 1, blocking = true, freshness = "clean" }]
 ```
 
-Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.
+Write these defaults in `.temper/ways.toml` in the project's home and land them with the way files above.
 Land `.temper/landing.toml` beside `.temper/ways.toml`.
 Copy any missing stock charters from your deployment (temper help ctl-charter).
 
@@ -394,7 +414,7 @@ Ask even when away and require two owners' approvals for changes touching these 
 
 ```
 format = 1
-offer = ["change", "milestone"]
+offer = ["land", "change", "milestone"]
 
 [[defaults.sets]]
 name = "auth"
@@ -404,6 +424,26 @@ reaches = "must-ask"
 [[defaults.rules]]
 sets = ["auth"]
 approvals = [{ role = "owner", people = 2 }]
+```
+
+### `.temper/ways/land.toml`
+
+```
+# .temper/ways/land.toml: Land this, the chat's own change
+format = 1
+headline = "Land"
+line = "The change you made together, checked by CI, lands in main."
+start = "land"
+takes = ["diff"]
+
+[tasks.land]
+executor = "change"
+into = "base"
+producer = "handed"
+gates = []                                      # no review: you were there
+landing = { ci = true, up_to_date = true }
+
+[reaches]                                       # present and empty: everything asks, as Pair's did
 ```
 
 ### `.temper/ways/change.toml`
@@ -463,7 +503,7 @@ class = "must-ask"
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
-takes = ["words", "documents"]
+takes = ["diff", "words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"
@@ -515,7 +555,7 @@ words = "a departure that changes what a person sees, reads or can do"
 class = "must-ask"
 ```
 
-Write these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.
+Write these defaults in `.temper/ways.toml` in the project's home and land them with the way files above.
 Copy any missing stock charters from your deployment (temper help ctl-charter).
 
 ## second-opinion

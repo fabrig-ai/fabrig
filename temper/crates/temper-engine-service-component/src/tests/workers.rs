@@ -702,7 +702,7 @@ fn a_restored_assignment_uses_the_stored_deployment_identity_not_the_new_seed() 
         engine,
         root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Assigned {
             channel: Token::new(8),
-            assignment: run,
+            assignment: Box::new(run),
         })),
     );
     let run = fixtures::assignment_with(fixtures::repository(7, b"acme", b"shop"));
@@ -724,7 +724,7 @@ fn a_worker_assignment_uses_the_services_configured_forges() {
         service.engine.as_mut().expect("engine"),
         root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Assigned {
             channel: Token::new(8),
-            assignment,
+            assignment: Box::new(assignment),
         })),
     );
     let Some(root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Ended { ended, parts } })) =
@@ -1189,8 +1189,11 @@ fn claimed_job() -> (crate::Service, host::JobAssignment) {
     header.tasks = 2;
     header.commits = header.commits.checked_add(1).unwrap();
     task.contract = tasks::Contract::Job { bytes: 32 };
-    task.spec.job =
-        Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: skein_lib::Duration::from_secs(10) }));
+    task.spec.job = Some(Box::new(tasks::JobSpec {
+        bytes: Box::new([]),
+        deadline: skein_lib::Duration::from_secs(10),
+        worker: None,
+    }));
     fixtures::commit(
         &mut store,
         header.commits,

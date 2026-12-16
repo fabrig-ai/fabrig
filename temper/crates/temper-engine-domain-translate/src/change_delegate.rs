@@ -389,7 +389,7 @@ fn hook_delegate(
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind },
         spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline })),
+            job: Some(Box::new(tasks::JobSpec { bytes: spec, deadline, worker: None })),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),

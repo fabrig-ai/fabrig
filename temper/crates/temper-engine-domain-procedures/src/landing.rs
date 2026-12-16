@@ -346,7 +346,7 @@ fn push_delegate(
     };
     let bytes =
         jobs::land(bound.spec, &request).ok_or(b"land specification exceeds its declared spec bytes".as_slice())?;
-    let job = tasks::JobSpec { bytes, deadline: bound.deadline };
+    let job = tasks::JobSpec { bytes, deadline: bound.deadline, worker: None };
     Ok(job_delegate(context, forge::LAND_KIND, bound.result, job))
 }
 
@@ -418,6 +418,7 @@ fn prepare_job_spec(bytes: Box<[u8]>, limits: &forge::Limits) -> tasks::JobSpec 
     tasks::JobSpec {
         bytes,
         deadline: Duration::from_secs(u64::from(limits.hook_ceiling_seconds().max(MIN_PREPARE_SECONDS))),
+        worker: None,
     }
 }
 

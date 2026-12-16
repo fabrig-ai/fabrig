@@ -1,6 +1,7 @@
 //! The core's held outputs, each released after its decision commits
 //! (jig's `domain/root.md`, 4; `testing/jig-test-domain/src/routes.rs`).
 use super::{Decision, Delivery, Domain, Env, Limits, emit};
+use alloc::boxed::Box;
 use jig_domain_core::engine::party;
 
 pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, output: party::Out) {
@@ -13,7 +14,7 @@ pub(crate) fn party_held(domain: &mut Domain, env: &Env<Limits>, decision: &mut 
             }
         }
         party::Out::PublicRead { reply, answer } => {
-            emit(decision, &env.limits, Delivery::Public { reply, answer });
+            emit(decision, &env.limits, Delivery::Public { reply, answer: Box::new(answer) });
         }
         party::Out::SourceSignedOut { to, channel, name, result } => {
             emit(decision, &env.limits, Delivery::SourceSignedOut { to, channel, name, result });

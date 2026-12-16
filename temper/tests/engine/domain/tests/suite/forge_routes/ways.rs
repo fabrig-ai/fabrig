@@ -23,6 +23,7 @@ use temper_engine_domain_boundary::WaysBatchRead;
 use temper_engine_domain_forge::change_way::way_gate_number;
 use temper_engine_domain_forge_change::{State, Status};
 use temper_engine_domain_reporting::way_pages::batch::Composed;
+use temper_engine_domain_world::starting::words_documents_way;
 use temper_engine_service_vocabulary::{family, forges::Forges};
 use temper_protocol_reaches::Kind;
 use temper_protocol_temper_dir::{read_change, stock_ways};
@@ -93,8 +94,7 @@ fn a_home_lands_its_ways_and_runs_work_by_them() {
     let build = charter(b"implementer", BUILD_WORDS);
     let review = charter(b"reviewer", REVIEW_WORDS);
     let goal = charter(b"goal", GOAL_WORDS);
-    let sharing_milestone = std::str::from_utf8(stock_way(MILESTONE))
-        .expect("stock milestone is TOML")
+    let sharing_milestone = words_documents_way(MILESTONE)
         .replace("[tasks.goal]", "[tasks.goal]\npriority = 6\nshare = { alone = true, combine = 'squash' }");
     let installed = land_method(
         &mut world,
@@ -1017,7 +1017,7 @@ pub(super) fn batch_files() -> [(&'static [u8], Box<[u8]>); 6] {
     [
         (WAYS_PATH, BATCH_HOME_KEYS.into()),
         (HAND_PATH, stock_way(HAND).into()),
-        (MILESTONE_PATH, stock_way(MILESTONE).into()),
+        (MILESTONE_PATH, words_documents_way(MILESTONE).into_bytes().into_boxed_slice()),
         (IMPLEMENTER_PATH, charter(b"implementer", BUILD_WORDS)),
         (REVIEWER_PATH, charter(b"reviewer", REVIEW_WORDS)),
         (GOAL_CHARTER_PATH, charter(b"goal", GOAL_WORDS)),
@@ -1137,7 +1137,11 @@ fn a_batch_draws_over_the_landed_method_without_saving() {
     };
     assert_eq!(
         answer.ways.as_ref(),
-        [drawn(HAND, stock_way(HAND)), drawn(MILESTONE, stock_way(MILESTONE)), drawn(HOTFIX, file.text)]
+        [
+            drawn(HAND, stock_way(HAND)),
+            drawn(MILESTONE, words_documents_way(MILESTONE).as_bytes()),
+            drawn(HOTFIX, file.text)
+        ]
     );
     assert!(answer.faults.is_empty());
     let exits: Vec<_> = answer.exits.iter().map(|exit| (exit.name.as_ref(), exit.kind, exit.takes.as_ref())).collect();
@@ -1496,7 +1500,7 @@ approvals = [{ role = 1, people = 1 }]
             (b".temper/charters/reviewer.md", &review),
         ],
     );
-    let nested = std::str::from_utf8(stock_way(MILESTONE)).unwrap()
+    let nested = words_documents_way(MILESTONE)
         .replace("gathers = \"goal\"\n", concat!(
             "gathers = \"goal\"\nholds = [\"branch\"]\ninto = \"base\"\ngates = []\ncatch_up = \"after-each-landing\"\n",
             "landing = { ci = false, up_to_date = true, approvals = [{ role = \"owner\", people = 1 }] }\n",

@@ -105,8 +105,8 @@ fn start_stock_goal(world: &mut World, choice: Option<tasks::LlmChoice>) -> engi
 /// The message stories add one report edge to the stock goal, keeping all its other recipes and charters.
 fn offer_report_recipe(world: &mut World) {
     let composed = ways::compose(world, &[b"goal"], Some(b"goal"), &[]);
-    let way = core::str::from_utf8(ways::stock_way(b"goal")).expect("stock goal TOML");
-    let way = way.replace("delegates = { change = {} }", "delegates = { change = {}, report = {} }")
+    let way = starting::words_documents_way(b"goal")
+        .replace("delegates = { change = {} }", "delegates = { change = {}, report = {} }")
         + "\n[tasks.report]\nexecutor = { agent = 'goal' }\n";
     let written = composed.written();
     let files: Vec<_> = written

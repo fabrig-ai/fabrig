@@ -8,7 +8,7 @@ use crate::{
 use alloc::boxed::Box;
 use jig_domain_fleet::{HostKind, JobRefusal, JobShort, JobShortfall};
 use jig_domain_people::EntryKind;
-use jig_domain_tasks::{AccountWhy, EscalationHolder, Hold, WAIT_WORDS};
+use jig_domain_tasks::{AccountWhy, EscalationHolder, Hold, REASON_BYTES, WAIT_WORDS};
 use skein_lib::{Decimal, Duration, List, Wall, bytes, usize_of};
 
 const CUT: &[u8] = b" [cut]";
@@ -216,6 +216,19 @@ fn source_state(state: TaskSourceState, out: &mut Words) {
         out.put(b" until ");
         out.at(at);
     }
+}
+
+pub(crate) fn removed_worker_reason(worker: u32) -> Box<[u8]> {
+    let mut out = Words { bytes: List::with_capacity(REASON_BYTES), cut: false };
+    out.named(b"worker ", u64::from(worker));
+    out.put(b" was removed");
+    out.bytes.into_boxed()
+}
+
+pub(crate) fn job_refusal_reason(kind: u32, refusal: JobRefusal) -> Box<[u8]> {
+    let mut out = Words { bytes: List::with_capacity(REASON_BYTES), cut: false };
+    job(kind, refusal, &mut out);
+    out.bytes.into_boxed()
 }
 
 fn job(kind: u32, refusal: JobRefusal, out: &mut Words) {

@@ -415,7 +415,8 @@ fn job_spec_and_result_heap_bytes_include_their_allocations() {
     let row = h.domain.task(1).unwrap();
     let before = task_bytes(row).unwrap();
     let mut row = row.clone();
-    row.spec.job = Some(Box::new(JobSpec { bytes: Box::new([0xff; 7]), deadline: Duration::from_secs(1) }));
+    row.spec.job =
+        Some(Box::new(JobSpec { bytes: Box::new([0xff; 7]), deadline: Duration::from_secs(1), worker: None }));
     assert_eq!(task_bytes(&row), Some(before + u64::try_from(size_of::<JobSpec>()).unwrap() + 7));
     let end = End::Finished { result: TaskResult::Job { bytes: Box::new([0xff; 11]) }, cancel_delegates: false };
     assert_eq!(terminal_bytes(&end), Some(11));

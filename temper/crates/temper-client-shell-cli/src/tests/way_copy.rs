@@ -7,7 +7,7 @@ use skein_forge::api::{Answer, Entry, EntryKind, Read};
 use skein_io::kernel::Exit;
 use temper_engine_domain_forge_vocabulary::settings::Bounds;
 use temper_protocol_temper_dir::{CharterRoom, DeploymentCharters, Home, Reading, Verdict, Workflows};
-use temper_protocol_ways::{gallery, read_ways_toml};
+use temper_protocol_ways::{STOCK_LAND, gallery, read_ways_toml};
 
 const CHANGE: &[u8] = b"change";
 const WAY: &[u8] = b".temper/ways/change.toml";
@@ -17,6 +17,9 @@ const REVIEW: &[u8] = b".temper/charters/reviewer.md";
 const DESIGN: &[u8] = b".temper/charters/goal.md";
 const REVIEWER: &[u8] = b"reviewer";
 const GOAL: &[u8] = b"goal";
+const MILESTONE: &[u8] = b"milestone";
+const LAND: &[u8] = b".temper/ways/land.toml";
+const MILESTONE_PATH: &[u8] = b".temper/ways/milestone.toml";
 const SECOND_OPINION: &[u8] = b"second-opinion";
 const DATA_SAFETY: &[u8] = b".temper/charters/data-safety-reviewer.md";
 const REVIEWER_NUMBER: u32 = IMPLEMENTER_NUMBER + 1;
@@ -64,25 +67,25 @@ fn copies_each_built_way_and_its_charters_into_an_empty_checkout() {
     const BUILD_FILE: (&[u8], &[u8], u32) = (BUILD, BUILD_WORDS, IMPLEMENTER_NUMBER);
     const REVIEW_FILE: (&[u8], &[u8], u32) = (REVIEW, REVIEW_WORDS, REVIEWER_NUMBER);
     const GOAL_FILE: (&[u8], &[u8], u32) = (DESIGN, GOAL_WORDS, GOAL_NUMBER);
-    for (name, stock, own) in [
-        (b"land".as_slice(), [].as_slice(), [].as_slice()),
-        (CHANGE, [BUILD_FILE, REVIEW_FILE].as_slice(), [].as_slice()),
-        (GOAL, &[GOAL_FILE, BUILD_FILE], &[]),
-        (b"milestone", &[GOAL_FILE, BUILD_FILE], &[]),
-        (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY]),
-        (b"hotfix", &[BUILD_FILE], &[]),
-        (b"careful-newcomer", &[BUILD_FILE, REVIEW_FILE], &[]),
+    for (name, stock, own, landing, offer) in [
+        (b"land".as_slice(), [].as_slice(), [].as_slice(), [].as_slice(), b"offer = [\"land\"]\n".as_slice()),
+        (CHANGE, [BUILD_FILE, REVIEW_FILE].as_slice(), &[], &[], b"offer = [\"change\"]\n"),
+        (GOAL, &[GOAL_FILE, BUILD_FILE], &[], &[(LAND, STOCK_LAND.text)], b"offer = [\"land\", \"goal\"]\n"),
+        (MILESTONE, &[GOAL_FILE, BUILD_FILE], &[], &[(LAND, STOCK_LAND.text)], b"offer = [\"land\", \"milestone\"]\n"),
+        (SECOND_OPINION, &[BUILD_FILE, REVIEW_FILE], &[DATA_SAFETY], &[], b"offer = [\"second-opinion\"]\n"),
+        (b"hotfix", &[BUILD_FILE], &[], &[], b"offer = [\"hotfix\"]\n"),
+        (b"careful-newcomer", &[BUILD_FILE, REVIEW_FILE], &[], &[], b"offer = [\"careful-newcomer\"]\n"),
     ] {
         let way = [b".temper/ways/", name, b".toml"].concat();
-        let offer = [b"offer = [\"", name, b"\"]\n"].concat();
         let entry = gallery().iter().find(|entry| entry.name == name).expect("a built way");
         let mut files = vec![(way.as_slice(), entry.files[0].text)];
+        files.extend_from_slice(landing);
         for &path in own {
             let charter = entry.files.iter().find(|file| file.path == path).expect("the gallery charter");
             files.push((path, charter.text));
         }
         files.extend(stock.iter().map(|&(path, words, _)| (path, words)));
-        files.push((OFFERS, &offer));
+        files.push((OFFERS, offer));
         let frame = copy(&[b"way", b"copy", name], deployment());
         assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
         let case = frame.charter.as_ref().expect("the checkout");
@@ -127,6 +130,66 @@ fn appends_an_offer_without_changing_the_surrounding_bytes() {
         let config = read_ways_toml(bytes).expect("both offers read back");
         assert_eq!(config.offer.as_ref(), [Box::from(b"milestone".as_slice()), Box::from(CHANGE)]);
     }
+}
+
+#[test]
+fn appends_land_before_milestone_beside_change() {
+    let mut case = deployment();
+    let change = gallery().iter().find(|entry| entry.name == CHANGE).expect("stock change");
+    case.seed_file(WAY, change.files[0].text);
+    case.seed_file(OFFERS, b"# keep\r\noffer = [ 'change' , ] # keep\r\ndefault = 'change'\r\n");
+    let frame = copy(&[b"way", b"copy", MILESTONE], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(
+        case.tree[OFFERS],
+        b"# keep\r\noffer = [ 'change', \"land\", \"milestone\" , ] # keep\r\ndefault = 'change'\r\n"
+    );
+    assert_eq!(case.tree[LAND], STOCK_LAND.text);
+    assert_eq!(case.published, [MILESTONE_PATH, LAND, DESIGN, BUILD, OFFERS]);
+}
+
+#[test]
+fn an_offered_landing_exit_needs_no_new_land_file() {
+    for (name, path, before, after) in [
+        (b"land".as_slice(), LAND, b"offer = ['land']\n".as_slice(), b"offer = ['land', \"milestone\"]\n".as_slice()),
+        (b"ship", b".temper/ways/ship.toml", b"offer = ['ship']\n", b"offer = ['ship', \"milestone\"]\n"),
+    ] {
+        let mut case = deployment();
+        let words = [b"# Our ", name, b"\n", STOCK_LAND.text].concat();
+        case.seed_file(path, &words);
+        case.seed_file(OFFERS, before);
+        let frame = copy(&[b"way", b"copy", MILESTONE], case);
+        assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+        let case = frame.charter.as_ref().expect("the checkout");
+        assert_eq!(case.tree[OFFERS], after);
+        assert_eq!(case.tree[path], words);
+        assert_eq!(case.published, [MILESTONE_PATH, DESIGN, BUILD, OFFERS]);
+    }
+}
+
+#[test]
+fn offers_an_existing_unoffered_land_file_without_rewriting_it() {
+    let mut case = deployment();
+    let words = [b"# Our landing\n".as_slice(), STOCK_LAND.text].concat();
+    case.seed_file(LAND, &words);
+    let frame = copy(&[b"way", b"copy", MILESTONE], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(case.tree[OFFERS], b"offer = [\"land\", \"milestone\"]\n");
+    assert_eq!(case.tree[LAND], words);
+    assert_eq!(case.published, [MILESTONE_PATH, DESIGN, BUILD, OFFERS]);
+}
+
+#[test]
+fn inserts_land_before_a_delegate_that_is_already_named() {
+    let mut case = deployment();
+    case.seed_file(OFFERS, b"offer = [ 'milestone' ] # keep\n");
+    let frame = copy(&[b"way", b"copy", MILESTONE], case);
+    assert_eq!(frame.exit(), Some(Exit::Code(0)), "{}", String::from_utf8_lossy(frame.stderr()));
+    let case = frame.charter.as_ref().expect("the checkout");
+    assert_eq!(case.tree[OFFERS], b"offer = [\"land\",  'milestone' ] # keep\n");
+    assert_eq!(case.published, [MILESTONE_PATH, LAND, DESIGN, BUILD, OFFERS]);
 }
 
 #[test]
