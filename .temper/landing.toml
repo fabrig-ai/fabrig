@@ -13,7 +13,6 @@ pattern = { segments = ["branch"], last = "open", value = "temper" }
 enforce = true
 ci = false
 up_to_date = false
-pull_request = false
 gates = []
 approvals = []
 
