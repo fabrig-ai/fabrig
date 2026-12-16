@@ -91,7 +91,7 @@ fn commit(disk: &mut Disk, store: &mut Store, rows: Vec<Record>) {
 }
 
 fn spec(bytes: &[u8]) -> tasks::JobSpec {
-    tasks::JobSpec { bytes: bytes.into(), deadline: DEADLINE }
+    tasks::JobSpec { bytes: bytes.into(), deadline: DEADLINE, worker: None }
 }
 
 fn live(number: u64, bytes: &[u8]) -> Box<tasks::TaskRecord> {

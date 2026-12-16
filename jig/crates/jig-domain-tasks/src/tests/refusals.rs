@@ -91,8 +91,11 @@ const JOB_EXECUTOR: crate::Executor = crate::Executor::Job { kind: 7 };
 fn job(number: u64) -> crate::New {
     let mut member = task(number, &[]);
     member.executor = JOB_EXECUTOR;
-    member.spec.job =
-        Some(Box::new(crate::JobSpec { bytes: Box::new([0xff]), deadline: skein_lib::Duration::from_secs(7) }));
+    member.spec.job = Some(Box::new(crate::JobSpec {
+        bytes: Box::new([0xff]),
+        deadline: skein_lib::Duration::from_secs(7),
+        worker: None,
+    }));
     member.spec.words = Box::new([]);
     member.contract = crate::Contract::Job { bytes: 16 };
     member.numbers = crate::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 };

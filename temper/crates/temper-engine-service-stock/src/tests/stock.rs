@@ -1751,7 +1751,11 @@ fn a_stock_landing_can_start_its_prepare_job() {
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: prepare.kind.0 },
         spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: Duration::from_secs(3_600) })),
+            job: Some(Box::new(tasks::JobSpec {
+                bytes: Box::new([]),
+                deadline: Duration::from_secs(3_600),
+                worker: None,
+            })),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),

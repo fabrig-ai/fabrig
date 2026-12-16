@@ -29,7 +29,7 @@ fn step(world: &mut World, step: u64, decision: ProcedureDecision) -> Reply {
 fn job(dependencies: &[u64]) -> tasks::New {
     let mut job = task(JOB, dependencies);
     job.executor = Executor::Job { kind: 7 };
-    job.spec.job = Some(Box::new(JobSpec { bytes: Box::new([0xff]), deadline: Duration::from_secs(7) }));
+    job.spec.job = Some(Box::new(JobSpec { bytes: Box::new([0xff]), deadline: Duration::from_secs(7), worker: None }));
     job.spec.words = Box::new([]);
     job.contract = Contract::Job { bytes: 16 };
     job.numbers = Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 };

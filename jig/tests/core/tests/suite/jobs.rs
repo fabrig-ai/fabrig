@@ -83,6 +83,57 @@ fn a_procedures_job_of_an_undeclared_kind_is_refused_and_its_procedure_told() {
     refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Executor);
 }
 
+fn named_job(world: &World, worker: u32) -> core::Delegate {
+    let mut child = job(world, 7, 64, 60);
+    child.spec.job.as_mut().expect("job spec").worker = Some(worker);
+    child
+}
+
+/// The job's worker must have a current setting (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_naming_an_unconfigured_worker_is_refused() {
+    use jig_core_world::fixtures::{job_procedure, job_setup};
+
+    let mut setup = job_setup(914, true, jig_protocol_store::OwnerSets::NONE, None);
+    let config = setup.configuration.as_mut().expect("job configuration");
+    config.core.defaults.workers = Box::new([config.core.defaults.workers[0].clone()]);
+    let mut world = World::new(setup);
+    let procedure = job_procedure(&mut world, true);
+    let child = named_job(&world, 2);
+    refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
+}
+
+/// Withdrawal keeps the worker's number but makes it unavailable to a new job
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_naming_a_withdrawn_worker_is_refused() {
+    use crate::settings_support::{change, changed};
+    use core::settings::{Edit, Item, Setting};
+    use jig_core_world::client_peer::ClientPeer;
+
+    let (mut world, procedure) = job_world(915, true);
+    world.client_peer = Some(ClientPeer::default());
+    let signed = world.sign_in.expect("owner signed in");
+    let against = world.domain.settings().newest();
+    let setting = Setting::Worker(2);
+    let reply = change(&mut world, signed, 92, against, Box::new([Item { setting, edit: Edit::Removed }]));
+    changed(&reply, against + 1);
+    assert!(world.domain.settings().value(setting).unwrap().as_worker().unwrap().withdrawn);
+    let child = named_job(&world, 2);
+    refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
+}
+
+/// A current worker's setting number is kept as part of the task spec
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_keeps_its_current_workers_number() {
+    let (mut world, procedure) = job_world(916, true);
+    let event = delegate_step(&world, procedure, named_job(&world, 1));
+    world.send(root::Event::Engine(event));
+    let [task] = live_row(&world, procedure).delegates.as_ref() else { panic!("a job was made") };
+    assert_eq!(live_row(&world, *task).spec.job.as_ref().unwrap().worker, Some(1));
+}
+
 /// Each kind's spec and deadline are bounded (jig/docs/design/domain/engine/executors.md, 5).
 #[test]
 fn a_procedures_job_past_its_kinds_bounds_is_refused() {

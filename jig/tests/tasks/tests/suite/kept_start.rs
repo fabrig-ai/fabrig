@@ -173,7 +173,11 @@ fn a_kept_starts_job_with_a_pending_dependency_waits() {
     let job_number = 4;
     let mut job = task(job_number, &[DEPENDENCY]);
     job.executor = Executor::Job { kind: START.code };
-    job.spec.job = Some(Box::new(tasks::JobSpec { bytes: Box::new([1]), deadline: skein_lib::Duration::from_secs(7) }));
+    job.spec.job = Some(Box::new(tasks::JobSpec {
+        bytes: Box::new([1]),
+        deadline: skein_lib::Duration::from_secs(7),
+        worker: None,
+    }));
     job.spec.words = Box::new([]);
     job.contract = tasks::Contract::Job { bytes: 16 };
     job.numbers = tasks::Numbers { budget: 0, spent: 0, spent_below: 0, reserved: 0 };
