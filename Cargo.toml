@@ -1012,6 +1012,12 @@ opt-level = 3
 [profile.dev.package.skein-deflate]
 opt-level = 3
 
+# The counting allocator runs on every allocation of each world that installs it: optimized, temper's focused
+# suite retires 5.5% fewer instructions with the same checks (temper/docs/development/focused-suite-2026-12-16.md, 5).
+# A per-crate override, the user's sign-off of 2026-12-16 (skein/docs/foundation/testing-strategy.md, 8).
+[profile.dev.package.skein-heap]
+opt-level = 3
+
 [profile.dev.package.rustls]
 debug-assertions = false
 
