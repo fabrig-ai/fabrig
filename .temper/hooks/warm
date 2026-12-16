@@ -1,0 +1,21 @@
+#!/bin/sh
+# Warm: takes `warm` in the base's tree at the new landing head, in the agents'
+# environment with private HOME and TMPDIR, no credentials and network access.
+# Exit 0 lets the update go on; any other exit discards it.
+# Leave the head's tracked files untouched and build outputs only in ignored target/.
+# Outputs must not depend on checkout path or git state: each copy has another
+# path and git directory. Examples: tests that compiled in their paths (cf7b7aadc1)
+# and temper-version's debug builds that read git (0aa7bc8821).
+# Set no build variables: the outputs match a run's build in the same environment.
+# config.toml leaves [warm] out until older readers are gone, so this hook runs
+# at the deployment's ceiling (temper/docs/design/protocol/hooks.md, 2.3).
+# temper/docs/design/protocol/hooks.md, 2.1 and 2.4.
+set -eu
+cd "$(dirname "$0")/../.."
+cargo fetch --locked
+cargo nextest run --workspace --no-run
+cargo clippy --workspace --all-targets -- -D warnings
+# Use the same package list and parsing as the Gate's wasm32 rerun command.
+wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
+set -f
+exec cargo clippy --target wasm32-unknown-unknown $wasm_packages -- -D warnings

@@ -1978,7 +1978,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     return suites
 
 
-HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close'}
+HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close', '.temper/hooks/warm'}
 HOOK_CONFIG = '.temper/hooks/config.toml'
 HOOK_INPUTS = HOOKS | {HOOK_CONFIG}
 
