@@ -5,12 +5,18 @@ use temper_client_protocol_wire::v1::Record;
 
 #[test]
 fn the_worker_dials_workers_and_its_hello_reaches_the_engine() {
+    use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record as _};
+
     let mut stand = fixtures::one_process();
     fixtures::until_hosting(&mut stand);
     let hello = fixtures::hello(&stand.service).unwrap();
     assert_eq!(hello.0, Token::new(1));
     assert_eq!(hello.1.slots, 1);
     assert_eq!(hello.1.hosting.as_ref(), &[]);
+    let mut application = skein_lib::Reader::new(&hello.1.application);
+    let bases = Bases::decode(&CEILINGS, &mut application).expect("hello contains the worker's kept bases");
+    assert!(bases.bases.is_empty(), "this worker starts with an empty root");
+    assert!(application.is_empty());
     assert_eq!(stand.kernel.spawned, 1);
 }
 
@@ -169,8 +175,8 @@ fn io_events_and_completions_reach_the_layer_whose_tokens_they_carry() {
     fixtures::until_hosting(&mut stand);
     assert!(stand.service.worker.as_ref().unwrap().git_ready(), "git completions reached the worker");
     assert_eq!(
-        stand.kernel.files, 17,
-        "layout reads kept marks and scans the shared stores for a killed fetch's ref locks"
+        stand.kernel.files, 25,
+        "layout reads kept marks, scans shared stores for ref locks, restores bases and settles the copy probe"
     );
     stand.service.process.told().push(skein_io::Event::Closed { owner: Token::new(crate::tokens::SERVER) });
     crate::iterate(&mut stand.service, Time::ZERO, Wall::EPOCH);

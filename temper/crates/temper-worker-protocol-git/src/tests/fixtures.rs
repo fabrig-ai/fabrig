@@ -30,6 +30,14 @@ pub const STORES: skein_io::kernel::Fd = skein_io::kernel::Fd::new(6);
 pub const GITDIRS: skein_io::kernel::Fd = skein_io::kernel::Fd::new(9);
 pub const WORKSPACES: skein_io::kernel::Fd = skein_io::kernel::Fd::new(5);
 pub const KEPT: skein_io::kernel::Fd = skein_io::kernel::Fd::new(10);
+pub const BASES: skein_io::kernel::Fd = skein_io::kernel::Fd::new(40);
+pub const WARMING: skein_io::kernel::Fd = skein_io::kernel::Fd::new(41);
+pub const PROBE: skein_io::kernel::Fd = skein_io::kernel::Fd::new(42);
+
+pub fn operation_settings() -> crate::Settings {
+    // Operation tests start at SERIAL after issuing the moves for making, home, warming and both probe paths.
+    crate::Settings { serial: SERIAL.checked_sub(5).expect("startup trash names"), ..settings() }
+}
 pub fn make(owner: skein_lib::Token, workspace: skein_lib::Token) -> crate::Request {
     crate::Request::Io {
         owner,
@@ -201,12 +209,7 @@ impl Started {
     }
     pub fn sweep_pending() -> Started {
         let mut started = Self::unstarted();
-        started.component = crate::Component::new(
-            &limits(),
-            &checkout(),
-            crate::Settings { serial: SERIAL.checked_sub(2).expect("layout names"), ..settings() },
-        )
-        .expect("valid");
+        started.component = crate::Component::new(&limits(), &checkout(), operation_settings()).expect("valid");
         started.version();
         started.finish_layout();
         assert_eq!(started.below.out.events.pop(), Some(crate::Event::Started));
@@ -217,10 +220,22 @@ impl Started {
             if !self.below.out.events.is_empty() {
                 return;
             }
-            self.file_operation();
-            self.complete_ok();
+            self.start_file();
         }
         panic!("layout settles");
+    }
+    pub fn start_file(&mut self) -> skein_io::kernel::Op {
+        use skein_io::kernel::{Error, Op};
+        let operation = self.file_operation();
+        if let Op::Rename { from_dir: WARMING, from, .. } = &operation
+            && from.as_ref() == b"probe-clone"
+        {
+            // There is no cp in this fixture, so no clone exists to set aside.
+            self.complete_err(Error::NotFound);
+        } else {
+            self.complete_ok();
+        }
+        operation
     }
     pub fn file_operation(&mut self) -> skein_io::kernel::Op {
         assert!(self.file.is_none(), "previous file operation completed");
@@ -250,6 +265,12 @@ impl Started {
                 MAKING
             } else if &**path == b"kept" {
                 KEPT
+            } else if &**path == b"bases" {
+                BASES
+            } else if &**path == b"warming" {
+                WARMING
+            } else if &**path == b"warming/probe" {
+                PROBE
             } else {
                 WORKSPACES
             }),
@@ -421,10 +442,14 @@ impl Started {
     }
     pub fn shutdown(&mut self) {
         self.down(crate::Request::Shutdown);
-        for _ in 0_u8..6 {
-            self.file_operation();
+        self.close_directories();
+    }
+    pub fn close_directories(&mut self) {
+        for fd in [KEPT, WARMING, BASES, MAKING, STORES, GITDIRS, WORKSPACES, TRASH] {
+            assert_eq!(self.file_operation(), skein_io::kernel::Op::Close { fd });
             self.complete_ok();
         }
+        assert!(self.below.out.kernel.is_empty());
     }
     pub fn down(&mut self, request: crate::Request) {
         self.component.down(self.now, request, &mut self.below.out);

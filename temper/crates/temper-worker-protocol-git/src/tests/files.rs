@@ -18,6 +18,16 @@ fn open(path: &[u8], how: OpenHow) -> Op {
 fn rename(from_dir: Fd, from: &[u8], to: &[u8]) -> Op {
     Op::Rename { from_dir, from: Box::from(from), to_dir: fixtures::TRASH, to: Box::from(to), no_replace: true }
 }
+fn base_directories(existing: bool) -> [(Op, Option<Error>); 5] {
+    let root = Fd::new(3);
+    [
+        (rename(root, b"warming", b"1002"), if existing { None } else { Some(Error::NotFound) }),
+        (directory(root, b"warming"), None),
+        (open(b"warming", OpenHow::DirectoryNoFollow), None),
+        (directory(root, b"bases"), if existing { Some(Error::Exists) } else { None }),
+        (open(b"bases", OpenHow::DirectoryNoFollow), None),
+    ]
+}
 fn remove(dir: Fd, name: &[u8], directory: bool) -> Op {
     Op::Remove { dir, name: Box::from(name), directory }
 }
@@ -55,7 +65,10 @@ fn the_start_keeps_stores_and_replaces_workspaces_making_and_home() {
             (open(b"gitdirs", OpenHow::DirectoryNoFollow), None),
             (open(b"stores", OpenHow::DirectoryNoFollow), None),
             (open(b"making", OpenHow::DirectoryNoFollow), None),
-        ] {
+        ]
+        .into_iter()
+        .chain(base_directories(existing))
+        {
             assert_eq!(component.file_operation(), operation);
             assert_eq!(component.below.out.events.pop(), None);
             if let Some(error) = error {
@@ -440,20 +453,11 @@ fn no_sweep_pass_starts_after_shutdown() {
     let Op::List { fd: PARENT_CURSOR, .. } = component.file_operation() else { panic!("expected child list") };
     component.down(Request::Shutdown);
     component.complete_err(Error::Permission);
-    for fd in [
-        PARENT_CURSOR,
-        SWEEP_CURSOR,
-        fixtures::KEPT,
-        fixtures::MAKING,
-        fixtures::STORES,
-        fixtures::GITDIRS,
-        fixtures::WORKSPACES,
-        fixtures::TRASH,
-    ] {
+    for fd in [PARENT_CURSOR, SWEEP_CURSOR] {
         assert_eq!(component.file_operation(), Op::Close { fd });
         component.complete_ok();
     }
-    assert!(component.below.out.kernel.is_empty());
+    component.close_directories();
     assert_eq!(component.below.out.events.pop(), None);
     assert!(component.component.is_empty());
     assert_eq!(component.component.next_deadline(), None);
@@ -533,7 +537,10 @@ fn a_kept_start_replaces_making_and_home_and_keeps_workspaces_and_stores() {
             (open(b"gitdirs", OpenHow::DirectoryNoFollow), None),
             (open(b"stores", OpenHow::DirectoryNoFollow), None),
             (open(b"making", OpenHow::DirectoryNoFollow), None),
-        ] {
+        ]
+        .into_iter()
+        .chain(base_directories(existing))
+        {
             assert_eq!(component.file_operation(), operation);
             if let Some(error) = error {
                 component.complete_err(error);
@@ -585,16 +592,17 @@ fn the_layout_never_names_the_pinned_agent_or_its_files() {
             if keep { fixtures::Started::version_checked_keeping() } else { fixtures::Started::version_checked() };
         let mut started = false;
         for _ in 0_u8..40 {
-            let operation = component.file_operation();
-            let name = match &operation {
-                Op::MakeDirectory { name, .. } | Op::Remove { name, .. } => name,
-                Op::Open { path, .. } => path,
-                Op::Rename { from, .. } => from,
-                Op::List { .. } | Op::Close { .. } => b"".as_slice(),
+            let operation = component.start_file();
+            let names: &[&[u8]] = match &operation {
+                Op::MakeDirectory { name, .. } | Op::Remove { name, .. } => &[name],
+                Op::Open { path, .. } => &[path],
+                Op::Rename { from, to, .. } => &[from, to],
+                Op::List { .. } | Op::Close { .. } | Op::Write { fd: fixtures::PROBE, .. } => &[],
                 _ => panic!("unexpected layout operation: {operation:?}"),
             };
-            assert!(name != b"agent" && !name.starts_with(b"agent/"), "pinned agent touched: {operation:?}");
-            component.complete_ok();
+            for name in names {
+                assert!(*name != b"agent" && !name.starts_with(b"agent/"), "pinned agent touched: {operation:?}");
+            }
             if component.below.out.events.pop() == Some(Event::Started) {
                 started = true;
                 break;

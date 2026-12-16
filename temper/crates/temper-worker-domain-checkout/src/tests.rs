@@ -2418,12 +2418,14 @@ fn the_facts_tell_what_happened_and_drop_what_does_not_fit() {
 
 #[test]
 fn limits_require_workspaces_repositories_and_representable_hold_slots() {
+    // At one repository, the three store slots per workspace are the tighter bound.
+    const WORKSPACES: u32 = u32::MAX / 3;
     assert!(valid(&LIMITS));
     assert!(!valid(&Limits { workspaces: 0, ..LIMITS }));
     assert!(!valid(&Limits { preparations: 0, ..LIMITS }));
     assert!(!valid(&Limits { repositories: 0, ..LIMITS }));
-    assert!(valid(&Limits { workspaces: u32::MAX / 2, repositories: 1, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: u32::MAX / 2 + 1, repositories: 1, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: WORKSPACES, repositories: 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: WORKSPACES + 1, repositories: 1, ..LIMITS }));
 }
 
 fn explained(fault: Fault) -> Landing {
