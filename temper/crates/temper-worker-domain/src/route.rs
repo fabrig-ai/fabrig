@@ -78,6 +78,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Ready => {
             domain.past = false;
             let opened = host::Event::Opened {
+                application: Box::new([]),
                 jobs: domain.tooling.bounds(),
                 stop_bound: env.limits.stop_bound,
                 workstreams: workstreams(&domain.checkout),

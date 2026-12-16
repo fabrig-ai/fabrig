@@ -5,8 +5,9 @@ use alloc::boxed::Box;
 use skein_channel::{Direction, Role, Term};
 use skein_lib::{Duration, List, Reader};
 
-// Hello151 + fresh1 + endpoint count4 + 64 identities of4 + jobs count4 + two bounds of20.
-const HELLO_MAX: u32 = 151 + 1 + 4 + crate::v22::CEILINGS.bounds_program_endpoints * 4 + 4 + 2 * 20;
+// Hello151 + fresh1 + endpoint count4 + 64 identities of4 + jobs count4 + two bounds of20
+// + the length-prefixed application bytes.
+const HELLO_MAX: u32 = 151 + 1 + 4 + crate::v22::CEILINGS.bounds_program_endpoints * 4 + 4 + 2 * 20 + 4 + 1_048_576;
 fn hello_schema() -> skein_channel::Schema {
     crate::schema(&fixtures::LIMITS).expect("small schema")
 }
@@ -163,8 +164,10 @@ fn a_hello_one_endpoint_past_its_list_bound_is_refused() {
 }
 
 fn append_hello_program_endpoint(hello: &Hello, bytes: &[u8], endpoint: u32) -> Box<[u8]> {
-    // The endpoint list ends Bounds, before the hello's final freshness flag.
+    // The endpoint list ends Bounds, before freshness and the empty application bytes.
     const U32_BYTES: u32 = 4;
+    const SUFFIX_BYTES: u32 = 1 + U32_BYTES;
+    assert!(hello.application.is_empty());
     let endpoints = &hello.bounds.program_endpoints;
     let identities_bytes = endpoints.len().checked_mul(U32_BYTES).expect("small endpoint list");
     let record_bytes = U32_BYTES.checked_add(identities_bytes).expect("count and identities");
@@ -173,8 +176,8 @@ fn append_hello_program_endpoint(hello: &Hello, bytes: &[u8], endpoint: u32) -> 
         .expect("record within limits")
         .checked_sub(record_bytes)
         .expect("endpoint list")
-        .checked_sub(1)
-        .expect("final freshness flag");
+        .checked_sub(SUFFIX_BYTES)
+        .expect("freshness and empty application bytes");
     let mut reader = Reader::new(bytes);
     let prefix = reader.bytes(prefix_bytes).expect("hello before its endpoint list");
     let count = reader.u32().expect("endpoint count");
@@ -189,10 +192,10 @@ fn append_hello_program_endpoint(hello: &Hello, bytes: &[u8], endpoint: u32) -> 
         let identity = reader.u32().expect("recorded endpoint identity");
         writer.put(&identity.to_be_bytes()).expect("unchanged endpoint identity");
     }
-    let fresh = reader.u8().expect("final freshness flag");
-    assert!(reader.is_empty(), "freshness ends the hello");
+    let suffix = reader.bytes(SUFFIX_BYTES).expect("freshness and empty application bytes");
+    assert!(reader.is_empty());
     writer.put(&endpoint.to_be_bytes()).expect("one appended endpoint");
-    writer.put(&[fresh]).expect("unchanged freshness flag");
+    writer.put(suffix).expect("unchanged hello suffix");
     writer.finish()
 }
 

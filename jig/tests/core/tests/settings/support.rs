@@ -476,6 +476,7 @@ pub(super) fn settings_run_with_limits(
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

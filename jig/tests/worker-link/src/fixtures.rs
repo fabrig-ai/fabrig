@@ -173,6 +173,7 @@ pub fn codec() -> wire::v22::Limits {
 pub fn hello() -> Hello {
     Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::default(),

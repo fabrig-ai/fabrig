@@ -52,6 +52,7 @@ pub(super) fn opened() -> Event {
             reply_bytes: None,
         },
         jobs: Box::new([BOUND]),
+        application: Box::new([]),
     }
 }
 pub(super) fn harness() -> Harness {

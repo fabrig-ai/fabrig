@@ -55,6 +55,7 @@ fn reconnect_hello(hello: &jig_domain_link::Hello, hosting: Box<[jig_domain_link
         workstreams: hello.workstreams.clone(),
         hosting,
         fresh: false,
+        application: Box::new([]),
     }
 }
 

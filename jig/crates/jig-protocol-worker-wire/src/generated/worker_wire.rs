@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 22;
 pub const LAYOUT: [u8; 32] = [
-    0x0f, 0x7f, 0xe5, 0xed, 0x60, 0xde, 0xcd, 0x69, 0x16, 0xe1, 0x81, 0xf3, 0xe1, 0x73, 0x3c, 0x46, 0xf5, 0x6a, 0xb8,
-    0x1b, 0x66, 0x9c, 0xe2, 0x76, 0xa2, 0xe7, 0x92, 0x14, 0x94, 0x57, 0x7b, 0x43,
+    0x85, 0x09, 0x77, 0xec, 0x23, 0x7e, 0xbe, 0x28, 0x6f, 0x5a, 0x7a, 0x98, 0x06, 0x8d, 0x4e, 0x22, 0xf4, 0x32, 0x6a,
+    0xf7, 0xf1, 0x7f, 0x43, 0xbf, 0x47, 0x5d, 0x98, 0x31, 0x59, 0x4e, 0x38, 0x4e,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -27,6 +27,7 @@ pub struct Limits {
     pub hello_workstreams: u32,
     pub hello_hosting: u32,
     pub hello_jobs: u32,
+    pub hello_application: u32,
     pub turn_refused: u32,
     pub turn_body: u32,
     pub call_name: u32,
@@ -133,6 +134,7 @@ pub const CEILINGS: Limits = Limits {
     hello_workstreams: 65_536,
     hello_hosting: 65_536,
     hello_jobs: 256,
+    hello_application: 1_048_576,
     turn_refused: 1_024,
     turn_body: 33_554_432,
     call_name: 64,
@@ -239,6 +241,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "hello_workstreams",
     "hello_hosting",
     "hello_jobs",
+    "hello_application",
     "turn_refused",
     "turn_body",
     "call_name",
@@ -349,6 +352,7 @@ impl Limits {
             self.hello_workstreams,
             self.hello_hosting,
             self.hello_jobs,
+            self.hello_application,
             self.turn_refused,
             self.turn_body,
             self.call_name,
@@ -460,6 +464,7 @@ impl Limits {
             hello_workstreams: self.hello_workstreams.min(most),
             hello_hosting: self.hello_hosting.min(most),
             hello_jobs: self.hello_jobs.min(most),
+            hello_application: self.hello_application.min(most),
             turn_refused: self.turn_refused.min(most),
             turn_body: self.turn_body.min(most),
             call_name: self.call_name.min(most),
@@ -579,6 +584,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::HELLO_WORKSTREAMS,
     paths::HELLO_HOSTING,
     paths::HELLO_JOBS,
+    paths::HELLO_APPLICATION,
     paths::TURN_REFUSED,
     paths::TURN_BODY,
     paths::CALL_NAME,
@@ -730,6 +736,7 @@ pub mod paths {
     pub const HELLO_JOBS: Path = Path::new("Hello.jobs");
     pub const HELLO_BOUNDS: Path = Path::new("Hello.bounds");
     pub const HELLO_FRESH: Path = Path::new("Hello.fresh");
+    pub const HELLO_APPLICATION: Path = Path::new("Hello.application");
     pub const HELLO_TAIL: Path = Path::new("Hello (tail)");
     pub const MESSAGE_REFUSAL_TAG: Path = Path::new("MessageRefusal (tag)");
     pub const REFUSED_NAME: Path = Path::new("Refused.name");
@@ -1747,6 +1754,7 @@ pub struct Hello {
     pub jobs: List<JobBound>,
     pub bounds: Bounds,
     pub fresh: bool,
+    pub application: Box<[u8]>,
 }
 
 // Record: Hello.
@@ -1762,11 +1770,12 @@ impl Hello {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, hello_jobs), item: 6, size: size_of::<JobBound>() },
         skein_codec::bounds::Node::Named("Bounds"),
         skein_codec::bounds::Node::Scalar(1),
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 8, 9] },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, hello_application) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 8, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 86;
+    pub const ENCODED_AT_ZERO: u64 = 90;
 }
 
 impl Record for Hello {
@@ -1798,6 +1807,7 @@ impl Record for Hello {
         field::write(field::Sequence { limit: limits.hello_jobs.min(CEILINGS.hello_jobs), minimum: 20, item: field::Nested }, &self.jobs, limits, out, paths::HELLO_JOBS)?;
         field::write(field::Nested, &self.bounds, limits, out, paths::HELLO_BOUNDS)?;
         field::write(field::Boolean, &self.fresh, limits, out, paths::HELLO_FRESH)?;
+        field::write(field::Bytes { limit: limits.hello_application.min(CEILINGS.hello_application) }, &self.application, limits, out, paths::HELLO_APPLICATION)?;
         Ok(())
     }
 
@@ -1810,6 +1820,7 @@ impl Record for Hello {
             jobs: field::read(field::Sequence { limit: limits.hello_jobs.min(CEILINGS.hello_jobs), minimum: 20, item: field::Nested }, limits, reader, paths::HELLO_JOBS)?,
             bounds: field::read(field::Nested, limits, reader, paths::HELLO_BOUNDS)?,
             fresh: field::read(field::Boolean, limits, reader, paths::HELLO_FRESH)?,
+            application: field::read(field::Bytes { limit: limits.hello_application.min(CEILINGS.hello_application) }, limits, reader, paths::HELLO_APPLICATION)?,
         })
     }
 }
@@ -11696,6 +11707,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.hello_workstreams,
     CEILINGS.hello_hosting,
     CEILINGS.hello_jobs,
+    CEILINGS.hello_application,
     CEILINGS.turn_refused,
     CEILINGS.turn_body,
     CEILINGS.call_name,

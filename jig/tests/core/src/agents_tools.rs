@@ -111,6 +111,7 @@ fn reconnect(world: &mut World, key: core::CallKey) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

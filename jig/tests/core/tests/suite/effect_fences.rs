@@ -369,6 +369,7 @@ fn place_answering_attempt(engine: &mut core::engine::Engine, env: &Env<core::Li
             worker: 0,
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: false,
                 models: false,
                 jobs: Box::new([]),

@@ -20,6 +20,7 @@ fn idle_reads_reach_the_link_and_answers_mark_only_changed_facts() {
             worker: 0,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

@@ -171,6 +171,7 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             domain,
             env,
             HubEvent::Opened {
+                application: Box::new([]),
                 jobs: if domain.jobs.is_some() { Box::new([jobs::BOUND]) } else { Box::default() },
                 stop_bound: env.limits.stop_bound,
                 workstreams: env.limits.workstreams.clone(),

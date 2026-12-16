@@ -357,6 +357,7 @@ fn pending_release_proposals_and_placed_holds_survive_a_restart() {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

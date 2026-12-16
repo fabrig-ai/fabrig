@@ -70,6 +70,7 @@ impl Worker {
                     workstreams: Box::new([]),
                     bounds: crate::agent_bounds(),
                     jobs: Box::new([]),
+                    application: Box::new([]),
                 },
             );
         }

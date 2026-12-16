@@ -67,6 +67,7 @@ fn hello(engine: &mut Engine, env: &Env<Limits>, channel: Channel, worker: u32, 
             worker,
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs,
@@ -105,6 +106,7 @@ fn admission_names_the_workers_position_channel_and_reply_bound() {
             worker: 0,
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),
@@ -429,6 +431,7 @@ fn stray() -> (Engine, Env<Limits>, crate::Assignment) {
             worker: 0,
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

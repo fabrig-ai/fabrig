@@ -407,6 +407,9 @@ pub enum GrantTable {
     Name,
 }
 
+/// The most bytes a root may put in a hello (jig/docs/design/protocol/channel/records.md, 1).
+pub const HELLO_APPLICATION_BYTES: u32 = 1_048_576;
+
 /// What a worker says first on every channel (domain/engine/fleet.md).
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub struct Hello {
@@ -427,6 +430,8 @@ pub struct Hello {
     pub hosting: Box<[Hosting]>,
     /// No hello of this worker process has yet been admitted (domain/engine/executors.md, 6.5).
     pub fresh: bool,
+    /// The application's own bytes, carried unread.
+    pub application: Box<[u8]>,
 }
 
 /// A run a worker hosts, or whose answer it holds.

@@ -429,12 +429,16 @@ pub fn step(domain: &mut Hub, env: &Env<Limits>, event: Event, out: &mut Queue<R
             }
             hosted::cancel_all(domain, reason);
         }
-        Event::Opened { stop_bound, workstreams, bounds, jobs } => {
+        Event::Opened { stop_bound, workstreams, bounds, jobs, application } => {
+            assert!(
+                application.len() <= skein_lib::usize_of(jig_domain_link::HELLO_APPLICATION_BYTES),
+                "the root supplies bounded hello application bytes"
+            );
             domain.link_up = true;
             hosted::renewals(domain, false, out);
             hosted::carried(domain);
             domain.job_kinds = jobs;
-            crate::answers::opened(domain, env.limits.slots, stop_bound, workstreams, bounds, out);
+            crate::answers::opened(domain, env.limits.slots, stop_bound, workstreams, bounds, application, out);
             if domain.shut {
                 out.push(Request::Up(LinkUp::Draining));
             } else if domain.reported_pause() != jig_domain_link::PauseState::Taking {

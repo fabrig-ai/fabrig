@@ -111,6 +111,7 @@ fn read_lists_retains_its_count_and_a_retry_starts_no_second_read() {
                 channel: Token::new(77),
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::new([]),
@@ -251,6 +252,7 @@ fn a_key_first_accounts_list_takes_the_direct_way_where_configured() {
                 channel: Token::new(77),
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::new([]),

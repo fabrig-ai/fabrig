@@ -70,6 +70,7 @@ pub(crate) fn hello(hello: Hello, limits: &wire::v22::Limits) -> Option<Frame> {
         hosting,
         jobs,
         fresh: hello.fresh,
+        application: hello.application,
     };
     frame(0x0100, record.encode(limits).ok()?)
 }

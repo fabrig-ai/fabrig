@@ -323,6 +323,7 @@ impl World {
         self.channel = Some(channel);
         let hello = Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             jobs: Box::default(),

@@ -121,6 +121,7 @@ impl Measured {
             channel,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -425,6 +426,7 @@ fn two_standing_refusals_with_no_history_retain_no_additional_heap() {
         worker: if channel == Token::new(7) { 7 } else { 0 },
         hello: Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             jobs: Box::default(),

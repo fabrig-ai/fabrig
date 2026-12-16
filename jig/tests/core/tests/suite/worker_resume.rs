@@ -22,6 +22,7 @@ fn worker(world: &mut World, position: u32, channel: Token) {
             worker: position,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 slots: 1,

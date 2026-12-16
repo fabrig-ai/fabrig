@@ -2730,6 +2730,7 @@ fn documents_deployment_keeps_lost_worker_attempts_and_translates_the_grace_cloc
             channel: Token::new(10),
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -2761,6 +2762,7 @@ fn documents_deployment_keeps_lost_worker_attempts_and_translates_the_grace_cloc
             channel: Token::new(11),
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -5151,6 +5153,7 @@ fn deployment_worker_settings_join_names_and_keep_admission_and_loss_times() {
             channel: Token::new(10),
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

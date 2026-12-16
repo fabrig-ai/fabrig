@@ -32,6 +32,7 @@ record Hello {
     jobs: list 256 JobBound
     bounds: Bounds
     fresh: bool = false
+    application: bytes 1048576 = 0x
 }
 
 # Other worker-to-engine records (protocol/channel/records.md, 1, and protocol/channel/owners.md, 1.4).

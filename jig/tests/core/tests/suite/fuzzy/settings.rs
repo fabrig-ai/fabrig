@@ -143,6 +143,7 @@ fn live_work(world: &mut jig_core_world::world::World, signed: u64) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

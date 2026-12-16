@@ -77,6 +77,7 @@ pub enum Event {
         workstreams: Box<[u64]>,
         bounds: crate::Bounds,
         jobs: Box<[crate::JobBound]>,
+        application: Box<[u8]>,
     },
     Down(crate::LinkDown),
     /// A hosted assignment with step-7 workspace work even when no save is due.

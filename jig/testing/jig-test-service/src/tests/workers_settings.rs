@@ -78,6 +78,7 @@ fn hello(_codec: &wire::v22::Limits) -> skein_channel::Frame {
     };
     let hello = wire::Hello {
         fresh: false,
+        application: Box::new([]),
         slots: 4,
         stop_bound: Duration::ZERO,
         bounds,

@@ -19,6 +19,7 @@ pub fn hello_with_slots(world: &mut World, hosting: Box<[Hosting]>, slots: u32) 
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

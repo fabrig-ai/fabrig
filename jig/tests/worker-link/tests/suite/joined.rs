@@ -119,6 +119,7 @@ mod joined_story {
                     workstreams: hello.workstreams,
                     bounds: hello.bounds,
                     jobs: hello.jobs,
+                    application: hello.application,
                 },
                 &mut out,
             );

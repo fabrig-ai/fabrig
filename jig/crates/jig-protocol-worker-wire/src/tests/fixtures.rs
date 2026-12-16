@@ -138,6 +138,7 @@ pub fn hello_fullest() -> Hello {
     }
     Hello {
         fresh: false,
+        application: Box::new([]),
         slots: 2,
         stop_bound: Duration::from_secs(95),
         workstreams,
@@ -148,8 +149,8 @@ pub fn hello_fullest() -> Hello {
 }
 
 pub fn hello_smallest() -> Hello {
-    // Five empty counts, the fixed fields, absent reply bound's tag and freshness.
-    Hello::decode(&LIMITS, &mut skein_lib::Reader::new(&[0; 82])).expect("smallest hello")
+    // The empty counts, fixed fields, absent reply bound's tag and freshness.
+    Hello::decode(&LIMITS, &mut skein_lib::Reader::new(&[0; 86])).expect("smallest hello")
 }
 
 pub const MESSAGE_FIRST: u64 = 41;

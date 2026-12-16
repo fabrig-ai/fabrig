@@ -14,6 +14,7 @@ fn own_hello(channel: Token, slots: u32, hosting: Box<[Hosting]>) -> Event {
         channel,
         hello: Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             jobs: Box::new([]),
@@ -280,6 +281,7 @@ fn a_charter_for_workers_only_waits_while_only_engine_slots_are_free() {
                 channel: Token::new(5),
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),
@@ -326,6 +328,7 @@ fn a_worker_holding_the_workstream_is_preferred_over_a_free_engine_slot() {
                 channel: Token::new(11),
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),
@@ -422,6 +425,7 @@ fn a_worker_refused_for_its_agent_hosts_nothing() {
                 hello: Hello {
                     reads_usage: true, models: false,
                     fresh: false,
+                    application: Box::new([]),
                     jobs: Box::default(),
                     bounds,
                     slots: 1,
@@ -514,6 +518,7 @@ fn startup_and_hello_check_only_the_charters_for_the_host_kind() {
                 channel,
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),

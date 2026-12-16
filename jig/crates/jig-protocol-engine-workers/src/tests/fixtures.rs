@@ -144,6 +144,7 @@ pub fn hello_record() -> jig_protocol_worker_wire::Hello {
     workstreams.push(9).expect("one workstream");
     wire::Hello {
         fresh: false,
+        application: Box::new([]),
         slots: 1,
         stop_bound: Duration::from_secs(20),
         workstreams,

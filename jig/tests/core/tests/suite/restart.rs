@@ -22,6 +22,7 @@ pub(super) fn hello(world: &mut World, hosting: Box<[Hosting]>) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

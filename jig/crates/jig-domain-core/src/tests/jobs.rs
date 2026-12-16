@@ -568,6 +568,7 @@ fn job_hello(core: &mut Core, limits: &Limits, channel: Token, worker: u32, jobs
             channel,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: false,
                 models: false,
                 jobs,

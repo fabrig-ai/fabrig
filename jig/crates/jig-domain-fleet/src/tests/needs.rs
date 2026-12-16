@@ -48,6 +48,7 @@ fn only_numbered_charter_bounds_require_turns_or_time_from_the_fleet() {
 fn hello(bounds: Bounds) -> Hello {
     Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::default(),

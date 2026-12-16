@@ -786,6 +786,29 @@ fn written_entries_require_spoken_text_with_a_unique_declaration_and_layout() {
 }
 
 #[test]
+fn a_hello_without_an_application_field_reads_it_empty() {
+    let worker = parse(&replace(crate::SCHEMA, "    application: bytes 1048576 = 0x\n", ""));
+    let mut peer = judge_worker(&worker);
+    let mut body = Buffer::with_capacity(ROOM);
+    draw(
+        &worker,
+        worker.find(b"Hello").expect("worker hello declaration"),
+        &mut Rng::new(0x2201_8002),
+        &mut body,
+        true,
+    );
+
+    let kind = Kind::Hello.number();
+    let frame =
+        crate::convert::receive(&mut peer, kind, body.as_slice(), &LIMITS).expect("hello in the worker's layout");
+    assert_eq!(frame.kind(), kind);
+    let mut reader = Reader::new(frame.bytes().get(8..).expect("hello body"));
+    let hello = v22::Hello::decode(&LIMITS, &mut reader).expect("hello in the engine's layout");
+    assert!(hello.application.is_empty());
+    assert!(reader.is_empty());
+}
+
+#[test]
 fn a_worker_answer_in_the_previous_layout_defaults_its_stop() {
     use skein_codec::layout::{Plan, Workspace};
 
