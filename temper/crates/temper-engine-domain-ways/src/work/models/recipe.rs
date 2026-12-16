@@ -1,11 +1,11 @@
-//! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/README.md, 3).
+//! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/values.md, 1).
 use super::{Ignored, Offer, WorkLlm, effort_index, ignore, model_index, speed_offered};
 use crate::RECIPE_LLM;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
-use jig_domain_core_vocabulary::{documents::Offered, tasks};
+use jig_domain_core_vocabulary::tasks;
 use skein_lib::{List, Name, bytes};
-use temper_protocol_temper_dir::{WayLlm, read_llm};
+use temper_protocol_temper_dir::{WayLlm, WayModel, read_llm};
 
 #[must_use]
 pub fn recorded_models(recipe: &tasks::Recipe) -> Option<WayLlm> {
@@ -23,9 +23,13 @@ pub fn start_recipe_choice(
     catalogue: &[core::Model],
     charter: Offer<'_>,
     models: tasks::Models,
-    mut named: WayLlm,
+    named: Option<WayLlm>,
     flags: Option<&WorkLlm>,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
+    if named.is_none() && flags.is_none() {
+        return (None, Box::new([]));
+    }
+    let mut named = named.unwrap_or(WayLlm { model: None, effort: None, speed: None, sub_agents: None, later: None });
     let mut ignored = List::with_capacity(3);
     if let Some(flags) = flags {
         overlay(catalogue, charter, models, &mut named, flags, &mut ignored);
@@ -83,7 +87,10 @@ fn overlay(
         }
     }
     if let Some(speed) = &flags.speed {
-        if speed_offered(selected, speed) {
+        if speed_offered(selected, speed)
+            && let Some(offered) = charter.model_named(&selected.name)
+            && speed_offered(offered, speed)
+        {
             named.speed = Some(speed.clone());
         } else {
             ignore(ignored, charter, b"--speed", speed, b"speed");
@@ -105,7 +112,7 @@ pub fn recipe_choice(
     offered_choice(catalogue, charter, models, named)
 }
 
-pub(in crate::work) fn offered_choice(
+fn offered_choice(
     catalogue: &[core::Model],
     charter: Offer<'_>,
     models: tasks::Models,
@@ -126,28 +133,33 @@ pub(in crate::work) fn offered_choice(
             None
         } else {
             let later = phase(catalogue, charter, models, later, Position::Later, &mut ignored);
-            match later.main {
-                Some(main) if later.used => {
-                    Some(tasks::LlmLater { main: Some(main), subagents: Some(later.subagents) })
-                }
-                Some(_) | None => None,
-            }
+            Some(tasks::LlmLater { main: later.main, subagents: later.subagents })
         }
     } else {
         None
     };
-    let choice = match first.main {
-        Some(main) if first.used || later.is_some() => {
-            let kept = tasks::LlmChoice { account: None, main: Some(main), subagents: Some(first.subagents), later };
-            if super::check_change_choice(Some(charter), catalogue, models, &kept).is_none() {
-                Some(kept)
-            } else {
-                None
-            }
-        }
-        Some(_) | None => None,
-    };
-    (choice, ignored.into_boxed())
+    let choice = tasks::LlmChoice { account: None, main: first.main, subagents: first.subagents, later };
+    (tasks::LlmChoice::normalized(Some(choice)), ignored.into_boxed())
+}
+
+/// The producer and gates of a change keep whole choices (temper/docs/design/draft/charter-models.md, 4).
+pub(in crate::work) fn change_role_choice(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    named: &WayLlm,
+) -> Option<tasks::LlmChoice> {
+    let mut kept = offered_choice(catalogue, charter, models, named).0?;
+    if kept.main.is_none() {
+        let first = charter.model();
+        let index = resolve(catalogue, charter, models, &first.name).ok()?;
+        let model = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
+        kept.main = Some(with_defaults(index, model, first));
+    }
+    if kept.subagents.is_none() {
+        kept.subagents = Some(Box::new([]));
+    }
+    if super::check_change_choice(Some(charter), catalogue, models, &kept).is_none() { Some(kept) } else { None }
 }
 
 #[derive(Clone, Copy)]
@@ -178,8 +190,7 @@ impl Position {
 
 struct Phase {
     main: Option<tasks::ModelEffort>,
-    subagents: Box<[tasks::ModelEffort]>,
-    used: bool,
+    subagents: Option<Box<[tasks::ModelEffort]>>,
 }
 
 fn phase(
@@ -190,44 +201,63 @@ fn phase(
     position: Position,
     ignored: &mut List<Box<[u8]>>,
 ) -> Phase {
-    let first = charter.model().name.as_ref();
-    let selected = named.model.as_deref().unwrap_or(first);
-    let (main, used) = match resolve(catalogue, charter, models, selected) {
-        Ok(index) => {
-            let (kept, used) = overrides(
-                catalogue,
-                charter,
-                index,
-                named.effort.as_deref(),
-                named.speed.as_deref(),
-                position,
-                ignored,
-            );
-            (Some(kept), used || named.model.is_some())
-        }
+    Phase {
+        main: main(catalogue, charter, models, named, position, ignored),
+        subagents: subagents(catalogue, charter, models, named.sub_agents.as_deref(), position.sub_agent(), ignored),
+    }
+}
+
+fn main(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    named: &WayLlm,
+    position: Position,
+    ignored: &mut List<Box<[u8]>>,
+) -> Option<tasks::ModelEffort> {
+    if named.model.is_none() && named.effort.is_none() && named.speed.is_none() {
+        return None;
+    }
+    let first = match position {
+        Position::Main | Position::SubAgent => charter.model(),
+        Position::Later | Position::LaterSubAgent => charter.later_model(),
+    };
+    let selected = named.model.as_deref().unwrap_or(&first.name);
+    let index = match resolve(catalogue, charter, models, selected) {
+        Ok(index) => index,
         Err(why) => {
             if named.model.is_some() {
                 note(ignored, position, b"model", selected, &why);
             }
-            let fallback = if selected == first {
-                None
-            } else if let Ok(index) = resolve(catalogue, charter, models, first) {
-                let model = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
-                Some(with_defaults(charter, index, model))
-            } else {
-                None
-            };
-            (fallback, false)
+            return None;
         }
     };
-    let mut subs = List::with_capacity(8);
-    let position = position.sub_agent();
-    for sub in &named.sub_agents {
+    let offered = if selected == first.name.as_ref() {
+        first
+    } else {
+        charter.model_named(selected).expect("a resolved model is offered by the charter")
+    };
+    let (kept, used) =
+        overrides(catalogue, offered, index, named.effort.as_deref(), named.speed.as_deref(), position, ignored);
+    if used || named.model.is_some() { Some(kept) } else { None }
+}
+
+fn subagents(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    named: Option<&[WayModel]>,
+    position: Position,
+    ignored: &mut List<Box<[u8]>>,
+) -> Option<Box<[tasks::ModelEffort]>> {
+    let named = named?;
+    let mut subs = List::with_capacity(u32::try_from(named.len()).expect("bounded sub-agents"));
+    for sub in named {
         match resolve(catalogue, charter, models, &sub.model) {
             Ok(index) => {
                 let (kept, _) = overrides(
                     catalogue,
-                    charter,
+                    charter.model_named(&sub.model).expect("a resolved model is offered by the charter"),
                     index,
                     sub.effort.as_deref(),
                     sub.speed.as_deref(),
@@ -239,8 +269,7 @@ fn phase(
             Err(why) => note(ignored, position, b"model", &sub.model, &why),
         }
     }
-    let used = used || !subs.is_empty();
-    Phase { main, subagents: subs.into_boxed(), used }
+    if named.is_empty() || !subs.is_empty() { Some(subs.into_boxed()) } else { None }
 }
 
 fn resolve(catalogue: &[core::Model], charter: Offer<'_>, models: tasks::Models, name: &[u8]) -> Result<u8, Box<[u8]>> {
@@ -258,7 +287,7 @@ fn resolve(catalogue: &[core::Model], charter: Offer<'_>, models: tasks::Models,
 
 fn overrides(
     catalogue: &[core::Model],
-    charter: Offer<'_>,
+    offered: &core::Model,
     index: u8,
     effort: Option<&[u8]>,
     speed: Option<&[u8]>,
@@ -266,7 +295,7 @@ fn overrides(
     ignored: &mut List<Box<[u8]>>,
 ) -> (tasks::ModelEffort, bool) {
     let model = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
-    let mut kept = with_defaults(charter, index, model);
+    let mut kept = with_defaults(index, model, offered);
     let mut used = false;
     if let Some(effort) = effort {
         if let Some(index) = effort_index(model, Some(effort)) {
@@ -278,7 +307,7 @@ fn overrides(
         }
     }
     if let Some(speed) = speed {
-        if speed_offered(model, speed) {
+        if speed_offered(model, speed) && speed_offered(offered, speed) {
             kept.speed = Some(Name::from_checked(speed).expect("a declared speed is a bounded name"));
             used = true;
         } else {
@@ -289,45 +318,7 @@ fn overrides(
     (kept, used)
 }
 
-/// An account-only work start follows the charter's first usable model, not the account's provider.
-pub(super) fn first_offered_main(
-    catalogue: &[core::Model],
-    charter: Offer<'_>,
-    models: tasks::Models,
-    offer: &[Offered],
-) -> Option<tasks::ModelEffort> {
-    if let Some(main) = offered_main(catalogue, charter, models, offer, &charter.model().name) {
-        return Some(main);
-    }
-    let mut at = 0;
-    while let Some(alternative) = charter.alternative(at) {
-        if let Some(main) = offered_main(catalogue, charter, models, offer, &alternative.name) {
-            return Some(main);
-        }
-        at = at.checked_add(1).expect("bounded charter alternatives");
-    }
-    None
-}
-
-fn offered_main(
-    catalogue: &[core::Model],
-    charter: Offer<'_>,
-    models: tasks::Models,
-    offer: &[Offered],
-    name: &[u8],
-) -> Option<tasks::ModelEffort> {
-    let index = resolve(catalogue, charter, models, name).ok()?;
-    for row in offer {
-        if row.model == index {
-            let model = catalogue.get(usize::from(index)).expect("a resolved catalogue index");
-            return Some(with_defaults(charter, index, model));
-        }
-    }
-    None
-}
-
-fn with_defaults(charter: Offer<'_>, index: u8, model: &core::Model) -> tasks::ModelEffort {
-    let offered = charter.model_named(&model.name).expect("the model is offered by the charter");
+fn with_defaults(index: u8, model: &core::Model, offered: &core::Model) -> tasks::ModelEffort {
     let effort = effort_index(model, offered.effort.as_deref()).or(effort_index(model, model.default_effort()));
     tasks::ModelEffort { model: index, effort, speed: None }
 }

@@ -22,7 +22,7 @@ It revises:
   no route;
 - `../domain/forge/temper-dir.md`, 3 and 5: guards from the base, the
   sign-off in the file, and the stock when nothing reads;
-- `../protocol/way-file.md`, 4.1, and `../protocol/ways-toml.md`, 1, and `../domain/ways/README.md`, 3:
+- `../protocol/way-file.md`, 4.1, and `../protocol/ways-toml.md`, 1, and `../domain/ways/values.md`, 1:
   no `questions`;
 - `../protocol/ci-file.md`: the one home of gates and tiers;
 - `../protocol/hooks.md`, 2.3: the hooks' ceiling in the file;
@@ -208,9 +208,9 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   that gate or tier, as they win over kind 4's today
   (`../domain/landing-settings.md`, 1.4).
 - **`[[defaults.rules]]` stays** in `ways.toml`, the rules by path a
-  way's change takes at its start (`../domain/ways/README.md`, 3). The
+  way's change takes at its start (`../domain/ways/values.md`, 1). The
   two stay apart (the user, 2026-12-07): folding rules by path into rules
-  by branch is a design of its own (section 11).
+  by branch is a design of its own (`project-as-code.md`, section 11).
 
 ### 4.2 `.temper/ci.toml`, the one home of gates and tiers
 
@@ -503,8 +503,8 @@ sign_off = true                 # kind 4's temper_dir_sign_off (section 5)
   of their own (4.1).
 - **jig's project settings:** the project's templates, whose deadlines
   and priorities a way's recipe falls back to
-  (`../domain/ways/README.md`, 3), and its policy are still stored; by
-  section 2's rule they are the project's, and moving them changes jig's
+  (`../domain/ways/values.md`, 1), and its policy are still stored; by
+  `project-as-code.md`, section 2's rule they are the project's, and moving them changes jig's
   settings, so they take a draft of their own.
 
 ## 12. Open questions

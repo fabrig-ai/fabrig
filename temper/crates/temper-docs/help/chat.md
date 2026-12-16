@@ -8,7 +8,11 @@ A chat is a conversation between a party and an agent in a project: an untracked
 
 - **A chat is a task** labelled `chat` that keeps its transcript. A chat
   with a copy uses the project's chat recipe. A chat without a copy uses
-  a template, which gives it a charter, a budget rule and a model.
+  a template, which gives it a charter and a budget rule and may name a
+  model choice.
+- **Its models:** a chat's charter resumes its runs, so it uses one
+  phase. Its sub-agents come from its charter unless its choice names a
+  sub-agent list.
 - **Ask temper,** template 5 under charter 11 in the stock, explains temper
   and this project's settings, and turns how you describe your work into
   a proposal of settings. Describe it in your words, paste a text, or
@@ -39,6 +43,7 @@ A chat is a conversation between a party and an agent in a project: an untracked
   system text with `task turn`.
 - **A reply is not a result.** The agent's words answer the party,
   and the chat goes on: it ends only when its party closes it.
+
 ## How it changes
 
 - **Running, then parked:** a run answers, waits a while for more
@@ -79,6 +84,9 @@ A chat is a conversation between a party and an agent in a project: an untracked
   run received. For individual turns, `task activity TASK` gives the
   attempt and turn as `A.T`; `task turn TASK A.T` reads its parts, with
   `--part PART --from OFFSET` to follow a cut part's continuation.
+- **Starting model:** `chat start --model` sets the model for every run.
+  Without an explicit model, a new chat starts on the model its composer
+  shows.
 - **ctl:** `chat start` without `--template` starts a chat in its own
   copy of the project repository. If it offers to start work in a way,
   read the offer with `offer list --project PROJECT` and accept it with

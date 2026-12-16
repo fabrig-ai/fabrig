@@ -21,7 +21,7 @@ The reasons behind [charter-models.md](charter-models.md), read from the code on
   start's `--model` on a goal into that model for the designer alone. The
   work's layer outranks the charter's, and within one layer the later phase
   falls to the first, as a recipe's `later` stays over a start's `--model`
-  (`temper/docs/design/domain/ways/README.md`, 3). The cost: a recipe naming
+  (`temper/docs/design/domain/ways/values.md`, 1). The cost: a recipe naming
   Opus with no effort runs the charter's first-phase effort on every run.
 - **N3. The chat's link carries no models.** The draft was first written
   from a base where jig's `CharterCapabilities::inherit`

@@ -1,6 +1,7 @@
 # areas-accounts: status
 
-2026-12-03. Where the tree's code lags or departs from [areas-accounts.md](areas-accounts.md).
+2026-12-16. Where the tree's code lags or departs from [areas-accounts.md](areas-accounts.md).
+
 
 - **Departs:** from `ui-account-again`'s request for each fixable
   account-act refusal to say why and what next: the plan limits the new

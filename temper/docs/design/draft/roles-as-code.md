@@ -22,7 +22,7 @@ It revises:
   revision also starts, amends and ends roles;
 - `../protocol/temper-dir.md`, 2, 4 and 6: `roles/` is read, named and
   kept in the home;
-- `../domain/areas.md`, 6 and `../domain/ways/README.md`, 10: a project
+- `../domain/areas.md`, 6 and `../domain/ways/roles.md`, 1: a project
   writes its triager, and no `role start` starts one;
 - `../protocol/configuration/stock-settings.md`, 1 and
   `../protocol/configuration/stock.md`: charters 14 to 16 go, charter 13
@@ -111,7 +111,7 @@ in and whom you handed it to.
 | `budget` | an amount, as `temper ctl` reads one (`../client/ctl/results.md`, 1): its budget each period | a fault |
 | `cadence` | `TIME/PERIOD`, as `role start --cadence` read it (`../domain/agent/standing.md`, 6) | template 7's |
 | `hears` | an array of topics, at most 4 (`../domain/forge/topics.md`, 1.4) | none |
-| `ways` | an array of the project's ways' names: the ways it may start, its grant (`../domain/ways/README.md`, 10) | none: its project's default way alone |
+| `ways` | an array of the project's ways' names: the ways it may start, its grant (`../domain/ways/roles.md`, 1) | none: its project's default way alone |
 | `may_set`, `may_tighten` | arrays of values, as the grant's lines name them (`../protocol/way-reader.md`, 1.2) | none |
 
 - **Its charter is the project's:** `charter` names a file of the same

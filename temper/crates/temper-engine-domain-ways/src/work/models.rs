@@ -1,82 +1,33 @@
-//! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/README.md, 3).
+//! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/values.md, 1).
 use super::WorkLlm;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_core_vocabulary::{documents::Offered, people};
-use skein_lib::{Decimal, List, Name, bytes};
+use skein_lib::{Decimal, List, bytes};
 
 mod offered;
 mod recipe;
 
 pub use offered::{Offer, Offers, View};
 
-pub(super) use recipe::offered_choice;
+pub(super) use recipe::change_role_choice;
 pub use recipe::{recipe_choice, recorded_models, start_recipe_choice};
 
 type Ignored = Box<[Box<[u8]>]>;
 
 #[must_use]
-pub fn choice(
-    charter: Option<Offer<'_>>,
-    models: &[core::Model],
-    executor: tasks::Executor,
-    named: Option<&WorkLlm>,
-    resolved: Option<&tasks::LlmChoice>,
-) -> (Option<tasks::LlmChoice>, Ignored) {
-    let Some(named) = named else { return (resolved.cloned(), Box::new([])) };
+pub fn non_agent_flags(named: Option<&WorkLlm>) -> Ignored {
+    let Some(named) = named else { return Box::new([]) };
     let mut ignored = List::with_capacity(3);
-    let tasks::Executor::Agent { .. } = executor else {
-        for (flag, value) in flags(named) {
-            if let Some(value) = value {
-                ignored
-                    .push(bytes::concat(&[flag, b" ", value, b": this recipe runs no agent"]))
-                    .expect("one line per model flag");
-            }
-        }
-        return (None, ignored.into_boxed());
-    };
-    let Some(charter) = charter else { return (None, Box::new([])) };
-    let mut selected = charter.model();
-    let mut used = false;
-    if let Some(name) = &named.model {
-        if let Some(model) = charter.model_named(name) {
-            selected = model;
-            used = true;
-        } else {
-            ignore(&mut ignored, charter, b"--model", name, b"model");
+    for (flag, value) in flags(named) {
+        if let Some(value) = value {
+            ignored
+                .push(bytes::concat(&[flag, b" ", value, b": this recipe runs no agent"]))
+                .expect("one line per model flag");
         }
     }
-    let Some(index) = model_index(models, &selected.name) else { return (None, ignored.into_boxed()) };
-    let mut effort = effort_index(selected, selected.effort.as_deref());
-    if let Some(name) = &named.effort {
-        if let Some(index) = effort_index(selected, Some(name)) {
-            effort = Some(index);
-            used = true;
-        } else {
-            ignore(&mut ignored, charter, b"--effort", name, b"effort");
-        }
-    }
-    let mut speed = None;
-    if let Some(name) = &named.speed {
-        if speed_offered(selected, name) {
-            speed = Some(Name::from_checked(name).expect("an offered speed is a bounded name"));
-            used = true;
-        } else {
-            ignore(&mut ignored, charter, b"--speed", name, b"speed");
-        }
-    }
-    let llm = if used {
-        Some(tasks::LlmChoice {
-            account: None,
-            main: Some(tasks::ModelEffort { model: index, effort, speed }),
-            subagents: Some(Box::new([])),
-            later: None,
-        })
-    } else {
-        None
-    };
-    (llm, ignored.into_boxed())
+    ignored.into_boxed()
 }
 
 /// Check a named account after the start's model and effort have been resolved.
@@ -90,24 +41,22 @@ pub fn start_account(
     offer: &[Offered],
     account: u32,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
-    let mut choice = match choice {
-        Some(choice) if choice.names_all_members() => Some(choice),
-        Some(_) | None => None,
+    let main = match &choice {
+        Some(choice) => choice.main,
+        None => None,
     };
-    if let Some(selected) = &mut choice
-        && let Some(main) = selected.main
-    {
-        if account_offered(offer, main.model, account) {
-            selected.account = Some(account);
-            return (choice, ignored);
-        }
-    } else if let Some(charter) = charter
-        && let Some(main) = recipe::first_offered_main(catalogue, charter, models, offer)
-        && account_offered(offer, main.model, account)
-    {
-        let choice =
-            tasks::LlmChoice { account: Some(account), main: Some(main), subagents: Some(Box::new([])), later: None };
-        return (Some(choice), ignored);
+    let offered = if let Some(main) = main {
+        account_offered(offer, main.model, account)
+    } else if let Some(charter) = charter {
+        order_offers_account(catalogue, charter, models, offer, account)
+    } else {
+        false
+    };
+    if offered {
+        let mut selected =
+            choice.unwrap_or(tasks::LlmChoice { account: None, main: None, subagents: None, later: None });
+        selected.account = Some(account);
+        return (Some(selected), ignored);
     }
     let mut ignored = List::from_boxed(ignored);
     ignored.raise(4);
@@ -115,6 +64,41 @@ pub fn start_account(
     let line = bytes::concat(&[b"account ", account.as_bytes(), b": not offered for the starting model"]);
     ignored.push(line).expect("one account notice beside the three model flags");
     (choice, ignored.into_boxed())
+}
+
+fn order_offers_account(
+    catalogue: &[core::Model],
+    charter: Offer<'_>,
+    models: tasks::Models,
+    offer: &[Offered],
+    account: u32,
+) -> bool {
+    if model_offers_account(catalogue, &charter.model().name, models, offer, account) {
+        return true;
+    }
+    let mut at = 0;
+    while let Some(alternative) = charter.alternative(at) {
+        if model_offers_account(catalogue, &alternative.name, models, offer, account) {
+            return true;
+        }
+        at = at.checked_add(1).expect("bounded charter alternatives");
+    }
+    false
+}
+
+fn model_offers_account(
+    catalogue: &[core::Model],
+    name: &[u8],
+    models: tasks::Models,
+    offer: &[Offered],
+    account: u32,
+) -> bool {
+    if let Some(index) = model_index(catalogue, name)
+        && models.bits().checked_shr(u32::from(index)).unwrap_or(0) & 1 != 0
+    {
+        return account_offered(offer, index, account);
+    }
+    false
 }
 
 fn account_offered(offer: &[Offered], model: u8, account: u32) -> bool {
@@ -169,25 +153,34 @@ fn speed_offered(model: &core::Model, name: &[u8]) -> bool {
 
 #[must_use]
 pub fn party(value: tasks::LlmChoice) -> Option<people::LlmChoice> {
+    let value = tasks::LlmChoice::normalized(Some(value))?;
+    let later = match value.later {
+        Some(later) => Some(people::LlmLater { main: main(later.main), subagents: subagents(later.subagents) }),
+        None => None,
+    };
     Some(people::LlmChoice {
         account: value.account,
-        main: Some(model(value.main?)),
-        subagents: Some(subagents(value.subagents?)),
-        later: match value.later {
-            Some(later) => {
-                Some(people::LlmLater { main: Some(model(later.main?)), subagents: Some(subagents(later.subagents?)) })
-            }
-            None => None,
-        },
+        main: main(value.main),
+        subagents: subagents(value.subagents),
+        later,
     })
 }
 
-fn subagents(values: Box<[tasks::ModelEffort]>) -> Box<[people::ModelEffort]> {
+#[expect(clippy::manual_map, reason = "step code translates the optional main without a closure")]
+fn main(value: Option<tasks::ModelEffort>) -> Option<people::ModelEffort> {
+    match value {
+        Some(value) => Some(model(value)),
+        None => None,
+    }
+}
+
+fn subagents(values: Option<Box<[tasks::ModelEffort]>>) -> Option<Box<[people::ModelEffort]>> {
+    let values = values?;
     let mut out = List::with_capacity(u32::try_from(values.len()).expect("bounded sub-agents"));
     for value in values {
         out.push(model(value)).expect("one choice per sub-agent");
     }
-    out.into_boxed()
+    Some(out.into_boxed())
 }
 
 fn model(value: tasks::ModelEffort) -> people::ModelEffort {

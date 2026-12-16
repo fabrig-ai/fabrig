@@ -19,6 +19,12 @@ A goal is a tracked task: work given a numeric priority, which orders the goals'
   is left out. An ordinary child cannot name a destination outside it. The goal
   lands its held branch into the base as one separate change after its
   work and checks complete.
+- **The goal agent's models:** when neither the start nor the way names a
+  main, the designer takes the charter's first phase. The coordinator
+  takes its later phase if it has one, otherwise its first. The stock ways
+  name no models. Stock charter 5 starts its first order with Opus 5.5
+  `xhigh`, then GPT-6.2 Astra `xhigh`, and its later order with Opus 5.5
+  `high`, then GPT-6.2 Astra `high`.
 
 ## How it changes
 
@@ -59,6 +65,8 @@ A goal is a tracked task: work given a numeric priority, which orders the goals'
   the gathering's recipe decides what it adds. The first line of TEXT
   is the title, warned past 60 characters. See `temper help ctl-work`
   for deadlines, priority, model choice, dependencies and landing values.
+  When the way names no `later` main, `--model` sets the model for every
+  run, the designer's and the coordinator's alike.
   `--speed SPEED` needs `--model`; choose a speed from `model list` or
   `standard`. A faster speed costs more. Omit it to use the charter's
   speed or the model's default.

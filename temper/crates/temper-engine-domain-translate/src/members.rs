@@ -1,4 +1,4 @@
-//! Copy holdings declared by a work recipe (temper/docs/design/domain/ways/README.md, 3 and 6).
+//! Copy holdings declared by a work recipe (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 6).
 use jig_domain_core_vocabulary::tasks::Recipe;
 use temper_engine_domain_forge as forge;
 

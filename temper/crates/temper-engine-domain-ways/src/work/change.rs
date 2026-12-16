@@ -156,7 +156,7 @@ fn choice(
             policy.charters.named(&policy.set?.composed_named(way, recipe)?.settings)?
         }
     };
-    models::offered_choice(policy.models, charter, models, named).0
+    models::change_role_choice(policy.models, charter, models, named)
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]

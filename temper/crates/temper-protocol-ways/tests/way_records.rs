@@ -322,7 +322,7 @@ speed = "standard"
 model = "later-light"
 "#;
     let value = read_llm(models).unwrap();
-    assert_eq!(value.later.as_ref().unwrap().sub_agents[0].model.as_ref(), b"later-light");
+    assert_eq!(value.later.as_ref().unwrap().sub_agents.as_ref().unwrap()[0].model.as_ref(), b"later-light");
     assert_eq!(write_llm(&value).as_ref(), models);
     assert_eq!(read_llm(&write_llm(&value)), Ok(value));
 
@@ -338,6 +338,22 @@ model = "later-light"
     change.gates[0].llm = Some(read_llm(b"speed = 'fast'\nsub_agents = [{ model = 'review-helper' }]").unwrap());
     assert_eq!(write_change(&change).as_ref(), wanted.as_bytes());
     assert_eq!(read_change(wanted.as_bytes()), Ok(change));
+}
+
+#[test]
+fn model_texts_keep_empty_sub_agents_apart_from_absent() {
+    for (first, later) in [("", "sub_agents = []\n"), ("sub_agents = []\n", "")] {
+        let text = format!("model = \"m\"\n{first}\n[later]\nmodel = \"n\"\n{later}");
+        let value = read_llm(text.as_bytes()).unwrap();
+        assert_eq!(value.sub_agents.as_deref(), (!first.is_empty()).then_some([].as_slice()));
+        assert_eq!(value.later.as_ref().unwrap().sub_agents.as_deref(), (!later.is_empty()).then_some([].as_slice()));
+        assert_eq!(write_llm(&value).as_ref(), text.as_bytes());
+        assert_eq!(read_llm(&write_llm(&value)), Ok(value));
+    }
+    let old_text = b"model = \"m\"\n";
+    let old = read_llm(old_text).unwrap();
+    assert_eq!(old.sub_agents, None);
+    assert_eq!(write_llm(&old).as_ref(), old_text);
 }
 
 #[test]
@@ -556,23 +572,23 @@ mod fuzzy {
     }
 
     fn models(rng: &mut Rng) -> WayLlm {
-        WayLlm {
-            model: rng.chance(500).then(|| name(rng, 128)),
-            effort: rng.chance(500).then(|| name(rng, 32)),
-            speed: rng.chance(500).then(|| name(rng, 32)),
-            sub_agents: (0..rng.below(9))
-                .map(|n| {
-                    let mut model = name(rng, 128);
-                    model[0] = b'0'.saturating_add(u8::try_from(n).unwrap());
-                    WayModel {
-                        model,
-                        effort: rng.chance(500).then(|| name(rng, 32)),
-                        speed: rng.chance(500).then(|| name(rng, 32)),
-                    }
-                })
-                .collect(),
-            later: None,
-        }
+        let model = rng.chance(500).then(|| name(rng, 128));
+        let effort = rng.chance(500).then(|| name(rng, 32));
+        let speed = rng.chance(500).then(|| name(rng, 32));
+        let subs: Box<[_]> = (0..rng.below(9))
+            .map(|n| {
+                let mut model = name(rng, 128);
+                model[0] = b'0'.saturating_add(u8::try_from(n).unwrap());
+                WayModel {
+                    model,
+                    effort: rng.chance(500).then(|| name(rng, 32)),
+                    speed: rng.chance(500).then(|| name(rng, 32)),
+                }
+            })
+            .collect();
+        // A role's present choice must have a key in its record.
+        let written = !subs.is_empty() || (model.is_none() && effort.is_none() && speed.is_none()) || rng.chance(500);
+        WayLlm { model, effort, speed, sub_agents: written.then_some(subs), later: None }
     }
 
     fn change(rng: &mut Rng) -> WayChange {
@@ -670,13 +686,15 @@ mod fuzzy {
             model: Some(model.clone()),
             effort: effort.clone(),
             speed: speed.clone(),
-            sub_agents: (b'0'..b'8')
-                .map(|n| {
-                    let mut name = model.clone();
-                    name[0] = n;
-                    WayModel { model: name, effort: effort.clone(), speed: speed.clone() }
-                })
-                .collect(),
+            sub_agents: Some(
+                (b'0'..b'8')
+                    .map(|n| {
+                        let mut name = model.clone();
+                        name[0] = n;
+                        WayModel { model: name, effort: effort.clone(), speed: speed.clone() }
+                    })
+                    .collect(),
+            ),
             later: None,
         };
         let choice = WayLlm { later: Some(Box::new(largest.clone())), ..largest.clone() };

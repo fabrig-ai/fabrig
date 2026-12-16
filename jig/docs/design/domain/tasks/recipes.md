@@ -87,8 +87,8 @@ Each recipe:
   (`../authority.md`, 6.3), or a procedure's step in no work (below). A client's request and jig's own `delegate` and
   `propose` tools carry none, so no party or agent writes the edges it
   is admitted by. temper's standing role proposing a gathering to its
-  person is one (temper's `temper/docs/design/domain/ways/README.md`,
-  10): accepted as the accepter's, the gathering is a party's root
+  person is one (temper's `temper/docs/design/domain/ways/roles.md`,
+  1): accepted as the accepter's, the gathering is a party's root
   (`gatherings.md`, 2), its work's recipes checked as at any root's
   creation.
 - **The root names its recipe,** one of its recipes, and is made from it

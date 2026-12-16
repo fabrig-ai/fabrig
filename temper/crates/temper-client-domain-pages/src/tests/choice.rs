@@ -229,6 +229,141 @@ fn copy_creation_pins_the_preview_and_selected_account() {
     }
 }
 
+fn model_effort(model: &[u8], effort: Option<&[u8]>) -> c::ModelEffort {
+    let effort = match effort {
+        Some(effort) => Some(fixtures::acts::text(effort)),
+        None => None,
+    };
+    c::ModelEffort { model: fixtures::acts::text(model), effort, speed: None }
+}
+
+fn subagents(model: &[u8]) -> List<c::ModelEffort> {
+    List::from_boxed(Box::new([model_effort(model, None)]))
+}
+
+fn me_with_charter_fill(template: u32) -> c::Me {
+    let mut me = preview_accounts(&[PRIMARY_ACCOUNT, OTHER_ACCOUNT]);
+    let project = me.projects.get_mut(0).unwrap();
+    let first = project.models.get_mut(0).unwrap();
+    first.name = fixtures::acts::text(b"m1");
+    first.speeds = List::from_boxed(Box::new([speed(b"fast", 2)]));
+    project.defaults = List::from_boxed(Box::new([c::MeDefault {
+        template,
+        choice: c::LlmChoice {
+            account: None,
+            main: Some(model_effort(b"m1", Some(HIGH))),
+            subagents: Some(subagents(b"m2")),
+            later: Some(c::LlmLater {
+                main: Some(model_effort(b"m1", Some(b"medium"))),
+                subagents: Some(List::with_capacity(0)),
+            }),
+        },
+    }]));
+    me
+}
+
+fn asking_page(me: &c::Me) -> fixtures::chats::Page {
+    fixtures::chats::Page::new(me.clone(), crate::Address::Ask { project: PROJECT })
+}
+
+fn ask_choice(page: &fixtures::chats::Page, me: &c::Me) -> Option<c::LlmChoice> {
+    let asks = start_ask(page.pages.choice(), me, Some(&account_sources(false, true)));
+    let [c::Ask::Create { project: PROJECT, tasks }] = asks.as_ref() else { panic!("one Ask temper create") };
+    let [task] = tasks.as_slice() else { panic!("one Ask temper task") };
+    task.llm.clone()
+}
+
+fn pinned_ask_main() -> c::LlmChoice {
+    c::LlmChoice {
+        account: Some(OTHER_ACCOUNT),
+        main: Some(model_effort(b"m1", Some(HIGH))),
+        subagents: None,
+        later: None,
+    }
+}
+
+#[test]
+fn ask_creation_leaves_preview_members_to_the_charter() {
+    let me = me_with_charter_fill(ASKING_TEMPLATE);
+    let page = asking_page(&me);
+    assert_eq!(ask_choice(&page, &me), Some(pinned_ask_main()));
+}
+
+fn ask_with_configured_subagents(later: Option<c::LlmLater>) -> c::Me {
+    let mut me = me_with_charter_fill(ASKING_TEMPLATE);
+    let named = c::LlmChoice { account: None, main: None, subagents: Some(subagents(b"m3")), later };
+    configure(&mut me, ASKING_TEMPLATE, Some(named));
+    me
+}
+
+#[test]
+fn ask_creation_keeps_members_the_template_names() {
+    let later = Some(c::LlmLater { main: Some(model_effort(b"m3", None)), subagents: None });
+    let me = ask_with_configured_subagents(later.clone());
+    let page = asking_page(&me);
+    let expected = c::LlmChoice { subagents: Some(subagents(b"m3")), later, ..pinned_ask_main() };
+    assert_eq!(ask_choice(&page, &me), Some(expected));
+}
+
+#[test]
+fn a_template_without_main_previews_the_resolved_main() {
+    let me = ask_with_configured_subagents(None);
+    let page = asking_page(&me);
+    let shown = page.pages.choice().chosen(&me).expect("resolved preview");
+    assert_eq!(shown.main, Some(model_effort(b"m1", Some(HIGH))));
+}
+
+#[test]
+fn ask_creation_uses_the_persons_named_members() {
+    let me = ask_with_configured_subagents(None);
+    let mut page = asking_page(&me);
+    let chosen = c::LlmChoice {
+        account: None,
+        subagents: Some(subagents(b"m4")),
+        later: Some(c::LlmLater { main: None, subagents: Some(List::with_capacity(0)) }),
+        ..pinned_ask_main()
+    };
+    page.pages.choice.picked = true;
+    page.pages.choice.requested = Some(chosen.clone());
+    assert_eq!(ask_choice(&page, &me), Some(c::LlmChoice { account: Some(OTHER_ACCOUNT), ..chosen }));
+}
+
+#[test]
+fn picker_edits_do_not_name_preview_filled_members() {
+    let me = ask_with_configured_subagents(None);
+    for (act, main) in [
+        (Act::Model { index: 1, account: None }, model_effort(OPUS, Some(HIGH))),
+        (Act::Effort { index: 0 }, model_effort(b"m1", Some(b"low"))),
+        (
+            Act::Speed { index: Some(0) },
+            c::ModelEffort { speed: Some(fixtures::acts::text(b"fast")), ..model_effort(b"m1", Some(HIGH)) },
+        ),
+    ] {
+        let mut page = asking_page(&me);
+        page.pages.choice.edit(&me, Some(&account_sources(false, true)), act);
+        let expected = c::LlmChoice { main: Some(main), subagents: Some(subagents(b"m3")), ..pinned_ask_main() };
+        assert_eq!(ask_choice(&page, &me), Some(expected));
+    }
+}
+
+#[test]
+fn new_chat_sends_only_the_shown_main_and_account() {
+    let mut me = me_with_charter_fill(CHAT);
+    let shown = &mut me.projects.get_mut(0).unwrap().defaults.get_mut(0).unwrap().choice;
+    shown.main.as_mut().unwrap().speed = Some(fixtures::acts::text(b"fast"));
+    let page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat);
+    let start = start_test_copy(page.pages.choice(), &me, Some(&account_sources(false, true)));
+    assert_eq!(
+        start.llm,
+        Some(w::WorkLlm {
+            model: Some(b"m1".as_slice().into()),
+            effort: Some(HIGH.into()),
+            speed: Some(b"fast".as_slice().into()),
+            account: Some(OTHER_ACCOUNT),
+        })
+    );
+}
+
 #[test]
 fn a_copy_start_without_a_model_sends_no_choice() {
     assert_eq!(start_test_copy(&draft(), &me(), None).llm, None);
@@ -260,18 +395,21 @@ fn home_and_new_chat_preview_chat_while_ask_previews_ask() {
 
 #[test]
 fn home_ask_without_a_pick_takes_asks_preview() {
-    for intent in [None, Some(high_choice(OPUS))] {
+    for (intent, expected) in
+        [(None, c::LlmChoice { subagents: None, ..high_choice(OPUS) }), (Some(high_choice(OPUS)), high_choice(OPUS))]
+    {
         let mut me = me_with_previews();
         configure(&mut me, CHAT, Some(high_choice(SOL)));
-        configure(&mut me, ASKING_TEMPLATE, intent.clone());
-        assert_eq!(home_ask(me, None).llm, Some(high_choice(OPUS)));
+        configure(&mut me, ASKING_TEMPLATE, intent);
+        assert_eq!(home_ask(me, None).llm, Some(expected));
     }
 }
 
 #[test]
 fn home_ask_uses_a_pick_even_on_the_default_row() {
     for (index, model) in [(0, SOL), (1, OPUS)] {
-        assert_eq!(home_ask(me_with_previews(), Some(index)).llm, Some(high_choice(model)));
+        let expected = c::LlmChoice { subagents: None, ..high_choice(model) };
+        assert_eq!(home_ask(me_with_previews(), Some(index)).llm, Some(expected));
     }
 }
 
@@ -444,8 +582,7 @@ fn ask_temper_pins_its_preview_to_the_default_account() {
     let draft = template_draft(ASKING_TEMPLATE);
     let asks = start_ask(&draft, &me, Some(&account_sources(false, true)));
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    let mut expected = high_choice(OPUS);
-    expected.account = Some(OTHER_ACCOUNT);
+    let expected = c::LlmChoice { account: Some(OTHER_ACCOUNT), subagents: None, ..high_choice(OPUS) };
     assert_eq!(tasks.get(0).unwrap().llm, Some(expected));
 }
 

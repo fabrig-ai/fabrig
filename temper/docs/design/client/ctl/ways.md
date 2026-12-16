@@ -57,7 +57,7 @@ moves running work to its way's newest revision. What a start does is
   writable repository and the way's start holds a branch or makes a
   change; `way list` says which ways' starts take it (2).
 - **The work's own values,** VALUES, over the way's
-  (`../../domain/ways/README.md`, 3): `--deadline TIME` or
+  (`../../domain/ways/values.md`, 1): `--deadline TIME` or
   `--no-deadline`, `--priority`, `--model`, `--effort` and `--speed`;
   for the work's landings into the repository's landing branch, `--ci
   yes|no`, `--up-to-date yes|no` and `--approval ROLE:PEOPLE`,
@@ -101,7 +101,7 @@ moves running work to its way's newest revision. What a start does is
   including that a way taking `diff` requires `--from`. `--json` prints the read as the wire
   gives it.
 - **What this deployment drops of the ways' models**
-  (`../../domain/ways/README.md`, 3), the way's file's preview of them
+  (`../../domain/ways/values.md`, 1), the way's file's preview of them
   (`../../draft/ways-recipes.md`, 2): under each way, a line per recipe
   whose models it can't run whole, ``  ignored: RECIPE: PART; PART``;
   and after the first lines, the same for `ways.toml`'s gate recipes,
@@ -112,6 +112,8 @@ moves running work to its way's newest revision. What a start does is
   such speed`; or `later: charter C resumes, so its runs take one
   choice`. C is the recipe's settings charter by name; an authority's
   refusal, a creation's alone, is `the authority allows no such model`.
+  What is dropped is left to the charter, as a member the recipe leaves
+  out is, and that needs no PART (`../../domain/ways/values.md`, 1).
   The engine computes them for the newest revision, without the
   reading party's authority:
   ``  ignored: build: speed ultrafast: model gpt-6.2-sol declares no
