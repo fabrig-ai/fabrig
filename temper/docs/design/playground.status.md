@@ -1,6 +1,6 @@
 # playground: status
 
-2026-12-05. Where temper's code lags or departs from [playground.md](playground.md).
+2026-12-16. Where temper's code lags or departs from [playground.md](playground.md).
 
 Section 7's tier-only assembly receipt is implemented by
 `temper/scripts/reuse-playground-bundle.py`.
@@ -21,6 +21,7 @@ looks for.
 - **Not yet:** 1, 2, 4, 5.2 and 9: the world plays Whiteboard's history to its arrival and answers at adoption; its service neither lays nor is started again, and the arrival's timing is the played history's `[in flight: change 36824]`.
 - **Not yet:** 9: the kept arrival log, and the walks outside `tests/playground`, start from the played start `[in flight: change 36826]`.
 - **Not yet:** 5.1: the engine's typed story still carries the derived prelude and arrival marks `[in flight: change 36827]`.
+- **Not yet:** 3 and 5.1: `temper-playground` keeps no laid Whiteboard for `tests/engine`'s tests `[in flight: change 41566]`.
 - **Not yet:** 9: the hosted walk's fake forge starts fresh on each
   Start over `[in flight: change 35728]`.
 - **Not yet:** 9: Whiteboard's two-client terminal tour walk, through
