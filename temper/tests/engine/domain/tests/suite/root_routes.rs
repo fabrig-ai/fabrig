@@ -3656,10 +3656,10 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     let mut delegate = plain_delegate(SPEC);
     delegate.tracked = Some(1);
     delegate.llm = Some(tasks::LlmChoice {
-        main: tasks::ModelEffort { model: 1, effort: Some(0), speed: None },
+        main: Some(tasks::ModelEffort { model: 1, effort: Some(0), speed: None }),
         later: None,
         account: None,
-        subagents: Box::new([]),
+        subagents: Some(Box::new([])),
     });
     let delegate = driver.recipe_member(parent.task, b"helper", delegate);
     let tool = engine::Tool::Delegate { batch: Box::new([delegate]) };
@@ -3684,7 +3684,10 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     let child_row = live(&driver, child);
     assert_eq!(child_row.tracked, Some(1));
     assert_eq!(child_row.spec.words.as_ref(), SPEC);
-    assert_eq!(child_row.llm().expect("named LLM").main, tasks::ModelEffort { model: 1, effort: Some(0), speed: None });
+    assert_eq!(
+        child_row.llm().expect("named LLM").main,
+        Some(tasks::ModelEffort { model: 1, effort: Some(0), speed: None })
+    );
     park_task(&mut driver, &parent);
     let run = assigned_task(&driver, child);
     assert_eq!(run.run.policy.model.name.as_ref(), MODEL);

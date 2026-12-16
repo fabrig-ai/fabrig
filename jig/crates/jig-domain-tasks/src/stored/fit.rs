@@ -223,9 +223,9 @@ fn phase(value: &Phase, contract: &Contract, limits: &Limits) -> Result<(), Rest
 }
 
 fn shape(choice: &crate::LlmChoice) -> Result<(), RestoreCause> {
-    count(RestoreBound::Subagents, choice.subagents.len(), crate::MODELS)?;
+    count(RestoreBound::Subagents, choice.subagents.as_deref().unwrap_or_default().len(), crate::MODELS)?;
     if let Some(later) = &choice.later {
-        count(RestoreBound::Subagents, later.subagents.len(), crate::MODELS)?;
+        count(RestoreBound::Subagents, later.subagents.as_deref().unwrap_or_default().len(), crate::MODELS)?;
     }
     Ok(())
 }
@@ -680,18 +680,35 @@ pub(super) fn settings(domain: &Domain, value: &TaskRecord) -> Result<(), Restor
 pub(crate) fn choice(domain: &Domain, value: &TaskRecord) -> Result<Option<Box<[crate::SavedEffort]>>, RestoreCause> {
     use crate::{SavedEffort, llm};
 
+    let choice = value.llm();
+    let version = match value.agent() {
+        Some(agent) => {
+            Some(llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked"))
+        }
+        None => None,
+    };
+    if let Some(version) = version
+        && let Some(model) = version.denied_main(value.authority.models, choice)
+    {
+        return Err(RestoreCause::LlmChoice {
+            chosen: crate::ModelEffort { model, effort: None, speed: None },
+            why: RestoreLlmWhy::Charter,
+        });
+    }
     let names = value.effort_names();
-    let Some(choice) = value.llm() else {
+    let Some(choice) = choice else {
         return if names.is_none() { Ok(None) } else { Err(RestoreCause::Accounting) };
     };
     if let Some(names) = names
         && (names.len() > skein_lib::usize_of(crate::SAVED_EFFORTS)
             || !SavedEffort::valid_for(Some(choice), Some(names)))
     {
-        return Err(RestoreCause::LlmChoice { chosen: choice.main, why: RestoreLlmWhy::Effort });
+        return match choice.first_model() {
+            Some(chosen) => Err(RestoreCause::LlmChoice { chosen, why: RestoreLlmWhy::Effort }),
+            None => Err(RestoreCause::Accounting),
+        };
     }
-    let agent = value.agent().expect("only an agent keeps an LLM choice");
-    let version = llm::version(&domain.charters, agent.charter, value.settings.task).expect("charter linked");
+    let version = version.expect("only an agent keeps an LLM choice");
     let mut migrated = List::with_capacity(crate::SAVED_EFFORTS);
     for group in choice.groups().into_iter().flatten() {
         for chosen in group.selections() {

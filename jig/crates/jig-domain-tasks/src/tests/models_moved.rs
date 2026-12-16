@@ -34,7 +34,7 @@ fn fast() -> Name<32> {
 
 fn choice(model: u8, effort: u8) -> LlmChoice {
     let main = ModelEffort { model, effort: Some(effort), speed: None };
-    LlmChoice { main, subagents: Box::default(), later: None, account: None }
+    LlmChoice { main: Some(main), subagents: Some(Box::default()), later: None, account: None }
 }
 
 fn member(number: u64, model: u8, effort: u8, models: Models) -> New {
@@ -116,15 +116,15 @@ fn a_return_saves_live_choices_that_their_version_takes() {
     const ENDED: u64 = 3;
     let mut h = home();
     let mut given = choice(OWN, OWN_ONLY);
-    given.main.speed = Some(fast());
+    given.main.as_mut().unwrap().speed = Some(fast());
     let other = ModelEffort { model: OTHER, effort: Some(0), speed: None };
-    given.subagents = Box::new([given.main, other]);
+    given.subagents = Some(Box::new([given.main.unwrap(), other]));
     given.later = Some(LlmLater {
-        main: ModelEffort { model: OWN, effort: Some(0), speed: Some(fast()) },
-        subagents: Box::new([ModelEffort {
+        main: Some(ModelEffort { model: OWN, effort: Some(0), speed: Some(fast()) }),
+        subagents: Some(Box::new([ModelEffort {
             speed: Some(Name::from_checked(crate::STANDARD_SPEED).expect("standard fits")),
-            ..given.main
-        }]),
+            ..given.main.unwrap()
+        }])),
     });
     let mut live = member(LIVE, OWN, OWN_ONLY, BEFORE);
     live.llm = Some(given.clone());
@@ -156,14 +156,14 @@ fn a_return_saves_live_choices_that_their_version_takes() {
     assert_eq!(saves(&out), [Key::Live(LIVE)]);
     assert_eq!(h.stored.get(&Key::Ended(ENDED)), Some(&ended));
     let main = ModelEffort { model: STOCK, effort: Some(FALLBACK), speed: None };
-    let standard = given.later.expect("later choice").subagents.first().expect("standard sub-agent").speed;
+    let standard = given.later.expect("later choice").subagents.unwrap().first().expect("standard sub-agent").speed;
     let wanted = LlmChoice {
-        main,
-        subagents: Box::new([main, other]),
+        main: Some(main),
+        subagents: Some(Box::new([main, other])),
         account: None,
         later: Some(LlmLater {
-            main: ModelEffort { effort: Some(SAME_NAME_AT_STOCK), ..main },
-            subagents: Box::new([ModelEffort { speed: standard, ..main }]),
+            main: Some(ModelEffort { effort: Some(SAME_NAME_AT_STOCK), ..main }),
+            subagents: Some(Box::new([ModelEffort { speed: standard, ..main }])),
         }),
     };
     for number in [LIVE, UNCHANGED] {
@@ -195,7 +195,7 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     let choice = staying.llm.as_mut().expect("named choices");
     choice.later = Some(LlmLater {
         main: choice.main,
-        subagents: Box::new([ModelEffort { model: OTHER, effort: Some(0), speed: None }]),
+        subagents: Some(Box::new([ModelEffort { model: OTHER, effort: Some(0), speed: None }])),
     });
     h.make(vec![staying]);
     h.send(Event::Charters {
@@ -242,7 +242,7 @@ fn a_same_number_return_to_no_levels_predicts_and_commits_the_same_holders() {
     assert_eq!(stayed.effort_names().unwrap()[0], fallback);
     assert_eq!(advanced.effort_names(), Some(&[][..]));
     for row in [stayed, advanced] {
-        assert_eq!(row.llm().expect("stock choice").main, ModelEffort { model: OWN, effort: None, speed: None });
+        assert_eq!(row.llm().expect("stock choice").main, Some(ModelEffort { model: OWN, effort: None, speed: None }));
     }
 }
 

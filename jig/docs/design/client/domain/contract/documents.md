@@ -93,18 +93,21 @@
     (`requests.md`, 2): tracked and priority, label, flags, when it was made
     (`made`, its record's `created_at`), last activity, what it
     waits on, and its waits with their count; its received questions with
-    their count (below, *Its waits*); the LLM choice its next run takes, what it was given or, given
-    none, what its check would take now (`../../../domain/accounts-uses.md`, 1.3):
-    its `later`, when present, as the choice's main and sub-agents with
-    `later` none, once the task's reasons hold no `first` and its charter's
-    runs do not resume; otherwise the first choice with its `later`
-    beside it (`../../../domain/tasks/models.md`, section 1, and `../../../domain/tasks/messages.md`, section 6);
-    given none, its charter's phases alike, the later phase's taken where
-    its charter has a `later` its runs take (`../../../domain/tasks/models.md`, 7),
-    none where its next run's phase has no model an account serving its
-    payer can run, and no `later` where the later phase has none,
-    so that a client names no model it wasn't given, with the creator's
-    optional account preference,
+    their count (below, *Its waits*); the LLM choice its next run takes,
+    member by member, each what its choice names or, where it leaves it,
+    what its check would take now from its charter
+    (`../../../domain/tasks/models.md`, 7; `../../../domain/accounts-uses.md`, 1.3),
+    every member present and each marked where its charter gave it,
+    since a member named can equal its charter's: its later run's
+    members, with `later` none, once the task's reasons hold no `first`
+    and a later run is taken; otherwise its first run's, with its later
+    run's beside them as its `later` where its charter or its choice has
+    a `later` and its runs do not resume
+    (`../../../domain/tasks/models.md`, section 1, and `../../../domain/tasks/messages.md`, section 6);
+    none where its next run's main is left and its phase has no model an
+    account serving its payer can run, and no `later` where the later
+    run's main is left and likewise, so that a client names no model it
+    wasn't given, with the creator's optional account preference,
     the separate account kept by the last successful claim, and its next-run
     account/source wait with the source's typed state and optional wall reset
     (unknown stays unknown), or, `Untooled { worker }`, for a source whose
@@ -274,7 +277,8 @@
     the change was its making, so a client can tell when a proposal was
     made and a decision from the making; a line of an amendment that
     changed the task's LLM choice names the choice it set, as the task's
-    `llm` read at that commit, its models, efforts and speeds by name, so
+    `llm` read at that commit, its models, efforts and speeds by name and
+    each member it leaves left, one that cleared it naming nothing, so
     a client draws a model change as a line of its own, never as words
     (../../../domain/tasks/changes.md, 1); a turn as its
     bytes, within the page's byte bound, which the client's link

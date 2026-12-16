@@ -939,13 +939,28 @@ fn decode_model_effort(value: w::ModelEffort) -> jig_domain_core_vocabulary::tas
     };
     jig_domain_core_vocabulary::tasks::ModelEffort { model: value.model, effort: value.effort, speed }
 }
-pub(super) fn encode_llm(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Option<w::LlmChoice> {
-    let jig_domain_core_vocabulary::tasks::LlmChoice { main, subagents, account, .. } = value?;
+fn encode_llm(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> Result<w::LlmChoice, w::Problem> {
+    let (main, subagents) = whole_llm_group(value.main, value.subagents.as_deref())?;
+    if let Some(later) = &value.later {
+        whole_llm_group(later.main, later.subagents.as_deref())?;
+    }
     let mut models = List::with_capacity(u32::try_from(subagents.len()).expect("admitted count"));
     for model in subagents {
         models.push(encode_model_effort(*model)).expect("same count");
     }
-    Some(w::LlmChoice { main: encode_model_effort(*main), subagents: models, account: *account })
+    Ok(w::LlmChoice { main: encode_model_effort(main), subagents: models, account: value.account })
+}
+
+fn whole_llm_group(
+    main: Option<jig_domain_core_vocabulary::tasks::ModelEffort>,
+    subagents: Option<&[jig_domain_core_vocabulary::tasks::ModelEffort]>,
+) -> Result<
+    (jig_domain_core_vocabulary::tasks::ModelEffort, &[jig_domain_core_vocabulary::tasks::ModelEffort]),
+    w::Problem,
+> {
+    let main = main.ok_or(w::paths::LLM_CHOICE_MAIN.problem(skein_codec::Reason::Malformed))?;
+    let subagents = subagents.ok_or(w::paths::LLM_CHOICE_SUBAGENTS.problem(skein_codec::Reason::Malformed))?;
+    Ok((main, subagents))
 }
 pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_core_vocabulary::tasks::LlmChoice> {
     let w::LlmChoice { main, subagents, account } = value?;
@@ -955,8 +970,8 @@ pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_core_
     }
     Some(jig_domain_core_vocabulary::tasks::LlmChoice {
         later: None,
-        main: decode_model_effort(main),
-        subagents: models.into_boxed(),
+        main: Some(decode_model_effort(main)),
+        subagents: Some(models.into_boxed()),
         account,
     })
 }
@@ -1000,9 +1015,8 @@ pub fn landing_below_to_domain(value: w::LandingBelow) -> d::Below {
     decode_below(Some(value)).expect("present below")
 }
 
-#[must_use]
-pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> w::LlmChoice {
-    encode_llm(Some(value)).expect("present choice")
+pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> Result<w::LlmChoice, w::Problem> {
+    encode_llm(value)
 }
 
 #[must_use]

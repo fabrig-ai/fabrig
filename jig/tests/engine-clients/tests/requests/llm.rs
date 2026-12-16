@@ -18,7 +18,7 @@ fn choice(main: (&[u8], Option<&[u8]>), subagents: &[(&[u8], Option<&[u8]>)]) ->
     for item in subagents {
         items.push(named(*item)).expect("same capacity");
     }
-    w::LlmChoice { later: None, account: None, main: named(main), subagents: items }
+    w::LlmChoice { later: None, account: None, main: Some(named(main)), subagents: Some(items) }
 }
 fn with_later(first: w::LlmChoice, later: w::LlmChoice) -> w::LlmChoice {
     let mut first = first;
@@ -102,8 +102,8 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     let expected = tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None },
-        subagents: Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }]),
+        main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }),
+        subagents: Some(Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }])),
     };
     let socket = peer.post(b"/jig/v1/request", keyed([62; 16], &create(first.clone())), Some(&bearer));
     assert_eq!(route_real_core(&mut peer, &mut world), [[62; 16]], "core reply: {:?}", world.people_answers.last());
@@ -117,19 +117,19 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
     let later = with_later(first.clone(), choice((b"scripted", Some(b"low")), &[(b"scripted", Some(b"high"))]));
     let effort_only = tasks::LlmChoice {
         later: Some(tasks::LlmLater {
-            main: tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None },
-            subagents: Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }]),
+            main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(LOW), speed: None }),
+            subagents: Some(Box::new([tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: None }])),
         }),
         ..expected.clone()
     };
     let mut faster = later.clone();
-    faster.main.speed = Some(b"ultrafast".as_slice().into());
-    faster.subagents.get_mut(0).unwrap().speed = Some(b"fast".as_slice().into());
-    faster.later.as_mut().unwrap().main.speed = Some(b"standard".as_slice().into());
+    faster.main.as_mut().unwrap().speed = Some(b"ultrafast".as_slice().into());
+    faster.subagents.as_mut().unwrap().get_mut(0).unwrap().speed = Some(b"fast".as_slice().into());
+    faster.later.as_mut().unwrap().main.as_mut().unwrap().speed = Some(b"standard".as_slice().into());
     let mut named_speeds = effort_only.clone();
-    named_speeds.main.speed = Some(speed(b"ultrafast"));
-    named_speeds.subagents[0].speed = Some(speed(b"fast"));
-    named_speeds.later.as_mut().unwrap().main.speed = Some(speed(b"standard"));
+    named_speeds.main.as_mut().unwrap().speed = Some(speed(b"ultrafast"));
+    named_speeds.subagents.as_mut().unwrap()[0].speed = Some(speed(b"fast"));
+    named_speeds.later.as_mut().unwrap().main.as_mut().unwrap().speed = Some(speed(b"standard"));
     for (key, named, expected) in
         [([66; 16], first, expected), ([67; 16], faster, named_speeds), ([70; 16], later, effort_only)]
     {
@@ -158,25 +158,54 @@ fn a_create_naming_a_model_and_its_effort_keeps_them_by_configuration_s_indices(
 fn assert_choice_indices(actual: &jig_domain_people::LlmChoice, expected: &tasks::LlmChoice) {
     assert_eq!(actual.account, expected.account);
     assert_eq!(
-        (actual.main.model, actual.main.effort, actual.main.speed),
-        (expected.main.model, expected.main.effort, expected.main.speed)
+        (
+            actual.main.expect("named main").model,
+            actual.main.expect("named main").effort,
+            actual.main.expect("named main").speed
+        ),
+        (
+            expected.main.expect("named main").model,
+            expected.main.expect("named main").effort,
+            expected.main.expect("named main").speed
+        )
     );
-    assert_eq!(actual.subagents.len(), expected.subagents.len());
-    for (actual, expected) in actual.subagents.iter().zip(expected.subagents.iter()) {
+    assert_eq!(
+        actual.subagents.as_ref().expect("named sub-agents").len(),
+        expected.subagents.as_ref().expect("named sub-agents").len()
+    );
+    for (actual, expected) in actual
+        .subagents
+        .as_deref()
+        .expect("named sub-agents")
+        .iter()
+        .zip(expected.subagents.as_deref().expect("named sub-agents"))
+    {
         assert_eq!((actual.model, actual.effort, actual.speed), (expected.model, expected.effort, expected.speed));
     }
     assert_eq!(
-        actual.later.as_ref().map(|later| (later.main.model, later.main.effort, later.main.speed)),
-        expected.later.as_ref().map(|later| (later.main.model, later.main.effort, later.main.speed))
+        actual.later.as_ref().map(|later| (
+            later.main.expect("named main").model,
+            later.main.expect("named main").effort,
+            later.main.expect("named main").speed
+        )),
+        expected.later.as_ref().map(|later| (
+            later.main.expect("named main").model,
+            later.main.expect("named main").effort,
+            later.main.expect("named main").speed
+        ))
     );
     assert_eq!(
         actual.later.as_ref().map(|later| later
             .subagents
+            .as_deref()
+            .expect("named sub-agents")
             .iter()
             .map(|item| (item.model, item.effort, item.speed))
             .collect::<Vec<_>>()),
         expected.later.as_ref().map(|later| later
             .subagents
+            .as_deref()
+            .expect("named sub-agents")
             .iter()
             .map(|item| (item.model, item.effort, item.speed))
             .collect::<Vec<_>>())
@@ -233,7 +262,7 @@ fn a_model_the_core_refuses_comes_back_by_its_name() {
 fn an_undeclared_speed_reaches_the_tasks_child_and_its_refusal_names_the_model() {
     let (mut peer, mut world, bearer) = member_setup(362);
     let mut llm = choice((b"scripted", Some(b"low")), &[]);
-    llm.main.speed = Some(b"ultrafast".as_slice().into());
+    llm.main.as_mut().unwrap().speed = Some(b"ultrafast".as_slice().into());
     let socket = peer.post(b"/jig/v1/request", keyed([68; 16], &create(llm)), Some(&bearer));
     assert_eq!(route_real_core(&mut peer, &mut world), [[68; 16]]);
     let answer = w::KeyedAnswer::decode(
@@ -260,7 +289,7 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
     {
         let revision = live_row(&world, 2).revisions.spec;
         let mut llm = choice((b"scripted", Some(b"high")), &[]);
-        llm.main.speed = named.map(Box::from);
+        llm.main.as_mut().unwrap().speed = named.map(Box::from);
         let socket = peer.post(b"/jig/v1/request", keyed(key, &amend(revision, llm.clone())), Some(&bearer));
         assert_eq!(route_real_core(&mut peer, &mut world), [key], "core reply: {:?}", world.people_answers.last());
         let w::Final::Done(_) = final_answer(&peer, socket) else { panic!("amended") };
@@ -270,8 +299,8 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
             Some(&tasks::LlmChoice {
                 later: None,
                 account: None,
-                main: tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: kept },
-                subagents: Box::new([]),
+                main: Some(tasks::ModelEffort { model: SCRIPTED, effort: Some(HIGH), speed: kept }),
+                subagents: Some(Box::new([])),
             })
         );
         assert_eq!(
@@ -280,6 +309,32 @@ fn an_amend_naming_a_choice_changes_the_one_the_task_s_next_run_takes() {
             Some(llm),
         );
     }
+}
+
+#[test]
+fn a_task_naming_only_subagents_shows_its_charter_main_to_the_client() {
+    let (mut peer, mut world, bearer) = member_setup(372);
+    let mut llm = choice((b"scripted", None), &[(b"scripted", Some(b"high"))]);
+    llm.main = None;
+    let socket = peer.post(b"/jig/v1/request", keyed([62; 16], &create(llm)), Some(&bearer));
+    assert_eq!(route_real_core(&mut peer, &mut world), [[62; 16]]);
+    let w::Final::Done(done) = final_answer(&peer, socket) else { panic!("done") };
+    let w::Outcome::Document(owner) = done.outcome else { panic!("owner outcome") };
+    let w::DocumentOutcome::Created(created) = owner.value else { panic!("created: {:?}", owner.value) };
+
+    let shown = read_value(&mut peer, &mut world, &bearer, created.first);
+    let w::ReadValue::Task(wire) = shown else { panic!("task document: {shown:?}") };
+    assert_eq!(
+        wire.charter_gave,
+        Some(w::CharterGave { main: true, subagents: false, later_main: false, later_subagents: false })
+    );
+    let bounds = jig_client_kit::test::limits().client;
+    let link = jig_client_protocol_link::Limits::new(bounds.domain, bounds.exchanges).unwrap();
+    let client = jig_client_protocol_link::translate::documents::task(wire, &link).expect("whole task decodes");
+    assert_eq!(
+        client.charter_gave,
+        Some(c::CharterGave { main: true, subagents: false, later_main: false, later_subagents: false })
+    );
 }
 
 #[test]

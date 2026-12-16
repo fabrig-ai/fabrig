@@ -5,8 +5,8 @@ use skein_lib::List;
 #[test]
 fn task_show_prints_main_and_subagent_choices() {
     let mut choice = f::prior_choice();
-    choice.main = f::model_effort(b"gpt-6.2-sol", Some(b"high"));
-    choice.main.speed = Some(f::act_text(b"ultrafast"));
+    choice.main = Some(f::model_effort(b"gpt-6.2-sol", Some(b"high")));
+    choice.main.as_mut().unwrap().speed = Some(f::act_text(b"ultrafast"));
     let text = task_choice_text(Some(choice.clone()));
     assert!(
         skein_lib::bytes::find(
@@ -37,11 +37,11 @@ fn task_show_without_choice_keeps_its_panel() {
 #[test]
 fn task_show_keeps_subagent_order_and_optional_efforts() {
     let mut choice = f::prior_choice();
-    choice.main.effort = None;
+    choice.main.as_mut().unwrap().effort = None;
     let mut subagents = List::with_capacity(2);
-    subagents.push(choice.subagents.get(0).expect("first sub-agent").clone()).expect("first choice");
+    subagents.push(choice.subagents.as_ref().unwrap().get(0).expect("first sub-agent").clone()).expect("first choice");
     subagents.push(f::model_effort(b"plain-model", None)).expect("second choice");
-    choice.subagents = subagents;
+    choice.subagents = Some(subagents);
     let text = task_choice_text(Some(choice));
     assert!(
         skein_lib::bytes::find(
@@ -64,11 +64,11 @@ fn task_choice_text(choice: Option<c::LlmChoice>) -> Box<[u8]> {
 #[test]
 fn chat_uses_the_named_model() {
     let mut me = f::choice_me(f::CHAT_BUDGET);
-    me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().main.speed =
+    me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().main.as_mut().unwrap().speed =
         Some(f::act_text(b"fast"));
     let mut root = f::choice_root(me);
     let call = root.submit(f::MODEL_CHAT);
-    let main = &f::chat_task(&root, call).llm.as_ref().expect("choice").main;
+    let main = f::chat_task(&root, call).llm.as_ref().expect("choice").main.as_ref().unwrap();
     assert_eq!(main.model.bytes(), f::MODEL_NAME);
     assert_eq!(main.speed, None);
 }
@@ -76,7 +76,10 @@ fn chat_uses_the_named_model() {
 fn chat_uses_the_named_effort() {
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
     let call = root.submit(f::MODEL_CHAT);
-    assert_eq!(f::chat_task(&root, call).llm.as_ref().expect("choice").main.effort, Some(f::act_text(f::EFFORT_NAME)));
+    assert_eq!(
+        f::chat_task(&root, call).llm.as_ref().expect("choice").main.as_ref().unwrap().effort,
+        Some(f::act_text(f::EFFORT_NAME))
+    );
 }
 #[test]
 fn chat_keeps_the_template_account() {
@@ -93,7 +96,7 @@ fn chat_keeps_the_template_subagents() {
 #[test]
 fn chat_keeps_the_template_choice() {
     let mut me = f::choice_me(f::CHAT_BUDGET);
-    me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().main.speed =
+    me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().main.as_mut().unwrap().speed =
         Some(f::act_text(b"fast"));
     let expected =
         jig_client::shapes::chat_from(&me, f::PROJECT, 5, f::call_words(f::CREATE_CHAT_CALL, 2)).expect("shape");
@@ -121,8 +124,8 @@ fn chat_can_name_a_model_without_a_template_choice() {
         Some(c::LlmChoice {
             later: None,
             account: None,
-            main: f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)),
-            subagents: List::with_capacity(0),
+            main: Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))),
+            subagents: Some(List::with_capacity(0)),
         })
     );
 }
@@ -137,7 +140,7 @@ fn chat_proposes_the_named_choice() {
     assert_eq!(reason.bytes(), b"");
     assert_eq!(
         tasks.get(0).expect("one chat").llm.as_ref().expect("choice").main,
-        f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))
+        Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)))
     );
 }
 #[test]
@@ -368,7 +371,7 @@ fn chat_sends_no_effort_for_an_effortless_model() {
     let call = root.submit(f::EFFORTLESS_CHAT);
     assert_eq!(
         f::chat_task(&root, call).llm.as_ref().expect("choice").main,
-        f::model_effort(f::EFFORTLESS_MODEL_NAME, None)
+        Some(f::model_effort(f::EFFORTLESS_MODEL_NAME, None))
     );
 }
 #[test]
@@ -377,13 +380,13 @@ fn chat_takes_the_models_default_effort() {
     let call = root.submit(chat_words("shop", &["--model", "chosen-model", "--key", "effort"]).as_slice());
     assert_eq!(
         f::chat_task(&root, call).llm.as_ref().expect("choice").main,
-        f::model_effort(f::MODEL_NAME, Some(b"high"))
+        Some(f::model_effort(f::MODEL_NAME, Some(b"high")))
     );
     let explicit = root
         .submit(chat_words("shop", &["--model", "chosen-model", "--effort", "low", "--key", "explicit"]).as_slice());
     assert_eq!(
         f::chat_task(&root, explicit).llm.as_ref().expect("choice").main,
-        f::model_effort(f::MODEL_NAME, Some(b"low"))
+        Some(f::model_effort(f::MODEL_NAME, Some(b"low")))
     );
 }
 #[test]
@@ -423,10 +426,10 @@ fn chat_replaces_subagents_in_order_with_their_efforts() {
     let argv = subagent_words(&["provider:child:high", "chosen-model:high"]);
     let call = root.submit(argv.as_slice());
     let choice = f::chat_task(&root, call).llm.as_ref().expect("choice");
-    assert_eq!(choice.subagents.len(), 2);
-    assert_eq!(choice.subagents.get(0), Some(&f::model_effort(b"provider:child", Some(b"high"))));
-    assert_eq!(choice.subagents.get(1), Some(&f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))));
-    assert_eq!(choice.main, f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)));
+    assert_eq!(choice.subagents.as_ref().unwrap().len(), 2);
+    assert_eq!(choice.subagents.as_ref().unwrap().get(0), Some(&f::model_effort(b"provider:child", Some(b"high"))));
+    assert_eq!(choice.subagents.as_ref().unwrap().get(1), Some(&f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))));
+    assert_eq!(choice.main, Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))));
     assert_eq!(choice.account, f::prior_choice().account);
 }
 
@@ -435,7 +438,7 @@ fn chat_subagent_without_efforts_sends_none() {
     let mut root = f::choice_root(f::choice_me(f::CHAT_BUDGET));
     let argv = subagent_words(&["plain-model"]);
     let call = root.submit(argv.as_slice());
-    let subagents = &f::chat_task(&root, call).llm.as_ref().expect("choice").subagents;
+    let subagents = f::chat_task(&root, call).llm.as_ref().expect("choice").subagents.as_ref().unwrap();
     assert_eq!(subagents.len(), 1);
     assert_eq!(subagents.get(0), Some(&f::model_effort(f::EFFORTLESS_MODEL_NAME, None)));
 }
@@ -446,7 +449,7 @@ fn chat_subagent_takes_the_models_default_effort() {
     let argv = subagent_words(&["chosen-model", "plain-model"]);
     let call = root.submit(argv.as_slice());
     assert_eq!(
-        f::chat_task(&root, call).llm.as_ref().expect("choice").subagents.as_slice(),
+        f::chat_task(&root, call).llm.as_ref().expect("choice").subagents.as_ref().unwrap().as_slice(),
         &[f::model_effort(f::MODEL_NAME, Some(b"high")), f::model_effort(f::EFFORTLESS_MODEL_NAME, None)]
     );
 }
@@ -454,11 +457,11 @@ fn chat_subagent_takes_the_models_default_effort() {
 #[test]
 fn amend_takes_the_default_instead_of_the_previous_effort() {
     let mut task = f::choice_task(c::Admission::Allowed);
-    task.llm.as_mut().expect("prior choice").main = f::model_effort(f::MODEL_NAME, Some(b"low"));
+    task.llm.as_mut().expect("prior choice").main = Some(f::model_effort(f::MODEL_NAME, Some(b"low")));
     let (root, call) =
         f::send_choice_amend(&["task", "amend", "41", "--rev", "7", "--model", "chosen-model", "because"], task);
     let c::Ask::Amend { change, .. } = f::act_ask(&root, call) else { panic!("amend") };
-    assert_eq!(change.llm.as_ref().expect("choice").main, f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)));
+    assert_eq!(change.llm.as_ref().expect("choice").main, Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))));
 }
 
 fn chat_words<'a>(project: &'a str, flags: &[&'a str]) -> List<&'a str> {
@@ -516,8 +519,8 @@ fn chat_sends_named_speeds_from_argv_and_json() {
         let mut root = f::choice_root(with_speed_offer(f::choice_me(f::CHAT_BUDGET), subagent.as_bytes()));
         let sent = root.submit_prepared(call, false, None);
         let choice = f::chat_task(&root, sent).llm.as_ref().unwrap();
-        assert_eq!(choice.main, main);
-        assert_eq!(choice.subagents.as_slice(), &[child.clone()]);
+        assert_eq!(choice.main, Some(main.clone()));
+        assert_eq!(choice.subagents.as_ref().unwrap().as_slice(), &[child.clone()]);
     }
 }
 
@@ -532,8 +535,8 @@ fn standard_is_a_speed_even_without_faster_speeds() {
     let llm = f::chat_task(&root, call).llm.as_ref().unwrap();
     let mut expected = f::model_effort(b"plain-model", None);
     expected.speed = Some(f::act_text(b"standard"));
-    assert_eq!(llm.main, expected);
-    assert_eq!(llm.subagents.as_slice(), &[expected]);
+    assert_eq!(llm.main, Some(expected.clone()));
+    assert_eq!(llm.subagents.as_ref().unwrap().as_slice(), &[expected]);
 }
 
 #[test]
@@ -574,7 +577,7 @@ fn chat_refuses_each_speed_flag_before_sending() {
     ] {
         let mut chat = f::choice_me(f::CHAT_BUDGET);
         chat.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap().subagents =
-            List::from_boxed(Box::new([f::model_effort(b"gpt-6.1-sol", Some(b"medium"))]));
+            Some(List::from_boxed(Box::new([f::model_effort(b"gpt-6.1-sol", Some(b"medium"))])));
         for json in [false, true] {
             let mut root = f::choice_root(with_speed_offer(chat.clone(), b"gpt-6.1-sol"));
             let argv = f::extended(CHAT_START, extra);
@@ -680,8 +683,8 @@ fn chat_subagents_can_replace_an_absent_template_choice() {
     let call = root.submit(argv.as_slice());
     let choice = f::chat_task(&root, call).llm.as_ref().expect("choice");
     assert_eq!(choice.account, None);
-    assert_eq!(choice.subagents.len(), 1);
-    assert_eq!(choice.subagents.get(0), Some(&f::model_effort(f::EFFORTLESS_MODEL_NAME, None)));
+    assert_eq!(choice.subagents.as_ref().unwrap().len(), 1);
+    assert_eq!(choice.subagents.as_ref().unwrap().get(0), Some(&f::model_effort(f::EFFORTLESS_MODEL_NAME, None)));
 }
 
 #[test]

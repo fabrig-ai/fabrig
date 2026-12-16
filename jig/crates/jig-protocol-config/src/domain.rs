@@ -779,7 +779,7 @@ fn people_bound(
     if path == paths::SPEC_WORDS { return b!(b"people.amendment_bytes", b"Spec.words", spec_words); }
     if path == paths::SPEC_PARAMETERS { return b!(b"people.amendment_bytes", b"Spec.parameters", spec_parameters); }
     if path == paths::SPEC_INPUTS { return b!(b"people.amendment_bytes", b"Spec.inputs", spec_inputs); }
-    if path == paths::LLM_CHOICE_SUBAGENTS { return b!(b"people-v13.LlmChoice.subagents", b"LlmChoice.subagents", llm_choice_subagents); }
+    if path == paths::LLM_CHOICE_SUBAGENTS { return b!(b"people-v13.LlmChoice.subagents", b"LlmChoice.subagents", llm_choice_subagents_some); }
     if path == paths::AMENDMENT_INSTRUCTIONS { return b!(b"people.amendment_bytes", b"Amendment.instructions", amendment_instructions_some); }
     if path == paths::AMENDMENT_DEPENDENCIES { return b!(b"people.amendment_bytes", b"Amendment.dependencies", amendment_dependencies_some); }
     if path == paths::AMENDMENT_REASON { return b!(b"people.words", b"Amendment.reason", amendment_reason); }

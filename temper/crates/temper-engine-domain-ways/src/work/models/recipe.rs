@@ -127,7 +127,9 @@ pub(in crate::work) fn offered_choice(
         } else {
             let later = phase(catalogue, charter, models, later, Position::Later, &mut ignored);
             match later.main {
-                Some(main) if later.used => Some(tasks::LlmLater { main, subagents: later.subagents }),
+                Some(main) if later.used => {
+                    Some(tasks::LlmLater { main: Some(main), subagents: Some(later.subagents) })
+                }
                 Some(_) | None => None,
             }
         }
@@ -136,7 +138,7 @@ pub(in crate::work) fn offered_choice(
     };
     let choice = match first.main {
         Some(main) if first.used || later.is_some() => {
-            let kept = tasks::LlmChoice { account: None, main, subagents: first.subagents, later };
+            let kept = tasks::LlmChoice { account: None, main: Some(main), subagents: Some(first.subagents), later };
             if super::check_change_choice(Some(charter), catalogue, models, &kept).is_none() {
                 Some(kept)
             } else {

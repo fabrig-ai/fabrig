@@ -67,7 +67,8 @@ pub fn read_for_models(
         None => None,
     };
     let producing_llm = match producing_llm {
-        Some(choice) => Some(choice),
+        Some(choice) if choice.names_all_members() => Some(choice),
+        Some(_) => return None,
         None => match &producer {
             Some(charter) => choice(policy, models, charter, raw.producer_llm.as_ref()),
             None => None,

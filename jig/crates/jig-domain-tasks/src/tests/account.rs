@@ -19,8 +19,8 @@ fn preparing_with(flags: crate::Flags) -> Harness {
     new.llm = Some(LlmChoice {
         later: None,
         account: Some(PREFERENCE),
-        main: ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     h.make(vec![new]);
     h.send(Event::Prepare { reply_to: to(), task: TASK });

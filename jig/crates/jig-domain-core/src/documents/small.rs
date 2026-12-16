@@ -104,15 +104,9 @@ pub(super) fn frame(core: &Core, limits: &Limits, party: u64) -> Result<Frame, M
                 left_out =
                     crate::settings::charters::left_out(chat, &crate::settings::catalogue::entries(settings), limits);
             }
-            let preview = if let Some(choice) = &template.llm {
-                Some(choice.clone())
-            } else if let Some(charter) = charter {
-                core.preview_llm(charter, settings.newest(), allowed, payer, role.project)
-            } else {
-                None
-            };
-            if let Some(mut choice) = preview {
-                choice.account = None;
+            let preview =
+                core.preview_llm(charter, settings.newest(), allowed, offer.as_slice(), template.llm.as_ref());
+            if let Some(choice) = preview {
                 defaults.push((template.number, choice)).expect("one preview per template");
             }
             templates.push(template).expect("configured template bound");

@@ -83,16 +83,16 @@ fn an_agent_amends_its_delegate_to_the_default_model_without_effort() {
     let mut member = report_delegate(b"survey", Box::new([]));
     member.llm = Some(tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model: 1, effort: Some(0), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 1, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     });
     let child = call_batch(&mut driver, &parent, 90, Box::new([member]))[0];
     let mut amendment = task_amendment(None, None, b"use the default model");
     amendment.llm = Some(tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     });
     tool_call(
@@ -104,7 +104,7 @@ fn an_agent_amends_its_delegate_to_the_default_model_without_effort() {
     assert_eq!(live(&driver, child).revisions.spec, 1);
     assert_eq!(
         live(&driver, child).llm().expect("explicit choice").main,
-        tasks::ModelEffort { model: 0, effort: None, speed: None }
+        Some(tasks::ModelEffort { model: 0, effort: None, speed: None })
     );
     assert_eq!(
         driver.answered(91),

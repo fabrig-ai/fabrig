@@ -458,15 +458,15 @@ fn a_client_reads_the_decisions_choice_without_a_catalogue() {
         proposal: None,
         llm: Some(Box::new(t::DecidedLlm {
             account: Some(ACCOUNT),
-            main: t::DecidedModel {
+            main: Some(t::DecidedModel {
                 model: MODEL.into(),
                 effort: Name::from_checked(EFFORT),
                 speed: Name::from_checked(SPEED),
-            },
-            subagents: Box::new([t::DecidedModel { model: SUB.into(), effort: None, speed: None }]),
+            }),
+            subagents: Some(Box::new([t::DecidedModel { model: SUB.into(), effort: None, speed: None }])),
             later: Some(t::DecidedLlmLater {
-                main: t::DecidedModel { model: LATER.into(), effort: None, speed: None },
-                subagents: Box::default(),
+                main: Some(t::DecidedModel { model: LATER.into(), effort: None, speed: None }),
+                subagents: Some(Box::default()),
             }),
         })),
     };
@@ -480,11 +480,11 @@ fn a_client_reads_the_decisions_choice_without_a_catalogue() {
             proposal: None,
             llm: Some(c::LlmChoice {
                 account: Some(ACCOUNT),
-                main: c::ModelEffort { model: text(MODEL), effort: Some(text(EFFORT)), speed: Some(text(SPEED)) },
-                subagents,
+                main: Some(c::ModelEffort { model: text(MODEL), effort: Some(text(EFFORT)), speed: Some(text(SPEED)) }),
+                subagents: Some(subagents),
                 later: Some(c::LlmLater {
-                    main: c::ModelEffort { model: text(LATER), effort: None, speed: None },
-                    subagents: List::with_capacity(0),
+                    main: Some(c::ModelEffort { model: text(LATER), effort: None, speed: None }),
+                    subagents: Some(List::with_capacity(0)),
                 }),
             })
         }

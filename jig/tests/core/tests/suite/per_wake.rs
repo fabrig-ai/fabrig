@@ -191,8 +191,8 @@ fn first(seed: u64, parts: bool, later: bool) -> (World, (u64, u64)) {
     assert_eq!(row.run().expect("hosted fixture").reasons, tasks::Reasons::FIRST);
     assert_eq!(row.offered(), if parts { tasks::Reasons::EMPTY } else { tasks::Reasons::ALL });
     let choice = row.llm().expect("stored choice");
-    assert_eq!(choice.main, story::M1);
-    assert_eq!(choice.later.as_ref().map(|later| later.main), later.then_some(story::M2));
+    assert_eq!(choice.main, Some(story::M1));
+    assert_eq!(choice.later.as_ref().and_then(|later| later.main), later.then_some(story::M2));
     let attempt = row.attempt;
     (world, (task, attempt))
 }
@@ -343,7 +343,7 @@ fn question_row(seed: u64, parts: bool) {
     );
     assert_eq!(row.offered(), if parts { tasks::Reasons::QUESTION } else { tasks::Reasons::ALL });
     assert_eq!(row.inbox.as_ref(), [question]);
-    assert_eq!(row.llm().expect("original choice retained").main, story::M1);
+    assert_eq!(row.llm().expect("original choice retained").main, Some(story::M1));
     world.close();
 }
 
@@ -1011,9 +1011,9 @@ fn a_goal_interrupted_in_its_first_cut_keeps_its_parts_and_choice() {
     goal.authority.budget.spend = 60;
     goal.llm = Some(tasks::LlmChoice {
         account: None,
-        main: story::M1,
-        subagents: Box::new([]),
-        later: Some(tasks::LlmLater { main: story::M2, subagents: Box::new([]) }),
+        main: Some(story::M1),
+        subagents: Some(Box::new([])),
+        later: Some(tasks::LlmLater { main: Some(story::M2), subagents: Some(Box::new([])) }),
     });
     let task = fixtures::delegate(&mut world, caller, 1, goal);
     assert_assignment(&world, task, b"S\n\nF", story::M1, &[]);

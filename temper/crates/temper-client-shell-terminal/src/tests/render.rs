@@ -374,8 +374,8 @@ pub(super) fn models_frame(
         choice: c::LlmChoice {
             later: None,
             account: None,
-            main: c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None }),
+            subagents: Some(List::with_capacity(0)),
         },
     }]));
     me

@@ -598,8 +598,8 @@ fn separate_way_reviews_explain_their_model_or_charter() {
     let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
     assert!(skein_lib::bytes::find(&words, b"\nWay gate `review` reviews separately because its charter is not the deployment's reviewer word for word.\n").is_some());
     row.way_policy.as_mut().unwrap().gates[0].llm = Some(jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     });

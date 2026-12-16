@@ -66,30 +66,40 @@ Selection uses runtime accounts and their kept source identities (`accounts.md`,
 Configuration supplies provider membership and model choices; it gives no
 account a preferred number or an endpoint default.
 
-- **A task given no LLM choice takes the first model it can use.** Each
+- **A main left to its charter takes the first model it can use,** a
+  task given no LLM choice's among them. Each
   check of its run (tasks/models.md, 7) takes, among its run's phase's
   order (tasks/models.md, 6), main then alternatives, then the rest
   where its charter takes it, within its authority:
-  1. the first of the LLM provider of the account it keeps, while that
+  1. where its creator named an account (below, *With the run's
+     check*), the first of that account's LLM provider that the account
+     allows (`accounts-lists.md`, 1), usable or not: **a task held to an
+     account stays on it,** each phase on that phase's first model it
+     can pay for. A phase whose order has none takes the order's first
+     and waits for the account, naming it with its typed admission
+     reason, `Provider`, as an occurrence whose account changed LLM
+     provider waits (below), never taking another;
+  2. else the first of the LLM provider of the account it keeps, while that
      account still serves its payer (or, for a key, its project), usable
      or not: **a task keeps what it's using,** so an account added later
      moves nothing, and a limited one is waited for, below;
-  2. else the first whose LLM provider has an account usable now for its
+  3. else the first whose LLM provider has an account usable now for its
      payer that allows the model (`accounts-lists.md`, 1), its source usable on a connected host
      where the host rule allows it (`accounts-sources.md`, 1), the readiness the accounts document
      shows (`../client/domain/contract/documents.md`, 1);
-  3. else the first whose LLM provider has an account serving its payer,
+  4. else the first whose LLM provider has an account serving its payer,
      so that its wait names that account;
-  4. else the order's first, its run waiting with no account to name,
+  5. else the order's first, its run waiting with no account to name,
      and its document naming no model for that phase (`../client/domain/contract/documents.md`, 1).
 
-  Its sub-agents are its phase's: the list its charter gives that phase,
-  else the order's others, in their order. So a task keeps its account
-  across its phases where its later order has a model of that LLM
-  provider, and a later order with none chooses again. Nobody chooses:
-  a deployment with one provider's account runs that provider's model. A
-  task given a choice is never moved: it waits for what it was given,
-  saying why.
+  Its sub-agents, where its choice leaves them, are its phase's: the
+  list its charter gives that phase, else the order's models but the
+  run's main, in their order; a creator's account doesn't narrow them.
+  So a task keeps its account across its phases where its later order
+  has a model of that LLM provider, and a later order with none chooses
+  again. Nobody chooses: a deployment with one provider's account runs
+  that provider's model. A main its choice names is never moved: it
+  waits for what it was given, saying why.
 - **With the run's check.** As the core checks that a task's run may
   start (authority-checks.md, 1.3; engine/executors.md, 1, step 1), it takes, for its
   main model's LLM provider, the accounts whose uses cover the payer,
@@ -126,7 +136,15 @@ account a preferred number or an endpoint default.
   no choice takes it, and the account its creator's preference. `None`
   where the account serves none of them. It is an observation, as the
   offer is: a task's own checks decide, and a task made with it waits for
-  that account rather than moving.
+  that account rather than moving. It fixes the first phase's main; a
+  creator who names the account and leaves the main holds every phase to
+  it instead (above, step 1).
+- **An account a creator names** is checked at a batch and an amendment
+  (authority-checks.md, 1.1): known; of its choice's main's LLM provider
+  where the choice names a main, and of any where it leaves it, since
+  each phase then takes a model of the account's provider or waits; its
+  uses covering the payer; and not replacing a limited kept account of
+  its provider.
 - **A change of payer chooses again.** When a commit changes a task's
   payer (a move to another requester, a widening or an acceptance
   funded by another party: tasks/changes.md; authority-budgets.md, section

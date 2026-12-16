@@ -172,8 +172,9 @@ impl Detail<'_> {
                 fact(b, w, Word::TasksDeadline, &w.say(Word::TasksNotAvailable, &[]), false);
             }
             c::ChipExecutor::Agent { .. } => {
-                if let Some(llm) = &task.llm {
-                    let choice = &llm.main;
+                if let Some(llm) = &task.llm
+                    && let Some(choice) = &llm.main
+                {
                     let mut said = w.model_name(choice.model.bytes());
                     let dot = w.say(Word::ToolSeparator, &[]);
                     for part in [&choice.effort, &choice.speed].into_iter().flatten() {

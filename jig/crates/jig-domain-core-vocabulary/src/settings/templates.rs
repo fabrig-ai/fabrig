@@ -4,6 +4,21 @@ pub use jig_domain_contract::settings::Template;
 use jig_domain_people::TemplateExecutor;
 use jig_domain_tasks::Flags;
 
+pub(super) fn normalize(template: &mut Template) {
+    template.llm = jig_domain_tasks::LlmChoice::normalized(template.llm.take());
+}
+
+/// Keep template intent in its normal form before comparing or retaining a settings edit.
+pub fn normalize_edits(items: &mut [super::Item]) {
+    use super::{Edit, Value};
+    for item in items {
+        match &mut item.edit {
+            Edit::Set(Value::Template(template)) => normalize(template),
+            Edit::Set(_) | Edit::Removed | Edit::Reset => {}
+        }
+    }
+}
+
 /// Apply the project's named overrides in configuration order (protocol/configuration-templates.md, 1).
 ///
 /// A policy overrides a template at most once, refused at start and on a policy change, so

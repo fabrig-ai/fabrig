@@ -1511,8 +1511,9 @@ fn owner_line(
     clock: Option<&[u8]>,
     (root, model_context): (Option<&Domain>, Option<(&Domain, u32)>),
 ) {
-    if let c::Activity::Decided { llm: Some(choice), .. } = line {
-        super::task::model_decision(b, choice, words, model_context);
+    if let c::Activity::Decided { llm: Some(choice), .. } = line
+        && super::task::model_decision(b, choice, words, model_context)
+    {
         return;
     }
     if projected && let c::Activity::Heard(c::Word { kind: c::MessageKind::QuestionAnswered { question }, .. }) = line {

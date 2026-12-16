@@ -67,8 +67,8 @@ fn create() -> w::Ask {
     task.llm = Some(w::LlmChoice {
         later: None,
         account: None,
-        main: w::ModelEffort { model: NEW.into(), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(w::ModelEffort { model: NEW.into(), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     });
     let task = task;
     let mut writer = Writer::new(
@@ -150,7 +150,7 @@ fn a_catalogue_replaces_the_models_a_request_names() {
         else {
             panic!("create operation")
         };
-        assert_eq!(batch.first().unwrap().llm.as_ref().unwrap().main.model, 2);
+        assert_eq!(batch.first().unwrap().llm.as_ref().unwrap().main.unwrap().model, 2);
         let offered = me_models(&mut exchange, 2);
         let added = offered.get(0).unwrap();
         assert_eq!(added.name.as_ref(), NEW);

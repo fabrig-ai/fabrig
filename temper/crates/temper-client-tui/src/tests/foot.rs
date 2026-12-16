@@ -41,8 +41,8 @@ fn model() -> c::MeModel {
 fn high_choice(name: &[u8]) -> c::LlmChoice {
     c::LlmChoice {
         account: Some(1),
-        main: c::ModelEffort { model: text(name), effort: Some(text(b"high")), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: text(name), effort: Some(text(b"high")), speed: None }),
+        subagents: Some(List::with_capacity(0)),
         later: None,
     }
 }
@@ -2448,7 +2448,10 @@ fn the_launchpad_effort_list_changes_homes_choice() {
     let mut view = f::view();
     let tui = Tui::new(f::ADDRESS);
     let me = root.pages().me(root.client()).unwrap();
-    assert_eq!(root.pages().choice().chosen(me).unwrap().main.effort.as_ref().unwrap().bytes(), b"high");
+    assert_eq!(
+        root.pages().choice().chosen(me).unwrap().main.as_ref().unwrap().effort.as_ref().unwrap().bytes(),
+        b"high"
+    );
     act(&mut root, d::pages::Act::ChatWords { words: b"/effort".as_slice().into() });
     f::build(&mut view, &tui, &root);
     let item = f::find(view.tree(), Role::MenuItem, b"/effort");
@@ -2473,7 +2476,10 @@ fn the_launchpad_effort_list_changes_homes_choice() {
     };
     act(&mut root, action);
     let me = root.pages().me(root.client()).unwrap();
-    assert_eq!(root.pages().choice().chosen(me).unwrap().main.effort.as_ref().unwrap().bytes(), b"low");
+    assert_eq!(
+        root.pages().choice().chosen(me).unwrap().main.as_ref().unwrap().effort.as_ref().unwrap().bytes(),
+        b"low"
+    );
     assert!(root.pages().chat().is_none());
 }
 

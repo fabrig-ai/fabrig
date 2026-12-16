@@ -86,7 +86,7 @@ fn value(value: &Value) -> Option<u64> {
                 .checked_add(contract(&template.contract)?)?;
             if let Some(choice) = &template.llm {
                 bytes = bytes.checked_add(
-                    skein_lib::len_u64(choice.subagents.len())
+                    skein_lib::len_u64(choice.subagents.as_deref().unwrap_or_default().len())
                         .checked_mul(u64::try_from(size_of::<tasks::ModelEffort>()).ok()?)?,
                 )?;
             }

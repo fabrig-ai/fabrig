@@ -219,6 +219,10 @@ pub(in crate::codec) fn wire_task(value: &c::Task, limits: &w::Limits) -> Result
         delegates: try_pieces(value.delegates.iter().map(|item| wire_live_delegate(item, limits)), limits)?,
         context: value.context.as_ref().map(|item| wire_task_context(item, limits)).transpose()?,
         llm: value.llm.as_ref().map(wire_llm_choice),
+        charter_gave: value
+            .charter_gave
+            .as_ref()
+            .map(jig_client_protocol_link::translate::documents::charter_gave_to_record),
         kept_account: value.kept_account,
         run_wait: value.run_wait.as_ref().map(wire_task_run_wait),
         dependency_facts: list(value.dependency_facts.iter().map(wire_dependency)),

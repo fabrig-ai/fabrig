@@ -68,7 +68,8 @@ pub fn held_assignment() -> Assignment {
             contract: jig_domain_tasks::Contract::Report { words: 1 },
             authority: jig_domain_tasks::Authority {
                 tools: jig_domain_tasks::Tools(0),
-                models: jig_domain_tasks::Models::NONE,
+                // The fixture's agent authority permits its charter's first model.
+                models: tasks::Models::Named(1),
                 grants: Box::new([]),
                 delegation: jig_domain_tasks::Delegation { kinds: Box::new([]), tasks: 0, depth: 0 },
                 budget: jig_domain_tasks::Budget { spend: 1, deadline: None },

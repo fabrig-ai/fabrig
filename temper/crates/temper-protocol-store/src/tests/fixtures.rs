@@ -939,12 +939,12 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
             defaults: true,
             path_only: true,
             llm: Some(jig_domain_tasks::LlmChoice {
-                main: jig_domain_tasks::ModelEffort {
+                main: Some(jig_domain_tasks::ModelEffort {
                     model: 2,
                     effort: Some(1),
                     speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-                },
-                subagents: Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }]),
+                }),
+                subagents: Some(Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }])),
                 account: None,
                 later: None,
             }),

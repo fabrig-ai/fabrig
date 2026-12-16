@@ -59,11 +59,8 @@ impl Core {
             Some(policy) => policy,
             None => self.chosen_policy(task),
         };
+        let preferred = self.run_account(row, payer, &policy)?;
         let provider = self.provider(&policy.model).ok_or(account_wait(None))?;
-        let preferred = agent.kept_account.or(match &agent.llm {
-            Some(choice) => choice.account,
-            None => None,
-        });
         let mut excluded = None;
         if let Some(old) = agent.kept_account
             && let Some(account) = self.accounts.account(old)
@@ -167,6 +164,47 @@ impl Core {
         } else {
             Err(waiting.unwrap_or(account_wait(None)))
         }
+    }
+
+    /// A named account holds a charter-given main, even when the phase cannot take it.
+    fn run_account(
+        &self,
+        row: &jig_domain_tasks::TaskRecord,
+        payer: jig_domain_tasks::Payer,
+        policy: &RunPolicy,
+    ) -> Result<Option<u32>, RunWait> {
+        let agent = row.agent().expect("an agent chooses the run account");
+        let Some(choice) = &agent.llm else { return Ok(agent.kept_account) };
+        let Some(number) = choice.account else { return Ok(agent.kept_account) };
+        let first = agent.run.reasons.meets(jig_domain_tasks::Reasons::FIRST);
+        if choice.for_run(first, policy.resume).main.is_some() {
+            return Ok(agent.kept_account.or(Some(number)));
+        }
+        let provider = match self.pinned_provider(number, payer, row.project) {
+            Ok(provider) => provider,
+            Err(why) => return Err(RunWait::InvalidAccount { account: number, why }),
+        };
+        if !self.pinned_main_allowed(number, provider, &policy.model) {
+            return Err(RunWait::InvalidAccount { account: number, why: jig_domain_tasks::AccountWhy::Provider });
+        }
+        Ok(Some(number))
+    }
+
+    pub(super) fn pinned_provider(
+        &self,
+        number: u32,
+        payer: jig_domain_tasks::Payer,
+        project: u32,
+    ) -> Result<u32, jig_domain_tasks::AccountWhy> {
+        let account = self.accounts.account(number).ok_or(jig_domain_tasks::AccountWhy::Unknown)?;
+        if !super::coverage::serves(&self.people, account, super::coverage::payer(payer), Some(project)) {
+            return Err(jig_domain_tasks::AccountWhy::Uses);
+        }
+        Ok(account.provider())
+    }
+
+    pub(super) fn pinned_main_allowed(&self, account: u32, provider: u32, model: &crate::Model) -> bool {
+        self.provider(model) == Some(provider) && self.account_allows(account, model)
     }
 
     /// Retain alternatives with compatible grants and check their host support.

@@ -274,8 +274,8 @@ fn llm(model: &[u8]) -> LlmChoice {
     LlmChoice {
         later: None,
         account: Some(7),
-        main: ModelEffort { model: fixtures::acts::text(model), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(ModelEffort { model: fixtures::acts::text(model), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 

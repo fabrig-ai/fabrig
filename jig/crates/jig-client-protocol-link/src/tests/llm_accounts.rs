@@ -108,12 +108,12 @@ fn an_explicit_account_preference_survives_link_storage() {
     let choice = c::LlmChoice {
         later: None,
         account: Some(42),
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(b"chosen".as_slice().into(), 32).unwrap(),
             effort: None,
             speed: None,
-        },
-        subagents: skein_lib::List::with_capacity(0),
+        }),
+        subagents: Some(skein_lib::List::with_capacity(0)),
     };
     let mut ask = fixtures::create_ask();
     let c::Ask::Create { tasks, .. } = &mut ask else { panic!("create") };
@@ -214,5 +214,23 @@ fn malformed_offer_efforts_and_shown_names_are_refused() {
             translate::documents::frame(me_with_offer(model, skein_lib::List::with_capacity(0)), &limits),
             Err(Undecodable::Malformed)
         );
+    }
+}
+
+#[test]
+fn left_choice_members_round_trip_without_becoming_empty() {
+    let limits = fixtures::limits();
+    let main =
+        c::ModelEffort { model: c::Text::new(b"chosen".as_slice().into(), 32).unwrap(), effort: None, speed: None };
+    let empty = skein_lib::List::with_capacity(0);
+    for (main, subagents, later) in [
+        (None, Some(empty.clone()), Some(c::LlmLater { main: Some(main.clone()), subagents: None })),
+        (Some(main), None, Some(c::LlmLater { main: None, subagents: Some(empty) })),
+    ] {
+        let mut ask = fixtures::create_ask();
+        let c::Ask::Create { tasks, .. } = &mut ask else { panic!("create") };
+        tasks.get_mut(0).unwrap().llm = Some(c::LlmChoice { account: None, main, subagents, later });
+        let wire = translate::asks::ask(&ask, limits.wire()).unwrap();
+        assert_eq!(translate::store::restore_ask(wire, &limits).unwrap(), ask);
     }
 }

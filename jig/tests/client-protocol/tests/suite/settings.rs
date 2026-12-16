@@ -186,8 +186,8 @@ fn a_settings_change_naming_an_effort_no_model_offered_is_answered_refused() {
     template.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort { model: model.clone(), effort: Some(effort), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: model.clone(), effort: Some(effort), speed: None }),
+        subagents: Some(List::with_capacity(0)),
     });
     let item = c::SettingItem {
         setting: c::Setting::Template(c::SettingNumber { number: template.number }),

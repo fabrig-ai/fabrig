@@ -265,9 +265,9 @@ fn malformed_effort_vocabularies_are_refused_in_both_task_definitions() {
     let b = wire::SavedEffort { model: subagent.model, ..a.clone() };
     let fallback = wire::SavedEffort { model: unset.model, position: None, name: None, held_default: true };
     let choice = wire::LlmChoice {
-        main: main.clone(),
-        subagents: list([subagent, unset]),
-        later: Some(wire::LlmLater { main, subagents: list([]) }),
+        main: Some(main.clone()),
+        subagents: Some(list([subagent, unset])),
+        later: Some(wire::LlmLater { main: Some(main), subagents: Some(list([])) }),
         account: None,
     };
     let missing_name = wire::SavedEffort { name: None, ..a.clone() };
@@ -508,11 +508,11 @@ fn agent_charter_and_budget() -> [Field; 6] {
         }),
         Field::new(Agent, TASK_DEFINITION_LLM, HOT_DEFINITION_LLM, |row| {
             row.ended.record.definition.llm = Some(wire::LlmChoice {
-                main: wire::ModelEffort { model: 1, effort: Some(2), speed: None },
-                subagents: list([wire::ModelEffort { model: 2, effort: None, speed: None }]),
+                main: Some(wire::ModelEffort { model: 1, effort: Some(2), speed: None }),
+                subagents: Some(list([wire::ModelEffort { model: 2, effort: None, speed: None }])),
                 later: Some(wire::LlmLater {
-                    main: wire::ModelEffort { model: 2, effort: None, speed: Some(b"fast".as_slice().into()) },
-                    subagents: list([wire::ModelEffort { model: 1, effort: Some(2), speed: None }]),
+                    main: Some(wire::ModelEffort { model: 2, effort: None, speed: Some(b"fast".as_slice().into()) }),
+                    subagents: Some(list([wire::ModelEffort { model: 1, effort: Some(2), speed: None }])),
                 }),
                 account: Some(31),
             });

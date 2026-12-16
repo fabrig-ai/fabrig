@@ -14,7 +14,11 @@ pub fn spell(producer: Option<u32>, llm: &crate::ChangeLlm) -> Box<[u8]> {
     let entry_bytes = u32::try_from(change_llm_text::SPEED_BYTES).expect("speed bound fits u32").saturating_add(9);
     let mut size = 12_u32;
     for choice in [&llm.producer, &llm.review].into_iter().flatten() {
-        let entries = u32::try_from(choice.subagents.len()).expect("bounded sub-agents");
+        if !choice.names_all_members() {
+            continue;
+        }
+        let (Some(_), Some(subagents)) = (choice.main, choice.subagents.as_deref()) else { continue };
+        let entries = u32::try_from(subagents.len()).expect("bounded sub-agents");
         size = size
             .checked_add(entries.checked_add(1).expect("main entry").checked_mul(entry_bytes).expect("choice bytes"))
             .expect("parameter bytes");
@@ -25,9 +29,12 @@ pub fn spell(producer: Option<u32>, llm: &crate::ChangeLlm) -> Box<[u8]> {
     }
     for choice in [&llm.producer, &llm.review] {
         out.push(b';').expect("two separators");
-        if let Some(choice) = choice {
-            spell_entry(&mut out, choice.main);
-            for entry in &choice.subagents {
+        if let Some(choice) = choice
+            && choice.names_all_members()
+            && let (Some(main), Some(subagents)) = (choice.main, choice.subagents.as_deref())
+        {
+            spell_entry(&mut out, main);
+            for entry in subagents {
                 out.push(b' ').expect("entry separator");
                 spell_entry(&mut out, *entry);
             }
@@ -59,7 +66,7 @@ pub fn read(text: &[u8]) -> Option<(Option<u32>, crate::ChangeLlm)> {
 fn read_choice(text: &[u8]) -> Option<tasks::LlmChoice> {
     let mut subagents = List::with_capacity(tasks::MODELS);
     let main = change_llm_text::choice(text, Some(&mut subagents))?;
-    Some(tasks::LlmChoice { later: None, account: None, main, subagents: subagents.into_boxed() })
+    Some(tasks::LlmChoice { later: None, account: None, main: Some(main), subagents: Some(subagents.into_boxed()) })
 }
 
 #[cfg(test)]
@@ -69,13 +76,13 @@ mod tests {
         tasks::LlmChoice {
             later: None,
             account: None,
-            main: tasks::ModelEffort { model, effort, speed: None },
-            subagents: Box::new([]),
+            main: Some(tasks::ModelEffort { model, effort, speed: None }),
+            subagents: Some(Box::new([])),
         }
     }
     fn choice_at_speed(model: u8, effort: Option<u8>, speed: &[u8]) -> tasks::LlmChoice {
         let mut llm = choice(model, effort);
-        llm.main.speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
+        llm.main.as_mut().unwrap().speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
         llm
     }
 
@@ -92,10 +99,10 @@ mod tests {
                 Some(6),
                 crate::ChangeLlm {
                     producer: Some(tasks::LlmChoice {
-                        subagents: Box::new([
+                        subagents: Some(Box::new([
                             tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
                             tasks::ModelEffort { model: 2, effort: None, speed: None },
-                        ]),
+                        ])),
                         ..choice(3, Some(1))
                     }),
                     review: Some(choice(3, Some(0))),
@@ -106,10 +113,10 @@ mod tests {
                 Some(6),
                 crate::ChangeLlm {
                     producer: Some(tasks::LlmChoice {
-                        subagents: Box::new([
+                        subagents: Some(Box::new([
                             tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
                             tasks::ModelEffort { model: 2, effort: None, speed: None },
-                        ]),
+                        ])),
                         ..choice_at_speed(3, Some(1), b"ultrafast")
                     }),
                     review: Some(choice_at_speed(3, Some(0), b"standard")),
@@ -144,7 +151,8 @@ mod tests {
         }
         assert_eq!(text.len(), TEXT_BYTES);
         let entry = choice_at_speed(u8::MAX, Some(u8::MAX), b"abcdefghijklmnopqrstuvwxyz0123-_").main;
-        let role = tasks::LlmChoice { main: entry, subagents: Box::new([entry; SUBAGENTS]), ..choice(0, None) };
+        let role =
+            tasks::LlmChoice { main: entry, subagents: Some(Box::new([entry.unwrap(); SUBAGENTS])), ..choice(0, None) };
         let llm = crate::ChangeLlm { producer: Some(role.clone()), review: Some(role) };
         assert_eq!(spell(Some(u32::MAX), &llm).as_ref(), text.as_slice());
         assert_eq!(read(text.as_slice()), Some((Some(u32::MAX), llm)));

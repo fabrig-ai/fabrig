@@ -82,7 +82,7 @@ fn named_models(defaults: &Defaults) -> Vec<ModelReference> {
             for (main, subagents) in core::iter::once((choice.main, choice.subagents.as_ref()))
                 .chain(choice.later.iter().map(|later| (later.main, later.subagents.as_ref())))
             {
-                for chosen in core::iter::once(&main).chain(subagents) {
+                for chosen in main.iter().chain(subagents.unwrap().iter()) {
                     let number = u32::from(chosen.model) + 1;
                     let model = defaults.models.iter().find(|m| m.number == number).unwrap_or_else(|| {
                         panic!("{}: template {} -> model {number}", TEMPLATE_MODEL.words(), template.number)

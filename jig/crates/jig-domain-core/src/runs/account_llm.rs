@@ -31,7 +31,7 @@ impl Core {
         for candidate in &candidates {
             for offered in &offer {
                 if offered.model == candidate.model && offered.accounts.as_slice().contains(&account) {
-                    choice.main = *candidate;
+                    choice.main = Some(*candidate);
                     return Some(llm::defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
                 }
             }
@@ -55,7 +55,7 @@ impl Core {
                     .as_slice()
                     .contains(&account)
             {
-                choice.main = *candidate;
+                choice.main = Some(*candidate);
                 return Some(llm::defaults(self.settings.configured(), policy, choice, candidates.as_slice()));
             }
         }

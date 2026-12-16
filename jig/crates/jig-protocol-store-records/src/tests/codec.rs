@@ -1548,20 +1548,20 @@ fn a_people_choice_keeps_its_account_and_speeds() {
     let mut member = fixtures::people_member();
     member.llm = Some(p::LlmChoice {
         later: Some(p::LlmLater {
-            main: p::ModelEffort {
+            main: Some(p::ModelEffort {
                 model: 1,
                 effort: Some(0),
                 speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-            },
-            subagents: Box::new([p::ModelEffort {
+            }),
+            subagents: Some(Box::new([p::ModelEffort {
                 model: 0,
                 effort: None,
                 speed: Some(skein_lib::Name::from_checked(b"standard").unwrap()),
-            }]),
+            }])),
         }),
         account: Some(42),
-        main: p::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(p::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     let ask = jig_domain_people::PartyIntent::one(
         jig_domain_people::ApplicationScope::Project(1),
@@ -2062,22 +2062,20 @@ fn later_subagents_obey_the_models_bound_in_every_family() {
     // ModelEffort is one model byte and absent-effort and absent-speed tags; a list adds a u32 count.
     const MODEL_BYTES: usize = 3;
     const COUNT_BYTES: usize = 4;
+    const PRESENT: [u8; 1] = [1];
+    const PREFIX_BYTES: usize = PRESENT.len() + MODEL_BYTES + PRESENT.len() + COUNT_BYTES;
     let settings = crate::codec::settings::limits(&fixtures::CORE_LIMITS).unwrap();
     let tasks = tasks_limits();
     let people = people_limits();
     for (count, expected) in
         [(jig_domain_tasks::MODELS, Ok(())), (jig_domain_tasks::MODELS + 1, Err(skein_codec::Reason::Bound))]
     {
-        let capacity = usize::try_from(count)
-            .unwrap()
-            .checked_mul(MODEL_BYTES)
-            .unwrap()
-            .checked_add(MODEL_BYTES)
-            .unwrap()
-            .checked_add(COUNT_BYTES)
-            .unwrap();
+        let capacity =
+            usize::try_from(count).unwrap().checked_mul(MODEL_BYTES).unwrap().checked_add(PREFIX_BYTES).unwrap();
         let mut writer = Writer::new(capacity);
+        writer.put(&PRESENT).unwrap();
         writer.put(&[0; MODEL_BYTES]).unwrap();
+        writer.put(&PRESENT).unwrap();
         writer.put(&count.to_be_bytes()).unwrap();
         for _ in 0..count {
             writer.put(&[0; MODEL_BYTES]).unwrap();

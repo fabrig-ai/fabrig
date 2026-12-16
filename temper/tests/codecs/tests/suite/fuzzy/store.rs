@@ -683,8 +683,8 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
     } else {
         Some(LlmChoice {
             account: None,
-            main: ModelEffort { model: 0, effort: Some(1), speed: None },
-            subagents: Box::new([ModelEffort { model: 1, effort: None, speed: None }]),
+            main: Some(ModelEffort { model: 0, effort: Some(1), speed: None }),
+            subagents: Some(Box::new([ModelEffort { model: 1, effort: None, speed: None }])),
             later: None,
         })
     };

@@ -366,7 +366,10 @@ fn settings_neutral_form_preserves_ctls_bounds() {
     assert_eq!(neutral.settings.charter_alternatives, ctl.settings.charter_alternatives, "charter_alternatives");
     assert_eq!(neutral.settings.charter_instructions, ctl.settings.charter_instructions, "charter_instructions");
     assert_eq!(neutral.settings.field_rule_name, ctl.settings.field_rule_name, "field_rule_name");
-    assert_eq!(neutral.settings.llm_choice_subagents, ctl.settings.llm_choice_subagents, "llm_choice_subagents");
+    assert_eq!(
+        neutral.settings.llm_choice_subagents_some, ctl.settings.llm_choice_subagents_some,
+        "llm_choice_subagents"
+    );
     assert_eq!(
         neutral.settings.model_effort_effort_some, ctl.settings.model_effort_effort_some,
         "model_effort_effort_some"

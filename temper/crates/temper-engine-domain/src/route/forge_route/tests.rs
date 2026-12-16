@@ -3812,14 +3812,14 @@ fn choice(model: u8, effort: Option<u8>) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model, effort, speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model, effort, speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
 fn choice_at_speed(model: u8, effort: Option<u8>, speed: &[u8]) -> tasks::LlmChoice {
     let mut llm = choice(model, effort);
-    llm.main.speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
+    llm.main.as_mut().unwrap().speed = Some(skein_lib::Name::from_checked(speed).expect("speed fixture fits"));
     llm
 }
 
@@ -3944,7 +3944,7 @@ fn an_undeclared_change_speed_names_the_models_speeds_in_order() {
         let (domain, env, context) = change_choice_world_with_producer_speeds(declared);
         // The same model may run as main and sub-agent, at different speeds.
         let picked = tasks::LlmChoice {
-            subagents: Box::new([choice_at_speed(1, None, b"ultrafast").main]),
+            subagents: Some(Box::new([choice_at_speed(1, None, b"ultrafast").main.unwrap()])),
             ..choice_at_speed(1, None, b"standard")
         };
         assert_eq!(
@@ -4064,10 +4064,10 @@ fn a_changes_start_keeps_parameter_elevens_charter_and_role_choices() {
             6,
             crate::ChangeLlm {
                 producer: Some(tasks::LlmChoice {
-                    subagents: Box::new([
+                    subagents: Some(Box::new([
                         tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
                         tasks::ModelEffort { model: 2, effort: None, speed: None },
-                    ]),
+                    ])),
                     ..choice_at_speed(3, Some(1), b"ultrafast")
                 }),
                 review: Some(choice_at_speed(3, Some(0), b"standard")),

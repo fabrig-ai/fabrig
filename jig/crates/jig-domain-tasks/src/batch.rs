@@ -582,16 +582,14 @@ fn check_members(
         if !valid_authority(limits, &new.authority) {
             return Err(problem(number, Refusal::AuthorityShape));
         }
-        if let Some(choice) = &new.llm
-            && let Err(why) = crate::llm::check(
-                domain,
-                executor,
-                domain.newest(),
-                &new.authority,
-                choice,
-                crate::llm::ChoiceSource::Fresh,
-            )
-        {
+        if let Err(why) = crate::llm::check(
+            domain,
+            executor,
+            domain.newest(),
+            &new.authority,
+            new.llm.as_ref(),
+            crate::llm::ChoiceSource::Fresh,
+        ) {
             return Err(problem(number, why));
         }
         if new.dependencies.len() > skein_lib::length::usize_of(limits.dependencies) {

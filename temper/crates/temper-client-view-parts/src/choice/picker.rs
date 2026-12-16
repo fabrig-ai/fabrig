@@ -126,6 +126,16 @@ pub fn picker(b: &mut Builder, root: &Domain, task: Option<&c::Task>, w: &Words,
     b.close();
 }
 
+fn with_main(choice: Option<&c::LlmChoice>) -> Option<&c::LlmChoice> {
+    let choice = choice?;
+    choice.main.as_ref()?;
+    Some(choice)
+}
+
+pub(super) fn main_model(choice: Option<&c::LlmChoice>) -> Option<&c::ModelEffort> {
+    choice?.main.as_ref()
+}
+
 /// The choice named in the closed picker, before wording its model and effort.
 #[must_use]
 pub fn closed_choice<'a>(
@@ -138,7 +148,7 @@ pub fn closed_choice<'a>(
         None => None,
     }
     .or(match task {
-        Some(task) => task.llm.as_ref(),
+        Some(task) => with_main(task.llm.as_ref()),
         None => None,
     });
     // Ready has no choice context; it previews the same chat template.
@@ -155,6 +165,7 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
     let draft = root.pages().choice();
     let choice = closed_choice(root, me, task);
     let Some(choice) = choice else { return w.say(W::DefaultModel, &[]) };
+    let Some(main) = &choice.main else { return w.say(W::DefaultModel, &[]) };
     let models = match (me, root.pages().project()) {
         (Some(me), Some(project)) => choice::offer(me, project),
         (Some(_), None) | (None, _) => None,
@@ -166,18 +177,18 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
         }
         if selected.is_none() {
             for model in models {
-                if model.name == choice.main.model {
+                if model.name == main.model {
                     selected = Some(model);
                     break;
                 }
             }
         }
     }
-    let effort = choice.main.effort.as_ref().or(match selected {
+    let effort = main.effort.as_ref().or(match selected {
         Some(model) => model.effort.as_ref(),
         None => None,
     });
-    let mut line = shown_line(root, selected, choice.main.model.bytes(), effort, w);
+    let mut line = shown_line(root, selected, main.model.bytes(), effort, w);
     let speed = current_speed(Some(choice), selected);
     if speed != choice::STANDARD {
         line = crate::accounts::words::join(&[&line, " · ".as_bytes(), &shown(speed, w)]);
@@ -206,7 +217,8 @@ pub fn closed_line(root: &Domain, task: Option<&c::Task>, w: &Words) -> Box<[u8]
 /// (temper/docs/design/client/pages/chat/composer.md, 1, "Speed").
 pub(super) fn current_speed<'a>(chosen: Option<&'a c::LlmChoice>, model: Option<&'a c::MeModel>) -> &'a [u8] {
     if let Some(chosen) = chosen
-        && let Some(speed) = &chosen.main.speed
+        && let Some(main) = &chosen.main
+        && let Some(speed) = &main.speed
     {
         return speed.bytes();
     }
@@ -282,19 +294,19 @@ pub fn ran_line(root: &Domain, task: &c::Task, thread: &Thread, w: &Words) -> Op
     if let Some(llm) = &thread.latest_llm {
         return Some(shown_line(root, offered_model(models, &llm.model), llm.model.bytes(), llm.effort.as_ref(), w));
     }
-    let mut chosen = task.llm.as_ref();
+    let mut chosen = with_main(task.llm.as_ref());
     if chosen.is_none()
         && let Some(me) = me
     {
         chosen = root.pages().choice().chosen(me);
     }
-    let Some(chosen) = chosen else { return Some(w.say(W::UsingDefault, &[])) };
-    let offered = offered_model(models, &chosen.main.model);
-    let effort = chosen.main.effort.as_ref().or(match offered {
+    let Some(main) = main_model(chosen) else { return Some(w.say(W::UsingDefault, &[])) };
+    let offered = offered_model(models, &main.model);
+    let effort = main.effort.as_ref().or(match offered {
         Some(model) => model.effort.as_ref(),
         None => None,
     });
-    Some(shown_line(root, offered, chosen.main.model.bytes(), effort, w))
+    Some(shown_line(root, offered, main.model.bytes(), effort, w))
 }
 
 fn menu(b: &mut Builder, root: &Domain, task: Option<&c::Task>, w: &Words, bindings: &mut Bindings) {
@@ -608,11 +620,8 @@ fn efforts_at(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings
     );
     b.open(Role::Slot);
     for (effort, index) in model.efforts.iter().zip(0u32..) {
-        let selected = match draft.chosen(me) {
-            Some(choice) => {
-                let chosen = choice.main.effort.as_ref();
-                chosen == Some(effort)
-            }
+        let selected = match main_model(draft.chosen(me)) {
+            Some(main) => main.effort.as_ref() == Some(effort),
             None => false,
         };
         control(b, bindings, Role::Button, effort.bytes(), Act::Choice(C::Effort { index }), selected);
@@ -775,8 +784,8 @@ pub(crate) fn effort_choices(root: &Domain) -> Box<[crate::shared::Choice]> {
     let Some(model) = models.get(index) else { return Box::default() };
     let mut choices = skein_lib::List::with_capacity(model.efforts.len());
     for (effort, index) in model.efforts.iter().zip(0_u32..) {
-        let selected = match draft.chosen(me) {
-            Some(choice) => choice.main.effort.as_ref().or(model.effort.as_ref()) == Some(effort),
+        let selected = match main_model(draft.chosen(me)) {
+            Some(main) => main.effort.as_ref().or(model.effort.as_ref()) == Some(effort),
             None => false,
         };
         choices

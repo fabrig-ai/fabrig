@@ -308,17 +308,28 @@ fn has_speed(speeds: &[jig_domain_core_vocabulary::Speed], name: &[u8]) -> bool 
 }
 
 /// A task document already names each resolved effort; only the model number needs translation.
+/// Its charter marks travel with the choice that is shown.
 pub(super) fn task_choice(
     value: Option<&d::task_tree::TaskLlm>,
     models: &[Model],
-) -> Result<Option<w::LlmChoice>, w::Problem> {
-    let Some(value) = value else { return Ok(None) };
+) -> Result<(Option<w::LlmChoice>, Option<w::CharterGave>), w::Problem> {
+    let Some(value) = value else { return Ok((None, None)) };
     let first = task_group(&value.first, models)?;
-    let later = match &value.later {
-        Some(later) => Some(task_group(later, models)?),
-        None => None,
+    let (later, later_main, later_subagents) = match &value.later {
+        Some(later) => (Some(task_group(later, models)?), later.charter_main, later.charter_subagents),
+        None => (None, false, false),
     };
-    Ok(Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }))
+    let main = value.first.charter_main;
+    let subagents = value.first.charter_subagents;
+    let charter_gave = if main || subagents || later_main || later_subagents {
+        Some(w::CharterGave { main, subagents, later_main, later_subagents })
+    } else {
+        None
+    };
+    Ok((
+        Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }),
+        charter_gave,
+    ))
 }
 
 fn task_group(value: &d::task_tree::TaskLlmGroup, models: &[Model]) -> Result<w::LlmLater, w::Problem> {
@@ -326,7 +337,7 @@ fn task_group(value: &d::task_tree::TaskLlmGroup, models: &[Model]) -> Result<w:
     for item in &value.subagents {
         subagents.push(task_model(*item, models)?).expect("same capacity");
     }
-    Ok(w::LlmLater { main: task_model(value.main, models)?, subagents })
+    Ok(w::LlmLater { main: Some(task_model(value.main, models)?), subagents: Some(subagents) })
 }
 
 fn task_model(value: d::task_tree::TaskModel, models: &[Model]) -> Result<w::ModelEffort, w::Problem> {
@@ -341,20 +352,33 @@ fn task_model(value: d::task_tree::TaskModel, models: &[Model]) -> Result<w::Mod
 /// A decision already carries its own model and effort names, even if they left the catalogue.
 pub(super) fn decided_choice(value: Option<&t::DecidedLlm>) -> Option<w::LlmChoice> {
     let value = value?;
-    let first = decided_group(&value.main, &value.subagents);
+    let first = decided_group(value.main.as_ref(), value.subagents.as_deref());
     let later = match &value.later {
-        Some(later) => Some(decided_group(&later.main, &later.subagents)),
+        Some(later) => Some(decided_group(later.main.as_ref(), later.subagents.as_deref())),
         None => None,
     };
     Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later })
 }
 
-fn decided_group(main: &t::DecidedModel, selections: &[t::DecidedModel]) -> w::LlmLater {
+fn decided_group(main: Option<&t::DecidedModel>, subagents: Option<&[t::DecidedModel]>) -> w::LlmLater {
+    w::LlmLater {
+        main: match main {
+            Some(main) => Some(decided_model(main)),
+            None => None,
+        },
+        subagents: match subagents {
+            Some(subagents) => Some(decided_subagents(subagents)),
+            None => None,
+        },
+    }
+}
+
+fn decided_subagents(selections: &[t::DecidedModel]) -> List<w::ModelEffort> {
     let mut subagents = List::with_capacity(u32::try_from(selections.len()).expect("bounded sub-agents"));
     for selection in selections {
         subagents.push(decided_model(selection)).expect("one per selection");
     }
-    w::LlmLater { main: decided_model(main), subagents }
+    subagents
 }
 
 fn decided_model(value: &t::DecidedModel) -> w::ModelEffort {
@@ -366,26 +390,33 @@ pub fn choice(value: Option<&t::LlmChoice>, models: &[Model]) -> Result<Option<w
     let Some(value) = value else {
         return Ok(None);
     };
-    let mut subagents = List::with_capacity(u32::try_from(value.subagents.len()).expect("bounded sub-agents"));
-    for item in &value.subagents {
-        subagents.push(model_effort(*item, models)?).expect("same capacity");
-    }
-    Ok(Some(w::LlmChoice {
-        account: value.account,
-        main: model_effort(value.main, models)?,
-        subagents,
-        later: match &value.later {
-            Some(later) => Some(later_choice(later, models)?),
-            None => None,
-        },
-    }))
+    let first = choice_group(value.main, value.subagents.as_deref(), models)?;
+    let later = match &value.later {
+        Some(later) => Some(choice_group(later.main, later.subagents.as_deref(), models)?),
+        None => None,
+    };
+    Ok(Some(w::LlmChoice { account: value.account, main: first.main, subagents: first.subagents, later }))
 }
-fn later_choice(value: &t::LlmLater, models: &[Model]) -> Result<w::LlmLater, w::Problem> {
-    let mut subagents = List::with_capacity(u32::try_from(value.subagents.len()).expect("bounded sub-agents"));
-    for item in &value.subagents {
-        subagents.push(model_effort(*item, models)?).expect("same capacity");
-    }
-    Ok(w::LlmLater { main: model_effort(value.main, models)?, subagents })
+fn choice_group(
+    main: Option<t::ModelEffort>,
+    agents: Option<&[t::ModelEffort]>,
+    models: &[Model],
+) -> Result<w::LlmLater, w::Problem> {
+    let main = match main {
+        Some(main) => Some(model_effort(main, models)?),
+        None => None,
+    };
+    let subagents = match agents {
+        Some(agents) => {
+            let mut subagents = List::with_capacity(u32::try_from(agents.len()).expect("bounded sub-agents"));
+            for item in agents {
+                subagents.push(model_effort(*item, models)?).expect("same capacity");
+            }
+            Some(subagents)
+        }
+        None => None,
+    };
+    Ok(w::LlmLater { main, subagents })
 }
 fn model_effort(value: t::ModelEffort, models: &[Model]) -> Result<w::ModelEffort, w::Problem> {
     let model = configured_model(value.model, models)?;
@@ -524,22 +555,20 @@ fn piece(reader: &mut Reader<'_>) -> Result<Option<Box<[u8]>>, w::Problem> {
 /// The first model of a choice that configuration lacks, or whose effort its model lacks.
 fn lacking(choice: Option<&w::LlmChoice>, models: &[Model]) -> Option<Lacking> {
     let choice = choice?;
-    if let Err(why) = indices(&choice.main, models) {
-        return Some(Lacking { model: bytes::copy_of(choice.main.model.as_ref()), why });
+    if let Some(found) = lacking_group(choice.main.as_ref(), choice.subagents.as_ref(), models) {
+        return Some(found);
     }
-    for item in &choice.subagents {
+    let later = choice.later.as_ref()?;
+    lacking_group(later.main.as_ref(), later.subagents.as_ref(), models)
+}
+fn lacking_group(
+    main: Option<&w::ModelEffort>,
+    subagents: Option<&List<w::ModelEffort>>,
+    models: &[Model],
+) -> Option<Lacking> {
+    for item in main.into_iter().chain(subagents.into_iter().flatten()) {
         if let Err(why) = indices(item, models) {
             return Some(Lacking { model: bytes::copy_of(item.model.as_ref()), why });
-        }
-    }
-    if let Some(later) = &choice.later {
-        if let Err(why) = indices(&later.main, models) {
-            return Some(Lacking { model: bytes::copy_of(later.main.model.as_ref()), why });
-        }
-        for item in &later.subagents {
-            if let Err(why) = indices(item, models) {
-                return Some(Lacking { model: bytes::copy_of(item.model.as_ref()), why });
-            }
         }
     }
     None
@@ -555,39 +584,44 @@ pub(crate) fn people(
     let Some(value) = value else {
         return Ok(None);
     };
-    let Ok(main) = indices(&value.main, models) else {
-        return Err(super::Untranslatable { path });
-    };
-    let mut subagents = List::with_capacity(value.subagents.len());
-    for item in &value.subagents {
-        let Ok(item) = indices(item, models) else {
-            return Err(super::Untranslatable { path });
-        };
-        subagents.push(item).expect("same capacity");
-    }
+    let first = people_group(value.main.as_ref(), value.subagents.as_ref(), models, path)?;
     Ok(Some(p::LlmChoice {
         later: match &value.later {
-            Some(later) => Some(people_later(later, models, path)?),
+            Some(later) => Some(people_group(later.main.as_ref(), later.subagents.as_ref(), models, path)?),
             None => None,
         },
         account: value.account,
-        main,
-        subagents: subagents.into_boxed(),
+        main: first.main,
+        subagents: first.subagents,
     }))
 }
-fn people_later(value: &w::LlmLater, models: &[Model], path: w::Path) -> Result<p::LlmLater, super::Untranslatable> {
-    let Ok(main) = indices(&value.main, models) else {
-        return Err(super::Untranslatable { path });
+fn people_group(
+    main: Option<&w::ModelEffort>,
+    agents: Option<&List<w::ModelEffort>>,
+    models: &[Model],
+    path: w::Path,
+) -> Result<p::LlmLater, super::Untranslatable> {
+    let main = match main {
+        Some(main) => {
+            let Ok(main) = indices(main, models) else { return Err(super::Untranslatable { path }) };
+            Some(main)
+        }
+        None => None,
     };
-    let mut subagents = List::with_capacity(value.subagents.len());
-    for item in &value.subagents {
-        let Ok(item) = indices(item, models) else {
-            return Err(super::Untranslatable { path });
-        };
-        subagents.push(item).expect("same capacity");
-    }
-    Ok(p::LlmLater { main, subagents: subagents.into_boxed() })
+    let subagents = match agents {
+        Some(agents) => {
+            let mut subagents = List::with_capacity(agents.len());
+            for item in agents {
+                let Ok(item) = indices(item, models) else { return Err(super::Untranslatable { path }) };
+                subagents.push(item).expect("same capacity");
+            }
+            Some(subagents.into_boxed())
+        }
+        None => None,
+    };
+    Ok(p::LlmLater { main, subagents })
 }
+
 fn indices(value: &w::ModelEffort, models: &[Model]) -> Result<p::ModelEffort, w::LlmWhy> {
     let mut found = None;
     for (at, model) in models.iter().enumerate() {

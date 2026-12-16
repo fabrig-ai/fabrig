@@ -69,8 +69,8 @@ pub fn choice(
     let llm = if used {
         Some(tasks::LlmChoice {
             account: None,
-            main: tasks::ModelEffort { model: index, effort, speed },
-            subagents: Box::new([]),
+            main: Some(tasks::ModelEffort { model: index, effort, speed }),
+            subagents: Some(Box::new([])),
             later: None,
         })
     } else {
@@ -83,15 +83,21 @@ pub fn choice(
 /// The project offer is the same one the person sees in `me` (domain/copies/README.md, 6).
 #[must_use]
 pub fn start_account(
-    (mut choice, ignored): (Option<tasks::LlmChoice>, Ignored),
+    (choice, ignored): (Option<tasks::LlmChoice>, Ignored),
     charter: Option<Offer<'_>>,
     catalogue: &[core::Model],
     models: tasks::Models,
     offer: &[Offered],
     account: u32,
 ) -> (Option<tasks::LlmChoice>, Ignored) {
-    if let Some(selected) = &mut choice {
-        if account_offered(offer, selected.main.model, account) {
+    let mut choice = match choice {
+        Some(choice) if choice.names_all_members() => Some(choice),
+        Some(_) | None => None,
+    };
+    if let Some(selected) = &mut choice
+        && let Some(main) = selected.main
+    {
+        if account_offered(offer, main.model, account) {
             selected.account = Some(account);
             return (choice, ignored);
         }
@@ -99,7 +105,8 @@ pub fn start_account(
         && let Some(main) = recipe::first_offered_main(catalogue, charter, models, offer)
         && account_offered(offer, main.model, account)
     {
-        let choice = tasks::LlmChoice { account: Some(account), main, subagents: Box::new([]), later: None };
+        let choice =
+            tasks::LlmChoice { account: Some(account), main: Some(main), subagents: Some(Box::new([])), later: None };
         return (Some(choice), ignored);
     }
     let mut ignored = List::from_boxed(ignored);
@@ -161,16 +168,18 @@ fn speed_offered(model: &core::Model, name: &[u8]) -> bool {
 }
 
 #[must_use]
-pub fn party(value: tasks::LlmChoice) -> people::LlmChoice {
-    people::LlmChoice {
+pub fn party(value: tasks::LlmChoice) -> Option<people::LlmChoice> {
+    Some(people::LlmChoice {
         account: value.account,
-        main: model(value.main),
-        subagents: subagents(value.subagents),
+        main: Some(model(value.main?)),
+        subagents: Some(subagents(value.subagents?)),
         later: match value.later {
-            Some(later) => Some(people::LlmLater { main: model(later.main), subagents: subagents(later.subagents) }),
+            Some(later) => {
+                Some(people::LlmLater { main: Some(model(later.main?)), subagents: Some(subagents(later.subagents?)) })
+            }
             None => None,
         },
-    }
+    })
 }
 
 fn subagents(values: Box<[tasks::ModelEffort]>) -> Box<[people::ModelEffort]> {
@@ -195,6 +204,10 @@ pub fn filter_change_choice(
     ignored: &mut List<Box<[u8]>>,
 ) {
     let Some(named) = choice.as_ref() else { return };
+    if !named.names_all_members() {
+        *choice = None;
+        return;
+    }
     let Some((model, why)) = check_change_choice(charter, catalogue, models, named) else { return };
     let number = Decimal::of(u64::from(model));
     let name = match catalogue.get(usize::from(model)) {
@@ -227,16 +240,16 @@ fn check_change_choice(
     allowed: tasks::Models,
     choice: &tasks::LlmChoice,
 ) -> Option<(u8, tasks::LlmFault)> {
-    if let Some(fault) = check_change_models(charter, catalogue, allowed, choice.main, &choice.subagents) {
+    if let Some(fault) = check_change_models(charter, catalogue, allowed, choice.main?, choice.subagents.as_deref()?) {
         return Some(fault);
     }
     let later = choice.later.as_ref()?;
     if let Some(charter) = charter
         && charter.resume()
     {
-        return Some((later.main.model, tasks::LlmFault::Charter));
+        return Some((later.main?.model, tasks::LlmFault::Charter));
     }
-    check_change_models(charter, catalogue, allowed, later.main, &later.subagents)
+    check_change_models(charter, catalogue, allowed, later.main?, later.subagents.as_deref()?)
 }
 
 fn check_change_models(

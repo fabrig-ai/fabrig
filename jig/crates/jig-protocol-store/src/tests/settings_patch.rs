@@ -333,3 +333,87 @@ fn a_standing_templates_cadence_round_trips_in_the_settings_store() {
     let bytes = codec::settings::encode(&expected, &limits, &catalogue).unwrap();
     assert_eq!(codec::settings::decode(&expected.key(), &bytes, &limits, &catalogue), Ok(expected));
 }
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture holds each family's previous choice layout")]
+fn previous_stored_choices_read_with_every_member_named() {
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use skein_codec::schema;
+    use skein_lib::Buffer;
+
+    const FIRST: &[u8] = &[7, 1, 2, 0, 0, 0, 0, 0]; // Main with effort two; empty sub-agents.
+    const LATER: &[u8] = &[1, 8, 0, 0, 0, 0, 0, 1, 9, 0, 0]; // Later with one sub-agent.
+    const NOW_FIRST: &[u8] = &[1, 7, 1, 2, 0, 1, 0, 0, 0, 0];
+    const NOW_LATER: &[u8] = &[1, 1, 8, 0, 0, 1, 0, 0, 0, 1, 9, 0, 0];
+    const ACCOUNT: &[u8] = &[1, 0, 0, 0, 4];
+    let choices = [
+        (
+            "jig-store-tasks",
+            include_str!("fixtures/choice-members-tasks.schema"),
+            skein_lib::bytes::concat(&[FIRST, LATER, ACCOUNT]),
+            skein_lib::bytes::concat(&[NOW_FIRST, NOW_LATER, ACCOUNT]),
+        ),
+        (
+            "jig-store-settings",
+            include_str!("fixtures/choice-members-settings.schema"),
+            skein_lib::bytes::concat(&[ACCOUNT, FIRST, LATER]),
+            skein_lib::bytes::concat(&[ACCOUNT, NOW_FIRST, NOW_LATER]),
+        ),
+        (
+            "jig-store-people",
+            include_str!("fixtures/choice-members-people.schema"),
+            skein_lib::bytes::concat(&[ACCOUNT, FIRST, LATER]),
+            skein_lib::bytes::concat(&[ACCOUNT, NOW_FIRST, NOW_LATER]),
+        ),
+    ];
+    let mut workspace = Workspace::new();
+    for (family, prior, stored, expected) in choices {
+        #[expect(clippy::disallowed_methods, reason = "the test selects the registered current text by family name")]
+        let current = crate::STORE_FAMILIES.iter().find(|found| found.name == family).unwrap().current;
+        let prior = schema::parse(prior.as_bytes()).unwrap();
+        let current = schema::parse(current.as_bytes()).unwrap();
+        let before = prior.root(b"LlmChoice", None).unwrap();
+        let after = current.root(b"LlmChoice", None).unwrap();
+        let plan = Plan::between(Mode::Keep, &prior, before, &[], &current, after, &[]).unwrap();
+        let mut converted = Buffer::with_capacity(u32::try_from(expected.len()).unwrap());
+        assert!(workspace.fit(&plan));
+        plan.convert(&stored, &mut converted, &mut workspace).unwrap();
+        assert_eq!(converted.as_slice(), expected.as_ref(), "{family}");
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the fixture holds the previous decided line layout")]
+fn a_previous_decided_line_reads_with_every_member_named() {
+    use crate::tasks_v13::{self as wire, Record as _};
+    use skein_codec::layout::{Mode, Plan, Workspace};
+    use skein_codec::schema;
+    use skein_lib::{Buffer, Reader};
+
+    const PRIOR: &str = include_str!("fixtures/choice-members-tasks.schema");
+    const HEAD: &[u8] = &[0, 0, 0, 0, 0, 0, 0, 3, 0, 1]; // Revision, absent proposal, present choice.
+    const A: &[u8] = b"\x00\x00\x00\x01a\x00\x00"; // Model name, no effort or speed.
+    const B: &[u8] = b"\x00\x00\x00\x01b\x00\x00";
+    let stored = skein_lib::bytes::concat(&[HEAD, &[0], A, &[0, 0, 0, 0, 1], B, &[0, 0, 0, 0]]);
+    let prior = schema::parse(PRIOR.as_bytes()).unwrap();
+    let current = schema::parse(jig_protocol_store_tasks::SCHEMA.as_bytes()).unwrap();
+    let before = prior.root(b"DecidedLine", None).unwrap();
+    let after = current.root(b"DecidedLine", None).unwrap();
+    let plan = Plan::between(Mode::Keep, &prior, before, &[], &current, after, &[]).unwrap();
+    let mut workspace = Workspace::new();
+    let mut converted = Buffer::with_capacity(64);
+    assert!(workspace.fit(&plan));
+    plan.convert(&stored, &mut converted, &mut workspace).unwrap();
+    let mut reader = Reader::new(converted.as_slice());
+    let line = wire::DecidedLine::decode(&wire::CEILINGS, &mut reader).unwrap();
+    assert_eq!(line.revision, 3);
+    assert!(line.proposal.is_none());
+    let choice = line.llm.unwrap();
+    assert!(choice.account.is_none());
+    assert_eq!(choice.main.unwrap().model.as_ref(), b"a");
+    assert!(choice.subagents.unwrap().is_empty());
+    let later = choice.later.unwrap();
+    assert_eq!(later.main.unwrap().model.as_ref(), b"b");
+    assert!(later.subagents.unwrap().is_empty());
+    assert_eq!(reader.remaining(), 0);
+}

@@ -2805,8 +2805,8 @@ fn chat_stopped_for_its_next_choice() -> (Core, Env<Limits>) {
                     llm: Some(tasks::LlmChoice {
                         later: None,
                         account: None,
-                        main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-                        subagents: Box::new([]),
+                        main: Some(tasks::ModelEffort { model: 0, effort: Some(0), speed: None }),
+                        subagents: Some(Box::new([])),
                     }),
                     ..fixtures::unchanged(b"change next run")
                 }),
@@ -2861,11 +2861,11 @@ fn a_first_later_run_changes_provider_and_its_claim_keeps_the_account() {
     row.run_mut().unwrap().reasons = tasks::Reasons::EMPTY;
     row.agent_mut().expect("agent fixture").llm = Some(tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: Some(0), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([])),
         later: Some(tasks::LlmLater {
-            main: tasks::ModelEffort { model: 2, effort: Some(0), speed: None },
-            subagents: Box::new([]),
+            main: Some(tasks::ModelEffort { model: 2, effort: Some(0), speed: None }),
+            subagents: Some(Box::new([])),
         }),
     });
     fixtures::restore(&mut core, &limits, Box::new([row]));

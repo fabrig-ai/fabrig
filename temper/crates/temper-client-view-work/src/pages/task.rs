@@ -1110,7 +1110,11 @@ pub(crate) fn owner_activity(b: &mut Builder, event: &c::Activity, words: &Words
                 b.text(Run::Plain, &line);
             }
         }
-        c::Activity::Decided { llm: Some(choice), .. } => model_decision(b, choice, words, None),
+        c::Activity::Decided { llm: Some(choice), .. } => {
+            if !model_decision(b, choice, words, None) {
+                words.text(b, Word::DecisionMade, &[]);
+            }
+        }
         c::Activity::Decided { llm: None, .. } => words.text(b, Word::DecisionMade, &[]),
         c::Activity::Turn { .. } => words.text(b, Word::UnreadTurn, &[]),
         c::Activity::NowWritten { line, .. } => {
@@ -1155,16 +1159,17 @@ pub(crate) fn model_decision(
     choice: &c::LlmChoice,
     words: &Words,
     model_context: Option<(&Domain, u32)>,
-) {
+) -> bool {
     let (root, project) = match model_context {
         Some((root, project)) => (Some(root), Some(project)),
         None => (None, None),
     };
-    let line = crate::choice::decision::line(root, project, choice, words);
+    let Some(line) = crate::choice::decision::line(root, project, choice, words) else { return false };
     b.open(Role::Paragraph);
     b.style(look::META);
     b.text(Run::Plain, &line);
     b.close();
+    true
 }
 
 fn run_ended(

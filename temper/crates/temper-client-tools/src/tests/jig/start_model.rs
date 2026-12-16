@@ -77,11 +77,11 @@ fn start_refusal_names_the_subagent_value_and_prefers_the_main_flag() {
 fn template_me() -> c::Me {
     let mut me = f::choice_me(f::CHAT_BUDGET);
     let choice = me.projects.get_mut(0).unwrap().templates.get_mut(0).unwrap().llm.as_mut().unwrap();
-    choice.main = f::model_effort(b"template-main", None);
-    choice.subagents = List::from_boxed(Box::new([f::model_effort(b"template-sub", None)]));
+    choice.main = Some(f::model_effort(b"template-main", None));
+    choice.subagents = Some(List::from_boxed(Box::new([f::model_effort(b"template-sub", None)])));
     choice.later = Some(c::LlmLater {
-        main: f::model_effort(b"later-main", None),
-        subagents: List::from_boxed(Box::new([f::model_effort(b"later-sub", None)])),
+        main: Some(f::model_effort(b"later-main", None)),
+        subagents: Some(List::from_boxed(Box::new([f::model_effort(b"later-sub", None)]))),
     });
     me
 }

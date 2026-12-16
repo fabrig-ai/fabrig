@@ -509,8 +509,8 @@ fn a_job_refuses_an_llm_choice_and_recurrence() {
     member.llm = Some(crate::LlmChoice {
         later: None,
         account: None,
-        main: crate::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(crate::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     assert_eq!(
         admission(&mut h, Party::Task(1), member),

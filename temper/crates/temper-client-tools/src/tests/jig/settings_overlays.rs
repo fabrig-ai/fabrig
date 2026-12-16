@@ -241,10 +241,13 @@ fn deployment_shaped_set_applies_both_roles_and_the_goal_template() {
     let c::SettingValue::Template(template) = &set.value else { panic!("template") };
     assert_eq!((template.number, template.executor), (4, c::TemplateExecutor::Charter(5)));
     let choice = template.llm.as_ref().expect("template choice");
-    assert_eq!(choice.main.model.bytes(), b"claude-opus-5-5");
-    assert_eq!(choice.main.effort.as_ref().expect("effort").bytes(), b"xhigh");
-    assert_eq!(choice.subagents.get(0).expect("subagent").model.bytes(), b"gpt-6-1-sol");
-    assert_eq!(choice.later.as_ref().expect("later").main.effort.as_ref().expect("effort").bytes(), b"high");
+    assert_eq!(choice.main.as_ref().unwrap().model.bytes(), b"claude-opus-5-5");
+    assert_eq!(choice.main.as_ref().unwrap().effort.as_ref().expect("effort").bytes(), b"xhigh");
+    assert_eq!(choice.subagents.as_ref().unwrap().get(0).expect("subagent").model.bytes(), b"gpt-6-1-sol");
+    assert_eq!(
+        choice.later.as_ref().expect("later").main.as_ref().unwrap().effort.as_ref().expect("effort").bytes(),
+        b"high"
+    );
 }
 #[test]
 fn stacked_overlays_join_and_conflicts_name_both_files_and_items() {

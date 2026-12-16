@@ -408,12 +408,12 @@ fn a_closed_chat_keeps_its_model_change_as_status() {
     const LINE: &[u8] = "Model changed to GPT-6.2 Sol · high, from the next turn.".as_bytes();
     let choice = c::LlmChoice {
         account: None,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: text(b"GPT-6.2 Sol"),
             effort: Some(text(b"high")),
             speed: Some(text(b"standard")),
-        },
-        subagents: List::with_capacity(0),
+        }),
+        subagents: Some(List::with_capacity(0)),
         later: None,
     };
     let root = root(&Input {
@@ -685,8 +685,8 @@ pub(super) fn context_root(
     task.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort { model: text(LUNA), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: text(LUNA), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     });
     if for_role {
         task.chip.title = c::DocumentText::complete(text(b"Porter"));
@@ -777,7 +777,7 @@ fn choosing_the_next_model_does_not_change_the_recorded_turns_context() {
     assert_eq!(before.closed.as_deref(), Some(b"Luna".as_slice()));
 
     let mut document = root.pages().chat().unwrap().task(root.client()).unwrap().clone();
-    document.llm.as_mut().unwrap().main.model = text(NEXT_MODEL);
+    document.llm.as_mut().unwrap().main.as_mut().unwrap().model = text(NEXT_MODEL);
     temper_client_view_kit::choice::delivered(&mut root, watch, c::Delivery::Task(Box::new(document)));
 
     let after = foot::read(&root, &tui, &words, f::NOW);

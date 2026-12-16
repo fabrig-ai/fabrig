@@ -116,7 +116,7 @@ fn pick(model: u8, effort: Option<u8>, speed: Option<&[u8]>) -> ModelEffort {
 }
 
 fn main_choice(main: ModelEffort) -> LlmChoice {
-    LlmChoice { account: None, main, subagents: Box::new([]), later: None }
+    LlmChoice { account: None, main: Some(main), subagents: Some(Box::new([])), later: None }
 }
 
 #[test]
@@ -128,11 +128,11 @@ fn choice_keeps_main_and_sub_agents_by_catalogue_index_and_later_by_its_own_name
         kept,
         Some(LlmChoice {
             account: None,
-            main: pick(ALT, LOW, Some(b"fast")),
-            subagents: Box::new([pick(FIRST, LOW, Some(b"standard"))]),
+            main: Some(pick(ALT, LOW, Some(b"fast"))),
+            subagents: Some(Box::new([pick(FIRST, LOW, Some(b"standard"))])),
             later: Some(LlmLater {
-                main: pick(FIRST, HIGH, None),
-                subagents: Box::new([pick(ALT, HIGH, Some(b"standard"))])
+                main: Some(pick(FIRST, HIGH, None)),
+                subagents: Some(Box::new([pick(ALT, HIGH, Some(b"standard"))]))
             }),
         })
     );
@@ -173,7 +173,7 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
         (
             "model = 'unknown'\nsub_agents = [{model = 'alt'}]",
             BOTH,
-            Some(LlmChoice { subagents: Box::new([alt]), ..main_choice(first) }),
+            Some(LlmChoice { subagents: Some(Box::new([alt])), ..main_choice(first) }),
             &["model unknown: the deployment holds no such model"],
         ),
         (
@@ -185,13 +185,16 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
         (
             "sub_agents = [{model = 'alt'}]",
             BOTH,
-            Some(LlmChoice { subagents: Box::new([alt]), ..main_choice(first) }),
+            Some(LlmChoice { subagents: Some(Box::new([alt])), ..main_choice(first) }),
             &[],
         ),
         (
             "[later]\nmodel = 'alt'",
             BOTH,
-            Some(LlmChoice { later: Some(LlmLater { main: alt, subagents: Box::new([]) }), ..main_choice(first) }),
+            Some(LlmChoice {
+                later: Some(LlmLater { main: Some(alt), subagents: Some(Box::new([])) }),
+                ..main_choice(first)
+            }),
             &[],
         ),
         ("[later]\nmodel = 'alt'", ONLY_ALT, None, &[]),
@@ -199,8 +202,8 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
             "model = 'first'\nsub_agents = [{model = 'alt', effort = 'none', speed = 'warp'}]\n[later]\nmodel = 'unknown'\nsub_agents = [{model = 'alt', speed = 'swift'}, {model = 'other'}]",
             BOTH,
             Some(LlmChoice {
-                subagents: Box::new([alt]),
-                later: Some(LlmLater { main: first, subagents: Box::new([alt]) }),
+                subagents: Some(Box::new([alt])),
+                later: Some(LlmLater { main: Some(first), subagents: Some(Box::new([alt])) }),
                 ..main_choice(first)
             }),
             &[

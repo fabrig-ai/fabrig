@@ -258,7 +258,7 @@ fn chat_default(
     const CHAT_TEMPLATE: u32 = 1;
     for (template, choice) in &project?.defaults {
         if *template == CHAT_TEMPLATE {
-            return chat_model_flags(catalogue, choice.main);
+            return chat_model_flags(catalogue, choice.main?);
         }
     }
     None

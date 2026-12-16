@@ -640,7 +640,7 @@ fn wire_error(problem: jig_client_protocol_wire::Problem, limits: &jig_client_pr
         path if path == paths::CHARTER_ALTERNATIVES => bound(b"charter_alternatives", limits.charter_alternatives),
         path if path == paths::CHARTER_INSTRUCTIONS => bound(b"charter_instructions", limits.charter_instructions),
         path if path == paths::FIELD_RULE_NAME => bound(b"field_rule_name", limits.field_rule_name),
-        path if path == paths::LLM_CHOICE_SUBAGENTS => bound(b"llm_choice_subagents", limits.llm_choice_subagents),
+        path if path == paths::LLM_CHOICE_SUBAGENTS => bound(b"llm_choice_subagents", limits.llm_choice_subagents_some),
         path if path == paths::MODEL_EFFORT_EFFORT => {
             bound(b"model_effort_effort_some", limits.model_effort_effort_some)
         }

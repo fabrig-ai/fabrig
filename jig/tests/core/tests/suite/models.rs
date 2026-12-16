@@ -95,8 +95,8 @@ fn make(world: &mut World, signed: u64, model: Option<u8>) -> u64 {
     let llm = model.map(|model| people::LlmChoice {
         later: None,
         account: None,
-        main: people::ModelEffort { model, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(people::ModelEffort { model, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     make_choice(world, signed, 90, llm)
 }
@@ -162,8 +162,8 @@ fn model_choice(main: u8, subagents: &[u8]) -> people::LlmChoice {
     people::LlmChoice {
         later: None,
         account: None,
-        main: plain(main),
-        subagents: subagents.iter().copied().map(plain).collect(),
+        main: Some(plain(main)),
+        subagents: Some(subagents.iter().copied().map(plain).collect()),
     }
 }
 
@@ -227,8 +227,8 @@ fn a_model_read_gives_the_attempts_model_and_grant_source() {
     model.speeds = Box::new([catalogue_fast(model)]);
     config.core.settings.models[2] = model.clone();
     let mut choice = model_choice(0, &[1, 2]);
-    choice.subagents[1].effort = Some(1);
-    choice.subagents[1].speed = Some(skein_lib::Name::from_checked(b"fast").expect("fixture speed"));
+    choice.subagents.as_mut().unwrap()[1].effort = Some(1);
+    choice.subagents.as_mut().unwrap()[1].speed = Some(skein_lib::Name::from_checked(b"fast").expect("fixture speed"));
     let (mut world, signed) = start_with(config, &limits);
     host_models(&mut world, true);
     make_choice(&mut world, signed, 90, Some(choice));
@@ -889,12 +889,12 @@ fn selected_speed(name: Option<&[u8]>) -> people::LlmChoice {
     people::LlmChoice {
         account: None,
         later: None,
-        main: people::ModelEffort {
+        main: Some(people::ModelEffort {
             model: 0,
             effort: None,
             speed: name.map(|name| skein_lib::Name::from_checked(name).expect("fixture speed")),
-        },
-        subagents: Box::new([]),
+        }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -905,7 +905,7 @@ fn only_tasks_whose_named_speed_disappeared_stay_behind() {
     let (mut world, signed, mut value) = catalogue_with_speeds();
     let mut only_later = selected_speed(None);
     only_later.later =
-        Some(people::LlmLater { main: selected_speed(Some(b"ultrafast")).main, subagents: Box::new([]) });
+        Some(people::LlmLater { main: selected_speed(Some(b"ultrafast")).main, subagents: Some(Box::new([])) });
     let mut tasks = Vec::new();
     for (key, choice, revision) in [
         (91, selected_speed(Some(b"ultrafast")), BEFORE),
@@ -975,7 +975,7 @@ fn effort_fixture() -> (root::Config, root::Limits) {
 
 fn choose_high() -> people::LlmChoice {
     let mut choice = model_choice(1, &[]);
-    choice.main.effort = Some(0);
+    choice.main.as_mut().expect("named main").effort = Some(0);
     choice
 }
 
@@ -987,8 +987,8 @@ fn reordering_efforts_moves_the_task_without_rebinding_its_token() {
     let task = make_choice(&mut world, signed, 90, Some(choice.clone()));
     let admitted = fixtures::live_row(&world, task).llm().cloned();
     let saved = [tasks::SavedEffort {
-        model: choice.main.model,
-        position: choice.main.effort,
+        model: choice.main.unwrap().model,
+        position: choice.main.unwrap().effort,
         name: skein_lib::Name::from_checked(b"high"),
         held_default: false,
     }];
@@ -1027,7 +1027,7 @@ fn running_moves_keep_revisions_held_by_a_later_effort_and_by_absence() {
     let mut choice = choose_high();
     choice.later = Some(people::LlmLater {
         main: choice.main,
-        subagents: Box::new([people::ModelEffort { effort: Some(1), ..choice.main }]),
+        subagents: Some(Box::new([people::ModelEffort { effort: Some(1), ..choice.main.unwrap() }])),
     });
     let later = make_choice(&mut world, signed, 90, Some(choice));
     host(&mut world);
@@ -1147,8 +1147,8 @@ fn a_number_no_setting_has_is_a_hole() {
     member.llm = Some(people::LlmChoice {
         later: None,
         account: None,
-        main: people::ModelEffort { model: 31, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(people::ModelEffort { model: 31, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     let reply = ask(
         &mut world,
@@ -1390,7 +1390,8 @@ fn template_for_own_model(world: &World) -> core::Template {
     const OWN_POSITION: u8 = 63;
     let mut template = world.domain.settings().template(1).expect("chat template").clone();
     let main = tasks::ModelEffort { model: OWN_POSITION, effort: None, speed: None };
-    template.llm = Some(tasks::LlmChoice { main, account: None, later: None, subagents: Box::default() });
+    template.llm =
+        Some(tasks::LlmChoice { main: Some(main), account: None, later: None, subagents: Some(Box::default()) });
     template
 }
 
@@ -1407,7 +1408,7 @@ fn the_revision_records_the_completed_set_and_its_previous_value() {
     let reply = change(&mut world, signed, RETURN_KEY, against, Box::new([removal]));
     let next = against + 1;
     changed(&reply, next);
-    before.llm.as_mut().expect("own model choice").main.model = STOCK_POSITION;
+    before.llm.as_mut().expect("own model choice").main.as_mut().unwrap().model = STOCK_POSITION;
     assert_eq!(
         revision(&world, next, false).items.last(),
         Some(&s::RevisionItem {
@@ -1451,7 +1452,7 @@ fn a_pending_return_keeps_its_choice_across_restart() {
         "{reply:?}"
     );
     let configured = world.domain.settings().template(1).expect("chat template");
-    assert_eq!(configured.llm.as_ref().expect("stock model choice").main.model, STOCK_POSITION);
+    assert_eq!(configured.llm.as_ref().expect("stock model choice").main.unwrap().model, STOCK_POSITION);
 }
 
 #[test]

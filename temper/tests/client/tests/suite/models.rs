@@ -148,7 +148,7 @@ fn a_switch_turned_off_and_back_holds_across_a_reload() {
     assert!(!switch.states.as_slice().contains(&State::Disabled));
     let root = world.root(chat).person();
     let task = root.pages().chat().unwrap().task(root.client()).unwrap();
-    assert_eq!(task.llm.as_ref().unwrap().main.model.bytes(), b"claude-sonnet-5-5");
+    assert_eq!(task.llm.as_ref().unwrap().main.as_ref().unwrap().model.bytes(), b"claude-sonnet-5-5");
     let byline = world
         .tree(chat)
         .nodes()
@@ -393,7 +393,20 @@ fn a_models_list_arrives_fails_narrows_and_keeps_the_persons_switch() {
         );
         let person = world.root(chat).person();
         assert_eq!(
-            person.pages().chat().unwrap().task(person.client()).unwrap().llm.as_ref().unwrap().main.model.bytes(),
+            person
+                .pages()
+                .chat()
+                .unwrap()
+                .task(person.client())
+                .unwrap()
+                .llm
+                .as_ref()
+                .unwrap()
+                .main
+                .as_ref()
+                .unwrap()
+                .model
+                .bytes(),
             b"claude-sonnet-5-5"
         );
         for reload in [false, true] {

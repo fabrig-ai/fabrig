@@ -87,8 +87,8 @@ fn choice(account: Option<u32>) -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account,
-        main: c::ModelEffort { model: text(b"scripted"), effort: Some(text(b"high")), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: text(b"scripted"), effort: Some(text(b"high")), speed: None }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 
@@ -181,11 +181,11 @@ fn model_amendment_replaces_the_choice() {
     let account = account(&session);
     let mut chosen = choice(Some(account));
     chosen.subagents =
-        crate::test::list([c::ModelEffort { model: text(b"blocked"), effort: Some(text(b"low")), speed: None }]);
+        Some(crate::test::list([c::ModelEffort { model: text(b"blocked"), effort: Some(text(b"low")), speed: None }]));
     let number = created(&ask(&mut session, now, wall, 41, creating(&me, chosen)));
     let before = task(&mut session, now, wall, number);
     let mut next = before.llm.clone().expect("current choice");
-    next.main.model = text(b"alternate");
+    next.main.as_mut().unwrap().model = text(b"alternate");
     ask(
         &mut session,
         now,
@@ -259,7 +259,7 @@ fn an_unconfigured_model_is_refused() {
     let (mut session, now, wall) = ready(configuration());
     let me = me(&mut session, now, wall);
     let mut chosen = choice(None);
-    chosen.main.model = text(b"removed");
+    chosen.main.as_mut().unwrap().model = text(b"removed");
     let answer = ask(&mut session, now, wall, 41, creating(&me, chosen));
     assert_eq!(
         answer,
@@ -274,7 +274,7 @@ fn an_unconfigured_model_is_refused() {
 fn an_unconfigured_effort_is_refused_at_its_operation() {
     let (mut session, now, wall) = ready(configuration());
     let mut chosen = choice(None);
-    chosen.main.effort = Some(text(b"absent"));
+    chosen.main.as_mut().unwrap().effort = Some(text(b"absent"));
     let answer = ask(
         &mut session,
         now,
@@ -319,7 +319,7 @@ fn task_authority_keeps_the_named_model() {
     let (mut session, now, wall) = ready(configuration());
     let me = me(&mut session, now, wall);
     let mut chosen = choice(None);
-    chosen.main.model = text(b"alternate");
+    chosen.main.as_mut().unwrap().model = text(b"alternate");
     let mut request = creating(&me, chosen);
     let c::Ask::Create { tasks, .. } = &mut request else { panic!("create recipe") };
     let names = c::AuthorityModels::Named(crate::test::list([Box::from(b"alternate".as_slice())]));
@@ -344,7 +344,7 @@ fn authority_admits_a_named_model() {
     let (mut session, now, wall) = ready_with_limits(config, &owner_limits);
     let me = me(&mut session, now, wall);
     let mut chosen = choice(None);
-    chosen.main.model = text(b"blocked");
+    chosen.main.as_mut().unwrap().model = text(b"blocked");
     let mut request = creating(&me, chosen);
     let c::Ask::Create { tasks, .. } = &mut request else { panic!("create recipe") };
     let mut first = tasks.get(0).expect("one member").clone();
@@ -356,7 +356,7 @@ fn authority_admits_a_named_model() {
     first.authority.spend = 10;
     let mut second = first.clone();
     second.authority.models = Some(c::AuthorityModels::Named(crate::test::list([Box::from(b"alternate".as_slice())])));
-    second.llm.as_mut().expect("chosen model").main.model = text(b"alternate");
+    second.llm.as_mut().expect("chosen model").main.as_mut().unwrap().model = text(b"alternate");
     *tasks = crate::test::list([first, second]);
     let answer = ask(&mut session, now, wall, 41, request);
     let c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::Created { first, last, .. })) = answer else {

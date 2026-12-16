@@ -81,7 +81,7 @@ fn all_four_whole_values_translate_and_the_component_passes_the_exact_asks_diges
     assert_eq!(template.grace, Some(skein_lib::Duration::from_secs(18)));
     assert_eq!(
         template.llm.as_ref().expect("settings fixture").main,
-        jig_domain_tasks::ModelEffort { model: 0, effort: Some(1), speed: None }
+        Some(jig_domain_tasks::ModelEffort { model: 0, effort: Some(1), speed: None })
     );
     assert_eq!(template.llm.as_ref().expect("settings fixture").account, Some(21));
     assert!(template.flags.conversation);
@@ -330,7 +330,7 @@ fn template_requests(
     let c::SettingEdit::Set(set) = &mut item.edit else { panic!("set") };
     let c::SettingValue::Template(template) = &mut set.value else { panic!("template") };
     template.number = 4;
-    template.llm = Some(c::LlmChoice { later, account: None, main, subagents });
+    template.llm = Some(c::LlmChoice { later, account: None, main: Some(main), subagents: Some(subagents) });
     let change =
         c::ChangeSettings { against: 5, running: c::Running::Stays, items: List::from_boxed(Box::new([item])) };
     let change = jig_client_protocol_link::translate::settings::wire_change_settings(&change, &f::wire()).unwrap();
@@ -401,8 +401,8 @@ fn supported_template_efforts_reach_the_core() {
             panic!("only template 4")
         };
         let llm = template.llm.as_ref().expect("template choice");
-        assert_eq!(llm.main, expected);
-        assert_eq!(llm.subagents.as_ref(), &[expected]);
+        assert_eq!(llm.main, Some(expected));
+        assert_eq!(llm.subagents.as_deref().unwrap(), &[expected]);
         assert!(exchange.out.is_empty());
     }
 }
@@ -426,7 +426,7 @@ fn template_speeds_survive_direct_and_proposed_settings() {
     for ask in template_requests(
         named.clone(),
         List::from_boxed(Box::new([standard.clone()])),
-        Some(c::LlmLater { main: standard, subagents: List::from_boxed(Box::new([from_charter, named])) }),
+        Some(c::LlmLater { main: Some(standard), subagents: Some(List::from_boxed(Box::new([from_charter, named]))) }),
     ) {
         let models = f::models();
         let limits = f::wire();
@@ -445,11 +445,11 @@ fn template_speeds_survive_direct_and_proposed_settings() {
         let later = llm.later.as_ref().expect("later choice");
         let fast = skein_lib::Name::from_checked(b"fast");
         let standard = skein_lib::Name::from_checked(b"standard");
-        let [subagent] = llm.subagents.as_ref() else { panic!("one first sub-agent") };
-        let [omitted, named] = later.subagents.as_ref() else { panic!("two later sub-agents") };
-        assert_eq!(llm.main.speed, fast);
+        let [subagent] = llm.subagents.as_deref().unwrap() else { panic!("one first sub-agent") };
+        let [omitted, named] = later.subagents.as_deref().unwrap() else { panic!("two later sub-agents") };
+        assert_eq!(llm.main.unwrap().speed, fast);
         assert_eq!(subagent.speed, standard);
-        assert_eq!(later.main.speed, standard);
+        assert_eq!(later.main.unwrap().speed, standard);
         assert_eq!(omitted.speed, None);
         assert_eq!(named.speed, fast);
     }
@@ -618,7 +618,7 @@ fn public_settings_items_share_model_resolution_and_name_invalid_fields() {
     assert_eq!(decoded, expected.items);
     assert_eq!(decoded.len(), 4);
     let s::Edit::Set(s::Value::Template(template)) = &decoded[1].edit else { panic!("template") };
-    assert_eq!(template.llm.as_ref().expect("model selection").main.model, 1);
+    assert_eq!(template.llm.as_ref().expect("model selection").main.unwrap().model, 1);
     let bad = translate::settings::items(Box::new([0]), &models, &limits).expect_err("truncated item length");
     assert_eq!(bad.field, w::paths::CHANGE_SETTINGS_ITEMS);
     let bad = translate::settings::items(request.items.as_ref().into(), &[], &limits).expect_err("unconfigured model");

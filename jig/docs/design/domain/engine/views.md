@@ -136,7 +136,10 @@ Nothing the core decides depends on a view arriving.
   keeps the values it was made with, never which template gave them.
 - **A resolved default beside intent.** Each effective template in `me`
   carries `resolved_default: Option<LlmChoice>` beside its configured
-  LLM choice. An explicit template choice previews itself. For an omitted
+  LLM choice. An explicit template choice previews the members it
+  names, and each member it leaves as an omitted choice's preview gives
+  that member, `None` where it leaves the main and that gives none
+  (../tasks/models.md, 7). For an omitted
   choice, the core takes what a run's check would take now for a task
   keeping no account (../accounts-uses.md, 1.3) made from the template in
   that project: the first model in the order of its charter, the template's

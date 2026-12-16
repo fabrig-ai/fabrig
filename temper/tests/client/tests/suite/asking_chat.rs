@@ -58,10 +58,15 @@ fn the_page_starts_the_asking_chat() {
         let task = front.engine.task(assignment.task).expect("Ask temper chat");
         assert_eq!(task.spec.words.as_ref(), WORKFLOW);
         let choice = task.llm().expect("Create saves the model choice");
-        let model = front.engine.root.models().get(usize::from(choice.main.model)).expect("configured model");
+        let model = front
+            .engine
+            .root
+            .models()
+            .get(usize::from(choice.main.expect("named main").model))
+            .expect("configured model");
         // The scripted model declares no efforts (temper/docs/design/client/pages/chat/composer.md, 1).
         assert_eq!(
-            (choice.account, model.name.as_ref(), choice.main.effort),
+            (choice.account, model.name.as_ref(), choice.main.expect("named main").effort),
             (Some(1), b"scripted".as_slice(), None),
             "Create pins the model, effort and account (picked default row: {choose})",
         );

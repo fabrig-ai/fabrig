@@ -196,15 +196,15 @@ fn choice(model: &[u8], effort: Option<&[u8]>) -> LlmChoice {
     LlmChoice {
         later: None,
         account: None,
-        main: ModelEffort {
+        main: Some(ModelEffort {
             model: Text::new(model.into(), 32).unwrap(),
             effort: match effort {
                 Some(effort) => Some(Text::new(effort.into(), 32).unwrap()),
                 None => None,
             },
             speed: None,
-        },
-        subagents,
+        }),
+        subagents: Some(subagents),
     }
 }
 #[test]

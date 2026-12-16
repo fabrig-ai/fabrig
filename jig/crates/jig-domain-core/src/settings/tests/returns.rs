@@ -40,9 +40,9 @@ fn model_item(setting: Setting, edit: Edit) -> Item {
 fn choice(model: ModelEffort) -> LlmChoice {
     LlmChoice {
         account: None,
-        main: model,
-        subagents: Box::new([model]),
-        later: Some(LlmLater { main: model, subagents: Box::new([model]) }),
+        main: Some(model),
+        subagents: Some(Box::new([model])),
+        later: Some(LlmLater { main: Some(model), subagents: Some(Box::new([model])) }),
     }
 }
 

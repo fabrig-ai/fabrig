@@ -171,7 +171,7 @@ pub fn party(value: core::Delegate, symbols: Box<[people::Symbol]>) -> Result<pe
         label: value.label,
         flags: flags(value.flags),
         llm: match value.llm {
-            Some(llm) => Some(super::models::party(llm)),
+            Some(llm) => super::models::party(llm),
             None => None,
         },
     })

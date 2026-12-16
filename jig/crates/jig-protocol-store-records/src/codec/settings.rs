@@ -117,8 +117,8 @@ pub(in crate::codec) const EMPTY: wire::Limits = wire::Limits {
     part_path_segments: 0,
     approval_state: 0,
     verdict_choices_choices: 0,
-    llm_choice_subagents: 0,
-    llm_later_subagents: 0,
+    llm_choice_subagents_some: 0,
+    llm_later_subagents_some: 0,
     template_name: 0,
     template_resources: 0,
     template_setting_name_some: 0,
@@ -663,7 +663,7 @@ pub fn limits(domain: &core::Limits) -> Option<wire::Limits> {
     limits.composed_charter_instructions = domain.run_bytes;
     limits.composed_charter_parts = domain.tasks.charter_parts;
     limits.project_charters_composed = domain.tasks.charters;
-    limits.llm_later_subagents = tasks::MODELS;
+    limits.llm_later_subagents_some = tasks::MODELS;
     limits.document_name = domain.authority.segments;
     limits.document_path = core::DOCUMENT_PATH_BYTES;
     limits.document_heading_some = core::DOCUMENT_HEADING_BYTES;

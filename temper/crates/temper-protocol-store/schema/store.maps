@@ -21,6 +21,7 @@ refuses hnd::finding_result_to_record
 refuses hnd::finding_signature_to_domain
 refuses hnd::follow_files_to_domain
 refuses hnd::forge_link_to_domain
+refuses hnd::llm_choice_to_record
 refuses hnd::logged_landing_to_domain
 refuses hnd::logged_verdict_to_domain
 refuses hnd::pending_release_to_domain

@@ -27,8 +27,8 @@ fn chosen() -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: Some(42),
-        main: tasks::ModelEffort { model: 0, effort: Some(1), speed: None },
-        subagents: Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(1), speed: None }),
+        subagents: Some(Box::new([tasks::ModelEffort { model: 1, effort: None, speed: None }])),
     }
 }
 const CHOICE: &str = r#"{"main":{"model":0,"effort":1},"subagents":[{"model":1}],"account":42}"#;
@@ -56,8 +56,7 @@ fn an_amendment_parses_its_explicit_llm_choice() {
 #[test]
 fn an_invalid_choice_field_is_refused_during_parsing() {
     for (choice, field, why) in [
-        (r#"{"account":42}"#, b"main".as_slice(), Why::Missing),
-        (r#"{"main":{"model":256}}"#, b"model", Why::Range),
+        (r#"{"main":{"model":256}}"#, b"model".as_slice(), Why::Range),
         (r#"{"main":{"model":0,"effort":256}}"#, b"effort", Why::Range),
         (r#"{"main":{"model":0},"account":4294967296}"#, b"account", Why::Range),
         (r#"{"main":{"model":0},"account":"42"}"#, b"account", Why::Type),
@@ -83,7 +82,10 @@ fn subagent_choice_count_is_bounded_before_allocation() {
             else {
                 panic!("at bound")
             };
-            assert_eq!(batch[0].llm.as_ref().unwrap().subagents.len(), usize::try_from(count).unwrap());
+            assert_eq!(
+                batch[0].llm.as_ref().unwrap().subagents.as_deref().unwrap().len(),
+                usize::try_from(count).unwrap()
+            );
         } else {
             let Decoded::Problem(problem) = crate::decode(b"delegate", &input, &limits) else { panic!("over bound") };
             assert_eq!(problem, Problem { field: b"subagents", why: Why::TooLarge });
@@ -117,4 +119,49 @@ fn an_llm_amendment_still_needs_its_revision_despite_a_priority() {
         panic!("revision required")
     };
     assert_eq!(problem, Problem { field: b"revision", why: Why::Missing });
+}
+
+#[test]
+fn host_choices_distinguish_omitted_members_from_empty_subagents() {
+    let model = tasks::ModelEffort { model: 1, effort: None, speed: None };
+    let cases: [(_, _, Option<Box<[tasks::ModelEffort]>>); 3] = [
+        (r#"{"subagents":[{"model":1}]}"#, None, Some(Box::new([model]))),
+        (r#"{"main":{"model":1}}"#, Some(model), None),
+        (r#"{"main":{"model":1},"subagents":[]}"#, Some(model), Some(Box::default())),
+    ];
+    for (json, main, subagents) in cases {
+        let Decoded::Act(ops::Op::Create { batch: ops::Batch::Tasks(batch) }) =
+            crate::decode(b"delegate", &delegate(json), &fixtures::LIMITS)
+        else {
+            panic!("delegate: {json}")
+        };
+        let choice = Some(tasks::LlmChoice { main, subagents, account: None, later: None });
+        assert_eq!(batch[0].llm, choice);
+        let Decoded::Act(ops::Op::Amend { change: ops::Amending::Tasks { amendment, .. }, .. }) =
+            crate::decode(b"amend", &amendment(json), &fixtures::LIMITS)
+        else {
+            panic!("amend: {json}")
+        };
+        assert_eq!(amendment.llm, choice);
+    }
+}
+
+#[test]
+fn host_declarations_leave_main_optional() {
+    for (name, path) in [
+        (b"delegate".as_slice(), &[b"properties".as_slice(), b"batch", b"items", b"properties", b"llm"][..]),
+        (b"amend".as_slice(), &[b"properties".as_slice(), b"amendment", b"properties", b"llm"][..]),
+        (b"propose".as_slice(), &[b"properties".as_slice(), b"amendment", b"properties", b"llm"][..]),
+        (b"propose".as_slice(), &[b"$defs".as_slice(), b"member", b"properties", b"llm"][..]),
+    ] {
+        let declaration = crate::declarations().iter().find(|row| row.name == name).unwrap();
+        let limits = crate::Limits { input_bytes: 65_536, ..fixtures::LIMITS };
+        let doc = crate::json::parse(declaration.schema, &limits).unwrap();
+        let mut schema = crate::json::Node::root(&doc, &limits);
+        for field in path {
+            schema = schema.required(field).unwrap();
+        }
+        assert!(schema.required(b"properties").unwrap().field(b"main").unwrap().is_some());
+        assert!(schema.field(b"required").unwrap().is_none());
+    }
 }

@@ -36,15 +36,9 @@ pub fn remap(value: &mut Value, moved: &[u64; 64], kept: &[ModelName], names: &[
         Value::Rules(value) => value.ceiling.models = value.ceiling.models.remap(moved),
         Value::Template(value) => {
             if let Some(choice) = &mut value.llm {
-                remap_choice(&mut choice.main, moved, kept, names);
-                for model in &mut choice.subagents {
-                    remap_choice(model, moved, kept, names);
-                }
+                remap_group(choice.main.as_mut(), choice.subagents.as_deref_mut(), moved, kept, names);
                 if let Some(later) = &mut choice.later {
-                    remap_choice(&mut later.main, moved, kept, names);
-                    for model in &mut later.subagents {
-                        remap_choice(model, moved, kept, names);
-                    }
+                    remap_group(later.main.as_mut(), later.subagents.as_deref_mut(), moved, kept, names);
                 }
             }
         }
@@ -55,6 +49,23 @@ pub fn remap(value: &mut Value, moved: &[u64; 64], kept: &[ModelName], names: &[
         | Value::Model(_)
         | Value::Application(_)
         | Value::Limits(_) => {}
+    }
+}
+
+fn remap_group(
+    main: Option<&mut ModelEffort>,
+    subagents: Option<&mut [ModelEffort]>,
+    moved: &[u64; 64],
+    kept: &[ModelName],
+    names: &[ModelName],
+) {
+    if let Some(main) = main {
+        remap_choice(main, moved, kept, names);
+    }
+    if let Some(subagents) = subagents {
+        for model in subagents {
+            remap_choice(model, moved, kept, names);
+        }
     }
 }
 

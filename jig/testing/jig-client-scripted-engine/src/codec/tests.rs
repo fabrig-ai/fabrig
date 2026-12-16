@@ -187,6 +187,35 @@ fn a_job_chip_round_trips_wire_to_domain_to_wire() {
     assert_eq!(facts::chip(&restored, limits.wire()), Ok(wire));
 }
 
+#[test]
+fn a_tasks_charter_marks_round_trip_between_wire_and_client() {
+    let limits = front::limits(&Bounds::default()).expect("valid limits");
+    let mut task = crate::tests::task();
+    let model = c::ModelEffort {
+        model: c::Text::new(Box::from(b"main".as_slice()), 32).expect("model name"),
+        effort: None,
+        speed: None,
+    };
+    task.llm = Some(c::LlmChoice {
+        account: None,
+        main: Some(model.clone()),
+        subagents: Some(List::with_capacity(0)),
+        later: Some(c::LlmLater { main: Some(model), subagents: Some(List::with_capacity(0)) }),
+    });
+    let expected = c::CharterGave { main: true, subagents: false, later_main: false, later_subagents: true };
+    task.charter_gave = Some(expected);
+    let value = c::ReadValue::Task(Box::new(task));
+    let w::ReadValue::Task(wire) = values::wire_read_value(&value, limits.wire()).expect("task encodes") else {
+        panic!("a task read")
+    };
+    assert_eq!(
+        wire.charter_gave,
+        Some(w::CharterGave { main: true, subagents: false, later_main: false, later_subagents: true })
+    );
+    let bytes = encoded(&w::ReadValue::Task(wire), limits.wire()).expect("task fits");
+    assert_eq!(translate::reads::value(&bytes, &limits), Ok(value));
+}
+
 /// jig/docs/design/protocol/channel/README.md, 4.3: scripted engines carry the fleet's reason.
 #[test]
 fn job_kinds_hello_refusal_round_trips() {

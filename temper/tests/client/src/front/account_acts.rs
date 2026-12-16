@@ -974,8 +974,8 @@ pub fn account_chat(front: &mut Joint, account: u32) -> u64 {
     batch[0].llm = Some(people::LlmChoice {
         later: None,
         account: Some(account),
-        main: people::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(people::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     front.engine.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new({
