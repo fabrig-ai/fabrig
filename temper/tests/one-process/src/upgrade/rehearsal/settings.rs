@@ -315,7 +315,7 @@ impl Rehearsal {
     }
 
     fn service(&self, limits: &startup::Resolved) -> service::Service {
-        let startup::CheckedStart { engine, io, forges, .. } = startup::checked_start_with_resolved(
+        let startup::CheckedStart { mut engine, io, forges, .. } = startup::checked_start_with_resolved(
             &self.document,
             &self.jig,
             &self.files,
@@ -327,6 +327,7 @@ impl Rehearsal {
             limits,
         )
         .expect("checked stopped engine");
+        engine.schemas = crate::schemas::binary_schemas();
         startup::restoring_prepared(engine, &self.seeds, Some(accounts(&self.engine)), forges, io)
             .expect("stopped service")
     }

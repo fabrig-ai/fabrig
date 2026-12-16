@@ -7,7 +7,7 @@ use jig_domain_host as host;
 use jig_protocol_config::{self as config, Problems, What};
 use jig_protocol_engine_workers as kit;
 use jig_protocol_worker_wire::Part;
-use skein_codec::layout::Refusal;
+use skein_codec::{layout::Refusal, schema::Schema};
 use skein_io::{self as io};
 use skein_lib::{Buffer, List, Map, Queue, Reader, Time, Token};
 use temper_client_protocol_wire::v1::AgentFigures;
@@ -16,8 +16,11 @@ use temper_protocol_worker_wire::v1 as wire;
 use temper_protocol_worker_wire::v1::Record;
 /// Temper's roots and spoken entry, without constructing the other
 /// families in the engine's statement (temper/docs/design/protocol/wires.md, 4 and 10).
-pub fn application(limits: &wire::Limits) -> Result<jig_protocol_worker_wire::Application, wire::Problem> {
-    temper_protocol_worker_wire::application(limits)
+pub fn application(
+    limits: &wire::Limits,
+    schemas: &[Schema],
+) -> Result<jig_protocol_worker_wire::Application, wire::Problem> {
+    temper_protocol_worker_wire::application(limits, schemas)
 }
 
 // The service calls the wire owner's function before taking another output
@@ -107,14 +110,15 @@ impl Workers {
         forges: Box<[Forge]>,
         own: &crate::limits::Limits,
         limits: &kit::Limits,
+        schemas: &'static [Schema],
     ) -> Result<Self, Problems> {
         let tokens = kit::host::Tokens {
             listeners: crate::tokens::prefix(Token::new(crate::tokens::WORKER_LISTENERS)),
             connections: crate::tokens::prefix(Token::new(crate::tokens::WORKER_CONNECTIONS)),
         };
-        let application = application(&encoding.limits).or(Err(kit::host::invalid(What::Bound)))?;
+        let application = application(&encoding.limits, schemas).or(Err(kit::host::invalid(What::Bound)))?;
         let roots = application.roots.clone();
-        let host = kit::host::Workers::new(config, tokens, application, limits)?;
+        let host = kit::host::Workers::new(config, tokens, application, limits, schemas)?;
         let mut table = crate::forges::Forges::with_capacity(own.forge.forges);
         for forge in forges {
             assert!(table.insert(forge), "unique fixture forges");
@@ -725,6 +729,7 @@ impl Workers {
             Box::new([]),
             &settings.limits,
             &worker_limits,
+            settings.schemas,
         )?;
         Ok(workers)
     }
@@ -742,10 +747,77 @@ impl Workers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tests::fixtures;
+
+    #[test]
+    fn engine_start_uses_prepared_wire_texts_without_reparsing() {
+        use skein_codec::schema;
+        use skein_heap::Span;
+
+        let measure = |schemas| {
+            let mut settings = fixtures::engine();
+            settings.schemas = schemas;
+            let span = Span::start();
+            let workers = Workers::configured(&mut settings, fixtures::seeds().deployment).unwrap();
+            (workers, span.made())
+        };
+        let schemas = fixtures::prepared_schemas();
+        let (prepared, prepared_allocations) = measure(schemas);
+        let (fresh, fresh_allocations) = measure(&[]);
+        assert_eq!(prepared.host.component.spoken(), fresh.host.component.spoken());
+
+        // The fresh path parses once to speak each wire and once to own it in the plans.
+        let span = Span::start();
+        for wire in fresh.host.component.spoken() {
+            let spoken = schema::parse(wire.text.as_bytes()).unwrap();
+            let owned = Box::new(schema::parse(wire.text.as_bytes()).unwrap());
+            assert_eq!(spoken.family_fingerprint().digest(), wire.layout);
+            assert_eq!(owned.family_fingerprint().digest(), wire.layout);
+        }
+        assert_eq!(fresh_allocations - prepared_allocations, span.made());
+    }
+
+    #[test]
+    fn engine_start_refuses_an_over_ceiling_payload_with_or_without_prepared_wires() {
+        let mut settings = fixtures::engine();
+        let mut payload = crate::translate::limits(&settings.limits).unwrap();
+        payload.reds_reds = wire::CEILINGS.reds_reds.checked_add(1).unwrap();
+        assert!(wire::check_limits(&payload).is_err());
+        settings.limits.forge.branch_reds = payload.reds_reds;
+        for schemas in [fixtures::prepared_schemas(), &[]] {
+            settings.schemas = schemas;
+            assert_eq!(
+                Workers::configured(&mut settings, fixtures::seeds().deployment).err(),
+                Some(kit::host::invalid(What::Bound)),
+            );
+        }
+    }
+
+    #[test]
+    fn engine_start_refuses_a_kind_outside_its_link_room_with_or_without_prepared_wires() {
+        use jig_protocol_worker_wire::{Kind, sizes};
+
+        let mut settings = fixtures::engine();
+        let stock = derived_limits(&settings).unwrap();
+        let room = sizes::largest_body(&stock.sizes, Kind::Asked).unwrap().checked_add(8).unwrap();
+        settings.jig.limits.io.output = room;
+        assert!(kit::valid(&derived_limits(&settings).unwrap()));
+        settings.jig.limits.io.output = room.checked_sub(1).unwrap();
+        let short = derived_limits(&settings).unwrap();
+        let schema = kit::limits::schema(&short).expect("the kinds' table builds within its codec limits");
+        assert!(!kit::limits::valid_with_schema(&short, &schema), "a required kind cannot fit the link's room");
+        for schemas in [fixtures::prepared_schemas(), &[]] {
+            settings.schemas = schemas;
+            assert_eq!(
+                Workers::configured(&mut settings, fixtures::seeds().deployment).err(),
+                Some(kit::host::invalid(What::Bound)),
+            );
+        }
+    }
 
     #[test]
     fn a_hello_forwards_a_nonzero_configured_worker_position() {
-        let mut service = crate::tests::fixtures::started();
+        let mut service = fixtures::started();
         let channel = Token::new(7);
         let hello = jig_domain_link::Hello {
             fresh: false,
@@ -757,12 +829,12 @@ mod tests {
             stop_bound: skein_lib::Duration::from_millis(100),
             workstreams: Box::new([]),
             hosting: Box::new([]),
-            bounds: crate::tests::fixtures::worker_agent().bounds,
+            bounds: fixtures::worker_agent().bounds,
         };
         let mut events = Queue::uncapped();
         service.engine.as_mut().expect("engine").workers.down(
             Time::ZERO,
-            kit::Event::Workers(crate::tests::fixtures::opening_workers()),
+            kit::Event::Workers(fixtures::opening_workers()),
             &mut events,
         );
         service

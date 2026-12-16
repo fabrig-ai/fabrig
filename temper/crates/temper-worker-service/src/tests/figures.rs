@@ -197,7 +197,8 @@ fn hear(worker: &mut crate::Worker, figures: w::Figures) {
 
 fn stock_service(figures: &w::Figures) -> crate::worker_alone::Service {
     let (part, agent) = stock_worker(figures.clone());
-    let mut service = startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+    let mut service =
+        startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
     fixtures::read_unavailable_fence(&mut service.worker);
     service
 }
@@ -227,7 +228,7 @@ fn the_names_tables_and_the_workers_takes_agree() {
     // so this row can move alone without changing the profile it checks.
     agent.host_limits.message_bytes = agent.host_limits.message_bytes.checked_add(1).unwrap();
     let mut worker =
-        startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap().worker;
+        startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap().worker;
     fixtures::read_unavailable_fence(&mut worker);
     let jig = config::stock();
     let own = engine::stock();
@@ -353,7 +354,7 @@ fn stock_engine_figures_start_a_standalone_worker() {
     assert!(temper_worker_domain::unfit(&limits).is_empty(), "{:?}", temper_worker_domain::unfit(&limits));
     assert!(temper_worker_domain::valid(&limits));
     startup::worker::check_worker_part(&mut part, &fixtures::files(), &agent).unwrap();
-    startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7).unwrap();
+    startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
 }
 
 #[test]
@@ -364,7 +365,7 @@ fn figures_places_past_the_worker_link_cap_refuse_the_start_naming_the_engine() 
     let payload = crate::worker_settings::payload_limits(&part.limits).unwrap();
     let link = crate::worker_settings::link_limits(&part.worker.jig, &payload, part.limits.peer.forges).unwrap();
     assert!(w::sizes::worker_cap(&link.sizes).is_none());
-    let found = startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7)
+    let found = startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[])
         .err()
         .expect("figures pass the worker link's cap");
     assert_eq!(found.problems.len(), 1);

@@ -125,6 +125,7 @@ fn scaled_count_overrides_win_and_their_dependents_follow() {
         None,
         &input.jig,
         &input.own,
+        &[],
     )
     .unwrap();
     assert_eq!(checked.engine.jig.limits.core.tasks.tasks, 384);

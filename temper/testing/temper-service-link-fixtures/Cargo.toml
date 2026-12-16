@@ -35,6 +35,7 @@ smith-protocol-channel.workspace = true
 skein-lib.workspace = true
 skein-io.workspace = true
 skein-channel.workspace = true
+skein-codec.workspace = true
 skein-forge.workspace = true
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

@@ -42,6 +42,7 @@ fn a_box_gives_its_worker_the_resolved_engine_and_shared_figures() {
         None,
         None,
         &resolved,
+        &[],
     )
     .unwrap();
     assert_eq!(checked.engine.jig.limits.core.tasks.tasks, 1024);

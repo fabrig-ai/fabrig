@@ -44,7 +44,7 @@ fn the_worker_opens_with_its_credential() {
     assert_eq!(credential.name.as_ref(), fixtures::WORKER_A);
     assert_eq!(credential.secret.expose(), fixtures::SECRET_A);
     let mut expected = Vec::new();
-    for spoken in &jig_protocol_worker_wire::spoken() {
+    for spoken in &jig_protocol_worker_wire::spoken(&[]) {
         expected.push(spoken.clone());
     }
     for spoken in &fixtures::application() {

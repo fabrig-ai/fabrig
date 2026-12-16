@@ -15,11 +15,13 @@ pub mod wire {
 
     /// The current schema's family fingerprint.
     #[must_use]
-    pub fn layout() -> [u8; 32] {
+    pub fn layout(prepared: &[skein_codec::schema::Schema]) -> [u8; 32] {
+        if let Some(schema) = skein_codec::schema::prepared(prepared, TEXT.as_bytes()) {
+            return schema.family_fingerprint().digest();
+        }
         skein_codec::schema::parse(TEXT.as_bytes())
             .expect("the embedded current schema is valid")
-            .fingerprints()
-            .family()
+            .family_fingerprint()
             .digest()
     }
 
@@ -35,7 +37,9 @@ pub mod wire {
             assert_eq!(FAMILY.as_bytes(), schema.spelled(schema.family()));
             assert_eq!(VERSION, schema.version());
             assert_eq!(VERSION, 1);
-            assert_eq!(layout(), schema.fingerprints().family().digest());
+            assert_eq!(layout(&[]), schema.fingerprints().family().digest());
+            let prepared = skein_codec::schema::prepare(&[TEXT]);
+            assert_eq!(layout(&prepared), schema.fingerprints().family().digest());
         }
 
         #[test]

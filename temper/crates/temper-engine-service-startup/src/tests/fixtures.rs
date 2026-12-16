@@ -39,6 +39,7 @@ pub fn engine() -> settings::Engine {
     let connector = *jig.connectors.first().unwrap();
     settings::Engine {
         build: "",
+        schemas: &[],
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,

@@ -38,6 +38,11 @@ pub(super) fn run_with(
     )
 }
 
+fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(temper_engine_service_vocabulary::store::prepare_schemas)
+}
+
 pub(super) fn run_configured(
     data: &Path,
     records: &[(u64, Box<[u8]>)],
@@ -83,6 +88,7 @@ pub(super) fn run_configured(
     let mut component = protocol::Store::on_directory(&checked, application, &[], seeded);
     assert!(component.wires(&temper_engine_service_vocabulary::store::WIRES));
     component.owner_sets(temper_engine_service_vocabulary::store::OWNER_SETS);
+    component.prepared_schemas(prepared_schemas());
     let mut host = StoreHost {
         store: component,
         limits,

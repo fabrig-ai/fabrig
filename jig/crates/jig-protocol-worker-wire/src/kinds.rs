@@ -192,8 +192,11 @@ pub fn schema(limits: &v22::Limits) -> Result<Schema, Overflow> {
 }
 
 /// The channel table and jig's current texts.
-pub fn schema_and_spoken(limits: &v22::Limits) -> Result<(Schema, List<crate::Spoken>), Overflow> {
-    Ok((schema(limits)?, crate::spoken()))
+pub fn schema_and_spoken(
+    limits: &v22::Limits,
+    prepared: &[skein_codec::schema::Schema],
+) -> Result<(Schema, List<crate::Spoken>), Overflow> {
+    Ok((schema(limits)?, crate::spoken(prepared)))
 }
 
 /// The first sending kind whose peer bound does not hold this side's largest.

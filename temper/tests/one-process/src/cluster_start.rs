@@ -62,7 +62,8 @@ impl Taking {
         let mut entries = List::with_capacity(1);
         entries.push((part.worker.jig.secret.clone(), Secret::new(fixture_secret(name)))).expect("one worker's file");
         let files = Files { entries };
-        let fetch = Fetch::new(&part.worker, &files, seed).expect("a figures opening");
+        let fetch =
+            Fetch::new(&part.worker, &files, seed, crate::schemas::binary_schemas()).expect("a figures opening");
         let runtime = temper_service::WorkerRuntime {
             reach: Err(b"stock fence not prepared".as_slice().into()),
             root,
@@ -85,8 +86,15 @@ impl Taking {
         let WorkerStart { mut part, files, runtime, seed } = self.startup.take().expect("start the worker once");
         figures::apply(&mut part, figures)
             .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
-        let service = temper_service::startup::worker_alone(part, &files, &documents::agent(), runtime, seed)
-            .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
+        let service = temper_service::startup::worker_alone(
+            part,
+            &files,
+            &documents::agent(),
+            runtime,
+            seed,
+            crate::schemas::binary_schemas(),
+        )
+        .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
         Some(Worker { service, places, linked: 0 })
     }
 }
@@ -286,6 +294,7 @@ fn engine(disk: &mut Disk, seed: u64) -> temper_service::Service {
         None,
         &document.jig,
         &document.limits,
+        crate::schemas::binary_schemas(),
     )
     .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
     seed_workers(disk, checked.engine_mut(), &seeds, &WORKERS);

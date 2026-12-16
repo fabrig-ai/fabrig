@@ -57,6 +57,7 @@ impl Parser {
                     text,
                     family: Span { start: 0, end: 0 },
                     version: 0,
+                    prepared_family: None,
                     declarations: List::with_capacity(declarations),
                     fields: List::with_capacity(count),
                     tombstones: List::with_capacity(declarations),

@@ -35,7 +35,7 @@ fn fuzzy_every_frame_round_trips_through_the_worker_layout_or_is_refused() -> Re
 fn check_round_trips(seed: u64) {
     let engine = parse(wire::SCHEMA);
     let worker = parse(&richer(&older(wire::SCHEMA)));
-    let mut plans = Plans::new(&[wire::SCHEMA], &List::uncapped()).expect("engine text");
+    let mut plans = Plans::new(&[wire::SCHEMA], &List::uncapped(), &[]).expect("engine text");
     let mut peer = plans.judge(&[stated(&worker)]).expect("different worker layout");
     assert!(!peer.same());
     let mut sent = Shim::new(Mode::Read, &worker, &engine, "FromEngine");
@@ -115,7 +115,7 @@ fn drawn_worker_frames_arrive_whole_or_are_refused() -> Result<(), Case<Infallib
 fn check_receive(seed: u64) {
     let engine = parse(wire::SCHEMA);
     let worker = parse(&richer(wire::SCHEMA));
-    let mut peer = Plans::new(&[wire::SCHEMA], &List::uncapped())
+    let mut peer = Plans::new(&[wire::SCHEMA], &List::uncapped(), &[])
         .expect("engine text")
         .judge(&[stated(&worker)])
         .expect("different worker layout");

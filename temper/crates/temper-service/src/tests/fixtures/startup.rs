@@ -88,7 +88,7 @@ pub fn checked_start(
     setup: Option<&temper_forge_setup::check::Checked>,
 ) -> Result<crate::startup::CheckedStart, crate::startup::Problems> {
     let input = input.configured();
-    crate::startup::checked_start_with_limits(
+    let checked = crate::startup::checked_start_with_limits(
         &input,
         directories,
         files,
@@ -100,7 +100,9 @@ pub fn checked_start(
         None,
         &input.jig,
         &input.own,
-    )
+        super::link_setup::prepared_schemas(),
+    )?;
+    Ok(checked)
 }
 #[expect(clippy::too_many_arguments, reason = "the fixture retains the public check's runtime facts")]
 pub fn check(
@@ -386,6 +388,7 @@ pub fn start_with(
         None,
         &document.jig,
         &document.own,
+        super::link_setup::prepared_schemas(),
     )?;
     crate::startup::from_checked(checked, files, Some(agent), seeds, accounts, Some(runtime), None, None, Box::new([]))
 }

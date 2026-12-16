@@ -16,7 +16,7 @@ fn worker_checkout_capacity_names_stdout_and_its_room_without_an_engine() {
     part.limits.git_component.stdout_bytes = 262_144;
     let mut agent = fixtures::startup_agent();
     agent.host_limits.path_bytes = 4096;
-    let found = crate::startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7)
+    let found = crate::startup::worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[])
         .err()
         .expect("checkout capacity is refused");
     assert_eq!(found.problems.len(), 1);

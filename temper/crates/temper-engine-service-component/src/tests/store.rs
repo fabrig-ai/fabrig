@@ -81,22 +81,11 @@ fn a_reopen_checks_new_limits_only_when_admission_inputs_change() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "the directory fixture supplies static schema texts and sets to real opens"
-)]
+#[expect(clippy::disallowed_methods, reason = "the fixture builds static owner sets with one altered text")]
 fn prepared_binary_texts_keep_the_open_verdict() {
     use jig_protocol_store::{Event, OpenRefusal, Owner, OwnerSets};
 
-    let mut prepared: Vec<skein_codec::schema::Schema> = Vec::new();
-    for family in store::OWNER_SETS.sets.iter().flat_map(|set| set.families) {
-        let text = family.current.as_bytes();
-        if !prepared.iter().any(|schema| schema.text() == text) {
-            prepared.push(skein_codec::schema::parse(text).expect("binary schema"));
-        }
-    }
-    let prepared = Box::leak(prepared.into_boxed_slice());
+    let prepared = fixtures::prepared_schemas();
 
     // The application still has the same family and keys but an unmatched text
     // that cannot be admitted. Borrowing its binary schema instead would hide the refusal.
@@ -110,14 +99,12 @@ fn prepared_binary_texts_keep_the_open_verdict() {
     for (sets, expected) in
         [(store::OWNER_SETS, Ok(())), (refused, Err(OpenRefusal::Set { owner: Owner::Application }))]
     {
-        for schemas in [None, Some(&*prepared)] {
-            let settings = fixtures::start_settings(fixtures::engine(), &[(1, 100)]);
+        for schemas in [&[][..], prepared] {
+            let mut settings = fixtures::start_settings(fixtures::engine(), &[(1, 100)]);
+            settings.schemas = schemas;
             let mut service =
                 crate::Service::engine(settings, &fixtures::seeds(), None, fixtures::forge_runtime()).expect("engine");
             service.owner_sets(sets);
-            if let Some(schemas) = schemas {
-                service.prepared_schemas(schemas);
-            }
             let event = fixtures::directory::Directory::new().open(&mut service.engine.as_mut().expect("engine").store);
             let verdict = if let Event::OpenRefused { why, .. } = event {
                 Err(why)
@@ -125,7 +112,7 @@ fn prepared_binary_texts_keep_the_open_verdict() {
                 let Event::Opened { .. } = event else { panic!("open terminal: {event:?}") };
                 Ok(())
             };
-            assert_eq!(verdict, expected, "prepared={}", schemas.is_some());
+            assert_eq!(verdict, expected, "prepared={}", !schemas.is_empty());
         }
     }
 }
@@ -243,27 +230,29 @@ fn a_forge_row_committed_is_restored_by_the_forge_interval() {
 }
 
 #[test]
-#[expect(clippy::disallowed_methods, reason = "test holds parsed owner texts for the store's static input")]
 fn prepared_schemas_preserve_open_and_seeded_rows() {
     const FORGE: u16 = 1;
     let rows = [forge::Stored::Forge(fixtures::forge_record(FORGE)), forge::Stored::ForgeNumber { last: FORGE }];
     let mut seeded = fixtures::directory::Directory::new();
-    let writes = rows.iter().cloned().map(|row| engine::Write::Save(engine::Record::Forge { row: Box::new(row) }));
-    seeded.seed_with_sets(writes.collect(), None);
+    let mut writes = skein_lib::List::with_capacity(u32::try_from(rows.len()).expect("fixture row count"));
+    for row in &rows {
+        let write = engine::Write::Save(engine::Record::Forge { row: Box::new(row.clone()) });
+        writes.push(write).expect("one write per fixture row");
+    }
+    seeded.seed_with_sets(writes.into_boxed(), None);
 
-    let (root, _, profile) = fixtures::store_limits();
-    let limits = store::limits(&root, &root.forge, &profile).expect("checked store limits");
-    let schemas: &'static [_] = Box::leak(store::OWNER_SETS.prepare());
-    for prepared in [None, Some(schemas)] {
+    for schemas in [&[][..], fixtures::prepared_schemas()] {
         let mut disk = seeded.fork();
-        let mut store = Store::new(&root, &limits, &[], &fixtures::seeds());
-        if let Some(schemas) = prepared {
-            store.prepared_schemas(schemas);
-        }
-        disk.open_limits(&mut store);
+        let mut settings = fixtures::start_settings(fixtures::engine(), &[(1, 100)]);
+        settings.schemas = schemas;
+        let mut service =
+            crate::Service::engine(settings, &fixtures::seeds(), None, fixtures::forge_runtime()).expect("engine");
+        let store = &mut service.engine.as_mut().expect("engine").store;
+        assert!(core::ptr::eq(store.schema_input, schemas), "the store receives the engine's settings slice");
+        disk.open_limits(store);
         for row in &rows {
             let key = forge::stored_key(row);
-            let Some(Row::Application { key: found, value }) = disk.get(&mut store, &key) else {
+            let Some(Row::Application { key: found, value }) = disk.get(store, &key) else {
                 panic!("seeded row for {key:?}");
             };
             assert_eq!(found, temper_protocol_store::keys::encode(&key, u32::MAX).expect("fixture key"));

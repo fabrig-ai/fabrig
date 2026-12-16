@@ -6,7 +6,7 @@ use crate::{Carried, KINDS, Kind, Record, Root, v22};
 use core::fmt::Write;
 use skein_codec::{
     layout::{Mode, Refused},
-    schema::Schema,
+    schema::{self, Schema},
 };
 use skein_lib::{Buffer, List, Reader, Rng};
 
@@ -44,7 +44,7 @@ fn roots() -> List<Root> {
 }
 
 fn judge_worker(worker: &Schema) -> Peer {
-    Plans::new(&[crate::SCHEMA], &List::uncapped())
+    Plans::new(&[crate::SCHEMA], &List::uncapped(), &[])
         .expect("current text")
         .judge(&[stated(worker)])
         .expect("worker layout fits")
@@ -65,7 +65,7 @@ fn kind_in(table: &List<skein_channel::Kind>, number: u16) -> Option<skein_chann
 
 #[test]
 fn equal_layouts_do_not_parse_worker_texts_or_convert_values() {
-    let mut plans = Plans::new(&TEXTS, &roots()).expect("engine texts");
+    let mut plans = Plans::new(&TEXTS, &roots(), &[]).expect("engine texts");
     let engine = TEXTS.map(parse);
     let mut theirs = engine.each_ref().map(stated);
     for wire in &mut theirs {
@@ -148,7 +148,7 @@ fn keep_gaps_follow_value_type_order_not_wire_or_root_order() {
     for &(carried, declaration, _) in CARRIED.iter().rev() {
         roots.push(Root { carried, wire: "jig-test-app", declaration }).expect("one root per part");
     }
-    let gaps = Plans::new(&[APP, crate::SCHEMA, smith_charter::SCHEMA, smith_transcript::SCHEMA], &roots)
+    let gaps = Plans::new(&[APP, crate::SCHEMA, smith_charter::SCHEMA, smith_transcript::SCHEMA], &roots, &[])
         .expect("engine texts")
         .judge(&worker.each_ref().map(stated))
         .expect("worker layout fits")
@@ -175,7 +175,7 @@ fn agent_without_speed() -> (Peer, Schema, Schema) {
     let older = replace(&older, "record Speed { name: text 32 also: list 2 text 32 prices: Prices }\n", "");
     let older = parse(&older);
     let current = parse(smith_charter::SCHEMA);
-    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped(), &[])
         .expect("engine texts")
         .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
         .expect("worker layout fits");
@@ -340,7 +340,7 @@ fn field_rule_layouts(also_remove: Option<&str>) -> (Peer, Schema, Schema, smith
     }
     let older = parse(&older);
     let current = parse(smith_charter::SCHEMA);
-    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+    let peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped(), &[])
         .expect("engine texts")
         .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
         .expect("worker layout fits");
@@ -362,7 +362,7 @@ fn an_older_agent_keeps_only_charters_without_conversation() {
     const WORDS: &[u8] = b"the worker's layout cannot keep smith-charter Charter.conversation: field";
     let older = parse(&replace(smith_charter::SCHEMA, "    conversation: bool = false\n", ""));
     let current = parse(smith_charter::SCHEMA);
-    let mut peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped())
+    let mut peer = Plans::new(&[crate::SCHEMA, smith_charter::SCHEMA], &List::uncapped(), &[])
         .expect("engine texts")
         .judge(&[stated(&parse(crate::SCHEMA)), stated(&older)])
         .expect("worker layout fits");
@@ -399,7 +399,7 @@ fn cached_kind_bounds_follow_the_supplied_limits() {
     const ASK_BYTES: u32 = 5;
     // Ask has three u64 fields and a u32 length before its bytes.
     const ASK_BOUND: u32 = 3 * 8 + 4 + ASK_BYTES;
-    let mut plans = Plans::new(&[crate::SCHEMA], &List::uncapped()).expect("engine text");
+    let mut plans = Plans::new(&[crate::SCHEMA], &List::uncapped(), &[]).expect("engine text");
     let worker = parse(crate::SCHEMA);
     let peer = plans.judge(&[stated(&worker)]).expect("same worker layout");
     plans.fit_table(&peer, &LIMITS).expect("prime the cache");
@@ -472,7 +472,7 @@ fn nested_values_cross_at_each_owners_layout_and_in_their_direction() {
     let app = replace(&app, "engine_note: u8 = 7", "worker_note: u16 = 8");
     let theirs =
         [parse(&samples::older(crate::SCHEMA)), parse(TEXTS[1]), parse(&charter), parse(&transcript), parse(&app)];
-    let mut peer = Plans::new(&TEXTS, &roots())
+    let mut peer = Plans::new(&TEXTS, &roots(), &[])
         .expect("engine texts")
         .judge(&theirs.each_ref().map(stated))
         .expect("all plans derive");
@@ -559,7 +559,7 @@ fn refusing_a_value_names_the_source_part_and_clears_output() {
     reason = "a test assembles refusal texts independently of their formatter"
 )]
 fn opening_refuses_the_first_bad_wire_in_engine_order_with_its_words() {
-    let mut plans = Plans::new(&TEXTS, &roots()).expect("engine texts");
+    let mut plans = Plans::new(&TEXTS, &roots(), &[]).expect("engine texts");
     let engine = TEXTS.map(parse);
     let [jig, pieces, charter, transcript, app] = engine.each_ref().map(stated);
     let malformed = Theirs { layout: [0; 32], text: b"family smith-charter 5\n@", ..charter };
@@ -603,7 +603,7 @@ fn opening_refuses_the_first_bad_wire_in_engine_order_with_its_words() {
 
 #[test]
 fn a_missing_default_refuses_read_but_not_keep_at_opening() {
-    let mut plans = Plans::new(&[smith_charter::SCHEMA], &List::uncapped()).expect("engine charter text");
+    let mut plans = Plans::new(&[smith_charter::SCHEMA], &List::uncapped(), &[]).expect("engine charter text");
     let retyped = parse(&replace(smith_charter::SCHEMA, "instructions: text 262144", "instructions: u32"));
     let refused = plans.judge(&[stated(&retyped)]).expect_err("retype is not derived");
     assert_eq!(&*refused, b"wire smith-charter Charter: no plan to the worker: retyped at Charter.instructions");
@@ -669,7 +669,7 @@ fn the_workers_table_uses_worker_tags_and_known_limit_names() {
     assert_eq!(&*refusal.read(), b"jig-worker-wire FromWorker.worker_only: variant");
 
     let lacks_limit = replace(&worker, "worker_note: u32 = 19", "worker_note: option list 3 bytes 4");
-    let mut plans = Plans::new(&TEXTS, &roots()).expect("engine texts");
+    let mut plans = Plans::new(&TEXTS, &roots(), &[]).expect("engine texts");
     let schemas = [parse(&lacks_limit), parse(TEXTS[1]), parse(TEXTS[2]), parse(TEXTS[3]), parse(TEXTS[4])];
     let refused = plans.judge(&schemas.each_ref().map(stated)).expect_err("unknown limit at one option's value");
     assert_eq!(
@@ -698,7 +698,7 @@ fn per_wire_cache_is_keyed_by_text_and_evicts_the_least_recently_seen() {
     }
     let first = stated(workers.get(0).expect("first worker"));
     let second = stated(workers.get(1).expect("second worker"));
-    let mut plans = Plans::new(&[APP], &roots).expect("one engine text");
+    let mut plans = Plans::new(&[APP], &roots, &[]).expect("one engine text");
     assert_ne!(first.layout, stated(&parse(APP)).layout);
     assert_eq!(first.layout, second.layout, "comments do not change the layout");
     for index in 0..MAX_TEXTS {
@@ -734,13 +734,14 @@ fn written_passes_use_the_value_layout_and_cache_both_sides_by_text() {
     let theirs = stated(&worker);
     assert_ne!(theirs.layout, layout);
     for entries in [List::uncapped(), List::from_boxed(Box::new([crate::Written { layout: theirs.layout, ..entry }]))] {
-        let bad = Plans::with_written(&[ENGINE], &roots, &entries).expect("engine text").judge(&[theirs]);
+        let bad = Plans::with_written(&[ENGINE], &roots, &entries, &[]).expect("engine text").judge(&[theirs]);
         assert_eq!(
             &*bad.expect_err("no entry of the value layout"),
             b"wire written-layout-test Value: no plan to the worker: retyped at Value.n"
         );
     }
-    let mut plans = Plans::with_written(&[ENGINE], &roots, &List::from_boxed(Box::new([entry]))).expect("engine text");
+    let mut plans =
+        Plans::with_written(&[ENGINE], &roots, &List::from_boxed(Box::new([entry])), &[]).expect("engine text");
     for _ in 0_u32..2 {
         let peer = plans.judge(&[theirs]).expect("written pass admits the worker");
         assert!(peer.gaps().is_empty());
@@ -765,6 +766,41 @@ fn written_passes_use_the_value_layout_and_cache_both_sides_by_text() {
 }
 
 #[test]
+fn prepared_and_fresh_engine_texts_refuse_bad_inputs_with_the_same_words() {
+    const CUT_SHORT: &str = "family jig-test-app 1\nrecord Down {";
+    static SCHEMAS: std::sync::OnceLock<Box<[Schema]>> = std::sync::OnceLock::new();
+    let schemas = SCHEMAS.get_or_init(|| schema::prepare(&[APP, CUT_SHORT]));
+    let root = Root { carried: Carried::Items, wire: "jig-test-app", declaration: "Down" };
+    let entry = crate::Written { wire: root.wire, declaration: root.declaration, layout: [3; 32] };
+    for (text, roots, written, words) in [
+        (CUT_SHORT, List::uncapped(), List::uncapped(), b"the engine's wire text does not parse at line 2".as_slice()),
+        (
+            APP,
+            List::from_boxed(Box::new([Root { wire: "unspoken", ..root }])),
+            List::uncapped(),
+            b"wire unspoken: the engine's root names an unspoken wire",
+        ),
+        (
+            APP,
+            List::from_boxed(Box::new([Root { declaration: "Missing", ..root }])),
+            List::uncapped(),
+            b"wire jig-test-app Missing: no plan to the worker: no such root at Missing",
+        ),
+        (
+            APP,
+            List::from_boxed(Box::new([root])),
+            List::from_boxed(Box::new([entry, entry])),
+            b"wire jig-test-app: written entry stated twice for Down",
+        ),
+    ] {
+        for prepared in [&[][..], schemas.as_ref()] {
+            let error = Plans::with_written(&[text], &roots, &written, prepared).expect_err("invalid engine input");
+            assert_eq!(error.as_ref(), words);
+        }
+    }
+}
+
+#[test]
 fn written_entries_require_spoken_text_with_a_unique_declaration_and_layout() {
     let entry = crate::Written { wire: "jig-test-app", declaration: "Down", layout: [3; 32] };
     let known = parse(APP);
@@ -781,7 +817,7 @@ fn written_entries_require_spoken_text_with_a_unique_declaration_and_layout() {
         (List::from_boxed(Box::new([entry, crate::Written { layout: [4; 32], ..entry }])), true),
     ] {
         assert_eq!(crate::written_present(&spoken, &entries), valid);
-        assert_eq!(Plans::with_written(&[APP], &List::uncapped(), &entries).is_ok(), valid);
+        assert_eq!(Plans::with_written(&[APP], &List::uncapped(), &entries, &[]).is_ok(), valid);
     }
 }
 

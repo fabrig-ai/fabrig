@@ -582,6 +582,7 @@ fn eight_slot_start(input: &fixtures::Start) -> Result<crate::startup::CheckedSt
         None,
         &input.jig,
         &input.own,
+        &[],
     )
 }
 #[test]
@@ -916,6 +917,7 @@ fn a_standalone_check_reserve_shortfall_prepares_with_one_warning() {
         None,
         &document.jig,
         &document.own,
+        &[],
     )
     .expect("a charter shortfall is a warning");
     let mut service = crate::startup::from_checked(

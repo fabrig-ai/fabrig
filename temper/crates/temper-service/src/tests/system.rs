@@ -601,6 +601,7 @@ fn providerless_init() -> crate::Service {
         None,
         &given,
         None,
+        &[],
     )
     .expect("providerless init is admitted");
     let store_profile = checked.engine.jig.limits.store;

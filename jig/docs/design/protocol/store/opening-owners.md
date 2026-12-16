@@ -145,7 +145,11 @@ impl OwnerSets {
   `OwnerSets::prepare`: each distinct text the sets' families name, each
   `current`, parsed once, in the sets'
   order, a text that does not parse left out for the open to refuse as
-  it does. Wherever an open reads a text it takes a supplied schema whose
+  it does, through skein's `schema::prepare`
+  (`skein/docs/design/data/codec/run-time.md`, 1.4). A shell's one slice
+  may hold more of its binary's texts than the sets name, its worker
+  wires' among them (`jig/docs/design/protocol/channel/layouts.md`, 7), made by the same
+  `prepare`: an open reads none it holds no family of. Wherever an open reads a text it takes a supplied schema whose
   whole text equals that text byte for byte, and parses one that no
   supplied schema equals: admission; the registry's planning, for a
   binary's `current` and a stored text alike, the stored bytes checked
@@ -158,8 +162,8 @@ impl OwnerSets {
   none. A shell keeps them only for its binary's constant texts, across
   the opens of its process, never a store's or an open's state: jig's
   test store those of its Skein, Smith and jig sets, and temper's
-  composition those of temper's `OWNER_SETS` (temper's `playground.md`,
-  3). First starts and cold restarts remain real opens. Why: the same
+  composition those of temper's `OWNER_SETS` and its worker wires
+  (`temper/docs/design/protocol/floor.md`, 3). First starts and cold restarts remain real opens. Why: the same
   texts parsed at every open were a seventh to a third of the cost of
   the worlds that open stores most; a copy of a parsed schema costs a
   fraction of its parse, and a match by whole text, not by family and

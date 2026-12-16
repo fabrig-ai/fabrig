@@ -1,6 +1,7 @@
 //! The worker's service and vocabulary (temper/docs/design/protocol/services.md, 5).
 use crate::{Worker, WorkerRuntime, settings, worker_settings};
 use jig_protocol_config::{Problems, What};
+use skein_codec::schema::Schema;
 use skein_io::{
     self as io,
     kernel::{Complete, Fd, Submit},
@@ -22,6 +23,10 @@ pub struct Service {
 // bound of 5,099, independent of the watermark.
 const WORKER_ALONE_QUEUE: u32 = 10_198;
 impl Service {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the worker's service takes its settings, limits, runtime, schemas and environment together"
+    )]
     pub(crate) fn new(
         settings: &settings::Worker,
         limits: &worker_settings::Limits,
@@ -29,10 +34,11 @@ impl Service {
         files: &settings::Files,
         runtime: WorkerRuntime,
         seed: u64,
+        schemas: &[Schema],
         environment: &[crate::startup::worker::application::EnvironmentEntry],
     ) -> Result<Self, Problems> {
         let io_limits = settings.jig.limits.as_ref().expect("checked worker limits").io;
-        let prepared = worker_settings::prepare(settings, agent, limits)?.with_agents_environment(environment);
+        let prepared = worker_settings::prepare(settings, agent, limits, schemas)?.with_agents_environment(environment);
         let worker = Worker::prepared(settings, agent, limits, files, runtime, seed, prepared)?;
         let operations = Process::operations_for(&io_limits, worker.operations())
             .ok_or(worker_settings::problem(b"limits", What::Bound))?;

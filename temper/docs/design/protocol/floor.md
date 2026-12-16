@@ -115,6 +115,28 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   `Service::owner_sets`, called before `adopt_store`, is the test seam
   in `temper-service` and `temper-engine-service-component`: it replaces
   the sets for the next open. Production keeps the binary's sets.
+- **And the binary's schemas, prepared once a process:**
+  `temper_engine_service::store::prepare_schemas` prepares, through
+  skein's `schema::prepare` (`skein/docs/design/data/codec/run-time.md`, 1.4), the
+  `current` text of each family of `OWNER_SETS`, in the sets' order,
+  then jig's wires' (`jig_protocol_worker_wire::TEXTS`) and
+  `temper-worker-wire`'s: the three this table lacks, `jig-worker-wire`,
+  `smith-pieces` and `smith-charter`, join one slice with the store's.
+  Every engine shape prepares it once a process and hands it in the
+  engine's settings, `settings::Engine`'s `schemas`, beside its build
+  name and like it not read from the deployment document: the engine's shell
+  and the box's serve at their start, the playground's composition
+  once a process (`programs::prepared_schemas`), shared by the worlds
+  that compose it, and each of temper's test kits once a process for
+  every service it builds. The engine hands it to its store before it
+  opens (jig's `Store::prepared_schemas`,
+  `jig/docs/design/protocol/store/opening-owners.md`, 1) and to its
+  workers' host and wires (`jig/docs/design/protocol/channel/layouts.md`, 7); a worker's start
+  (`worker_settings::prepare`) takes the wires' texts so from its shell,
+  the worker's service naming no engine crate. A test that opens a store
+  hands it its kit's slice. Nothing a start checks is skipped: the sets'
+  admission, the roots, the written entries and every limit run as with
+  none, and a start given none parses as it did.
 - **`versions` prints the same levels:**
   `jig_protocol_store::levels(&OWNER_SETS)` supplies `level skein 0`,
   `level smith 0`, `level jig 6` and `level temper 14`

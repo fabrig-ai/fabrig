@@ -2,6 +2,9 @@
 
 2026-12-16. Where the design lags or departs from [fast-focused.md](fast-focused.md).
 
+- **Design lags:** 4.1: `skein/docs/design/testing/README.md`, 9 leaves the highs' merge open, and `Highs`' doc
+  in `skein/testing/skein-heap/src/lib.rs` bounds the overcount of today's merge, not of a pass that frees a
+  quarter of the table.
 - **Design lags:** 3.1 and 4.2: `jig/docs/design/protocol/store/opening-owners.md`, 1 lets a shell supply
   prepared schemas to a store's open alone; the worker wire's plans, its spoken versions and each wire's layout
   parse their schemas at each start.

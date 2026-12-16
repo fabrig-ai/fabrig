@@ -261,6 +261,7 @@ pub fn prepare_with_limits(
         git.as_ref().map(|path| path.as_os_str().as_bytes()),
         part,
         &state.in_force,
+        engine::prepared_schemas(),
     );
     let mut start = match start {
         Ok(start) => start,
