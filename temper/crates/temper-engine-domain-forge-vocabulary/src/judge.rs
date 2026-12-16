@@ -9,7 +9,7 @@ use alloc::boxed::Box;
 use skein_lib::List;
 use temper_engine_domain_forge_change as change;
 
-use crate::{ChangeEvidence, Repository, SignOff};
+use crate::{ApprovalKey, ChangeEvidence, Repository, SignOff};
 
 const OWNER: u32 = jig_domain_core_vocabulary::people::Role::Owner.number();
 
@@ -34,7 +34,7 @@ pub enum Criterion {
     /// A way review at its configured freshness and the current spec revision.
     WayGate { number: u64, freshness: Freshness },
     /// Distinct approvals by authenticated people in a project role.
-    Approval { role: u32, people: u32, freshness: Freshness },
+    Approval { key: ApprovalKey, people: u32, freshness: Freshness },
     /// The one owner approval for the `.temper/` guard, including an exact sign-off in temper.
     TemperDirOwner,
 }
@@ -254,7 +254,7 @@ pub fn sign_offs(
     let mut kept = skein_lib::Map::uncapped();
     for criterion in criteria {
         let counted = match *criterion {
-            Criterion::Approval { role, freshness, .. } => approval_count(role, freshness, head, clean, reviews.0).0,
+            Criterion::Approval { key, freshness, .. } => approval_count(key.role, freshness, head, clean, reviews.0).0,
             Criterion::TemperDirOwner => {
                 let (counted, requested) = count_approvals(OWNER, Freshness::Clean, head, clean, reviews.0, reviews.1);
                 if requested.is_some() {
@@ -271,8 +271,14 @@ pub fn sign_offs(
             }
         }
     }
+    first_sign_offs(&kept)
+}
+
+/// The retained part of a landing's sign-offs, by answer time and then person.
+#[must_use]
+pub fn first_sign_offs(kept: &skein_lib::Map<u64, SignOff>) -> Box<[SignOff]> {
     let mut ordered = skein_lib::Map::uncapped();
-    for (_, signed) in &kept {
+    for (_, signed) in kept {
         ordered.insert((signed.at, signed.person), *signed).expect("distinct people");
     }
     let mut signed = List::uncapped();
@@ -322,8 +328,8 @@ pub fn judge(
             gate(u64::from(number), freshness, head, clean, evidence, reviews, false)
         }
         Criterion::WayGate { number, freshness } => gate(number, freshness, head, clean, evidence, reviews, true),
-        Criterion::Approval { role, people, freshness } => {
-            approval(role, people, freshness, head, clean, reviewers.0, evidence.reviews_complete)
+        Criterion::Approval { key, people, freshness } => {
+            approval(key.role, people, freshness, head, clean, reviewers.0, evidence.reviews_complete)
         }
         Criterion::TemperDirOwner => temper_dir_approval(head, clean, reviewers, evidence.reviews_complete).0,
     }
@@ -389,7 +395,11 @@ mod tests {
         let approve = api::Verdict::Approve;
         let first = review(4, 1, head, approve, 10);
         let other = review(7, 2, head, approve, 5);
-        let approval = |role, freshness| Criterion::Approval { role, people: 1, freshness };
+        let approval = |role, freshness| Criterion::Approval {
+            key: crate::ApprovalKey { scope: 0, rule: 1, role },
+            people: 1,
+            freshness,
+        };
         let exact: Box<[_]> = Box::new([approval(1, Freshness::Exact)]);
         let clean_approval: Box<[_]> = Box::new([approval(1, Freshness::Clean)]);
         let mut nine = List::with_capacity(9);

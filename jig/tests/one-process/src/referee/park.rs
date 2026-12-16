@@ -271,7 +271,7 @@ fn finished(rows: &Rows, task: u64, attempt: Option<u64>, report: &[u8]) -> bool
     rows.values().any(|row| matches!(row,
         root::Record::Core(core::Record::Core(CoreRecord::Terminal(terminal)))
         if terminal.task == task && attempt.is_none_or(|attempt| terminal.attempt == attempt)
-            && matches!(&terminal.end, End::Finished { result: TaskResult::Report { words }, .. } if words.as_ref() == report)))
+            && matches!(&terminal.end, End::Finished { result: TaskResult::Report { words , .. }, .. } if words.as_ref() == report)))
 }
 
 fn withheld(turn: &smith_channel::Turn) -> Result<Option<Box<[u8]>>, String> {

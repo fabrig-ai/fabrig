@@ -321,6 +321,7 @@ fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
                 &mut world,
                 &run,
                 tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
                     code: 2,
                     fields: Box::new([]),
                     words: b"Please add a data retention check.".as_slice().into(),
@@ -425,6 +426,7 @@ fn configured_world_with_storage(defaults: &jig_domain_core::settings::Defaults,
                 },
                 ci: false,
                 up_to_date: false,
+                pull_request: true,
                 gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
                 approvals: Box::new([]),
             }])),
@@ -598,6 +600,7 @@ pub(super) fn produce_head(
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             connector,
             kind,
             resource: forge_top::tag(row.repository.forge, row.repository.repository),
@@ -619,7 +622,12 @@ pub(super) fn approve(world: &mut World, run: &engine::Assignment) {
     finish_run(
         world,
         run,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"Approved".as_slice().into(),
+        },
     );
 }
 
@@ -899,7 +907,11 @@ fn milestone(world: &mut World) {
 
 fn land_goal_branch(world: &mut World, goal: &engine::Assignment, branch: &[u8]) {
     let at = world.assigned.len();
-    finish_run(world, goal, tasks::TaskResult::Report { words: b"The second example is ready.".as_slice().into() });
+    finish_run(
+        world,
+        goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"The second example is ready.".as_slice().into() },
+    );
     let closer = until(world, "the goal's closer", |world| {
         world.store.rows.values().find_map(|record| match record {
             Record::Forge { row } => match row.as_ref() {
@@ -1467,6 +1479,7 @@ approvals = [{ role = 1, people = 1 }]
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: (1..=FLOOR_REVIEWS)
             .map(|number| engine::Gate { number, blocking: false, freshness: engine::Freshness::Clean })
             .collect(),

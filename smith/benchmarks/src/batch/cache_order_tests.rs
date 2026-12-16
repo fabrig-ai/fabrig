@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn logical_calibration_requires_thirty_runs_but_one_suite_triplet_requires_three() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let mut suite = crate::read_suite(&root.join("suites/probes.toml")).expect("cache suite");
     suite.repetitions = 10;
     let result = crate::read_result(&root.join("tests/recorded/results/attempt.json")).expect("fixture");

@@ -78,32 +78,17 @@ pub fn request(
                 break;
             }
         }
-        let text = temper_protocol_member_message::Member {
-            title: &change.title,
-            words: &change.report,
-            change: member.change,
-            pull: member.pull,
-            head,
-            goal: change.goal,
-            head_trailers: trailers,
-        };
-        let message = temper_protocol_member_message::commit_message(
-            &text,
-            temper_protocol_member_message::Kind::Merge { into_main: main },
-        );
-        let squash =
-            temper_protocol_member_message::commit_message(&text, temper_protocol_member_message::Kind::Squash);
+        let messages = member_messages(change, head, member.pull, main, trailers, member_combine);
         members
             .push(PrepareMember {
                 number: u64::try_from(index).ok()?.checked_add(1)?,
                 branch: change.branch.clone(),
                 prefix: member.branch.clone(),
                 head,
-                message,
-                squash,
+                message: messages.message,
+                squash: messages.squash,
                 combine: member_combine,
-                head_trailers: member_combine == Combine::Squash
-                    && temper_protocol_member_message::trailers(&change.report).is_empty(),
+                head_trailers: messages.head_trailers,
             })
             .ok()?;
     }
@@ -117,6 +102,70 @@ pub fn request(
         combine,
         train_upstream: row.landing.round.upstream,
         members: members.into_boxed(),
+    })
+}
+
+struct MemberMessages {
+    message: Box<[u8]>,
+    squash: Box<[u8]>,
+    head_trailers: bool,
+}
+
+fn member_messages(
+    change: &forge::ChangeRow,
+    head: api::Commit,
+    pull: Option<u64>,
+    main: bool,
+    trailers: &[u8],
+    combine: Combine,
+) -> MemberMessages {
+    use temper_protocol_member_message::{Kind, Member, commit_message};
+    let member = Member {
+        title: &change.title,
+        words: &change.report,
+        change: change.task,
+        pull,
+        head,
+        goal: change.goal,
+        head_trailers: trailers,
+    };
+    MemberMessages {
+        message: commit_message(&member, Kind::Merge { into_main: main }),
+        squash: commit_message(&member, Kind::Squash),
+        head_trailers: combine == Combine::Squash
+            && temper_protocol_member_message::trailers(&change.report).is_empty(),
+    }
+}
+
+/// One direct member uses the train's combination and messages (forge/change/direct.md, 3).
+#[must_use]
+pub fn land_request(
+    forge: &forge::Domain,
+    change: &forge::ChangeRow,
+    tip: api::Commit,
+    upstream: Option<api::Commit>,
+) -> Option<forge::jobs::LandRequest> {
+    use forge::jobs::{Land, LandCombine, LandMember, LandRequest};
+    let repository = forge.repository(change.repository)?;
+    let main = change.base == repository.landing;
+    let combine = train_combine(forge, repository.project, main);
+    let head = change.change.state.pinned_head()?;
+    let messages = member_messages(change, head, None, main, b"", combine);
+    Some(LandRequest {
+        branch: change.base.clone(),
+        tip,
+        land: Land::Member(LandMember {
+            change: change.task,
+            head,
+            message: messages.message,
+            squash: messages.squash,
+            combine: match combine {
+                Combine::Merge => LandCombine::Merge,
+                Combine::Squash => LandCombine::Squash,
+            },
+            head_trailers: messages.head_trailers,
+            upstream,
+        }),
     })
 }
 

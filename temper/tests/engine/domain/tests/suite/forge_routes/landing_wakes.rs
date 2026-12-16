@@ -144,7 +144,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     goal_landing::finish_run(
         &mut world,
         &latch,
-        tasks::TaskResult::Report { words: b"Release both".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Release both".as_slice().into() },
     );
     let landing = await_prepare(&mut world);
     parked(&mut world, landing);
@@ -162,7 +162,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     }
     let prefix = member(&world, landing, kept).landed.expect("the first member lands without the held suffix");
     // Give the held member's open pull the forge's new base before the restart comparison.
-    let pull = member(&world, landing, leaving).pull;
+    let pull = member(&world, landing, leaving).pull.expect("member pull");
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: api::Hint { repository: forge_world::REPO, change: api::Change::Item(pull), key: None },
     })));
@@ -253,7 +253,12 @@ fn waiting_review() -> (World, u64, u64, u64, engine::Assignment) {
 }
 
 fn approved() -> tasks::TaskResult {
-    tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() }
+    tasks::TaskResult::Verdict {
+        raised: Box::new([]),
+        code: 1,
+        fields: Box::new([]),
+        words: b"Approved".as_slice().into(),
+    }
 }
 
 fn cancelled_departures(world: &World, change: u64, landing: u64) -> usize {

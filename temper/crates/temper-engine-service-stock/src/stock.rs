@@ -22,7 +22,7 @@ use jig_domain_core::tasks::{
 };
 use jig_domain_core::{
     Charter, CharterPart, ConfiguredPolicy, Model, RunPolicy, Speed, Template, ToolFamilies,
-    settings::{CatalogueModel, Defaults, ModelSource, Setting},
+    settings::{CatalogueModel, Defaults, ModelSource, Setting, charters::CharterLater},
 };
 use skein_lib::{Duration, List, Map, Wall, bytes};
 
@@ -648,17 +648,23 @@ pub(crate) fn checked(llm: &jig_protocol_config::Llm, result_bytes: u32) -> Opti
     for row in &defaults.models {
         if row.number == 8 {
             for charter in &mut defaults.charters {
-                let mut alternatives = List::uncapped();
-                alternatives.push(charter.policy.model.clone()).expect("stock first choice");
-                for alternative in &charter.policy.alternatives {
-                    alternatives.push(alternative.clone()).expect("stock alternatives");
+                prepend_model(&row.model, &mut charter.policy.model, &mut charter.policy.alternatives);
+                if let Some(later) = &mut charter.policy.later {
+                    prepend_model(&row.model, &mut later.model, &mut later.alternatives);
                 }
-                charter.policy.model = row.model.clone();
-                charter.policy.alternatives = alternatives.into_boxed();
             }
         }
     }
     Some(defaults)
+}
+
+fn prepend_model(first: &Model, main: &mut Model, alternatives: &mut Box<[Model]>) {
+    let mut order = List::uncapped();
+    order.push(core::mem::replace(main, first.clone())).expect("stock first choice");
+    for alternative in core::mem::replace(alternatives, Box::new([])) {
+        order.push(alternative).expect("stock alternatives");
+    }
+    *alternatives = order.into_boxed();
 }
 
 #[must_use]
@@ -971,9 +977,37 @@ fn coordinator(models: &[CatalogueModel]) -> Charter {
     value.parts = parts.into_boxed();
     value.policy.waiting = Duration::ZERO;
     value.policy.resume = false;
+    value.policy.later = coordinator_later(models);
     value.policy.shell = false;
     value.wake = COORDINATOR_WAKE;
     value
+}
+
+fn coordinator_later(models: &[CatalogueModel]) -> Option<Box<CharterLater>> {
+    let opus = later_choice(models, OPUS);
+    let astra = later_choice(models, ASTRA);
+    let (model, alternatives): (Model, Box<[Model]>) = match (opus, astra) {
+        (Some(opus), Some(astra)) => (opus, Box::new([astra])),
+        (Some(model), None) | (None, Some(model)) => (model, Box::default()),
+        (None, None) => return None,
+    };
+    Some(Box::new(CharterLater { model, alternatives, subagents: None }))
+}
+
+fn later_choice(models: &[CatalogueModel], name: &[u8]) -> Option<Model> {
+    for row in models {
+        if !row.withdrawn && row.model.name.as_ref() == name {
+            let mut choice = row.model.clone();
+            if offers_effort(&choice, b"high") {
+                choice.effort = Some(bytes::copy_of(b"high"));
+            }
+            if name == ASTRA {
+                choice.speed = Some(bytes::copy_of(STANDARD_SPEED));
+            }
+            return Some(choice);
+        }
+    }
+    None
 }
 
 /// The Triager charter text shared with the playground's home tree.
@@ -1052,6 +1086,7 @@ fn grants() -> Box<[authority::Grant]> {
 const BROUGHT: &[authority::Executor] = &[
     authority::Executor::Charter(17),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::LAND_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),
@@ -1080,6 +1115,7 @@ pub const DELEGATED_EXECUTORS: &[authority::Executor] = &[
     authority::Executor::Job(3),
     authority::Executor::Job(4),
     authority::Executor::Job(temper_engine_domain_forge::FINISH_KIND),
+    authority::Executor::Job(temper_engine_domain_forge::LAND_KIND),
     authority::Executor::Job(temper_engine_domain_forge::HEAD_KIND),
     authority::Executor::Job(temper_engine_domain_forge::WRITE_KIND),
     authority::Executor::Procedure(temper_engine_domain_forge::PUBLISH_WAYS_CODE),

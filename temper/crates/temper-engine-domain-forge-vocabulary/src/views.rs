@@ -308,6 +308,7 @@ impl Document {
                     .saturating_add(panel.branch.len())
                     .saturating_add(panel.landing.len())
                     .saturating_add(panel.approval_bytes())
+                    .saturating_add(panel.compare_bytes())
                     .saturating_add(panel.gates.len().saturating_mul(size_of::<crate::PanelGate>()));
                 if let Some(source) = &panel.source {
                     size = size.saturating_add(source.branch.len());

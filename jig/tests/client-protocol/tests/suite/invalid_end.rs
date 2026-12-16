@@ -127,7 +127,7 @@ fn a_tasks_run_stop_reads_back_through_store_and_client() {
 #[test]
 fn a_contract_invalid_run_end_keeps_its_reason_through_the_link() {
     let end = ended(t::End::Finished {
-        result: t::TaskResult::Verdict { fields: Box::new([]), code: 0, words: Box::new([]) },
+        result: t::TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 0, words: Box::new([]) },
         cancel_delegates: false,
     });
     assert_eq!(

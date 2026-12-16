@@ -567,6 +567,7 @@ impl Decision {
                     .saturating_add(panel.branch.len())
                     .saturating_add(panel.landing.len())
                     .saturating_add(panel.approval_bytes())
+                    .saturating_add(panel.compare_bytes())
                     .saturating_add(size_of_val(panel.gates.as_ref()));
                 if let Some(source) = &panel.source {
                     owned = owned.saturating_add(source.branch.len());

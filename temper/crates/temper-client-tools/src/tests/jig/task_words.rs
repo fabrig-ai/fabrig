@@ -36,8 +36,15 @@ fn part() -> c::Part {
 }
 fn ended(mut task: c::Task, ending: c::Ending, value: Option<c::ResultValue>) -> c::ReadResult {
     task.chip.phase = c::Phase::Ended;
-    let result =
-        c::Result { task: task.chip.clone(), ending, value, at: None, details: None, acts: List::with_capacity(0) };
+    let result = c::Result {
+        task: task.chip.clone(),
+        ending,
+        value,
+        raised: c::Text::empty(),
+        at: None,
+        details: None,
+        acts: List::with_capacity(0),
+    };
     task.result = Some(c::TaskResult::Document(Box::new(result.clone())));
     c::ReadResult::Value(c::ReadValue::Ended(Box::new(c::Ended {
         key: c::ObjectKey::Task(task.chip.task),
@@ -1148,6 +1155,7 @@ fn task_result_document_cut_and_ctl_json_budget_are_independent() {
     let words = cleared_words();
     let (engine, mut limits, mut row) = f::source_task(b"Make a change");
     row.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Change {
+        raised: Box::new([]),
         connector: FORGE,
         kind: 1,
         resource: 1,
@@ -1219,6 +1227,7 @@ const KEPT_REPORT: &[u8] = concat!(
 fn ended_report_is_readable_beyond_task_show_preview() {
     let (engine, limits, mut row) = f::source_task(b"Finish the goal");
     row.phase = jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+        raised: Box::new([]),
         words: Box::from(KEPT_REPORT),
     }));
     row.ended_at = Some(Wall::EPOCH);
@@ -1368,6 +1377,7 @@ fn ended_person(mut person: c::PersonTask, details: Option<Box<c::ResultDetails>
     person.task.phase = c::Phase::Ended;
     person.acts = List::with_capacity(0);
     let result = c::Result {
+        raised: c::Text::empty(),
         task: person.task.clone(),
         ending: c::Ending::Done,
         value: None,

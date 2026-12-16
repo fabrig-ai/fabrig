@@ -19,6 +19,9 @@ pub fn panel(task: u64, step: w::Step) -> w::ChangePanel {
             .expect("bounded gates");
     }
     w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,

@@ -397,6 +397,8 @@ pub(super) fn encode_result(value: &jig_client::contract::Result, out: &mut Enco
         }
         None => out.null(),
     }
+    out.key(b"raised");
+    super::results::encode_raised(&value.raised, out, budget);
     out.key(b"at");
     match &value.at {
         Some(item_2) => {

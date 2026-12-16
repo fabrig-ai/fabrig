@@ -73,6 +73,38 @@ fn each_step_supplies_its_slot_line_and_held_word() {
     }
 }
 #[test]
+fn a_panel_reports_direct_mode() {
+    for direct in [true, false] {
+        let parts = w::ChangePanel { direct, ..p::panel(17, w::Step::Gating) };
+        let state = crate::forge::panel::State::Shown(Box::new(parts));
+        assert_eq!(change::shown(&state).unwrap().direct(), direct);
+    }
+}
+
+#[test]
+fn a_panel_exposes_its_heads_checks() {
+    let checks = w::HeadChecks { head: [3; 32], finish: w::FinishCheck::NoHook, base: Some([2; 32]) };
+    for checks in [Some(checks), None] {
+        let parts = w::ChangePanel { checks: checks.clone(), ..p::panel(17, w::Step::Gating) };
+        let state = crate::forge::panel::State::Shown(Box::new(parts));
+        assert_eq!(change::shown(&state).unwrap().checks(), checks.as_ref());
+    }
+}
+
+#[test]
+fn a_panel_exposes_its_comparison() {
+    let mut files = List::with_capacity(1);
+    files.push(b"lib.rs".as_slice().into()).unwrap();
+    let compare =
+        w::Compare { base: [2; 32], address: b"https://forge.example/compare".as_slice().into(), files, changed: 4 };
+    for compare in [Some(compare), None] {
+        let parts = w::ChangePanel { direct: true, compare: compare.clone(), ..p::panel(17, w::Step::Gating) };
+        let state = crate::forge::panel::State::Shown(Box::new(parts));
+        assert_eq!(change::shown(&state).unwrap().compare(), compare.as_ref());
+    }
+}
+
+#[test]
 fn a_panel_supplies_its_outbox_wait_phrase() {
     for (wait, expected) in [(Some(w::ChangeWait::OutboxRoom), Some(W::OutboxRoom)), (None, None)] {
         let mut parts = p::panel(17, w::Step::Opening);

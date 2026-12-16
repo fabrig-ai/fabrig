@@ -8,7 +8,7 @@ from `temper/docs/design/draft/hint-backstop.md`, 3, 4, 5, 7, 9 and 12,
 and revised the same day from its 6 for findings, the first connector
 owner: a brief lists what its task holds, and its lines offer it.
 A holding's deferral is `deferrals.md`'s; a question's credit, answer,
-bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
+bound and pass-up stay `inbox.md`, 1's and `lifecycle-endings.md`,
 1's; the stuck walk is `stuck.md`'s.
 
 ## 1. In one page
@@ -59,7 +59,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
     `proposal P of person N` or `escalation of task T`, each task it
     waits at a generation told apart by where it is kept, as a
     question's;
-  - *jig's kept words* (`messages.md`, 2, *Kept, they are held*): a
+  - *jig's kept words* (`inbox.md`, 1, *Kept, they are held*): a
     directing words message, a kept answer or a delegate's kept failed
     result, its subject `message M`, one generation;
   - *a connector*: the subject is its own bytes, the generation its own
@@ -74,7 +74,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
   - *refused:* a holder that is not a live agent task; a subject or a
     line outside its bounds; a holder already holding
     `tasks.inbox_messages` live connector holdings, as unanswered
-    question positions are bounded (`messages.md`, 2). jig keeps
+    question positions are bounded (`inbox.md`, 1). jig keeps
     nothing of a refused `hold`, and its owner hears `refused` in the
     same decision (8);
   - *a later generation* than the one jig keeps for that subject at that
@@ -113,14 +113,14 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
   the current entry afresh, by the same number.
 - **Its words:** `You hold SUBJECT: LINE`, the subject and line as its
   owner gave them. Its kind is a projected message kind of its own,
-  `holding`, read as a passed-up question's entry is (`messages.md`, 2,
+  `holding`, read as a passed-up question's entry is (`inbox.md`, 1,
   *Entries are read as messages are*): taking no inbox room, always
   offered whatever the run's parts, its kind `news` among the run's
   reasons (`messages.md`, 6).
 - **The page.** A run's start carries the pending reminder and met
   entries first (`deferrals.md`, 5), then the waiting messages and
   holding entries in number order, oldest first, as many as the run's
-  inbox takes (`messages.md`, 2, *Carried whole and read oldest
+  inbox takes (`inbox.md`, 1, *Carried whole and read oldest
   first*): that is the page. An entry past it is not offered, so it
   stays unheard by the page; it is relayed as room frees, or carried by
   the next run. A summary, a count, the brief's waiting section, and
@@ -155,7 +155,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 
 - **Heard:** a committed fence of an attempt of the holder takes the
   holding's current entry by its number among the attempt's exact
-  offers (`messages.md`, 2); for an entry its brief's *What you hold*
+  offers (`inbox.md`, 1); for an entry its brief's *What you hold*
   line named (3), any committed fence of that attempt takes it, the
   brief coming before every read. Only what the offer named counts: an
   entry of an earlier generation credits nothing; a start cut short, an
@@ -185,7 +185,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **Settled** by its owner's own act on the work, in one decision that
   also retires the holding's entries, its offer, reminder and met entry,
   and disarms its deferral's condition (`deferrals.md`, 3): a question
-  answered (`messages.md`, 2); a connector holding's `settle`. A fence
+  answered (`inbox.md`, 1); a connector holding's `settle`. A fence
   that commits after a settle takes the entry its attempt was offered
   and reopens nothing: no holding comes back and no receipt is sent. A
   settle after the receipt still ends the holding.
@@ -242,7 +242,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
 - **Its words:** a question's as `deferrals.md`, 5 gives them; a
   connector holding's `You heard SUBJECT and left it: settle it or defer
   it.`, from the same sender as its entry; a proposal's, an escalation's
-  and a kept message's as `proposals.md`, 7 and `messages.md`, 2 give
+  and a kept message's as `proposals.md`, 7 and `inbox.md`, 1 give
   them.
 
 ## 7. Questions as holdings
@@ -256,7 +256,7 @@ bound and pass-up stay `messages.md`, 2's and `lifecycle-endings.md`,
   judges, then at the 30-minute pace until the bound passes the
   question up.
 - **Kept as theirs:** who may answer, the asker's credit, the room an
-  answer keeps, the bound and pass-up (`messages.md`, 2), the stuck
+  answer keeps, the bound and pass-up (`inbox.md`, 1), the stuck
   walk's edges and the question rule (`stuck.md`, 2 to 4).
 - **A party holds none,** as `deferrals.md`, 2 says.
 

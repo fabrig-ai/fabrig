@@ -17,6 +17,7 @@ fn check_lines_name_decoded_count_and_undecodable_places() {
             end: None,
             restored: true,
             catching_up: Box::new([]),
+            later_changes: Box::new([]),
             done: true,
             open_failure: None,
         };
@@ -37,6 +38,7 @@ fn check_lines_name_decoded_count_and_undecodable_places() {
                 end: None,
                 restored: false,
                 catching_up: Box::new([]),
+                later_changes: Box::new([]),
                 done: true,
                 open_failure: None,
             };
@@ -120,6 +122,58 @@ fn opening_report_names_elapsed_milliseconds_and_each_forges_remaining_work() {
     let (text, code) = lines("temper-box", &report, &directories(), b"/checkpoint");
     assert_eq!(code, 1);
     assert!(!text.contains("opened in") && !text.contains("would catch up"), "{text}");
+}
+
+#[test]
+fn opening_report_places_charter_later_changes_between_forges_and_workers() {
+    use jig_domain_core::{Model, settings::charters::CharterLater};
+
+    let mut report = rehearsal();
+    report.restored = true;
+    report.catching_up = Box::new([(1, None)]);
+    let phase = Box::new(CharterLater {
+        model: Model {
+            name: b"claude-opus-5-5".as_slice().into(),
+            effort: Some(b"high".as_slice().into()),
+            ..Model::hole()
+        },
+        alternatives: Box::new([
+            Model {
+                name: b"gpt-6.2-astra".as_slice().into(),
+                effort: Some(b"high".as_slice().into()),
+                speed: Some(b"standard".as_slice().into()),
+                ..Model::hole()
+            },
+            Model { name: b"gpt-6.2-sol".as_slice().into(), ..Model::hole() },
+        ]),
+        subagents: None,
+    });
+    report.later_changes = Box::new([
+        LaterChange {
+            number: 5,
+            replaces: ReplacedModels::Both,
+            use_of_later: UseOfLater::Takes { phase, rest: true },
+        },
+        LaterChange { number: 11, replaces: ReplacedModels::Model, use_of_later: UseOfLater::Resumes },
+    ]);
+    for binary in ["temper-box", "temper-engine"] {
+        let (text, code) = lines(binary, &report, &directories(), b"/checkpoint");
+        assert_eq!(code, 0);
+        assert_eq!(
+            text,
+            format!(
+                "{binary} upgrade: whole rehearsal/tool time: 1000000000 ns\n\
+                 {binary} upgrade: registry commit, jobs and restores pass; opened in 1000 ms\n\
+                 {binary} upgrade: forge 1 would catch up: nothing\n\
+                 {binary} upgrade: charter 5: its overlay replaces model, alternatives; its later runs will take the new default's later: claude-opus-5-5 high, gpt-6.2-astra high, gpt-6.2-sol, then the rest\n\
+                 {binary} upgrade: charter 11: its overlay replaces model; the new default's later is not taken: its runs resume\n{}",
+                COMPATIBLE.replace("temper-box", binary)
+            )
+        );
+        let (workers, code) = workers_lines(binary, &report, &directories(), b"/checkpoint");
+        assert_eq!(code, 0);
+        assert!(!workers.contains("charter"), "{workers}");
+    }
 }
 
 #[test]
@@ -665,7 +719,7 @@ fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
         format!(
-            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways) and 9 (trial); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }
@@ -687,8 +741,9 @@ fn all_job_shortfalls_come_before_layout_gaps() {
              temper-box upgrade: worker w1 must restart: job kind 7 (write): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 8 (publish ways): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 9 (trial): it runs none\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways) and 9 (trial); this binary's temper-worker-wire is at {hex}\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways) and 9 (trial); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+             temper-box upgrade: worker w1 must restart: job kind 10 (land): it runs none\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }

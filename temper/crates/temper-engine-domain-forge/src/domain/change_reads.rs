@@ -187,6 +187,9 @@ pub(super) fn base(
 
 pub(super) fn pull(d: &mut Domain, env: &Env<Limits>, pending: &PendingStep, out: &mut Queue<Request>) -> Judgement {
     let row = d.changes.get(&pending.task).expect("live step");
+    if row.direct {
+        return Judgement::Read;
+    }
     let Some(name) = writes::branch(&env.limits, row.repository, &row.branch) else { return Judgement::Read };
     let recovery = recovery(&row.change.state);
     let reopening = recovery == Recovery::Reopening || recovery == Recovery::Recreating;

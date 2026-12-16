@@ -54,6 +54,7 @@ fn config(seed: u64) -> engine::Config {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         pattern: jig_domain_authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: jig_domain_authority::Last::Open(Box::default()),
@@ -127,7 +128,8 @@ impl World {
             if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
                 self.store.rows.get(&key)
             {
-                let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) = &row.phase else {
+                let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) = &row.phase
+                else {
                     panic!("landing completed with a report: {:?}", row.phase);
                 };
                 break words.clone();

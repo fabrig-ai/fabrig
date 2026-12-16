@@ -113,6 +113,7 @@ fn a_silent_reset_holds_at_its_original_read_bound_after_restart() {
         next: 3,
         entries: Box::new([
             Written {
+                delivery: None,
                 copy: None,
                 order: 1,
                 operation: writes::Operation::Push { before: None, after: OLD },
@@ -120,6 +121,7 @@ fn a_silent_reset_holds_at_its_original_read_bound_after_restart() {
                 state: WriteState::Confirmed,
             },
             Written {
+                delivery: None,
                 copy: None,
                 order: 2,
                 operation: writes::Operation::Push { before: Some(OLD), after: HEAD },

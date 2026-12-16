@@ -610,7 +610,7 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
         temper_worker_domain::wire::Ask::Landed { head: field_000000 } => temper_protocol_worker_wire::v1::Ask::Landed(temper_protocol_worker_wire::v1::Head {
             head: *field_000000
         }),
-        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006, documents_parent: field_000007, claims: field_000008 } => temper_protocol_worker_wire::v1::Ask::Admit(temper_protocol_worker_wire::v1::Admit {
+        temper_worker_domain::wire::Ask::Admit { tag: field_000000, branch: field_000001, expected: field_000002, commit: field_000003, offer: field_000004, rewind: field_000005, documents: field_000006, documents_parent: field_000007, claims: field_000008, merge_base: field_000009, finish_hook: field_000010 } => temper_protocol_worker_wire::v1::Ask::Admit(Box::new(temper_protocol_worker_wire::v1::Admit {
             tag: *field_000000,
             branch: field_000001.clone(),
             expected: match field_000002 {
@@ -649,8 +649,16 @@ pub fn ask_to_record(value: &temper_worker_domain::wire::Ask) -> Result<temper_p
                     Some(converted)
                 }
                 None => None,
-            }
-        }),
+            },
+            merge_base: match field_000009 {
+                Some(item) => {
+                    let converted = *item;
+                    Some(converted)
+                }
+                None => None,
+            },
+            finish_hook: *field_000010
+        })),
         temper_worker_domain::wire::Ask::Documents(held) => temper_protocol_worker_wire::v1::Ask::Documents(documents_end_to_record(held)),
         temper_worker_domain::wire::Ask::CheckOfferWay { tag: field_000000, branch: field_000001, way: field_000002 } => temper_protocol_worker_wire::v1::Ask::CheckOfferWay(temper_protocol_worker_wire::v1::CheckOfferWay {
             tag: *field_000000,

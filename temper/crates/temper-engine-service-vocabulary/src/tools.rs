@@ -350,10 +350,13 @@ pub fn settled(answer: core::SettledAnswer) -> host::Relayed {
 ///
 /// # Errors
 /// Returns an output that still needs a protocol component to act on it.
-pub fn send_host(delivery: Box<engine::HostDelivery>) -> Result<(Token, host::LinkDown), Box<engine::HostDelivery>> {
+pub fn send_host(
+    delivery: Box<engine::HostDelivery>,
+    message_bytes: usize,
+) -> Result<(Token, host::LinkDown), Box<engine::HostDelivery>> {
     match *delivery {
         engine::HostDelivery::Message { channel, run, attempt, word } => {
-            Ok((channel, temper_engine_domain_translate::message(run, attempt, &word)))
+            Ok((channel, temper_engine_domain_translate::message(run, attempt, &word, message_bytes)))
         }
         engine::HostDelivery::Answer { channel, task, attempt, name, call } => Ok((
             channel,

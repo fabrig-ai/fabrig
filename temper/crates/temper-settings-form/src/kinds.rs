@@ -309,7 +309,10 @@ fn goal(d: &Decoder<'_>, at: u32) -> Result<w::TemplateGoal, Error> {
     .or(Err(error(b"", b"wire value bound")))
 }
 fn rule(d: &Decoder<'_>, at: u32) -> Result<w::LandingRule, Error> {
-    let fields = d.object(at, &[b"pattern", b"enforce", b"ci", b"up_to_date", b"gates", b"approvals", b"sets"])?;
+    let fields = d.object(
+        at,
+        &[b"pattern", b"enforce", b"ci", b"up_to_date", b"gates", b"approvals", b"sets", b"pull_request"],
+    )?;
     let pattern = match pattern(d, field(&fields, b"pattern")?) {
         Ok(value) => value,
         Err(why) => return Err(why.at(b"pattern")),
@@ -346,6 +349,11 @@ fn rule(d: &Decoder<'_>, at: u32) -> Result<w::LandingRule, Error> {
             gates,
             approvals,
             sets: rule_sets(d, optional(&fields, b"sets"))?,
+            pull_request: if optional(&fields, b"pull_request").is_some() {
+                boolean(d, &fields, b"pull_request")?
+            } else {
+                true
+            },
         };
         match value.encode(&d.kinds) {
             Ok(_) => Ok(value),
@@ -641,6 +649,8 @@ fn render_rule(value: &w::LandingRule, out: &mut Encoder) {
     out.boolean(value.ci);
     out.key(b"up_to_date");
     out.boolean(value.up_to_date);
+    out.key(b"pull_request");
+    out.boolean(value.pull_request);
     out.key(b"gates");
     out.array_start();
     for gate in &value.gates {

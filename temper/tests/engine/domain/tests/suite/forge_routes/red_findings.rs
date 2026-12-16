@@ -256,7 +256,11 @@ fn the_goal_closers_landing_and_a_late_red_name_the_same_draft() {
         goal_closer::add_change(&mut world, &goal, &branch, 93, b"failures", b"done");
         let head = branch_tip(&mut world, &branch);
         goal_landing::status(&mut world, head, raw::Check::Passed);
-        goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+        goal_landing::finish_run(
+            &mut world,
+            &goal,
+            tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+        );
         until(&mut world, LANDING_TICKS, "goal made its closer", |world| task(world, goal.task).closer.is_some());
         let closer = task(&world, goal.task).closer.expect("goal made its closer");
         let landing = goal_closer::wait_landing(&mut world, closer);
@@ -467,7 +471,7 @@ fn finish_goal_with_landings(world: &mut World, goal: &engine::Assignment) {
         goal.attempt,
         5,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Landed on main".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Landed on main".as_slice().into() },
             cancel_delegates: true,
         },
         engine::Parts::none(),

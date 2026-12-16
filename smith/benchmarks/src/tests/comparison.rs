@@ -333,7 +333,7 @@ fn a_suite_without_codex_compares_against_its_named_reference() {
     suite.arms = ["smith", "codex"]
         .map(|name| crate::Arm::Override { name: name.into(), smith: std::collections::BTreeMap::new() })
         .into();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let models = crate::read_model_tiers(&root.join("agents/models.toml")).expect("models");
     let tasks = super::sample_catalogue();
     let missing =

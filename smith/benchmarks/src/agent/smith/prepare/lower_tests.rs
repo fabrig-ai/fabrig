@@ -29,7 +29,7 @@ impl Fixture {
         let guard = Guard::new(&root.join("home"), &root.join("config"), &root.join("state"), &[]).expect("guard");
         let private = crate::isolate::empty(&guard, &root.join("scratch")).expect("private paths");
         crate::run::private_parent(&guard, &private.root.join("smith")).expect("trace parent");
-        let project = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let project = &skein_scratch::paths::package();
         let mut pin = crate::read_configuration(&project.join("agents/smith/standard.pin.toml")).expect("pin");
         pin.pin.provider = provider;
         let mut task = crate::read_task(&project.join("tasks/probes/first-request/task.toml")).expect("task");

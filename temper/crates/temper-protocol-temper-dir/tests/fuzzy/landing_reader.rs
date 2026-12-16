@@ -38,7 +38,12 @@ fn fixture(rules: &[LandingRule], landing: &ProjectLanding) -> String {
             quote(value)
         )
         .unwrap();
-        writeln!(text, "enforce = {}\nci = {}\nup_to_date = {}", rule.enforce, rule.ci, rule.up_to_date).unwrap();
+        writeln!(
+            text,
+            "enforce = {}\nci = {}\nup_to_date = {}\npull_request = {}",
+            rule.enforce, rule.ci, rule.up_to_date, rule.pull_request,
+        )
+        .unwrap();
         let gates = rule
             .gates
             .iter()
@@ -139,11 +144,15 @@ fn rule(rng: &mut Rng) -> LandingRule {
     let segments = core::iter::once(start.into()).chain((0..rng.below(6)).map(|_| word(rng))).collect();
     let value = word(rng);
     let last = if rng.chance(500) { GateLast::Exact(value) } else { GateLast::Open(value) };
+    let enforce = rng.chance(500);
+    let ci = rng.chance(500);
+    let up_to_date = rng.chance(500);
     LandingRule {
         pattern: GatePattern { segments, last },
-        enforce: rng.chance(500),
-        ci: rng.chance(500),
-        up_to_date: rng.chance(500),
+        enforce,
+        ci,
+        up_to_date,
+        pull_request: ci || up_to_date || rng.chance(500),
         sets: Box::default(),
         gates: (0..=u32::try_from(rng.below(3)).unwrap())
             .skip(1)

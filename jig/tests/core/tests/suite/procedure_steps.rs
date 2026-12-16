@@ -397,6 +397,7 @@ fn a_procedure_cancels_its_delegate_with_a_grace_it_finishes_within() {
     assert_eq!(
         row.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"finished in time".as_slice().into(),
         }))
     );
@@ -431,6 +432,7 @@ fn a_procedure_asked_to_finish_by_a_grace_steps_as_on_an_amendment() {
         &mut world,
         procedure,
         core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"finished".as_slice().into(),
         })),
     );
@@ -600,6 +602,7 @@ fn a_kept_procedures_result_refuses_its_whole_step_including_its_message() {
                 words: b"must not arrive".as_slice().into(),
             }]),
             ..core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"done".as_slice().into(),
             }))
         },

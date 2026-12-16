@@ -22,6 +22,7 @@ pub struct Domain {
     pub(crate) copy: crate::copy::Copy,
     pub(crate) pages: crate::pages::Pages,
     pub(crate) forge: forge::Side,
+    pub(crate) terminal_change: crate::terminal_change::Read,
     pub(crate) playground: crate::playground::State,
     pub(crate) playground_restart: crate::playground_restart::Restart,
     pub(crate) client: jig_client::Client,
@@ -72,6 +73,7 @@ fn build(limits: &Limits, seed: u64, kind: Kind) -> Domain {
         zone_minutes: 0,
         copy: crate::copy::Copy::new(),
         pages: crate::pages::Pages::seeded(rng.next_u64()),
+        terminal_change: crate::terminal_change::Read::new(),
         forge: if kind == Kind::Terminal {
             forge::Side::without_playground(&limits.forge, rng.next_u64())
         } else {
@@ -98,6 +100,23 @@ fn build(limits: &Limits, seed: u64, kind: Kind) -> Domain {
     }
 }
 impl Domain {
+    #[must_use]
+    pub fn terminal_change(&self) -> Option<u64> {
+        Some(self.terminal_change.subject()?.task)
+    }
+    #[must_use]
+    pub fn terminal_change_depth(&self) -> u32 {
+        self.terminal_change.depth()
+    }
+    #[must_use]
+    pub const fn terminal_change_refused(&self) -> Option<u64> {
+        self.terminal_change.refused
+    }
+    #[must_use]
+    pub fn terminal_change_task(&self) -> Option<&jig_client::contract::Task> {
+        self.terminal_change.document(&self.client)
+    }
+
     /// A native TUI session reads ordinary projects, not the browser's playground tours.
     #[must_use]
     pub fn for_terminal(limits: &Limits, seed: u64) -> Self {
@@ -298,6 +317,8 @@ pub fn shown(root: &Domain) -> u64 {
     count
         .checked_add(forge::shown(&root.forge))
         .expect("forge shown count fits")
+        .checked_add(root.terminal_change.revision)
+        .expect("change read revision fits")
         .checked_add(root.copy.shown)
         .expect("copy shown count fits")
         .checked_add(root.authorization_revision)

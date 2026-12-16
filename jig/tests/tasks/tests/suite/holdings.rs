@@ -117,7 +117,7 @@ fn stage_end(world: &mut World, end: tasks::End) {
 
 fn finished() -> tasks::End {
     tasks::End::Finished {
-        result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
         cancel_delegates: false,
     }
 }

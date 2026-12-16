@@ -246,7 +246,7 @@ fn finish(world: &mut World, run: &engine::Assignment) {
         run.attempt,
         0,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
             cancel_delegates: false,
         },
         engine::Parts::none(),

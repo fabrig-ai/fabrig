@@ -45,6 +45,7 @@ pub(super) fn goal_world_with_limits(
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
@@ -246,6 +247,7 @@ fn a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Catch up".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -278,7 +280,7 @@ fn a_catch_up_already_contained_ends_with_no_change() {
     else {
         panic!("catch-up ended")
     };
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words })) = &row.phase else {
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words, .. })) = &row.phase else {
         panic!("no change: {:?}", row.phase)
     };
     let commit = forge_top::commit_text(&translate::commit(base));

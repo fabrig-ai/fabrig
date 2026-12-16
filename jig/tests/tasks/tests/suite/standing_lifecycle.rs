@@ -108,19 +108,12 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
     followup.funder = Funder::Task(1);
     followup.authority.budget.spend = 5;
     followup.numbers.budget = 5;
+    let report =
+        |words| End::Finished { result: TaskResult::Report { raised: Box::new([]), words }, cancel_delegates: false };
     let cases = [
-        (
-            End::Finished { result: TaskResult::Report { words: b"done".as_slice().into() }, cancel_delegates: false },
-            b"done".to_vec(),
-        ),
-        (
-            End::Finished { result: TaskResult::Report { words: vec![b'x'; 600].into() }, cancel_delegates: false },
-            vec![b'x'; 512],
-        ),
-        (
-            End::Finished { result: TaskResult::Report { words: straddling.into() }, cancel_delegates: false },
-            vec![b'x'; 511],
-        ),
+        (report(b"done".as_slice().into()), b"done".to_vec()),
+        (report(vec![b'x'; 600].into()), vec![b'x'; 512]),
+        (report(straddling.into()), vec![b'x'; 511]),
         (
             End::Finished {
                 result: TaskResult::Failure { reason: b"failed".as_slice().into() },
@@ -130,7 +123,12 @@ fn standing_finishes_park_with_bounded_words_and_no_followups() {
         ),
         (
             End::FinishedWithFollowups {
-                result: TaskResult::Verdict { code: 0, fields: Box::new([]), words: b"follow".as_slice().into() },
+                result: TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 0,
+                    fields: Box::new([]),
+                    words: b"follow".as_slice().into(),
+                },
                 followups: ResultFollowups::Delegates(Box::new([followup])),
             },
             b"follow".to_vec(),

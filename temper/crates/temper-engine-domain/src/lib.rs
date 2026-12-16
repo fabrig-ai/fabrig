@@ -25,7 +25,9 @@ pub use temper_engine_domain_store::loads;
 mod start_wait;
 mod store_route;
 pub use temper_engine_domain_forge::{Push, PushAnswer};
+mod rehearsal;
 pub mod room;
+pub use rehearsal::{LaterChange, ReplacedModels, UseOfLater};
 mod route;
 pub use route::findings::{
     document as findings_document, file_finding, hand_finding, holder as finding_holder, read as finding_read,
@@ -62,7 +64,7 @@ pub use limits::{
     BriefBudgets, BriefLimits, FACTS, Limits, TRANSCRIPT_TAIL_BYTES, VIEWS, WATCHES_PER_STREAM, core_limits,
     default_watermark, policy_row_bound, row_bound, valid, views_for,
 };
-pub use link::{inbox_sender, inbox_words};
+pub use link::{inbox_sender, inbox_words, inbox_words_bounded};
 pub use route::forge_route::role_files::{RoleAct, RoleRefusal};
 pub use route::{Approval, AskHow, Freshness, Gate, HostDelivery, HostRequest, LandingRule, adopt_repository_part};
 pub use temper_engine_domain_forge::commit_text;

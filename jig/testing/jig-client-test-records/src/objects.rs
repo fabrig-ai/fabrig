@@ -44,6 +44,7 @@ pub fn failed_result_record() -> w::ResultDocument {
     rows.put(&first).expect("first fact");
     rows.put(&second).expect("second fact");
     w::ResultDocument {
+        raised: Box::default(),
         task: owner_waiting_chip_record(),
         ending: w::Ending { rows: rows.finish() },
         value: None,

@@ -23,6 +23,7 @@ mod optional_push;
 mod owner_answer;
 mod owner_ask;
 mod prepared;
+mod raised;
 mod reds;
 mod refused;
 mod release;
@@ -752,6 +753,57 @@ fn held_merge() -> (super::Domain, skein_lib::Env<super::Limits>, tasks::Name, s
         close_refusal: None,
     };
     (domain, env, resource, merge)
+}
+
+#[test]
+fn a_direct_land_judges_current_evidence_before_delegating() {
+    use super::{forge, forge_change as change};
+    use forge::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements, way_gate_number};
+    let (mut domain, env, _, merge) = held_merge();
+    fresh_procedure_forge(&mut domain, &env);
+    let forge::Request::ChangeDecision { evidence: Some(mut evidence), .. } = merge else { panic!("step evidence") };
+    let mut row = domain.forge.change(GOAL_CHANGE).expect("landing change").clone();
+    row.direct = true;
+    row.pull = None;
+    row.way_policy = Some(Box::new(ChangeWay {
+        producer: None,
+        producer_recipe: None,
+        producer_doing: None,
+        landing: WayRequirements { ci: false, up_to_date: false, approvals: Box::default() },
+        gates: Box::new([WayGate {
+            name: b"review".as_slice().into(),
+            defaults: false,
+            charter: WayCharter::Deployment(row.review_charter),
+            path_only: false,
+            llm: None,
+            blocking: true,
+            freshness: change::Freshness::Exact,
+            lens: Some(b"correctness".as_slice().into()),
+            max_verdicts: None,
+            doing: None,
+        }]),
+        rules: Box::default(),
+        way: None,
+        priority: None,
+        share: None,
+    }));
+    let mut repository = adopted(1);
+    repository.project = 1;
+    restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Repository(repository));
+    assert!(super::review_roster(&mut domain, &env, GOAL_CHANGE).is_some(), "project roster");
+    assert!(super::waiting_effect_problem(&domain, GOAL_CHANGE).is_none(), "task not kept");
+    let revision = row.spec_revision;
+    restore_forge_with_engine_waits(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    for (status, revision, wanted) in [
+        (change::Status::Passed, revision + 1, forge::JudgeVerdict::Wait),
+        (change::Status::Failed, revision, forge::JudgeVerdict::Refuse),
+        (change::Status::Passed, revision, forge::JudgeVerdict::Met),
+    ] {
+        evidence.gates = Box::new([change::GateReport { number: way_gate_number(0), head: SHA1, status, revision }]);
+        let (verdict, signed) = super::land_judgement(&mut domain, &env, GOAL_CHANGE, Some(&evidence));
+        assert_eq!(verdict, wanted, "the {status:?} gate at revision {revision}");
+        assert_eq!(signed.as_ref(), [], "no approval is in force");
+    }
 }
 
 #[test]
@@ -2771,12 +2823,18 @@ fn a_done_tier_ends_with_the_verdicts_words() {
         panic!("done step")
     };
     let Up::Procedures(procedures::Up::Step { decision, .. }) = &up else { unreachable!() };
-    assert_eq!(decision.end, super::StepEnd::Result(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
+    assert_eq!(
+        decision.end,
+        super::StepEnd::Result(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(words.as_slice()) })
+    );
     drop(super::step_engine(&mut domain, &env, jig_domain_core::Event::Connector(connector, up)));
     let tasks::Phase::Closing(closing) = &test_access::core(&domain.engine).tasks.task(task).unwrap().phase else {
         panic!("closing tier")
     };
-    assert_eq!(closing.ending, tasks::Ending::Done(tasks::TaskResult::Report { words: Box::from(words.as_slice()) }));
+    assert_eq!(
+        closing.ending,
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(words.as_slice()) })
+    );
 }
 
 #[test]
@@ -4178,6 +4236,9 @@ fn producer_read() -> super::forge_change::Facts {
     use super::forge_change::{self, Ci, Pull, Status};
     use skein_lib::Duration;
     forge_change::Facts {
+        direct: false,
+        land: None,
+        land_upstream: None,
         budgets: jig_domain_contract::settings::Budgets::On,
         copy_holder: None,
         copy_repair: None,
@@ -4345,6 +4406,7 @@ fn producer_refusal(
 fn admitting_delegate(kind: super::forge_change::Delegate) -> super::ChangeStep {
     super::ChangeStep {
         delegate: Some(temper_engine_domain_procedures::relay::AdmittingDelegate {
+            signed: None,
             kind,
             close_at: None,
             recipe: None,
@@ -5720,7 +5782,7 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
     );
     assert_eq!(test_access::core(&domain.engine).tasks.task(task).unwrap().revisions.spec, 1, "{out:?}");
     offer_fixture_procedure(&mut domain, task);
-    let (connector, code, step) = test_access::core(&domain.engine).tasks.procedure_due(task).unwrap();
+    let (_, _, step) = test_access::core(&domain.engine).tasks.procedure_due(task).unwrap();
     let mut row = task_change_row(task, Some(7));
     row.change.last_head = Some(SHA1);
     domain.forge.restore_begin(env.wall);
@@ -5730,9 +5792,8 @@ fn a_delegate_made_at_the_amendment_step_carries_its_reason() {
         &env,
         task,
         step,
-        connector,
-        code,
         &(change::Delegate::Repair(change::Repair::Ci), None, None),
+        None,
     );
     let Some(super::Work::Connector(_, Up::Procedures(procedures::Up::Step { decision, .. }))) = domain.work.pop()
     else {

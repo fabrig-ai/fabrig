@@ -72,6 +72,12 @@ pub enum BriefSource {
     Request { item: BriefItem, head: BriefCommit, reviewed: BriefCommit },
     /// A pull request against its base at a pinned head.
     Pull { item: BriefItem, head: BriefCommit },
+    /// A change or landing prefix read by commit (domain/forge/change/direct.md, 5).
+    Change { task: u64, head: BriefCommit, base: Option<BriefCommit> },
+    /// A direct repair's own gate remarks, with no forge reviews.
+    ChangeReviews { task: u64, head: BriefCommit },
+    /// A direct repair's retained landing failure, not a read of a pull request.
+    ChangeLandingFailure { task: u64, head: BriefCommit },
     /// A goal's design delivery and plan, or why a task can only read its project's adopted home.
     Home { repository: skein_forge::api::Repository, design: bool, dot_goal: DotGoal, documents: Option<u64> },
     /// The documents appearing in this workspace.
@@ -1474,10 +1480,27 @@ pub struct ChangeClaim {
     pub test: Option<crate::findings::ClaimTest>,
 }
 
+/// How the exact head was checked (temper/docs/design/domain/forge/change/direct.md, 7).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct HeadChecks {
+    pub head: skein_forge::api::Commit,
+    pub finish: FinishCheck,
+    pub base: Option<skein_forge::api::Commit>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum FinishCheck {
+    Passed,
+    NoHook,
+    NotRun,
+}
+
 /// A change task's parameters and progress (temper/docs/design/domain/forge/change/README.md, 1, and temper/docs/design/domain/forge/branches-closer.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::struct_excessive_bools, reason = "the cohort mark is independent of the delegate and base flags")]
 pub struct ChangeRow {
+    /// Whether this change was made without a pull request.
+    pub direct: bool,
     /// Taken at registration; old rows without it use their restored project's wait.
     pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
@@ -1497,6 +1520,7 @@ pub struct ChangeRow {
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
+    pub checks: Option<HeadChecks>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1513,6 +1537,7 @@ pub struct ChangeRow {
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
     pub child_recipes: Box<[ChildRecipe]>,
+    pub raised: crate::RaisedLines,
     /// Bounded, durable observations for the landed result.
     pub result: crate::ChangeResult,
     pub task: u64,
@@ -1575,6 +1600,7 @@ pub struct ChangeRow {
     pub owner_ask: Option<OwnerAsk>,
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
+    pub direct_approvals: Option<Box<DirectApprovals>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
@@ -1593,6 +1619,7 @@ pub struct ChangeRow {
     pub close: Option<Box<[u8]>>,
     /// The last merge job's result, at most 512 bytes (temper/docs/design/domain/forge/change/repairs.md).
     pub merge_result: Option<Box<[u8]>>,
+    pub land: Option<change::DirectLand>,
     /// Open intervals and the last event (landing-history.md, 3.2).
     pub history: Option<crate::history::ChangeHistory>,
 }
@@ -1640,6 +1667,7 @@ pub struct CiRecheck {
 /// A change's cold store part (temper/docs/design/protocol/store.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ChangeCold {
+    pub direct: bool,
     pub landing_wait: Option<change::Wait>,
     pub work: Option<crate::WorkLanding>,
     pub opened_source: Option<ChangeSource>,
@@ -1709,6 +1737,7 @@ pub struct ChangeHot {
     pub kept: Option<skein_forge::api::Commit>,
     pub copy_update: Option<Box<crate::CopyUpdate>>,
     pub copy_landing_repair: Option<Box<crate::CopyLandingRepair>>,
+    pub checks: Option<HeadChecks>,
     pub regate: Option<Regate>,
     pub ci_recheck: Option<CiRecheck>,
     pub task_release: Option<TaskRelease>,
@@ -1718,6 +1747,7 @@ pub struct ChangeHot {
     pub repair_tasks: Box<[u64]>,
     pub resolution_tasks: Box<[u64]>,
     pub child_recipes: Box<[ChildRecipe]>,
+    pub raised: crate::RaisedLines,
     pub result: crate::ChangeResult,
     pub task: u64,
     pub priority: i32,
@@ -1754,6 +1784,7 @@ pub struct ChangeHot {
     pub owner_ask: Option<OwnerAsk>,
     pub owner_signed: Option<SignOff>,
     pub owner_words: Option<Box<[u8]>>,
+    pub direct_approvals: Option<Box<DirectApprovals>>,
     pub runner_ci: Option<RunnerCi>,
     pub close_at: Option<change::CloseAt>,
     pub close_failures: Option<CloseFailures>,
@@ -1761,6 +1792,7 @@ pub struct ChangeHot {
     pub questions: change::Questions,
     pub follow_check: Option<FollowCheck>,
     pub merge_result: Option<Box<[u8]>>,
+    pub land: Option<change::DirectLand>,
     pub history: Option<crate::history::ChangeHistory>,
 }
 impl ChangeRow {
@@ -1786,6 +1818,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly into its cold or hot store part")]
     pub fn split(self) -> (ChangeCold, ChangeHot) {
         let Self {
+            direct,
             landing_wait,
             work,
             settling,
@@ -1802,6 +1835,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,
@@ -1816,6 +1850,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             repository,
@@ -1858,6 +1893,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -1870,10 +1906,12 @@ impl ChangeRow {
             catch_up,
             close,
             merge_result,
+            land,
             history,
         } = self;
         (
             ChangeCold {
+                direct,
                 landing_wait,
                 work,
                 opened_source,
@@ -1915,6 +1953,7 @@ impl ChangeRow {
                 kept,
                 copy_update,
                 copy_landing_repair,
+                checks,
                 regate,
                 ci_recheck,
                 task_release,
@@ -1924,6 +1963,7 @@ impl ChangeRow {
                 repair_tasks,
                 resolution_tasks,
                 child_recipes,
+                raised,
                 result,
                 task,
                 priority,
@@ -1954,6 +1994,7 @@ impl ChangeRow {
                 owner_ask,
                 owner_signed,
                 owner_words,
+                direct_approvals,
                 runner_ci,
                 close_at,
                 close_failures,
@@ -1961,6 +2002,7 @@ impl ChangeRow {
                 questions,
                 follow_check,
                 merge_result,
+                land,
                 history,
             },
         )
@@ -1970,6 +2012,7 @@ impl ChangeRow {
     #[expect(clippy::too_many_lines, reason = "each field is moved explicitly from its cold or hot store part")]
     pub fn join(cold: ChangeCold, hot: ChangeHot) -> Self {
         let ChangeCold {
+            direct,
             landing_wait,
             work,
             opened_source,
@@ -2011,6 +2054,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,
@@ -2020,6 +2064,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             priority,
@@ -2050,6 +2095,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -2057,11 +2103,13 @@ impl ChangeRow {
             questions,
             follow_check,
             merge_result,
+            land,
             history,
         } = hot;
         assert_eq!(cold_task, task, "change parts name one task");
         change.capped_reviews = recorded_reviews(way_policy.as_deref(), &change.capped_reviews);
         Self {
+            direct,
             landing_wait,
             work,
             settling,
@@ -2078,6 +2126,7 @@ impl ChangeRow {
             kept,
             copy_update,
             copy_landing_repair,
+            checks,
             regate,
             ci_recheck,
             task_release,
@@ -2092,6 +2141,7 @@ impl ChangeRow {
             repair_tasks,
             resolution_tasks,
             child_recipes,
+            raised,
             result,
             task,
             repository,
@@ -2134,6 +2184,7 @@ impl ChangeRow {
             owner_ask,
             owner_signed,
             owner_words,
+            direct_approvals,
             runner_ci,
             close_at,
             close_failures,
@@ -2146,6 +2197,7 @@ impl ChangeRow {
             catch_up,
             close,
             merge_result,
+            land,
             history,
         }
     }
@@ -2309,6 +2361,8 @@ pub struct FormedGate {
 /// Family 23, committed together with its task's decision (domain/landing.md, 12).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingRow {
+    pub direct: bool,
+    pub push: Option<LandingPush>,
     pub formed: Option<LandingFormed>,
     pub read_hold: Option<Box<[u8]>>,
     /// The check's reason for a gate hold, independent of the followed run.
@@ -2435,9 +2489,30 @@ pub enum Operation {
     Delete,
     Record,
 }
+/// The stored push failure's word bound (domain/forge/change/direct.md, 4).
+pub const LANDING_PUSH_WORDS: usize = 512;
+
+/// A terminal land job answer, kept through the turn's forge readback (domain/forge/change/direct.md, 4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum LandingPush {
+    Landed,
+    Stale,
+    Lost(Box<[u8]>),
+    Failed(Box<[u8]>),
+}
+
+/// The land job's hearing before the turn reads the train again.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub enum PushHearing {
+    Absent,
+    Running,
+    Answer(LandingPush),
+}
+
 /// A step's hearing, with no preparation at start (temper/docs/design/domain/landing-preparing.md, 3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LandingHeard {
+    pub push: PushHearing,
     pub job: Option<crate::history::JobStep>,
     pub outcomes: Box<[crate::preparation::Prepared]>,
     pub dependencies: Box<[ChangeDependencies]>,
@@ -3822,6 +3897,11 @@ pub enum Event {
         task: u64,
         kind: change::Delegate,
     },
+    /// Reconsider an unsent direct landing after its requirements wait or refuse.
+    LandVeto {
+        task: u64,
+        refusal: Option<Box<[u8]>>,
+    },
     /// A proposed child was refused by tasks before creation; keep a releasable state.
     DelegateRefused {
         task: u64,
@@ -3833,6 +3913,12 @@ pub enum Event {
         child: u64,
         title: Box<[u8]>,
         report: Box<[u8]>,
+    },
+    /// Save a producing child's raised lines as its successful terminal is written.
+    ProducedRaised {
+        task: u64,
+        lines: Box<[u8]>,
+        bound: u32,
     },
     /// Resolve the named child's terminal result or close job's failure hold before stepping again.
     DelegateResult {
@@ -3884,6 +3970,12 @@ pub enum Event {
     /// Jig made an owner ask, or the root found an unlinked live one.
     OwnerAskLinked {
         change: u64,
+        ask: OwnerAsk,
+    },
+    /// Jig made an approval ask for a rule, or the root found an unlinked live one.
+    RuleApprovalLinked {
+        change: u64,
+        key: ApprovalKey,
         ask: OwnerAsk,
     },
     /// The project has no person who can take this owner ask.
@@ -4593,11 +4685,18 @@ pub enum Request {
         what: Box<[u8]>,
         until: skein_lib::Wall,
     },
+    /// This step waits for a rule's approval in temper at the change's own head.
+    RuleApproval {
+        task: u64,
+        head: skein_forge::api::Commit,
+        key: ApprovalKey,
+        people: u32,
+    },
     /// Cancel an ask as its change clears the link.
     WithdrawOwnerAsk {
         change: u64,
         task: u64,
-        reason: &'static [u8],
+        reason: Box<[u8]>,
     },
     /// Fresh observations are ready to be judged under the deployment’s current budget enforcement.
     JudgeChange {
@@ -5009,6 +5108,80 @@ pub struct OwnerAsk {
     pub revision: u64,
     pub head: skein_forge::api::Commit,
     pub since: skein_lib::Wall,
+}
+
+/// One enforcing rule's approval (temper/docs/design/domain/forge/change/direct.md, 5).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct ApprovalKey {
+    pub scope: u32,
+    pub rule: u32,
+    pub role: u32,
+}
+
+/// The link to the current person task for one rule approval.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RuleApprovalAsk {
+    pub key: ApprovalKey,
+    pub ask: OwnerAsk,
+}
+
+/// A person's sign-off for one rule approval, not for the owners' guard.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct RuleSignOff {
+    pub key: ApprovalKey,
+    pub signed: SignOff,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ApprovalDecline {
+    pub key: ApprovalKey,
+    pub words: Box<[u8]>,
+}
+
+/// Direct rule approvals, kept on the change, at its own head.
+#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct DirectApprovals {
+    pub head: skein_forge::api::Commit,
+    pub asks: Box<[RuleApprovalAsk]>,
+    pub signed: Box<[RuleSignOff]>,
+    pub decline: Option<ApprovalDecline>,
+}
+
+impl DirectApprovals {
+    #[must_use]
+    pub fn refused(&self, key: ApprovalKey, head: Option<skein_forge::api::Commit>) -> bool {
+        if let Some(decline) = &self.decline { decline.key == key && head == Some(self.head) } else { false }
+    }
+
+    #[must_use]
+    pub fn asking(&self, key: ApprovalKey) -> bool {
+        for entry in &self.asks {
+            if entry.key == key {
+                return true;
+            }
+        }
+        false
+    }
+
+    #[must_use]
+    pub fn asked(&self, task: u64) -> Option<RuleApprovalAsk> {
+        for entry in &self.asks {
+            if entry.ask.task == task {
+                return Some(*entry);
+            }
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn approved(&self, key: ApprovalKey, head: skein_forge::api::Commit, person: u64) -> bool {
+        for entry in &self.signed {
+            if entry.key == key && entry.signed.head == head && entry.signed.person == person {
+                return true;
+            }
+        }
+        false
+    }
 }
 
 /// A linked ask's ending as admitted by jig (temper/docs/design/domain/forge/temper-dir.md, 5.3).

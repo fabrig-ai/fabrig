@@ -225,7 +225,10 @@ pub fn report(driver: &mut Driver, run: &engine::Assignment, words: &[u8]) {
     end(
         driver,
         run,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
     );
     // The recipe's workspace branch must be released before its result travels up.
     let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(run.task)));

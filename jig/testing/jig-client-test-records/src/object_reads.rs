@@ -182,6 +182,7 @@ pub fn read_wire_question() -> w::Question {
 #[must_use]
 pub fn read_wire_result() -> w::ResultDocument {
     w::ResultDocument {
+        raised: Box::default(),
         task: chip_record(),
         ending: read_ending_record(),
         value: None,

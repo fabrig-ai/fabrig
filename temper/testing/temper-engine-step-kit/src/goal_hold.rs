@@ -119,6 +119,7 @@ fn recipes(parameters: Box<[tasks::Parameter]>) -> tasks::Recipes {
             },
             delegates: Box::new([]),
             gathers: None,
+            kinds: Box::new([]),
             parameters,
         }]),
     }

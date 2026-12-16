@@ -267,6 +267,7 @@ fn head(lay: &mut Laying, name: forge::Name, commit: Commit, operations: Box<[wr
     let mut next = 1_u64;
     for operation in operations {
         let written = writes::Written {
+            delivery: None,
             order: next,
             operation,
             sender: writes::Sender::Previous,
@@ -287,6 +288,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
     let mut result = forge::ChangeResult::empty();
     result.head = Some(head);
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: Some(forge::WorkLanding { piece: forge::ChangeFrom { task, title: title.into() }, inside: None }),
         settling: false,
@@ -303,6 +305,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -317,6 +320,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         repair_tasks: Box::new([]),
         resolution_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: forge::RaisedLines::default(),
         result,
         task,
         repository: site.repository,
@@ -359,6 +363,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -371,6 +376,7 @@ fn change_row(site: &Site, row: &t::TaskRecord, title: &[u8], branch: &[u8], fac
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
     }
 }
@@ -524,7 +530,7 @@ pub(super) fn settled(
         Some(change::CloseAt { branch: facts.head, landing: facts.base, asked: true, refused: None, outdated: None });
     change.effect = change::EffectResult::None;
     save_change(lay, change);
-    t::TaskResult::NoChange { words }
+    t::TaskResult::NoChange { raised: Box::new([]), words }
 }
 
 pub(super) fn goal_landing(
@@ -571,6 +577,7 @@ fn landed_change(
     let title = t::ChangeTitle::new(forge::text::fit(&change.title, bound, b"..."));
     save_change(lay, change);
     t::TaskResult::Change {
+        raised: Box::new([]),
         connector,
         kind,
         resource: facts.pull,

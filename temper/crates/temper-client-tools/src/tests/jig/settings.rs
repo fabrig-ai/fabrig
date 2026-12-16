@@ -1094,7 +1094,8 @@ fn settings_values_refuse_each_nonempty_byte_and_list_bound_on_both_sides() {
             assert_eq!(result.is_ok(), allowed, "{name} bound {bound}: {result:?}");
             if let Err(error) = result {
                 let text = core::str::from_utf8(&error).expect("message");
-                assert!(text.contains("item 1") && text.contains(name), "{text}");
+                let member = if name == "charter_alternatives" { "charter.alternatives" } else { name };
+                assert!(text.contains("item 1") && text.contains(member), "{text}");
             }
         }
     }
@@ -2932,6 +2933,7 @@ fn forge_proposal_show_uses_application_state_and_common_line_form() {
             }),
             "{text}"
         );
+        assert!(line.contains("\"pull_request\":true"), "{line}");
     }
 }
 #[test]
@@ -3395,6 +3397,59 @@ fn revision_show_prints_what_each_item_replaced() {
         let answer = read(&argv, document.clone());
         assert_eq!(answer.status, 0);
         golden(if json { "settings_revision_replaced_json" } else { "settings_revision_replaced" }, &answer.stdout);
+    }
+}
+
+fn phase_model(name: &str) -> c::SettingModel {
+    c::SettingModel { name: words(name), ..model() }
+}
+
+#[test]
+fn settings_apply_shows_both_charter_phases_and_applies_them_back() {
+    let (setting, c::SettingValue::Charter(mut charter)) = values().remove(0) else { panic!("charter") };
+    charter.documents = list([]);
+    let mut file: serde_json::Value = serde_json::from_slice(&charter_file("[]")).expect("fixture file");
+    let set = &mut file["items"][0]["set"];
+    let mut subagent = set["model"].clone();
+    subagent["name"] = "first-subagent".into();
+    let mut later = set["model"].clone();
+    later["name"] = "later-main".into();
+    let mut alternative = later.clone();
+    alternative["name"] = "later-alternative".into();
+    let mut later_subagent = later.clone();
+    later_subagent["name"] = "later-subagent".into();
+    set["subagents"] = serde_json::json!([subagent]);
+    set["later"] = serde_json::json!({"model": later, "alternatives": [alternative], "subagents": [later_subagent]});
+    charter.subagents = Some(list([phase_model("first-subagent")]));
+    charter.later = Some(c::CharterLater {
+        model: phase_model("later-main"),
+        alternatives: list([phase_model("later-alternative")]),
+        subagents: Some(list([phase_model("later-subagent")])),
+    });
+    let value = c::SettingValue::Charter(charter);
+    let expected = c::SettingItem { setting, edit: c::SettingEdit::Set(c::SettingSet { value: value.clone() }) };
+    let (root, call) = changed(&serde_json::to_vec(&file).expect("file JSON"), false);
+    let c::Ask::ChangeSettings(change) = fixtures::act_ask(&root, call) else { panic!("apply") };
+    assert_eq!(change.items.as_slice(), core::slice::from_ref(&expected));
+    let shown = read(&["settings", "show", "charter", "3", "--json"], setting_read(setting, value));
+    assert_eq!(shown.status, 0);
+    let (root, call) = changed(&file_from_setting(&shown.stdout), false);
+    let c::Ask::ChangeSettings(change) = fixtures::act_ask(&root, call) else { panic!("reapply") };
+    assert_eq!(change.items.as_slice(), &[expected]);
+}
+
+#[test]
+fn settings_show_says_when_a_resuming_charter_does_not_take_later() {
+    let (setting, c::SettingValue::Charter(charter)) = values().remove(0) else { panic!("charter") };
+    for (resume, later) in [(true, true), (true, false), (false, true)] {
+        let mut value = charter.clone();
+        value.resume = resume;
+        value.later =
+            later.then(|| c::CharterLater { model: phase_model("later"), alternatives: list([]), subagents: None });
+        let shown = read(&["settings", "show", "charter", "3"], setting_read(setting, c::SettingValue::Charter(value)));
+        assert_eq!(shown.status, 0);
+        let text = core::str::from_utf8(&shown.stdout).expect("charter text");
+        assert_eq!(text.contains("}\nlater: not taken: its runs resume\n"), resume && later, "{text}");
     }
 }
 
@@ -4046,14 +4101,22 @@ enum ModelPlace {
     LaterSubagent,
     Charter,
     Alternative,
+    CharterSubagent,
+    CharterLaterMain,
+    CharterLaterAlternative,
+    CharterLaterSubagent,
 }
-const CHOICE_PLACES: [ModelPlace; 6] = [
+const CHOICE_PLACES: [ModelPlace; 10] = [
     ModelPlace::Main,
     ModelPlace::Subagent,
     ModelPlace::LaterMain,
     ModelPlace::LaterSubagent,
     ModelPlace::Charter,
     ModelPlace::Alternative,
+    ModelPlace::CharterSubagent,
+    ModelPlace::CharterLaterMain,
+    ModelPlace::CharterLaterAlternative,
+    ModelPlace::CharterLaterSubagent,
 ];
 
 fn choice_setting(place: ModelPlace, choice: c::ModelEffort) -> (c::Setting, c::SettingValue) {
@@ -4074,12 +4137,22 @@ fn choice_setting(place: ModelPlace, choice: c::ModelEffort) -> (c::Setting, c::
                 ModelPlace::LaterSubagent => {
                     llm.later = Some(c::LlmLater { main: Some(valid), subagents: Some(list([choice])) });
                 }
-                ModelPlace::Charter | ModelPlace::Alternative => unreachable!("template position"),
+                ModelPlace::Charter
+                | ModelPlace::Alternative
+                | ModelPlace::CharterSubagent
+                | ModelPlace::CharterLaterMain
+                | ModelPlace::CharterLaterAlternative
+                | ModelPlace::CharterLaterSubagent => unreachable!("template position"),
             }
             template.llm = Some(llm);
             (setting, c::SettingValue::Template(template))
         }
-        ModelPlace::Charter | ModelPlace::Alternative => {
+        ModelPlace::Charter
+        | ModelPlace::Alternative
+        | ModelPlace::CharterSubagent
+        | ModelPlace::CharterLaterMain
+        | ModelPlace::CharterLaterAlternative
+        | ModelPlace::CharterLaterSubagent => {
             let (setting, c::SettingValue::Charter(mut charter)) = values().remove(0) else {
                 panic!("charter fixture")
             };
@@ -4096,8 +4169,26 @@ fn choice_setting(place: ModelPlace, choice: c::ModelEffort) -> (c::Setting, c::
                     charter.alternatives = list([]);
                 }
                 ModelPlace::Alternative => {
-                    charter.model = valid_model.clone();
-                    charter.alternatives = list([valid_model, selected]);
+                    charter.model = valid_model;
+                    charter.alternatives = list([phase_model("another-alternative"), selected]);
+                }
+                ModelPlace::CharterSubagent => charter.subagents = Some(list([selected])),
+                ModelPlace::CharterLaterMain => {
+                    charter.later = Some(c::CharterLater { model: selected, alternatives: list([]), subagents: None });
+                }
+                ModelPlace::CharterLaterAlternative => {
+                    charter.later = Some(c::CharterLater {
+                        model: phase_model("later-main"),
+                        alternatives: list([selected]),
+                        subagents: None,
+                    });
+                }
+                ModelPlace::CharterLaterSubagent => {
+                    charter.later = Some(c::CharterLater {
+                        model: phase_model("later-main"),
+                        alternatives: list([]),
+                        subagents: Some(list([selected])),
+                    });
                 }
                 ModelPlace::Main | ModelPlace::Subagent | ModelPlace::LaterMain | ModelPlace::LaterSubagent => {
                     unreachable!("charter position")

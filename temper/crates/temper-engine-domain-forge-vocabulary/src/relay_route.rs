@@ -148,6 +148,7 @@ pub fn asking_delegate(delegate: Option<&(u64, change::Delegate)>, target: u64) 
             | change::Delegate::Merge { .. }
             | change::Delegate::Close
             | change::Delegate::Head { .. }
+            | change::Delegate::Land { .. }
             | change::Delegate::Finish,
         ))
         | None => false,

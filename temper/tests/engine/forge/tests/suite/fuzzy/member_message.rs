@@ -15,7 +15,7 @@ fn arbitrary_member_words_preserve_message_bounds_and_trailers() {
             title: &title,
             words: &words,
             change: rng.next_u64(),
-            pull: rng.next_u64(),
+            pull: Some(rng.next_u64()),
             head,
             goal,
             head_trailers: &[],
@@ -50,7 +50,7 @@ fn arbitrary_checkout_trailers_match_composed_squashes() {
             head,
             goal: goal(&mut rng, seed),
             change: rng.next_u64(),
-            pull: rng.next_u64(),
+            pull: Some(rng.next_u64()),
             head_trailers: &[],
         };
         let head_message = head_message(&mut rng);
@@ -129,7 +129,7 @@ fn check_merge(seed: u64, member: &Member<'_>) {
     let expected_trailers = format!(
         "Change: {}\nPull-request: {}\nHead: {}{goal_line}",
         member.change,
-        member.pull,
+        member.pull.expect("the fixture has a pull request"),
         std::str::from_utf8(&commit_text(&member.head)).expect("hex")
     );
     assert_eq!(paragraphs.last().copied(), Some(expected_trailers.as_str()), "seed {seed}: last paragraph");

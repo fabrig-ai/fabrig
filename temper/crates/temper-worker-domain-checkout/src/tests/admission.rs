@@ -31,11 +31,21 @@ fn ask_with(
 
 fn read_claims(h: &mut Harness, hold: Token, at: &Place, head: Commit, request: Request) -> Request {
     assert_eq!(io(request, hold), Op::CommitMessages { at: at.clone(), pin: commit(1), commit: head });
-    h.one(Event::Done { owner: hold, done: Done::CommitMessages { messages: Some(Box::new([])) } })
+    let request = h
+        .one(Event::Done { owner: hold, done: Done::CommitMessages { base: commit(2), messages: Some(Box::new([])) } });
+    assert_eq!(io(request, hold), Op::FinishHook { at: at.clone(), commit: head });
+    h.one(Event::Done {
+        owner: hold,
+        done: Done::FinishHook { present: true, finish: crate::FinishHook::Same, hook: None },
+    })
 }
 
 fn checked() -> crate::Admission {
-    crate::Admission::Checked(crate::AdmitClaims { lines: Box::new([]), reverts: Box::new([]) })
+    crate::Admission::Checked {
+        claims: crate::AdmitClaims { lines: Box::new([]), reverts: Box::new([]) },
+        merge_base: commit(2),
+        finish_hook: true,
+    }
 }
 
 #[test]

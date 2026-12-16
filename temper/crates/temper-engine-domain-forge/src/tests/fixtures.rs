@@ -167,6 +167,7 @@ pub fn frozen_rows() -> Box<[ChangeRow]> {
 pub fn opening_row() -> ChangeRow {
     use temper_engine_domain_forge_change as change;
     ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -182,6 +183,7 @@ pub fn opening_row() -> ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -221,6 +223,7 @@ pub fn opening_row() -> ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: ChangeResult::empty(),
         gate_remarks: Box::new([]),
@@ -241,6 +244,7 @@ pub fn opening_row() -> ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -251,6 +255,7 @@ pub fn opening_row() -> ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

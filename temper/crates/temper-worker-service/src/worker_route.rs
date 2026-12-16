@@ -193,7 +193,10 @@ pub fn job_spec(
         return Err(wire::Undecodable);
     }
     let trial = kind == tooling::TRIAL_KIND;
-    if trial && skein_lib::len_u64(bytes.len()) > u64::from(payload::TRIAL_SPEC_BYTES) {
+    let land = kind == tooling::LAND_KIND;
+    if (trial && skein_lib::len_u64(bytes.len()) > u64::from(payload::TRIAL_SPEC_BYTES))
+        || (land && skein_lib::len_u64(bytes.len()) > u64::from(payload::LAND_SPEC_BYTES))
+    {
         return Err(wire::Undecodable);
     }
     let mut reader = Reader::new(bytes);
@@ -201,6 +204,7 @@ pub fn job_spec(
     if trial && !reader.is_empty() {
         return Err(wire::Undecodable);
     }
+    let request = if land { Some(payload::decode_land_request(&spec, limits).ok_or(wire::Undecodable)?) } else { None };
     let mut spec = translate::job_spec_to_domain(spec);
     if kind == tooling::FINISH_KIND {
         let mut reader = Reader::new(&spec.request);
@@ -217,6 +221,9 @@ pub fn job_spec(
         }
         spec.trial = Some(Box::new(translate::trial_request_to_domain(request)));
         spec.request = Box::new([]);
+    } else if let Some(request) = request {
+        spec.land = Some(Box::new(land_request(request)));
+        spec.request = Box::new([]);
     } else if writes {
         let request = payload::decode_write_request(&spec.request).ok_or(wire::Undecodable)?;
         let mut files = List::with_capacity(request.files.len());
@@ -232,6 +239,48 @@ pub fn job_spec(
         spec.request = Box::new([]);
     }
     Ok(spec)
+}
+
+#[expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
+fn land_request(request: temper_protocol_worker_wire::v1::LandRequest) -> temper_worker_domain::wire::LandRequest {
+    use temper_protocol_worker_wire::v1;
+    use temper_worker_domain::{
+        checkout::{CandidateMember, git::Commit},
+        wire,
+    };
+    let land = match request.land {
+        v1::Land::Member(member) => wire::Land::Member {
+            member: CandidateMember {
+                number: member.change,
+                head: Commit::new(member.head),
+                message: member.message,
+                squash_message: member.squash,
+                squash: member.combine == v1::LandCombine::Squash,
+                head_trailers: member.head_trailers,
+            },
+            upstream: if let Some(upstream) = member.upstream { Some(Commit::new(upstream)) } else { None },
+        },
+        v1::Land::Commit(commit) => wire::Land::Commit { commit: Commit::new(commit.commit) },
+    };
+    wire::LandRequest { branch: request.branch, tip: Commit::new(request.tip), land }
+}
+
+/// Encode a kind-10 answer, keeping as many whole conflict paths as fit.
+#[must_use]
+pub fn land_answer(
+    answer: temper_worker_domain::wire::LandAnswer,
+    limits: &temper_protocol_worker_wire::v1::Limits,
+) -> Option<Box<[u8]>> {
+    use temper_protocol_worker_wire::{LAND_RESULT_BYTES, v1};
+    use temper_worker_domain::wire::LandAnswer;
+    let bound = skein_lib::usize_of(LAND_RESULT_BYTES);
+    let record = match answer {
+        LandAnswer::Landed { commit } => v1::LandAnswer::Landed(v1::Commit { commit }),
+        LandAnswer::Conflict { files } => v1::LandAnswer::Conflict(whole_paths(files, limits, bound)?),
+        LandAnswer::Stale { tip } => v1::LandAnswer::Stale(v1::LandStale { tip }),
+    };
+    let bytes = record.encode(limits).ok()?;
+    if bytes.len() <= bound { Some(bytes) } else { None }
 }
 
 /// Encode a kind-9 result within its declaration.
@@ -266,30 +315,30 @@ pub fn finish_answer(
             };
             v1::FinishAnswer::Refused(output)
         }
-        FinishAnswer::Changed { files } => {
-            // The finish tag and list count take five bytes; each bytes field starts with its length.
-            let mut left = bound.checked_sub(5)?;
-            let mut fits = List::with_capacity(limits.files_files);
-            for path in files {
-                let size = path.len().checked_add(4)?;
-                if size > left
-                    || fits.len() == fits.capacity()
-                    || path.len() > skein_lib::usize_of(limits.files_files_item)
-                {
-                    break;
-                }
-                left = left.checked_sub(size)?;
-                fits.push(path).expect("room for a whole path");
-            }
-            if fits.is_empty() {
-                return None;
-            }
-            v1::FinishAnswer::Changed(v1::Files { files: fits })
-        }
+        FinishAnswer::Changed { files } => v1::FinishAnswer::Changed(whole_paths(files, limits, bound)?),
         FinishAnswer::Stale => v1::FinishAnswer::Stale,
     };
     let bytes = record.encode(limits).ok()?;
     if bytes.len() <= bound { Some(bytes) } else { None }
+}
+
+fn whole_paths(
+    files: Box<[Box<[u8]>]>,
+    limits: &temper_protocol_worker_wire::v1::Limits,
+    bound: usize,
+) -> Option<temper_protocol_worker_wire::v1::Files> {
+    // The answer tag and list count take five bytes; each path starts with its length.
+    let mut left = bound.checked_sub(5)?;
+    let mut fits = List::with_capacity(limits.files_files);
+    for path in files {
+        let size = path.len().checked_add(4)?;
+        if size > left || fits.len() == fits.capacity() || path.len() > skein_lib::usize_of(limits.files_files_item) {
+            break;
+        }
+        left = left.checked_sub(size)?;
+        fits.push(path).expect("room for a whole path");
+    }
+    if fits.is_empty() { None } else { Some(temper_protocol_worker_wire::v1::Files { files: fits }) }
 }
 
 fn part(token: Token, parts: &[jig_protocol_worker_wire::Part]) -> Option<&[u8]> {

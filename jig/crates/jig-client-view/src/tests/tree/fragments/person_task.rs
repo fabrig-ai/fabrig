@@ -40,6 +40,7 @@ fn chip(task: u64) -> Chip {
 }
 fn result(task: u64) -> Result {
     Result {
+        raised: Text::empty(),
         task: chip(task),
         ending: Ending::Done,
         value: Some(ResultValue::OwnerVerdict {

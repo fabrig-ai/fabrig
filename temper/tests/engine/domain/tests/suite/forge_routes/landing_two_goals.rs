@@ -151,7 +151,12 @@ fn approve(world: &mut World, number: u64) {
     reviews::finish_review(
         world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     for _ in 0..PAIR_TICKS {
         restarts::tick(world);
@@ -295,7 +300,9 @@ fn two_goals_land_in_one_green_turn() {
             panic!("change landed")
         };
         assert_eq!(Some(merge), member.candidate);
-        let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number: member.pull })) else {
+        let raw::Answer::Pull(pull) =
+            world.external(1, raw::Op::Read(raw::Read::Pull { number: member.pull.expect("member pull") }))
+        else {
             panic!("member pull")
         };
         assert_eq!(pull.merged.map(translate::commit), member.candidate, "member merged at its prefix");

@@ -6,7 +6,7 @@
 extern crate alloc;
 
 use alloc::boxed::Box;
-use jig_domain_core::settings::charter_room::DeclarationOverride;
+use jig_domain_core::settings::charter_room::{DeclarationOverride, wake_models};
 use jig_domain_core::tasks::Reasons;
 use jig_domain_core::{Charter, ToolFamilies};
 use skein_lib::{Decimal, Writer};
@@ -156,10 +156,10 @@ impl HostPart {
     /// Fixed parts, declarations and the selected instructions, with each enabled family.
     #[must_use]
     pub fn non_brief(&self, charter: &Charter, reasons: Reasons) -> u64 {
-        self.rendered(charter, Joined::of(&charter.policy.instructions, &charter.parts, reasons))
+        self.rendered(charter, Joined::of(&charter.policy.instructions, &charter.parts, reasons), reasons)
     }
 
-    fn rendered(&self, charter: &Charter, joined: Joined) -> u64 {
+    fn rendered(&self, charter: &Charter, joined: Joined, reasons: Reasons) -> u64 {
         let policy = &charter.policy;
         let mut bytes = self.fixed.rendered.saturating_add(self.offers(charter).rendered);
         bytes = bytes.saturating_add(joined.bytes).saturating_add(joined.tail);
@@ -173,11 +173,12 @@ impl HostPart {
                 bytes = bytes.saturating_add(cost);
             }
         }
-        if policy.agents && !policy.alternatives.is_empty() {
+        let (_, [alternatives, subagents]) = wake_models(policy, reasons);
+        let mut rest = alternatives.len().saturating_add(subagents.len());
+        if policy.agents && rest != 0 {
             // Smith counts the alternative-model offer as host text; the main model and efforts add none.
             bytes = bytes.saturating_add(skein_lib::len_u64(b"run's main LLM, or pick from: ".len()));
-            let mut rest = policy.alternatives.len();
-            for model in &policy.alternatives {
+            for model in alternatives.iter().chain(subagents) {
                 bytes = bytes.saturating_add(skein_lib::len_u64(model.name.len())).saturating_add(2);
                 rest = rest.saturating_sub(1);
                 bytes = bytes.saturating_add(match rest {
@@ -240,16 +241,17 @@ impl HostPart {
     #[must_use]
     pub fn on_wake(&self, charter: &Charter, reasons: Reasons) -> Cost {
         let joined = Joined::of(&charter.policy.instructions, &charter.parts, reasons);
-        let mut cost = self.fixed_without_words(charter).plus(word_cost(joined.bytes));
-        cost.rendered = self.rendered(charter, joined);
+        let mut cost = self.fixed_without_words(charter, reasons).plus(word_cost(joined.bytes));
+        cost.rendered = self.rendered(charter, joined, reasons);
         cost
     }
 
-    fn fixed_without_words(&self, charter: &Charter) -> Cost {
+    fn fixed_without_words(&self, charter: &Charter, reasons: Reasons) -> Cost {
         let policy = &charter.policy;
         let mut bytes = 0_u64;
         let mut cost = self.fixed.plus(self.offers(charter));
-        for model in core::iter::once(&policy.model).chain(policy.alternatives.iter()) {
+        let (main, [alternatives, subagents]) = wake_models(policy, reasons);
+        for model in core::iter::once(main).chain(alternatives).chain(subagents) {
             bytes = bytes.saturating_add(skein_lib::len_u64(model.name.len()));
             if let Some(effort) = &model.effort {
                 bytes = bytes.saturating_add(skein_lib::len_u64(effort.len()));
@@ -266,18 +268,22 @@ impl HostPart {
                 bytes = bytes.saturating_add(skein_lib::len_u64(name.len()));
             }
         }
-        for _ in &policy.alternatives {
+        for _ in alternatives.iter().chain(subagents) {
             cost = cost.plus(self.model);
         }
         cost.plus(word_cost(bytes))
     }
 
+    fn fixed_on_wake(&self, charter: &Charter, wake: Wake) -> Cost {
+        self.fixed_without_words(charter, wake.reasons())
+            .plus(word_cost(wake.word_bytes(&charter.policy.instructions, &charter.parts)))
+    }
+
     /// Refuse the largest fixed part, with the first wake winning ties.
     pub fn check_fixed(&self, charter: &Charter) -> Result<(), Unfit> {
-        let common = self.fixed_without_words(charter);
         let [first, later] = WAKES;
-        let first_cost = common.plus(word_cost(first.word_bytes(&charter.policy.instructions, &charter.parts)));
-        let later_cost = common.plus(word_cost(later.word_bytes(&charter.policy.instructions, &charter.parts)));
+        let first_cost = self.fixed_on_wake(charter, first);
+        let later_cost = self.fixed_on_wake(charter, later);
         let owned = largest(first, first_cost.owned, later, later_cost.owned);
         let encoded = largest(first, first_cost.encoded, later, later_cost.encoded);
         let fixed = [(Measure::Owned, owned, self.floor.owned), (Measure::Encoded, encoded, self.floor.encoded)];

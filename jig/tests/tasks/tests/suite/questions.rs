@@ -85,7 +85,10 @@ fn asked() -> World {
 }
 
 fn report() -> End {
-    End::Finished { result: TaskResult::Report { words: b"ready".as_slice().into() }, cancel_delegates: false }
+    End::Finished {
+        result: TaskResult::Report { raised: Box::new([]), words: b"ready".as_slice().into() },
+        cancel_delegates: false,
+    }
 }
 
 fn parked() -> World {
@@ -184,7 +187,10 @@ fn a_question_through_a_person_task_keeps_nothing() {
     // demonstrates that words introduced no question keep.
     world.terminal(
         ASKER,
-        End::Finished { result: TaskResult::Report { words: b"ready".as_slice().into() }, cancel_delegates: true },
+        End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: b"ready".as_slice().into() },
+            cancel_delegates: true,
+        },
     );
     assert!(matches!(world.record(ASKER).phase, Phase::Closing(_)));
 }

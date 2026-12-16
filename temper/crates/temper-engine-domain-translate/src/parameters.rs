@@ -29,8 +29,8 @@ pub fn initial_change_title(parameters: &[tasks::Parameter]) -> Box<[u8]> {
 pub fn change_delegate_status(kind: &tasks::MessageKind) -> Option<(forge_change::Status, bool, bool)> {
     match kind {
         tasks::MessageKind::Result(
-            tasks::ResultKind::NoChange
-            | tasks::ResultKind::Report
+            tasks::ResultKind::NoChange { .. }
+            | tasks::ResultKind::Report { .. }
             | tasks::ResultKind::Change { .. }
             | tasks::ResultKind::Verdict { code: 1, .. }
             | tasks::ResultKind::Job,

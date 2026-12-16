@@ -205,7 +205,7 @@ impl Held {
             } else {
                 None
             };
-            let named = if charter.is_some() { current.named_orders.get(&key.charter).copied() } else { None };
+            let named = if charter.is_some() { current.named_orders(key.charter) } else { None };
             let value = CharterVersion { overlay, charter, named };
             out.push(Output::Port(Request::Write(Write::Save(crate::Record::Core(CoreRecord::Settings(
                 Record::Charter { charter: key.charter, revision: key.revision, value: value.clone() },
@@ -279,11 +279,11 @@ impl Core {
     pub(crate) fn named_orders_at(&self, number: u32, revision: u32) -> Option<NamedOrders> {
         let current = &self.settings.current;
         if revision == current.newest() {
-            return current.named_orders.get(&number).copied();
+            return current.named_orders(number);
         }
         let key = self.settings.held.selected(current, number, revision)?;
         if self.settings.held.newest_key(current, number) == Some(key) {
-            current.named_orders.get(&number).copied()
+            current.named_orders(number)
         } else {
             self.settings.held.versions.get(&key)?.named
         }

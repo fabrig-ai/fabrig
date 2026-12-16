@@ -3163,7 +3163,38 @@ fn walk_review(root: &mut Domain) {
         }),
     );
 }
+#[test]
+fn a_needs_you_change_option_returns_to_the_same_prompt() {
+    let mut root = walk_root(true);
+    walk_review(&mut root);
+    let mut tui = Tui::new(f::ADDRESS);
+    tui.step(Told::Tab { tab: crate::Tab::Needs });
+    tui.step(Told::Walk { first: NeedTarget::Object(c::ObjectKey::Task(81)) });
+    let mut view = f::view();
+    crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    let before = foot::read(&root, &tui, view.words(), f::NOW).list.expect("review prompt");
+    let item = f::find(view.tree(), Role::MenuItem, b"2. Open the change");
+    let Some(TuiEvent::OpenChange { task, known }) = crate::event(&view, item.id, Act::Press) else {
+        panic!("the option opens a terminal change page");
+    };
+    assert_eq!(task, 81);
+    f::event(&mut root, Event::OpenTerminalChange { task, known });
+    crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    assert_eq!(crate::change_page(&root), Some(81));
+    assert_eq!(crate::escape(&view), Some(TuiEvent::CloseChange));
+    f::event(&mut root, Event::CloseTerminalChange);
+    crate::build(&mut view, &tui, &root, f::NOW, &mut Queue::uncapped());
+    let after = foot::read(&root, &tui, view.words(), f::NOW).list.expect("same review prompt");
+    assert_eq!(before.head, after.head);
+    assert_eq!(before.items.len(), after.items.len());
+    for (before, after) in before.items.iter().zip(&after.items) {
+        assert_eq!(before.name, after.name);
+        assert_eq!(before.event, after.event);
+    }
+}
+
 #[expect(clippy::disallowed_methods, reason = "walk rows inspect the rendered menu items")]
+#[expect(clippy::too_many_lines, reason = "the walk's modes share one table of expected prompt options")]
 fn walk_states() {
     use crate::WalkStep;
     let words = f::words();
@@ -3186,7 +3217,13 @@ fn walk_states() {
             &["1. Comma", "2. Semicolon", "3. Tell it something else", "4. Next"][..],
         ),
         ("done", true, &[WALK_QUESTION, WALK_HELD][..], "", &[][..]),
-        ("review", true, &[WALK_QUESTION, WALK_HELD][..], "review", &["1. Review on Forgejo ↗", "2. Next"][..]),
+        (
+            "review",
+            true,
+            &[WALK_QUESTION, WALK_HELD][..],
+            "review",
+            &["1. Review on Forgejo ↗", "2. Open the change", "3. Next"][..],
+        ),
     ] {
         let mut root = walk_root(choices);
         if prefix == "review" {
@@ -3229,6 +3266,9 @@ fn walk_states() {
                 WalkStep::Next
             } else if expected.contains("Review") {
                 WalkStep::Open { address: b"https://forge.example/work/hello/pulls/24/files".as_slice().into() }
+            } else if expected.contains("Open the change") {
+                assert_eq!(item.event, TuiEvent::OpenChange { task: 81, known: true }, "{name}");
+                continue;
             } else if expected.contains("web") {
                 WalkStep::Open { address: b"http://127.0.0.1:8367/Hello/needs".as_slice().into() }
             } else if expected.contains("something else") {
@@ -3432,6 +3472,11 @@ fn the_walk_draws_the_path_between_question_and_reason() {
     let view = draw(foot::read(&root, &tui, &f::words(), f::NOW));
     let nodes = view.tree().nodes();
     let path = f::find(view.tree(), Role::Text, "build → change 8 → your chat 9: asks you (dependency)".as_bytes());
+    let change = f::find(view.tree(), Role::MenuItem, b"4. Open the change");
+    assert_eq!(
+        crate::event(&view, change.id, Act::Press),
+        Some(TuiEvent::OpenChange { task: WALK_CHANGE, known: true })
+    );
     assert_eq!(path.styles.as_slice(), &[look::NEED_PATH]);
     let head = nodes.iter().position(|node| node.styles.as_slice() == [look::LIST_HEAD]).unwrap();
     let path = nodes.iter().position(|node| node.id == path.id).unwrap();

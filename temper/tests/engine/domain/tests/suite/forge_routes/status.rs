@@ -272,6 +272,7 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
         world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
             connector: 1,
             kind: 2,
@@ -291,7 +292,12 @@ fn land_started(world: &mut World, change: u64, number: u64, landed: u64) -> u64
             answer(
                 world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"approved".as_slice().into(),
+                },
             );
         }
         if world.store.rows.contains_key(&Key::Forge(forge_top::Key::ProjectFacts { project: PROJECT }))
@@ -365,7 +371,7 @@ fn finish(world: &mut World, run: &engine::Assignment) {
             Record::Core(_) => None,
         })
         .expect("run's person brief");
-    answer(world, run, tasks::TaskResult::Report { words: REPORT.into() });
+    answer(world, run, tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() });
     for _ in 0..200 {
         world.tick();
         if person_brief(world, party).running.is_none() && world.store.pending.is_empty() {
@@ -555,6 +561,7 @@ fn a_whole_goal_counts_as_one_piece_of_work_and_only_its_main_landing_reaches_th
         &mut world,
         &producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(CHILD_TITLE.into()),
             connector,
             kind: 2,
@@ -1717,9 +1724,9 @@ fn no_unreserved_spend_refuses_the_run_without_a_task() {
 fn failed_and_empty_reports_clear_the_run_and_save_nothing() {
     for result in [
         tasks::TaskResult::Failure { reason: b"cannot summarize".as_slice().into() },
-        tasks::TaskResult::Report { words: b" \n\n ".as_slice().into() },
-        tasks::TaskResult::Report { words: b"\n\nNo first paragraph".as_slice().into() },
-        tasks::TaskResult::Report { words: b" \r\n\r\nNo first paragraph".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b" \n\n ".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"\n\nNo first paragraph".as_slice().into() },
+        tasks::TaskResult::Report { raised: Box::new([]), words: b" \r\n\r\nNo first paragraph".as_slice().into() },
     ] {
         let mut world = ready(true);
         let agent = run(&world);

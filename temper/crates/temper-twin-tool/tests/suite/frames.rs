@@ -43,7 +43,7 @@ fn fixture(tasks: &[u64]) -> (Scratch, Input) {
     for task in tasks {
         let file = path(scratch.path(), *task);
         std::fs::create_dir_all(file.parent().expect("task directory")).expect("task directory");
-        std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(format!("{task:016x}")), file)
+        std::fs::copy(skein_scratch::paths::package().join("tests/fixtures").join(format!("{task:016x}")), file)
             .expect("recorded task frames");
         let position = TASKS.iter().position(|n| n == task).expect("fixture task");
         takes.push(Take { task: *task, cue: CUES[position].as_bytes().into() });

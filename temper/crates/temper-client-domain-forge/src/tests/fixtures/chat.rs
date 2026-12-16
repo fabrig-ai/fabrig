@@ -46,6 +46,7 @@ pub fn delegate_call(task: u64) -> c::Call {
 }
 pub fn result(task: &c::Task, ending: c::Ending, value: Option<c::ResultValue>) -> c::Result {
     c::Result {
+        raised: c::Text::empty(),
         task: task.chip.clone(),
         ending,
         value,

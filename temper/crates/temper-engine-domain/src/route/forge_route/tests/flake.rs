@@ -135,11 +135,13 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
                     | change::Repair::Gate(_)
                     | change::Repair::Review { .. }
                     | change::Repair::TemperDir { .. }
-                    | change::Repair::Owner { .. },
+                    | change::Repair::Owner { .. }
+                    | change::Repair::Approval { .. },
                 )
                 | change::Delegate::Produce
                 | change::Delegate::Close
                 | change::Delegate::Head { .. }
+                | change::Delegate::Land { .. }
                 | change::Delegate::Finish
                 | change::Delegate::Gate { .. }
                 | change::Delegate::Resolve { .. }
@@ -278,7 +280,11 @@ fn assert_inbox_repair_verdict(code: u32, text: &[u8], expect_flake: bool, expec
         each: false,
         passed: None,
         from: tasks::Party::Task(52),
-        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, fields: Box::new([]) }),
+        kind: tasks::MessageKind::Result(tasks::ResultKind::Verdict {
+            raised: Box::new([]),
+            code,
+            fields: Box::new([]),
+        }),
         words: text.into(),
     }]);
     super::super::change_results(&mut domain, &context, None);

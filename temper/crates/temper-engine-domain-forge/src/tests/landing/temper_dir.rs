@@ -71,7 +71,7 @@ impl Turn {
         let mut row = merge_landing_row(single);
         row.landing.members[0].head = Some(head);
         row.landing.members[0].base = Some(base);
-        row.landing.members[0].pull = first;
+        row.landing.members[0].pull = Some(first);
         let candidate = if single {
             row.landing.members[0].candidate = Some(head);
             head
@@ -97,7 +97,7 @@ impl Turn {
                 unit: 1,
                 change: SECOND,
                 head: Some(upper_head),
-                pull: second,
+                pull: Some(second),
                 branch: STACK.into(),
                 candidate: Some(tree),
                 ..row.landing.members[0].clone()
@@ -159,7 +159,7 @@ impl Turn {
                 head: Some(head),
                 base: Some(base),
                 candidate: Some(candidate),
-                pull,
+                pull: Some(pull),
                 ..template.clone()
             });
         }
@@ -701,7 +701,7 @@ fn a_turn_releases_a_members_ask_when_the_home_turns_sign_off_off() {
     assert!(requests.contains(&Request::WithdrawOwnerAsk {
         change: FIRST,
         task: ask.task,
-        reason: b"the sign-off in force no longer covers its change",
+        reason: b"the sign-off in force no longer covers its change".as_slice().into(),
     }));
     assert!(turn.d.change(FIRST).unwrap().owner_ask.is_none());
     let facts = &evidence(&requests, ENTRY)[0].facts;
@@ -727,6 +727,7 @@ fn a_turn_lands_hooks_and_method_unasked_with_sign_off_off() {
                 Some(JudgeVerdict::Met),
             );
             assert!(!requests.iter().any(|request| matches!(request, Request::OwnerApproval { .. })));
+            assert!(!requests.iter().any(|request| matches!(request, Request::RuleApproval { .. })));
             turn.merge(ENTRY);
         }
     }
@@ -837,6 +838,27 @@ fn a_green_prefix_gets_its_own_judgement() {
     );
     turn.candidate = green;
     turn.merge(91);
+}
+
+#[test]
+fn a_direct_turn_checks_the_method_before_requesting_the_push() {
+    let mut turn = Turn::blame(false, &[Unit::Unchanged, Unit::Fault]);
+    let mut row = erase_landing(&mut turn.d, TASK);
+    row.direct = true;
+    row.landing.round.pull = None;
+    restore_landing(&mut turn.d, row);
+    let requests = turn.step(91, ReadFault::None);
+    let changed = turn.d.landing(TASK).expect("landing");
+    assert_eq!(
+        changed.landing.members[1].left,
+        Some(policy::Leave::TemperDir { red: turn.candidate, green: turn.base })
+    );
+    assert!(
+        requests.iter().all(|request| !matches!(
+            request,
+            Request::LandingDecision { decision: policy::Decision::Push { .. }, .. }
+        ))
+    );
 }
 
 #[test]
@@ -1080,7 +1102,7 @@ fn a_moved_tip_stales_the_round_and_its_replacement_walks_the_new_pair() {
     let lower = turn.forge.push(LOWER, METHOD, GOOD);
     turn.forge.reset(REPO, STACK, lower);
     turn.candidate = turn.forge.push(STACK, b"src/other", b"other\n");
-    install_change(&mut turn.d, FIRST, b"temper/51", prepared.landing.members[0].pull, head);
+    install_change(&mut turn.d, FIRST, b"temper/51", prepared.landing.members[0].pull.unwrap(), head);
     prepared.landing.preparation = prepared.landing.preparation.checked_add(1).unwrap();
     prepared.landing.members[0].head = Some(head);
     prepared.landing.members[0].base = Some(moved);

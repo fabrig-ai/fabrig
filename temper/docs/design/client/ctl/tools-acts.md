@@ -200,6 +200,29 @@ agent must name.
   instructions' bytes, `parts[0]: on first; 4210 bytes`,
   and `settings show template N` a line for a later choice, `later:
   claude-opus-5-5 high`.
+- **A charter's sub-agents and later** (`../../draft/charter-models.md`,
+  2 and 6; jig's `domain/tasks/models.md`, 6). A charter's VALUE may add
+  `"subagents": [MODEL, ...]`, the models its runs' sub-agents may use,
+  and `"later": {"model": MODEL, "alternatives": [MODEL, ...],
+  "subagents": [MODEL, ...]}`, the order and sub-agents of every run
+  after a task's first activation's, each MODEL a model as `model` is,
+  its effort and speed checked against `me` as `model`'s are. `FIELDS`
+  marks `subagents` and `later` optional, none where left out or `null`,
+  and within `later` its `model` required, its `alternatives` optional,
+  `[]` left out, and its `subagents` optional, none left out or `null`,
+  where its runs take the charter's. Each list holds at most the models
+  `charter.alternatives` may, each named once. `settings show … --json`
+  prints `subagents` and `later` only for a charter that has them, and
+  within `later` its `subagents` only where it has some, so a value
+  without them prints as before. The decoder's refusals within them name
+  the member by its path, its indices from 0 as a document's are,
+  `settings file item 1: charter.later.alternatives[0].effort: ...`, in
+  the words its other refusals use. In text, `settings show charter N`
+  adds, for a charter that has a `later` and whose runs resume, the line
+  `later: not taken: its runs resume` after the value
+  (`../../draft/charter-models.md`, 5). The `alternatives` row reads:
+  after `model`, each once, the order a run's main falls back through,
+  and its sub-agents' where `subagents` is absent.
 - **The form's fields are one table,** `FIELDS`, beside the form's
   decoder in the crate ctl and the runs' `propose_settings` share
   (`temper-settings-form`): a row per member of a shape, by the shape's

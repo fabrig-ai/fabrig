@@ -72,6 +72,7 @@ fn world() -> World {
                 },
                 ci: false,
                 up_to_date: false,
+                pull_request: true,
                 gates: Box::new([]),
                 approvals: Box::new([]),
             }])),
@@ -197,7 +198,11 @@ fn a_goal_catches_up_and_closes_after_its_ceilings_narrow() {
     wait_ended(&mut world, catch);
     explicit_delegate_refused(&mut world, &goal);
 
-    goal_landing::finish_run(&mut world, &goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+    );
     let job = close_job(&mut world);
     let closer = live_task(&world, task).closer.expect("goal made its closer");
     let tasks::Party::Task(close) = live_task(&world, job.run.raw()).requester else { panic!("close change") };

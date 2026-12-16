@@ -129,7 +129,7 @@ fn scaled_count_overrides_win_and_their_dependents_follow() {
     .unwrap();
     assert_eq!(checked.engine.jig.limits.core.tasks.tasks, 384);
     assert_eq!(checked.engine.limits.live_goals, 20);
-    assert_eq!(checked.engine.limits.forge.entries, 4);
+    assert_eq!(checked.engine.limits.forge.entries, 32);
 }
 
 #[test]

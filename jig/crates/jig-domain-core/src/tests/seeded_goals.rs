@@ -139,6 +139,7 @@ fn work(context: &tasks::DelegationContext, budget: u64) -> Delegate {
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     };
     let recipes = tasks::Recipes {

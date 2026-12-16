@@ -20,6 +20,7 @@ fn landing_value() -> temper_engine_domain_forge::settings::Value {
         enforce: true,
         ci: true,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     })

@@ -117,6 +117,7 @@ fn the_own_commands_have_their_names() {
         b"/send",
         b"/files",
         b"/web",
+        b"/change",
         b"/rename",
         b"/close",
         b"/sign-in",

@@ -118,6 +118,7 @@ pub(super) fn keep_head(domain: &mut Domain, outputs: &Queue<core::Request>) {
 pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decision, report: Out) {
     match report {
         Out::RequestRefused { request, problem } => {
+            domain.landing.refused(request.raw(), problem.why);
             let _follow = forge_route::follow_make_refused(domain, request.raw(), problem.why);
             forge_route::way_catch_up::make_refused(domain, env, request.raw(), &problem);
         }
@@ -158,8 +159,8 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
                     owner: DRAFTER_NOTES_OWNER,
                     charter: super::trials::DRAFTER_CHARTER,
                 })));
-                if domain.rehearsal.is_some() {
-                    domain.rehearsal = Some(true);
+                if let Some(rehearsal) = &mut domain.rehearsal {
+                    rehearsal.opened = true;
                 }
             }
         }

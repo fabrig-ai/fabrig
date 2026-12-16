@@ -40,7 +40,10 @@ fn a_recurring_task_continues_across_a_period_reset() {
     world.claim_task(OCCURRENCE);
     world.terminal(
         10,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
     );
     world.settle(10);
     assert!(world.record(9).delegates.is_empty());
@@ -114,7 +117,10 @@ fn a_recurring_template_waits_for_its_old_batch_before_the_new_period() {
     world.claim_task(OCCURRENCE);
     world.terminal(
         10,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
     );
     world.settle(10);
     world.send(Event::RecurringBatch { task: 9, period: 2, numbers: Box::new([11]) });
@@ -141,7 +147,7 @@ fn a_standing_task_makes_delegates_across_many_periods_its_allotment_renewed_eac
         world.terminal_cause(
             child,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: Box::new([1]) },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
                 cancel_delegates: false,
             },
             Cause::Priced { cumulative: 10 },
@@ -200,13 +206,19 @@ fn a_subscribed_procedure_renews_while_its_old_delegate_remains_live() {
     world.claim_task(OLD_GRANDCHILD);
     world.terminal(
         23,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
     );
     world.settle(23);
     world.claim_task(OLD_DELEGATE);
     world.terminal_cause(
         21,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         Cause::Priced { cumulative: 10 },
     );
     world.settle(21);
@@ -342,7 +354,7 @@ fn recurring_lifetime_funding_exceeds_live_capacity_and_restores_before_retireme
         world.terminal_cause(
             child,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: Box::new([1]) },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
                 cancel_delegates: false,
             },
             Cause::Priced { cumulative: 1 },

@@ -75,7 +75,7 @@ pub struct Limits {
     /// retain one bounded reason plus one bounded partial result.
     pub result_bytes: u32,
     /// Messages a run's inbox takes: the most its start carries, and the most relayed
-    /// and unread (domain/tasks/messages.md, 2). At most `inbox_messages`.
+    /// and unread (domain/tasks/inbox.md, 1). At most `inbox_messages`.
     pub run_inbox: u32,
     /// Maximum whole unread word messages kept by one live task.
     pub inbox_messages: u32,

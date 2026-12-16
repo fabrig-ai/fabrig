@@ -63,7 +63,8 @@ fn production(result: tasks::TaskResult) -> (World, engine::Assignment, u64) {
 
 #[test]
 fn an_inapplicable_change_finishes_without_a_hold() {
-    let (mut world, owner, change) = production(tasks::TaskResult::NoChange { words: REASON.into() });
+    let (mut world, owner, change) =
+        production(tasks::TaskResult::NoChange { raised: Box::new([]), words: REASON.into() });
     assert_no_change(&world, change);
     let resumed = super::reviews::next_assignment(&mut world, 2);
     assert_eq!(resumed.task, owner.task);
@@ -72,7 +73,7 @@ fn an_inapplicable_change_finishes_without_a_hold() {
         .iter()
         .find(|word| {
             word.from == tasks::Party::Task(change)
-                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange)
+                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange { raised: Box::new([]) })
         })
         .expect("requester hears the successful no-change result");
     assert_eq!(notice.words.as_ref(), REASON);
@@ -95,7 +96,7 @@ fn assert_no_change(world: &World, change: u64) {
     else {
         panic!("no-change task ended")
     };
-    assert!(matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words }))
+    assert!(matches!(&row.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. }))
         if words.as_ref() == REASON));
     assert!(!world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))
@@ -228,7 +229,10 @@ fn a_stock_chat_reports_its_delegates_no_change_conclusion() {
         producer.task,
         producer.attempt,
         5,
-        tasks::End::Finished { result: tasks::TaskResult::NoChange { words: REASON.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::NoChange { raised: Box::new([]), words: REASON.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     world.send(event);
@@ -241,7 +245,7 @@ fn a_stock_chat_reports_its_delegates_no_change_conclusion() {
         .iter()
         .find(|word| {
             word.from == tasks::Party::Task(change)
-                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange)
+                && word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange { raised: Box::new([]) })
         })
         .expect("successful no-change conclusion wakes the chat");
     assert_eq!(notice.words.as_ref(), REASON);
@@ -733,6 +737,7 @@ fn a_released_failed_producer_with_a_head_makes_a_fresh_one() {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(title.as_slice().into()),
                 connector: 0,
                 kind: 2,

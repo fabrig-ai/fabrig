@@ -3,8 +3,10 @@ use super::{ME_ZERO_BYTES, TASK_ZERO_BYTES};
 use crate::*;
 use skein_lib::{List, Reader};
 
-// Task key (9), ended value tag (1), result document (15), and two absent option tags (2).
-const ENDED_ZERO_BYTES: u32 = TASK_ZERO_BYTES + 27;
+// Empty task and ending, three absent options, empty acts and empty raised text.
+const RESULT_ZERO_BYTES: u32 = 19;
+// Task key (9), ended value tag (1), and two absent option tags (2).
+const ENDED_ZERO_BYTES: u32 = TASK_ZERO_BYTES + RESULT_ZERO_BYTES + 12;
 // The empty acts byte string contributes only its four-byte length prefix.
 const ESCALATION_ZERO_BYTES: u32 = TASK_ZERO_BYTES + 4;
 
@@ -30,7 +32,7 @@ pub fn read_values(limits: &Limits) -> List<(&'static str, ReadValue)> {
     value!(values, limits, Escalation, Escalation, ESCALATION_ZERO_BYTES);
     value!(values, limits, Question, Question, 31);
     value!(values, limits, PersonTask, PersonTask, 71);
-    value!(values, limits, Result, ResultDocument, 15);
+    values.push(("Result", ReadValue::Result(empty_result(limits)))).expect("26 read variants");
     value!(values, limits, EndedPage, EndedPage, 7);
     value!(values, limits, History, HistoryPage, 7);
     value!(values, limits, Activity, ActivityPage, 7);
@@ -39,6 +41,10 @@ pub fn read_values(limits: &Limits) -> List<(&'static str, ReadValue)> {
     value!(values, limits, Notes, NotePage, 7);
     value!(values, limits, Deployment, Deployment, 153);
     values
+}
+
+pub fn empty_result(limits: &Limits) -> ResultDocument {
+    ResultDocument::decode(limits, &mut Reader::new(&super::bytes(RESULT_ZERO_BYTES))).expect("empty result document")
 }
 
 fn task_with_received(limits: &Limits) -> Task {

@@ -164,5 +164,5 @@ fn a_real_completed_chat_result_offers_exactly_its_admitted_mark_read_act() {
     assert!(world.front().session.driver.world.store.rows.values().any(|row| matches!(row,
         jig_test_domain::Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Ended(task)))
         if matches!(&task.phase, jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(
-            jig_domain_tasks::TaskResult::Report { words })) if words.as_ref() == b"the complete result"))));
+            jig_domain_tasks::TaskResult::Report { words , .. })) if words.as_ref() == b"the complete result"))));
 }

@@ -185,6 +185,7 @@ fn approve_change(world: &mut ChatWorld, change: u64) {
         0,
         jig_domain_tasks::End::Finished {
             result: jig_domain_tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([]),
                 words: b"approved".as_slice().into(),

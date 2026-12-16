@@ -200,7 +200,7 @@ project its areas' names and words, kind 14 their owners by name.
   topic is, and has no news, as below. Finding news is
   queued separately while the task's inbox has room. When it lacks
   room, news falls back to the merged slot reserved by the subscription
-  (jig's `domain/tasks/messages.md`, 2), where a later finding's news
+  (jig's `domain/tasks/inbox.md`, 1), where a later finding's news
   replaces it: harmless, since each finding is its holding, not its
   news. A goal a finding is routed to
   is subscribed the same way (`findings.md`, section 6).

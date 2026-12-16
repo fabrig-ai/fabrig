@@ -1,5 +1,6 @@
 mod approval;
 mod box_line;
+mod change;
 mod chat;
 mod choices;
 mod commands;

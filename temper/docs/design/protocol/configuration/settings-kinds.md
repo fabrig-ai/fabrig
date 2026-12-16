@@ -49,7 +49,7 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     (`../../client/pages/work.md`, 1, *Its filters*), no switch of kind 7
     shows on Settings, no goal's template is chosen by it, and no
     judgement, start or page reads kind 8. A project's landing rules are
-    kind 1's and its home's file's, or the stock's rule 1 where the file
+    kind 1's and its home's file's, or the stock's rules where the file
     holds none or the home holds no file; how it lands is the file's
     `[landing]`, or the stock's landing, the sign-off on, where it holds
     none (`../../domain/landing-settings.md`, 1.5); a repository with no
@@ -123,7 +123,10 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
   codec, `engine.md`'s rule member for member but `connector` and `kind`,
   which are always the forge's and its merge: `pattern`, `enforce`,
   `ci`, `up_to_date`, `gates`, `approvals` and `sets`, each as `engine.md`
-  says, `sets` last. Its largest bytes, the kind's bound, are its encoding
+  says, `sets` last; then `pull_request`, whether a change into the
+  rule's branches opens a pull request, true for a value stored before
+  it, so that one converts as it is read
+  (`../../domain/forge/change/direct.md`, 2 and 8). Its largest bytes, the kind's bound, are its encoding
   with a pattern at jig's pattern bounds, `forge.change_policy.gates`
   gates, `authority.roles` approvals and 6 sets. jig refuses a settings
   item that takes its scope past `forge.landing_rules` (`limits.md`).
@@ -149,7 +152,8 @@ forge's connector, which judges them (jig's `domain/engine/settings-application.
     bounds; with more gates than
     `forge.change_policy.gates`, or a gate's number twice; with an
     approval of no people, or a role twice, or one past
-    `authority.roles`; or with any set: ``a landing
+    `authority.roles`; asking no pull request with CI or up to date, in
+    `../landing-file.md`, 3's words; or with any set: ``a landing
     rule names no path set: rules by path are written in
     .temper/ways.toml`` (`../../draft/autonomy-dial.md`, 2). A rule
     stored with sets keeps them, and covers every change of its branch,

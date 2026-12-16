@@ -378,6 +378,7 @@ pub(super) fn finish_change(world: &mut World, run: &engine::Assignment, words: 
         SPENT,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

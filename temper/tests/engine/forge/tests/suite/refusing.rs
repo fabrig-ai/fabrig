@@ -13,7 +13,7 @@ use temper_faults::forge::MERGED_BY_ANOTHER;
 #[ignore = "landing train: one owner for a landing's members, and a landing that can always move"]
 fn a_member_merged_by_another_lands_like_any_landing() {
     let mut world = super::landing_batches::batch(2);
-    let pull = world.landing(LANDING).landing.members[1].pull;
+    let pull = world.landing(LANDING).landing.members[1].pull.expect("member pull");
     world.other_users_after_member_reads(vec![(52, MERGED_BY_ANOTHER, true)], Duration::ZERO);
     let mut finished = false;
     for entry in 100..140 {

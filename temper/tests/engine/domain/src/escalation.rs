@@ -412,7 +412,7 @@ impl World {
             (
                 2,
                 tasks::End::Finished {
-                    result: tasks::TaskResult::Report { words: REPORT.into() },
+                    result: tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() },
                     cancel_delegates: false,
                 },
             )

@@ -190,13 +190,23 @@ fn sign_offs_are_a_bounded_ordered_union_and_times_do_not_change_verdicts() {
         let mut criteria = List::uncapped();
         let mut counted = BTreeSet::new();
         for (role, freshness) in &approvals {
-            criteria.push(Criterion::Approval { role: *role, people: 1, freshness: *freshness }).unwrap();
+            criteria
+                .push(Criterion::Approval {
+                    key: crate::ApprovalKey { scope: 0, rule: 1, role: *role },
+                    people: 1,
+                    freshness: *freshness,
+                })
+                .unwrap();
             let (people, _) = judge::approval_count(*role, *freshness, head, &clean, &reviewers);
             for review in people {
                 counted.insert(review.person);
             }
             for people in [0, 1, 2, 8] {
-                let criterion = Criterion::Approval { role: *role, people, freshness: *freshness };
+                let criterion = Criterion::Approval {
+                    key: crate::ApprovalKey { scope: 0, rule: 1, role: *role },
+                    people,
+                    freshness: *freshness,
+                };
                 assert_eq!(
                     judge::judge(criterion, &repository, head, &clean, &evidence, (&reviewers, None), (&[], 0)),
                     judge::judge(criterion, &repository, head, &clean, &evidence, (&retimed, None), (&[], 0)),

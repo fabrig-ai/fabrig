@@ -118,6 +118,7 @@ fn a1_hears_a4s_merged_ending_once() {
         &mut root,
         &child,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"a4".as_slice().into()),
             connector: 1,
             kind: 2,
@@ -150,7 +151,7 @@ fn the_director_marks_a1_then_reads_its_report_once() {
     let amended = format!("Done: task {} is at spec revision ", child.task);
     assert!(director.prompts().iter().any(|query| occurrences(&query.messages, amended.as_bytes()) == 1));
     assert!(director.prompts().iter().all(|query| occurrences(&query.messages, REPORT) == 0));
-    complete(&mut root, &child, tasks::TaskResult::Report { words: REPORT.into() });
+    complete(&mut root, &child, tasks::TaskResult::Report { raised: Box::new([]), words: REPORT.into() });
     let resumed = root.last_assignment();
     assert_eq!(resumed.task, owner.task);
     assert!(resumed.attempt > owner.attempt);

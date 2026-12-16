@@ -31,7 +31,7 @@ pub fn terminal() -> core::TerminalRecord {
         attempt: 15,
         cumulative: 17,
         end: tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: Box::from(b"finished".as_slice()) },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(b"finished".as_slice()) },
             cancel_delegates: true,
         },
     }

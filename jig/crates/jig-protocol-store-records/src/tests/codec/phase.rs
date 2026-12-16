@@ -78,7 +78,10 @@ fn each_lifecycle_phase_reads_back() {
             stage: Stage::Run { attempt: 3 },
             ending: Ending::Failed { reason: Box::from(b"failure".as_slice()) },
         }),
-        Phase::Ended(Ending::Done(jig_domain_tasks::TaskResult::Report { words: Box::from(b"done".as_slice()) })),
+        Phase::Ended(Ending::Done(jig_domain_tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: Box::from(b"done".as_slice()),
+        })),
     ] {
         assert_eq!(saved_phase(&source), Ok(source));
     }
@@ -126,14 +129,16 @@ fn each_result_kind_reads_back() {
     use jig_domain_tasks::{ResultField, TaskResult};
     for source in [
         TaskResult::Approved { state: Box::from(b"state".as_slice()), words: Some(Box::from(b"yes".as_slice())) },
-        TaskResult::Report { words: Box::from(b"report".as_slice()) },
-        TaskResult::NoChange { words: Box::from(b"not applicable".as_slice()) },
+        TaskResult::Report { raised: Box::new([]), words: Box::from(b"report".as_slice()) },
+        TaskResult::NoChange { raised: Box::new([]), words: Box::from(b"not applicable".as_slice()) },
         TaskResult::Verdict {
+            raised: Box::new([]),
             code: 7,
             fields: Box::new([ResultField { name: Box::from(b"k".as_slice()), value: Box::from(b"value".as_slice()) }]),
             words: Box::from(b"v".as_slice()),
         },
         TaskResult::Change {
+            raised: Box::new([]),
             title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
             connector: 2,
             kind: 3,
@@ -149,6 +154,7 @@ fn each_result_kind_reads_back() {
 fn change_title_survives_persistence_at_its_independent_byte_bound() {
     let bound = usize::try_from(tasks_limits().change_result_title).expect("title bound");
     let result = jig_domain_tasks::TaskResult::Change {
+        raised: Box::new([]),
         connector: 2,
         kind: 3,
         resource: 31,
@@ -160,7 +166,7 @@ fn change_title_survives_persistence_at_its_independent_byte_bound() {
         panic!("change")
     };
     let title = jig_domain_tasks::ChangeTitle::new(skein_lib::bytes::zeroed(bound + 1));
-    let over = jig_domain_tasks::TaskResult::Change { connector, kind, resource, title, words };
+    let over = jig_domain_tasks::TaskResult::Change { raised: Box::new([]), connector, kind, resource, title, words };
     assert_eq!(saved_result(&over), Err(bound_problem(crate::tasks_v13::paths::TASK_RESULT_TAG)));
 }
 

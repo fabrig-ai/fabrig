@@ -82,7 +82,12 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
     reviews::finish_review(
         &mut world,
         &reviewer,
-        tasks::TaskResult::Verdict { code: 2, fields: Box::new([]), words: b"keep both lines".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 2,
+            fields: Box::new([]),
+            words: b"keep both lines".as_slice().into(),
+        },
     );
     for _ in 0..PAIR_TICKS {
         world.tick();
@@ -126,7 +131,12 @@ fn a_delivered_review_repair_is_reviewed_again_after_a_goal_train_advances_its_b
             reviews::finish_review(
                 &mut world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"approved".as_slice().into(),
+                },
             );
             ended_old = Some(task);
         }
@@ -355,6 +365,7 @@ fn finish_child(world: &mut World, producer: &engine::Assignment, title: &[u8]) 
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(title.into()),
             connector,
             kind: 2,
@@ -395,7 +406,12 @@ fn reviewed_change(world: &mut World, change: u64) {
             reviews::finish_review(
                 world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"approved".as_slice().into(),
+                },
             );
         }
         if goal_landing::ended(world, change).is_some() {

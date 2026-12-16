@@ -44,7 +44,7 @@ is due again once its dependencies are done.
    *Resumed only where it ran*), the
    writer slots of the holds its workspace writes (../tasks/holds.md, 3), its
    reasons and the kinds it is offered (../tasks/messages.md, 6), and the messages
-   its start carries, those it is offered (../tasks/messages.md, 2).
+   its start carries, those it is offered (../tasks/inbox.md, 1).
 4. **Places it** through the fleet, once the claim is durable, on a host
    its charter allows, where its sources are usable and the host rule
    allows it (`fleet.md`), with an assignment the root puts together
@@ -191,10 +191,10 @@ program its endpoint names (`../../protocol/configuration-engine.md`, section 1)
 - **Messages to a live run,** those it is offered (../tasks/messages.md, 6), are
   relayed as the run reads, named, in order, never more relayed and
   unread than the run's inbox takes; a turn that reads one takes it (2;
-  ../tasks/messages.md, 2).
+  ../tasks/inbox.md, 1).
 - **Not offered, a message stays** in the task's inbox, never relayed to
   the run, and is judged again when the run ends, waking the task if its
-  kind does (../tasks/messages.md, 2 and 6).
+  kind does (../tasks/inbox.md, 1, and ../tasks/messages.md, 6).
 - **An entry left undecided** when a run ends, a proposal or an
   escalation still waiting for the task's decision, wakes the task again,
   its reasons that entry's kind, unless a fence of the run heard it: then
@@ -206,7 +206,7 @@ program its endpoint names (`../../protocol/configuration-engine.md`, section 1)
   as it was.
 - **Refused or unread, a message stays** in the task's inbox, untaken,
   and wakes the task again when the run ends (../hosts/README.md, section 7;
-  ../tasks/messages.md, 2 and 3). A turn's commit never takes a message the run
+  ../tasks/inbox.md, 1, and ../tasks/messages.md, 3). A turn's commit never takes a message the run
   refused, whatever its fence covers (2).
 - **A cancel** ends the run: the host cancels it and answers; what it
   committed before stays committed.

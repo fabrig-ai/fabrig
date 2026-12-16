@@ -274,6 +274,7 @@ pub(super) fn finish_procedure(world: &mut World, procedure: u64) {
             step: *step,
             code: u32::from(*code),
             decision: core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: Box::new([]),
             })),
         }),

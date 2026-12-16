@@ -207,7 +207,8 @@ pub(super) const CORE: core::Limits = core::Limits {
     routes: 153_191,
     settings: core::settings::Limits {
         revisions: 8,
-        versions: 16,
+        // Fabrig's development of 2026-12-15: 64, as its store held 17 charter versions.
+        versions: 64,
         history: 64,
         proposals: 8,
         alternatives: 63,

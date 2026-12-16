@@ -24,7 +24,7 @@ fn reasons_classify_every_kind_and_its_offering() {
             true,
         ),
         (M::PersonStalled { task: SOURCE }, Party::Task(SOURCE), R::PERSON_STALLED, false, true),
-        (M::Result(ResultKind::Report), Party::Task(SOURCE), R::RESULT, false, true),
+        (M::Result(ResultKind::Report { raised: Box::new([]) }), Party::Task(SOURCE), R::RESULT, false, true),
         (
             M::Notice { subscription: MESSAGE, target: SOURCE, state: NoticeState::Done },
             Party::Task(SOURCE),

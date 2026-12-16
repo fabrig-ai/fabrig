@@ -395,6 +395,7 @@ fn a_branchless_landing_keeps_one_handoff_and_releases_the_member_after_posting(
         released: false,
         opened: None,
         opening: policy::Status::Unknown,
+        push: None,
         round_pull: policy::RoundPull::Unread,
         merge_refused: false,
         closed: policy::Status::Unknown,

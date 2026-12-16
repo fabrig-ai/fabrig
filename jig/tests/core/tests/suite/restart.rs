@@ -654,7 +654,7 @@ fn finish_census_task(world: &mut World, cumulative: u64) {
     let conversation = world.domain.core().tasks.task(task).expect("live census task").flags.conversation;
     world.end(
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"census result".as_slice().into() },
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"census result".as_slice().into() },
             cancel_delegates: false,
         },
         cumulative,

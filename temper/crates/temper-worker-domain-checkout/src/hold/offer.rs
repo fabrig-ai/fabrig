@@ -101,7 +101,7 @@ pub(super) fn after(
 ) -> State {
     let commit = tips(holding, repository).head;
     let landing = match (step, done) {
-        (Step::Hook { copy_moved }, Done::FinishHook { finish, hook }) => {
+        (Step::Hook { copy_moved }, Done::FinishHook { finish, hook, .. }) => {
             if asked == Asked::Nothing {
                 return admission::read(
                     holding,

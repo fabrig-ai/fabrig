@@ -16,7 +16,7 @@ fn history(world: &mut World, parent: u64, message: &[u8]) -> u64 {
     world.forge.store(parent, None, true, tree, message).expect("message commit")
 }
 
-fn ready(earlier: &[u8]) -> (World, Token, u64) {
+fn ready(earlier: &[u8]) -> (World, Token, u64, u64) {
     let mut world = World::new(73, Case::Clean, 64);
     let base = world.base;
     let fork = history(&mut world, base, b"In both branches\n\nFixes-finding: 9");
@@ -33,7 +33,7 @@ fn ready(earlier: &[u8]) -> (World, Token, u64) {
     let (_, at) = prepare_single(&mut world, spec);
     world.disk.write(&[at.as_slice(), b"/claim"].concat(), b"change\n");
     let hold = world.hold.expect("prepared hold");
-    (world, hold, started)
+    (world, hold, started, fork)
 }
 
 fn message(body: &[u8]) -> Message {
@@ -43,13 +43,21 @@ fn message(body: &[u8]) -> Message {
 /// The claims of a checked delivery, as seen by the worker's admission router.
 #[must_use]
 pub fn proposed_claims(earlier: &[u8], body: &[u8]) -> AdmitClaims {
-    let (mut world, hold, started) = ready(earlier);
+    let (mut world, hold, started, fork) = ready(earlier);
     let ask = world.finish(Event::Push { hold, way: None, message: message(body) }, false);
-    let Request::AdmitPush { admission: Admission::Checked(claims), expected: Some(expected), branch, .. } = ask else {
+    let Request::AdmitPush {
+        admission: Admission::Checked { claims, merge_base, finish_hook },
+        expected: Some(expected),
+        branch,
+        ..
+    } = ask
+    else {
         panic!("expected a checked admission: {ask:?}");
     };
     assert_eq!(branch.as_ref(), DESTINATION);
     assert_eq!(expected, translate::commit(started));
+    assert_eq!(merge_base, translate::commit(fork));
+    assert!(!finish_hook);
     assert_eq!(world.push_attempts, 0);
     let denied = world.finish(Event::PushAdmission { hold, answer: Err(b"denied".as_slice().into()) }, false);
     refusal(denied, b"temper did not admit the push to topic/claims: denied");
@@ -78,7 +86,7 @@ pub fn checked_delivery() {
 
 pub fn other_pushes() {
     for save in [true, false] {
-        let (mut world, hold, _) = ready(b"Earlier\n\nFixes-finding: 4");
+        let (mut world, hold, _, _) = ready(b"Earlier\n\nFixes-finding: 4");
         let message = message(b"Fixes-finding: 4");
         let push = if save { Event::Save { hold, message } } else { Event::PushJob { hold, message } };
         let ask = world.finish(push, false);
@@ -104,7 +112,7 @@ pub fn refused_bounds() {
         (too_many_lines, "more than 64 finding lines in its commits"),
         (too_many_reverts, "more than 16 reverted commits"),
     ] {
-        let (mut world, hold, started) = ready(&earlier);
+        let (mut world, hold, started, _) = ready(&earlier);
         let rejected = world.finish(Event::Push { hold, way: None, message: message(b"") }, false);
         refusal(
             rejected,

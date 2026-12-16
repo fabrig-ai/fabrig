@@ -323,6 +323,7 @@ fn a_party_fills_then_concludes_a_gathering_and_its_two_delegates_end_it() {
     assert_eq!(
         row.phase,
         tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"Concluded: 2 done, 0 failed, 0 cancelled.".as_slice().into()
         }))
     );
@@ -385,7 +386,7 @@ fn a_partys_gathering_ends_with_its_procedures_result() {
     assert_eq!((line.delegates_done, line.delegates_total), (1, 1));
 
     let &(step, connector, code, _) = world.procedure_inputs.last().expect("procedure input");
-    let result = tasks::TaskResult::Report { words: CLOSER_REPORT.into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: CLOSER_REPORT.into() };
     world.send(jig_test_domain::Event::connector_up(
         connector,
         jig::Up::Procedures(jig::procedures::Up::Step {

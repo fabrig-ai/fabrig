@@ -29,7 +29,13 @@ A charter holds:
   that woke it;
 - its `documents`: files from an adopted repository, read as brief sections
   of their own;
-- its models: `model`, the default, then `alternatives`, in order;
+- its model order: `model`, then `alternatives`, then with `rest` the
+  remaining catalogue models; a run's main falls back through this order;
+- `subagents`: the models its runs' sub-agents may use. Absent, they are
+  the order's other models; an empty list gives none;
+- `later`: an order and sub-agents of its own for runs after a task's first
+  activation. Its `subagents` follow the charter's when absent. A charter
+  whose runs resume keeps its `later` but does not take it;
 - its `tools`: the host tool families it names; temper uses this list
   to offer the settings family, and offers the other host tools by the
   task's authority. A charter naming only asking and optionally settings
@@ -126,6 +132,9 @@ instructions, which do not establish the document content supplied to a run.
 An overlay keeps optional field replacements and added text over a charter's
 binary default. Unlike a whole `set`, it takes later defaults: omitted fields
 follow them. Named fields replace their whole, including an empty list.
+`subagents` and `later` each replace the default's whole, or clear it
+with `null`. Replacing `model` or `alternatives` alone keeps the default's
+`later`.
 Instructions append with a blank line; parts append in order, never merge.
 Number and wake policy cannot be replaced. Only a charter with a default takes
 an overlay; applying another replaces the stored overlay, not adds to it.
@@ -172,10 +181,12 @@ Tasks made before keep it, on their revision.
 - A large gathered brief is shortened to fit before a run starts. Cuts
   are marked, and each marked section says where the agent can read the
   rest. Instructions, tools and the result contract stay whole.
-- A task names no model a charter does not offer. With none named, a
-  task takes, when it is made, the first of the charter's models with an
-  account that can pay for it, else `model`; its runs keep the model it
-  took.
+- A task names no model a charter does not offer. Given no choice, it
+  takes at each run the first model of its run's phase's order that an
+  account can pay for, preferring its kept account. It keeps its account
+  across the phases where the later order has a model of that account's
+  provider. A sub-agent model that no account can pay for is left out of
+  that run.
 - A charter's models are the deployment's: each must equal a catalogue
   model in every member but its effort, and its effort must be one the
   model takes.

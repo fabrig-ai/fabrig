@@ -143,7 +143,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             drain.unsettled.push(write).expect("at most one unfinished write per forge entry");
         }
         root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
-        root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
+        root::Request::Start { phase: None } => engine.store.routes.restored(),
+        root::Request::Start { phase: Some(_) } | root::Request::StartRefused { .. } => {}
         root::Request::LayPlayground(site) => crate::lay_stop::request(engine, site),
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),
@@ -575,7 +576,8 @@ fn host_delivery(engine: &mut Engine, delivery: root::HostDelivery) {
             render_host(engine, to, &answer, &tool, key, read.as_deref(), job, page, ask, start_view);
         }
         delivery @ (root::HostDelivery::Message { .. } | root::HostDelivery::Answer { .. }) => {
-            let (channel, down) = crate::tools::send_host(Box::new(delivery)).expect("wire host delivery");
+            let (channel, down) = crate::tools::send_host(Box::new(delivery), engine.workers.encoding().message_bytes)
+                .expect("wire host delivery");
             engine.workers.send(engine.env.now, channel, down, &engine.values, &mut engine.worker_inputs);
         }
     }

@@ -408,9 +408,10 @@ fn authority(budget: u64, agent: bool) -> tasks::Authority {
 #[must_use]
 pub fn scripted_end(end: workers::End) -> tasks::End {
     match end {
-        workers::End::Finished(words) => {
-            tasks::End::Finished { result: tasks::TaskResult::Report { words }, cancel_delegates: false }
-        }
+        workers::End::Finished(words) => tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words },
+            cancel_delegates: false,
+        },
         workers::End::Outcome(_) => panic!("an opaque worker outcome needs an application's protocol stand"),
         workers::End::Parked => tasks::End::Parked,
         workers::End::Failed(why) => tasks::End::Failed(match why {

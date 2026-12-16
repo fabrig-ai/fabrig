@@ -312,19 +312,39 @@ pub enum ResultKind {
         words_present: bool,
     },
     /// Successful conclusion that the requested change does not apply.
-    NoChange,
-    Report,
+    NoChange {
+        raised: Box<[u8]>,
+    },
+    Report {
+        raised: Box<[u8]>,
+    },
     Verdict {
         code: u32,
         fields: Box<[ResultField]>,
+        raised: Box<[u8]>,
     },
     Change {
         connector: u16,
         kind: u16,
         resource: u64,
+        raised: Box<[u8]>,
     },
     Failed,
     Cancelled,
+}
+
+impl ResultKind {
+    /// Lines raised by the producer for its requester to judge.
+    #[must_use]
+    pub fn raised(&self) -> &[u8] {
+        match self {
+            Self::NoChange { raised }
+            | Self::Report { raised }
+            | Self::Verdict { raised, .. }
+            | Self::Change { raised, .. } => raised,
+            Self::Job | Self::Approved { .. } | Self::Failed | Self::Cancelled => &[],
+        }
+    }
 }
 
 /// Where a word passed from and who reads it (domain/tasks/messages.md, section 5).
@@ -337,7 +357,7 @@ pub struct Passed {
 }
 
 /// One durable whole message in a task's bounded inbox
-/// (domain/tasks/messages.md, section 2).
+/// (domain/tasks/inbox.md, section 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Word {
     /// Root-issued commit-order message identity.
@@ -367,6 +387,15 @@ impl Word {
     #[must_use]
     pub fn forced_result(&self) -> bool {
         self.forced && self.kind.result().is_some()
+    }
+
+    /// Raised lines of a result message, or no lines for any other message.
+    #[must_use]
+    pub fn raised(&self) -> &[u8] {
+        match self.kind.result() {
+            Some(kind) => kind.raised(),
+            None => &[],
+        }
     }
 }
 
@@ -444,7 +473,7 @@ pub struct RecurringTemplate {
     pub overlap: RecurringOverlap,
 }
 
-/// One addressed word admitted to a task inbox (jig/docs/design/domain/tasks/messages.md, 2).
+/// One addressed word admitted to a task inbox (jig/docs/design/domain/tasks/inbox.md, 1).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Message {
     pub task: u64,
@@ -590,6 +619,7 @@ pub enum TaskResult {
     Report {
         /** Report bytes, bounded by both the admitted contract and `Limits::result_bytes`. */
         words: Box<[u8]>,
+        raised: Box<[u8]>,
     },
     /// Successful admitted verdict code with bounded explanation.
     Verdict {
@@ -598,6 +628,7 @@ pub enum TaskResult {
         fields: Box<[ResultField]>,
         /** Explanation bytes bounded by that choice's word cap and `Limits::result_bytes`. */
         words: Box<[u8]>,
+        raised: Box<[u8]>,
     },
     /// Successful matching connector/kind result; tasks performs no connector effect.
     Change {
@@ -611,17 +642,33 @@ pub enum TaskResult {
         title: Box<ChangeTitle>,
         /** Change-report bytes bounded by the admitted contract and `Limits::result_bytes`. */
         words: Box<[u8]>,
+        raised: Box<[u8]>,
     },
     /// Successful no-change conclusion under a change contract; claims no resulting resource.
     NoChange {
         /// Explanation bounded by the admitted contract and `Limits::result_bytes`.
         words: Box<[u8]>,
+        raised: Box<[u8]>,
     },
     /// Bounded failure result allowed by every contract; produces an `Ending::Failed`.
     Failure {
         /** Failure-result reason, allowed by every contract and bounded by `Limits::result_bytes`. */
         reason: Box<[u8]>,
     },
+}
+
+impl TaskResult {
+    /// Raised lines as UTF-8 bytes joined by newlines, bounded independently of the result's words.
+    #[must_use]
+    pub fn raised(&self) -> &[u8] {
+        match self {
+            Self::Report { raised, .. }
+            | Self::Verdict { raised, .. }
+            | Self::Change { raised, .. }
+            | Self::NoChange { raised, .. } => raised,
+            Self::Job { .. } | Self::Approved { .. } | Self::Failure { .. } => &[],
+        }
+    }
 }
 
 pub use jig_domain_link::{CutDescriptions, RunBound, RunStop, cut_bytes};

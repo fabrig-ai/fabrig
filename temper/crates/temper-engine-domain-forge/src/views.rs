@@ -177,7 +177,7 @@ impl Domain {
             name: repo.name.clone(),
             branch: change.branch.clone(),
             landing: row.branch.clone(),
-            pull: Some(member.pull),
+            pull: member.pull,
             base: member.base,
             candidate: member.candidate,
             landed: member.landed,

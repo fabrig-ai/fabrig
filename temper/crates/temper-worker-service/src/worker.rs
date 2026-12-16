@@ -1131,6 +1131,10 @@ impl Worker {
                 self.run_answer(run, attempt, answer, &work, preparation.as_ref());
             }
             root::Request::Trial { owner, op } => self.trial_request(owner, op),
+            root::Request::EncodeLand { owner, answer } => {
+                let result = worker_route::land_answer(answer, &self.payload);
+                self.events.push(root::Event::LandEncoded { owner, result });
+            }
             root::Request::EncodeFinish { owner, answer } => {
                 let result = worker_route::finish_answer(answer, &self.payload);
                 self.events.push(root::Event::FinishEncoded { owner, result });
@@ -2173,6 +2177,7 @@ mod merge_tests {
             (JobBound { kind: JobKind(7), spec: 131_072, result: 512, deadline: short }, b"write", true),
             (JobBound { kind: JobKind(8), spec: 131_072, result: 512, deadline: short }, b"publish ways", true),
             (JobBound { kind: JobKind(9), spec: 65_536, result: 4_096, deadline: day }, b"trial", false),
+            (JobBound { kind: JobKind(10), spec: 16_384, result: 8_192, deadline: short }, b"land", true),
         ];
         assert_eq!(hello.jobs.as_ref(), expected.map(|(bound, _, _)| bound));
         let kinds = crate::worker_settings::job_kinds();

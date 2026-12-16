@@ -143,7 +143,8 @@ fn ended_record() -> TaskRecord {
     let mut h = Harness::new();
     h.make(vec![task(TASK, &[])]);
     let mut record = h.domain.task(TASK).unwrap().clone();
-    record.phase = Phase::Ended(Ending::Done(TaskResult::Report { words: b"report".as_slice().into() }));
+    record.phase =
+        Phase::Ended(Ending::Done(TaskResult::Report { raised: Box::new([]), words: b"report".as_slice().into() }));
     record
 }
 
@@ -235,6 +236,7 @@ fn summary_results_keep_the_chip_words_and_omit_fields_state_and_job_bytes() {
         ),
         (
             TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 7,
                 fields: Box::new([ResultField { name: b"field".as_slice().into(), value: Box::new([255; 1024]) }]),
                 words: b"verdict".as_slice().into(),
@@ -244,6 +246,7 @@ fn summary_results_keep_the_chip_words_and_omit_fields_state_and_job_bytes() {
         ),
         (
             TaskResult::Change {
+                raised: Box::new([]),
                 connector: 1,
                 kind: 2,
                 resource: 3,
@@ -254,11 +257,15 @@ fn summary_results_keep_the_chip_words_and_omit_fields_state_and_job_bytes() {
             b"title".as_slice(),
         ),
         (
-            TaskResult::NoChange { words: b"no change".as_slice().into() },
+            TaskResult::NoChange { raised: Box::new([]), words: b"no change".as_slice().into() },
             SummaryResultKind::NoChange,
             b"no change".as_slice(),
         ),
-        (TaskResult::Report { words: b"report".as_slice().into() }, SummaryResultKind::Report, b"report".as_slice()),
+        (
+            TaskResult::Report { raised: Box::new([]), words: b"report".as_slice().into() },
+            SummaryResultKind::Report,
+            b"report".as_slice(),
+        ),
         (
             TaskResult::Failure { reason: b"failure".as_slice().into() },
             SummaryResultKind::Failed,

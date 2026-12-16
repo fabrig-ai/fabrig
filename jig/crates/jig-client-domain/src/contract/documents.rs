@@ -498,6 +498,8 @@ pub struct Result {
     pub task: Chip,
     pub ending: Ending,
     pub value: Option<ResultValue>,
+    /// Raised lines joined by newlines, empty when none were raised.
+    pub raised: Text,
     /// Completion wall when supplied; closing results may have no completion wall.
     pub at: Option<Wall>,
     /// Complete owner metadata when supplied; partial scripted values retain explicit absence.

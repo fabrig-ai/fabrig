@@ -4,7 +4,7 @@
 
 use skein_codec_tests::EVERY_SCHEMA;
 use skein_codegen::{CONSTRUCTS, Construct, Kind, constructs, missing};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 fn edited(text: &str, edits: &[(&str, &str)]) -> String {
     let mut text = text.to_owned();
@@ -159,7 +159,7 @@ fn holds_count_per_carrier_not_foreign_type() {
 
 #[test]
 fn fixture_constructs_are_listed() {
-    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("schema");
+    let directory = skein_scratch::paths::package().join("schema");
     let mut files = std::fs::read_dir(directory)
         .expect("fixture directory")
         .map(|entry| entry.expect("fixture entry").path())

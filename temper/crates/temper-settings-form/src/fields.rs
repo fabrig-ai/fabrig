@@ -13,6 +13,7 @@ pub enum Shape {
     Item,
     Setting,
     Charter,
+    CharterLater,
     Overlay,
     CharterPart,
     Document,

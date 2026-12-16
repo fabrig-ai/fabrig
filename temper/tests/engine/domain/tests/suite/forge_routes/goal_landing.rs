@@ -126,7 +126,12 @@ fn approve_landing_review(world: &mut World, change: u64, reviewed: &mut Option<
         reviews::finish_review(
             world,
             &run,
-            tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+            tasks::TaskResult::Verdict {
+                raised: Box::new([]),
+                code: 1,
+                fields: Box::new([]),
+                words: b"approved".as_slice().into(),
+            },
         );
     }
 }
@@ -614,6 +619,7 @@ pub(super) fn report_produced_change(world: &mut World, producer: &engine::Assig
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Add to the goal".as_slice().into()),
             connector,
             kind: 2,
@@ -727,7 +733,7 @@ pub(crate) fn report_read_goal(world: &mut World, run: &engine::Assignment) {
     };
     let read = proof.turn.as_ref().and_then(|turn| turn.read);
     let end = tasks::End::Finished {
-        result: tasks::TaskResult::Report { words: b"Ready to land".as_slice().into() },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready to land".as_slice().into() },
         cancel_delegates: false,
     };
     let mut event = world.protocol.answer(Token::new(7), run.task, run.attempt, 5, end, engine::Parts::none());
@@ -745,7 +751,7 @@ pub(crate) fn report_read_goal(world: &mut World, run: &engine::Assignment) {
 
 pub(super) fn finish_goal(world: &mut World, goal: &engine::Assignment) {
     if ended(world, goal.task).is_none() {
-        finish_run(world, goal, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+        finish_run(world, goal, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
     }
     wait_finished_goal(world, goal.task);
 }

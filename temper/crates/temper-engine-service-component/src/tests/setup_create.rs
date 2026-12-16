@@ -970,6 +970,7 @@ fn approval_value(people: u32) -> domain::settings::Value {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([RuleGate { number: 1, blocking: true, freshness: domain::JudgeFreshness::Clean }]),
         approvals: Box::new([RuleApproval { role: 0, people, freshness: domain::JudgeFreshness::Clean }]),
     })

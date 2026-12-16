@@ -75,8 +75,8 @@ fn settings_follow_scaled_derivation_and_keep_the_stock_store() {
     assert_eq!(resolved.jig.core.tasks.tasks, 1024);
     assert_eq!(resolved.jig.core.tasks.project_tasks, 384);
     assert_eq!(resolved.jig.core.people.inbox_tasks, 2048);
-    assert_eq!(resolved.temper.forge.tasks, 64);
-    assert_eq!(resolved.temper.forge.holds, 80);
+    assert_eq!(resolved.temper.forge.tasks, 128);
+    assert_eq!(resolved.temper.forge.holds, 96);
     assert_eq!(resolved.temper.forge.entries, 16);
     assert_eq!(resolved.temper.forge.client.entries, 16);
     assert_eq!(resolved.store.store, stock.store.store);

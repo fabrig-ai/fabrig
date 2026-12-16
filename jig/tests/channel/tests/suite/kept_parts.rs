@@ -113,7 +113,7 @@ fn a_suspended_workers_parts_return_after_restart_but_not_on_a_fresh_run() {
         }
         let mut ending = world.end_event(
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: b"done".as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() },
                 cancel_delegates: false,
             },
             0,

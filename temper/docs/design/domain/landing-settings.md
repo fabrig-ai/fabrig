@@ -262,14 +262,14 @@ is retired (1.1).
 From `../draft/project-as-code.md`, 4.1 and 4.3: a project whose
 home's last good revision (`forge/temper-dir.md`, 3) holds
 `.temper/landing.toml` (`../protocol/landing-file.md`) lands by the
-file; one whose home holds none lands by the stock's rule 1 and landing
+file; one whose home holds none lands by the stock's rules and landing
 (`../protocol/configuration/stock-settings.md`, 1), as does a file's
 part it leaves out. Kinds 2 and 4, which held them before, are retired
 (1.1).
 
 - **Each part when it is taken:**
   - *The rules* (`forge/change/gates.md`, 3): the forge
-    holds the file's rules as the project's, or the stock's rule 1
+    holds the file's rules as the project's, or the stock's rules
     where the file names none or the home holds none, from the decision
     that takes a revision whose rules differ from those it holds, and
     steps each live change of the project's repositories then, so that
@@ -295,7 +295,7 @@ part it leaves out. Kinds 2 and 4, which held them before, are retired
 - **A file the start can't take:** a stored file that faults under the
   start's figures (`../protocol/landing-file.md`, 5), a limit lowered
   since it was read, or whose `turn` the start refuses (1.1), isn't
-  taken: the project lands by the stock's rule 1 and landing for that
+  taken: the project lands by the stock's rules and landing for that
   start, its rules too until a revision is taken, and the start says
   once on stderr ``OWNER/NAME: .temper/landing.toml at COMMIT12 is not
   taken at this start: FAULT``, the home's name. The read after the

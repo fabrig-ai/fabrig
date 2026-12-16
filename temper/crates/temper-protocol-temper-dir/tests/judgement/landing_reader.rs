@@ -10,6 +10,9 @@ use temper_protocol_temper_dir::{Fault, FileRule, LANDING_TOML, landing_file_che
 const FROZEN: &[u8] = include_bytes!("../../formats/landing/1/landing.toml");
 const RULE: &str = "[[rules]]\npattern = { segments = ['branch'], last = 'exact', value = 'main' }\n\
                    enforce = true\nci = false\nup_to_date = true\n";
+const PULL_REQUEST_RULE: &str = "format = 1\n\n[[rules]]\n\
+    pattern = { segments = ['branch'], last = 'exact', value = 'main' }\n\
+    enforce = true\n";
 
 fn review_rule() -> LandingRule {
     // The explicit every-landing review (temper/docs/design/protocol/landing-file.md, 7).
@@ -21,6 +24,7 @@ fn review_rule() -> LandingRule {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([RuleGate { number: 1, blocking: true, freshness: JudgeFreshness::Clean }]),
         approvals: Box::default(),
         sets: Box::default(),
@@ -29,6 +33,29 @@ fn review_rule() -> LandingRule {
 
 fn fault(line: u32, why: &str) -> Fault {
     Fault { path: LANDING_TOML.into(), line, why: why.as_bytes().into() }
+}
+
+#[test]
+fn a_rule_reads_pull_request_or_defaults_to_true() {
+    for (field, expected) in [("", true), ("pull_request = true\n", true), ("pull_request = false\n", false)] {
+        let body = format!("{PULL_REQUEST_RULE}{field}ci = false\nup_to_date = false\n");
+        let file = read_landing_file(body.as_bytes()).expect("rule reads without CI and update waits");
+        assert_eq!(file.rules.first().expect("one rule").rule.pull_request, expected);
+    }
+}
+
+#[test]
+fn a_rule_without_pull_request_faults_each_asking_key() {
+    let ci_fault = (7, "`ci`: a rule with pull_request = false asks no CI; CI runs on pull requests");
+    let update_fault =
+        (8, "`up_to_date`: a rule with pull_request = false asks no update; an update is a pull request's");
+    for (ci, up_to_date, lines) in
+        [(true, false, vec![ci_fault]), (false, true, vec![update_fault]), (true, true, vec![ci_fault, update_fault])]
+    {
+        let body = format!("{PULL_REQUEST_RULE}pull_request = false\nci = {ci}\nup_to_date = {up_to_date}\n");
+        let expected: Vec<_> = lines.into_iter().map(|(line, why)| fault(line, why)).collect();
+        assert_eq!(read_landing_file(body.as_bytes()).unwrap_err().as_ref(), expected, "{body}");
+    }
 }
 
 #[test]
@@ -92,6 +119,7 @@ repairs = {}
             enforce: true,
             ci: true,
             up_to_date: true,
+            pull_request: true,
             gates: Box::default(),
             approvals: Box::default(),
             sets: Box::default(),
@@ -107,6 +135,7 @@ repairs = {}
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::default(),
             approvals: Box::default(),
             sets: Box::default(),
@@ -140,7 +169,7 @@ fn form_faults_name_the_key_and_line() {
             1,
             "format 2; this temper-engine reads format 1: upgrade it, or write the file at format 1",
         ),
-        ("\n\nrules = []\n", 3, "`rules`: at least one rule; leave it out for the stock's rule 1"),
+        ("\n\nrules = []\n", 3, "`rules`: at least one rule; leave it out for the stock's rules"),
         ("[rules]\n", 1, "`rules`: an array of tables"),
         ("rules = [\n 4\n]\n", 2, "`rules`: an array of tables"),
         ("\nretries = 1\n", 2, "unknown key `retries`"),
@@ -209,6 +238,7 @@ fn form_faults_name_the_key_and_line() {
         assert_eq!(read_landing_file(body.as_bytes()).unwrap_err().as_ref(), [fault(line, why)], "{body}");
     }
     for (row, why) in [
+        ("pull_request = 'yes'", "`pull_request`: true or false"),
         ("retries = 1", "unknown key `retries`"),
         ("sets = []", "`sets`: a landing rule names no path set: rules by path are written in .temper/ways.toml"),
         ("gates = false", "`gates`: an array of inline tables"),

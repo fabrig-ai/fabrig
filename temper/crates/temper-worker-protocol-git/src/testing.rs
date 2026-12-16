@@ -59,8 +59,14 @@ pub fn joined(parts: &[&[u8]]) -> Box<[u8]> {
 
 /// Run the same batch parser on a real invocation's stdout, split inside frame lines.
 #[must_use]
-pub fn history_batch(count: u32, stdout: &[u8], success: bool, stderr: &[u8]) -> crate::sequence::Next {
-    let mut stream = crate::history::Stream::new(count);
+pub fn history_batch(
+    base: temper_worker_domain_checkout::git::Commit,
+    count: u32,
+    stdout: &[u8],
+    success: bool,
+    stderr: &[u8],
+) -> crate::sequence::Next {
+    let mut stream = crate::history::Stream::new(base, count);
     for chunk in stdout.chunks(37) {
         stream.feed(chunk);
         if stream.stopped() {

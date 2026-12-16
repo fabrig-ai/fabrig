@@ -20,9 +20,10 @@ pub fn admit(
     expected: Option<Commit>,
     commit: Commit,
     copy: forge::CopyPush,
+    delivery: Option<forge::writes::DeliveryFacts>,
     out: &mut Queue<forge::Request>,
 ) -> Answer {
-    match forge.admit_worker_push(env, name, expected, commit, sender, copy, out) {
+    match forge.admit_worker_push(env, name, expected, commit, sender, copy, delivery, out) {
         Ok(Some(offer)) => Answer::Offered { number: offer.number, way: offer.way, standing: offer.standing },
         Ok(None) => Answer::Admitted,
         Err(words) => Answer::Unadmitted { words },

@@ -42,6 +42,11 @@ struct HistoryWindow {
     version: u64,
 }
 
+struct BehindChange {
+    focus: Focus,
+    words: Box<[u8]>,
+}
+
 /// The conversation or its opening hint (temper/docs/design/client/tui/pages/chat.md, 1).
 #[derive(Clone, Copy)]
 struct HistoryBody {
@@ -249,6 +254,7 @@ pub struct Host {
     boxed: bool,
     focus: Focus,
     behind_keys: Option<(u32, bool, Option<Anchor>)>,
+    behind_change: Vec<BehindChange>,
     deleted: Box<[u8]>,
     undo: undo::History,
     frame: Frame,
@@ -334,6 +340,7 @@ impl Host {
             boxed: false,
             focus: Focus::default(),
             behind_keys: None,
+            behind_change: Vec::new(),
             deleted: Box::default(),
             undo: undo::History::default(),
             frame: Frame::new(limits.most),
@@ -697,6 +704,9 @@ impl Host {
     // The frame, not the selected tab, decides when to open a tab's reads.
     fn draw_report(&mut self, duties: &mut Duties) {
         self.draw();
+        if tui::change_page(&self.root).is_some() {
+            return;
+        }
         let project = if self.closed || self.stopping { None } else { self.shown_launchpad() };
         let tab = self.view.tab();
         let status_tab = if tab == Some(tui::Tab::Status) { project } else { None };
@@ -729,7 +739,11 @@ impl Host {
             terminal::Theme::Light => tui::Scheme::Light,
         };
         self.theme = tui::theme(scheme, self.background);
+        self.change_focus();
         self.build_view();
+        if tui::change_page(&self.root).is_some() {
+            return;
+        }
         if self.state().tab() == tui::Tab::Team && self.view.tab() == Some(tui::Tab::Status) {
             self.open_tab(tui::Tab::Status, false);
             self.build_view();
@@ -752,6 +766,24 @@ impl Host {
         }
         self.waiting_focus();
         self.restore_file_caret();
+    }
+
+    fn change_focus(&mut self) {
+        if let Some(task) = self.root.terminal_change_refused() {
+            self.step(Event::TerminalChangeRefusalSeen);
+            self.notice(tui::Notice::NoChange { task });
+        }
+        let depth = usize::try_from(self.root.terminal_change_depth()).expect("change pages fit");
+        if depth > self.behind_change.len() {
+            self.behind_change.push(BehindChange { focus: self.focus, words: self.state().command_words().into() });
+            self.tell(Told::CommandWords { value: Box::default() });
+            self.focus = Focus::default();
+        } else if depth < self.behind_change.len() {
+            self.behind_change.truncate(depth + 1);
+            let behind = self.behind_change.pop().expect("there was a change page");
+            self.tell(Told::CommandWords { value: behind.words });
+            self.focus = behind.focus;
+        }
     }
 
     fn waiting_focus(&mut self) {
@@ -1090,6 +1122,8 @@ impl Host {
         }
         match event {
             tui::Event::Own { command } => self.own(command, duties),
+            tui::Event::OpenChange { task, known } => self.open_change(task, known),
+            tui::Event::CloseChange => self.close_change(),
             tui::Event::FileCommands => self.file_menu(),
             tui::Event::DismissFiles => self.dismiss_file_input(),
             tui::Event::SelectDownload { number } => self.select_download(number),
@@ -1115,6 +1149,10 @@ impl Host {
             tui::Event::EndWalk => self.tell(Told::EndWalk),
             tui::Event::Calls => self.tell(Told::Calls),
             tui::Event::Typed { value } => {
+                if tui::change_page(&self.root).is_some() {
+                    self.write_composer_words(value);
+                    return;
+                }
                 if self.root.pages().chat_name().is_some() {
                     self.act(Act::ChatName(chat_name::Act::Words { words: value }));
                     return;
@@ -1281,7 +1319,30 @@ impl Host {
         }
     }
 
+    fn open_change(&mut self, task: u64, known: bool) {
+        if known {
+            if self.state().walk().is_none() {
+                self.pressed(tui::Own::Change.name());
+            }
+        } else {
+            self.composer_words(Box::default());
+        }
+        self.step(Event::OpenTerminalChange { task, known });
+    }
+
+    fn close_change(&mut self) {
+        if self.root.terminal_change().is_some() {
+            self.step(Event::CloseTerminalChange);
+        } else if let Some(project) = self.root.pages().project() {
+            self.went(Address::Home { project });
+        }
+    }
+
     fn dismiss(&mut self) {
+        if tui::change_page(&self.root).is_some() {
+            self.composer_words(Box::default());
+            return;
+        }
         self.act(Act::Terminal(terminal::Act::Dismiss));
         self.clear_pick();
         self.tell(Told::Cleared);
@@ -1312,7 +1373,9 @@ impl Host {
     }
 
     fn own(&mut self, command: tui::Own, duties: &mut Duties) {
-        if !matches!(command, tui::Own::Ask | tui::Own::Rename | tui::Own::Close) {
+        if tui::change_page(&self.root).is_none()
+            && !matches!(command, tui::Own::Ask | tui::Own::Rename | tui::Own::Close | tui::Own::Change)
+        {
             self.clear_pick();
         }
         match command {
@@ -1359,11 +1422,22 @@ impl Host {
             tui::Own::Close => self.prepare_row_close(),
             tui::Own::Send => self.choose_send_file(),
             tui::Own::Files => self.choose_downloads(),
+            tui::Own::Change => {
+                if let Some(tui::Event::OpenChange { task, known }) =
+                    tui::command_for_input(&self.root, self.state(), self.view.words(), command.name())
+                {
+                    self.open_change(task, known);
+                }
+            }
             tui::Own::Web => {
                 if let Some(address) = tui::focus(&self.view) {
                     let address = address.into();
-                    self.act(Act::Terminal(terminal::Act::Dismiss));
-                    self.tell(Told::Cleared);
+                    if tui::change_page(&self.root).is_some() {
+                        self.composer_words(Box::default());
+                    } else {
+                        self.act(Act::Terminal(terminal::Act::Dismiss));
+                        self.tell(Told::Cleared);
+                    }
                     self.open(address, duties);
                 }
             }
@@ -1380,7 +1454,9 @@ impl Host {
     }
 
     fn words(&self) -> &[u8] {
-        if let Some(chat) = self.root.pages().chat() {
+        if tui::change_page(&self.root).is_some() {
+            self.state().command_words()
+        } else if let Some(chat) = self.root.pages().chat() {
             &chat.words
         } else if let Some(chats) = self.root.pages().chats() {
             &chats.words
@@ -1395,7 +1471,9 @@ impl Host {
     }
 
     fn write_composer_words(&mut self, words: Box<[u8]>) {
-        if self.root.pages().chat().is_some() {
+        if tui::change_page(&self.root).is_some() {
+            self.tell(Told::CommandWords { value: words });
+        } else if self.root.pages().chat().is_some() {
             self.act(Act::MessageWords { words });
         } else if self.root.pages().chats().is_some() {
             self.act(Act::ChatWords { words });
@@ -1559,7 +1637,7 @@ impl Host {
             self.act(Act::ChatName(chat_name::Act::Save));
             return;
         }
-        if self.typed_file_command(duties) {
+        if tui::change_page(&self.root).is_none() && self.typed_file_command(duties) {
             return;
         }
         match self.expanded_words() {
@@ -1600,6 +1678,9 @@ impl Host {
                 self.composer_words(Box::default());
             }
             self.event(event, duties);
+            return;
+        }
+        if tui::change_page(&self.root).is_some() {
             return;
         }
         if self.state().place() == Some(ComposerPlace::Ask) && !value.starts_with(b"/") {
@@ -2558,6 +2639,9 @@ impl Host {
             // The files pane never lays out the chat or the diff with its own focus.
             let mut focus = Focus::default();
             self.lay_frame(&mut focus);
+        } else if tui::change_page(&self.root).is_some() {
+            let (focus, _) = self.layout(self.focus);
+            self.focus = focus;
         } else if self.state.is_some() {
             let draft = self.view.pane_mode() == Some(Mode::Draft);
             let history = self.history_body();
@@ -2748,6 +2832,9 @@ impl Host {
     }
 
     fn key_before_reader(&self, key: &Key) -> Option<tui::Event> {
+        if *key == Key::Escape && tui::change_page(&self.root).is_some() {
+            return tui::escape(&self.view);
+        }
         if let Some(event) = self.file_menu_key(key) {
             return Some(event);
         }

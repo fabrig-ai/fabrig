@@ -289,6 +289,7 @@ fn a_connector_defer_is_answered_to_its_owner_in_the_same_decision() {
         &mut world,
         watched,
         core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+            raised: Box::new([]),
             words: b"reviewed".as_slice().into(),
         })),
     );

@@ -258,6 +258,7 @@ fn activity(called: &[u64], heard: bool) -> c::ActivityPage {
                 1,
                 Wall::EPOCH,
                 c::Result {
+                    raised: c::Text::empty(),
                     task: task.chip,
                     ending: c::Ending::Done,
                     value: Some(c::ResultValue::Report(document(b"Duplicate result"))),

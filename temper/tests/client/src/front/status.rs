@@ -147,7 +147,7 @@ impl Joint {
             attempt,
             spent,
             tasks::End::Finished {
-                result: tasks::TaskResult::Report { words: words.as_slice().into() },
+                result: tasks::TaskResult::Report { raised: Box::new([]), words: words.as_slice().into() },
                 cancel_delegates: false,
             },
             Parts::none(),
@@ -218,6 +218,7 @@ impl Joint {
             5,
             tasks::End::Finished {
                 result: tasks::TaskResult::Change {
+                    raised: Box::new([]),
                     title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                     connector,
                     kind,
@@ -254,6 +255,7 @@ impl Joint {
                 0,
                 tasks::End::Finished {
                     result: tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
                         code: 1,
                         fields: Box::new([]),
                         words: b"approved".as_slice().into(),
@@ -354,6 +356,7 @@ impl Joint {
                 },
                 ci: true,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([temper_engine_domain::Gate {
                     number: 1,
                     blocking: true,

@@ -300,6 +300,9 @@ pub fn value_inline(value: &c::SettingValue, limits: &Limits, out: &mut Text) {
 fn value_details_text(value: &c::SettingValue, overlay: Option<&c::Overlay>, out: &mut Text) {
     match value {
         c::SettingValue::Charter(charter) => {
+            if charter.resume() && charter.later.is_some() {
+                out.put(b"later: not taken: its runs resume\n");
+            }
             if charter.turns == 0 {
                 out.put(b"turns: none\n");
             }

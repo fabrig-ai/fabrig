@@ -42,7 +42,7 @@ fn finish(world: &mut World, number: u64, result: TaskResult) {
 }
 fn report(world: &mut World, words: &[u8]) {
     world.settle(1);
-    assert_eq!(world.results[&1], t::Ending::Done(TaskResult::Report { words: words.into() }));
+    assert_eq!(world.results[&1], t::Ending::Done(TaskResult::Report { raised: Box::new([]), words: words.into() }));
 }
 fn cancel(world: &mut World, task: u64) {
     assert_eq!(
@@ -84,7 +84,7 @@ fn a_gathering_is_active_but_never_due_for_a_step() {
     );
     assert_eq!(world.procedure_due(1), None);
     assert_eq!(world.make(Party::Task(1), vec![child(2)]), Reply::Made(vec![2]));
-    finish(&mut world, 2, TaskResult::Report { words: Box::new([1]) });
+    finish(&mut world, 2, TaskResult::Report { raised: Box::new([]), words: Box::new([1]) });
     assert_eq!(world.procedure_due(1), None);
     assert_eq!(world.record(1).inbox.len(), 1, "party words stay, delegate results do not");
 }
@@ -144,7 +144,7 @@ fn concluded_gatherings_keep_the_first_word_refuse_batches_and_end_with_the_last
     assert_eq!(world.record(1).concluded(), Some(first));
     assert!(matches!(world.make(Party::Task(1), vec![child(4)]), Reply::Refused(problem)
         if problem.why == t::Refusal::Concluded { at: first.at }));
-    finish(&mut world, 2, TaskResult::Report { words: Box::new([1]) });
+    finish(&mut world, 2, TaskResult::Report { raised: Box::new([]), words: Box::new([1]) });
     assert!(matches!(world.record(1).phase, Phase::Active(_)));
     world.restart();
     assert_eq!(world.record(1).concluded(), Some(first));
@@ -218,7 +218,7 @@ fn a_gatherings_lifetime_delegates_are_not_bounded_by_its_inbox() {
     world.env.limits.inbox_messages = 2;
     for number in 2..7 {
         assert_eq!(world.make(Party::Task(1), vec![child(number)]), Reply::Made(vec![number]));
-        finish(&mut world, number, TaskResult::Report { words: Box::new([1]) });
+        finish(&mut world, number, TaskResult::Report { raised: Box::new([]), words: Box::new([1]) });
     }
     conclude(&mut world, PERSON);
     report(&mut world, b"Concluded: 5 done, 0 failed, 0 cancelled.");
@@ -284,7 +284,7 @@ fn close_step(world: &mut World, task: u64, result: TaskResult) -> Reply {
 }
 
 fn words(text: &[u8]) -> TaskResult {
-    TaskResult::Report { words: text.into() }
+    TaskResult::Report { raised: Box::new([]), words: text.into() }
 }
 
 fn application_delegate(world: &mut World, budget: u64) {
@@ -481,6 +481,7 @@ fn recipe(name: &[u8], member: &t::New) -> t::Recipe {
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }
@@ -555,7 +556,7 @@ fn an_independent_work_uses_its_own_edges_without_spending_its_parents_edge() {
             let root = world.record(2);
             assert_eq!((root.work, root.requester), (2, PERSON_PARTY));
         }
-        finish(&mut world, 3, TaskResult::Report { words: Box::new([1]) });
+        finish(&mut world, 3, TaskResult::Report { raised: Box::new([]), words: Box::new([1]) });
         cancel(&mut world, 2);
         world.settle(2);
         let index = |task| {

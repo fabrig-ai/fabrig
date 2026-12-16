@@ -15,6 +15,8 @@ pub(super) fn overlay(d: &Decoder<'_>, at: u32, number: u32) -> Result<c::Overla
             b"rest",
             b"model",
             b"alternatives",
+            b"subagents",
+            b"later",
             b"inspect",
             b"modify",
             b"shell",
@@ -76,18 +78,21 @@ pub(super) fn overlay(d: &Decoder<'_>, at: u32, number: u32) -> Result<c::Overla
             None => None,
         },
         model: match optional(&fields, b"model") {
-            Some(at) => Some(setting_model(d, at)?),
+            Some(at) => Some(setting_model(d, at, ModelPaths::Standalone)?),
             None => None,
         },
         alternatives: match optional(&fields, b"alternatives") {
-            Some(at) => Some({
-                let positions = d.array(at, d.limits.charter_alternatives, b"overlay.alternatives")?;
-                let mut values = List::with_capacity(positions.len());
-                for at in &positions {
-                    values.push(setting_model(d, *at)?).expect("bounded alternatives");
-                }
-                values
-            }),
+            Some(at) => Some(charter_models(d, at, d.limits.overlay_alternatives_some, b"overlay.alternatives")?),
+            None => None,
+        },
+        subagents: match optional(&fields, b"subagents") {
+            Some(at) => {
+                Some(charter_subagents(d, Some(at), d.limits.overlay_subagents_some_some, b"overlay.subagents")?)
+            }
+            None => None,
+        },
+        later: match optional(&fields, b"later") {
+            Some(at) => Some(optional_later(d, Some(at), b"overlay.later")?),
             None => None,
         },
         inspect: match optional(&fields, b"inspect") {
@@ -175,6 +180,8 @@ pub(super) fn charter(d: &Decoder<'_>, at: u32) -> Result<c::Charter, Error> {
             b"reserve_time",
             b"model",
             b"alternatives",
+            b"subagents",
+            b"later",
             b"inspect",
             b"modify",
             b"shell",
@@ -219,16 +226,20 @@ pub(super) fn charter(d: &Decoder<'_>, at: u32) -> Result<c::Charter, Error> {
         reserve_turns: u32::try_from(d.number(field(&fields, b"reserve_turns")?)?)
             .or(Err(error(b"charter_reserve_turns", b"integer bound")))?,
         reserve_time: Duration::from_nanos(d.number(field(&fields, b"reserve_time")?)?),
-        model: setting_model(d, field(&fields, b"model")?)?,
-        alternatives: {
-            let positions =
-                d.array(field(&fields, b"alternatives")?, d.limits.charter_alternatives, b"charter_alternatives")?;
-            let mut values = List::with_capacity(positions.len());
-            for at in &positions {
-                values.push(setting_model(d, *at)?).expect("checked list length");
-            }
-            values
-        },
+        model: setting_model(d, field(&fields, b"model")?, ModelPaths::Standalone)?,
+        alternatives: charter_models(
+            d,
+            field(&fields, b"alternatives")?,
+            d.limits.charter_alternatives,
+            b"charter.alternatives",
+        )?,
+        subagents: charter_subagents(
+            d,
+            optional(&fields, b"subagents"),
+            d.limits.charter_subagents_some,
+            b"charter.subagents",
+        )?,
+        later: optional_later(d, optional(&fields, b"later"), b"charter.later")?,
         call_timeout: Duration::from_nanos(d.number(field(&fields, b"call_timeout")?)?),
         tools: match optional(&fields, b"tools") {
             Some(at) => d.number(at)?,
@@ -241,6 +252,70 @@ pub(super) fn charter(d: &Decoder<'_>, at: u32) -> Result<c::Charter, Error> {
             Some(_) | None => c::WakePolicy::DEFAULT,
         },
     })
+}
+fn nullable(d: &Decoder<'_>, at: Option<u32>) -> Result<Option<u32>, Error> {
+    match at {
+        Some(at) if d.kind(at)? == Kind::Null => Ok(None),
+        Some(_) | None => Ok(at),
+    }
+}
+fn optional_later(d: &Decoder<'_>, at: Option<u32>, path: &[u8]) -> Result<Option<c::CharterLater>, Error> {
+    let Some(at) = nullable(d, at)? else { return Ok(None) };
+    match charter_later_value(d, at) {
+        Ok(later) => Ok(Some(later)),
+        Err(why) => Err(why.at(path)),
+    }
+}
+fn charter_subagents(
+    d: &Decoder<'_>,
+    at: Option<u32>,
+    most: u32,
+    path: &[u8],
+) -> Result<Option<List<c::SettingModel>>, Error> {
+    match nullable(d, at)? {
+        Some(at) => Ok(Some(charter_models(d, at, most, path)?)),
+        None => Ok(None),
+    }
+}
+fn charter_later_value(d: &Decoder<'_>, at: u32) -> Result<c::CharterLater, Error> {
+    let fields = d.object(at, &[b"model", b"alternatives", b"subagents"])?;
+    let model = match setting_model(d, field(&fields, b"model")?, ModelPaths::Nested) {
+        Ok(model) => model,
+        Err(why) => return Err(why.at(b"model")),
+    };
+    let alternatives = match optional(&fields, b"alternatives") {
+        Some(at) => charter_models(d, at, d.limits.charter_later_alternatives, b"alternatives")?,
+        None => List::with_capacity(0),
+    };
+    let subagents =
+        charter_subagents(d, optional(&fields, b"subagents"), d.limits.charter_later_subagents_some, b"subagents")?;
+    Ok(c::CharterLater { model, alternatives, subagents })
+}
+fn charter_models(d: &Decoder<'_>, at: u32, wire_most: u32, path: &[u8]) -> Result<List<c::SettingModel>, Error> {
+    let most = d.limits.charter_alternatives.min(wire_most);
+    let positions = match d.array(at, most, path) {
+        Ok(positions) => positions,
+        Err(mut why) => {
+            if why.bound.is_some() {
+                why.rule = b"at most".as_slice().into();
+            }
+            return Err(why);
+        }
+    };
+    let mut models: List<c::SettingModel> = List::with_capacity(positions.len());
+    for (index, at) in positions.iter().enumerate() {
+        let model = match setting_model(d, *at, ModelPaths::Nested) {
+            Ok(model) => model,
+            Err(why) => return Err(indexed_error(path, index, why)),
+        };
+        for earlier in &models {
+            if earlier.name == model.name {
+                return Err(indexed_error(path, index, reason_error(model.name.bytes(), b" twice").named(b"name")));
+            }
+        }
+        models.push(model).expect("checked list length");
+    }
+    Ok(models)
 }
 fn charter_parts(d: &Decoder<'_>, at: Option<u32>) -> Result<List<c::CharterPart>, Error> {
     let Some(at) = at else { return Ok(List::with_capacity(0)) };
@@ -782,7 +857,104 @@ pub(super) fn rules(d: &Decoder<'_>, at: u32) -> Result<c::Rules, Error> {
         },
     })
 }
-fn setting_model(d: &Decoder<'_>, at: u32) -> Result<c::SettingModel, Error> {
+// Main model and catalogue reads keep their standalone diagnostics. Models
+// nested inside charter lists and later use relative JSON member paths.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ModelPaths {
+    Standalone,
+    Nested,
+}
+struct ModelNames {
+    most: u32,
+    item_most: u32,
+    name: &'static [u8],
+    legacy: &'static [u8],
+    item_legacy: &'static [u8],
+}
+impl ModelPaths {
+    fn error(self, why: Error, name: &[u8]) -> Error {
+        if self == Self::Nested { why.named(name) } else { why }
+    }
+    fn words(self, d: &Decoder<'_>, at: u32, most: u32, name: &[u8], legacy: &[u8]) -> Result<c::Text, Error> {
+        match d.words(at, most, legacy) {
+            Ok(words) => Ok(words),
+            Err(why) => Err(self.error(why, name)),
+        }
+    }
+    fn number(self, d: &Decoder<'_>, at: u32, name: &[u8]) -> Result<u64, Error> {
+        match d.number(at) {
+            Ok(number) => Ok(number),
+            Err(why) => Err(self.error(why, name)),
+        }
+    }
+    fn u32(self, d: &Decoder<'_>, at: u32, name: &[u8], legacy: &[u8]) -> Result<u32, Error> {
+        u32::try_from(self.number(d, at, name)?).or(Err(self.error(error(legacy, b"integer bound"), name)))
+    }
+    fn array(self, d: &Decoder<'_>, at: u32, most: u32, name: &[u8], legacy: &[u8]) -> Result<List<u32>, Error> {
+        d.array(at, most, if self == Self::Nested { name } else { legacy })
+    }
+    fn names(self, d: &Decoder<'_>, at: u32, list: &ModelNames) -> Result<List<c::Text>, Error> {
+        let positions = self.array(d, at, list.most, list.name, list.legacy)?;
+        let mut values = List::with_capacity(positions.len());
+        for (index, at) in positions.iter().enumerate() {
+            match d.words(*at, list.item_most, list.item_legacy) {
+                Ok(value) => values.push(value).expect("checked list length"),
+                Err(why) if self == Self::Nested => return Err(indexed_error(list.name, index, why.named(b""))),
+                Err(why) => return Err(why),
+            }
+        }
+        Ok(values)
+    }
+    fn speeds(self, d: &Decoder<'_>, at: Option<u32>) -> Result<List<c::SettingSpeed>, Error> {
+        let Some(at) = at else { return Ok(List::with_capacity(0)) };
+        let positions = self.array(d, at, d.limits.setting_model_speeds, b"speeds", b"setting_model_speeds")?;
+        let mut speeds = List::with_capacity(positions.len());
+        for (index, at) in positions.iter().enumerate() {
+            match self.speed(d, *at) {
+                Ok(speed) => speeds.push(speed).expect("checked list length"),
+                Err(why) if self == Self::Nested => return Err(indexed_error(b"speeds", index, why)),
+                Err(why) => return Err(why),
+            }
+        }
+        Ok(speeds)
+    }
+    fn speed(self, d: &Decoder<'_>, at: u32) -> Result<c::SettingSpeed, Error> {
+        let fields =
+            d.object(at, &[b"name", b"also", b"input_price", b"cached_price", b"cache_write_price", b"output_price"])?;
+        let also = match nullable(d, optional(&fields, b"also"))? {
+            Some(at) => self.names(
+                d,
+                at,
+                &ModelNames {
+                    most: d.limits.setting_speed_also,
+                    item_most: d.limits.setting_speed_also_item,
+                    name: b"also",
+                    legacy: b"setting_speed_also",
+                    item_legacy: b"setting_speed_also_item",
+                },
+            )?,
+            None => List::with_capacity(0),
+        };
+        Ok(c::SettingSpeed {
+            name: self.words(
+                d,
+                field(&fields, b"name")?,
+                d.limits.setting_speed_name,
+                b"name",
+                b"setting_speed_name",
+            )?,
+            also,
+            input_price: self.number(d, field(&fields, b"input_price")?, b"input_price")?,
+            cached_price: self.number(d, field(&fields, b"cached_price")?, b"cached_price")?,
+            cache_write_price: match nullable(d, optional(&fields, b"cache_write_price"))? {
+                Some(at) => Some(self.number(d, at, b"cache_write_price")?),
+                None => None,
+            },
+            output_price: self.number(d, field(&fields, b"output_price")?, b"output_price")?,
+        })
+    }
+}
+fn setting_model(d: &Decoder<'_>, at: u32, model: ModelPaths) -> Result<c::SettingModel, Error> {
     let fields = d.object(
         at,
         &[
@@ -806,102 +978,56 @@ fn setting_model(d: &Decoder<'_>, at: u32) -> Result<c::SettingModel, Error> {
     )?;
     Ok(c::SettingModel {
         provider: match optional(&fields, b"provider") {
-            Some(at) => u32::try_from(d.number(at)?).or(Err(error(b"provider", b"integer bound")))?,
+            Some(at) => model.u32(d, at, b"provider", b"provider")?,
             None => 1,
         },
-        dialect: u32::try_from(d.number(field(&fields, b"dialect")?)?)
-            .or(Err(error(b"setting_model_dialect", b"integer bound")))?,
-        endpoint: u32::try_from(d.number(field(&fields, b"endpoint")?)?)
-            .or(Err(error(b"setting_model_endpoint", b"integer bound")))?,
-        program: if d.kind(field(&fields, b"program")?)? == Kind::Null {
-            None
-        } else {
-            Some(d.words(
-                field(&fields, b"program")?,
+        dialect: model.u32(d, field(&fields, b"dialect")?, b"dialect", b"setting_model_dialect")?,
+        endpoint: model.u32(d, field(&fields, b"endpoint")?, b"endpoint", b"setting_model_endpoint")?,
+        program: match nullable(d, Some(field(&fields, b"program")?))? {
+            Some(at) => Some(model.words(
+                d,
+                at,
                 d.limits.setting_model_program_some,
+                b"program",
                 b"setting_model_program_some",
-            )?)
+            )?),
+            None => None,
         },
-        name: d.words(field(&fields, b"name")?, d.limits.setting_model_name, b"setting_model_name")?,
-        window: u32::try_from(d.number(field(&fields, b"window")?)?)
-            .or(Err(error(b"setting_model_window", b"integer bound")))?,
-        output: u32::try_from(d.number(field(&fields, b"output")?)?)
-            .or(Err(error(b"setting_model_output", b"integer bound")))?,
-        input_price: d.number(field(&fields, b"input_price")?)?,
-        cached_price: d.number(field(&fields, b"cached_price")?)?,
-        cache_write_price: if d.kind(field(&fields, b"cache_write_price")?)? == Kind::Null {
-            None
-        } else {
-            Some(d.number(field(&fields, b"cache_write_price")?)?)
+        name: model.words(d, field(&fields, b"name")?, d.limits.setting_model_name, b"name", b"setting_model_name")?,
+        window: model.u32(d, field(&fields, b"window")?, b"window", b"setting_model_window")?,
+        output: model.u32(d, field(&fields, b"output")?, b"output", b"setting_model_output")?,
+        input_price: model.number(d, field(&fields, b"input_price")?, b"input_price")?,
+        cached_price: model.number(d, field(&fields, b"cached_price")?, b"cached_price")?,
+        cache_write_price: match nullable(d, Some(field(&fields, b"cache_write_price")?))? {
+            Some(at) => Some(model.number(d, at, b"cache_write_price")?),
+            None => None,
         },
-        output_price: d.number(field(&fields, b"output_price")?)?,
-        price_unit: u32::try_from(d.number(field(&fields, b"price_unit")?)?)
-            .or(Err(error(b"setting_model_price_unit", b"integer bound")))?,
-        efforts: {
-            let positions =
-                d.array(field(&fields, b"efforts")?, d.limits.setting_model_efforts, b"setting_model_efforts")?;
-            let mut values = List::with_capacity(positions.len());
-            for at in &positions {
-                values
-                    .push(d.words(*at, d.limits.setting_model_efforts_item, b"setting_model_efforts_item")?)
-                    .expect("checked list length");
-            }
-            values
-        },
-        effort: if d.kind(field(&fields, b"effort")?)? == Kind::Null {
-            None
-        } else {
-            Some(d.words(
-                field(&fields, b"effort")?,
-                d.limits.setting_model_effort_some,
-                b"setting_model_effort_some",
-            )?)
-        },
-        speeds: match optional(&fields, b"speeds") {
+        output_price: model.number(d, field(&fields, b"output_price")?, b"output_price")?,
+        price_unit: model.u32(d, field(&fields, b"price_unit")?, b"price_unit", b"setting_model_price_unit")?,
+        efforts: model.names(
+            d,
+            field(&fields, b"efforts")?,
+            &ModelNames {
+                most: d.limits.setting_model_efforts,
+                item_most: d.limits.setting_model_efforts_item,
+                name: b"efforts",
+                legacy: b"setting_model_efforts",
+                item_legacy: b"setting_model_efforts_item",
+            },
+        )?,
+        effort: match nullable(d, Some(field(&fields, b"effort")?))? {
             Some(at) => {
-                let positions = d.array(at, d.limits.setting_model_speeds, b"setting_model_speeds")?;
-                let mut speeds = List::with_capacity(positions.len());
-                for at in &positions {
-                    speeds.push(setting_speed(d, *at)?).expect("checked list length");
-                }
-                speeds
+                Some(model.words(d, at, d.limits.setting_model_effort_some, b"effort", b"setting_model_effort_some")?)
             }
-            None => List::with_capacity(0),
+            None => None,
         },
-        speed: match optional(&fields, b"speed") {
-            Some(at) if d.kind(at)? != Kind::Null => {
-                Some(d.words(at, d.limits.setting_model_speed_some, b"setting_model_speed_some")?)
+        speeds: model.speeds(d, optional(&fields, b"speeds"))?,
+        speed: match nullable(d, optional(&fields, b"speed"))? {
+            Some(at) => {
+                Some(model.words(d, at, d.limits.setting_model_speed_some, b"speed", b"setting_model_speed_some")?)
             }
-            Some(_) | None => None,
+            None => None,
         },
-    })
-}
-fn setting_speed(d: &Decoder<'_>, at: u32) -> Result<c::SettingSpeed, Error> {
-    let fields =
-        d.object(at, &[b"name", b"also", b"input_price", b"cached_price", b"cache_write_price", b"output_price"])?;
-    let also = match optional(&fields, b"also") {
-        Some(at) if d.kind(at)? != Kind::Null => {
-            let positions = d.array(at, d.limits.setting_speed_also, b"setting_speed_also")?;
-            let mut names = List::with_capacity(positions.len());
-            for at in &positions {
-                names
-                    .push(d.words(*at, d.limits.setting_speed_also_item, b"setting_speed_also_item")?)
-                    .expect("checked list length");
-            }
-            names
-        }
-        Some(_) | None => List::with_capacity(0),
-    };
-    Ok(c::SettingSpeed {
-        name: d.words(field(&fields, b"name")?, d.limits.setting_speed_name, b"setting_speed_name")?,
-        also,
-        input_price: d.number(field(&fields, b"input_price")?)?,
-        cached_price: d.number(field(&fields, b"cached_price")?)?,
-        cache_write_price: match optional(&fields, b"cache_write_price") {
-            Some(at) if d.kind(at)? != Kind::Null => Some(d.number(at)?),
-            Some(_) | None => None,
-        },
-        output_price: d.number(field(&fields, b"output_price")?)?,
     })
 }
 fn setting_hosts(d: &Decoder<'_>, at: u32) -> Result<c::SettingHosts, Error> {
@@ -1523,7 +1649,7 @@ pub(super) fn catalogue(d: &Decoder<'_>, at: u32) -> Result<c::CatalogueEntry, E
     };
     Ok(c::CatalogueEntry {
         number: u32::try_from(d.number(field(&fields, b"number")?)?).or(Err(error(b"number", b"integer bound")))?,
-        model: setting_model(d, field(&fields, b"model")?)?,
+        model: setting_model(d, field(&fields, b"model")?, ModelPaths::Standalone)?,
         shown: catalogue_text(d, &fields, b"shown", d.limits.catalogue_entry_shown_some)?,
         description: catalogue_text(d, &fields, b"description", d.limits.catalogue_entry_description_some)?,
         picker: d.boolean(field(&fields, b"picker")?)?,

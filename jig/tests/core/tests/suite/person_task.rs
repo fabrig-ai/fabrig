@@ -259,7 +259,7 @@ fn the_payers_task_watch_refreshes_and_ends_on_completion_or_cancellation() {
         } else {
             world.end(
                 tasks::End::Finished {
-                    result: tasks::TaskResult::Report { words: b"answered".as_slice().into() },
+                    result: tasks::TaskResult::Report { raised: Box::new([]), words: b"answered".as_slice().into() },
                     cancel_delegates: false,
                 },
                 0,

@@ -160,6 +160,7 @@ fn repair(reason: w::Reason) -> w::Step {
 #[test]
 fn shown_header_has_its_tag_pull_and_optional_safe_external_link() {
     let mut parts = parts(w::Step::Opening);
+    parts.checks = Some(w::HeadChecks { head: [0xab; 32], finish: w::FinishCheck::NoHook, base: None });
     for (pull, expected, link) in [
         (parts.pull.clone(), "PR #23 · acme/shop · temper/9 → main", true),
         (Some(w::Pull { number: 23, address: Box::default() }), "PR #23 · acme/shop · temper/9 → main", false),
@@ -176,6 +177,7 @@ fn shown_header_has_its_tag_pull_and_optional_safe_external_link() {
         assert!(contains(&tree, "Change · Task 9"));
         assert!(!contains(&tree, "Goal · priority"));
         assert!(contains(&tree, expected));
+        assert!(contains(&tree, "No finish hook at abababa."));
         assert!(!contains(&tree, "Shown on the forge."));
         let mut external = List::with_capacity(1);
         for node in tree.nodes() {
@@ -187,6 +189,69 @@ fn shown_header_has_its_tag_pull_and_optional_safe_external_link() {
         if link {
             assert_eq!(external.as_slice()[0].external.as_deref().unwrap(), b"https://forge.example/acme/shop/pull/23");
             assert!(contains(&tree, "View on forge ↗"));
+        }
+    }
+}
+
+#[test]
+fn direct_files_keep_the_panel_order_and_say_how_many_are_unnamed() {
+    let mut panel = parts(w::Step::Gating);
+    panel.direct = true;
+    panel.pull = None;
+    let tree = draw(panel.clone());
+    assert!(contains(&tree, "Files not read yet."));
+
+    let mut compare = w::Compare { base: [0; 32], address: Box::default(), files: List::with_capacity(2), changed: 5 };
+    panel.compare = Some(compare.clone());
+    assert!(contains(&draw(panel.clone()), "Files not read yet."));
+    compare.files.push(Box::from(*b"src/main.rs")).unwrap();
+    compare.files.push(Box::from(*b"README.md")).unwrap();
+    panel.compare = Some(compare.clone());
+    let tree = draw(panel.clone());
+    let mut lines = tree.nodes().iter().enumerate();
+    for expected in ["src/main.rs", "README.md", "and 3 more"] {
+        let mut shown = false;
+        for (index, node) in lines.by_ref() {
+            if node.role == Role::Paragraph && f::node_text(&tree, index).as_ref() == expected.as_bytes() {
+                shown = true;
+                break;
+            }
+        }
+        assert!(shown, "{expected}");
+    }
+    let page = f::text(&tree);
+    assert!(position(&page, b"Waiting for its gates at its head.").unwrap() < position(&page, b"src/main.rs").unwrap());
+    assert!(!contains(&tree, "Files not read yet."));
+    assert!(!contains(&tree, "View its changes"));
+
+    compare.changed = 2;
+    panel.compare = Some(compare);
+    let tree = draw(panel);
+    assert!(contains(&tree, "README.md"));
+    assert!(!contains(&tree, " more"));
+}
+
+#[test]
+fn head_checks_are_drawn_only_when_the_panel_names_them() {
+    const CHECKED_HEAD: [u8; 32] =
+        [0x89, 0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    for direct in [false, true] {
+        let mut panel = parts(w::Step::Gating);
+        panel.direct = direct;
+        if direct {
+            panel.pull = None;
+        }
+        let unread = draw(panel.clone());
+        for phrase in ["Finish hook passed at", "No finish hook at", "No finish ran at"] {
+            assert!(!contains(&unread, phrase));
+        }
+        for (finish, expected) in [
+            (w::FinishCheck::Passed, "Finish hook passed at 89abcde."),
+            (w::FinishCheck::NoHook, "No finish hook at 89abcde."),
+            (w::FinishCheck::NotRun, "No finish ran at 89abcde."),
+        ] {
+            panel.checks = Some(w::HeadChecks { head: CHECKED_HEAD, finish, base: None });
+            assert!(contains(&draw(panel.clone()), expected), "{expected}");
         }
     }
 }

@@ -342,8 +342,13 @@ pub(crate) fn stand_on_partner(domain: &mut Domain, section: Token, at_cutoff: b
     let Some(partner) = pending.partner else { return false };
     let needs_identity = at_cutoff
         && match pending.source {
-            BriefSource::Ci { .. } | BriefSource::Reviews { .. } | BriefSource::Request { .. } => true,
+            BriefSource::Ci { .. }
+            | BriefSource::Reviews { .. }
+            | BriefSource::Request { .. }
+            | BriefSource::ChangeReviews { .. }
+            | BriefSource::ChangeLandingFailure { .. } => true,
             BriefSource::Pull { .. }
+            | BriefSource::Change { .. }
             | BriefSource::Document
             | BriefSource::Documents { .. }
             | BriefSource::CopyLandingRepair { .. }
@@ -382,6 +387,12 @@ fn source_repository(d: &Domain, source: &BriefSource, repository: skein_forge::
         | BriefSource::Findings { .. }
         | BriefSource::DecidedItems { .. } => false,
         BriefSource::Home { repository: owner, .. } => owner == repository,
+        BriefSource::Change { task, .. }
+        | BriefSource::ChangeReviews { task, .. }
+        | BriefSource::ChangeLandingFailure { task, .. } => match d.change(task) {
+            Some(row) => row.repository == repository,
+            None => false,
+        },
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }
         | BriefSource::Request { item, .. }

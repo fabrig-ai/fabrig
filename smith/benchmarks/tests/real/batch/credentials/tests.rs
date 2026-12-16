@@ -86,9 +86,8 @@ fn two_attempt_processes_meet_before_either_can_finish() {
     assert!(status.success());
     let guard = Guard::new(&root.join("home"), &root.join("config"), &root.join("state"), &[]).expect("guard");
     let machine = Machine { path: "/usr/bin:/bin".into(), rustup_home: None };
-    let mut result =
-        crate::read_result(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json"))
-            .expect("template");
+    let mut result = crate::read_result(&skein_scratch::paths::package().join("tests/recorded/results/attempt.json"))
+        .expect("template");
     result.identity.run = "credentials-control".into();
     result.identity.attempt = "01".into();
     result.identity.task = "probes/credentials".into();
@@ -111,7 +110,7 @@ fn two_attempt_processes_meet_before_either_can_finish() {
         setup_deadline_seconds: HANG_GUARD_SECONDS,
         disk_estimate_bytes: 0,
         ..crate::fixture::request::request(
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tasks/probes/credentials/task.toml"),
+            skein_scratch::paths::package().join("tasks/probes/credentials/task.toml"),
             result.identity,
         )
     };

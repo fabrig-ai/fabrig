@@ -318,7 +318,7 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     let (before, field) = without_copy.split_once(" admit:").expect("the appended Repository field");
     let (_, after) = field.split_once(" }").expect("the end of Repository");
     let mut text = format!("{before} }}{after}")
-        .replace(", admit: Admit", "")
+        .replace(", admit: boxed Admit", "")
         .replace(", admitted, unadmitted: Unadmitted", "")
         .replace(" files: option FilesItem = none", "")
         .replace(" unhanded: list 16 Unhanded = [] unhanded_more: u32 = 0", "")
@@ -338,6 +338,12 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
             "record HandPiece ",
             "record Piece ",
             "record Handed ",
+            "enum LandCombine ",
+            "record LandMember ",
+            "enum Land ",
+            "record LandRequest ",
+            "record LandStale ",
+            "enum LandAnswer ",
         ] {
             if line.starts_with(prefix) {
                 text = text.replace(line, "");
@@ -347,6 +353,7 @@ fn push_admission_keeps_the_wire_version_and_defaults_old_items() {
     }
     let worker = parse(text.as_bytes()).unwrap();
     let mut peer = peer(&worker);
+    assert!(!peer.same(), "the worker's layout predates push admission");
     let mut out = skein_lib::Buffer::with_capacity(1024);
     let root = Nested::Carried(Carried::Items);
     let mut value = fixtures::items(1);
@@ -542,8 +549,10 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
     let older = before_goals().replace(" way: option bytes 32 = none hook: option bytes 64 = none", "");
-    let ask = v1::Ask::Admit(v1::Admit {
+    let ask = v1::Ask::Admit(Box::new(v1::Admit {
         documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
         claims: None,
         documents: None,
         tag: 4,
@@ -560,7 +569,7 @@ fn an_older_offer_ask_reads_without_a_way_or_hook() {
             hook: None,
         }),
         rewind: false,
-    });
+    }));
     let previous = before_offer_wake();
     for layout in [&older, &previous] {
         let worker = parse(layout.as_bytes()).unwrap();
@@ -591,8 +600,10 @@ fn admission_ask_and_answers_round_trip() {
     for (expected, offer, rewind) in
         [(None, None, false), (Some([2; 32]), Some(facts), false), (Some([2; 32]), None, true)]
     {
-        let ask = v1::Ask::Admit(v1::Admit {
+        let ask = v1::Ask::Admit(Box::new(v1::Admit {
             documents_parent: None,
+            merge_base: None,
+            finish_hook: false,
             claims: None,
             documents: None,
             offer,
@@ -601,7 +612,7 @@ fn admission_ask_and_answers_round_trip() {
             branch: b"change/7".as_slice().into(),
             expected,
             commit: [3; 32],
-        });
+        }));
         let bytes = crate::ask(&ask);
         let mut reader = skein_lib::Reader::new(&bytes);
         assert_eq!(v1::Ask::decode(&limits, &mut reader).unwrap(), ask);
@@ -614,6 +625,36 @@ fn admission_ask_and_answers_round_trip() {
         assert_eq!(v1::Answer::decode(&limits, &mut reader).unwrap(), answer);
         assert!(reader.is_empty());
     }
+}
+
+#[test]
+fn an_older_worker_admits_without_exact_head_evidence() {
+    use jig_protocol_worker_wire::layouts::Nested;
+    use skein_codec::{layout::Mode, schema::parse};
+    let engine = parse(wire::TEXT.as_bytes()).unwrap();
+    let (prefix, fields) = wire::TEXT.split_once(" merge_base:").unwrap();
+    let (_, rest) = fields.split_once('\n').unwrap();
+    let older = skein_lib::bytes::concat(&[prefix.as_bytes(), b" }\n", rest.as_bytes()]);
+    let worker = parse(&older).unwrap();
+    let ask = v1::Ask::Admit(Box::new(v1::Admit {
+        documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
+        claims: Some(v1::AdmitClaims { lines: List::with_capacity(0), reverts: List::with_capacity(0) }),
+        documents: None,
+        offer: None,
+        rewind: false,
+        tag: 4,
+        branch: b"change/7".as_slice().into(),
+        expected: Some([2; 32]),
+        commit: [3; 32],
+    }));
+    let current = crate::ask(&ask);
+    let old = transcode(Mode::Read, &engine, &worker, "Ask", &current);
+    assert!(old.len() < current.len(), "the older ask has neither field");
+    let mut out = skein_lib::Buffer::with_capacity(1024);
+    peer(&worker).up(Nested::Carried(Carried::Ask), &old, &mut out).expect("the older ask converts");
+    assert_eq!(out.as_slice(), current.as_ref());
 }
 
 /// temper/docs/design/protocol/wires.md, 8: a worker must keep the project's hook ceiling.
@@ -960,8 +1001,10 @@ fn older_saved_and_admit_read_with_no_documents() {
     let mut repositories = List::with_capacity(1);
     repositories.push(v1::SavedRepository { tag: 7, from_saved: false, landing: v1::Landing::Moved }).unwrap();
     let saved = v1::Saved { unhanded: List::with_capacity(0), unhanded_more: 0, repositories, documents: None };
-    let ask = v1::Ask::Admit(v1::Admit {
+    let ask = v1::Ask::Admit(Box::new(v1::Admit {
         documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
         claims: None,
         tag: 7,
         branch: b"change/7".as_slice().into(),
@@ -970,7 +1013,7 @@ fn older_saved_and_admit_read_with_no_documents() {
         offer: None,
         rewind: false,
         documents: None,
-    });
+    }));
     for (carried, declaration, current, added) in
         [(Carried::Saved, "Saved", crate::saved(&saved), 1), (Carried::Ask, "Ask", crate::ask(&ask), 2)]
     {
@@ -1007,8 +1050,10 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
     use skein_codec::{layout::Mode, schema::parse};
     let engine = parse(wire::TEXT.as_bytes()).unwrap();
     let worker = parse(before_documents_end().as_bytes()).unwrap();
-    let ask = v1::Ask::Admit(v1::Admit {
+    let ask = v1::Ask::Admit(Box::new(v1::Admit {
         documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
         claims: None,
         tag: 7,
         branch: b"refs/temper/7/d7".as_slice().into(),
@@ -1017,7 +1062,7 @@ fn a_documents_admission_ask_reads_from_the_previous_layout() {
         offer: None,
         rewind: false,
         documents: Some(v1::DocumentsChange { files: List::with_capacity(0), patch: Box::new([]), cut: 0 }),
-    });
+    }));
     let bytes = crate::ask(&ask);
     let old = transcode(Mode::Keep, &engine, &worker, "Ask", &bytes);
     assert_eq!(old, bytes, "adding the end ask leaves the admission encoding unchanged");

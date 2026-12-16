@@ -1023,7 +1023,10 @@ pub fn cancel_replied_chat(front: &mut Joint, task: u64) {
         task,
         run.attempt,
         run.run_spent(),
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: REASON.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: REASON.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     front.engine.settle();
@@ -1165,7 +1168,10 @@ fn report_task(front: &mut Joint, task: u64, words: &[u8]) {
         task,
         attempt,
         spent,
-        tasks::End::Finished { result: tasks::TaskResult::Report { words: words.into() }, cancel_delegates: false },
+        tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: words.into() },
+            cancel_delegates: false,
+        },
         engine::Parts::none(),
     );
     driver.settle();
@@ -1184,7 +1190,10 @@ pub fn finished_goal(front: &mut Joint) -> u64 {
         run.attempt,
         NO_SPEND,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"The repository is ready".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"The repository is ready".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2110,7 +2119,10 @@ pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
         attempt,
         spent,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Answered by the chat".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Answered by the chat".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),
@@ -2586,6 +2598,20 @@ pub fn adopt_two_work_ways(front: &mut Joint, copy: bool) {
 }
 
 pub(crate) fn adopt_status_goal_way(front: &mut Joint) {
+    // This stand supplies pull reads, review and CI, not a kind 10 worker.
+    const LANDING: &[u8] = br"[[rules]]
+pattern = { segments = ['branch'], last = 'exact', value = 'main' }
+enforce = true
+ci = true
+up_to_date = true
+
+[[rules]]
+pattern = { segments = ['branch', 'temper'], last = 'open', value = '' }
+enforce = true
+ci = false
+up_to_date = false
+pull_request = true
+";
     const GOAL: &[u8] = br"headline = 'Goal'
 start = 'goal'
 [tasks.goal]
@@ -2607,6 +2633,7 @@ contract = 'change'
         &[
             (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
             (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", GOAL),
+            (GOAL_REPOSITORY_ID, b".temper/landing.toml", LANDING),
             (GOAL_REPOSITORY_ID, b".goal/project.md", b"shared plan"),
         ],
     );

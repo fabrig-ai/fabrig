@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn a_prepared_pin_runs_only_its_selected_tasks() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let suite_file = root.join("suites/probes.toml");
     let mut suite = crate::read_suite(&suite_file).expect("suite");
     suite.tasks = vec!["probes/smoke-tools".into(), "probes/large-write".into()];

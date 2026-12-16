@@ -1137,6 +1137,7 @@ fn result_view_at(result: c::TaskResult, at: Option<Wall>) -> crate::View {
 
 fn result_document(ending: c::Ending) -> c::TaskResult {
     c::TaskResult::Document(Box::new(c::Result {
+        raised: c::Text::empty(),
         task: fixtures::task::document().chip,
         ending,
         value: None,

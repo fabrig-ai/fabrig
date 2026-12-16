@@ -892,6 +892,7 @@ fn work_record(row: &tasks::TaskRecord, shown: &[u8]) -> tasks::Stored {
             name,
             delegates: Box::new([]),
             gathers: None,
+            kinds: Box::new([]),
             parameters: Box::new([]),
             template: tasks::RecipeTemplate {
                 executor: tasks::RecipeExecutor::Agent(tasks::RecipeCharter::Deployment(1)),
@@ -971,6 +972,36 @@ fn a_work_origin_round_trips_and_defaults_to_none_at_the_previous_layout() {
     assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), stored);
     let restored = convert_layout(&upgrade, &convert_layout(&downgrade, &bytes));
     assert_eq!(codec::tasks::decode(&restored, &limits, &names).unwrap(), work_record(&row, b"Change"));
+}
+
+#[test]
+fn a_works_recipe_kinds_round_trip_and_default_to_empty_at_the_previous_layout() {
+    let text = jig_protocol_store_tasks::SCHEMA;
+    let (before, kinds) = text.split_once(" kinds: list 4 u16").expect("alternate kinds field");
+    let (_, after) = kinds.split_once(" }\n").expect("rest of the tasks text");
+    let previous = format!("{before} }}\n{after}");
+    let old = schema::parse(previous.as_bytes()).expect("previous tasks layout");
+    let current = schema::parse(text.as_bytes()).expect("current tasks layout");
+    let before = old.root(b"Row", Some(b"work")).expect("previous work root");
+    let now = current.root(b"Row", Some(b"work")).expect("current work root");
+    let downgrade = Plan::between(Mode::Read, &current, now, &[], &old, before, &[]).expect("omit kinds");
+    let upgrade = Plan::derive(&old, before, &[], &current, now, &[]).expect("kinds has an empty default");
+
+    let names = fixtures::configured_model_names(&[b"first", b"second", b"third"]);
+    let limits = codec::tasks::limits(&fixtures::TASKS_LIMITS).unwrap();
+    let mut row = fixtures::task_record();
+    row.work = row.number;
+    let mut stored = work_record(&row, b"Change");
+    let tasks::Stored::Work(work) = &mut stored else { unreachable!("work fixture") };
+    let recipe = &mut work.recipes.recipes[0];
+    recipe.template.contract = tasks::Contract::Change { connector: 1, kind: 1, words: 1, choices: Box::new([]) };
+    let mut with_kinds = stored.clone();
+    let tasks::Stored::Work(work) = &mut with_kinds else { unreachable!("work fixture") };
+    work.recipes.recipes[0].kinds = Box::new([2]);
+    let bytes = codec::tasks::encode(&with_kinds, &limits, &names).unwrap();
+    assert_eq!(codec::tasks::decode(&bytes, &limits, &names).unwrap(), with_kinds);
+    let restored = convert_layout(&upgrade, &convert_layout(&downgrade, &bytes));
+    assert_eq!(codec::tasks::decode(&restored, &limits, &names).unwrap(), stored);
 }
 
 fn dev_task_layouts() -> (schema::Schema, schema::Schema) {

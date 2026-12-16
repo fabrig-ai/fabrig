@@ -74,6 +74,7 @@ fn gathering(world: &World, budget: tasks::TemplateBudget) -> core::Delegate {
             template,
             delegates: Box::new([]),
             gathers: None,
+            kinds: Box::new([]),
             parameters: Box::new([]),
         }]),
     }));

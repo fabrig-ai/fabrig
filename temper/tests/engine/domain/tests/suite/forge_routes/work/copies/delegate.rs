@@ -617,7 +617,11 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
 
     // The scripted worker returns the last chat run's terminal after cancellation.
     if let Some(run) = world.assigned.iter().rev().find(|run| run.task == chat).cloned() {
-        goal_landing::finish_run(&mut world, &run, tasks::TaskResult::Report { words: b"Done".as_slice().into() });
+        goal_landing::finish_run(
+            &mut world,
+            &run,
+            tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() },
+        );
     }
     let copy_ref = format!("temper/{chat}/p{chat}");
     let offer_ref = format!("temper/{chat}/o{chat}");
@@ -670,6 +674,7 @@ fn task_cancel_keeps_the_handover_and_its_question_until_it_lands() {
     world.send(protocol::turn(CHANNEL, resumed.task, resumed.attempt, 1, 5, read, b"Pushed the requested change"));
     world.until(Until::Ready);
     let result = tasks::TaskResult::Change {
+        raised: Box::new([]),
         title: tasks::ChangeTitle::new(b"Keep the new behaviour".as_slice().into()),
         connector,
         kind,

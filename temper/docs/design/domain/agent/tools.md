@@ -29,7 +29,14 @@
   writer of it (`../forge/branches.md`, 3), with a `title` and a `body` as a
   change's delivery has them, at any point in its run and as often as it
   likes, and the project's checks run at it (`README.md`, section 5; smith's
-  `domain/run-delivery.md`, 1.1). A design delivery carries Markdown alone, takes
+  `domain/run-delivery.md`, 1.1): its repository's `.temper/hooks/deliver`
+  hook runs before the push, as at a change's delivery, and a failing one
+  refuses the push and returns its output's tail as feedback,
+  `checks-failed` naming the hook, so that the run fixes what it names and
+  delivers again. Having no shell (`../../protocol/configuration/reference.md`,
+  1), a goal's run hears its project's checks through that hook alone; a
+  check the project's guide asks for that no hook runs is left to the
+  landing's CI. A design delivery carries Markdown alone, takes
   the goal branch's moved tip first and is never stale (`README.md`, section 5); code
   goes through a change recipe named with `start` (`tools-start.md`, 4). Delivering isn't finishing: it has no change
   among its outcomes, its `finish` offers a report and a failure, and it
@@ -458,3 +465,11 @@
 
 - **A cancel's grace:** jig's `cancel` takes one, if the run gives it
   (jig's `domain/engine/executors-tools.md`, 1); temper's takes none.
+
+- **A design delivery's check before its merge.** The `deliver` hook
+  judges the goal's checkout as the run left it; the goal branch's moved
+  tip is merged after, and the merged tree is pushed unchecked again
+  (4, *A goal's run may modify and deliver*). A check of documents
+  against code the moved tip brought may pass on the run's tree and fail
+  on the merged one. Default: the landing's CI judges the merged tree,
+  as it does every tree that lands.

@@ -153,19 +153,25 @@ entrances (`ChangeSettings`, `ProposeSettings`, and a run's
 (4.3), returning a typed refusal that temper renders. Temper checks the
 project files on retained revisions and pinned landing trees (4.6), and
 room under limits that will only take effect at the next start. Both
-judge the same wakes, costs, and models as the charter's runs carry.
+judge the same wakes, costs, and models as the charter's runs carry:
+jig's judge (`jig-domain-core-vocabulary`'s `charter_room::HostPart`) and
+temper's (`temper-engine-domain-room`) each count a wake's phase's
+models as 4.3 says.
 
-- **As its runs carry it:** a charter is judged with its models as a
-  run's charter carries them, the named part of its resolution (jig's
-  `domain/engine/settings-catalogue.md`, 1, *A charter's models are
-  names, resolved*): its named choices, withdrawn ones dropped, and no
-  other model, `rest` or not; with `rest` and sub-agents, the offer's
-  fixed line and `read_models`' declaration in their place (4.3). It is
+- **As its runs carry it:** a charter is judged on each wake with its
+  models as a run's charter of that wake carries them, the named part of
+  that wake's phase (jig's `domain/tasks/models.md`, 6; 4.3), its
+  resolution's (jig's `domain/engine/settings-catalogue.md`, 1, *A
+  charter's models are names, resolved*): its named choices, withdrawn
+  ones dropped, and no other model, `rest` or not; with `rest` and
+  sub-agents, the offer's fixed line and `read_models`' declaration in
+  their place (4.3). It is
   judged over the catalogue and limits it will meet: at the start the
   configured ones, then the restored ones; at an entrance those the
   change would make, the change's own items over the current settings.
   So a change of a model or of the limits alone is judged too, on each
-  charter that names the model or whose named part it moves, and a
+  charter one of whose lists names the model or whose named part it
+  moves, and a
   refusal for it names the item, as a charter item's does (below); a
   model no charter names meets no room, so adding, changing or
   withdrawing one never refuses a settings change, a landing of a
@@ -209,7 +215,11 @@ judge the same wakes, costs, and models as the charter's runs carry.
 
 On each wake the fixed part's check judges (4.3), temper sums the
 charter's offered tools, its instructions with the parts that wake
-selects joined to them, and the fixed parts, and refuses one that leaves
+selects joined to them, and the fixed parts, its alternative-model offer
+line naming the alternative models of the charter that wake judges
+(4.3): its phase's order but the first, then its sub-agents list, the
+order's first being the run's main, which smith's line names as such,
+and refuses one that leaves
 its brief less than 2,048 bytes on some wake, naming the charter, the
 wake and both figures (`../../protocol/configuration/limits.md`), the
 first wake before the later where both do.
@@ -245,9 +255,26 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   rule (2026-11-30): a check that passes never lets a run be refused at
   its start for its fixed part. Judging each reason alone, as before,
   passed charters a run joining reasons could not carry.
+- **Each wake's models** (`../../draft/charter-models.md`, 11): a wake is
+  judged on the phase a run woken so takes (jig's
+  `domain/tasks/models.md`, 6), the first wake on the first phase, the
+  later wake on the later phase where the charter has a `later` and its
+  runs don't resume, else on the first. The charter judged on a wake
+  carries that phase's named part as a run's charter carries models: its
+  main model the phase's order's first, and as its alternative models
+  the order's other records, then each record of the phase's sub-agents
+  list where it has one, a model in both counted in each, since a run may
+  carry it as its main and as a sub-agent. So a run of that phase, its
+  main one of the order and its sub-agents its list or the order's
+  others, carries no record the judged charter doesn't count, whether its
+  charter or its task's choice gave them. A charter with no `subagents`
+  and no `later` is judged on one set on both wakes, as before, and one
+  that resumes on its first phase on both; a later order too large for
+  the later wake is refused naming the later wake (4.5).
 - **What it counts,** on that wake, beside those instructions:
-  - its main model's name and effort, and each alternative model's name,
-    effort and fixed cost, the named part resolved (4.1);
+  - the main model's name and effort, and each alternative model's
+    name, effort and fixed cost, of the charter judged on that wake, the
+    named part resolved (4.1);
   - where it takes the rest and grants sub-agents, `more`: smith's
     `more` holding the offer's fixed line and `read_models`' declaration
     (`tools.md`, 5), whether or not a run of it has a model beyond the
@@ -259,17 +286,27 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   - the frame: the rest of smith's charter, at its largest: the largest
     Change contract and its delivery, the conventions and the reserved
     message's mark, whatever the charter.
-- **A main from beyond the named.** A run of a charter with `rest` whose
-  main its task's choice, or the account its payer holds, takes from
-  the rest (jig's `domain/hosts/charters.md`, 3) carries that main and
-  the named main among its alternatives: one model's record more than
-  this check counts, and one more name in the offer. Its brief's floor
+- **A main from beyond the named.** A run whose main its task's choice,
+  or the account its payer holds, takes from beyond its phase's named
+  part, from the rest or from the other phase's lists alone (jig's
+  `domain/hosts/charters.md`, 3; `domain/tasks/models.md`, 8), carries
+  that main and the phase's named main among its alternatives: one
+  model's record more than this check counts, and one more name in the
+  offer. A sub-agent from beyond the named part reaches a run through
+  `more` or is left out of it (jig's `domain/tasks/models.md`, 8), so it
+  adds no record. Its brief's floor
   takes it: such a run's brief is cut by at most one LLM record at
   smith's codec bounds, far under the floor and the rendered room's
   2,048 bytes, and its start is never refused for it. Counting a main
   at those bounds for every charter with `rest` would cost each of them
   that record's room for a run few have, and counting the catalogue's
   widest would bring the catalogue back (`../../draft/model-offer.md`, 4).
+- **jig's bound on a charter's encoded policy,** its host's charter room
+  (`jig-domain-core-vocabulary`'s `charter_room::Room`), counts every
+  list the charter names, both phases' orders and sub-agents lists,
+  apart from either wake's: its widest model over each list's models and
+  those it offers, and its named records those of every list, as it
+  counted the order alone.
 - **Without a local agent** the check runs, at the allowance of the
   smaller of `hub.charter_bytes` and 65,536 (2), rather than being
   skipped.
@@ -345,8 +382,8 @@ pub struct HostPart {
 - **The costs add.** A charter's fixed part in each measure is `fixed`,
   plus its instructions' bytes on the wake, plus its main model's name and
   effort, plus each alternative model's `model` and its name and effort,
-  its models the named part (4.1), plus `more` where it takes the rest
-  and grants sub-agents,
+  its models those of the charter judged on the wake (4.3), plus `more`
+  where it takes the rest and grants sub-agents,
   plus `always` and the cost of each family its `tools` names, or, for an
   asking charter, `asking` and, with settings, `asking_settings`. The
   rendered room's sum keeps its own rules (4.2): the wake's parts joined,
@@ -368,9 +405,9 @@ pub struct HostPart {
   encoded sum overstates a model lacking one by that field's framing, a
   few bytes, and is never under.
 - **Held to smith's measure** by `temper-engine-smith`'s step tests, as
-  the rendered table is today: for each stock charter on each wake, under
-  a Change contract, its models on the longest endpoint name, the sum
-  equals `owned_bytes`; with each model's optional fields present (an
+  the rendered table is today: for each stock charter on each wake, the
+  charter judged on that wake (4.3), under a Change contract, its models
+  on the longest endpoint name, the sum equals `owned_bytes`; with each model's optional fields present (an
   absent effort empty) it equals the encoded length of
   `temper_engine_smith::charter`'s charter without its brief, and with the
   stock's own models it is at or above that length.
@@ -416,7 +453,8 @@ section's measure, so that a project's file that passes is a charter
 every run of it can carry:
 
 - **The charter as its runs carry it:** the newest charter by that name,
-  its named part resolved (4.1), so the room it leaves a project's words
+  its named part resolved (4.1), each wake judged on its phase's models
+  (4.3), so the room it leaves a project's words
   is the same whatever the deployment's catalogue holds, with its
   overlay's words in place of its own, since a
   bound run reads the project's words, then the overlay's

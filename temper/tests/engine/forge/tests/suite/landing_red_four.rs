@@ -31,7 +31,7 @@ fn assert_landed(world: &World, member: &landing::Member, prefix: api::Commit) {
     assert_eq!(member.landed, Some(prefix));
     assert!(member.told);
     assert!(matches!(world.change(member.change).change.state, change::State::Landed { merge, .. } if merge == prefix));
-    let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull }) else {
+    let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull.expect("member pull") }) else {
         panic!("member pull")
     };
     assert_eq!(pull.state, raw::State::Closed);
@@ -160,8 +160,8 @@ fn a_red_third_of_four_is_narrowed_across_restart_and_its_repair_lands_later() {
                     top: false,
                     green,
                     changes: [
-                        Some(change::Landed { change: 51, pull: row.landing.members[0].pull }),
-                        Some(change::Landed { change: 52, pull: row.landing.members[1].pull }),
+                        Some(change::Landed { change: 51, pull: row.landing.members[0].pull.expect("member pull") }),
+                        Some(change::Landed { change: 52, pull: row.landing.members[1].pull.expect("member pull") }),
                         None,
                         None,
                     ],

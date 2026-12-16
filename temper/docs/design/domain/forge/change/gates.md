@@ -219,6 +219,10 @@ merge, kind 4, on a pattern of landing branches (jig's
   verdict as it checks the merge (jig's `domain/root.md`, section 9),
   and the forge answers from the fresh reads its step made for that
   decision (`../keeping-up.md`, 3). Facts read for another head are wait.
+  A change with no pull request lands by a job's push, with no merge for
+  the core to admit, so the forge judges requirements 5 and 6 at the head
+  in the decision that delegates that job, the same way, and delegates it
+  only where they are met (`direct.md`, 3).
 - **Guarded or observed.** Each forge applies a merge only at the head
   it names, and a forge's merge queue takes a pull request in only at
   the head it names (`../effects.md`, section 1; skein's `forge/forgejo.md`, section 2;
@@ -245,7 +249,9 @@ merge, kind 4, on a pattern of landing branches (jig's
   an existing identity holds the required project role, including after restart.
   It is the one fact temper judges of what people write on its pull
   requests (`../README.md`, section 7); where one of them asks for changes, their
-  review's words and remarks become a repair's brief (1). A project has approvals only if its rules ask
+  review's words and remarks become a repair's brief (1). A change with no
+  pull request has none to review: its approvals are asked of the same
+  people in temper, and counted there (`direct.md`, 5). A project has approvals only if its rules ask
   for them: temper's own default has none (`../../../README.md`, section 2).
 - **The panel's approval evidence** is the last judged review set per
   change, kept only in the forge domain's working set, bounded like
@@ -382,9 +388,11 @@ merge, kind 4, on a pattern of landing branches (jig's
   names (`../attention.md`, 6); the rule judges whether a change may
   land, on its diff at the merge. A choice decided inside a path set
   still lands only with the rule's sign-off.
-- **The usual rule** for `main`: CI passed at the head (or the
-  repository's checks, without CI) and the head up to date with the
-  branch, with no gate: the stock's rule 1
+- **The usual rule** for `main`: a pull request, CI passed at the head
+  (or the repository's checks, without CI) and the head up to date with
+  the branch, with no gate: the stock's rule 1; and for a goal's branch,
+  none of them, the stock's rule 2, so a goal's changes land with no
+  pull request (`direct.md`)
   (`../../../protocol/configuration/stock-settings.md`, 1). A review is
   the way's: `change` names its own `review` gate, `land` lands a branch
   as it is with none (`../../../draft/ways-only.md`, 4.5). A project
@@ -406,15 +414,19 @@ merge, kind 4, on a pattern of landing branches (jig's
   procedure waits for itself, a refusal at the merge is a bug in the
   procedure, counted (jig's `domain/authority.md`, section 10).
 - **What the procedure asks of the rules:** for a repository's landing
-  branch, `Requires { ci, up_to_date }`, from `temper-engine-domain-forge`'s
+  branch, `Requires { ci, up_to_date, pull_request }`, from `temper-engine-domain-forge`'s
   `requires` (in its `gates.rs`, beside the gates the rules name) over
   the rules as the forge holds them (3), with the step's `Touched`: `ci`
   where some rule covering the change, the deployment's or its project's,
   enforcing or not, asks CI passed; `up_to_date` where some such rule asks
-  up to date; both where no rule covers the change, so a branch without
-  rules, or one whose only rules are by path and untouched, keeps the
-  procedure's own waits. It is read at each step of the change, never
-  kept on it, so a rule changed reaches a live change at its next step.
+  up to date; `pull_request` where some such rule asks a pull request
+  (`direct.md`, 2); all three where no rule covers the change, so a branch
+  without rules, or one whose only rules are by path and untouched, keeps
+  the procedure's own waits. It is read at each step of the change, never
+  kept on it, so a rule changed reaches a live change at its next step,
+  but for `pull_request`, read once as the change is made and kept on it
+  (`direct.md`, 2), so a change asking none asks no CI and no update
+  whatever a later rule says.
   A rule asking neither lets a change merge at its head once the forge
   finds it mergeable, unchecked by CI and never updated (`README.md`, 2 steps 3
   and 6; `../updates.md`, section 1), a conflict going to the merge job and a
@@ -458,9 +470,9 @@ in its own family, `Setting` (`../../../protocol/store.md`, section 2),
 while jig keeps their states and sizes and never reads them (jig's
 `domain/connectors.md`, section 17). Kind 2, each project's rules, is
 retired: a project's rules are its home's `.temper/landing.toml`'s, or
-the stock's rule 1 (`../../landing-settings.md`, 1.5;
+the stock's rules (`../../landing-settings.md`, 1.5;
 `../../../protocol/configuration/settings-kinds.md`, 1). The stock's
-rule 1 asks no gate, so no review is the stock's, and a capped review
+rules ask no gate, so no review is the stock's, and a capped review
 shares none (`review-rounds.md`, 2).
 
 - **It judges them in the change's decision,** from its own state: a
@@ -505,7 +517,7 @@ shares none (`review-rounds.md`, 2).
   changes can leave a held rule waiting; the merge still counts only
   people known on the review's forge (2).
 - **It holds them** decoded, the deployment's rules, and each project's
-  from its home's file or the stock's rule 1 (below),
+  from its home's file or the stock's rules (below),
   within `landing_rules` per scope and `judge_projects` projects, keeps
   their values in its family `Setting`, and replaces a scope's whole
   when the core's word to keep a change's items reaches it, in the
@@ -515,7 +527,7 @@ shares none (`review-rounds.md`, 2).
   gate it now needs leaves its queue until it has its verdict (1).
 - **A project's rules are its file's:** the forge holds the rules of
   its home's last good revision's `.temper/landing.toml` as the
-  project's, or the stock's rule 1 where the file names none or the
+  project's, or the stock's rules where the file names none or the
   home holds none, taken in the decision that takes the revision and
   stepped as a committed change's are (`../../landing-settings.md`,
   1.5); the deployment's rules hold over them.

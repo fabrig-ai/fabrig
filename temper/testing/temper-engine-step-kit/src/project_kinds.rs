@@ -31,6 +31,7 @@ pub fn rule(ci: bool) -> settings::SizedValue {
             enforce: true,
             ci,
             up_to_date: true,
+            pull_request: true,
             gates: Box::default(),
             approvals: Box::default(),
         }),

@@ -104,7 +104,7 @@ is refused, not read, naming the setting
   which wakes it then (jig's `domain/tasks/deferrals.md`, 3 and 4), as
   the stock goal's words ask (`../../agent/charter.md`, 4). Behind
   both, the question's bound passes it up (jig's
-  `domain/tasks/messages.md`, 2).
+  `domain/tasks/inbox.md`, 1).
 - **The answer relayed down.** The requester's answer, in the answer
   form to the change's question, is relayed at the step that takes it.
   A fresh requester run finds that durable question number and its authorized
@@ -213,12 +213,12 @@ is refused, not read, naming the setting
   refused step keeps none, the amendment staying in the inbox for the
   step after it. Amendments that reach the change's inbox before one
   step merge there into one, the newest reason (jig's
-  `domain/tasks/messages.md`, 2), so the record keeps that reason
+  `domain/tasks/inbox.md`, 1), so the record keeps that reason
   alone; the spec revision kept with it holds every amendment's words
   (2026-11-17, `../../../draft/archive/delegate-rulings.md`, 1).
 - **Its history** keeps every question and answer: the asked tasks'
-  question positions and the change's own (jig's `domain/tasks/messages.md`,
-  2). A ruling that concerns many changes is design: a designer's
+  question positions and the change's own (jig's `domain/tasks/inbox.md`,
+  1). A ruling that concerns many changes is design: a designer's
   change into the landing branch, and amendments of the live changes it
   concerns.
 
@@ -284,7 +284,7 @@ What follows holds under either question route.
   `domain/connectors-procedures.md`, 1.8) are sent to that producer instead,
   whole, as that party's words to it, checked by jig as words sent to
   it directly are; the producer keeps them as it keeps its person's
-  (jig's `domain/tasks/messages.md`, 2), and the party's answer names
+  (jig's `domain/tasks/inbox.md`, 1), and the party's answer names
   the producer that took them. Any other party's words to a change go
   to the change and are refused as not offered, and `ctl`'s `task
   message` says what to send instead: an amendment, which reaches a
@@ -598,8 +598,8 @@ early, by these rules:
   landing and a cancelled change's deleted branch look alike on the
   forge, so the engine is asked.
 - **Done while kept.** The early producer's result is the change's head,
-  as any producer's: the change opens its pull request, and is checked
-  and gated as its rules ask, but is not ready until its last dependency
+  as any producer's: the change opens its pull request where it has one
+  (`direct.md`), is checked and gated as its rules ask, but is not ready until its last dependency
   is done (`../queues.md`). Its head carries its dependencies' work as they
   had pushed it, which their landings contain.
 - **A dependency started from stays.** Removing it would leave its

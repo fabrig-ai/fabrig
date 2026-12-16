@@ -34,6 +34,7 @@ fn pushed_change_with_resolutions(conflict: bool, resolutions: Option<u32>) -> (
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
@@ -193,7 +194,12 @@ fn approve_review(world: &mut World, task: u64, expected: Option<u64>) {
             reviews::finish_review(
                 world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"Approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"Approved".as_slice().into(),
+                },
             );
             if expected.is_some() {
                 super::ways::until(world, "the chosen gate's recorded approval", |w| {
@@ -283,6 +289,7 @@ fn pushed_path_result(
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,

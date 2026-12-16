@@ -87,7 +87,12 @@ fn fail_delegate(world: &mut World, task: u64, merge_job: bool, head: u64, base:
                 reviews::finish_review(
                     world,
                     &gate,
-                    tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                    tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
+                        code: 1,
+                        fields: Box::new([]),
+                        words: b"approved".as_slice().into(),
+                    },
                 );
             }
             continue;

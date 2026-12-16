@@ -148,6 +148,9 @@ impl Planning<'_> {
             | forge::BriefSource::CopyLandingRepair { .. }
             | forge::BriefSource::Ci { .. }
             | forge::BriefSource::Reviews { .. }
+            | forge::BriefSource::Change { .. }
+            | forge::BriefSource::ChangeReviews { .. }
+            | forge::BriefSource::ChangeLandingFailure { .. }
             | forge::BriefSource::Pull { .. }
             | forge::BriefSource::Document
             | forge::BriefSource::Request { .. } => true,
@@ -221,7 +224,7 @@ impl Planning<'_> {
             self.plan_home_access(context, parent, design, home_documents, &mut plan);
             self.bind_documents(context, &mut plan);
             if let Some(parent) = parent {
-                self.plan_delegate(context, parent, &mut plan);
+                self.plan_delegate(context, parent, false, &mut plan);
             }
             let limit = forge_brief_budget(&ForgeBriefKind::Findings, &self.limits.brief);
             if let Some(source) = self.forge.findings_brief(context.project, context.task, limit) {
@@ -240,43 +243,45 @@ impl Planning<'_> {
                 let limit = forge_brief_budget(&ForgeBriefKind::DecidedItems, &self.limits.brief);
                 self.plan_forge_section(context.task, source, None, 6, limit, &mut plan);
             }
+        } else if let ops::Executor::Person(_) = context.executor
+            && let Some(parent) = parent
+        {
+            self.plan_delegate(context, parent, true, &mut plan);
         }
         plan.into_boxed()
     }
 
-    fn plan_delegate(&mut self, context: &parts::Preparation, parent: u64, plan: &mut List<parts::Section>) {
+    fn plan_delegate(
+        &mut self,
+        context: &parts::Preparation,
+        parent: u64,
+        only_direct_gate: bool,
+        plan: &mut List<parts::Section>,
+    ) {
         let Some(row) = self.forge.change(parent) else { return };
         let Some((child, ref delegate)) = row.delegate else { return };
         if row.terminal() || child != context.task {
             return;
         }
-        let Some((number, _, _, head)) = row.review_target() else { return };
-        let item = forge::BriefItem { repository: row.repository.repository, number };
-        let head = forge::BriefCommit(head);
-        let pull = forge::BriefSource::Pull { item, head };
-        let why = match delegate {
-            forge_change::Delegate::Repair(forge_change::Repair::Review { head: reviewed }) => {
-                Some(forge::BriefSource::Request { item, head, reviewed: forge::BriefCommit(*reviewed) })
+        let (section, why) = if let Some(current) = self.forge.brief_change_head(row) {
+            let (head, base) = if let forge_change::Delegate::Gate { head, .. } = delegate {
+                (*head, forge::change_words::review_base_parameter(&context.spec.parameters))
+            } else {
+                if only_direct_gate {
+                    return;
+                }
+                (current, None)
+            };
+            let head = forge::BriefCommit(head);
+            (forge::BriefSource::Change { task: row.task, head, base }, direct_reason(row.task, head, delegate))
+        } else {
+            if only_direct_gate {
+                return;
             }
-            forge_change::Delegate::Repair(forge_change::Repair::Gate(_)) => {
-                Some(forge::BriefSource::Reviews { item, head })
-            }
-            forge_change::Delegate::Repair(
-                forge_change::Repair::Ci
-                | forge_change::Repair::LandingAt { .. }
-                | forge_change::Repair::Landing { .. }
-                | forge_change::Repair::Semantic,
-            ) => Some(forge::BriefSource::Ci { item, head }),
-            forge_change::Delegate::Repair(
-                forge_change::Repair::TemperDir { .. } | forge_change::Repair::Owner { .. },
-            )
-            | forge_change::Delegate::Resolve { .. }
-            | forge_change::Delegate::Merge { .. }
-            | forge_change::Delegate::Produce
-            | forge_change::Delegate::Close
-            | forge_change::Delegate::Head { .. }
-            | forge_change::Delegate::Finish
-            | forge_change::Delegate::Gate { .. } => None,
+            let Some((number, _, _, head)) = row.review_target() else { return };
+            let item = forge::BriefItem { repository: row.repository.repository, number };
+            let head = forge::BriefCommit(head);
+            (forge::BriefSource::Pull { item, head }, pull_reason(item, head, delegate))
         };
         let mut pull_limit = self.limits.brief.budgets.pull;
         let mut reason = None;
@@ -292,7 +297,68 @@ impl Planning<'_> {
             }
             reason = Some(self.plan_forge_section(context.task, why, None, 5, limit, plan));
         }
-        self.plan_forge_section(context.task, pull, reason, 6, pull_limit, plan);
+        self.plan_forge_section(context.task, section, reason, 6, pull_limit, plan);
+    }
+}
+
+fn pull_reason(
+    item: forge::BriefItem,
+    head: forge::BriefCommit,
+    delegate: &forge_change::Delegate,
+) -> Option<forge::BriefSource> {
+    match delegate {
+        forge_change::Delegate::Repair(forge_change::Repair::Review { head: reviewed }) => {
+            Some(forge::BriefSource::Request { item, head, reviewed: forge::BriefCommit(*reviewed) })
+        }
+        forge_change::Delegate::Repair(forge_change::Repair::Gate(_)) => {
+            Some(forge::BriefSource::Reviews { item, head })
+        }
+        forge_change::Delegate::Repair(
+            forge_change::Repair::Ci
+            | forge_change::Repair::LandingAt { .. }
+            | forge_change::Repair::Landing { .. }
+            | forge_change::Repair::Semantic,
+        ) => Some(forge::BriefSource::Ci { item, head }),
+        forge_change::Delegate::Repair(
+            forge_change::Repair::TemperDir { .. }
+            | forge_change::Repair::Owner { .. }
+            | forge_change::Repair::Approval { .. },
+        )
+        | forge_change::Delegate::Resolve { .. }
+        | forge_change::Delegate::Merge { .. }
+        | forge_change::Delegate::Produce
+        | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
+        | forge_change::Delegate::Finish
+        | forge_change::Delegate::Gate { .. } => None,
+    }
+}
+
+fn direct_reason(task: u64, head: forge::BriefCommit, delegate: &forge_change::Delegate) -> Option<forge::BriefSource> {
+    match delegate {
+        forge_change::Delegate::Repair(forge_change::Repair::Gate(_)) => {
+            Some(forge::BriefSource::ChangeReviews { task, head })
+        }
+        forge_change::Delegate::Repair(
+            forge_change::Repair::Landing { .. } | forge_change::Repair::LandingAt { .. },
+        ) => Some(forge::BriefSource::ChangeLandingFailure { task, head }),
+        forge_change::Delegate::Repair(
+            forge_change::Repair::Review { .. }
+            | forge_change::Repair::Ci
+            | forge_change::Repair::Semantic
+            | forge_change::Repair::TemperDir { .. }
+            | forge_change::Repair::Owner { .. }
+            | forge_change::Repair::Approval { .. },
+        )
+        | forge_change::Delegate::Resolve { .. }
+        | forge_change::Delegate::Merge { .. }
+        | forge_change::Delegate::Produce
+        | forge_change::Delegate::Close
+        | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
+        | forge_change::Delegate::Finish
+        | forge_change::Delegate::Gate { .. } => None,
     }
 }
 
@@ -411,6 +477,7 @@ fn numbered_brief_kind(kind: u16) -> ForgeBriefKind {
         8 => ForgeBriefKind::Recipes,
         9 => ForgeBriefKind::Findings,
         10 => ForgeBriefKind::DecidedItems,
+        11 => ForgeBriefKind::Change,
         _ => unreachable!("unknown fixed forge section kind"),
     }
 }

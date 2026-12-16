@@ -6,7 +6,9 @@ use alloc::boxed::Box;
 use skein_forge::api::{Commit, Repository};
 use skein_forge_client::{Resource, What as ClientWhat};
 use skein_lib::{List, Wall};
-use temper_engine_domain_forge_vocabulary::writes::{Full, Operation, Sender, WRITES, WriteState, Writes, Written};
+use temper_engine_domain_forge_vocabulary::writes::{
+    DeliveryFacts, Full, Operation, Sender, WRITES, WriteState, Writes, Written,
+};
 
 pub(super) mod documents;
 pub(super) mod kept;
@@ -101,6 +103,29 @@ pub(super) fn confirmed_child_push(d: &Domain, name: &Name, child: u64, commit: 
         }
     }
     false
+}
+
+/// A push report is evidence for its own attempt only. Without a report, the
+/// ledger must have confirmed the write at the observed branch tip.
+pub(super) fn delivery(d: &Domain, name: &Name, head: Commit, report: Option<(Sender, bool)>) -> Option<DeliveryFacts> {
+    let row = d.writes.get(name)?;
+    if report.is_none() && row.head != Some(head) {
+        return None;
+    }
+    for entry in row.entries.iter().rev() {
+        let eligible = if let Some((sender, checked)) = report {
+            entry.sender == sender && (entry.state == WriteState::Confirmed || (checked && entry.state.unsettled()))
+        } else {
+            entry.state == WriteState::Confirmed
+        };
+        if eligible && after(&entry.operation) == Tip::Known(Some(head)) {
+            if let Operation::Compare { .. } = entry.operation {
+                continue;
+            }
+            return entry.delivery;
+        }
+    }
+    None
 }
 
 pub(super) fn nearest_order(d: &Domain, name: &Name) -> Option<u64> {
@@ -316,7 +341,7 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<(), Box<[u8]>> {
-        self.admit_worker_push(env, name, expected, commit, sender, CopyPush::default(), out)?;
+        self.admit_worker_push(env, name, expected, commit, sender, CopyPush::default(), None, out)?;
         Ok(())
     }
 
@@ -330,6 +355,7 @@ impl Domain {
         commit: Commit,
         sender: Sender,
         push: CopyPush,
+        delivery: Option<DeliveryFacts>,
         out: &mut Queue<Request>,
     ) -> Result<Option<OfferAdmission>, Box<[u8]>> {
         if documents::is_ref(name) {
@@ -373,7 +399,7 @@ impl Domain {
             *number = Some(row.next_offer);
             offer = Some(OfferAdmission { number: row.next_offer, way, standing: false });
         }
-        let admitted = self.admit_with_head(name, operation, sender, None, copy, env.wall, out);
+        let admitted = self.admit_with_head(name, operation, sender, None, copy, delivery, env.wall, out);
         if let (Ok(_), Some(offer), Sender::Attempt { task, .. }) = (&admitted, &offer, sender) {
             copy_branch::reserve(self, task, offer.number, out);
         }
@@ -419,7 +445,7 @@ impl Domain {
         sender: Sender,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
-        self.admit_with_head(name, operation, sender, None, None, Wall::EPOCH, out)
+        self.admit_with_head(name, operation, sender, None, None, None, Wall::EPOCH, out)
     }
 
     #[expect(clippy::too_many_arguments, reason = "a leased worker write can settle a copy offer at this wall")]
@@ -430,6 +456,7 @@ impl Domain {
         sender: Sender,
         initial: Option<Commit>,
         copy: Option<Box<CopyWrite>>,
+        delivery: Option<DeliveryFacts>,
         wall: Wall,
         out: &mut Queue<Request>,
     ) -> Result<u64, Full> {
@@ -485,7 +512,9 @@ impl Domain {
                 entries.push(entry).expect("counted kept writes");
             }
         }
-        entries.push(Written { order, sender, state: WriteState::Admitted, operation, copy }).expect("room checked");
+        entries
+            .push(Written { order, sender, state: WriteState::Admitted, operation, copy, delivery })
+            .expect("room checked");
         row.entries = entries.into_boxed();
         row.next = next;
         save_changed(row, previous, &mut self.write_heads, out);

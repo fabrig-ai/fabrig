@@ -158,7 +158,10 @@ fn ask_offer(h: &mut Harness, hold: Token, op: Op, expected: Commit, commit: Com
     assert_eq!(checked_commit, commit);
     let finish = crate::FinishHook::Other;
     let hook = Some(bytes(b"cbb0a331444b0829194f6796e949bb088658d6f6"));
-    branch_read(h.next(hold, Done::FinishHook { finish, hook: hook.clone() }), OFFER);
+    branch_read(
+        h.next(hold, Done::FinishHook { present: finish != crate::FinishHook::None, finish, hook: hook.clone() }),
+        OFFER,
+    );
     assert_eq!(
         end(h, hold, Done::Fetched { commit: expected }),
         question(
@@ -352,7 +355,10 @@ fn each_checked_offer_reads_the_goals_in_that_deliverys_documents() {
         };
         let Op::FinishHook { .. } = hook else { panic!("inspect the checked tree") };
         let finish = crate::FinishHook::Same;
-        branch_read(h.next(hold, Done::FinishHook { finish, hook: None }), OFFER);
+        branch_read(
+            h.next(hold, Done::FinishHook { present: finish != crate::FinishHook::None, finish, hook: None }),
+            OFFER,
+        );
         assert_eq!(
             end(&mut h, hold, Done::Fetched { commit: previous_offer }),
             question(

@@ -54,6 +54,7 @@ fn executor_parts_round_trip_in_live_and_ended_tasks() {
     ] {
         let live = live_record(task.clone());
         task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            raised: Box::new([]),
             words: b"closed".as_slice().into(),
         }));
         for original in [live, domain::Stored::Ended(Box::new(task))] {
@@ -95,6 +96,7 @@ fn hosted_runs_round_trip_in_live_and_ended_tasks() {
         let executor = task.executor();
         let live = live_record(task.clone());
         task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            raised: Box::new([]),
             words: b"closed".as_slice().into(),
         }));
         for original in [live, domain::Stored::Ended(Box::new(task))] {
@@ -114,6 +116,7 @@ fn non_hosted_tasks_write_only_creation_values_for_runs() {
     for mut task in [fixtures::person_task_record(), fixtures::recurring_task_record()] {
         let live = live_record(task.clone());
         task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            raised: Box::new([]),
             words: b"closed".as_slice().into(),
         }));
         for original in [live, domain::Stored::Ended(Box::new(task))] {
@@ -204,8 +207,10 @@ fn agent_charter_and_budget_round_trip_live_and_ended() {
         agent.run_reserved = 7;
         let live = live_record(task.clone());
         assert_eq!(saved_tasks(&live), Ok(live));
-        task.phase =
-            domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"done".as_slice().into() }));
+        task.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+            raised: Box::new([]),
+            words: b"done".as_slice().into(),
+        }));
         let ended = domain::Stored::Ended(Box::new(task));
         assert_eq!(saved_tasks(&ended), Ok(ended));
     }
@@ -309,8 +314,10 @@ fn task_records_store_kept_answers_and_results_apart_in_number_order() {
     record.last_message = 12;
     record.agent_mut().expect("agent task").words_woken = 9;
     let live = live_record(record.clone());
-    record.phase =
-        domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
+    record.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"closed".as_slice().into(),
+    }));
     let ended = domain::Stored::Ended(Box::new(record));
     for stored in [live, ended] {
         let bytes = tasks::encode(&stored, &limits, &names).expect("task fits");
@@ -455,7 +462,7 @@ fn a_cadence_message_round_trips_its_turn() {
 #[test]
 fn a_live_task_round_trips_its_parked_result() {
     for parked in [
-        domain::TaskResult::Report { words: b"delivered".as_slice().into() },
+        domain::TaskResult::Report { raised: Box::new([]), words: b"delivered".as_slice().into() },
         domain::TaskResult::Failure { reason: b"stuck".as_slice().into() },
     ] {
         let mut record = current_record();
@@ -472,8 +479,10 @@ fn live_and_ended_application_delegates_keep_their_origin() {
     record.application_delegate = true;
     let live = live_record(record.clone());
     assert_eq!(saved_tasks(&live), Ok(live));
-    record.phase =
-        domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report { words: b"closed".as_slice().into() }));
+    record.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+        raised: Box::new([]),
+        words: b"closed".as_slice().into(),
+    }));
     let ended = domain::Stored::Ended(Box::new(record));
     assert_eq!(saved_tasks(&ended), Ok(ended));
 }
@@ -605,6 +614,7 @@ fn an_ended_task_with_its_result_reads_back() {
     let mut record = fixtures::task_record();
     record.settings = domain::SettingsRevision { task: 5, run: None };
     record.phase = domain::Phase::Ended(domain::Ending::Done(domain::TaskResult::Report {
+        raised: Box::new([]),
         words: Box::from(b"result".as_slice()),
     }));
     let row = domain::Stored::Ended(Box::new(record));
@@ -854,7 +864,7 @@ fn each_message_kind_reads_back() {
         domain::MessageKind::Notice { subscription: 109, target: 19, state: domain::NoticeState::Held { revision: 1 } },
         domain::MessageKind::Timer { subscription: 109 },
         domain::MessageKind::News { subscription: 109, class: domain::NewsClass::Wakes },
-        domain::MessageKind::Result(domain::ResultKind::Report),
+        domain::MessageKind::Result(domain::ResultKind::Report { raised: Box::new([]) }),
     ] {
         let row = message_row(kind);
         assert_eq!(saved_tasks(&row), Ok(row));
@@ -863,15 +873,16 @@ fn each_message_kind_reads_back() {
 fn each_result_message_kind_reads_back() {
     for kind in [
         domain::ResultKind::Approved { state: Box::from(b"state".as_slice()), words_present: true },
-        domain::ResultKind::Report,
+        domain::ResultKind::Report { raised: Box::new([]) },
         domain::ResultKind::Verdict {
+            raised: Box::new([]),
             code: 7,
             fields: Box::new([domain::ResultField {
                 name: Box::from(b"field".as_slice()),
                 value: Box::from(b"value".as_slice()),
             }]),
         },
-        domain::ResultKind::Change { connector: 2, kind: 3, resource: 11 },
+        domain::ResultKind::Change { raised: Box::new([]), connector: 2, kind: 3, resource: 11 },
         domain::ResultKind::Failed,
         domain::ResultKind::Cancelled,
     ] {
@@ -1085,7 +1096,7 @@ fn the_configured_subscription_bound_leaves_the_stored_ceiling() {
 fn a_result_word_uses_the_larger_shared_word_bound() {
     let mut record = fixtures::task_record();
     let mut word = fixtures::task_word(5);
-    word.kind = domain::MessageKind::Result(domain::ResultKind::Report);
+    word.kind = domain::MessageKind::Result(domain::ResultKind::Report { raised: Box::new([]) });
     word.words = skein_lib::bytes::zeroed(32);
     record.inbox = Box::new([word]);
     let row = live_record(record);
@@ -1423,7 +1434,28 @@ fn live_task_rows_round_trip_marks_and_forced_results() {
     record.wake_mark = true;
     record.inbox = Box::new([domain::Word {
         forced: true,
-        kind: domain::MessageKind::Result(domain::ResultKind::Report),
+        kind: domain::MessageKind::Result(domain::ResultKind::Report { raised: Box::new([]) }),
+        ..fixtures::task_word(5)
+    }]);
+    let row = live_record(record);
+    assert_eq!(saved_tasks(&row), Ok(row));
+}
+
+#[test]
+fn live_rows_round_trip_raised_results_and_messages() {
+    const RAISED: &[u8] = b"a\nb";
+    let mut record = current_record();
+    record.flags.ended_by = domain::EndedBy::Closer(domain::Closer { connector: 1, code: 6 });
+    record.agent_mut().expect("agent task").parked_result =
+        Some(domain::TaskResult::Report { words: b"Done.".as_slice().into(), raised: RAISED.into() });
+    record.inbox = Box::new([domain::Word {
+        forced: false,
+        kind: domain::MessageKind::Result(domain::ResultKind::Change {
+            connector: 1,
+            kind: 2,
+            resource: 3,
+            raised: RAISED.into(),
+        }),
         ..fixtures::task_word(5)
     }]);
     let row = live_record(record);

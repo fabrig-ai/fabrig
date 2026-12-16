@@ -44,6 +44,7 @@ fn recipes(revision: u64, word: &[u8]) -> r::Recipes {
             },
             delegates: Box::new([]),
             gathers: None,
+            kinds: Box::new([]),
             parameters: Box::new([tasks::Parameter::Bytes {
                 name: RECIPE_DOING,
                 value: temper_protocol_temper_dir::write_doing(word),

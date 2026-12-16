@@ -102,7 +102,7 @@ fn assert_kept(made: &[u8]) {
     if made == KEPT {
         return;
     }
-    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("transcript-golden-made");
+    let path = skein_scratch::paths::target_tmp().join("transcript-golden-made");
     std::fs::create_dir_all(path.parent().expect("target tmp parent")).expect("create target tmp");
     std::fs::write(&path, made).expect("write the writer's file for inspection");
     let changed_body = match (bodies(KEPT), bodies(made)) {

@@ -83,7 +83,7 @@ impl Stop {
 }
 
 pub(super) fn directory() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled")
+    skein_scratch::paths::tree().join("tests/one-process/golden/settled")
 }
 
 pub(super) fn write(directory: &Path, mut stop: Stop) {

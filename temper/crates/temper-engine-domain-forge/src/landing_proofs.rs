@@ -278,7 +278,7 @@ pub(crate) fn made(d: &mut Domain, wall: Wall, row: &LandingRow, entry: crate::L
     } else if entry.operation == Operation::Record {
         let mut event = step(row, history::What::Recorded { state: history::RecordedState::Merged }, member.landed);
         event.base = None;
-        event.operation = history::Operation::Of(member.pull);
+        event.operation = history::Operation::Of(member.pull.expect("recorded member pull"));
         event.attempt = 0;
         event.landing =
             Some(history::InLanding { task: row.landing.task, round: row.landing.preparation, unit: member.unit });

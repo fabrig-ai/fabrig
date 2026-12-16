@@ -81,17 +81,17 @@ pub fn message_kind(value: &t::MessageKind) -> Result<w::MessageKind, w::Problem
 pub fn word_result(value: &t::ResultKind) -> Result<w::WordResult, w::Problem> {
     Ok(match value {
         t::ResultKind::Job => w::WordResult::Job,
-        t::ResultKind::NoChange | t::ResultKind::Report => w::WordResult::Report,
+        t::ResultKind::NoChange { .. } | t::ResultKind::Report { .. } => w::WordResult::Report,
         t::ResultKind::Failed => w::WordResult::Failed,
         t::ResultKind::Cancelled => w::WordResult::Cancelled,
         t::ResultKind::Approved { state, words_present } => w::WordResult::Approved(w::WordResultApproved {
             state: bytes::copy_of(state),
             words_present: *words_present,
         }),
-        t::ResultKind::Change { connector, kind, resource } => {
+        t::ResultKind::Change { connector, kind, resource, .. } => {
             w::WordResult::Change(w::WordResultChange { connector: *connector, kind: *kind, resource: *resource })
         }
-        t::ResultKind::Verdict { code, fields } => {
+        t::ResultKind::Verdict { code, fields, .. } => {
             let mut copied = List::with_capacity(super::super::count(fields.len())?);
             for row in fields {
                 copied.push(mapped::result_field_to_record(row)).expect("supplied fields fit");

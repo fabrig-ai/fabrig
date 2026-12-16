@@ -405,6 +405,18 @@ pub fn trial_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The leased landing job's declaration (temper/docs/design/domain/worker/jobs.md, kind 10).
+#[must_use]
+pub fn land_bound() -> jig_domain_link::JobBound {
+    use temper_protocol_worker_wire::{LAND_DEADLINE_SECONDS, LAND_RESULT_BYTES, LAND_SPEC_BYTES};
+    jig_domain_link::JobBound {
+        kind: temper_worker_domain::tooling::LAND_KIND,
+        spec: LAND_SPEC_BYTES,
+        result: LAND_RESULT_BYTES,
+        deadline: skein_lib::Duration::from_secs(LAND_DEADLINE_SECONDS),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -433,5 +445,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
             delivers: true,
         },
         temper_worker_domain::tooling::Kind { bound: trial_bound(), verb: b"trial".as_slice().into(), delivers: false },
+        temper_worker_domain::tooling::Kind { bound: land_bound(), verb: b"land".as_slice().into(), delivers: true },
     ])
 }

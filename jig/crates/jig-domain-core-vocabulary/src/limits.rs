@@ -314,6 +314,7 @@ fn context_carrier(limits: &Limits) -> Option<u64> {
         .checked_add(bytes(task.dependencies, sizeof(size_of::<tasks::Added>())?.checked_add(8)?)?)?
         .checked_add(bytes(task.inbox_messages, sizeof(size_of::<tasks::Word>())?)?)?
         .checked_add(u64::from(task.inbox_bytes))?
+        .checked_add(bytes(task.inbox_messages, u64::from(task.result_bytes))?)?
         .checked_add(u64::from(task.inbox_bytes).checked_mul(sizeof(size_of::<tasks::ResultField>())?)?)?
         .checked_add(bytes(task.delegates, sizeof(size_of::<tasks::DelegateState>())?)?)?
         .checked_add(bytes(gathered, sizeof(size_of::<DelegateLine>())?)?)?

@@ -421,6 +421,7 @@ fn ended_task() -> Answer {
     });
     value.chip.details.ending = Some(ending.clone());
     let result = d::ResultDoc {
+        raised: Box::default(),
         acts: List::uncapped(),
         task: value.chip.clone(),
         contract: value.contract.clone(),
@@ -655,6 +656,9 @@ fn panel(pull: Option<u64>) -> Box<temper_engine_domain_forge::Document> {
         landing: b"main".as_slice().into(),
         head: Some(HASH),
         pull,
+        direct: false,
+        checks: None,
+        compare: None,
         step: f::PanelStep::Queued { place: 1, ahead: Box::new([]) },
         hold: Some(c::Cause::Repairs),
         wait: None,

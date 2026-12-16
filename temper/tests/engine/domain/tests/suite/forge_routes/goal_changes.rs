@@ -72,6 +72,7 @@ fn goal_landing_rules() -> Box<[engine::LandingRule]> {
             },
             ci: true,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -86,6 +87,7 @@ fn goal_landing_rules() -> Box<[engine::LandingRule]> {
             },
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -141,6 +143,7 @@ fn push(world: &mut World, producer: &engine::Assignment, base: u64, file: &[u8]
 
 fn producer_result(title: &[u8], report: &[u8]) -> tasks::TaskResult {
     tasks::TaskResult::Change {
+        raised: Box::new([]),
         title: tasks::ChangeTitle::new(title.into()),
         connector: 0,
         kind: 2,
@@ -291,7 +294,11 @@ fn a_goal_makes_two_changes_into_its_branch_the_second_after_the_first() {
     assert_eq!(branch_tip(&mut world, b"main"), moved_main);
 
     assert_eq!(world.fake.branch(b"org/repo", &branch), Some(b_merge), "both changes are on g before it lands");
-    finish(&mut world, &goal, tasks::TaskResult::Report { words: b"Done: both changes landed.".as_slice().into() });
+    finish(
+        &mut world,
+        &goal,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Done: both changes landed.".as_slice().into() },
+    );
     goal_landing::wait_finished_goal(&mut world, goal.task);
     assert!(forge_hold(&world, &branch).is_none(), "G releases its hold as it ends");
     let main = branch_tip(&mut world, b"main");

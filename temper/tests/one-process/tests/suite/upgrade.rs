@@ -67,6 +67,11 @@ fn configured_accounts_rehearsal_starts_only_the_store_and_reaches_its_report() 
 }
 
 #[test]
+fn rehearsal_reports_only_new_default_later_phases_that_model_overlays_follow() {
+    live_opening::rehearsal().charter_later();
+}
+
+#[test]
 fn a_held_source_refuses_a_rehearsal_after_its_scratch_is_made() {
     live_opening::rehearsal().held_source(live_opening::settled(true));
 }
@@ -99,7 +104,7 @@ fn floorless_golden_rehearsal_refuses_before_decoding() {
 fn the_settled_image_matches_the_story() {
     let scratch = skein_scratch::Scratch::new("settled-upgrade-image");
     temper_one_process_world::upgrade::story::settled_image(
-        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/settled-current"),
+        &skein_scratch::paths::package().join("golden/settled-current"),
         scratch.path(),
     );
 }

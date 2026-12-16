@@ -17,6 +17,7 @@ mod playground;
 mod playground_restart;
 mod route;
 mod sign_in_tab;
+mod terminal_change;
 pub use address::{Address, ChatsFilter, Choice, GoalsFilter, ModelWay, Place, Step, WaitsFilter, WayKind};
 pub use boundary::{Action, Event, Fact, Given, Opening, PlaygroundAct, Request, Saved, Tab};
 pub use domain::{Domain, Unreleased, fire, new, next_deadline, settle, shown, step, take, unlinked};

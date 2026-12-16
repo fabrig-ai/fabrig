@@ -374,6 +374,10 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 };
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
+            // Live store answers need no capacity reserved by pre-open census reports.
+            if domain.store_answers.is_empty() {
+                domain.store_answers = Queue::with_capacity(domain.store_answers.capacity());
+            }
         }
         Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
             domain.work.push(Work::WorkerAsk { asking, decoded });
@@ -471,6 +475,9 @@ pub(crate) fn route_engine_requests(
                 save(decision, &env.limits, Write::Wires);
             }
             store::Write::Save(record) => {
+                if let Some(rehearsal) = &mut domain.rehearsal {
+                    rehearsal.saved(&record);
+                }
                 if let core::Record::Core(core::CoreRecord::Settings(core::settings::Record::ProjectCharters(set))) =
                     &record
                 {

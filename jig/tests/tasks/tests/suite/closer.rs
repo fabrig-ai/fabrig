@@ -242,12 +242,15 @@ fn result_step(world: &mut World, closer: u64, words: &[u8]) -> Reply {
     jig_tasks_world::step(
         world,
         closer,
-        tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report { words: words.into() })),
+        tasks::ProcedureDecision::new(tasks::StepEnd::Result(tasks::TaskResult::Report {
+            raised: Box::new([]),
+            words: words.into(),
+        })),
     )
 }
 
 pub(super) fn report(words: &[u8]) -> tasks::TaskResult {
-    tasks::TaskResult::Report { words: words.into() }
+    tasks::TaskResult::Report { raised: Box::new([]), words: words.into() }
 }
 
 pub(super) fn finish(world: &mut World, result: tasks::TaskResult, cancel_delegates: bool) {
@@ -333,7 +336,12 @@ fn parking_a_verdict_keeps_the_result_but_makes_no_followups() {
     parent.numbers.budget = 1_000;
     assert_eq!(world.make(jig_tasks_world::PERSON_PARTY, vec![parent]), Reply::Made(vec![TASK]));
     world.claim(TASK, 1);
-    let result = tasks::TaskResult::Verdict { fields: Box::new([]), code: 7, words: b"ready".as_slice().into() };
+    let result = tasks::TaskResult::Verdict {
+        raised: Box::new([]),
+        fields: Box::new([]),
+        code: 7,
+        words: b"ready".as_slice().into(),
+    };
     let followup = task(WORK, &[]);
     let end = tasks::End::FinishedWithFollowups {
         result: result.clone(),
@@ -462,9 +470,8 @@ fn an_idle_tasks_last_result_makes_its_closer_with_no_run() {
     assert_eq!(parent.phase, tasks::Phase::Active(tasks::Active::Idle));
     assert_eq!(parent.attempt, 1);
     assert!(parent.closer.is_some());
-    assert!(parent.inbox.iter().any(
-        |word| word.from == Party::Task(WORK) && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)
-    ));
+    assert!(parent.inbox.iter().any(|word| word.from == Party::Task(WORK)
+        && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) })));
 }
 
 #[test]
@@ -535,12 +542,12 @@ fn a_closers_success_ends_its_task_with_its_result() {
     world.settle(TASK);
     assert_eq!(
         world.results[&TASK],
-        tasks::Ending::Done(tasks::TaskResult::Report { words: b"closed".as_slice().into() })
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: b"closed".as_slice().into() })
     );
     let inbox = &world.record(100).inbox;
     assert_eq!(inbox.len(), 1);
     assert_eq!(inbox[0].from, Party::Task(TASK));
-    assert_eq!(inbox[0].kind, tasks::MessageKind::Result(tasks::ResultKind::Report));
+    assert_eq!(inbox[0].kind, tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }));
     assert_eq!(inbox[0].words.as_ref(), b"closed");
 }
 
@@ -571,7 +578,7 @@ fn a_live_closer_survives_restart() {
     world.settle(TASK);
     assert_eq!(
         world.results[&TASK],
-        tasks::Ending::Done(tasks::TaskResult::Report { words: b"restored".as_slice().into() })
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: b"restored".as_slice().into() })
     );
 }
 
@@ -786,7 +793,7 @@ fn a_delegate_made_while_the_closer_lives_waits_the_closer() {
     world.settle(TASK);
     assert_eq!(
         world.results[&TASK],
-        tasks::Ending::Done(tasks::TaskResult::Report { words: b"all done".as_slice().into() })
+        tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: b"all done".as_slice().into() })
     );
 }
 

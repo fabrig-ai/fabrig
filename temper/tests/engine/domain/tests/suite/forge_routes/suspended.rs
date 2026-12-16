@@ -106,6 +106,7 @@ fn a_suspended_producer_waits_past_the_stall_without_blame_and_restarts_with_who
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 connector: 0,
                 kind: 2,
                 resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),

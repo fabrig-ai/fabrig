@@ -343,6 +343,8 @@ pub(super) fn publish_offer(
         driver,
         run,
         worker::Admit {
+            merge_base: None,
+            finish_hook: false,
             tag: item.tag,
             branch: push.into(),
             expected: Some(parent),
@@ -366,6 +368,8 @@ pub(super) fn publish_offer(
         driver,
         run,
         worker::Admit {
+            merge_base: None,
+            finish_hook: false,
             tag: item.tag,
             branch: offer.clone(),
             expected: Some(expected),
@@ -491,6 +495,8 @@ pub(super) fn finish_producer_edit(
         driver,
         run,
         worker::Admit {
+            merge_base: None,
+            finish_hook: false,
             tag: item.tag,
             branch: branch.into(),
             expected: parent.map(skein_fake_forge_domain::commit_bytes),
@@ -527,6 +533,7 @@ pub(super) fn finish_producer_edit(
         0,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Update repository".as_slice().into()),
                 connector,
                 kind,

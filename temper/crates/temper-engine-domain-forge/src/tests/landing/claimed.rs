@@ -30,11 +30,11 @@ fn restored(rows: &[u64]) -> Domain {
         row.landing.task = task;
         row.landing.phase = policy::Phase::Waiting;
         row.landing.members[0].change = CHANGE;
-        row.landing.members[0].pull = CHANGE;
+        row.landing.members[0].pull = Some(CHANGE);
         if task == NEWER {
             let mut other = row.landing.members[0].clone();
             other.change = OTHER;
-            other.pull = OTHER;
+            other.pull = Some(OTHER);
             row.landing.members = Box::new([row.landing.members[0].clone(), other]);
         }
         outputs(&mut d, Event::Restore { record: Stored::Landing(row) });

@@ -345,6 +345,12 @@ Under its project's queue, the default. Under its project's turn, a
 change has no checking step, and once ready its landing prepares,
 proves and lands it (`../../landing.md`, section 3).
 
+**A change with no pull request** (2026-12-14), one whose landing rules
+ask none as it is made, the stock's for a goal's branch, takes these
+steps but opening and checking, and lands by temper's own squash pushed
+to its branch, its land job in place of a merge (`direct.md`, 3). What
+below reads or writes its pull request, it doesn't.
+
 ```
 producing ─► opening ─► checking ─► gating ─► queued ─► first ─► landing ─► landed
                           ▲   │        │                  │
@@ -411,7 +417,7 @@ producing ─► opening ─► checking ─► gating ─► queued ─► firs
    where what is found is open; a closed one is no answer to it, and the
    change opens its own. **No step past it without its pull:** CI runs on
    pull requests, so a change reaches checking or gating only with its
-   pull request open. A change released from a hold at opening (its
+   pull request open; one made with none has no opening (`direct.md`, 3). A change released from a hold at opening (its
    branch moved or missing, 3) comes back to this step at the head it
    then reads: it opens its pull request, reopens its own, or finds the
    one already open, before it reads CI. A release of any other hold
@@ -547,7 +553,17 @@ producing ─► opening ─► checking ─► gating ─► queued ─► firs
    a test the change never saw is never named, so whoever reports the
    landing reports only what ran). The producer report is kept with the
    change from its producer's result, as its pull request's title is
-   (1), bounded by that result's own bound. Successful repair words are
+   (1), bounded by that result's own bound. The result also carries, as
+   its raised lines (`../../agent/charter.md`, 3, *`raised`*), every
+   line the successful results of its producing runs raised, its
+   producer's, its repairs' and its resolutions', in the order they were
+   heard, a line it already holds kept once: kept with the change as they
+   arrive, through restart, and bounded by the result's words' bound,
+   whole lines cut from the end and the last kept reading `[N lines cut]`.
+   A change that ends with no change carries them too; a failure carries
+   none. So the goal hears what each run raised when the change ends,
+   whatever repairs or resolutions came between, and is woken for it
+   (jig's `domain/tasks/messages.md`, 3). Successful repair words are
    retained with the repair reasons in their existing bounded history,
    including through restart; its prefix and omitted byte count survive
    later additions. It then verifies until its landing

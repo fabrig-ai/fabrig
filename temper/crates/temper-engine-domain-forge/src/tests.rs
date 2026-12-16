@@ -9,6 +9,7 @@ mod admission;
 mod adoption;
 mod applications;
 mod binding;
+mod brief_direct;
 mod brief_document;
 mod catching_up_changes;
 mod catching_up_outbox;
@@ -298,6 +299,8 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
         &mut d,
         Event::Landing {
             row: LandingRow {
+                direct: false,
+                push: None,
                 formed: None,
                 read_hold: None,
                 gate_hold: None,
@@ -330,7 +333,7 @@ fn the_connectors_own_reads_are_outside_the_roots_range() {
                         left: None,
                         change: fixtures::CHANGE,
                         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-                        pull: 1,
+                        pull: Some(1),
                         head: Some(fixtures::HEAD),
                         base: Some(fixtures::BASE),
                         candidate: Some(fixtures::HEAD),
@@ -750,6 +753,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
@@ -885,6 +889,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }
@@ -1013,6 +1018,7 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::RelayRefusal { .. }
         | Request::ChangeDecision { .. }
         | Request::OwnerApproval { .. }
+        | Request::RuleApproval { .. }
         | Request::WithdrawOwnerAsk { .. }
         | Request::Reviewed { .. }
         | Request::Read { .. }

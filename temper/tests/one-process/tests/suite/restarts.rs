@@ -39,7 +39,7 @@ fn a_unit_signal_interrupts_the_held_chat_and_reopens_the_same_disk() {
 
 #[test]
 fn an_older_layout_opens_and_serves_the_kept_person() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("golden/dev");
+    let directory = skein_scratch::paths::package().join("golden/dev");
     let outcome = restarts::older_layout(fixtures::calm(fixtures::SEED), &directory);
     assert!(outcome.signal.is_none());
     assert!(outcome.fresh.is_none());

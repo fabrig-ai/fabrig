@@ -39,6 +39,7 @@ fn merge_assignment() -> root::Event {
         spec: Ok(root::wire::JobSpec {
             finish: None,
             write: None,
+            land: None,
             trial: None,
             command: b"app/.temper/hooks/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
@@ -616,8 +617,8 @@ fn hosted_preparation_answers_keep_the_head_at_the_wire_bound() {
 #[test]
 fn failed_jobs_name_the_workers_why_once() {
     use hub::{DeliveryOutcome, JobFailure, Preparation};
-    let fetch = b"fetch base: Broken (workspace 0, repository 0 app, command none, operation 0 ms of 60000 ms, prepare 0 ms, queued 0 ms): fatal: base fetch failed".as_slice();
-    let hosted_fetch = b"host worker-a: fetch base: Broken (workspace 0, repository 0 app, command none, operation 0 ms of 60000 ms, prepare 0 ms, queued 0 ms): fatal: base fetch failed".as_slice();
+    let fetch = b"fetch base: Broken (workspace 0, repository 0 app, command none, operation 0 ms of 180000 ms, prepare 0 ms, queued 0 ms): fatal: base fetch failed".as_slice();
+    let hosted_fetch = b"host worker-a: fetch base: Broken (workspace 0, repository 0 app, command none, operation 0 ms of 180000 ms, prepare 0 ms, queued 0 ms): fatal: base fetch failed".as_slice();
     for (case, expected_failure, expected_detail, expected_why) in [
         (FailureCase::BaseFetch, JobFailure::Unprepared(Preparation::Transient), hosted_fetch, fetch),
         (FailureCase::Command(Exit::Code(1)), JobFailure::Failed, b"exit 1: stderr", b"exit 1: stderr"),

@@ -1384,6 +1384,8 @@ fn kept_landing_failure(d: &mut Domain) {
     let mut round = policy::Round::new(b"temper/1/l61".as_slice().into());
     round.failure = br#"{"failure":"kept round's failed step and log\n"}"#.as_slice().into();
     let row = LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -1419,7 +1421,7 @@ fn kept_landing_failure(d: &mut Domain) {
                 left: Some(policy::Leave::Failed { gate: 0, run: 7 }),
                 change: fixtures::CHANGE,
                 repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-                pull: 1,
+                pull: Some(1),
                 head: Some(HEAD),
                 base: Some(fixtures::BASE),
                 candidate: Some([7; 32]),

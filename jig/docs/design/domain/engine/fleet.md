@@ -326,7 +326,7 @@ The fleet child domain knows the hosts and the runs they host:
   agent keeps a smaller output than its models runs them at its own; turns, spend, time or waiting per
   run smaller than the deployment's most for a run, or a charter's; a checks' timeout longer
   than the reserve's time of a charter that allows a change; a largest
-  message smaller than the deployment's message bound (../tasks/messages.md, 2), or
+  message smaller than the deployment's message bound (../tasks/inbox.md, 1), or
   an inbox that holds fewer than a start carries; fewer turns kept
   unacknowledged than the hub's bound (../hosts/hub.md, 4). So no run is
   placed where smith would refuse its start, and no run refuses a

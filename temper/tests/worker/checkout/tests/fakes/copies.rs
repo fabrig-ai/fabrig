@@ -84,7 +84,11 @@ fn the_finish_receipt_reads_the_commit_not_the_working_hooks() {
         }
         let op = git::Op::FinishHook { at: place(), commit: translate::commit(tip) };
         let hook = has_deliver.then(|| Box::from(BLOB));
-        assert_eq!(run(&mut scenario, &op), git::Done::FinishHook { finish: expected, hook }, "{name}");
+        assert_eq!(
+            run(&mut scenario, &op),
+            git::Done::FinishHook { present: finish.is_some(), finish: expected, hook },
+            "{name}"
+        );
     }
 }
 

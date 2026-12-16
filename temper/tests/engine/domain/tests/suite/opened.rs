@@ -271,6 +271,7 @@ fn gated_config() -> root::Config {
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([root::Approval { role: 1, people: 1, freshness: root::Freshness::Exact }]),
             sets: Box::new([]),

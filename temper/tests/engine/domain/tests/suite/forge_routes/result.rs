@@ -18,6 +18,7 @@ fn finish(world: &mut World, run: &engine::Assignment, result: tasks::TaskResult
 }
 fn change_result() -> tasks::TaskResult {
     tasks::TaskResult::Change {
+        raised: Box::new([]),
         title: jig_domain_tasks::ChangeTitle::new(b"Change".as_slice().into()),
         connector: 0,
         kind: 2,
@@ -70,7 +71,12 @@ fn the_csv_changes_requester_reads_the_failed_context_repair_and_approved_review
     finish(
         &mut world,
         &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     let requester = next(&mut world, 4);
     assert_eq!(requester.task, owner.task);
@@ -166,7 +172,14 @@ fn landed_report(report_bytes: usize, result_bytes: u32, cut: bool) {
     finish(
         &mut world,
         &producer,
-        tasks::TaskResult::Change { title, connector, kind, resource, words: report.clone().into() },
+        tasks::TaskResult::Change {
+            raised: Box::new([]),
+            title,
+            connector,
+            kind,
+            resource,
+            words: report.clone().into(),
+        },
     );
     let requester = next(&mut world, 2);
     assert_eq!(requester.task, owner.task);
@@ -228,7 +241,11 @@ fn finish_report(world: &mut World, run: &engine::Assignment, words: &[u8]) {
     let tasks::TaskResult::Change { title, connector, kind, resource, .. } = change_result() else {
         panic!("change result")
     };
-    finish(world, run, tasks::TaskResult::Change { title, connector, kind, resource, words: words.into() });
+    finish(
+        world,
+        run,
+        tasks::TaskResult::Change { raised: Box::new([]), title, connector, kind, resource, words: words.into() },
+    );
 }
 
 fn repair_world() -> (World, engine::Assignment, engine::Assignment, Box<[u8]>) {
@@ -351,7 +368,12 @@ fn finish_repaired_story(
     finish(
         &mut world,
         &review,
-        tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: 1,
+            fields: Box::new([]),
+            words: b"approved".as_slice().into(),
+        },
     );
     let requester = next(&mut world, 4);
     assert_eq!(requester.task, owner.task);

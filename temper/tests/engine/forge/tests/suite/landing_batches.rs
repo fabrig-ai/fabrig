@@ -28,6 +28,7 @@ pub(super) fn batch_root(count: u64) -> (World, Trains) {
 }
 pub(crate) fn heard(preparation: landing::Preparation, failure: &[u8]) -> top::LandingHeard {
     top::LandingHeard {
+        push: temper_engine_domain_forge::PushHearing::Absent,
         job: None,
         outcomes: Box::new([]),
         dependencies: Box::new([]),
@@ -76,7 +77,8 @@ fn three_prefixes_land_by_one_top_fast_forward() {
         assert!(
             matches!(world.change(member.change).change.state, change::State::Landed { merge, .. } if merge == prefix)
         );
-        let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull }) else {
+        let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull.expect("member pull") })
+        else {
             panic!("member pull")
         };
         assert_eq!(pull.merged.map(translate::commit), Some(prefix));
@@ -128,9 +130,11 @@ fn three_prefixes_land_by_one_top_fast_forward() {
         .expect("round opening");
     assert_eq!(title.as_ref(), b"Land 3 changes: #1, #2, #3");
     for member in &row.landing.members {
-        assert!(
-            String::from_utf8_lossy(body).contains(&format!("Change {}, pull request #{}", member.change, member.pull))
-        );
+        assert!(String::from_utf8_lossy(body).contains(&format!(
+            "Change {}, pull request #{}",
+            member.change,
+            member.pull.expect("member pull")
+        )));
     }
     landings::close_landing(&mut world, LANDING);
     for member in &row.landing.members {
@@ -152,11 +156,12 @@ fn squashes_record_each_members_prefix_in_stack_order() {
             assert_eq!(member.combined, Some(landing::Combine::Squash));
             assert!(member.recorded && member.told);
             let prefix = member.landed.expect("landed squash");
-            let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull }) else {
+            let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull.expect("member pull") })
+            else {
                 panic!("member pull")
             };
             assert_eq!(pull.merged.map(translate::commit), Some(prefix));
-            (member.pull, prefix)
+            (member.pull.expect("member pull"), prefix)
         })
         .collect();
     let recorded: Vec<_> = world
@@ -622,7 +627,12 @@ fn a_blamed_repair_keeps_the_green_members_and_the_red_receipts_brief() {
             changes: if breaking == 51 {
                 [None; 4]
             } else {
-                [Some(change::Landed { change: 51, pull: row.landing.members[0].pull }), None, None, None]
+                [
+                    Some(change::Landed { change: 51, pull: row.landing.members[0].pull.expect("member pull") }),
+                    None,
+                    None,
+                    None,
+                ]
             },
         };
         assert_eq!(
@@ -677,7 +687,12 @@ fn a_blamed_repair_keeps_its_settled_files_across_restart() {
             green,
             by_test: false,
             top: false,
-            changes: [Some(change::Landed { change: 51, pull: row.landing.members[0].pull }), None, None, None],
+            changes: [
+                Some(change::Landed { change: 51, pull: row.landing.members[0].pull.expect("member pull") }),
+                None,
+                None,
+                None,
+            ],
         }),
         settled: Some(change::Settlement {
             earlier: true,

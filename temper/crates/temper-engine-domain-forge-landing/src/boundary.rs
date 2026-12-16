@@ -153,7 +153,7 @@ pub struct Member {
     pub round: Option<u16>,
     pub change: u64,
     pub repository: Repository,
-    pub pull: u64,
+    pub pull: Option<u64>,
     /// Head and main from which the candidate was prepared.
     pub head: Option<Commit>,
     pub base: Option<Commit>,
@@ -439,6 +439,17 @@ pub enum RoundPull {
     Changed,
 }
 
+/// The land job's state at a turn without a pull request (domain/forge/change/direct.md, 4).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Push {
+    Ready,
+    Running,
+    Landed,
+    Stale,
+    Lost,
+    Failed,
+}
+
 /// The coherent snapshot supplied by the top.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Facts {
@@ -448,6 +459,8 @@ pub struct Facts {
     pub opened: Option<u64>,
     pub opening: Status,
     pub round_pull: RoundPull,
+    /// Absent for a landing formed to use a pull request.
+    pub push: Option<Push>,
     /// The last merge was a known refusal, rather than an unknown outcome.
     pub merge_refused: bool,
     pub closed: Status,
@@ -550,6 +563,12 @@ pub enum Decision {
     Merge {
         member: u16,
         candidate: Commit,
+    },
+    /// Push the proved prefix, leased on the base read in this turn.
+    Push {
+        member: u16,
+        candidate: Commit,
+        base: Commit,
     },
     Stale,
     Finish,

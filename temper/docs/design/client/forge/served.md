@@ -280,7 +280,16 @@ made by the forge connector from what it keeps of the change
     the commit the person named and the head taking kept, while it takes
     and after (`../../domain/forge/change/opened.md`, 6);
   - its pull request: its number once opened, and its address on the
-    forge;
+    forge; or, for a change made with none, `direct`, its base commit, its
+    changed files as last read at its head, and the forge's address of
+    the comparison of its base and its head, built as the pull request's
+    address is (below): `WEB/OWNER/NAME/compare/BASE...HEAD` on GitHub,
+    `GIT/OWNER/NAME/compare/BASE...HEAD` on Forgejo, BASE and HEAD in
+    full hexadecimal (`../../domain/forge/change/direct.md`, 7);
+  - its head's checks: its finish hook passed, its tree held no finish
+    hook, or no finish ran at it, with the head they are of, or none not
+    yet read
+    (`../../domain/forge/change/direct.md`, 7);
   - its step, the one `README.md`, 2.1 names, with what the step says: its place in
     its queue and the tasks ahead of it, a repair's reason, or its merge
     commit once landed;

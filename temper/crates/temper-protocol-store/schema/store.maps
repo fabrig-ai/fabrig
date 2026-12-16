@@ -244,10 +244,13 @@ record LandedBelow = c::Landed
 record LandingBelow by hand
 record LandingSettlement = c::Settlement { files slice }
 record LandingRepairAt
-enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head } }
+enum Repair = c::Repair { gate tuple, review { commit = head }, temper_dir { commit = head }, owner { commit = head }, approval { commit = head } }
 record RepairValue stands for why
 record DelegateGate
 record MergeDelegate
+record LandDelegate
+record LandCommit
+enum DirectLand = c::DirectLand
 enum Delegate = c::Delegate { repair tuple, resolve { commit = base }, head { commit = before } }
 record DelegateRef by hand
 record Producing
@@ -310,6 +313,11 @@ record ChangeFailure
 enum ChangeEnding = d::Ending
 record SignOff = d::SignOff { at via s::wall }
 record OwnerAsk = d::OwnerAsk { since via s::wall }
+record ApprovalKey = d::ApprovalKey
+record RuleApprovalAsk = d::RuleApprovalAsk
+record RuleSignOff = d::RuleSignOff
+record ApprovalDecline = d::ApprovalDecline
+record DirectApprovals = d::DirectApprovals { asks slice, signed slice }
 record ChangeFollows = d::ChangeFollows { commits slice }
 enum Phase = temper_engine_domain_forge_issues::Phase
 record PlanItem = temper_engine_domain_forge_issues::PlanItem { text via s::text }
@@ -693,6 +701,8 @@ record CopyUpdate = d::CopyUpdate
 record GoalBranchLanding = d::GoalBranchLanding { at via s::wall }
 record ChildRecipe = d::ChildRecipe
 record CopyLandingRepair = d::CopyLandingRepair
+enum FinishCheck = d::FinishCheck
+record HeadChecks = d::HeadChecks
 record ChangeHot by hand
 record Subscriber = d::Subscriber { goal_tasks slice, paths slice }
 record FindingCount stands for number
@@ -793,6 +803,7 @@ record EditedDocument = d::EditedDocument
 record DocumentsChange = d::DocumentsChange { files slice }
 record PendingOfferDocuments = d::PendingOfferDocuments
 record PendingDocumentsChange = d::PendingDocumentsChange
+record DeliveryFacts = wr::DeliveryFacts
 record Written = wr::Written { copy boxed }
 record Writes = wr::Writes { entries slice }
 record DotTemperFile = d::DotTemperFile

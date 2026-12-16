@@ -21,6 +21,7 @@ pub(crate) fn forge(root: &mut Domain, env: &Env<Limits>, event: forge::Event, o
 fn approvals_changed(event: &forge::Event) -> bool {
     if let forge::Event::Approvals { .. } = event { true } else { false }
 }
+#[expect(clippy::too_many_lines, reason = "the root dispatch names every boundary event")]
 pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     if blocked_during_restart(root, env, &event, out) {
         return;
@@ -41,6 +42,9 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             crate::pages::launchpad::configure_projects(&mut root.pages, env, &root.client, &mut requests);
             route_pages(root, env, &mut requests, out);
         }
+        Event::OpenTerminalChange { task, known } => crate::terminal_change::open(root, env, task, known, out),
+        Event::CloseTerminalChange => crate::terminal_change::close(root, env, out),
+        Event::TerminalChangeRefusalSeen => crate::terminal_change::clear_refusal(root),
         Event::Projects { open } => {
             let mut requests = Queue::uncapped();
             crate::pages::launchpad::projects(&mut root.pages, env, &root.client, open, &mut requests);
@@ -160,6 +164,7 @@ fn blocked_during_restart(root: &mut Domain, env: &Env<Limits>, event: &Event, o
 }
 
 fn went(root: &mut Domain, env: &Env<Limits>, place: Place, returned: bool, out: &mut Queue<Request>) {
+    crate::terminal_change::leave(root, env, out);
     let place = if let Place::Address(address) = &place
         && root.unreleased().hides(address)
     {
@@ -283,21 +288,34 @@ pub(crate) fn pages(root: &mut Domain, env: &Env<Limits>, event: crate::pages::E
         }
     }
     route_pages(root, env, &mut child, out);
-    let subject = match root.pages.task() {
-        Some(task) => task.panel(&root.client, root.forge_number()),
-        None => None,
-    };
+    let unchanged = panel_subject(root, env, out);
+    if unchanged
+        && task_document
+        && let Some(subject) = wanted_panel(root)
+    {
+        refresh_panel(root, env, subject, false, out);
+    }
+    crate::pages::decided::reconcile(&mut Routed { root, out }, env);
+    crate::pages::home::look(&mut Routed { root, out }, env);
+}
+
+fn wanted_panel(root: &Domain) -> Option<forge::panel::Subject> {
+    if let Some(subject) = root.terminal_change.subject() {
+        return Some(subject);
+    }
+    root.pages.task()?.panel(&root.client, root.forge_number())
+}
+
+pub(crate) fn panel_subject(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) -> bool {
+    let subject = wanted_panel(root);
     let watched = match root.forge.panel() {
         Some(panel) => Some(panel.subject),
         None => None,
     };
     if watched != subject {
         forge(root, env, forge::Event::Panel { subject }, out);
-    } else if task_document && let Some(subject) = subject {
-        refresh_panel(root, env, subject, false, out);
     }
-    crate::pages::decided::reconcile(&mut Routed { root, out }, env);
-    crate::pages::home::look(&mut Routed { root, out }, env);
+    watched == subject
 }
 
 fn refresh_panel(
@@ -307,6 +325,10 @@ fn refresh_panel(
     from_ending: bool,
     out: &mut Queue<Request>,
 ) {
+    if root.terminal_change.subject() == Some(subject) {
+        crate::terminal_change::refresh(root, env, subject, from_ending, out);
+        return;
+    }
     let forge_number = root.forge_number();
     if let Some(page) = root.pages.task_mut()
         && page.panel(&root.client, forge_number) == Some(subject)
@@ -589,6 +611,9 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
     crate::sign_in_tab::told(root, &told, out);
     let asker = match &told {
         Told::Link { link } => {
+            if *link == jig_client::Link::SignedOut {
+                crate::terminal_change::leave(root, env, out);
+            }
             pages(root, env, crate::pages::Event::Link { link: *link }, out);
             forge_served(root, env, out);
             forge_ways(root, env, &told, out);
@@ -606,6 +631,10 @@ fn tell(root: &mut Domain, env: &Env<Limits>, told: jig_client::Told, out: &mut 
             handle.asker
         }
     };
+    if asker == crate::terminal_change::ASKER {
+        crate::terminal_change::told(root, env, told, out);
+        return;
+    }
     match Owner::of(asker) {
         Some(Owner::Pages | Owner::Welcome) => {
             crate::playground::told(root, env, &told, out);

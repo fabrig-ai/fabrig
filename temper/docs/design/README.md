@@ -216,6 +216,7 @@ forge, temper adds:
   - `domain/forge/adoption-connection.md`: a forge's connection, access state and removal.
   - `domain/forge/adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
   - `domain/forge/change/README.md`: the change procedure and its documents.
+  - `domain/forge/change/direct.md`: a change with no pull request, landed by temper's own push.
   - `domain/forge/change/drift.md`: a change's drift and its own writes.
   - `domain/forge/change/panel.md`: a change's panel.
   - `domain/forge/change/notices.md`: what a relay tells the senders of answers and words.
@@ -400,6 +401,7 @@ forge, temper adds:
   - `client/tui/pages/chat.md`: a chat's conversation and question.
   - `client/tui/pages/every-call.md`: Ctrl-t's every call shown, each with its result whole.
   - `client/tui/pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
+  - `client/tui/pages/change.md`: a change's page: its step, its pull request or none, its changes, its head's checks and its landing.
   - `client/tui/pages/design-session.md`: Ask temper’s document pane and reply choices; the old design session is retired.
 - **`cli/`:** temper's command lines: each binary's package, crate,
   table, help, exits and environment, and the test set its tests read

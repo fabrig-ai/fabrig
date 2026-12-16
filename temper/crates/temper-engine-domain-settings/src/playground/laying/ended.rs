@@ -70,7 +70,7 @@ pub(super) fn goal(
     let entry = numbers.get(&piece.name);
     let chain = entry.closer.as_ref().expect("a landed goal has a numbered closer chain");
     let t::EndedBy::Closer(executor) = row.flags.ended_by else { unreachable!("a goal ends by its closer") };
-    let report = t::TaskResult::Report { words: report.into() };
+    let report = t::TaskResult::Report { raised: Box::new([]), words: report.into() };
     let mut closing = tasks::procedure(
         lay,
         row,
@@ -89,7 +89,7 @@ pub(super) fn goal(
     closing.made = 3;
     changes(lay, seed, numbers, piece, &closing, forged);
     indexes(lay, closing, chain.closer.result_position, report.clone());
-    if let t::TaskResult::Report { words } = &report {
+    if let t::TaskResult::Report { words, .. } = &report {
         note(lay, row, entry.note.expect("numbered report"), entry.attempt.expect("goal attempt"), words);
     }
     report

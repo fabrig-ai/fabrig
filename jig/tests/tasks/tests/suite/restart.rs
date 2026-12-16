@@ -212,7 +212,10 @@ fn a_crash_before_finished_decision_resumes_current_attempt() {
         reply_to,
         task: 1,
         attempt: 1,
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         cause: jig_domain_tasks::Cause::Unpriced,
         stopped: jig_domain_tasks::RunStop::empty(),
     });
@@ -237,7 +240,10 @@ fn terminal_and_settlement_each_have_a_durable_cut_before_delivery() {
         reply_to,
         task: 1,
         attempt: 1,
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: false },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: false,
+        },
         cause: jig_domain_tasks::Cause::Unpriced,
         stopped: jig_domain_tasks::RunStop::empty(),
     });
@@ -296,7 +302,10 @@ fn delegate_cancel_cut_after_durability_stops_adopted_runs_then_closes_deepest()
         reply_to,
         task: 1,
         attempt: 1,
-        end: End::Finished { result: TaskResult::Report { words: Box::new([1]) }, cancel_delegates: true },
+        end: End::Finished {
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
+            cancel_delegates: true,
+        },
         cause: jig_domain_tasks::Cause::Unpriced,
         stopped: jig_domain_tasks::RunStop::empty(),
     });

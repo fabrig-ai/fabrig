@@ -229,7 +229,12 @@ pub fn start(
         }
     }
     let Some(adopted) = forge.repository(provider) else { return None };
-    if adopted.project != context.project || adopted.role == forge::Role::Context || !adopted.kinds.open {
+    let direct = if let tasks::Contract::Change { connector: admitted, kind: 2, .. } = context.contract {
+        admitted == connector
+    } else {
+        false
+    };
+    if adopted.project != context.project || adopted.role == forge::Role::Context || (!direct && !adopted.kinds.open) {
         return None;
     }
     let mut taken = None;
@@ -325,6 +330,7 @@ pub fn start(
         let claims = forge.body_claims(context.project, provider, &body);
         let registration = forge::Event::Change {
             row: forge::ChangeRow {
+                direct,
                 landing_wait: None,
                 work: forge::WorkLanding::from_context(context),
                 settling: false,
@@ -333,6 +339,7 @@ pub fn start(
                 kept: taken,
                 copy_update: None,
                 copy_landing_repair: None,
+                checks: None,
                 regate: None,
                 ci_recheck: None,
                 opened_source: source.clone(),
@@ -347,6 +354,7 @@ pub fn start(
                 owner_ask: None,
                 owner_signed: None,
                 owner_words: None,
+                direct_approvals: None,
                 task,
                 repository: provider,
                 branch: branch.clone(),
@@ -418,6 +426,7 @@ pub fn start(
                 ending: None,
                 repair_tasks: Box::new([]),
                 child_recipes: Box::new([]),
+                raised: forge::RaisedLines::default(),
                 resolution_tasks: Box::new([]),
                 result: forge::ChangeResult::empty(),
                 gate_remarks: Box::new([]),
@@ -445,6 +454,7 @@ pub fn start(
                 catch_up,
                 close,
                 merge_result: None,
+                land: None,
                 history: None,
                 follow_check: None,
             },
@@ -683,7 +693,11 @@ pub fn change_results(
         }
         let writing = *kind == forge_change::Delegate::Produce
             && forge::routing::written_parameter(&context.spec.parameters).is_some();
-        let failure = if writing || *kind == forge_change::Delegate::Close || *kind == forge_change::Delegate::Finish {
+        let failure = if writing
+            || kind.is_land()
+            || *kind == forge_change::Delegate::Close
+            || *kind == forge_change::Delegate::Finish
+        {
             crate::landing::failure(context, child, &word.kind)
         } else {
             None
@@ -695,6 +709,10 @@ pub fn change_results(
             change_delegate_status(&word.kind, kind)
         };
         if let Some((status, failed, cancelled)) = status {
+            let mut no_change = false;
+            if let tasks::MessageKind::Result(tasks::ResultKind::NoChange { .. }) = word.kind {
+                no_change = true;
+            }
             work.push(Work::Forge(forge::Event::DelegateResult {
                 ended_at: match recovered {
                     Some((recovered, at)) if recovered == child => at,
@@ -704,7 +722,7 @@ pub fn change_results(
                 child,
                 status,
                 review_verdict: matches_review_verdict(&word.kind, kind),
-                no_change: word.kind == tasks::MessageKind::Result(tasks::ResultKind::NoChange),
+                no_change,
                 flake: if let tasks::MessageKind::Result(tasks::ResultKind::Verdict { code, .. }) = word.kind {
                     code == forge::REPAIR_FLAKE && repair_verdict(kind, code)
                 } else {

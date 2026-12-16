@@ -1,15 +1,16 @@
 //! The forge's continuations on the procedures port (jig/docs/design/domain/engine/peers.md, 5.1).
 use super::{
-    Box, Domain, Env, Limits, List, follow_route, forge, landing, landing_route, status_route, tier_route, way_catch_up,
+    Box, Domain, Env, Limits, List, follow_route, forge, landing_route, status_route, tier_route, way_catch_up,
 };
 use jig_domain_contract::procedures;
 use skein_forge::api::Commit;
+use temper_engine_domain_procedures::landing::forming::Form;
 
 /// The local draft that waits for an engine reply. It never enters the engine or a commit.
 pub(in crate::route) enum Draft {
     QueueRepair { owner: u64 },
     CatchUp { target: way_catch_up::Target, commit: Commit, context: procedures::DelegationContext },
-    Landing { task: u64, members: List<landing::Member>, words: List<u8>, branch: Box<[u8]> },
+    Landing(Form),
     Tier(tier_route::Draft),
     Status { project: u32, party: u64, words: List<u8> },
     Follow { row: forge::FollowRow, owner: forge::settings::FollowOwner, words: List<u8> },
@@ -30,8 +31,8 @@ pub(in crate::route) fn seeded(
             None => false,
         },
         Draft::CatchUp { target, commit, context } => way_catch_up::seeded(domain, env, target, commit, &context, seed),
-        Draft::Landing { task, members, words, branch } => match seed {
-            Some(seed) => landing_route::seeded(domain, env, task, members, words, branch, *seed),
+        Draft::Landing(form) => match seed {
+            Some(seed) => landing_route::seeded(domain, env, form, *seed, delegation),
             None => false,
         },
         Draft::Tier(draft) => draft.seeded(domain, env, seed),

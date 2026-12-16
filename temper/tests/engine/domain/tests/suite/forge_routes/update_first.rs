@@ -37,6 +37,7 @@ pub(super) fn goal_world_stall(
         },
         ci: up_to_date,
         up_to_date,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));
@@ -57,6 +58,7 @@ pub(super) fn finish(world: &mut World, producer: &engine::Assignment) {
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Add change".as_slice().into()),
                 connector: 0,
                 kind: 2,

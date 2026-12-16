@@ -557,7 +557,17 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         child_recipes.push(map::child_recipe_to_record(child)).expect(FITS);
     }
     w::ChangeHot {
+        land: match &value.land {
+            Some(land) => Some(map::direct_land_to_record(land)),
+            None => None,
+        },
+        checks: match &value.checks {
+            Some(checks) => Some(map::head_checks_to_record(checks)),
+            None => None,
+        },
         child_recipes,
+        raised: value.raised.lines.clone(),
+        raised_cut: value.raised.cut,
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
@@ -667,6 +677,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
             None => None,
         },
         owner_words: value.owner_words.clone(),
+        direct_approvals: match &value.direct_approvals {
+            Some(approvals) => Some(map::direct_approvals_to_record(approvals).expect(FITS)),
+            None => None,
+        },
         questions: map::questions_to_record(&value.questions).expect(FITS),
         follow_check: match &value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_record(value).expect(FITS)),
@@ -718,7 +732,16 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         child_recipes.push(map::child_recipe_to_domain(child)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        land: match value.land {
+            Some(land) => Some(map::direct_land_to_domain(land)),
+            None => None,
+        },
+        checks: match value.checks {
+            Some(checks) => Some(map::head_checks_to_domain(checks)),
+            None => None,
+        },
         child_recipes: child_recipes.into_boxed(),
+        raised: top::RaisedLines { lines: value.raised, cut: value.raised_cut },
         source_head: value.source_head,
         prepared_base: value.prepared_base,
         goal_base_released: value.goal_base_released,
@@ -828,6 +851,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
             None => None,
         },
         owner_words: value.owner_words,
+        direct_approvals: match value.direct_approvals {
+            Some(approvals) => Some(Box::new(map::direct_approvals_to_domain(approvals))),
+            None => None,
+        },
         questions: map::questions_to_domain(value.questions).or(Err(super::Undecodable::Malformed))?,
         follow_check: match value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_domain(value)),

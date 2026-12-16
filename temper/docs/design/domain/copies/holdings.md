@@ -162,7 +162,7 @@ documents:
   `You hold K items not heard yet: repair of change C, unsaved documents.`
   (`1 item`), its subjects in the order they started. A repeat whose
   words are those of the merged news still waiting changes nothing
-  (`jig/docs/design/domain/tasks/messages.md`, 2). With no subscription
+  (`jig/docs/design/domain/tasks/inbox.md`, 1). With no subscription
   to be had, nothing is sent: the holding's entry still offers it at the
   holder's next run.
 - **Six hours, then its person:** raised, a holding is shown on its

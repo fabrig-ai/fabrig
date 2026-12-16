@@ -221,6 +221,9 @@ mod tests {
     }
     fn panel_parts(step: w::Step) -> w::ChangePanel {
         w::ChangePanel {
+            direct: false,
+            checks: None,
+            compare: None,
             wait: None,
             source: None,
             way: w::Way::Queue,

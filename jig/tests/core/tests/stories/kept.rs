@@ -25,7 +25,7 @@ fn amend_dependency(world: &mut World, parent: (u64, u64), target: u64, dependen
 fn ended(world: &World, task: u64, words: &[u8]) {
     let row = world.store.rows.get(&root::Key::Core(core::Key::Tasks(tasks::Key::Ended(task))));
     assert!(matches!(row, Some(root::Record::Core(core::Record::Tasks(tasks::Stored::Ended(row))))
-        if row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: words.into() }))));
+        if row.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: words.into() }))));
 }
 
 #[test]
@@ -262,7 +262,10 @@ fn an_idle_kept_agents_inbox_waits_without_waking_then_delivers_after_met() {
 
 #[test]
 fn a_requester_question_parks_the_run_then_its_answer_resumes_it() {
-    requester_question_parks_and_resumes(885, tasks::TaskResult::Report { words: b"waiting report".as_slice().into() });
+    requester_question_parks_and_resumes(
+        885,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"waiting report".as_slice().into() },
+    );
 }
 
 #[test]

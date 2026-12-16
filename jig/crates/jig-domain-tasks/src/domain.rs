@@ -820,7 +820,7 @@ impl Domain {
         crate::escalation::context(self, task)
     }
 
-    /// The oldest inbox word or pending decision numbered past `after` (domain/tasks/messages.md, 2).
+    /// The oldest inbox word or pending decision numbered past `after` (domain/tasks/inbox.md, 1).
     #[must_use]
     pub fn next_waiting(&self, task: u64, after: Option<u64>) -> Option<crate::Word> {
         crate::waiting::next(self, task, after)

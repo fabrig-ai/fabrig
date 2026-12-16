@@ -586,10 +586,10 @@ fn report_landing(forge: &forge::Domain, closer: &forge::CloserRow, branch: Opti
 
 fn goal_finish(goal: Option<&GoalContext>) -> Option<c::GoalFinish> {
     match goal?.parked_result.as_ref()? {
-        tasks::TaskResult::Report { words }
+        tasks::TaskResult::Report { words, .. }
         | tasks::TaskResult::Verdict { words, .. }
         | tasks::TaskResult::Change { words, .. }
-        | tasks::TaskResult::NoChange { words }
+        | tasks::TaskResult::NoChange { words, .. }
         | tasks::TaskResult::Approved { words: Some(words), .. } => Some(c::GoalFinish::Words(words.clone())),
         tasks::TaskResult::Failure { reason } => Some(c::GoalFinish::Failed(reason.clone())),
         tasks::TaskResult::Approved { words: None, .. } | tasks::TaskResult::Job { .. } => None,

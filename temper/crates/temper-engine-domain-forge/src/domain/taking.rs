@@ -34,6 +34,7 @@ pub(super) fn finish_gate(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mu
             change::Delegate::Produce
             | change::Delegate::Close
             | change::Delegate::Head { .. }
+            | change::Delegate::Land { .. }
             | change::Delegate::Merge { .. }
             | change::Delegate::Repair(_)
             | change::Delegate::Resolve { .. }

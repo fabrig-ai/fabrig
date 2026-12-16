@@ -523,7 +523,6 @@ impl CharterCapabilities {
 pub struct Current {
     pub fixed_providers: Box<[ProviderSetting]>,
     pub resolved: Map<u32, Charter>,
-    pub named_orders: Map<u32, NamedOrders>,
     pub charter_capabilities: Option<CharterCapabilities>,
     pub defaults: Map<Setting, Default>,
     /// Supplied models whose names are held by deployment changes; never stored.
@@ -594,7 +593,6 @@ impl Current {
             left_out: Map::with_capacity(STOCK_NUMBERS),
             fixed_providers: Box::new([]),
             resolved: Map::with_capacity(limits.tasks.charters),
-            named_orders: Map::with_capacity(limits.tasks.charters),
             charter_capabilities: None,
             applications: Map::with_capacity(application::capacity(kinds, limits).expect("application settings count")),
             changes: Map::with_capacity(capacity(limits).expect("settings count")),

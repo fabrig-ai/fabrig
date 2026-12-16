@@ -65,6 +65,7 @@ fn the_inbox_says_the_question_wait_and_result_arrival_from_their_objects() {
     // Unread needs' rows still draw their own waits, even with no result clock.
     for at in [Some(Wall::EPOCH), None] {
         let result = c::Result {
+            raised: c::Text::empty(),
             task: fixtures::task::document().chip,
             ending: c::Ending::Done,
             value: None,

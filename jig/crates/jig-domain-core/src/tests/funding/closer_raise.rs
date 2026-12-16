@@ -252,7 +252,7 @@ fn run_and_close(core: &mut Core, limits: &Limits, pool_before: Numbers) {
     assert_eq!(parent_line.ordinary_delegates, OrdinaryDelegates::ZERO);
 
     charge_closer(core, limits, CLOSER_SPEND_AFTER_RAISE);
-    let result = tasks::TaskResult::Report { words: RESULT.into() };
+    let result = tasks::TaskResult::Report { raised: Box::new([]), words: RESULT.into() };
     let out = step_closer(core, limits, StepEnd::Result(result.clone()));
     for number in [TASK, CLOSER] {
         assert!(core.tasks.task(number).is_none(), "task {number} ended");

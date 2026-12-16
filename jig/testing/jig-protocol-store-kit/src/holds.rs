@@ -33,11 +33,16 @@ pub fn task() -> tasks::TaskRecord {
     let mut task = super::task_record();
     task.contract = super::task_contract();
     task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Verdict {
+        raised: Box::new([]),
         code: 7,
         fields: result_fields(),
         words: b"done".as_slice().into(),
     }));
-    task.inbox[0].kind = tasks::MessageKind::Result(tasks::ResultKind::Verdict { code: 7, fields: result_fields() });
+    task.inbox[0].kind = tasks::MessageKind::Result(tasks::ResultKind::Verdict {
+        raised: Box::new([]),
+        code: 7,
+        fields: result_fields(),
+    });
     task
 }
 

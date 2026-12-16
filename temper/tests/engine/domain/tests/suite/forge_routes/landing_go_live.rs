@@ -216,6 +216,7 @@ fn finish_change(world: &mut World, change: u64, producer: &engine::Assignment) 
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
             connector,
             kind: 2,
@@ -244,7 +245,12 @@ fn finish_change(world: &mut World, change: u64, producer: &engine::Assignment) 
             reviews::finish_review(
                 world,
                 &run,
-                tasks::TaskResult::Verdict { code: 1, fields: Box::new([]), words: b"approved".as_slice().into() },
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: 1,
+                    fields: Box::new([]),
+                    words: b"approved".as_slice().into(),
+                },
             );
         }
         if ended(world, change) && landing_rows(world).iter().all(|row| ended(world, row.landing.task)) {

@@ -38,7 +38,7 @@ fn without_projects() -> Box<[u8]> {
 // temper/docs/design/draft/waits-and-proofs.md, 11.
 #[test]
 fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     for directory in ["charters", "src/stock"] {
         for entry in std::fs::read_dir(root.join(directory)).unwrap() {
             let path = entry.unwrap().path();
@@ -89,13 +89,14 @@ fn stock_items_stay_within_the_stock_numbers() {
 #[test]
 fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, TRIAL_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, TRIAL_KIND, WRITE_KIND};
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
     let expected = [
         Executor::Charter(17),
         Executor::Job(FINISH_KIND),
+        Executor::Job(LAND_KIND),
         Executor::Job(HEAD_KIND),
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8), // Standalone Save.
@@ -166,7 +167,9 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_models_and
 #[test]
 fn stock_project_authority_keeps_its_tools_and_delegation() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{
+        FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND,
+    };
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let template = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
@@ -193,6 +196,7 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
         Executor::Job(3),
         Executor::Job(4),
         Executor::Job(FINISH_KIND),
+        Executor::Job(LAND_KIND),
         Executor::Job(HEAD_KIND),
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8),
@@ -498,13 +502,13 @@ fn the_coordinators_charter_makes_no_landing_or_close_out() {
     let set = crate::stock::charter_set();
     assert!(set.common.unwrap().contains("No agent merges or lands."));
     let goal = set.goal.unwrap();
-    assert!(goal.contains("Only the closer lands g and ends the goal."));
+    assert!(goal.contains("is left to the landing's CI. Only the closer lands g and ends the goal."));
     assert!(set.design.unwrap().starts_with("# How this project keeps design\n"));
     assert!(goal.contains("the core sends you g's landings once its first change is made"));
     assert!(goal.contains("Its result is their answer, and reaches you running or parked."));
     assert!(set.designer.unwrap().contains("Your changes' questions and failures reach you as you work"));
     let coordinator = set.coordinator.unwrap();
-    assert!(coordinator.contains("or one marked `wake`"));
+    assert!(coordinator.contains("one marked `wake`, or one whose result raises lines"));
     assert!(coordinator.contains("**A failure:** read its report."));
     assert!(coordinator.contains("**Your closer's escalation**"));
     assert!(coordinator.contains("Never write or land g yourself."));
@@ -1318,6 +1322,58 @@ fn every_stock_charter_names_its_first_choices_and_the_rest() {
 }
 
 #[test]
+fn only_the_goal_charter_has_a_later_order_and_no_stock_charter_names_subagents() {
+    let engine = engine(&generated());
+    let defaults = crate::stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
+    for charter in &defaults.charters {
+        assert!(charter.policy.subagents.is_none(), "charter {}", charter.number);
+        if charter.number == 5 {
+            assert!(charter.rest);
+            assert!(!charter.policy.resume);
+            let later = charter.policy.later.as_ref().unwrap();
+            assert!(later.subagents.is_none());
+            assert_eq!(later.model.name.as_ref(), b"claude-opus-5-5");
+            assert_eq!(later.model.effort.as_deref(), Some(b"high".as_slice()));
+            let [astra] = &*later.alternatives else { panic!("Astra is the only named alternative") };
+            assert_eq!(astra.name.as_ref(), b"gpt-6.2-astra");
+            assert_eq!(astra.effort.as_deref(), Some(b"high".as_slice()));
+            assert_eq!(astra.speed.as_deref(), Some(b"standard".as_slice()));
+        } else {
+            assert!(charter.policy.later.is_none(), "charter {}", charter.number);
+        }
+    }
+}
+
+#[test]
+fn the_goal_charter_later_order_uses_available_choices_and_efforts() {
+    let engine = engine(&generated());
+    for (withdrawn, expected) in
+        [(b"claude-opus-5-5".as_slice(), b"gpt-6.2-astra".as_slice()), (b"gpt-6.2-astra", b"claude-opus-5-5")]
+    {
+        let mut models = engine.llm.models.clone();
+        for row in &mut models {
+            if row.model.name.as_ref() == withdrawn {
+                row.withdrawn = true;
+            } else if row.model.name.as_ref() == expected {
+                row.model.efforts = Box::new([b"medium".as_slice().into(), b"xhigh".as_slice().into()]);
+                row.model.effort = Some(b"medium".as_slice().into());
+            }
+        }
+        let goal = |models| {
+            let defaults = crate::stock::with_models(models, engine.limits.core.tasks.result_bytes);
+            defaults.charters.into_iter().find(|row| row.number == 5).unwrap().policy.later
+        };
+        let later = goal(models.clone()).unwrap();
+        assert_eq!(later.model.name.as_ref(), expected);
+        assert_eq!(later.model.effort.as_deref(), Some(b"medium".as_slice()));
+        assert!(later.alternatives.is_empty());
+
+        models.iter_mut().find(|row| row.model.name.as_ref() == expected).unwrap().withdrawn = true;
+        assert!(goal(models).is_none());
+    }
+}
+
+#[test]
 fn the_goal_charter_pins_astras_effort_and_speed_not_its_catalogue_defaults() {
     let engine = engine(&generated());
     let mut defaults = crate::stock::with_models(engine.llm.models, engine.limits.core.tasks.result_bytes);
@@ -1883,6 +1939,7 @@ fn kinds_are_declared_with_their_bounds() {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([
             settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Exact },
             settings::RuleGate { number: 2, blocking: false, freshness: forge::JudgeFreshness::Clean },
@@ -2086,7 +2143,7 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock.md: both forge charters and each charter's words; the project rule is not a setting.
+    // protocol/configuration/stock-settings.md, 1: the project rules are not settings.
     const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
@@ -2101,19 +2158,43 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
     );
     assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
-        settings::stock_project_rule(),
-        settings::LandingRule {
-            sets: Box::new([]),
-            pattern: forge::GatePattern {
-                segments: Box::new([b"branch".as_slice().into()]),
-                last: forge::GateLast::Open(Box::default()),
+        settings::Held::stock_project(7),
+        [
+            settings::Held {
+                scope: 7,
+                number: 1,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: forge::GateLast::Exact(b"main".as_slice().into()),
+                    },
+                    enforce: true,
+                    ci: true,
+                    up_to_date: true,
+                    pull_request: true,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
             },
-            enforce: true,
-            ci: true,
-            up_to_date: true,
-            gates: Box::default(),
-            approvals: Box::default(),
-        }
+            settings::Held {
+                scope: 7,
+                number: 2,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+                        last: forge::GateLast::Open(Box::default()),
+                    },
+                    enforce: true,
+                    ci: false,
+                    up_to_date: false,
+                    pull_request: false,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
+            },
+        ]
     );
     for (item, kind, number, value) in
         [(&stock[0], 3, 1, settings::Value::Charter(2)), (&stock[1], 3, 2, settings::Value::Charter(4))]
@@ -2217,6 +2298,7 @@ fn the_stock_reports_follow_the_deployment_result_bound_and_keep_its_floor() {
     // The charter's distinct model order and efforts are checked by the model-order and effort tests.
     expected.policy.model = coordinator.policy.model.clone();
     expected.policy.alternatives = coordinator.policy.alternatives.clone();
+    expected.policy.later = coordinator.policy.later.clone();
     expected.parts = coordinator.parts.clone();
     expected.policy.shell = false;
     expected.policy.resume = false;
@@ -2431,6 +2513,13 @@ fn all_deployments_have_six_active_models_and_the_playground_default_is_scripted
     for charter in &defaults.charters {
         assert_eq!(charter.policy.model.name.as_ref(), b"demo");
         assert!(charter.rest);
+        if charter.number == 5 {
+            let later = charter.policy.later.as_ref().unwrap();
+            assert_eq!(later.model.name.as_ref(), b"demo");
+            let [opus, astra] = &*later.alternatives else { panic!("demo precedes both later choices") };
+            assert_eq!(opus.name.as_ref(), b"claude-opus-5-5");
+            assert_eq!(astra.name.as_ref(), b"gpt-6.2-astra");
+        }
     }
 }
 

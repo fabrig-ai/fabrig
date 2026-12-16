@@ -1036,7 +1036,7 @@ fn a_failed_terminal_reads_back_with_its_cause() {
 fn a_finished_terminal_reads_back_with_its_followup_batch() {
     use jig_domain_tasks as tasks;
     let end = tasks::End::FinishedWithFollowups {
-        result: tasks::TaskResult::Report { words: Box::from(b"finished".as_slice()) },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(b"finished".as_slice()) },
         followups: tasks::ResultFollowups::Delegates(Box::new([fixtures::task_creation(2)])),
     };
     end_round_trip(end);
@@ -1045,7 +1045,7 @@ fn a_finished_terminal_reads_back_with_its_followup_batch() {
 fn a_finished_terminal_reads_back_with_its_followup_proposal() {
     use jig_domain_tasks as tasks;
     let end = tasks::End::FinishedWithFollowups {
-        result: tasks::TaskResult::Report { words: Box::from(b"finished".as_slice()) },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: Box::from(b"finished".as_slice()) },
         followups: tasks::ResultFollowups::Proposal(Box::new(fixtures::task_proposal())),
     };
     end_round_trip(end);
@@ -1948,9 +1948,10 @@ fn job_values_round_trip_with_opaque_bytes_and_deadlines() {
     let encoded = phase::result(&result, &limits).unwrap();
     let encoded = saved_wire(encoded);
     assert_eq!(phase::read_result(encoded, &limits), Ok(result));
-    let encoded = activity::result_kind(&t::ResultKind::Job, &limits).unwrap();
+    let job = t::MessageKind::Result(t::ResultKind::Job);
+    let encoded = activity::message_kind(&job, &limits).unwrap();
     let encoded = saved_wire(encoded);
-    assert_eq!(activity::read_result_kind(encoded, &limits), Ok(t::ResultKind::Job));
+    assert_eq!(activity::read_message_kind(encoded, &limits), Ok(job));
 }
 
 /// The spec's application bytes obey their own bound (jig/docs/design/protocol/store/records.md, 1).

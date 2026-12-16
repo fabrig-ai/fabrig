@@ -315,7 +315,10 @@ fn stored_inbox_kind_filter_keeps_an_empty_page_cursor_and_refuses_a_different_k
     let mut owner = core.tasks.task(1).unwrap().clone();
     owner.number = 100;
     owner.requester = tasks::Party::Person(1);
-    owner.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    owner.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     owner.result_position = 1;
     owner.ended_at = Some(Wall::from_nanos(10));
     let object = InboxObject::Result { position: 1 };

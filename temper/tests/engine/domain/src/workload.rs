@@ -910,7 +910,10 @@ impl Driver {
                 return Ok(());
             }
             // Reporting asks the goal recipe's closer to land its branch.
-            self.finish(run, tasks::TaskResult::Report { words: b"Workload goal complete".as_slice().into() });
+            self.finish(
+                run,
+                tasks::TaskResult::Report { raised: Box::new([]), words: b"Workload goal complete".as_slice().into() },
+            );
         }
         Ok(())
     }
@@ -1039,6 +1042,7 @@ impl Driver {
             run.attempt,
             tasks::End::Finished {
                 result: tasks::TaskResult::Report {
+                    raised: Box::new([]),
                     words: b"The cancelled dependency ends this plan".as_slice().into(),
                 },
                 cancel_delegates: true,
@@ -1190,6 +1194,7 @@ impl Driver {
             self.finish(
                 run,
                 tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
                     code: if red { 2 } else { 1 },
                     fields: Box::new([]),
                     words: if red {
@@ -1236,6 +1241,7 @@ impl Driver {
         self.finish(
             run,
             tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(change.name.as_bytes().into()),
                 connector: 1,
                 kind: 2,
@@ -1435,6 +1441,7 @@ fn setup(
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Clean }]),
         approvals: Box::new([]),
     }]));

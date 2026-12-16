@@ -165,6 +165,7 @@ fn host_resume(out: Queue<core::Request>) -> core::engine::Resume {
 
 fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
     let crate::Assignment {
+        requester,
         task,
         sections,
         saved,
@@ -183,6 +184,7 @@ fn keep_assignment(domain: &mut Domain, assignment: crate::Assignment) {
         .insert(
             task,
             crate::boundary::AssignmentParts {
+                requester,
                 in_work,
                 confined,
                 sections,

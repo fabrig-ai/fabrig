@@ -392,7 +392,7 @@ fn a_dark_theme_request_without_a_widget_ends_with_no_change() {
     }
     assert!(world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(task)))
-        if matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words }))
+        if matches!(&task.phase, tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. }))
             if words.starts_with(b"No widget UI exists")))));
     assert!(!world.store.rows.values().any(|row| matches!(row,
         Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(task)))

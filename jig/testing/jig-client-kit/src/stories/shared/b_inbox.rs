@@ -112,6 +112,7 @@ fn update(front: &mut Scripted, task: u64, position: u64) -> c::InboxEntry {
     chip.details.details.ending = Some(c::ChipEnding::Done(value.clone()));
     chip.details.details.ended_at = Some(Wall::from_nanos(position));
     let result = c::Result {
+        raised: c::Text::empty(),
         task: chip,
         ending: c::Ending::Done,
         value: Some(value),

@@ -190,6 +190,7 @@ impl Joint {
                     | temper_worker_domain::Event::EncodedGuides { .. }
                     | temper_worker_domain::Event::Trial { .. }
                     | temper_worker_domain::Event::FinishEncoded { .. }
+                    | temper_worker_domain::Event::LandEncoded { .. }
                     | temper_worker_domain::Event::Encoded { .. }
                     | temper_worker_domain::Event::Activity { .. }
                     | temper_worker_domain::Event::Done { .. }

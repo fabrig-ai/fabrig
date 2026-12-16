@@ -162,7 +162,7 @@ fn a_running_delegate_finishes_across_its_parked_creators_wall() {
     driver.settle();
     assert!(matches!(live(&driver, subowner.task).phase, tasks::Phase::Held { why: tasks::Hold::Deadline, .. }));
     assert!(matches!(live(&driver, a5.task).phase, tasks::Phase::Active(tasks::Active::Running { .. })));
-    finish_task(&mut driver, &a5, tasks::TaskResult::Report { words: REPORTS[3].into() });
+    finish_task(&mut driver, &a5, tasks::TaskResult::Report { raised: Box::new([]), words: REPORTS[3].into() });
     let rows = activity(&driver, a5.task);
     assert_eq!(rows.iter().filter(|row| matches!(row.line, tasks::Line::RunBegan { .. })).count(), 1);
     assert_eq!(rows.iter().filter(|row| matches!(row.line, tasks::Line::RunEnded { .. })).count(), 1);
@@ -263,10 +263,10 @@ fn amending_then_releasing_a_deadline_hold_runs_the_split() {
     assert!(decisions[0] < decisions[1] && decisions[1] < begin);
     assert!(rows.iter().filter(|row| matches!(row.line, tasks::Line::Turn { .. })).all(|row| row.at < WALL));
     for (run, report) in [&a5, &next, &owner, &director].into_iter().zip(REPORTS.into_iter().rev()) {
-        finish_task(&mut driver, run, tasks::TaskResult::Report { words: report.into() });
+        finish_task(&mut driver, run, tasks::TaskResult::Report { raised: Box::new([]), words: report.into() });
         ended_attempts(&driver, run.task);
         assert!(matches!(driver.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(run.task)))),
-            Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(ended)))) if ended.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: report.into() }))));
+            Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(ended)))) if ended.phase == tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { raised: Box::new([]), words: report.into() }))));
     }
     empty_person_inbox(&mut driver);
 }

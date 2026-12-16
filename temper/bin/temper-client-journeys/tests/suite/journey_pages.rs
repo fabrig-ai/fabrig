@@ -76,7 +76,7 @@ impl Repositories {
     }
 
     #[expect(clippy::disallowed_methods, reason = "cli C4: PATH, through temper's test table once it exists")]
-    fn command(&self, program: &str, directory: &Path) -> Command {
+    fn command(&self, program: &(impl AsRef<std::ffi::OsStr> + ?Sized), directory: &Path) -> Command {
         let path = std::env::var_os("PATH").expect("git and python3 on PATH");
         let mut paths = vec![self.scratch.path().join("bin")];
         paths.extend(std::env::split_paths(&path));
@@ -131,7 +131,7 @@ impl Repositories {
 
     fn run(&self, arguments: &[&str], status: i32) -> Output {
         let output = self
-            .command(env!("CARGO_BIN_EXE_temper-client-journeys"), &self.person)
+            .command(&skein_scratch::paths::binary("temper-client-journeys"), &self.person)
             .arg("writer")
             .args(arguments)
             .output()

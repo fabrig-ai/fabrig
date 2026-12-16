@@ -1,6 +1,6 @@
 # settings: status
 
-2026-12-13. Where the tree's code lags or departs from [settings.md](settings.md).
+2026-12-15. Where the tree's code lags or departs from [settings.md](settings.md).
 
 
 

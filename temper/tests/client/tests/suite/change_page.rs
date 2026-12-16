@@ -77,6 +77,7 @@ pub(super) fn finish_review(world: &mut ClientWorld, task: u64) {
         0,
         jig_domain_tasks::End::Finished {
             result: jig_domain_tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([]),
                 words: b"QA approved".as_slice().into(),
@@ -247,6 +248,7 @@ fn a_page_first_opened_after_landing_reads_its_ended_review() {
         0,
         jig_domain_tasks::End::Finished {
             result: jig_domain_tasks::TaskResult::Verdict {
+                raised: Box::new([]),
                 code: 1,
                 fields: Box::new([]),
                 words: b"QA approved".as_slice().into(),

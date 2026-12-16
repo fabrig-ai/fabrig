@@ -174,7 +174,7 @@ fn a_changed_remote_timeout_is_read_by_the_next_operation_not_the_one_in_flight(
     story.assign(1, b"https://forge.example/acme/app.git");
     let a = story.hold(b"clone");
     let a_sent = story.link.now;
-    story.deadline(a_sent, 60);
+    story.deadline(a_sent, 180);
     story.assign(2, b"https://forge.example/acme/other.git");
     assert_eq!(story.stand.worker.root.workspaces(), 2, "both runs hold workspaces before the change");
     story.advance(1);
@@ -182,7 +182,7 @@ fn a_changed_remote_timeout_is_read_by_the_next_operation_not_the_one_in_flight(
     let mut raised = story.base.clone();
     set_limit(&mut raised, TIMEOUT, 600_000);
     assert_eq!(story.figures(raised.clone()), Note::FiguresTaken { figures: Box::new([scalar(TIMEOUT, 600_000)]) });
-    story.deadline(a_sent, 60);
+    story.deadline(a_sent, 180);
     story.answer(a, Invocation::captured("clone"));
     story.admit_first_agent();
     let b = story.hold(b"clone");
@@ -227,5 +227,5 @@ fn a_refused_live_figure_keeps_the_other_figures_and_the_next_deadline() {
     assert_eq!(*story.stand.worker.git.component.limits(), git);
     story.assign(1, b"https://forge.example/acme/app.git");
     let _clone = story.hold(b"clone");
-    story.deadline(story.link.now, 60);
+    story.deadline(story.link.now, 180);
 }

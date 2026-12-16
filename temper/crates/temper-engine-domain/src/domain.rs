@@ -125,7 +125,7 @@ pub struct Domain {
     pub(crate) convert_branch_writes: bool,
     pub(crate) restore_live: Option<skein_lib::Set<u64>>,
     pub(crate) sole_owner: Option<u64>,
-    pub(crate) rehearsal: Option<bool>,
+    pub(crate) rehearsal: Option<Box<crate::rehearsal::Rehearsal>>,
     pub(crate) core_header_loaded: bool,
     pub(crate) restored_commits: Option<u64>,
     pub(crate) brief_connectors: Map<Token, BriefConnector>,
@@ -601,12 +601,20 @@ impl Domain {
     /// Restore as at a start, ending at the opening (domain/root-restart.md, 1.1).
     pub fn rehearse(&mut self) {
         assert!(self.start_wall.is_none(), "rehearsal set before restart");
-        self.rehearsal = Some(false);
+        self.rehearsal = Some(Box::new(crate::rehearsal::Rehearsal::new(self.limits.tasks.charters)));
     }
     /// The rehearsal opened, with the connector's catching up begun.
     #[must_use]
     pub fn rehearsed(&self) -> bool {
-        self.rehearsal == Some(true)
+        if let Some(rehearsal) = &self.rehearsal { rehearsal.opened } else { false }
+    }
+
+    /// The new default laters reported at a successful rehearsal's opening, by charter number.
+    #[must_use]
+    pub fn take_rehearsed_later_changes(&mut self) -> Box<[crate::LaterChange]> {
+        let rehearsal = self.rehearsal.as_mut().expect("only a rehearsal reports changes");
+        assert!(rehearsal.opened, "only at the opening");
+        rehearsal.take_later_changes()
     }
 
     /// Allocate the root and fixed child room from shell-supplied configuration and validated

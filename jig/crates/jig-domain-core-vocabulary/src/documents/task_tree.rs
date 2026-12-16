@@ -304,10 +304,10 @@ pub fn result_value(limits: &Limits, value: &tasks::TaskResult) -> Result<Result
                 },
             }
         }
-        tasks::TaskResult::Report { words } | tasks::TaskResult::NoChange { words } => {
+        tasks::TaskResult::Report { words, .. } | tasks::TaskResult::NoChange { words, .. } => {
             ResultValue::Report(super::small::text(words, limits.documents.text_bytes))
         }
-        tasks::TaskResult::Verdict { code, words, fields } => {
+        tasks::TaskResult::Verdict { code, words, fields, .. } => {
             let mut total = 0_usize;
             if fields.len() > bound(limits) {
                 return Err(Missing::TooLarge);

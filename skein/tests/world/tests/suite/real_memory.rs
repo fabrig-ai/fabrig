@@ -37,7 +37,7 @@ fn readiness_startup_calls_release_exactly_their_own_heap() {
         let root = open_root(std::path::Path::new(".")).expect("child launch root");
         let mut spawn = Spawn {
             reach: None,
-            program: env!("CARGO_BIN_EXE_world_process_fixture").as_bytes().into(),
+            program: skein_scratch::paths::binary("world_process_fixture").into_os_string().into_encoded_bytes().into(),
             args: Box::new([b"exit".as_slice().into(), b"0".as_slice().into()]),
             env: Box::new([]),
             root,

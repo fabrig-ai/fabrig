@@ -151,6 +151,7 @@ fn a_run_in_progress_finishes_at_a_green_head() {
         &repair,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -310,6 +311,7 @@ fn a_repair_held_for_its_brief_ends_on_a_green_head() {
         &producer,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -484,6 +486,7 @@ fn a_hold_past_the_repair_bound_goes_on_when_ci_passes() {
             &repair,
             tasks::End::Finished {
                 result: tasks::TaskResult::Change {
+                    raised: Box::new([]),
                     title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
                     connector: 0,
                     kind: 2,
@@ -597,6 +600,7 @@ fn a_hold_short_of_authority_goes_on_when_ci_passes() {
         &producer,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Change".as_slice().into()),
                 connector: 0,
                 kind: 2,

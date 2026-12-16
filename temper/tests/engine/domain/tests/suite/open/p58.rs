@@ -13,7 +13,7 @@ fn dispatches(world: &World) -> usize {
 }
 
 fn finish_no_test(world: &mut World, repair: &engine::Assignment) {
-    finish_review(world, repair, tasks::TaskResult::Verdict {
+    finish_review(world, repair, tasks::TaskResult::Verdict { raised: Box::new([]),
         code: forge::REPAIR_NO_TEST,
         fields: Box::new([]),
         words: b"The gate's jobs name no failing test. The named tests pass at the unchanged head; nothing needs changing.".as_slice().into(),
@@ -141,7 +141,12 @@ fn a_flake_verdict_restarts_the_already_due_change() {
     finish_review(
         &mut world,
         &repair,
-        tasks::TaskResult::Verdict { code: forge::REPAIR_FLAKE, fields: Box::new([]), words: WORDS.into() },
+        tasks::TaskResult::Verdict {
+            raised: Box::new([]),
+            code: forge::REPAIR_FLAKE,
+            fields: Box::new([]),
+            words: WORDS.into(),
+        },
     );
     for _ in 0..SETTLE_TICKS {
         world.prepare_tick();

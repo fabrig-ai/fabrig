@@ -619,6 +619,12 @@ pub fn result_from_row(
         task: super::small::chip_with_core(core, limits, party, row)?,
         contract: super::task_tree::contract(limits, &row.contract)?,
         ending: super::task_tree::ending(limits, value)?,
+        raised: match value {
+            tasks::Ending::Done(result) | tasks::Ending::Cancelled { result: Some(result), .. } => {
+                skein_lib::bytes::copy_of(result.raised())
+            }
+            tasks::Ending::Failed { .. } | tasks::Ending::Cancelled { result: None, .. } => Box::default(),
+        },
         at: row.ended_at,
         requester: row.requester,
         executor: row.executor(),

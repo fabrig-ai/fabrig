@@ -89,7 +89,7 @@ The operations as the client sends them are
 
 - **Words are never cut.** A party's words, in a `Message` or answering
   a question, are within the people child's bound, which is at most what
-  a run admits as one message (../tasks/messages.md, 2; ../engine/fleet.md); a
+  a run admits as one message (../tasks/inbox.md, 1; ../engine/fleet.md); a
   `Create`'s spec is within the tasks child's too (../tasks/README.md,
   section 6). Words past either are refused at admission as too large,
   saying the bound.

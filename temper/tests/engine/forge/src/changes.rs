@@ -17,6 +17,7 @@ pub fn branch_name(branch: &[u8]) -> top::Name {
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 pub fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -32,6 +33,7 @@ pub fn change_row() -> top::ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -95,6 +97,7 @@ pub fn change_row() -> top::ChangeRow {
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: top::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([]),
@@ -115,6 +118,7 @@ pub fn change_row() -> top::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -125,6 +129,7 @@ pub fn change_row() -> top::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

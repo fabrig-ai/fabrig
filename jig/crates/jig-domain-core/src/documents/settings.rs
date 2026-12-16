@@ -124,7 +124,6 @@ mod tests {
         let mut copied = Current {
             fixed_providers: current.fixed_providers.clone(),
             resolved: Map::with_capacity(0),
-            named_orders: Map::with_capacity(0),
             charter_capabilities: current.charter_capabilities,
             keys: current.keys,
             applications: Map::with_capacity(0),

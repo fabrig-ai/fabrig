@@ -246,7 +246,7 @@ the forges were checked for.
   the write ledger carries none.
   Each correction is its own news, naming its own commits; news of one
   subscription merges with its news still unread
-  (`jig/docs/design/domain/tasks/messages.md`, 2), so a task that hadn't
+  (`jig/docs/design/domain/tasks/inbox.md`, 1), so a task that hadn't
   read one hears the newer alone, its `from` commit showing the gap.
   This is how a coordinator's corrected shape reaches its changes today,
   by its words, carried by code.

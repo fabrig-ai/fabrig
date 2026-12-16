@@ -66,6 +66,7 @@ pub mod playground_story;
 pub mod preparation;
 pub mod public;
 pub mod purpose;
+mod raised;
 pub mod reconcile;
 pub mod red;
 pub mod reds;
@@ -93,7 +94,7 @@ pub use workspace::{DocumentEdit, DocumentsChange, EditedDocument};
 pub mod writes;
 pub use writes::{Actor, Full, Seen, Sender, WRITES, WriteState, Writes, Written};
 
-pub use address::{PULL_ADDRESS_BYTES, host, pull_address};
+pub use address::{PULL_ADDRESS_BYTES, compare_address, host, pull_address};
 pub use approvals::{ApprovalWait, ShortApproval};
 pub use away::{
     AskedView, CardWhy, ChatCard, DECIDED_DAY_NS, DECIDED_KEPT_NS, DECIDED_OPTION_BYTES, DECIDED_OPTIONS,
@@ -148,9 +149,10 @@ pub use limits::{
     TierLimits, valid,
 };
 pub use panel::{
-    MARKED, PANEL_AHEAD, PANEL_GATES, PANEL_NAME_BYTES, Panel, PanelApproval, PanelGate, PanelQuestion, PanelQuestions,
-    PanelSource, PanelStands, PanelStep, PanelUsed, PanelWait, ReviewFacts, ReviewRead, UnmappedReview,
+    MARKED, PANEL_AHEAD, PANEL_GATES, PANEL_NAME_BYTES, Panel, PanelApproval, PanelCompare, PanelGate, PanelQuestion,
+    PanelQuestions, PanelSource, PanelStands, PanelStep, PanelUsed, PanelWait, ReviewFacts, ReviewRead, UnmappedReview,
 };
+pub use raised::RaisedLines;
 pub use reconcile::{MissingLink, Need, RecordKind};
 pub use red::{JobLog, RedNews, RedOn, many_remainder, red_news_words};
 pub use reds::{RecordRed, Recorder, Red, RedOutcome, RedPass, RedRecorded, RedRefusal, RedReply};
@@ -182,6 +184,8 @@ pub const MERGE_KIND: u32 = 3;
 pub const CLOSE_KIND: u32 = 4;
 /// The finish job (temper/docs/design/domain/copies/offers.md, 4).
 pub const FINISH_KIND: u32 = 5;
+/// The leased direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
+pub const LAND_KIND: u32 = 10;
 
 /// The job that prepares a goal landing (temper/docs/design/domain/worker/jobs.md, 2).
 pub const HEAD_KIND: u32 = 6;
@@ -1146,6 +1150,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_add(change_claim_bytes(&row.claims)?)?
             .checked_add(u64::try_from(size_of_val(row.reverts.as_ref())).ok()?)?
             .checked_add(bytes(&row.report))?
+            .checked_add(bytes(&row.raised.lines))?
             .checked_add(skein_lib::len_u64(views::changes::work_title_bytes(row.work.as_ref())))?
             .checked_add(match &row.follows {
                 Some(follows) => skein_lib::len_u64(follows.commits.len()).checked_mul(32)?,
@@ -1197,6 +1202,7 @@ pub fn stored_bytes(record: &Stored) -> Option<u64> {
             .checked_mul(u64::try_from(size_of::<SignOff>()).ok()?)?
             .checked_add(skein_lib::len_u64(row.repair_tasks.len()).checked_mul(8)?)?
             .checked_add(u64::try_from(size_of::<ChangeHot>()).ok()?)?
+            .checked_add(bytes(&row.raised.lines))?
             .checked_add(match &row.owner_words {
                 Some(words) => bytes(words),
                 None => 0,

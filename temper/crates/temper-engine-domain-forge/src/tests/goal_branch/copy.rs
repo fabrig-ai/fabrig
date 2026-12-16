@@ -303,6 +303,7 @@ fn admit_copy(
         AFTER,
         Sender::Attempt { task, attempt },
         push,
+        None,
         &mut Queue::uncapped(),
     )
 }
@@ -490,6 +491,7 @@ fn admit_land_with_wake(
         commit,
         Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
         CopyPush { offer: Some(OfferFacts { wake, ..facts() }), rewind: false, exit: Some(Box::new(land_exit(1))) },
+        None,
         out,
     )
     .unwrap()
@@ -594,6 +596,7 @@ fn pending_offer_documents_survive_restart_and_leave_with_the_settled_write() {
                 AFTER,
                 Sender::Attempt { task: HOLDER, attempt: ATTEMPT },
                 named_offer(),
+                None,
                 &mut out,
             )
             .unwrap();
@@ -956,13 +959,12 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
                     },
                 );
             };
-            d.admit_worker_push(
+            d.admit_push(
                 &env(),
                 &name(COPY),
                 Some(before),
                 commit,
                 Sender::Attempt { task: HOLDER, attempt },
-                CopyPush::default(),
                 &mut Queue::uncapped(),
             )
             .unwrap();
@@ -991,6 +993,7 @@ fn the_copy_read_counts_each_settled_save_after_the_offer_and_resets_for_the_nex
             NEXT,
             Sender::Attempt { task: HOLDER, attempt },
             named_offer(),
+            None,
             &mut Queue::uncapped(),
         )
         .unwrap();

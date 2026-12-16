@@ -959,6 +959,7 @@ impl Protocol {
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::OwnerApproval { .. }
+                | top::Request::RuleApproval { .. }
                 | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::News { .. }
                 | top::Request::Read { .. }

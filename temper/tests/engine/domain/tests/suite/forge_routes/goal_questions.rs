@@ -30,7 +30,7 @@ const RESULT_BYTES: u32 = 384;
 // Three change results, two topic notices, core news, a question and a hold escalation.
 const INBOX_BYTES: u32 = 8 * RESULT_BYTES;
 // One slot beyond the usual eight for the released question's procedure notice beside the
-// hold words (jig/docs/design/domain/tasks/messages.md, 2).
+// hold words (jig/docs/design/domain/tasks/inbox.md, 1).
 const RELEASE_QUESTION_INBOX_MESSAGES: u32 = 9;
 
 pub(super) struct Story {
@@ -65,6 +65,7 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
             },
             ci: true,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -79,6 +80,7 @@ fn landing_rules() -> Box<[engine::LandingRule]> {
             },
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -311,6 +313,7 @@ pub(super) fn land(
         5,
         tasks::End::Finished {
             result: tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(file.into()),
                 connector: 0,
                 kind: 2,
@@ -449,7 +452,10 @@ fn report(world: &mut World, goal: &engine::Assignment, spent: u64) {
         goal.attempt,
         spent,
         tasks::End::Finished {
-            result: tasks::TaskResult::Report { words: b"Done: the changes landed.".as_slice().into() },
+            result: tasks::TaskResult::Report {
+                raised: Box::new([]),
+                words: b"Done: the changes landed.".as_slice().into(),
+            },
             cancel_delegates: false,
         },
         engine::Parts::none(),

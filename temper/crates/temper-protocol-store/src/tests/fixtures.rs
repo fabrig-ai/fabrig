@@ -973,6 +973,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
     };
     top::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -988,6 +989,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: Some(top::TaskRelease { revision: 3, at: skein_lib::Wall::from_nanos(7), measure: false }),
@@ -1056,6 +1058,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         ending: None,
         repair_tasks: Box::new([]),
         child_recipes: Box::new([]),
+        raised: top::RaisedLines::default(),
         resolution_tasks: Box::new([]),
         result: top::ChangeResult::empty(),
         gate_remarks: Box::new([top::GateRemark { number: 23, head: [24; 32], words: Box::new([25]) }]),
@@ -1076,6 +1079,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -1086,6 +1090,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

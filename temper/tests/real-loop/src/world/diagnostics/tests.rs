@@ -212,7 +212,7 @@ fn finish_review(tree: &mut tasks_domain::Domain, env: &Env<tasks_domain::Limits
             task,
             attempt: 1,
             end: End::Finished {
-                result: TaskResult::Report { words: b"reviewed".as_slice().into() },
+                result: TaskResult::Report { raised: Box::new([]), words: b"reviewed".as_slice().into() },
                 cancel_delegates: false,
             },
             saved: None,

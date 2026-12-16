@@ -15,6 +15,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 7, write | a change written from a batch of ways: the batch's files laid over its landing branch's tip (`../forge/change/written.md`, 5) | the commit's message and the files, each a path and its text | none |
 | 8, publish ways | the batch's files over the pinned home landing tip, created at one new branch outside the managed prefix (`../forge/change/written.md`, 4) | the write request of kind 7; the scoped workspace names the pinned base and the absent target | the commit published, or a definite name collision; an uncertain write is reconciled, not retried as a collision |
 | 9, trial | a flake's trials: the repository's `trial` hook run once per trial at a pinned commit, a fresh process each (`../finding-proofs.md`, 11) | the repository, the pinned commit, the finding and its claim's number, the flake's source and ids, and the trials still to run | the trials passed, the CPU they spent in milliseconds, and how it ended: the trials all passed, a trial failed (its number and log), a trial couldn't run here (its words), or the job's time ran short |
+| 10, land | a change's landing with no pull request (`../forge/change/direct.md`, 3 and 4): a member combined onto its landing branch's tip as temper's merge train combines one (`../landing-prepare.md`, 1.2), or a landing's proved prefix taken as it is, pushed to the landing branch as a fast-forward, leased on that tip | the repository, the landing branch and its expected tip, and either the member (its change, head, messages and `combine`, whether to take its head's trailers, and the branch's upstream's tip) or the commit to push | landed, with the commit pushed; a conflict, with its files; or stale, the branch not at the tip given |
 
 ## 1. Job declarations, commands and delivery
 
@@ -25,7 +26,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   result's bytes and its longest deadline. Prepare and key are the first
   two, by the table, merge the third, close the fourth, finish the
   fifth, head the sixth and write the seventh, publish ways the eighth,
-  trial the ninth; a worker
+  trial the ninth, land the tenth; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it
@@ -75,6 +76,19 @@ smith's agent processes, and declares in its hello the kinds it runs:
   its items name as writable, as a fast-forward onto that branch through
   the checkout's push (`checkouts.md`), as a run's delivery is; a push refused
   fails the job as undelivered.
+- **The land job, kind 10** (`../forge/change/direct.md`, 3 and 4), runs
+  no tooling command and no hook: its checkout is the repository at the
+  expected tip, the member's head fetched beside it, and the upstream's
+  tip where given. It combines the member as the prepare job combines
+  one onto the prefix below (`../landing-prepare.md`, 1.2: its `combine`,
+  its head's trailers, merged where it brings its upstream's commits),
+  or takes the commit it is given, which must hold the tip; then pushes
+  that commit to the landing branch its items name as writable, as a
+  fast-forward leased on the tip and admitted first
+  (`checkouts-push.md`, 1). A merge that leaves a conflict is answered
+  `conflict` with its files, nothing pushed; a branch found at another
+  tip, before or at the push, `stale`. Any other failure fails the job as
+  its own.
 - **The finish job, kind 5** (`../copies/offers.md`, 4), runs no tooling
   command: its checkout is the offer's commit exactly, `refs/temper/landing`
   pinned at the offer's base; where its request asks, it runs the tree's

@@ -456,7 +456,10 @@ fn the_store_port_round_trips_a_retained_task_read() {
     let mut task = test_access::core(&engine).tasks.task(1).expect("task fixture").clone();
     task.number = RETAINED;
     task.root = RETAINED;
-    task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words: Box::new([]) }));
+    task.phase = tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report {
+        raised: Box::new([]),
+        words: Box::new([]),
+    }));
     let row = super::stored_row(crate::Record::Tasks(tasks::Stored::Ended(Box::new(task))), None);
     store_answer(
         &mut engine,

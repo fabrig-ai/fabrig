@@ -236,6 +236,7 @@ fn verdict_results_and_notices_keep_the_owners_fields() {
         ));
         assert!(t::valid_contract(&limits.tasks, &row.contract));
         row.phase = t::Phase::Ended(t::Ending::Done(t::TaskResult::Verdict {
+            raised: Box::new([]),
             code: 7,
             fields: fields.clone(),
             words: Box::new([]),
@@ -277,7 +278,7 @@ fn long_fields(budget: u32) -> [(&'static str, t::ResultField); 2] {
 }
 
 fn check_verdict_notice(trips: &mut Trips, field: &str, fields: &[t::ResultField]) {
-    let record = trips.notice(t::ResultKind::Verdict { code: 7, fields: fields.into() });
+    let record = trips.notice(t::ResultKind::Verdict { raised: Box::new([]), code: 7, fields: fields.into() });
     trips.accepts(&format!("notice {field}"), &record, |got| {
         matches!(word_result(got), Some(c::WordResult::Verdict { code: 7, fields: got }) if result_fields(got, fields))
     });

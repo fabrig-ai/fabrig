@@ -369,6 +369,7 @@ fn restored_push(state: WriteState) -> Stored {
         head: Some(fixtures::HEAD),
         next: 2,
         entries: Box::new([Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: writes::Operation::Push { before: Some(fixtures::HEAD), after: PUSH },
@@ -553,6 +554,7 @@ fn rebase_restart_reads_the_branch_instead_of_the_cached_tip() {
                 head: Some(fixtures::HEAD),
                 next: 2,
                 entries: Box::new([Written {
+                    delivery: None,
                     copy: None,
                     order: 1,
                     operation: writes::Operation::Update {
@@ -606,6 +608,8 @@ fn landing_criteria_wait_until_rebuild_and_the_fresh_reads() {
         reviews_complete: true,
     };
     let row = LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -637,7 +641,7 @@ fn landing_criteria_wait_until_rebuild_and_the_fresh_reads() {
                 left: None,
                 change: fixtures::CHANGE,
                 repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-                pull: 1,
+                pull: Some(1),
                 head: Some(fixtures::HEAD),
                 base: Some(fixtures::BASE),
                 candidate: Some(fixtures::HEAD),

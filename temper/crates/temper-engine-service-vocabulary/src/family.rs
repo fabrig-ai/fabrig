@@ -918,10 +918,14 @@ pub fn to_root(
 /// Encode the whole retained panel, deriving its public address from configuration
 /// (client/forge/served.md, 2). No domain record carries a deployment's web address.
 #[must_use]
-pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Limits) -> Option<Box<[u8]>> {
+pub fn panel(mut value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Limits) -> Option<Box<[u8]>> {
     let landing_hold = value.landing_hold();
     let pull = match value.pull {
         Some(number) => Some(w::Pull { number, address: address(&value, number, forges) }),
+        None => None,
+    };
+    let compare = match value.compare.take() {
+        Some(compare) => Some(panel_compare(&value, compare, forges, limits)?),
         None => None,
     };
     let gates = panel_gates(value.gates)?;
@@ -942,6 +946,12 @@ pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Li
         landing: value.landing,
         head: value.head,
         pull,
+        direct: value.direct,
+        checks: match &value.checks {
+            Some(checks) => Some(maps::head_checks_to_record(checks)),
+            None => None,
+        },
+        compare,
         step: panel_step(value.step, limits)?,
         hold: if let Some(reason) = landing_hold {
             Some(w::Hold::Authority(w::AuthorityHold { reason: Box::from(reason) }))
@@ -969,6 +979,31 @@ pub fn panel(value: forge::Panel, forges: &crate::forges::Forges, limits: &w::Li
         },
     };
     record.encode(limits).ok()
+}
+
+fn panel_compare(
+    panel: &forge::Panel,
+    compare: forge::PanelCompare,
+    forges: &crate::forges::Forges,
+    limits: &w::Limits,
+) -> Option<w::Compare> {
+    let address = match (page_forge(forges, panel.forge), panel.head) {
+        (Some((place, kind)), Some(head)) => forge::compare_address(
+            kind,
+            &place.git,
+            place.web.as_deref(),
+            (&panel.owner, &panel.name),
+            compare.base,
+            head,
+        )
+        .unwrap_or_default(),
+        (Some(_), None) | (None, _) => Box::default(),
+    };
+    let mut files = List::with_capacity(limits.compare_files);
+    for path in compare.files {
+        files.push(path).ok()?;
+    }
+    Some(w::Compare { base: compare.base, address, files, changed: compare.changed })
 }
 
 fn panel_gates(value: Box<[forge::PanelGate]>) -> Option<List<w::Gate>> {
@@ -1072,15 +1107,20 @@ fn pull_address(
     number: u64,
     forges: &crate::forges::Forges,
 ) -> Box<[u8]> {
-    let Some(forge) = forges.get(forge_number) else { return Box::default() };
-    if forge.mode == forge::Mode::Fake {
-        return Box::default();
+    let Some((place, kind)) = page_forge(forges, forge_number) else { return Box::default() };
+    forge::pull_address(kind, &place.git, place.web.as_deref(), owner, name, number).unwrap_or_default()
+}
+
+fn page_forge(forges: &crate::forges::Forges, number: u16) -> Option<(&crate::settings::Forge, forge::Kind)> {
+    let place = forges.get(number)?;
+    if place.mode == forge::Mode::Fake {
+        return None;
     }
-    let kind = match forge.kind {
+    let kind = match place.kind {
         crate::settings::Kind::GitHub => forge::Kind::GitHub,
         crate::settings::Kind::Forgejo => forge::Kind::Forgejo,
     };
-    forge::pull_address(kind, &forge.git, forge.web.as_deref(), owner, name, number).unwrap_or_default()
+    Some((place, kind))
 }
 /// Keep the authority of an already checked git URL, including its explicit port.
 #[must_use]

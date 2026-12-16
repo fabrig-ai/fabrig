@@ -95,7 +95,7 @@ pub fn answer_word<'a>(
             return None;
         }
         let result = word.kind.result()?;
-        let words = if let tasks::ResultKind::Report = result {
+        let words = if let tasks::ResultKind::Report { .. } = result {
             &word.words
         } else {
             b"The change's person gave no answer.".as_slice()

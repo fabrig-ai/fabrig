@@ -118,6 +118,7 @@ fn collect(
             | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::Trial { .. }
+            | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::DecodeModel { .. }

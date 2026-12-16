@@ -2,19 +2,19 @@
 use super::Context;
 use crate::generated::tasks as mapped;
 use crate::tasks_v13 as wire;
+use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks as domain;
 use skein_lib::Wall;
 
-/// Translate `ResultKind` to its durable value.
-pub fn result_kind(source: &domain::ResultKind, limits: &wire::Limits) -> Result<wire::ResultKind, wire::Problem> {
+fn result_kind(source: &domain::ResultKind, limits: &wire::Limits) -> Result<wire::ResultKind, wire::Problem> {
     Ok(match source {
         domain::ResultKind::Approved { state, words_present } => {
             wire::ResultKind::Approved(wire::ApprovalMessage { state: state.clone(), words_present: *words_present })
         }
         domain::ResultKind::Job => wire::ResultKind::Job,
-        domain::ResultKind::NoChange => wire::ResultKind::NoChange,
-        domain::ResultKind::Report => wire::ResultKind::Report,
-        domain::ResultKind::Verdict { code, fields } => wire::ResultKind::Verdict(wire::VerdictMessage {
+        domain::ResultKind::NoChange { .. } => wire::ResultKind::NoChange,
+        domain::ResultKind::Report { .. } => wire::ResultKind::Report,
+        domain::ResultKind::Verdict { code, fields, .. } => wire::ResultKind::Verdict(wire::VerdictMessage {
             code: *code,
             fields: super::pieces::fields(
                 fields,
@@ -23,37 +23,46 @@ pub fn result_kind(source: &domain::ResultKind, limits: &wire::Limits) -> Result
                 wire::paths::VERDICT_MESSAGE_FIELDS,
             )?,
         }),
-        domain::ResultKind::Change { connector, kind, resource } => {
+        domain::ResultKind::Change { connector, kind, resource, .. } => {
             wire::ResultKind::Change(wire::ChangeMessage { connector: *connector, kind: *kind, resource: *resource })
         }
         domain::ResultKind::Failed => wire::ResultKind::Failed,
         domain::ResultKind::Cancelled => wire::ResultKind::Cancelled,
     })
 }
-/// Read `ResultKind` from its durable value.
-pub fn read_result_kind(source: wire::ResultKind, limits: &wire::Limits) -> Result<domain::ResultKind, wire::Problem> {
-    Ok(match source {
+fn read_result_kind(
+    source: wire::ResultKind,
+    raised: Box<[u8]>,
+    limits: &wire::Limits,
+) -> Result<domain::ResultKind, wire::Problem> {
+    let result = match source {
         wire::ResultKind::Approved(source) => {
             let wire::ApprovalMessage { state, words_present } = source;
             domain::ResultKind::Approved { state, words_present }
         }
         wire::ResultKind::Job => domain::ResultKind::Job,
-        wire::ResultKind::NoChange => domain::ResultKind::NoChange,
-        wire::ResultKind::Report => domain::ResultKind::Report,
+        wire::ResultKind::NoChange => return Ok(domain::ResultKind::NoChange { raised }),
+        wire::ResultKind::Report => return Ok(domain::ResultKind::Report { raised }),
         wire::ResultKind::Verdict(source) => {
             let wire::VerdictMessage { code, fields } = source;
-            domain::ResultKind::Verdict {
+            return Ok(domain::ResultKind::Verdict {
                 code,
                 fields: super::pieces::read_fields(fields, limits, wire::paths::VERDICT_MESSAGE_FIELDS)?,
-            }
+                raised,
+            });
         }
         wire::ResultKind::Change(source) => {
             let wire::ChangeMessage { connector, kind, resource } = source;
-            domain::ResultKind::Change { connector, kind, resource }
+            return Ok(domain::ResultKind::Change { connector, kind, resource, raised });
         }
         wire::ResultKind::Failed => domain::ResultKind::Failed,
         wire::ResultKind::Cancelled => domain::ResultKind::Cancelled,
-    })
+    };
+    if raised.is_empty() {
+        Ok(result)
+    } else {
+        Err(wire::paths::RESULT_MESSAGE_RAISED.problem(skein_codec::Reason::Malformed))
+    }
 }
 
 /// Translate `MessageKind` to its durable value.
@@ -103,9 +112,11 @@ pub(super) fn word_kind_to_record(
         D::News { subscription, class } => {
             W::News(wire::NewsMessage { subscription, class: mapped::news_class_to_record(&class) })
         }
-        D::Result(ref result) => {
-            W::Result(wire::ResultMessage { kind: super::result_kind_to_record(result, context)?, forced })
-        }
+        D::Result(ref result) => W::Result(wire::ResultMessage {
+            kind: result_kind(result, context.limits)?,
+            forced,
+            raised: result.raised().into(),
+        }),
         D::Met { dependency, removed } => W::Met(wire::MetMessage { dependency, removed }),
         D::FinishRequested { revision } => W::FinishRequested(wire::AmendmentMessage { revision }),
         D::SettingsDecision { proposal, outcome } => W::SettingsDecision(wire::SettingsDecisionMessage {
@@ -160,8 +171,8 @@ pub(super) fn word_kind_to_domain(
         W::News(wire::NewsMessage { subscription, class }) => {
             D::News { subscription, class: mapped::news_class_to_domain(class) }
         }
-        W::Result(wire::ResultMessage { kind, forced }) => {
-            return Ok((D::Result(super::result_kind_to_domain(kind, context)?), forced));
+        W::Result(wire::ResultMessage { kind, forced, raised }) => {
+            return Ok((D::Result(read_result_kind(kind, raised, context.limits)?), forced));
         }
         W::Met(wire::MetMessage { dependency, removed }) => D::Met { dependency, removed },
         W::FinishRequested(wire::AmendmentMessage { revision }) => D::FinishRequested { revision },

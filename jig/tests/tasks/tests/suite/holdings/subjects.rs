@@ -102,6 +102,7 @@ fn finish_review(world: &mut World, task: u64) {
             step,
             code: u32::from(code),
             decision: core::ProcedureStep::new(core::StepEnd::Result(tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: b"reviewed".as_slice().into(),
             })),
         }),

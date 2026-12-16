@@ -607,7 +607,7 @@ fn word(kind: crate::MessageKind, size: usize) -> crate::Word {
     }
 }
 
-// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/messages.md, 2).
+// A kept procedure notice can exceed LIMITS.message_bytes (jig/docs/design/domain/tasks/inbox.md, 1).
 const STORED_WORDS_BYTES: u32 = 256;
 
 #[test]
@@ -629,7 +629,11 @@ fn inbox_payloads_and_separate_reserved_lanes_keep_the_live_key() {
             words_over,
             bound(B::MessageBytes, len_u64(words_over), u64::from(STORED_WORDS_BYTES)),
         ),
-        (crate::MessageKind::Result(crate::ResultKind::Report), 33, bound(B::ResultBytes, 33, 32)),
+        (
+            crate::MessageKind::Result(crate::ResultKind::Report { raised: Box::new([]) }),
+            33,
+            bound(B::ResultBytes, 33, 32),
+        ),
         (crate::MessageKind::Met { dependency: 9, removed: false }, 1, bound(B::ZeroBytes, 1, 0)),
         (
             crate::MessageKind::NothingAwaited,

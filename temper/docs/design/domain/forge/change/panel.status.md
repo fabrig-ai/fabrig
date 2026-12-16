@@ -1,6 +1,6 @@
 # panel: status
 
-2026-11-22. Where the tree's code lags or departs from [panel.md](panel.md).
+2026-12-15. Where the tree's code lags or departs from [panel.md](panel.md).
 
 
 - **Not yet:**

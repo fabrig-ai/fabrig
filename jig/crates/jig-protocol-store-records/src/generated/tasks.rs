@@ -1505,7 +1505,7 @@ pub fn recipe_edge_to_domain(record: crate::tasks_v13::RecipeEdge) -> jig_domain
 }
 
 pub fn recipe_to_record(value: &jig_domain_core_vocabulary::tasks::Recipe, context: &mut crate::codec::tasks::Context<'_>) -> Result<crate::tasks_v13::Recipe, crate::tasks_v13::Problem> {
-    let jig_domain_core_vocabulary::tasks::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = value;
+    let jig_domain_core_vocabulary::tasks::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004, kinds: field_000005 } = value;
     Ok(crate::tasks_v13::Recipe {
         name: field_000000.clone(),
         template: recipe_template_to_record(field_000001, context)?,
@@ -1535,12 +1535,22 @@ pub fn recipe_to_record(value: &jig_domain_core_vocabulary::tasks::Recipe, conte
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             translated
+        },
+        kinds: {
+            let source = field_000005;
+            let count = match u32::try_from(source.len()) { Ok(count) => count, Err(_error) => return Err(crate::tasks_v13::paths::RECIPE_KINDS.problem(skein_codec::Reason::Bound)) };
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.as_ref() {
+                let converted = *item;
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            translated
         }
     })
 }
 
 pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::codec::tasks::Context<'_>) -> Result<jig_domain_core_vocabulary::tasks::Recipe, crate::tasks_v13::Problem> {
-    let crate::tasks_v13::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004 } = record;
+    let crate::tasks_v13::Recipe { name: field_000000, template: field_000001, delegates: field_000002, gathers: field_000003, parameters: field_000004, kinds: field_000005 } = record;
     Ok(jig_domain_core_vocabulary::tasks::Recipe {
         name: field_000000,
         template: recipe_template_to_domain(field_000001, context)?,
@@ -1567,6 +1577,16 @@ pub fn recipe_to_domain(record: crate::tasks_v13::Recipe, context: &mut crate::c
             let mut translated = skein_lib::List::with_capacity(count);
             for item in source.into_boxed() {
                 let converted = parameter_to_domain(item);
+                assert!(translated.push(converted).is_ok(), "one output per source item");
+            }
+            Box::from(translated)
+        },
+        kinds: {
+            let source = field_000005;
+            let count = source.len();
+            let mut translated = skein_lib::List::with_capacity(count);
+            for item in source.into_boxed() {
+                let converted = item;
                 assert!(translated.push(converted).is_ok(), "one output per source item");
             }
             Box::from(translated)

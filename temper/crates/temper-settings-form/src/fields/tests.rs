@@ -5,11 +5,12 @@ use skein_json::writer::{Encoder, Limits as JsonLimits};
 use skein_lib::List;
 
 // T1 names every decoder shape, including the alternative-only objects.
-const SHAPES: [Shape; 90] = [
+const SHAPES: [Shape; 91] = [
     Shape::File,
     Shape::Item,
     Shape::Setting,
     Shape::Charter,
+    Shape::CharterLater,
     Shape::Overlay,
     Shape::CharterPart,
     Shape::Document,
@@ -528,6 +529,11 @@ fn optional_follow(field: &Field) -> bool {
         || (field.shape == Shape::FollowTarget && field.name == b"branch")
 }
 
+fn optional_charter_phase(field: &Field) -> bool {
+    (field.shape == Shape::Charter && [b"subagents".as_slice(), b"later"].contains(&field.name))
+        || (field.shape == Shape::CharterLater && [b"subagents".as_slice(), b"alternatives"].contains(&field.name))
+}
+
 #[test]
 fn every_generated_file_decodes() {
     decodes(Edit::Base);
@@ -543,6 +549,7 @@ fn every_generated_file_decodes() {
             decodes(Edit::Null(field));
         }
         if (field.shape == Shape::Overlay && field.name != b"charters")
+            || optional_charter_phase(field)
             || (field.shape == Shape::Charter && field.name == b"parts")
             || (field.shape == Shape::Template && field.name == b"cadence")
             || (field.shape == Shape::Llm && field.name == b"later")
@@ -569,12 +576,13 @@ fn every_generated_file_decodes() {
 #[test]
 fn a_member_left_out_is_refused_naming_it() {
     for field in &FIELDS {
-        if field.shape == Shape::Overlay
+        if optional_charter_phase(field)
+            || field.shape == Shape::Overlay
             || (field.shape == Shape::File && field.name == b"format")
             || field.shape == Shape::Item
             || (field.shape == Shape::Setting && field.name == b"project")
             || (field.shape == Shape::Template && field.name == b"resources")
-            || (field.shape == Shape::LandingRule && field.name == b"sets")
+            || (field.shape == Shape::LandingRule && [b"sets".as_slice(), b"pull_request"].contains(&field.name))
             || (field.shape == Shape::Charter
                 && [b"wake".as_slice(), b"tools", b"rest", b"parts"].contains(&field.name))
             || (field.shape == Shape::Template && field.name == b"cadence")

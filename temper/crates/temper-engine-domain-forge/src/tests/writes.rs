@@ -112,6 +112,7 @@ fn admitted_outbox_intents_are_saved_together_and_confirmed_by_their_answers() {
     assert_eq!(
         saved(&out, &c).entries.as_ref(),
         &[Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: Operation::Merge { pull: PULL, head: HEAD },
@@ -122,6 +123,7 @@ fn admitted_outbox_intents_are_saved_together_and_confirmed_by_their_answers() {
     assert_eq!(
         saved(&out, &g).entries.as_ref(),
         &[Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: Operation::MergedInto { pull: PULL, before: Some(T), after: None },
@@ -325,6 +327,7 @@ fn a_late_merge_never_rewinds_a_design_push_and_an_unordered_one_is_compared_onc
         row.entries = Box::new([
             row.entries[0].clone(),
             Written {
+                delivery: None,
                 copy: None,
                 order: 2,
                 operation: push(M, C),
@@ -539,6 +542,7 @@ fn restored_uncertain_records_wait_for_fresh_reads_and_outlive_their_heads() {
         head: Some(T),
         next: 2,
         entries: Box::new([Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: push(T, C),

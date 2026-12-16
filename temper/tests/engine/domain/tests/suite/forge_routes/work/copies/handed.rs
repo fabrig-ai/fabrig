@@ -323,7 +323,11 @@ fn a_closing_chat_refuses_hands_and_its_release_erases_kept_files() {
     let words = format!("chat {} is closed", run.task);
     assert_eq!(piece(&mut world, &run, &file, 0), refuse(words.as_bytes()));
     jump(&mut world, 5);
-    goal_landing::finish_run(&mut world, &run, tasks::TaskResult::Report { words: b"Finished".as_slice().into() });
+    goal_landing::finish_run(
+        &mut world,
+        &run,
+        tasks::TaskResult::Report { raised: Box::new([]), words: b"Finished".as_slice().into() },
+    );
     for _ in 0..BOUND {
         if world.root.forge().copy(run.task).is_none() {
             break;

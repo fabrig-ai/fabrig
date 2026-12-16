@@ -145,6 +145,7 @@ fn prepared_world_with_method(
             },
             ci: main_ci,
             up_to_date,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -165,6 +166,7 @@ fn prepared_world_with_method(
             },
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([]),
         },
@@ -389,7 +391,7 @@ fn wait_ended_with_peer(world: &mut World, task: u64, mut peer: impl FnMut(&mut 
     )
 }
 pub(super) fn result_words(world: &World, task: u64) -> &[u8] {
-    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words })) =
+    let tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::Report { words, .. })) =
         &ended(world, task).expect("closer ended").phase
     else {
         panic!("closer report")
@@ -509,6 +511,7 @@ fn produce_with_status(
         world,
         producer,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(title.into()),
             connector: 0,
             kind: 2,
@@ -536,7 +539,7 @@ fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8])
         let task = made[0].task;
         assert!(task <= 8);
         let run = assigned(world, task);
-        finish_run(world, &run, tasks::TaskResult::Report { words: b"done".as_slice().into() });
+        finish_run(world, &run, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
         wait_ended(world, task);
         if task == 8 {
             break;
@@ -557,7 +560,7 @@ fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8])
     let engine::CallAnswer::Delegated(made) = answer else { panic!("history batch: {answer:?}") };
     assert_eq!(made.iter().map(|task| task.task).collect::<Vec<_>>(), [9, 10, 11, 12]);
     let report = assigned(world, 11);
-    finish_run(world, &report, tasks::TaskResult::Report { words: b"done".as_slice().into() });
+    finish_run(world, &report, tasks::TaskResult::Report { raised: Box::new([]), words: b"done".as_slice().into() });
     let first = producer_for(world, 9);
     produce(world, 9, branch, &first, b"First", b"Implemented.\n\n## Left:\nOne item\n# Checks\npassed");
     let cancelled = producer_for(world, 10);
@@ -567,7 +570,11 @@ fn numbered_history(world: &mut World, goal: &engine::Assignment, branch: &[u8])
         engine::Tool::Cancel { target: 10, reason: b"drop this change".as_slice().into() },
     );
     assert!(matches!(answer, engine::CallAnswer::Controlled), "{answer:?}");
-    finish_run(world, &cancelled, tasks::TaskResult::NoChange { words: b"cancelled".as_slice().into() });
+    finish_run(
+        world,
+        &cancelled,
+        tasks::TaskResult::NoChange { raised: Box::new([]), words: b"cancelled".as_slice().into() },
+    );
     wait_ended(world, 10);
     let last = producer_for(world, 12);
     produce(world, 12, branch, &last, b"Last", b"No left section");
@@ -582,7 +589,7 @@ fn a_closer_and_its_goal_end_at_the_landing_without_a_tier_verdict() {
 #[test]
 fn a_finished_goal_closes_lands_and_reports_its_finish() {
     let report = report_at_landing(tasks::End::Finished {
-        result: tasks::TaskResult::Report { words: b"Delivered one file.".as_slice().into() },
+        result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Delivered one file.".as_slice().into() },
         cancel_delegates: false,
     });
     assert!(report.ends_with("The goal's finish:\n  Delivered one file.\n"), "{report}");
@@ -805,7 +812,7 @@ fn a_closer_lands_after_its_close_job_finds_no_hook() {
     super::close_change::finish_with(&mut world, &job, br#"{"settled":[],"hook":"none"}"#);
     let landing = wait_landing(&mut world, closer);
     assert!(matches!(&ended(&world, close).expect("close ended").phase,
-        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words }))
+        tasks::Phase::Ended(tasks::Ending::Done(tasks::TaskResult::NoChange { words , .. }))
         if words.as_ref() == b"Nothing to settle."
     ));
     assert_eq!(row(&world, landing).branch.as_ref(), branch.as_ref());
@@ -941,6 +948,7 @@ fn a_goal_reads_the_resolution_under_its_closers_conflicting_landing() {
         &mut world,
         &resolver,
         tasks::TaskResult::Change {
+            raised: Box::new([]),
             title: tasks::ChangeTitle::new(b"Resolved closer landing".as_slice().into()),
             connector: 0,
             kind: 2,
@@ -980,6 +988,7 @@ fn a_closers_landing_held_escalates_to_the_goal() {
             &mut world,
             &repair,
             tasks::TaskResult::Change {
+                raised: Box::new([]),
                 title: tasks::ChangeTitle::new(b"Repair".as_slice().into()),
                 connector: 0,
                 kind: 2,
@@ -1636,7 +1645,7 @@ fn a_failed_log_read_reads_unknown() {
     let output = core::str::from_utf8(result_words(&world, closer)).expect("report UTF-8");
     assert!(output.ends_with(&format!("CI selection:\n- pull request #{pull}: unknown\n")), "{output}");
     let words = result_words(&world, closer).into();
-    finish_run(&mut world, &goal, tasks::TaskResult::Report { words });
+    finish_run(&mut world, &goal, tasks::TaskResult::Report { raised: Box::new([]), words });
     wait_ended(&mut world, goal.task);
     world.advance_ticks(300);
     world.close();

@@ -531,7 +531,7 @@ impl Story {
             run.attempt,
             6,
             jig_domain_tasks::End::Finished {
-                result: jig_domain_tasks::TaskResult::Report { words: report.as_slice().into() },
+                result: jig_domain_tasks::TaskResult::Report { raised: Box::new([]), words: report.as_slice().into() },
                 cancel_delegates: false,
             },
             temper_engine_domain::Parts::none(),
@@ -549,6 +549,7 @@ impl Story {
         assert_eq!(
             task.phase,
             jig_domain_tasks::Phase::Ended(jig_domain_tasks::Ending::Done(jig_domain_tasks::TaskResult::Report {
+                raised: Box::new([]),
                 words: report.as_slice().into()
             },))
         );

@@ -119,6 +119,7 @@ fn person_and_role_reports_at_the_bounds_are_answerable() {
                 );
             }
             let result = TaskResult::Report {
+                raised: Box::new([]),
                 words: vec![b'x'; usize::try_from(words).expect("result bound fits usize")].into_boxed_slice(),
             };
             assert_eq!(
@@ -144,7 +145,7 @@ fn a_persons_zero_word_verdict_is_answered_by_its_code() {
     new.contract =
         Contract::Verdict { choices: Box::new([Verdict { fields: Box::new([]), code: 2, words: 0, followups: 0 }]) };
     assert_eq!(world.make(PERSON_PARTY, vec![new]), Reply::Made(vec![1]));
-    let result = TaskResult::Verdict { fields: Box::new([]), code: 2, words: Box::new([]) };
+    let result = TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 2, words: Box::new([]) };
     assert_eq!(
         response(&mut world, |reply_to| Event::AnswerPerson { reply_to, task: 1, person: 10, result: result.clone() }),
         Reply::Done
@@ -195,7 +196,7 @@ fn a_person_task_is_taken_handed_back_and_answered() {
             reply_to,
             task: 1,
             person: 11,
-            result: TaskResult::Verdict { fields: Box::new([]), code: 3, words: Box::new([]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 3, words: Box::new([]) },
         }),
         Reply::Refused(_)
     ));
@@ -204,7 +205,7 @@ fn a_person_task_is_taken_handed_back_and_answered() {
             reply_to,
             task: 1,
             person: 11,
-            result: TaskResult::Verdict { fields: Box::new([]), code: 2, words: Box::new([1]) },
+            result: TaskResult::Verdict { raised: Box::new([]), fields: Box::new([]), code: 2, words: Box::new([1]) },
         }),
         Reply::Done
     );
@@ -232,7 +233,7 @@ fn a_direct_person_task_accepts_only_its_addressees_answer() {
             reply_to,
             task: 1,
             person: 11,
-            result: TaskResult::Report { words: Box::new([1]) },
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
         }),
         Reply::Refused(_)
     ));
@@ -241,7 +242,7 @@ fn a_direct_person_task_accepts_only_its_addressees_answer() {
             reply_to,
             task: 1,
             person: 10,
-            result: TaskResult::Report { words: Box::new([1]) },
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) },
         }),
         Reply::Done
     );
@@ -488,7 +489,7 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
             reply_to,
             task: 2,
             person: 10,
-            result: TaskResult::Report { words: Box::new([1]) }
+            result: TaskResult::Report { raised: Box::new([]), words: Box::new([1]) }
         }),
         Reply::Done
     );
@@ -496,7 +497,11 @@ fn person_stall_news_and_the_result_keep_room_before_ordinary_words() {
     let inbox = &world.record(1).inbox;
     assert_eq!(inbox.len(), 2);
     assert!(inbox.iter().any(|word| word.kind == tasks::MessageKind::PersonStalled { task: 2 }));
-    assert!(inbox.iter().any(|word| word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report)));
+    assert!(
+        inbox
+            .iter()
+            .any(|word| word.kind == tasks::MessageKind::Result(tasks::ResultKind::Report { raised: Box::new([]) }))
+    );
 }
 
 #[test]
