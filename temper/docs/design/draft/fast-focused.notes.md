@@ -31,8 +31,9 @@ The reasons behind `fast-focused.md`, from a chat with the user, 2026-12-16 (tas
   user's to sign, and `skein/docs/development/world-costs.md` left `skein-heap`'s for them with its numbers.
   With temper's measurement (−180 G), theirs, 12-16: "skein-heap override approved". It lands with the draft.
 - **The open questions, theirs, 12-16:** "I'll take the goals recommendation by default, possibly handled by
-  you on my behalf". The draft's recommendations became its text (4.1, 4.4, 4.8 and 7), and the chat that
-  wrote it answers the goals' calls on them for the user; what the figures may still raise is section 7.
+  you on my behalf". The draft's recommendations became its text (`temper/docs/design/draft/fast-focused.md`,
+  4.1, 4.4, 4.8 and 7), and the chat that wrote it answers the goals' calls on them for the user; what the
+  figures may still raise stays open in the draft's last section.
 - **Instructions, not seconds:** the measurements shared a busy worker, whose seconds moved and whose counts
   did not; the draft's figures are counts, and seconds are counts at main's rate on the gate's builder.
 - **Prepared, not generated:** the user's "possibly 'rendered' statically when it makes sense". The draft
