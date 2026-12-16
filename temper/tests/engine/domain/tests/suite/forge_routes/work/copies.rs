@@ -1743,7 +1743,7 @@ fn finish_is_placed_only_with_kind_five_and_keeps_the_offer_replaced_while_waiti
             "finish: {delegate:?}, job={:?}, worker={:?}, refusal={:?}",
             task.map(|row| (&row.phase, &row.run().expect("hosted fixture").invalid_result)),
             core.fleet.channel_worker(capable),
-            job.and_then(|job| core.fleet.job_refusal(Token::new(job), bound))
+            job.and_then(|job| core.fleet.job_refusal(Token::new(job), bound, None))
         );
     };
     assert_eq!(job.kind, bound.kind);

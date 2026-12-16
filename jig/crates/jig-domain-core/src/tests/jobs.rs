@@ -702,6 +702,7 @@ fn start_job(core: &mut Core, limits: &Limits, attempt: u64) {
             attempt: Token::new(attempt),
             workstream: 1,
             job: payload,
+            worker: None,
             adopt: false,
         },
     ));
@@ -823,6 +824,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
             attempt: busy,
             workstream: 9,
             job: bound(),
+            worker: None,
             adopt: false,
         },
         &mut out,

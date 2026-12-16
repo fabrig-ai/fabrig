@@ -11,7 +11,7 @@ use crate::{Core, Limits, Output, routing::Work};
 impl Core {
     pub(crate) fn job_available(&self, task: u64, kind: u32) -> bool {
         let Some(job) = self.config.job_declaration(kind) else { return false };
-        self.fleet.job_available(Token::new(task), job)
+        self.fleet.job_available(Token::new(task), job, None)
     }
 }
 

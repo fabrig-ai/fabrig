@@ -168,7 +168,15 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
             };
             let workstream = job.workstream;
             link.jobs.insert(task, job).expect("one assembled job per claim");
-            fleet::Event::StartJob { reply_to: ReplyTo::new(run), run, attempt, workstream, job: bound, adopt: false }
+            fleet::Event::StartJob {
+                reply_to: ReplyTo::new(run),
+                run,
+                attempt,
+                workstream,
+                job: bound,
+                worker: None,
+                adopt: false,
+            }
         }
     })
 }

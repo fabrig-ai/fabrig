@@ -183,6 +183,8 @@ pub enum Event {
         attempt: Token,
         workstream: u64,
         job: jig_domain_link::JobBound,
+        /// The job's worker position, or none for any host (jig/docs/design/domain/engine/fleet.md, 2).
+        worker: Option<u32>,
         adopt: bool,
     },
     /// Pass a named message and its label and words to the live host.

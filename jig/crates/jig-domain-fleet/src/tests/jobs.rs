@@ -5,7 +5,7 @@ use jig_domain_link::{JobBound, JobKind};
 const JOB: JobBound = JobBound { kind: JobKind(7), spec: 4, result: 8, deadline: Duration::from_secs(3) };
 
 fn job(run: Token, attempt: Token, bound: JobBound, adopt: bool) -> Event {
-    Event::StartJob { reply_to: to(attempt), run, attempt, workstream: 1, job: bound, adopt }
+    Event::StartJob { reply_to: to(attempt), run, attempt, workstream: 1, job: bound, worker: None, adopt }
 }
 
 fn worker(h: &mut Harness, channel: Token, jobs: Box<[JobBound]>) {
@@ -184,17 +184,20 @@ fn job_refusals_follow_worker_settings_before_the_engine_not_channel_tokens() {
     use crate::{JobRefusal, JobShort, JobShortfall, job_short};
     let engine = ENGINE;
     let mut h = Harness::with_own_worker(Limits { engine_slots: 2, ..LIMITS }, fixtures::needs());
-    assert_eq!(h.domain.job_refusal(R1, JOB), None, "engine not yet admitted");
+    assert_eq!(h.domain.job_refusal(R1, JOB, None), None, "engine not yet admitted");
     greet(&mut h, engine, OWN_POSITION, Box::new([]));
     let offered = JobBound { deadline: Duration::from_secs(2), ..JOB };
     greet(&mut h, C1, 1, Box::new([]));
     greet(&mut h, C2, 0, Box::new([offered]));
-    assert_eq!(h.domain.job_refusal(R1, JOB), Some(JobRefusal { worker: Some(1), short: job_short(&[offered], JOB) }));
+    assert_eq!(
+        h.domain.job_refusal(R1, JOB, None),
+        Some(JobRefusal { worker: Some(1), short: job_short(&[offered], JOB) })
+    );
     let missing = Some(JobShortfall { why: JobShort::Kind, figures: None });
     h.step(Event::Paused { channel: C2, state: jig_domain_link::PauseState::Paused });
-    assert_eq!(h.domain.job_refusal(R1, JOB), Some(JobRefusal { worker: Some(2), short: missing }));
+    assert_eq!(h.domain.job_refusal(R1, JOB, None), Some(JobRefusal { worker: Some(2), short: missing }));
     h.step(Event::Draining { channel: C1 });
-    assert_eq!(h.domain.job_refusal(R1, JOB), Some(JobRefusal { worker: None, short: missing }));
+    assert_eq!(h.domain.job_refusal(R1, JOB, None), Some(JobRefusal { worker: None, short: missing }));
 }
 
 #[test]

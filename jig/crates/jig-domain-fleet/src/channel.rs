@@ -94,6 +94,11 @@ impl Channel {
         }
     }
 
+    /// Whether this channel is admitted at the requested worker position, if one is given.
+    pub(crate) fn at_worker(&self, worker: Option<u32>) -> bool {
+        worker.is_none() || self.worker == worker
+    }
+
     /// Worker to name in an answer or job refusal; the engine's host is anonymous there.
     pub(crate) fn external_worker(&self) -> Option<u32> {
         match self.kind {
@@ -485,7 +490,7 @@ pub(crate) fn probe(
     for (_, &id) in &domain.tokens {
         let channel = domain.channels.get(id).expect("connected host");
         let free = channel.slots.saturating_sub(channel.hosts.len());
-        if (worker.is_some() && channel.worker != worker)
+        if !channel.at_worker(worker)
             || !channel.sources.ready()
             || free == 0
             || channel.draining
@@ -554,12 +559,17 @@ fn takes_jobs(channel: &Channel) -> bool {
     !(channel.draining || channel.shutting_down || channel.paused() || channel.mismatched)
 }
 
-pub(crate) fn job_refusal(domain: &Domain, run: Token, job: jig_domain_link::JobBound) -> Option<JobRefusal> {
+pub(crate) fn job_refusal(
+    domain: &Domain,
+    run: Token,
+    job: jig_domain_link::JobBound,
+    worker: Option<u32>,
+) -> Option<JobRefusal> {
     let mut first = None;
     let mut earliest = u64::MAX;
     for (_, &id) in &domain.tokens {
         let channel = domain.channels.get(id).expect("connected channel");
-        if !takes_jobs(channel) {
+        if !channel.at_worker(worker) || !takes_jobs(channel) {
             continue;
         }
         let short =
@@ -576,18 +586,20 @@ pub(crate) fn job_refusal(domain: &Domain, run: Token, job: jig_domain_link::Job
     first
 }
 
-/// Jobs use declared bounds and room alone (jig/docs/design/domain/engine/executors.md, 5).
+/// A job uses declared bounds and room on its eligible channels (jig/docs/design/domain/engine/fleet.md, 2).
 pub(crate) fn choose_job(
     domain: &Domain,
     run: Token,
     workstream: u64,
     job: jig_domain_link::JobBound,
+    worker: Option<u32>,
 ) -> Option<Id<Channel>> {
     let mut best = None;
     for (_, &id) in &domain.tokens {
         let channel = domain.channels.get(id).expect("connected channel");
         let free = channel.slots.saturating_sub(channel.hosts.len());
-        if free == 0
+        if !channel.at_worker(worker)
+            || free == 0
             || !takes_jobs(channel)
             || channel.untranslated.as_slice().contains(&run)
             || job_short(&channel.jobs, job).is_some()

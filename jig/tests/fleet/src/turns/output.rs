@@ -73,6 +73,7 @@ impl World {
             attempt: ATTEMPT,
             workstream: 1,
             job: JOB,
+            worker: None,
             adopt: true,
         });
         self.step(Event::Loaded);

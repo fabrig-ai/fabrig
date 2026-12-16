@@ -54,10 +54,10 @@ pub fn waiting(core: &Core, row: &tasks::TaskRecord) -> Option<TaskRunWait> {
 fn job_wait(core: &Core, task: u64, kind: u32) -> Option<TaskRunWait> {
     let Some(job) = core.config.job_declaration(kind) else { return Some(TaskRunWait::Host) };
     let run = skein_lib::Token::new(task);
-    if core.fleet.job_available(run, job) {
+    if core.fleet.job_available(run, job, None) {
         return None;
     }
-    let Some(refusal) = core.fleet.job_refusal(run, job) else { return Some(TaskRunWait::Host) };
+    let Some(refusal) = core.fleet.job_refusal(run, job, None) else { return Some(TaskRunWait::Host) };
     Some(TaskRunWait::Refused(TaskWaitRefused::Job { kind, refusal }))
 }
 
