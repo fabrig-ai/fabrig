@@ -213,6 +213,7 @@ forge, temper adds:
   - `domain/forge/releases.md`: a task's release: it finds first, and each failure's account.
   - `domain/forge/judgement.md`: a check's judgement: passed, refused, the runner's or broke, and whether a project's checks can flake.
   - `domain/forge/topics.md`: topics and landings as news.
+  - `domain/forge/warm-jobs.md`: each landing branch followed, and a warm job sent to each worker at each move, with its catch-up, failures and the bases told.
   - `domain/forge/updates.md`: lazy, mechanical updates.
   - `domain/forge/adoption.md`: adopting repositories, rules, workflows and landing branches.
   - `domain/forge/adoption-connection.md`: a forge's connection, access state and removal.

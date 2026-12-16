@@ -1,10 +1,11 @@
 # Workers
 
-2026-11-16. The Deployment frame's Workers tab, `Builders { project }`
-(`settings.md`, 1): the workers as settings (jig's
-`domain/engine/workers.md`; `../../draft/config.md`, 6.7), each with
-its places and whether it is up, and for an owner the acts that add,
-change and remove one. The word on the page is "worker"; the code's
+2026-11-16, revised 2026-12-16 for each worker's bases
+(`../../draft/warm-bases.md`, 5.2). The Deployment frame's Workers tab,
+`Builders { project }` (`settings.md`, 1): the workers as settings
+(jig's `domain/engine/workers.md`; `../../draft/config.md`, 6.7), each
+with its places, whether it is up and the bases it keeps, and for an
+owner the acts that add, change and remove one. The word on the page is "worker"; the code's
 stays host, and the page's `Builders`.
 
 ## 1. The tab
@@ -25,6 +26,18 @@ stays host, and the page's `Builders`.
   while its host drains, else "Up since TIME" while it is linked, else
   "Down since TIME", else "Down", TIME as the page's times are
   (`../view.md`). With none, `.empty`, "No worker is added yet.".
+- **Each worker's bases,** from the forge's subject `bases`
+  (`../../domain/forge/warm-jobs.md`, section 7), watched beside the
+  document while the tab is open, for the same people: under a
+  worker's line, in `small`, a line for each of its rows, in the
+  subject's order: "OWNER/NAME at HEAD", HEAD the base's head's first 8
+  hexadecimal digits, or "OWNER/NAME, no base" where it keeps none;
+  then, where the row has a last failure, " · failed at HEAD TIME:
+  WHY", HEAD the head it failed at, TIME as the page's times are and
+  WHY its words. A worker with no row has no such line. Until the
+  subject is read, no base line, claiming nothing; a cut subject ends
+  the section with "Some bases aren’t shown.". A worker withdrawn has
+  no line, and so none of its bases.
 - **An owner's acts on a line:** a field whose accessible name is
   "Places for WORKER", holding its places, with "Change", off until the
   field holds another count from 1; and "Remove", but on the worker with
@@ -57,11 +70,18 @@ stays host, and the page's `Builders`.
   one withdrawn and the box's, drawn as 1 says, for an owner and for a
   member; a press's `ChangeSettings` item for a change of places, a
   removal and an add over a free and a withdrawn number; a *linked*
-  refusal's words under its line.
+  refusal's words under its line; the subject `bases` watched while the
+  tab is open and left with it; a worker with a base, one with a base
+  and a last failure, one with a failure and no base, and one with
+  neither, drawn as 1 says, before the subject is read and once it is,
+  and a cut subject's line.
 - **The client world's story** (`tests/client`): an owner adds a worker on
   the tab, changes its places by the field's submit, reads the changed line
   again on a fresh load at the tab's address, and removes it. Each act sends
   one `ChangeSettings` against the revision it read, and the fresh load sends
-  none and reads the same revision. The tab has no browser story: it holds
+  none and reads the same revision. A second story: an owner opens the tab
+  on a deployment whose worker keeps a base and whose last warm there
+  failed, and reads the base's line with its failure, as the engine serves
+  the subject `bases`. The tab has no browser story: it holds
   nothing a browser alone shows, a field's Enter being its submit binding, the
   view's (`../web/testing.md`, 6).

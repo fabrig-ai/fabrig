@@ -246,6 +246,7 @@ smith's are smith's.
 | hint | a webhook delivery's word that something changed: the forge reads sooner, and believes only what it reads (forge/keeping-up.md, 2) |
 | checks | a repository's own checks, its `.temper/hooks/deliver` and `finish`, which a run runs before it delivers (agent/charter.md, 4); for a repository without CI, those it is adopted with, each a gate (forge/change/gates.md, 1) |
 | checkout | a run's workspace on a worker: the repositories' git trees side by side, cached by workstream (worker/checkouts.md) |
+| base, warm job | a worker's work tree of a repository at its landing branch's head, with what its `warm` hook built, and the job the engine sends each worker at each move of that branch to bring it there (worker/bases.md; forge/warm-jobs.md) |
 | merge in progress | a checkout that starts with the base merged into the change's branch, its conflicts left for a resolution (worker/checkouts.md) |
 | push | temper's delivery: the tree the run checked, committed and pushed as a fast-forward, never forced (agent/README.md, section 5) |
 | git identity | a forge's token and commit author for git, one per forge, one of temper's application credentials (`../protocol/credentials-git-identities.md`, section 1) |
