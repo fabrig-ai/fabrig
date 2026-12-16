@@ -23,6 +23,7 @@ be read, it warns:
 Each sized tree's STATUS.md must match status.py's fixed page in both modes.
 Exit 0 clean, 1 findings, 2 usage or git failure.
 """
+import bisect
 import collections
 import fnmatch
 import importlib.util
@@ -107,6 +108,15 @@ class Tree:
         self.moves = {}
         self.docs = None
 
+    @property
+    def docs(self):
+        return self._docs
+
+    @docs.setter
+    def docs(self, docs):
+        # Assign the list whole: the name index below follows assignments, not edits in place.
+        self._docs, self._named = docs, None
+
     def heading_numbers(self, rel):
         if rel not in self.headings:
             try:
@@ -139,6 +149,16 @@ class Tree:
         if self.docs is None:
             self.docs = sorted((rel for rel, _ in walk(self.root, every_md=True)), key=document_order)
         return self.docs
+
+    def named(self, name):
+        """The Markdown paths whose last component is name, in markdown()'s order."""
+        docs = self.markdown()
+        if self._named is None:
+            named = collections.defaultdict(list)
+            for rel in docs:
+                named[os.path.basename(rel)].append(rel)
+            self._named = named
+        return self._named.get(name, [])
 
 
 def document_order(path):
@@ -244,7 +264,8 @@ def suffix_candidates(tree, tok, home):
     t = tok
     while t.startswith(("../", "./")):
         t = t[3:] if t.startswith("../") else t[2:]
-    hits = [d for d in tree.markdown() if d == t or d.endswith("/" + t)]
+    # Either test implies d's last component is t's, so only those paths can match.
+    hits = [d for d in tree.named(os.path.basename(t)) if d == t or d.endswith("/" + t)]
     docs = [d for d in hits if "/docs/" in d or d.startswith("docs/")]
     same = [d for d in docs if home and d.startswith(home + "/")]
     if same:
@@ -379,6 +400,24 @@ def position_at(rel, marks, offset):
     return Position(rel, ln, col + offset - at)
 
 
+ITS = re.compile(r"\bits\s*[`\[]*$", re.IGNORECASE)
+# A list item's bold label up to the token: `- **`, `1. **`.
+ITEM_BEFORE = re.compile(r"^(?:[-*+]|\d+\.)\s+\*\*`?$")
+
+
+def ends_with_its(text, end):
+    """Whether ITS.search(text[:end]) matches, read over the end alone that a match can span.
+
+    A match is `its` and then whitespace, backticks and brackets alone (\\s and str.isspace
+    agree), so it starts three characters before that trailing run, with one character more
+    for its word boundary.
+    """
+    run = end
+    while run and (text[run - 1].isspace() or text[run - 1] in "`["):
+        run -= 1
+    return ITS.search(text[max(0, run - 4):end]) is not None
+
+
 def external_section(pre):
     """A bare section attributed to a possessive, RFC or immediately preceding path."""
     return bool(re.search(r"(\bits|\btheir|['’]s|\bthat|\bthis|\bRFC \d+,?)$", pre, re.IGNORECASE)
@@ -386,7 +425,8 @@ def external_section(pre):
                 or re.search(r"\.md`?\)?,?\s*$", pre))
 
 
-def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None, logical=None):
+def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None, logical=None,
+              paths_only=False):
     """Yield every reading used by check_file, with physical spans and resolutions.
 
     A path reading includes its following section numbers. Bare readings and status
@@ -394,13 +434,28 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
     Readings distinguish self, sentence, list-item and same-name candidates.
     Link metadata covers its label and its query/anchor suffix separately.
     Optional section patterns let consumers broaden readings; check_file uses the defaults.
+    paths_only yields the path readings alone, the same as without it.
     """
-    is_status = rel.endswith(".status.md")
+    is_status = rel.endswith(".status.md") and not paths_only
     self_doc = doc_of_status(rel)
     by_step, seen_label = False, False
     for text, marks in logical if logical is not None else logical_lines(lines, rel, is_code):
+        if is_code and ".md" not in text:
+            # Code yields path readings alone, each a token ending in .md.
+            continue
+        # Marks are in offset order: the one an offset falls in is found by bisection,
+        # as position_at and line_at find it by a scan.
+        starts = [mark[0] for mark in marks]
+
+        def mark_at(offset):
+            return marks[max(bisect.bisect_right(starts, offset) - 1, 0)]
+
         def pos(offset):
-            return position_at(rel, marks, offset)
+            at, ln, col = mark_at(offset)
+            return Position(rel, ln, col + offset - at)
+
+        def line_of(offset):
+            return mark_at(offset)[1]
 
         def numbers(match, group, offset, targets):
             return tuple(Number(m.group(), pos(offset + match.start(group) + m.start()),
@@ -413,18 +468,22 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
             prefix = text[:first_label.start()] if first_label else text
             by_step = by_step or "By step" in prefix
             seen_label = first_label is not None
-        spans, masked = [], text
+        # A logical text can be a whole file (extra readings in move.py): each span reads
+        # the text around it by offset, never copying what comes before it.
+        spans, blanked = [], []
         if not is_code:
             for m in LINK.finditer(text):
                 target = m.group(2)
                 if re.match(r"^[a-z]+:", target):
                     continue
                 if target.startswith("#"):
+                    if paths_only:
+                        continue
                     # Local anchors do not take part in the gate's path/section checks.
                     # Expose their coordinates to consumers that move the heading.
                     link = Link(m.group(1), pos(m.start(1)), pos(m.end(1)), target,
                                 pos(m.start(2)), pos(m.end(2)))
-                    yield Citation("anchor", rel, line_at(marks, m.start()), m.group(0), "",
+                    yield Citation("anchor", rel, line_of(m.start()), m.group(0), "",
                                    pos(m.start(2)), pos(m.start(2)), rel, "local-anchor", None,
                                    (), (), link, (Reading(rel, "local-anchor"),))
                     continue
@@ -432,36 +491,42 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
                 if tok:
                     link = Link(m.group(1), pos(m.start(1)), pos(m.end(1)), target[len(tok):],
                                 pos(m.start(2) + len(tok)), pos(m.end(2)))
-                    spans.append((m.start(), m.end(), tok, text[m.end():], m.start(2), link))
-                masked = masked[: m.start()] + " " * (m.end() - m.start()) + masked[m.end():]
+                    spans.append((m.start(), m.end(), tok, m.start(2), link))
+                blanked.append(m.span())
+        masked, kept = [], 0
+        for a, b in blanked:
+            masked += [text[kept:a], " " * (b - a)]
+            kept = b
+        masked = "".join(masked) + text[kept:]
         for m in MD_TOKEN.finditer(masked):
             if "://" not in text[max(0, m.start() - 10): m.start() + 1]:
-                spans.append((m.start(), m.end(), m.group(1), text[m.end():], m.start(1), None))
-        spans.sort()
+                spans.append((m.start(), m.end(), m.group(1), m.start(1), None))
+        # Starts are distinct: a token can't start in a blanked link.
+        spans.sort(key=lambda span: span[0])
         covered, resolved, explicit_owners = [], [], []
         item_target = None
-        for start, end, tok, after, token_start, link in spans:
+        for start, end, tok, token_start, link in spans:
             if "<" in tok or "*" in tok or tok.startswith("http") or (is_code and not tok.endswith(".md")):
                 continue
-            before = text[:start]
-            ln = line_at(marks, start)
+            ln = line_of(start)
             ctx = text[max(0, start - 60): end + 60].strip()
             owner, nums, targets = None, (), ()
-            if OUTSIDE.search(before[-50:]):
+            if OUTSIDE.search(text[max(0, start - 50):start]):
                 res, how = None, "outside"
             else:
-                om = OWNER.search(before[-40:])
+                om = OWNER.search(text[max(0, start - 40):start])
                 owner = om.group(1).lower() if om else None
                 if owner:
                     explicit_owners.append((start, owner))
-                elif re.search(r"\bits\s*[`\[]*$", before, re.IGNORECASE):
-                    sentence = before.rfind(". ") + 2
+                elif ends_with_its(text, start):
+                    sentence = text.rfind(". ", 0, start) + 2
                     owners = [o for st, o in explicit_owners if st >= sentence]
                     owner = owners[-1] if owners else None
                 res, how = resolve(tree, rel, tok, owner, is_code)
             if res is not None:
                 resolved.append((start, res))
-                if re.match(r"^(?:[-*+]|\d+\.)\s+\*\*`?$", before) and re.match(r"^`?:\*\*", after):
+                after = text[end:]
+                if ITEM_BEFORE.match(text, 0, start) and re.match(r"^`?:\*\*", after):
                     item_target = res
                 sm = (section_pattern or SECTION_AFTER).match(after) if not re.match(r":\d", after) else None
                 if sm and res.endswith(".md") and not DATE.match(sm.group(1)):
@@ -475,8 +540,8 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
                             base = os.path.basename(tok)
                             home = owner or tree_of(rel)
                             prefix = f"{home}/docs/" if home else "docs/"
-                            targets += [doc for doc in tree.markdown() if os.path.basename(doc) == base
-                                        and doc.startswith(prefix) and doc not in targets]
+                            targets += [doc for doc in tree.named(base)
+                                        if doc.startswith(prefix) and doc not in targets]
                         nums = numbers(sm, 1, end, targets)
             readings = tuple(Reading(t, how if i == 0 else "same-name") for i, t in enumerate(targets))
             if not nums and res:
@@ -484,7 +549,7 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
                 readings = tuple(Reading(t, how) for t in paths)
             yield Citation("path", rel, ln, ctx, tok, pos(token_start), pos(token_start + len(tok)),
                            res, how, owner, nums, tuple(targets), link, readings)
-        if is_code:
+        if is_code or paths_only:
             continue
         for m in (bare_pattern or BARE_SECTION).finditer(text):
             if any(a <= m.start() < b for a, b in covered):
@@ -499,13 +564,13 @@ def citations(tree, rel, lines, is_code, bare_pattern=None, section_pattern=None
             if item_target and item_target not in targets:
                 targets.append(item_target)
                 readings.append(Reading(item_target, "list-item"))
-            yield Citation("section-self", rel, line_at(marks, m.start()),
+            yield Citation("section-self", rel, line_of(m.start()),
                            text[max(0, m.start() - 80): m.end() + 40].strip(), None,
                            pos(m.start()), pos(m.end()), None, "bare", None,
                            numbers(m, 2, 0, targets), tuple(targets), None, tuple(readings))
         if is_status and not by_step:
             for m in status_label_matches(rel, text):
-                yield Citation("status-label", rel, line_at(marks, m.start()),
+                yield Citation("status-label", rel, line_of(m.start()),
                                text[max(0, m.start() - 20): m.end() + 80].strip(), None,
                                pos(m.start()), pos(m.end()), self_doc, "status", None,
                                numbers(m, 1, 0, [self_doc]), (self_doc,), None,
