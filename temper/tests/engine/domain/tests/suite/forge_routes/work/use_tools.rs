@@ -393,10 +393,10 @@ fn modelled_way() -> String {
 
 fn model_at(effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
-        main: tasks::ModelEffort { model: 0, effort: Some(effort), speed: None },
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(effort), speed: None }),
         later: None,
         account: None,
-        subagents: Box::new([]),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -799,10 +799,10 @@ fn a_goal_in_a_way_cannot_supply_a_roles_start_members() {
 
 fn llm_choice(model: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
-        main: tasks::ModelEffort { model, effort: Some(0), speed: None },
+        main: Some(tasks::ModelEffort { model, effort: Some(0), speed: None }),
         later: None,
         account: None,
-        subagents: Box::new([]),
+        subagents: Some(Box::new([])),
     }
 }
 

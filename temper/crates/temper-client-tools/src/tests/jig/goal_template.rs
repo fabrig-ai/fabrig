@@ -24,10 +24,13 @@ pub(super) fn goal_me() -> c::Me {
     let mut subagents = List::with_capacity(1);
     subagents.push(f::model_effort(b"gpt-6.1-sol", Some(b"medium"))).unwrap();
     draft.llm = Some(c::LlmChoice {
-        later: Some(c::LlmLater { main: f::model_effort(b"later-model", Some(b"high")), subagents: subagents.clone() }),
+        later: Some(c::LlmLater {
+            main: Some(f::model_effort(b"later-model", Some(b"high"))),
+            subagents: Some(subagents.clone()),
+        }),
         account: None,
-        main: f::model_effort(b"gpt-6.1-sol", Some(b"high")),
-        subagents,
+        main: Some(f::model_effort(b"gpt-6.1-sol", Some(b"high"))),
+        subagents: Some(subagents),
     });
     draft.resources = List::with_capacity(1);
     draft.resources.push(c::Symbol { connector: 1, symbol: 1 }).unwrap();

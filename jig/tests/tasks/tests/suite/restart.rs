@@ -868,7 +868,7 @@ fn retained_llm_choices_must_fit_the_configured_executor_models() {
         for row in &mut rows {
             if let Stored::Live(row) = row {
                 row.agent_mut().expect("agent fixture").llm =
-                    Some(LlmChoice { later: None, account: None, main, subagents: Box::new([]) });
+                    Some(LlmChoice { later: None, account: None, main: Some(main), subagents: Some(Box::new([])) });
             }
         }
         let mut domain = jig_tasks_world::domain(&LIMITS, 49);

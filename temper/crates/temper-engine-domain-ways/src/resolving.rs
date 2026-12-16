@@ -1,4 +1,4 @@
-//! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/README.md, 3–6).
+//! Resolve a judged way once, before the creation that records it (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 4–6).
 pub(crate) mod landing;
 pub use landing::{ChangeResolving, CharterNames, loosens};
 mod offer;
@@ -139,6 +139,7 @@ pub fn resolve(input: &Resolving<'_>, way: &Way) -> Result<Resolved, Unresolved>
                 template,
                 delegates: delegates.into_boxed(),
                 gathers: row.gathers.clone(),
+                kinds: kinds(&row.executor),
                 parameters: recipe_parameters.into_boxed(),
             })
             .expect("the reader bounds the recipes");
@@ -187,12 +188,20 @@ pub fn resolve_chat(input: &Resolving<'_>, chat: &Recipe) -> Result<Resolved, Un
                 template,
                 delegates: Box::default(),
                 gathers: None,
+                kinds: kinds(&chat.executor),
                 parameters,
             }]),
         },
         start: chat.name.clone(),
         approvals: Box::default(),
     })
+}
+
+fn kinds(executor: &Executor) -> Box<[u16]> {
+    match executor {
+        Executor::Change => Box::new([2]),
+        Executor::Agent { .. } | Executor::Person | Executor::Gathering => Box::default(),
+    }
 }
 
 fn classes(input: &Resolving<'_>, way: &Way) -> Box<[u8]> {

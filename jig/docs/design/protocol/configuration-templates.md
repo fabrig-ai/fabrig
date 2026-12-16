@@ -46,10 +46,13 @@
   - the LLM choice: none, for the first of the charter's models each run
     can use (`../domain/accounts-uses.md`, 1.3); or a main model
     with its effort and its speed, and the models its run's sub-agents may use, each
-    with an effort and a speed (`../domain/tasks/README.md`, section 3), and optionally
+    with an effort and a speed (`../domain/tasks/models.md`, section 1), and optionally
     `later`, the same again for every run after its first activation's
     (`{"main": ..., "sub_agents": [...], "later": {"main": ...,
-    "sub_agents": [...]}}`). It names no account;
+    "sub_agents": [...]}}`), each of the four left out to leave that
+    member to the task's charter at each run (`../domain/tasks/models.md`, 7),
+    `"sub_agents": []` naming none. A choice leaving every member is
+    none, and a `later` leaving both is no `later`. It names no account;
   - the cadence: none, or, for a template whose `ended_by` is
     `standing`, an anchor and a period, which the client fills into the
     task it makes unless the creator gives another
@@ -108,7 +111,7 @@
   policy's refuses the start.
   The effective executor must name a configured charter, or be chosen.
   A template's retained LLM choice must fit that executor: its main and
-  every sub-agent model, its `later`'s among them, must be allowed by a
+  every sub-agent model it names, its `later`'s among them, must be allowed by a
   named charter, each with an effort the model declares, or none only when
   it declares none, and a speed the model declares in that charter's
   resolution, `standard` or none, and a `later` only under a charter whose runs don't

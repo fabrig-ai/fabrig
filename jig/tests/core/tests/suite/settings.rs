@@ -249,8 +249,8 @@ fn make_collision_task(
     batch[0].llm = Some(people::LlmChoice {
         later: None,
         account: None,
-        main: people::ModelEffort { model: COLLISION_INDEX, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(people::ModelEffort { model: COLLISION_INDEX, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
     });
     world.send(root::Event::Engine(core::Event::Party(core::engine::party::In::Act {
         act: Box::new({
@@ -286,11 +286,12 @@ fn stored_choices_keep_the_deployments_model_when_a_release_adds_its_name() {
 
     let signed = sign_in(&mut world);
     let chosen = tasks::ModelEffort { model: COLLISION_INDEX, effort: Some(1), speed: None };
-    let task_choice = tasks::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([]) };
+    let task_choice =
+        tasks::LlmChoice { later: None, account: None, main: Some(chosen), subagents: Some(Box::new([])) };
     let mut template = world.domain.settings().template(1).expect("chat template").clone();
     let template_choice = tasks::LlmChoice {
-        subagents: Box::new([chosen]),
-        later: Some(tasks::LlmLater { main: chosen, subagents: Box::new([chosen]) }),
+        subagents: Some(Box::new([chosen])),
+        later: Some(tasks::LlmLater { main: Some(chosen), subagents: Some(Box::new([chosen])) }),
         ..task_choice.clone()
     };
     template.llm = Some(template_choice.clone());
@@ -1001,8 +1002,8 @@ fn live_tasks_with_llm_choices_the_newest_disallows_stay_and_are_all_counted() {
         batch[0].llm = Some(people::LlmChoice {
             later: None,
             account: None,
-            main: people::ModelEffort { model: 0, effort: None, speed: None },
-            subagents: Box::new([]),
+            main: Some(people::ModelEffort { model: 0, effort: None, speed: None }),
+            subagents: Some(Box::new([])),
         });
         let people::Reply::Outcome(people::Outcome::Created { first, .. }) = ask(&mut world, signed, key, chat) else {
             panic!("agent task")

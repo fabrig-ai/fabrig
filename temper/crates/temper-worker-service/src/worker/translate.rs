@@ -108,6 +108,7 @@ pub(crate) fn job_spec_to_domain(spec: v1::JobSpec) -> worker::JobSpec {
         finish: None,
         write: None,
         trial: None,
+        land: None,
         command: spec.command,
         request: spec.request,
         refusal: spec.refusal,
@@ -389,6 +390,8 @@ mod tests {
         body.push('é');
         let ask = worker::Ask::Admit {
             documents_parent: None,
+            merge_base: None,
+            finish_hook: false,
             claims: None,
             documents: None,
             tag: 17,
@@ -408,11 +411,12 @@ mod tests {
         };
         let record = worker_wire::ask_to_record(&ask).expect("bounded ask");
         let bytes = payload::ask(&record);
-        let v1::Ask::Admit(v1::Admit { offer: Some(facts), .. }) =
+        let v1::Ask::Admit(admit) =
             v1::Ask::decode(&v1::CEILINGS, &mut skein_lib::Reader::new(&bytes)).expect("ask decodes")
         else {
             panic!("offer ask")
         };
+        let facts = admit.offer.expect("offer facts");
         assert_eq!(&*facts.title, &title.as_bytes()[..title_len]);
         assert_eq!(&*facts.body, &body.as_bytes()[..body_len]);
         assert_eq!(facts.way.as_deref(), Some(b"land".as_slice()));

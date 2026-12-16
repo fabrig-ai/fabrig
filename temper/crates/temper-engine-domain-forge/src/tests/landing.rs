@@ -241,6 +241,8 @@ fn set_landing_phase(d: &mut Domain, task: u64, phase: policy::Phase) {
 
 fn landing_row(task: u64, phase: policy::Phase) -> LandingRow {
     LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -326,6 +328,7 @@ fn landing_candidate_uses_reverse_ancestry_and_waits_on_unknown() {
                 task: 61,
                 entry: 91,
                 heard: LandingHeard {
+                    push: PushHearing::Absent,
                     job: None,
                     outcomes: Box::new([]),
                     dependencies: Box::new([]),
@@ -442,7 +445,7 @@ fn landing_shared_gather_row((same, other_repository): (bool, bool)) {
     second.change = 52;
     second.repository.repository = repo.repository;
     if !same {
-        second.pull = 2;
+        second.pull = Some(2);
     }
     row.landing.members = Box::new([first, second]);
     restore_landing(&mut d, row);
@@ -453,6 +456,7 @@ fn landing_shared_gather_row((same, other_repository): (bool, bool)) {
             task: 61,
             entry: 91,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -537,6 +541,7 @@ fn busy_landing_gather() -> (Domain, Env<Limits>) {
             task: 61,
             entry: 91,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -711,7 +716,7 @@ pub(super) fn merge_landing_row(single: bool) -> LandingRow {
         left: None,
         change: fixtures::CHANGE,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(fixtures::HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(fixtures::HEAD),
@@ -750,6 +755,7 @@ fn landing_merge_evidence(single: bool) {
                 task: 61,
                 entry: 91,
                 heard: LandingHeard {
+                    push: PushHearing::Absent,
                     job: None,
                     outcomes: Box::new([]),
                     dependencies: Box::new([]),
@@ -857,7 +863,7 @@ fn turn_fixture() -> Domain {
         left: None,
         change: fixtures::CHANGE,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(fixtures::HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(fixtures::HEAD),
@@ -914,6 +920,7 @@ fn turn_rule(d: &mut Domain, branch: &[u8], sets: &[u8], enforce: bool) {
         enforce,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]),
     };
@@ -940,6 +947,7 @@ fn turn_reviews_at(d: &mut Domain, entry: u64, main: skein_forge::api::Commit) -
             task: 61,
             entry,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -1487,6 +1495,7 @@ fn landing_hearing_row((hint, fallback, elapsed, other, delay): (bool, u64, u64,
             task: 61,
             entry: 91,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -1543,7 +1552,7 @@ pub(super) fn member_landing_row(task: u64, gates: Box<[policy::GateProof]>) -> 
         left: None,
         change: fixtures::CHANGE,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(fixtures::HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(fixtures::HEAD),
@@ -2546,6 +2555,7 @@ fn committing_a_merge_drops_its_changes_review_facts_and_marks_the_wait_and_pane
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([]),
             approvals: Box::new([RuleApproval { role: 1, people: 1, freshness: JudgeFreshness::Exact }]),
         };
@@ -2664,6 +2674,7 @@ fn filtered_tree_key_refusals_keep_the_bound_and_measured_usage() {
                 task: 61,
                 entry: 91,
                 heard: LandingHeard {
+                    push: PushHearing::Absent,
                     job: None,
                     outcomes: Box::new([]),
                     dependencies: Box::new([]),
@@ -3143,6 +3154,7 @@ fn offer_gate_step(d: &mut Domain, clock: &Env<Limits>, task: u64, entry: u64) -
             task,
             entry,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -3313,6 +3325,7 @@ fn a_prepare_result_survives_a_busy_read_before_its_prefix_is_judged() {
             task: 61,
             entry: 91,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: prepared.clone(),
                 dependencies: Box::new([]),
@@ -3346,6 +3359,7 @@ fn preparing_landing() -> Domain {
 
 pub(super) fn preparing_heard(preparation: Option<policy::Preparation>) -> LandingHeard {
     LandingHeard {
+        push: PushHearing::Absent,
         job: None,
         outcomes: Box::new([]),
         dependencies: Box::new([]),
@@ -3520,6 +3534,7 @@ fn a_busy_landing_read_retries_before_the_hearing_fallback() {
             task: 61,
             entry: 91,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -4018,6 +4033,7 @@ fn begin_reporting_gate(d: &mut Domain, entry: u64) {
             task: 61,
             entry,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -4080,6 +4096,7 @@ fn step_regate_with_report(
             task,
             entry,
             heard: LandingHeard {
+                push: PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -4240,7 +4257,7 @@ fn regate_successor(d: &mut Domain, key: &ReceiptKey, regate: Option<Regate>) {
         left: None,
         change: 52,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 3,
+        pull: Some(3),
         head: Some(fixtures::HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(fixtures::HEAD),

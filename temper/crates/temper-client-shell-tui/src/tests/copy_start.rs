@@ -78,8 +78,8 @@ fn previewed_host() -> Host {
         template,
         choice: w::LlmChoice {
             account: None,
-            main: w::ModelEffort { model: name.into(), effort: Some(b"high".as_slice().into()), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(w::ModelEffort { model: name.into(), effort: Some(b"high".as_slice().into()), speed: None }),
+            subagents: Some(List::with_capacity(0)),
             later: None,
         },
     });

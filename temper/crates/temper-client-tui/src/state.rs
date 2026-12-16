@@ -231,6 +231,7 @@ pub enum PathPhase {
 pub enum Notice {
     Started { name: Box<[u8]> },
     Unknown { words: Box<[u8]> },
+    NoChange { task: u64 },
     SigningIn,
     Keys,
     PasteTooLong,

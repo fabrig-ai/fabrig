@@ -317,7 +317,7 @@ fn main_model(model: u8, effort: u8, speed: Option<&[u8]>) -> tasks::ModelEffort
 }
 
 fn main_choice(main: tasks::ModelEffort) -> tasks::LlmChoice {
-    tasks::LlmChoice { account: None, main, subagents: Box::new([]), later: None }
+    tasks::LlmChoice { account: None, main: Some(main), subagents: None, later: None }
 }
 
 #[test]
@@ -329,11 +329,11 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
     );
     let recipe = tasks::LlmChoice {
         account: None,
-        main: main_model(1, MEDIUM, Some(b"standard")),
-        subagents: Box::new([main_model(0, LOW, None)]),
-        later: Some(tasks::LlmLater { main: main_model(1, HIGH, None), subagents: Box::new([]) }),
+        main: Some(main_model(1, MEDIUM, Some(b"standard"))),
+        subagents: Some(Box::new([main_model(0, LOW, None)])),
+        later: Some(tasks::LlmLater { main: Some(main_model(1, HIGH, None)), subagents: None }),
     };
-    let whole = main_choice(main_model(0, LOW, None));
+    let whole = tasks::LlmChoice { subagents: Some(Box::new([])), ..main_choice(main_model(0, LOW, None)) };
     for (key, model, effort, speed, expected, notices) in [
         (151, None, None, None, recipe.clone(), &[][..]),
         (
@@ -341,7 +341,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             Some("gpt-6.1-sol"),
             None,
             None,
-            tasks::LlmChoice { main: main_model(0, HIGH, None), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(0, HIGH, None)), ..recipe.clone() },
             &[],
         ),
         (
@@ -349,7 +349,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             None,
             Some("low"),
             None,
-            tasks::LlmChoice { main: main_model(1, LOW, Some(b"standard")), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(1, LOW, Some(b"standard"))), ..recipe.clone() },
             &[],
         ),
         (
@@ -365,7 +365,7 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
             Some("gpt-6.1-sol"),
             None,
             Some("standard"),
-            tasks::LlmChoice { main: main_model(0, HIGH, Some(b"standard")), ..recipe.clone() },
+            tasks::LlmChoice { main: Some(main_model(0, HIGH, Some(b"standard"))), ..recipe.clone() },
             &[],
         ),
         (
@@ -400,6 +400,36 @@ fn a_way_start_layers_its_flags_over_the_recipe_models() {
         );
         assert_eq!(live_task(&world, task).llm(), Some(&expected), "start {key}");
     }
+    world.oracle_settle();
+}
+
+#[test]
+fn a_way_start_naming_only_sub_agents_leaves_its_main_to_the_charter() {
+    let mut world = modeled(
+        model_world(false, authority::Models::ALL),
+        CHARTER_WORDS,
+        "{ agent = 'careful', sub_agents = [{ model = 'second-sol', effort = 'low' }] }",
+    );
+    let (task, _, ignored) = started(start(&mut world, 151, call(Some(b"modeled"))), b"modeled");
+    assert!(ignored.is_empty(), "{ignored:?}");
+    assert_eq!(
+        live_task(&world, task).llm(),
+        Some(&tasks::LlmChoice {
+            account: None,
+            main: None,
+            subagents: Some(Box::new([main_model(1, LOW, None)])),
+            later: None,
+        })
+    );
+    let core::reads::Answer::Document(document) = world.party_read(core::reads::Read::Task { task }) else {
+        panic!("read task {task}");
+    };
+    let core::documents::Document::Task(row) = *document else { panic!("task page for {task}") };
+    let models = row.llm.expect("the charter's main and the recipe's sub-agent").first;
+    assert_eq!(models.main.model, 0);
+    assert!(models.charter_main);
+    assert!(!models.charter_subagents);
+    assert_eq!(models.subagents.iter().map(|model| model.model).collect::<Vec<_>>(), [1]);
     world.oracle_settle();
 }
 

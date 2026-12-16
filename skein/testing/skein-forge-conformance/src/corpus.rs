@@ -1,5 +1,9 @@
 //! The committed Forgejo recordings (skein/docs/design/testing/fakes/throwaway.md, 2).
-use std::{ffi::OsStr, fs, io, path::Path};
+use std::{
+    ffi::OsStr,
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 /// The recorded response to a pull request read.
 pub const PULL_RESPONSE: &str = include_str!("../transcripts/pull/response");
@@ -20,10 +24,10 @@ pub enum Corpus {
 }
 
 impl Corpus {
-    fn directory(self) -> &'static Path {
-        Path::new(match self {
-            Self::Transcripts => concat!(env!("CARGO_MANIFEST_DIR"), "/transcripts"),
-            Self::Deliveries => concat!(env!("CARGO_MANIFEST_DIR"), "/deliveries"),
+    fn directory(self) -> PathBuf {
+        skein_scratch::paths::tree().join(match self {
+            Self::Transcripts => "testing/skein-forge-conformance/transcripts",
+            Self::Deliveries => "testing/skein-forge-conformance/deliveries",
         })
     }
 

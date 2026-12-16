@@ -41,7 +41,7 @@ at format 1, all at its top table:
 | `budget` | a string holding an amount as `temper ctl` reads one (`../client/ctl/results.md`, 1), `"25"` or `"12.50"`: its budget each period, above 0 | a fault |
 | `cadence` | a string `TIME/PERIOD`, as `role start --cadence` read it: TIME a UTC minute, `2026-12-14T06:00Z`, and PERIOD a whole number then `h` or `d`, from 1 hour to 366 days (jig's `domain/tasks/cadence.md`, 2) | template 7's (`configuration/stock-settings.md`, 1) |
 | `hears` | an array of at most 4 strings, each a topic as a `Hears:` line names one after `Hears: ` (`../domain/forge/topics.md`, 1.4), none twice | none |
-| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../domain/ways/README.md`, 10) |
+| `ways` | an array of 1 to 16 names, none twice: the ways the role may start, its grant's `Ways:` (`way-reader.md`, 1.2) | no grant: the project's default way alone (`../domain/ways/roles.md`, 1) |
 | `may_set` | an array of the values `May set:` takes (`way-reader.md`, 1.2) | none |
 | `may_tighten` | an array of the values `May tighten:` takes | none |
 

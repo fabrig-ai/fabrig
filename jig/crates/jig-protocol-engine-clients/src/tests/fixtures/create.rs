@@ -134,8 +134,8 @@ fn expected_member(role: bool, expected: p::Authority) -> p::Member {
             Some(p::LlmChoice {
                 later: None,
                 account: None,
-                main: p::ModelEffort { model: 0, effort: Some(1), speed: None },
-                subagents: Box::new([p::ModelEffort { model: 1, effort: None, speed: None }]),
+                main: Some(p::ModelEffort { model: 0, effort: Some(1), speed: None }),
+                subagents: Some(Box::new([p::ModelEffort { model: 1, effort: None, speed: None }])),
             })
         },
     }
@@ -155,7 +155,12 @@ pub fn llm_choice(main: &[u8], effort: Option<&[u8]>, subagent: &[u8]) -> w::Llm
         speed: None,
     };
     let subagent = w::ModelEffort { model: subagent.into(), effort: None, speed: None };
-    w::LlmChoice { later: None, account: None, main, subagents: List::from_boxed(Box::new([subagent])) }
+    w::LlmChoice {
+        later: None,
+        account: None,
+        main: Some(main),
+        subagents: Some(List::from_boxed(Box::new([subagent]))),
+    }
 }
 
 pub fn create_refusals() -> [(&'static str, p::Refusal, w::Refusal); 5] {

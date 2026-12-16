@@ -298,8 +298,8 @@ fn prepare_chat(task: &mut c::NewTask, story: Story) -> Result<(), String> {
         task.llm = Some(c::LlmChoice {
             later: None,
             account: None,
-            main: c::ModelEffort { model: text(b"fake")?, effort: None, speed: None },
-            subagents,
+            main: Some(c::ModelEffort { model: text(b"fake")?, effort: None, speed: None }),
+            subagents: Some(subagents),
         });
     }
     Ok(())

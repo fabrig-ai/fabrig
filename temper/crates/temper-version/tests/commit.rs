@@ -5,6 +5,13 @@ mod commit;
 use std::path::{Path, PathBuf};
 
 #[test]
+fn release_builds_alone_read_git() {
+    for (profile, expected) in [(Some("release"), true), (Some("debug"), false), (Some(""), false), (None, false)] {
+        assert_eq!(commit::reads_git(profile), expected, "{profile:?}");
+    }
+}
+
+#[test]
 fn commit_word_requires_a_lowercase_head_and_a_successful_status() {
     for (head, status, expected) in [
         (Some("012345abcdef"), Some(""), "012345abcdef"),

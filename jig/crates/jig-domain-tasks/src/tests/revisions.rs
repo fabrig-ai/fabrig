@@ -1328,8 +1328,8 @@ fn settings_choice(model: u8) -> crate::LlmChoice {
     crate::LlmChoice {
         later: None,
         account: None,
-        main: crate::ModelEffort { model, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(crate::ModelEffort { model, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -1386,11 +1386,11 @@ fn an_amended_speed_reads_the_tasks_charter_version() {
         catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), crate::EffortLevels::empty()])),
     });
     let mut choice = settings_choice(MODEL);
-    choice.main.speed = Some(newest);
+    choice.main.as_mut().unwrap().speed = Some(newest);
     let mut change = amendment();
     change.llm = Some(choice.clone());
     let refused = amend_settings_choice(&mut h, TASK, change);
-    choice.main.speed = Some(retained);
+    choice.main.as_mut().unwrap().speed = Some(retained);
     let mut change = amendment();
     change.llm = Some(choice.clone());
     h.amend(TASK, change);
@@ -1413,7 +1413,7 @@ fn an_amended_llm_choice_is_checked_against_its_own_charter_version() {
     settings_charters(&mut h, 2, &[(7, 2, Some(&[1])), (7, 1, Some(&[0]))]);
     assert_eq!(h.domain.charter_models(7, 1), Some([0].as_slice()));
     assert_eq!(h.domain.charter_models(7, 2), Some([1].as_slice()));
-    assert_eq!(h.domain.default_llm(7, Models::All).unwrap().main.model, 1);
+    assert_eq!(h.domain.default_llm(7, Models::All).unwrap().main.unwrap().model, 1);
     let before = h.domain.task(1).unwrap().clone();
     let out = settings_amend(&mut h, 1, 1);
     assert!(
@@ -1476,7 +1476,7 @@ fn effort_amendment(held: &[&[u8]], current: &[&[u8]], initial: crate::LlmChoice
         charters: Box::new([older.clone()]),
         catalogue: crate::tests::catalogue_with(Box::new([crate::EffortLevels::empty(), effort_levels(held)])),
     });
-    let mut member = settings_agent(EFFORT_TASK, initial.main.model);
+    let mut member = settings_agent(EFFORT_TASK, initial.main.unwrap().model);
     member.llm = Some(initial);
     h.make(vec![member]);
     h.send(Event::Charters {
@@ -1491,10 +1491,16 @@ fn effort_choices(effort: Option<u8>) -> [crate::LlmChoice; 4] {
     let other = settings_choice(OTHER_MODEL);
     let main = crate::ModelEffort { model: EFFORT_MODEL, effort, speed: None };
     [
-        crate::LlmChoice { main, ..other.clone() },
-        crate::LlmChoice { subagents: Box::new([main]), ..other.clone() },
-        crate::LlmChoice { later: Some(crate::LlmLater { main, subagents: Box::default() }), ..other.clone() },
-        crate::LlmChoice { later: Some(crate::LlmLater { main: other.main, subagents: Box::new([main]) }), ..other },
+        crate::LlmChoice { main: Some(main), ..other.clone() },
+        crate::LlmChoice { subagents: Some(Box::new([main])), ..other.clone() },
+        crate::LlmChoice {
+            later: Some(crate::LlmLater { main: Some(main), subagents: Some(Box::default()) }),
+            ..other.clone()
+        },
+        crate::LlmChoice {
+            later: Some(crate::LlmLater { main: other.main, subagents: Some(Box::new([main])) }),
+            ..other
+        },
     ]
 }
 
@@ -1851,13 +1857,13 @@ fn bound_move_cohort(conversation: bool) -> (Harness, Box<[crate::CharterModels]
     let absent = settings_agent(ABSENCE_TASK, OTHER_MODEL);
     let mut reordered = settings_agent(REORDERED_TASK, EFFORT_MODEL);
     let choice = reordered.llm.as_mut().expect("explicit choice");
-    choice.main.effort = Some(0); // high
+    choice.main.as_mut().unwrap().effort = Some(0); // high
     let mut later = reordered.clone();
     later.number = LATER_TASK;
     let choice = later.llm.as_mut().expect("explicit choice");
     choice.later = Some(crate::LlmLater {
         main: choice.main,
-        subagents: Box::new([crate::ModelEffort { effort: Some(1), ..choice.main }]), // low
+        subagents: Some(Box::new([crate::ModelEffort { effort: Some(1), ..choice.main.unwrap() }])), // low
     });
     h.make(
         [absent, reordered, later]

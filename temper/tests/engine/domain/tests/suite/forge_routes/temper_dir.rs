@@ -107,6 +107,7 @@ pub(super) fn before_adoption_with(
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));

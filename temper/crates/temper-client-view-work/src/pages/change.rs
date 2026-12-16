@@ -36,7 +36,7 @@ pub(crate) fn toolbar(b: &mut Builder, change: Change<'_>, words: &Words, text_b
     if serves_pages && !skein_ui::markdown::safe_url(address) {
         return;
     }
-    let label = say(words, W::View, &[]);
+    let label = say(words, if change.direct() { W::ViewChanges } else { W::View }, &[]);
     let bytes = label.len().checked_add(address.len()).expect("bounded address and label fit");
     if u64::try_from(bytes).expect("length fits") > u64::from(text_bound) {
         return;
@@ -60,14 +60,15 @@ pub(crate) fn toolbar(b: &mut Builder, change: Change<'_>, words: &Words, text_b
     }
     b.close();
 }
-pub(crate) fn start(b: &mut Builder, change: Change<'_>, words: &Words, bindings: &mut Bindings) {
-    b.open(Role::Slot);
-    b.style(look::CHANGE);
+fn steps(b: &mut Builder, change: Change<'_>, words: &Words) {
     b.open(Role::List);
     b.name(&words.say(Word::Steps, &[]));
     b.style(look::STEPS);
     let slots = change.slots();
     for (index, word) in [W::Producing, W::Opening, W::Checking, W::Gating, W::Queued, W::Landed].iter().enumerate() {
+        if change.direct() && (*word == W::Opening || *word == W::Checking) {
+            continue;
+        }
         b.open(Role::Item);
         b.style(look::STEP);
         if index < usize::from(slots.done) {
@@ -89,6 +90,12 @@ pub(crate) fn start(b: &mut Builder, change: Change<'_>, words: &Words, bindings
         b.close();
     }
     b.close();
+}
+
+pub(crate) fn start(b: &mut Builder, change: Change<'_>, words: &Words, bindings: &mut Bindings) {
+    b.open(Role::Slot);
+    b.style(look::CHANGE);
+    steps(b, change, words);
     text(b, words, change.way(), &[]);
     if let Some(task) = change.landing() {
         text(b, words, W::InLanding, &[Hole::Number(task)]);
@@ -154,6 +161,30 @@ pub(crate) fn start(b: &mut Builder, change: Change<'_>, words: &Words, bindings
         b.style(look::CHANGE_HOLD);
         b.text(Run::Plain, &say(words, wait, &[]));
         b.close();
+    }
+    if let Some((word, holes)) = change.check_line() {
+        text(b, words, word, &holes);
+    }
+    if change.direct() {
+        files(b, change, words);
+    }
+}
+
+fn files(b: &mut Builder, change: Change<'_>, words: &Words) {
+    if let Some(compare) = change.compare()
+        && !compare.files.is_empty()
+    {
+        for path in &compare.files {
+            b.open(Role::Paragraph);
+            b.text(Run::Plain, path);
+            b.close();
+        }
+        let more = compare.changed.saturating_sub(compare.files.len());
+        if more != 0 {
+            text(b, words, W::FilesMore, &[Hole::Number(u64::from(more))]);
+        }
+    } else {
+        text(b, words, W::FilesUnread, &[]);
     }
 }
 fn gate(b: &mut Builder, words: &Words, name: W, holes: &[Hole], state: Option<W>) {

@@ -198,6 +198,8 @@ forge, temper adds:
   - `domain/agent/tools.md`: the agent's tool families and call contracts.
   - `domain/agent/tools-forge.md`: the agent's forge reads.
   - `domain/agent/tools-ways.md`: the agent's ways read, how work runs and a copy judged.
+  - `domain/ways/values.md`: the four layers of a way's values and how they resolve.
+  - `domain/ways/roles.md`: the ways a standing role may start and the values it may set.
   - `domain/agent/tools-change.md`: a change in the run's words.
   - `domain/agent/tools-goal.md`: a goal in the run's words.
   - `domain/agent/tools-start.md`: a start in the run's words, a standing role's and running work's, and what their briefs list.
@@ -216,6 +218,7 @@ forge, temper adds:
   - `domain/forge/adoption-connection.md`: a forge's connection, access state and removal.
   - `domain/forge/adoption-person.md`: who a person is on each forge: a box's link, a person's own, and which answers.
   - `domain/forge/change/README.md`: the change procedure and its documents.
+  - `domain/forge/change/direct.md`: a change with no pull request, landed by temper's own push.
   - `domain/forge/change/drift.md`: a change's drift and its own writes.
   - `domain/forge/change/panel.md`: a change's panel.
   - `domain/forge/change/notices.md`: what a relay tells the senders of answers and words.
@@ -400,6 +403,7 @@ forge, temper adds:
   - `client/tui/pages/chat.md`: a chat's conversation and question.
   - `client/tui/pages/every-call.md`: Ctrl-t's every call shown, each with its result whole.
   - `client/tui/pages/copy.md`: a chat in its own copy: its start, first line, offers, attending and close.
+  - `client/tui/pages/change.md`: a change's page: its step, its pull request or none, its changes, its head's checks and its landing.
   - `client/tui/pages/design-session.md`: Ask temper’s document pane and reply choices; the old design session is retired.
 - **`cli/`:** temper's command lines: each binary's package, crate,
   table, help, exits and environment, and the test set its tests read

@@ -63,7 +63,7 @@ answer and starts nothing twice (`../../../client/ctl/ways.md`, 1).
 ## 3. The change it makes
 
 - **Resolved and kept** as for a start with words alone
-  (`../../ways/README.md`, 2 to 4 and 6): the handed change is the
+  (`../../ways/README.md`, 2, and `../../ways/values.md`, 1, and `../../ways/README.md`, 4 and 6): the handed change is the
   selected way's start, not a change built in its place. Apply the
   way's `into`, gates and landing rules, the floor and the person's
   work values as usual. A root keeps its resolved recipes. No producer
@@ -238,7 +238,7 @@ section 10, whose items are the stories):
   made as the root makes it, parameter 19 given: taking, its failures,
   its restarts, its hold and its cancel, the pushed branch never
   written, and the change landing under `turn` and under `queue`, under
-  the stock's rule 1, through a resolution and a repair; its fuzzy
+  the stock's rules, through a resolution and a repair; its fuzzy
   sequences under `turn` with the trains' combine as `merge` and as
   `squash`.
 - **The engine's world** (`temper/tests/engine/domain`) and the root's

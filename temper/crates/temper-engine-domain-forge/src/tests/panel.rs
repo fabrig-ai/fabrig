@@ -13,6 +13,94 @@ fn with_row(row: ChangeRow) -> Domain {
     d
 }
 #[test]
+fn a_pull_panel_shows_head_checks_without_a_comparison() {
+    let mut row = fixtures::opening_row();
+    row.pull = Some(17);
+    row.change.last_head = Some(fixtures::HEAD);
+    row.checks = Some(HeadChecks { head: fixtures::HEAD, finish: FinishCheck::NotRun, base: None });
+    let shown = panel(&with_row(row.clone()));
+    assert_eq!(shown.pull, Some(17));
+    assert!(!shown.direct);
+    assert_eq!(shown.checks, row.checks);
+    assert_eq!(shown.compare, None);
+}
+
+#[test]
+fn a_direct_panel_reads_paths_once_at_its_selected_base_and_head() {
+    use skein_forge::api::{Answer, Op, Read};
+    const MERGE_BASE: [u8; 32] = [5; 32];
+    let mut clock = fixtures::gather_clock();
+    clock.limits.client.rows = 2;
+    let mut d = fixtures::adopted_domain();
+    let mut row = fixtures::opening_row();
+    row.pending = None;
+    row.direct = true;
+    row.pull = None;
+    row.change.last_head = Some(fixtures::HEAD);
+    row.change.state = change::State::Gating { head: fixtures::HEAD, asked: Box::new([]) };
+    row.checks = Some(HeadChecks { head: fixtures::HEAD, finish: FinishCheck::Passed, base: Some(MERGE_BASE) });
+    let empty = PanelCompare { base: MERGE_BASE, files: Box::new([]), changed: 0 };
+    outputs(&mut d, Event::Change { row: row.clone() });
+    d.changes.get_mut(&fixtures::CHANGE).unwrap().direct = true;
+    fixtures::settle_home_reads(&mut d, &clock, fixtures::BASE);
+    let shown = panel(&d);
+    assert!(shown.direct);
+    assert_eq!(shown.pull, None);
+    assert_eq!(shown.checks, row.checks);
+    assert_eq!(shown.compare, Some(empty.clone()));
+
+    gather_diverged_head(&mut d, &clock);
+    let (call, op) = fixtures::next_at(&mut d, &clock);
+    assert_eq!(op, Op::Read(Read::Compare { before: MERGE_BASE, after: fixtures::HEAD }));
+    let files = Box::new([Box::from(b"src/lib.rs".as_slice()), Box::from(b"README.md".as_slice())]);
+    let out = fixtures::answer_at(
+        &mut d,
+        &clock,
+        call,
+        Ok(Answer::Compare {
+            before: MERGE_BASE,
+            after: fixtures::HEAD,
+            behind: 0,
+            ahead: 3,
+            base: None,
+            files: files.clone(),
+            changed: 5,
+        }),
+    );
+    assert!(collected(out).contains(&Request::Marked { tasks: Box::new([fixtures::CHANGE]) }));
+    let kept = PanelCompare { base: MERGE_BASE, files, changed: 5 };
+    assert_eq!(panel(&d).compare, Some(kept.clone()));
+
+    gather_diverged_head(&mut d, &clock);
+    assert!(d.steps.is_empty(), "the step does not start another comparison at the same head");
+    assert_eq!(panel(&d).compare, Some(kept));
+    assert_eq!(panel(&with_row(row)).compare, Some(empty.clone()), "restoring the row does not restore paths");
+
+    let landed = d.changes.get_mut(&fixtures::CHANGE).unwrap();
+    landed.change.state = change::State::Landed { merge: [0xab; 32], since: clock.wall };
+    let landed = landed.clone();
+    domain::save_change(&mut d, &mut Queue::uncapped(), landed);
+    assert_eq!(panel(&d).compare, Some(empty), "a landed change keeps the link without the paths");
+}
+
+fn gather_diverged_head(d: &mut Domain, clock: &Env<Limits>) {
+    use skein_forge::api::{Answer, CommitMessage};
+    step(d, clock, fixtures::change_step(), &mut Queue::uncapped());
+    for commit in [fixtures::HEAD, fixtures::BASE] {
+        fixtures::answer_next_at(d, clock, Ok(Answer::Commit(commit)));
+    }
+    let range = |id| Answer::Commits {
+        commits: Box::new([CommitMessage { id, time: 0, parents: Box::new([]), message: Box::new([]) }]),
+        more: false,
+    };
+    fixtures::answer_next_at(d, clock, Ok(range(fixtures::BASE)));
+    // Reverse ancestry is cached for the pair.
+    if !d.panel_compares.contains_key(&fixtures::CHANGE) {
+        fixtures::answer_next_at(d, clock, Ok(range(fixtures::HEAD)));
+    }
+}
+
+#[test]
 fn a_live_panel_only_shows_an_owners_sign_off_at_its_head() {
     let mut row = fixtures::opening_row();
     row.change.last_head = Some(fixtures::HEAD);

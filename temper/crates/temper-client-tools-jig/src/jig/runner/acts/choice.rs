@@ -40,7 +40,7 @@ pub(crate) fn selection(
         b" is not a sub-agent --sub-agent names",
     )?;
     if let Some(subagents) = subagents {
-        choice.as_mut().expect("sub-agents require a main model").subagents = subagents;
+        choice.as_mut().expect("sub-agents require a main model").subagents = Some(subagents);
     }
     Ok(choice)
 }
@@ -57,7 +57,7 @@ pub fn amendment(call: &Call, task: &c::Task, me: &c::Me) -> Result<Option<c::Ll
     }
     let mut choice = llm(call, flags, me, task.project, task.llm.as_ref())?;
     let subagents = match choice.as_mut() {
-        Some(choice) => Some(&mut choice.subagents),
+        Some(choice) => choice.subagents.as_mut(),
         None => None,
     };
     subagent_speeds(call, flags.subagent_speed, subagents, me, task.project, b" is not one of the task's sub-agents")?;
@@ -71,6 +71,7 @@ fn llm(
     project: u32,
     before: Option<&c::LlmChoice>,
 ) -> Result<Option<c::LlmChoice>, Failed> {
+    let before = whole_choice(before);
     let Some(Value::Text(name)) = value(call, flags.model) else { return Ok(before.cloned()) };
     let Some(model) = offered(me, project, name) else { return Err(not_offered(b"--model", name, None)) };
     let effort = match value(call, flags.effort) {
@@ -96,10 +97,25 @@ fn llm(
     let main = c::ModelEffort { model: model.name.clone(), effort, speed };
     let mut choice = match before {
         Some(choice) => choice.clone(),
-        None => c::LlmChoice { later: None, account: None, main: main.clone(), subagents: List::with_capacity(0) },
+        None => c::LlmChoice {
+            later: None,
+            account: None,
+            main: Some(main.clone()),
+            subagents: Some(List::with_capacity(0)),
+        },
     };
-    choice.main = main;
+    choice.main = Some(main);
     Ok(Some(choice))
+}
+fn whole_choice(choice: Option<&c::LlmChoice>) -> Option<&c::LlmChoice> {
+    let choice = choice?;
+    choice.main.as_ref()?;
+    choice.subagents.as_ref()?;
+    if let Some(later) = &choice.later {
+        later.main.as_ref()?;
+        later.subagents.as_ref()?;
+    }
+    Some(choice)
 }
 fn sub_agents(call: &Call, argument: usize, me: &c::Me, project: u32) -> Result<Option<List<c::ModelEffort>>, Failed> {
     let Some(values) = repeated(call, argument) else { return Ok(None) };
@@ -315,11 +331,11 @@ pub(crate) fn settings_choice(items: &[c::SettingItem], me: &c::Me) -> Option<Bo
         match &set.value {
             c::SettingValue::Template(template) => {
                 if let Some(llm) = &template.llm {
-                    if let Some(why) = setting_llm(index, &llm.main, &llm.subagents, me) {
+                    if let Some(why) = setting_llm(index, llm.main.as_ref(), llm.subagents.as_ref(), me) {
                         return Some(why);
                     }
                     if let Some(later) = &llm.later
-                        && let Some(why) = setting_llm(index, &later.main, &later.subagents, me)
+                        && let Some(why) = setting_llm(index, later.main.as_ref(), later.subagents.as_ref(), me)
                     {
                         return Some(why);
                     }
@@ -396,11 +412,13 @@ fn setting_charter_phase(
     }
     None
 }
-fn setting_llm(index: usize, main: &c::ModelEffort, subagents: &List<c::ModelEffort>, me: &c::Me) -> Option<Box<[u8]>> {
-    if let Some(why) = setting_model(index, &main.model, main.effort.as_ref(), main.speed.as_ref(), me) {
-        return Some(why);
-    }
-    for model in subagents {
+fn setting_llm(
+    index: usize,
+    main: Option<&c::ModelEffort>,
+    subagents: Option<&List<c::ModelEffort>>,
+    me: &c::Me,
+) -> Option<Box<[u8]>> {
+    for model in main.into_iter().chain(subagents.into_iter().flatten()) {
         if let Some(why) = setting_model(index, &model.model, model.effort.as_ref(), model.speed.as_ref(), me) {
             return Some(why);
         }

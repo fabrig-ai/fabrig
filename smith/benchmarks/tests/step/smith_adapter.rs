@@ -15,7 +15,7 @@ mod retried;
 
 #[test]
 fn every_smith_pin_is_a_product_settings_layer() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("agents/smith");
+    let root = skein_scratch::paths::package().join("agents/smith");
     for name in ["standard", "everything"] {
         let pin = smith_bench::read_configuration(&root.join(format!("{name}.pin.toml"))).expect("pin");
         assert_eq!(pin.pin.configuration, PathBuf::from(format!("{name}.toml")));

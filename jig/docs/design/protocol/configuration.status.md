@@ -1,6 +1,7 @@
 # configuration: status
 
-2026-12-06. Where jig's code lags or departs from [configuration.md](configuration.md).
+2026-12-15. Where jig's code lags or departs from [configuration.md](configuration.md).
+
 
 
 

@@ -749,6 +749,7 @@ fn legacy_sets_do_not_condition_the_document_or_rule_card() {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge::JudgeFreshness::Clean }]),
     };

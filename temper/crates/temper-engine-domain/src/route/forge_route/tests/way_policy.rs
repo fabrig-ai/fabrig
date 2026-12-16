@@ -115,8 +115,8 @@ fn a_way_change_keeps_the_producerless_llm_parameter() {
     );
     assert!(start_change(&mut domain, &env, &context), "LLM-only 11 is compatible with 21");
     let row = domain.forge.change(context.task).unwrap();
-    assert_eq!(row.producing_llm.as_ref().unwrap().main.model, 0);
-    assert_eq!(row.review_llm.as_ref().unwrap().main.model, 2);
+    assert_eq!(row.producing_llm.as_ref().unwrap().main.unwrap().model, 0);
+    assert_eq!(row.review_llm.as_ref().unwrap().main.unwrap().model, 2);
     assert_eq!(row.way_policy.as_ref().unwrap().producer, Some(WayCharter::Project(b"implementer".as_slice().into())));
     assert_eq!(row.questions.route, Route::Up);
 }
@@ -173,6 +173,7 @@ fn model_fixture() -> (super::super::Domain, skein_lib::Env<super::super::Limits
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([crate::Gate { number: FLOOR, blocking: true, freshness: crate::Freshness::Exact }]),
             approvals: Box::new([]),
             sets: Box::new([]),

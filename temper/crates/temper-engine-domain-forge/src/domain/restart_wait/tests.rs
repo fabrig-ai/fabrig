@@ -55,7 +55,7 @@ fn setup(count: usize) -> Domain {
             change.branch = bytes::concat(&[b"temper/", Decimal::of(task).as_bytes()]);
             change.pull = Some(index.checked_add(1).unwrap());
             member.change = task;
-            member.pull = change.pull.unwrap();
+            member.pull = change.pull;
             d.changes.insert(task, change).unwrap();
         }
         assert!(d.landing.remember(landing).is_none());
@@ -124,6 +124,7 @@ fn setup(count: usize) -> Domain {
             *task,
             0,
             crate::LandingHeard {
+                push: crate::PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),

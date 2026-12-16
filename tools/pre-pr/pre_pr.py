@@ -314,13 +314,28 @@ def scope_base(root, env, scope, has_git, published=None):
 def changed_paths(root, env, base):
     """Paths whose present files differ from base: committed, staged, unstaged or new.
 
-    A merge of main brings main's paths in too, which only widens the checks.
+    A merge of main brings main's paths in too, which only widens the checks. A file is compared by
+    its content: one whose stat data alone moved since the index saw it (a touch, a copy that kept
+    the bytes, a filesystem retagging every inode) is no change. So the diff reads a copy of the
+    checkout's index, refreshed, and the checkout's own index stays as it is.
     """
     names = set()
-    # diff-index reads no diff configuration and leaves the checkout's index as it is.
-    for args in (['diff-index', '--name-only', '--no-renames', '-z', base, '--'],
-                 ['ls-files', '--others', '--exclude-standard', '-z']):
-        names.update(os.fsdecode(p) for p in checked_git(args, root, env).split(b'\0') if p)
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            source = git_path(root, env, 'index')
+        except ValueError:
+            source = None
+        private = env
+        if source is not None and source.is_file():
+            index = Path(scratch) / 'index'
+            shutil.copy2(source, index)
+            private = dict(env, GIT_INDEX_FILE=str(index))
+            # Exit 1 names the files whose contents did change: they stay changed.
+            git(['update-index', '-q', '--refresh'], root, private)
+        # diff-index reads no diff configuration.
+        for args in (['diff-index', '--name-only', '--no-renames', '-z', base, '--'],
+                     ['ls-files', '--others', '--exclude-standard', '-z']):
+            names.update(os.fsdecode(p) for p in checked_git(args, root, private).split(b'\0') if p)
     return sorted(names)
 
 
@@ -1963,7 +1978,7 @@ def workspace_checks(root, paths, tree_id, env, errors, outcomes, reds=(), *, co
     return suites
 
 
-HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close'}
+HOOKS = {'.temper/hooks/deliver', '.temper/hooks/finish', '.temper/hooks/close', '.temper/hooks/warm'}
 HOOK_CONFIG = '.temper/hooks/config.toml'
 HOOK_INPUTS = HOOKS | {HOOK_CONFIG}
 

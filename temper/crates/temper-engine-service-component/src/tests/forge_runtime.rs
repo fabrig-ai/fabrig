@@ -245,7 +245,7 @@ fn identities_and_tokens_take_a_forge_kept_at_runtime() {
             4096,
         );
     }
-    crate::route::request(engine, root::Request::ForgeKept(github));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(github)));
     forge::tokens::token(
         engine,
         number,
@@ -280,7 +280,7 @@ fn a_host_kept_after_serving_stays_held_until_the_next_start() {
     load(&mut service);
     let mut later = record(b"later.test");
     later.number = NUMBER + 1;
-    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(later));
+    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(Box::new(later)));
     assert!(service.unresolved().is_empty());
     let before = service.engine.as_ref().unwrap().forge.starts.len();
     service.resolved(NUMBER + 1, Some(([127, 0, 0, 1], PORT).into()));
@@ -298,7 +298,7 @@ fn a_name_resolved_at_start_serves_a_later_record_on_its_own_port() {
     let mut later = record(b"forge.test");
     later.number = NUMBER + 1;
     later.place.api.port = PORT + 1;
-    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(later));
+    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(Box::new(later)));
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.workers.forges.get(NUMBER + 1).is_some());
     assert!(engine.forge.unreachable(NUMBER + 1).is_none());
@@ -313,7 +313,7 @@ fn an_add_refused_by_the_component_drops_the_runtime_and_names_its_host() {
     engine.forge.env.limits.forges = 1;
     let mut later = record(b"full.test");
     later.number = NUMBER + 1;
-    crate::route::request(engine, root::Request::ForgeKept(later));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(later)));
     assert!(engine.workers.forges.get(NUMBER).is_some());
     assert!(engine.workers.forges.get(NUMBER + 1).is_none());
     assert_eq!(
@@ -365,7 +365,7 @@ fn a_kept_github_uses_the_machine_endpoint_and_the_records_tls_name() {
     github.kind = domain::Kind::GitHub;
     github.place.api.port = 8443;
     github.place.api.tls = Some(Box::from(b"certificate.github.test".as_slice()));
-    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(github));
+    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(Box::new(github)));
     let engine = service.engine.as_ref().unwrap();
     assert!(
         engine.values.tokens.same_identity(&crate::settings::Identity {
@@ -462,7 +462,7 @@ fn a_restored_github_waits_without_holding_serving_then_connects_on_its_records_
     );
     let mut also_waiting = github_record(NUMBER + 1);
     also_waiting.place.api.port = 8443;
-    crate::route::request(engine, root::Request::ForgeKept(also_waiting));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(also_waiting)));
     assert_eq!(engine.forge.github_waiting.len(), 2);
     engine.resolved_github(b"api.github.com", Some(([192, 0, 2, 9], 9999).into()));
     assert_eq!(engine.forge.starts.len(), 1);
@@ -482,7 +482,7 @@ fn a_restored_github_waits_without_holding_serving_then_connects_on_its_records_
     assert!(engine.forge.github_waiting.is_empty());
     let mut later = github_record(NUMBER + 2);
     later.place.api.port = 8443;
-    crate::route::request(engine, root::Request::ForgeKept(later));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(later)));
     assert!(!engine.forge.github_waiting.contains_key(&(NUMBER + 2)));
     assert!(engine.forge.unreachable(NUMBER + 2).is_none());
     for number in [NUMBER + 1, NUMBER + 2] {
@@ -506,7 +506,7 @@ fn a_failed_github_api_holds_later_forges_and_never_asks_for_results() {
             why: crate::NotConnected::Unreachable { host: Box::from(b"api.github.com".as_slice()) },
         })
     );
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(github_record(NUMBER + 1))));
     assert_eq!(engine.forge.unreachable(NUMBER + 1).as_deref(), Some(b"api.github.com".as_slice()));
     assert!(engine.forge.starts.is_empty());
     assert!(engine.unresolved_github().is_none());
@@ -554,8 +554,8 @@ fn results_asks_share_a_lookup_in_arrival_order_after_the_api() {
     let engine = service.engine.as_mut().unwrap();
     let mut other = github_record(NUMBER + 1);
     other.place.api.host = b"192.0.2.10".as_slice().into();
-    crate::route::request(engine, root::Request::ForgeKept(other));
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 2)));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(other)));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(github_record(NUMBER + 2))));
     let first = results_origin(31);
     let next = results_origin(30);
     // The IP-configured forge can start asking while another forge's API still waits.
@@ -601,7 +601,7 @@ fn unresolved_results_are_answered_to_each_asker_but_named_once() {
     load(&mut service);
     let engine = service.engine.as_mut().unwrap();
     resolve_api(engine);
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(github_record(NUMBER + 1))));
     let origin = results_origin(31);
     for (forges, noted) in [([NUMBER, NUMBER + 1], true), ([NUMBER + 1, NUMBER], false)] {
         engine.forge.unresolved_log_origins.clear();
@@ -650,7 +650,7 @@ fn unresolved_results_log_memory_forgets_the_oldest_at_its_bound() {
 fn results_asks_past_the_per_forge_bound_are_refused_at_once() {
     let mut service = small_log_limit_service();
     let engine = service.engine.as_mut().unwrap();
-    crate::route::request(engine, root::Request::ForgeKept(github_record(NUMBER + 1)));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(github_record(NUMBER + 1))));
     let first = results_origin(31);
     let second = results_origin(32);
     let excess = results_origin(33);
@@ -854,7 +854,7 @@ fn plaintext_outside_loopback_is_refused_when_the_record_is_kept() {
     let mut remote = record(b"192.0.2.7");
     remote.number = NUMBER + 1;
     let pending = service.engine.as_ref().unwrap().forge.io.len();
-    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(remote));
+    crate::route::request(service.engine.as_mut().unwrap(), root::Request::ForgeKept(Box::new(remote)));
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.workers.forges.get(NUMBER + 1).is_none());
     assert!(engine.forge.component.start(NUMBER + 1).is_none());

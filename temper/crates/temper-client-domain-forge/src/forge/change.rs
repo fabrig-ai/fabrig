@@ -8,7 +8,7 @@ use skein_lib::bytes::copy_of;
 use skein_ui::phrases::Hole;
 use temper_client_protocol_wire::v1 as w;
 
-/// Maximum supplied pull address; the view prices its label beside it.
+/// Maximum supplied forge address; the view prices its label beside it.
 pub const ADDRESS_BYTES: u32 = temper_client_protocol_wire::ADDRESS_BYTES;
 pub type Said = (W, Box<[Hole]>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,11 +136,17 @@ pub fn line(panel: &w::ChangePanel) -> Said {
         w::Step::Resolving => return landing_line(W::ResolveLine, panel),
         w::Step::Repairing(value) => return repair(&value.reason),
         w::Step::Landing => W::LandingLine,
-        w::Step::Landed(landed) => return merged_line(W::LandedLine, &landed.merge),
-        w::Step::Verifying(value) => return merged_line(W::VerifyingLine, &value.merge),
-        w::Step::Red(value) => return merged_line(W::RedLine, &value.merge),
+        w::Step::Landed(landed) => {
+            return if panel.direct {
+                direct_landed(panel, &landed.merge)
+            } else {
+                commit_line(W::LandedLine, &landed.merge)
+            };
+        }
+        w::Step::Verifying(value) => return commit_line(W::VerifyingLine, &value.merge),
+        w::Step::Red(value) => return commit_line(W::RedLine, &value.merge),
         w::Step::Cleared(value) => {
-            return merged_line(if value.uncleared { W::UnclearedLine } else { W::ClearedLine }, &value.merge);
+            return commit_line(if value.uncleared { W::UnclearedLine } else { W::ClearedLine }, &value.merge);
         }
     };
     (word, Box::new([]))
@@ -281,6 +287,27 @@ pub fn gate(gate: &w::Gate) -> Gate {
     };
     Gate { name, number: gate.number, verdict }
 }
+/// A task of the forge's change procedure, with either change result kind.
+#[must_use]
+pub fn is_task(task: &jig_client::contract::Task, forge: u16) -> bool {
+    use jig_client::contract::TaskContractDocument;
+    procedure(&task.chip, forge)
+        && if let TaskContractDocument::Change { connector, .. } = task.result_contract {
+            connector == forge
+        } else {
+            false
+        }
+}
+
+#[must_use]
+pub fn procedure(chip: &jig_client::contract::Chip, forge: u16) -> bool {
+    if let jig_client::contract::ChipExecutor::Procedure { connector, kind: 2 } = chip.executor {
+        connector == forge
+    } else {
+        false
+    }
+}
+
 /// A page owns only the panel for its own subject.
 #[must_use]
 pub fn for_task(panel: Option<&panel::Panel>, task: u64) -> Option<&panel::Panel> {
@@ -314,6 +341,32 @@ impl<'a> Change<'a> {
     #[must_use]
     pub fn forge(self) -> u16 {
         self.panel.forge
+    }
+
+    #[must_use]
+    pub fn direct(self) -> bool {
+        self.panel.direct
+    }
+
+    #[must_use]
+    pub fn checks(self) -> Option<&'a w::HeadChecks> {
+        self.panel.checks.as_ref()
+    }
+
+    #[must_use]
+    pub fn check_line(self) -> Option<Said> {
+        let checks = self.checks()?;
+        let word = match checks.finish {
+            w::FinishCheck::Passed => W::FinishPassed,
+            w::FinishCheck::NoHook => W::FinishNoHook,
+            w::FinishCheck::NotRun => W::FinishNotRun,
+        };
+        Some(commit_line(word, &checks.head))
+    }
+
+    #[must_use]
+    pub fn compare(self) -> Option<&'a w::Compare> {
+        self.panel.compare.as_ref()
     }
 
     #[must_use]
@@ -383,6 +436,9 @@ impl<'a> Change<'a> {
     }
     #[must_use]
     pub fn pull(self) -> Said {
+        if self.direct() {
+            return (W::DirectNoPull, Box::new([]));
+        }
         match &self.panel.pull {
             Some(pull) => (W::Pull, Box::new([Hole::Number(pull.number)])),
             None => (W::NoPull, Box::new([])),
@@ -401,7 +457,7 @@ impl<'a> Change<'a> {
     }
     #[must_use]
     pub fn address(self) -> Option<&'a [u8]> {
-        let address = &self.panel.pull.as_ref()?.address;
+        let address = if self.direct() { &self.compare()?.address } else { &self.panel.pull.as_ref()?.address };
         if address.is_empty() { None } else { Some(address) }
     }
     /// Distinguish CI the rules do not ask for from its observed verdict
@@ -458,12 +514,21 @@ impl<'a> Change<'a> {
     }
 }
 
-fn merged_line(word: W, merge: &[u8; 32]) -> Said {
+fn direct_landed(panel: &w::ChangePanel, merge: &[u8; 32]) -> Said {
+    (W::DirectLanded, Box::new([Hole::Name(copy_of(&panel.landing)), Hole::Name(short_commit(merge))]))
+}
+
+fn commit_line(word: W, commit: &[u8; 32]) -> Said {
+    (word, Box::new([Hole::Name(short_commit(commit))]))
+}
+
+/// The first seven hexadecimal digits used on a change's panel.
+#[must_use]
+pub fn short_commit(commit: &[u8; 32]) -> Box<[u8]> {
     let mut digits = [0; 7];
     for (i, digit) in digits.iter_mut().enumerate() {
-        let byte = *merge.get(i / 2).expect("seven nibbles in 32 bytes");
-        let nibble = if i % 2 == 0 { byte >> 4_u8 } else { byte & 15 };
-        *digit = *b"0123456789abcdef".get(usize::from(nibble)).expect("hex nibble");
+        let byte = *commit.get(i / 2).expect("seven nibbles in 32 bytes");
+        *digit = skein_lib::bytes::hex_digit(if i % 2 == 0 { byte >> 4_u8 } else { byte });
     }
-    (word, Box::new([Hole::Name(copy_of(&digits))]))
+    copy_of(&digits)
 }

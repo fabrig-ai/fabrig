@@ -561,7 +561,7 @@ impl Worker {
         while let Some(out) = driver.delivered.get(self.0) {
             self.0 += 1;
             if let engine::Delivery::Assigned { assignment, .. } = out {
-                return Some(assignment.clone());
+                return Some(assignment.as_ref().clone());
             }
         }
         None

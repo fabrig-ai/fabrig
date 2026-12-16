@@ -86,14 +86,14 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | Name | Unit | Stock | Applies | Bounds |
 |---|---|---|---|---|
 | `forge.forges` | count | 3 | next start | Bounds retained forges of every kind and mode, counting an ended forge until its removal is whole. |
-| `forge.repositories` | count | 6 | next start | Bounds repositories retained by the forge connector, shared by every retained forge. |
-| `forge.tasks` | count | 128 | at once | Bounds tasks participating in the forge connector. |
-| `forge.holds` | count | 160 | at once | Bounds held task resources in the forge connector. |
+| `forge.repositories` | count | 16 | next start | Bounds repositories retained by the forge connector, shared by every retained forge. |
+| `forge.tasks` | count | 256 | at once | Bounds tasks participating in the forge connector. |
+| `forge.holds` | count | 192 | at once | Bounds held task resources in the forge connector. |
 | `forge.hook_timeout_max_ms` | milliseconds | 3,600,000 | live | Bounds hook time and hook job deadlines across projects, from 1000 to 86400000 milliseconds. |
 | `forge.live_copies_per_person` | count | 16 | live | Bounds live copies one person may hold in a project, from 1 to 1024. |
 | `forge.role_budget` | spend units | 10,000 | live | Bounds a role file's budget per period in spend units, at least 1. |
 | `forge.subscriptions` | count | 128 | next start | Bounds subscriptions to forge topics. |
-| `forge.entries` | count | 8 | at once | Bounds durable outbox entries in the forge connector. |
+| `forge.entries` | count | 64 | at once | Bounds durable outbox entries in the forge connector. |
 | `forge.named_calls` | count | 128 | next start | Bounds retained named calls and their connector payloads, independently of outbox entries. |
 | `forge.changes` | count | 768 | next start | Bounds live changes retained by the forge connector. |
 | `forge.issues` | count | 8 | next start | Bounds live issue projections retained by the forge connector. |
@@ -162,12 +162,12 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge.client.read_attempts` | count | 3 | next start | Bounds attempts of one forge read. |
 | `forge.client.backoff_ms` | milliseconds | 1,000 | next start | Sets the first delay before a forge read is tried again. |
 | `forge.client.backoff_max_ms` | milliseconds | 4,000 | next start | Bounds the delay before a forge read is tried again. |
-| `forge.client.entries` | count | 8 | at once | Bounds durable outbox entries in the forge client. |
+| `forge.client.entries` | count | 64 | at once | Bounds durable outbox entries in the forge client. |
 | `forge.client.write_attempts` | count | 3 | next start | Bounds attempts of one forge write. |
 | `forge.client.lifetime_ms` | milliseconds | 300,000 | next start | Bounds how long a sent forge write may arrive; moves a still-derived call deadline with it. |
 | `forge.client.clock_margin_ms` | milliseconds | 1,000 | next start | Sets the allowance for clock movement when a forge write's lifetime is checked. |
 | `forge.client.resources` | count | 2,048 | next start | Bounds resources retained for forge polling. |
-| `forge.client.repositories` | count | 6 | next start | Bounds repositories retained by the forge client and read by a setup plan. |
+| `forge.client.repositories` | count | 16 | next start | Bounds repositories retained by the forge client and read by a setup plan. |
 | `forge.client.poll_ms` | milliseconds | 5,000 | next start | Sets the normal interval between forge resource polls. |
 | `forge.client.poll_max_ms` | milliseconds | 30,000 | next start | Bounds the interval between forge resource polls. |
 | `forge.client.hinted_ms` | milliseconds | 1,000 | next start | Sets the delay before a hinted forge read. |
@@ -204,10 +204,10 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `checkout.message_bytes` | bytes | 106,464 | live | Bounds a commit message's title and body together. |
 | `checkout.conflicts` | count | 512 | next start | Bounds conflicted paths per repository; zero disables merge starts. |
 | `checkout.path_bytes` | bytes | 255 | next start | Bounds one full relative conflicted path. |
-| `checkout.remote_timeout_ms` | milliseconds | 60,000 | live | Bounds a checkout operation that reaches the forge, including cloning, fetching and pushing. |
-| `checkout.local_timeout_ms` | milliseconds | 60,000 | live | Bounds an operation on the worker's disk, including checking out, merging and committing. |
+| `checkout.remote_timeout_ms` | milliseconds | 180,000 | live | Bounds a checkout operation that reaches the forge, including cloning, fetching and pushing. |
+| `checkout.local_timeout_ms` | milliseconds | 180,000 | live | Bounds an operation on the worker's disk, including checking out, merging and committing. |
 | `checkout.reds_read_ms` | milliseconds | 5,000 | live | Waits for the goal’s reds at each check; 100 to 60,000 milliseconds. |
-| `checkout.rerun_processes` | count | 4 | live | Bounds failing test processes run again by a check; 0 to 16. |
+| `checkout.rerun_processes` | count | 0 | live | Bounds failing test processes run again by a check; 0 to 16. |
 | `checkout.facts` | count | 256 | next start | Bounds facts kept until the parent drains them; later facts are dropped and counted. |
 
 ## output
@@ -273,7 +273,7 @@ Every row belongs to the temper-limits setting: its name, unit, stock value, whe
 | `forge_component.body_bytes` | bytes | 212,945 | next start | Bounds a forge response body retained whole. |
 | `forge_component.inner` | count | 32 | next start | Bounds elements retained from a list within one forge document. |
 | `forge_component.target_bytes` | bytes | 4,096 | next start | Bounds a forge request target. |
-| `forge_component.repositories` | count | 6 | next start | Bounds repositories in the forge component's table. |
+| `forge_component.repositories` | count | 16 | next start | Bounds repositories in the forge component's table. |
 | `forge_component.users` | count | 256 | next start | Bounds users in the forge component's table. |
 | `forge_component.tls.read` | bytes | 16,384 | next start | Bounds plaintext demanded at once from a forge TLS connection. |
 | `forge_component.tls.send` | bytes | 16,384 | next start | Bounds plaintext send room demanded from a forge TLS connection. |

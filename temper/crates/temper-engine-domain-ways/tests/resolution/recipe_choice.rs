@@ -1,15 +1,17 @@
-//! Choice of models at a creation (temper/docs/design/domain/ways/README.md, 3).
+//! Choice of models at a creation (temper/docs/design/domain/ways/values.md, 1).
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
     reason = "ordinary tests build and inspect named choices"
 )]
 
+use jig_domain_contract::settings::CharterLater;
 use jig_domain_core_vocabulary::{Model, Speed};
 use jig_domain_tasks::{
     CatalogueModel, CharterModels, DeclaredSpeed, Domain, EffortLevels, Kept, LlmChoice, LlmLater, ModelEffort, Models,
 };
 use skein_lib::Name;
+use temper_engine_domain_ways::work::change::{Policy, read_for_models};
 use temper_engine_domain_ways::work::models::{Offers, recipe_choice};
 use temper_protocol_temper_dir::read_llm;
 
@@ -31,10 +33,14 @@ pub(super) struct Fixture {
 
 impl Fixture {
     fn new(resumes: bool, primary: u8, extra: Option<u8>) -> Self {
-        Self::with_catalogue(catalogue(), resumes, primary, extra)
+        Self::with_phases(catalogue(), resumes, primary, extra, None)
     }
 
     pub(super) fn with_catalogue(catalogue: [Model; 4], resumes: bool, primary: u8, extra: Option<u8>) -> Self {
+        Self::with_phases(catalogue, resumes, primary, extra, None)
+    }
+
+    fn with_phases(catalogue: [Model; 4], resumes: bool, primary: u8, extra: Option<u8>, later: Option<u8>) -> Self {
         let configured: Box<[_]> = [Some(primary), extra].into_iter().flatten().collect();
         let mut charter = jig_test_profile::config(1).core.defaults.charters[0].clone();
         charter.name = Some(b"builder".as_slice().into());
@@ -44,14 +50,23 @@ impl Fixture {
             charter.policy.model.effort = Some(b"high".as_slice().into());
         }
         charter.policy.alternatives = extra.into_iter().map(|i| catalogue[usize::from(i)].clone()).collect();
+        charter.policy.later = later.map(|i| {
+            Box::new(CharterLater {
+                model: catalogue[usize::from(i)].clone(),
+                alternatives: Box::default(),
+                subagents: None,
+            })
+        });
+        let extra_models: Box<[_]> = later.filter(|i| !configured.contains(i)).into_iter().collect();
         let levels = |model: &Model| EffortLevels::new(&model.efforts);
         let version = CharterModels {
             number: CHARTER,
             revision: 2,
             resumes,
-            efforts: configured.iter().map(|&i| levels(&catalogue[usize::from(i)])).collect(),
+            efforts: configured.iter().chain(&extra_models).map(|&i| levels(&catalogue[usize::from(i)])).collect(),
             speeds: configured
                 .iter()
+                .chain(&extra_models)
                 .flat_map(|i| {
                     catalogue[usize::from(*i)]
                         .speeds
@@ -60,8 +75,8 @@ impl Fixture {
                 })
                 .collect(),
             models: Some(configured),
-            later: None,
-            extra: Box::default(),
+            later: later.map(|i| Box::from([i].as_slice())),
+            extra: extra_models,
         };
         let limits = jig_test_profile::limits();
         let kept = Kept { revisions: limits.engine.settings.revisions, versions: limits.engine.settings.versions };
@@ -116,7 +131,7 @@ fn pick(model: u8, effort: Option<u8>, speed: Option<&[u8]>) -> ModelEffort {
 }
 
 fn main_choice(main: ModelEffort) -> LlmChoice {
-    LlmChoice { account: None, main, subagents: Box::new([]), later: None }
+    LlmChoice { account: None, main: Some(main), subagents: None, later: None }
 }
 
 #[test]
@@ -128,11 +143,11 @@ fn choice_keeps_main_and_sub_agents_by_catalogue_index_and_later_by_its_own_name
         kept,
         Some(LlmChoice {
             account: None,
-            main: pick(ALT, LOW, Some(b"fast")),
-            subagents: Box::new([pick(FIRST, LOW, Some(b"standard"))]),
+            main: Some(pick(ALT, LOW, Some(b"fast"))),
+            subagents: Some(Box::new([pick(FIRST, LOW, Some(b"standard"))])),
             later: Some(LlmLater {
-                main: pick(FIRST, HIGH, None),
-                subagents: Box::new([pick(ALT, HIGH, Some(b"standard"))])
+                main: Some(pick(FIRST, HIGH, None)),
+                subagents: Some(Box::new([pick(ALT, HIGH, Some(b"standard"))]))
             }),
         })
     );
@@ -143,6 +158,7 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
     let fixture = Fixture::new(false, FIRST, Some(ALT));
     let first = pick(FIRST, HIGH, None);
     let alt = pick(ALT, HIGH, None);
+    let subs = LlmChoice { account: None, main: None, subagents: Some(Box::new([alt])), later: None };
     for (source, models, expected, words) in [
         (
             "model = 'unknown'\neffort = 'low'",
@@ -173,34 +189,44 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
         (
             "model = 'unknown'\nsub_agents = [{model = 'alt'}]",
             BOTH,
-            Some(LlmChoice { subagents: Box::new([alt]), ..main_choice(first) }),
+            Some(subs.clone()),
             &["model unknown: the deployment holds no such model"],
         ),
         (
             "model = 'unknown'\nsub_agents = [{model = 'alt'}]",
             ONLY_ALT,
-            None,
+            Some(subs.clone()),
             &["model unknown: the deployment holds no such model"],
         ),
+        ("sub_agents = [{model = 'alt'}]", BOTH, Some(subs.clone()), &[]),
         (
-            "sub_agents = [{model = 'alt'}]",
+            "[later]\nmodel = 'alt'",
             BOTH,
-            Some(LlmChoice { subagents: Box::new([alt]), ..main_choice(first) }),
+            Some(LlmChoice {
+                later: Some(LlmLater { main: Some(alt), subagents: None }),
+                main: None,
+                subagents: None,
+                account: None,
+            }),
             &[],
         ),
         (
             "[later]\nmodel = 'alt'",
-            BOTH,
-            Some(LlmChoice { later: Some(LlmLater { main: alt, subagents: Box::new([]) }), ..main_choice(first) }),
+            ONLY_ALT,
+            Some(LlmChoice {
+                account: None,
+                main: None,
+                subagents: None,
+                later: Some(LlmLater { main: Some(alt), subagents: None }),
+            }),
             &[],
         ),
-        ("[later]\nmodel = 'alt'", ONLY_ALT, None, &[]),
         (
             "model = 'first'\nsub_agents = [{model = 'alt', effort = 'none', speed = 'warp'}]\n[later]\nmodel = 'unknown'\nsub_agents = [{model = 'alt', speed = 'swift'}, {model = 'other'}]",
             BOTH,
             Some(LlmChoice {
-                subagents: Box::new([alt]),
-                later: Some(LlmLater { main: first, subagents: Box::new([alt]) }),
+                subagents: Some(Box::new([alt])),
+                later: Some(LlmLater { main: None, subagents: Some(Box::new([alt])) }),
                 ..main_choice(first)
             }),
             &[
@@ -216,6 +242,94 @@ fn choice_drops_just_the_unavailable_parts_in_recipe_order() {
         assert_eq!(kept, expected, "{source}, {models:?}");
         assert_eq!(ignored, words, "{source}, {models:?}");
     }
+}
+
+#[test]
+fn empty_sub_agents_name_a_member_in_each_phase() {
+    let fixture = Fixture::new(false, FIRST, Some(ALT));
+    let first = pick(FIRST, HIGH, None);
+    let (main_only, ignored) = fixture.choice("model = 'first'", BOTH);
+    assert!(ignored.is_empty(), "{ignored:?}");
+    let main_only = main_only.unwrap();
+    assert_eq!(main_only, main_choice(first));
+    for initial in [true, false] {
+        assert_eq!(main_only.for_run(initial, false).main, Some(first));
+        assert_eq!(main_only.for_run(initial, false).subagents, None);
+    }
+
+    let empty = LlmChoice { account: None, main: None, subagents: Some(Box::new([])), later: None };
+    assert_eq!(fixture.choice("sub_agents = []", BOTH), (Some(empty), Vec::new()));
+    let expected = LlmChoice { later: Some(LlmLater { main: None, subagents: Some(Box::new([])) }), ..main_only };
+    assert_eq!(fixture.choice("model = 'first'\n[later]\nsub_agents = []", BOTH), (Some(expected), Vec::new()));
+    assert_eq!(fixture.choice("[later]", BOTH), (None, Vec::new()));
+}
+
+#[test]
+fn overrides_without_a_model_name_the_first_model_of_their_phase() {
+    let fixture = Fixture::with_phases(catalogue(), false, FIRST, None, Some(ALT));
+    let (kept, ignored) = fixture.choice("effort = 'low'\n[later]\nspeed = 'fast'", BOTH);
+    assert!(ignored.is_empty(), "{ignored:?}");
+    assert_eq!(
+        kept,
+        Some(LlmChoice {
+            later: Some(LlmLater { main: Some(pick(ALT, HIGH, Some(b"fast"))), subagents: None }),
+            ..main_choice(pick(FIRST, LOW, None))
+        })
+    );
+    let fixture = Fixture::new(false, FIRST, Some(ALT));
+    let (kept, ignored) = fixture.choice("[later]\neffort = 'low'", BOTH);
+    assert!(ignored.is_empty(), "{ignored:?}");
+    assert_eq!(
+        kept,
+        Some(LlmChoice {
+            account: None,
+            main: None,
+            subagents: None,
+            later: Some(LlmLater { main: Some(pick(FIRST, LOW, None)), subagents: None }),
+        })
+    );
+}
+
+#[test]
+fn a_change_producer_with_only_sub_agents_gets_a_whole_choice() {
+    let fixture = Fixture::new(false, FIRST, Some(ALT));
+    let text = br"into = 'base'
+questions = 'up'
+rules = []
+[producer]
+charter = 'builder'
+scope = 'deployment'
+sub_agents = [{ model = 'alt' }]
+[landing]
+ci = false
+up_to_date = false
+approvals = []
+[[gates]]
+from = 'way'
+name = 'review'
+charter = 'builder'
+scope = 'deployment'
+model = 'alt'
+";
+    let policy = Policy {
+        charters: fixture.charters.view(),
+        reviewer: None,
+        models: &fixture.catalogue,
+        set: None,
+        work: None,
+        exit: None,
+    };
+    let change = read_for_models(policy, BOTH, None, text, None, CHARTER).unwrap();
+    let producer = change.producing_llm.unwrap();
+    assert!(producer.names_all_members());
+    assert_eq!(
+        producer,
+        LlmChoice { subagents: Some(Box::new([pick(ALT, HIGH, None)])), ..main_choice(pick(FIRST, HIGH, None)) }
+    );
+    assert_eq!(
+        change.way.gates[0].llm,
+        Some(LlmChoice { subagents: Some(Box::new([])), ..main_choice(pick(ALT, HIGH, None)) })
+    );
 }
 
 #[test]

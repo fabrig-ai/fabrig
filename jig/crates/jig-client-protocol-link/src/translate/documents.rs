@@ -41,6 +41,7 @@ pub(crate) use results::*;
 mod runs;
 pub(crate) use runs::*;
 mod specification;
+pub use crate::generated::client::charter_gave_to_record;
 pub(crate) use specification::*;
 mod task;
 pub(crate) use task::*;

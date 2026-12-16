@@ -67,7 +67,8 @@ pub fn read_for_models(
         None => None,
     };
     let producing_llm = match producing_llm {
-        Some(choice) => Some(choice),
+        Some(choice) if choice.names_all_members() => Some(choice),
+        Some(_) => return None,
         None => match &producer {
             Some(charter) => choice(policy, models, charter, raw.producer_llm.as_ref()),
             None => None,
@@ -155,7 +156,7 @@ fn choice(
             policy.charters.named(&policy.set?.composed_named(way, recipe)?.settings)?
         }
     };
-    models::offered_choice(policy.models, charter, models, named).0
+    models::change_role_choice(policy.models, charter, models, named)
 }
 
 #[expect(clippy::manual_find, reason = "step code scans the retained set without a closure")]
@@ -313,7 +314,8 @@ pub fn delegate(
         forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
-        | forge_change::Delegate::Finish => None,
+        | forge_change::Delegate::Finish
+        | forge_change::Delegate::Land { .. } => None,
     }
 }
 

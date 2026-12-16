@@ -368,6 +368,7 @@ fn a_pending_offer_write_keeps_its_number_and_defaults_to_none_in_the_previous_l
         head: Some([1; 32]),
         next: 2,
         entries: Box::new([Written {
+            delivery: None,
             order: 1,
             operation: Operation::Push { before: Some([1; 32]), after: [2; 32] },
             sender: Sender::Attempt { task: 7, attempt: 9 },

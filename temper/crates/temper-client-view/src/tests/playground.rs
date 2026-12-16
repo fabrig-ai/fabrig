@@ -112,6 +112,8 @@ fn the_playground_chooser_names_the_provider_and_model_but_keeps_the_configured_
             .chosen(temper_client_domain::pages::accounts::current_me(root.client()).unwrap())
             .unwrap()
             .main
+            .as_ref()
+            .unwrap()
             .model
             .bytes(),
         crate::words::SCRIPTED_MODEL

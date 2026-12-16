@@ -85,6 +85,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
         Ok(wire::JobSpec {
             finish: None,
             write: None,
+            land: None,
             trial: None,
             command: Box::from(b"home/tools/check".as_slice()),
             request: Box::from(b"request".as_slice()),
@@ -590,6 +591,8 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
                 *ask,
                 wire::Ask::Admit {
                     documents_parent: None,
+                    merge_base: None,
+                    finish_hook: false,
                     claims: None,
                     documents: None,
                     offer: None,

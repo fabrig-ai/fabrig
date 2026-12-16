@@ -150,6 +150,7 @@ impl Harness {
             | Request::Link(_)
             | Request::Answer { .. }
             | Request::Trial { .. }
+            | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::CancelRelay { .. }

@@ -155,6 +155,7 @@ fn a_landing_gathering_its_steps_reads_is_not_checked_yet() {
         task,
         entry: 100,
         heard: forge::LandingHeard {
+            push: forge::PushHearing::Absent,
             job: None,
             outcomes: Box::default(),
             dependencies: Box::default(),

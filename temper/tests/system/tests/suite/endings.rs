@@ -46,7 +46,7 @@ fn delegate(
                     if let engine::Delivery::Assigned { assignment, .. } = delivery
                         && assignment.task == child.task
                     {
-                        Some(assignment.clone())
+                        Some(assignment.as_ref().clone())
                     } else {
                         None
                     }

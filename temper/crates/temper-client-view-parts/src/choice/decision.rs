@@ -11,7 +11,8 @@ use temper_client_domain::Domain;
 
 /// The recorded choice, not a draft or the task's current next-run choice.
 #[must_use]
-pub fn line(root: Option<&Domain>, project: Option<u32>, selected: &c::LlmChoice, w: &Words) -> Box<[u8]> {
+pub fn line(root: Option<&Domain>, project: Option<u32>, selected: &c::LlmChoice, w: &Words) -> Option<Box<[u8]>> {
+    let main = selected.main.as_ref()?;
     let models = if let (Some(root), Some(project)) = (root, project)
         && let Some(me) = temper_client_domain::pages::accounts::current_me(root.client())
     {
@@ -19,12 +20,12 @@ pub fn line(root: Option<&Domain>, project: Option<u32>, selected: &c::LlmChoice
     } else {
         None
     };
-    let model = picker::offered_model(models, &selected.main.model);
-    let effort = selected.main.effort.as_ref().or(match model {
+    let model = picker::offered_model(models, &main.model);
+    let effort = main.effort.as_ref().or(match model {
         Some(model) => model.effort.as_ref(),
         None => None,
     });
-    let mut name = picker::shown_choice(root, model, selected.main.model.bytes(), effort, w);
+    let mut name = picker::shown_choice(root, model, main.model.bytes(), effort, w);
     let speed = picker::current_speed(Some(selected), model);
     if speed != choice::STANDARD {
         name = join(&[&name, " · ".as_bytes(), &shown(speed, w)]);
@@ -35,5 +36,5 @@ pub fn line(root: Option<&Domain>, project: Option<u32>, selected: &c::LlmChoice
     {
         name = join(&[&name, " · ".as_bytes(), &shown(who(row.email(), row.display.bytes()), w)]);
     }
-    w.say(Word::ModelChanged, &[Hole::Name(name)])
+    Some(w.say(Word::ModelChanged, &[Hole::Name(name)]))
 }

@@ -5,7 +5,7 @@ use skein_lib::{List, bytes};
 use skein_toml::{Entry, Table, Value, ValueKind};
 use temper_engine_domain_forge_vocabulary::{
     GateLast, GatePattern, JudgeFreshness,
-    settings::{LandingRule, Refusal, RuleApproval, RuleGate},
+    settings::{LandingRule, Refusal, RuleApproval, RuleGate, rule_checks},
 };
 use temper_protocol_ways::judgement::{as_table, line};
 
@@ -32,7 +32,7 @@ impl Reader {
         };
         let count = self.len(array);
         if count == 0 {
-            self.faults.field(line(entry.line), b"rules", b"at least one rule; leave it out for the stock's rule 1");
+            self.faults.field(line(entry.line), b"rules", b"at least one rule; leave it out for the stock's rules");
         }
         let mut rules = List::with_capacity(count);
         for index in 0..count {
@@ -49,7 +49,7 @@ impl Reader {
             self.faults.field(at, b"rules", b"an array of tables");
             return None;
         };
-        self.keys(table, &[PATTERN, b"enforce", b"ci", b"up_to_date", GATES, APPROVALS, b"sets"], &[]);
+        self.keys(table, &[PATTERN, b"enforce", b"ci", b"up_to_date", b"pull_request", GATES, APPROVALS, b"sets"], &[]);
         if let Some(sets) = self.doc.get(table, b"sets") {
             self.faults.field(line(sets.line), b"sets", &Refusal::RuleSets.words());
         }
@@ -57,10 +57,15 @@ impl Reader {
         let pattern = self.pattern(pattern);
         let enforce = self.required(table, b"enforce", RULE, at);
         let enforce = self.boolean(enforce, b"enforce");
+        let pull_request = match self.doc.get(table, b"pull_request") {
+            Some(entry) => self.boolean(Some(entry), b"pull_request"),
+            None => Some(true),
+        };
         let ci = self.required(table, b"ci", RULE, at);
-        let ci = self.boolean(ci, b"ci");
+        let ci = self.rule_wait(ci, b"ci", pull_request, rule_checks::CI_WITHOUT_PULL_REQUEST);
         let up_to_date = self.required(table, b"up_to_date", RULE, at);
-        let up_to_date = self.boolean(up_to_date, b"up_to_date");
+        let up_to_date =
+            self.rule_wait(up_to_date, b"up_to_date", pull_request, rule_checks::UPDATE_WITHOUT_PULL_REQUEST);
         let gates = self.gates(table);
         let approvals = self.approvals(table);
         Some(FileRule {
@@ -73,8 +78,18 @@ impl Reader {
                 gates,
                 approvals,
                 sets: Box::default(),
+                pull_request: pull_request?,
             },
         })
+    }
+
+    fn rule_wait(&mut self, entry: Option<Entry>, key: &[u8], pull_request: Option<bool>, why: &[u8]) -> Option<bool> {
+        let entry = entry?;
+        let wait = self.boolean(Some(entry), key)?;
+        if wait && pull_request == Some(false) {
+            self.faults.field(line(entry.line), key, why);
+        }
+        Some(wait)
     }
 
     fn pattern(&mut self, entry: Option<Entry>) -> Option<GatePattern> {

@@ -41,6 +41,7 @@ pub fn kinds(limits: &Limits, connector: u16) -> Box<[Kind]> {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: gates.into_boxed(),
         approvals: approvals.into_boxed(),
     }));

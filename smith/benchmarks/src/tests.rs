@@ -1,7 +1,5 @@
 mod comparison;
 
-use std::path::PathBuf;
-
 use crate::check_task;
 
 const DOCUMENT: &str = include_str!("../tests/recorded/empty-seed-probe.toml");
@@ -93,12 +91,12 @@ text = "replacement\n"
 }
 
 fn sample_suite() -> crate::Suite {
-    crate::read_suite(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/suites/sample.toml"))
+    crate::read_suite(&skein_scratch::paths::package().join("tests/recorded/suites/sample.toml"))
         .expect("recorded suite")
 }
 
 fn sample_catalogue() -> Vec<crate::CatalogueTask> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let manifest = root.join("tests/recorded/tasks/valid/task.toml");
     let task = check_task(&manifest, &smith_bench_fixtures::common::design(&root)).expect("recorded task");
     crate::testing::task::sample_catalogue(manifest, task)
@@ -319,7 +317,7 @@ fn measurements_require_reasons_and_the_ledger_requires_a_root_and_one_conventio
 }
 
 fn result_readers_refuse_versions_unknown_shapes_and_trailing_documents() {
-    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json");
+    let file = skein_scratch::paths::package().join("tests/recorded/results/attempt.json");
     let text = std::fs::read_to_string(&file).expect("recorded result");
     let mut document: serde_json::Value = serde_json::from_str(&text).expect("JSON");
     document["version"] = 2.into();
@@ -374,7 +372,7 @@ fn smith_exit_codes_reconcile_answers_deadlines_and_own_budgets() {
 }
 
 fn recorded_result() -> crate::AttemptResult {
-    crate::read_result(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json"))
+    crate::read_result(&skein_scratch::paths::package().join("tests/recorded/results/attempt.json"))
         .expect("recorded result")
 }
 
@@ -534,7 +532,7 @@ fn baselines_raise_drift_notices_and_refuse_mixed_configurations() {
 
 fn matching_committed_medians_replace_estimates_and_stale_pins_do_not() {
     use sha2::{Digest, Sha256};
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let agents = root.join("agents");
     let models = crate::read_model_tiers(&agents.join("models.toml")).expect("tiers");
     let tasks = sample_catalogue();
@@ -704,7 +702,7 @@ fn delegation_medians_join_the_arm_summary() {
 #[test]
 fn committed_costs_require_only_the_agents_selected_for_that_task() {
     use sha2::{Digest, Sha256};
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = skein_scratch::paths::package();
     let agents = root.join("agents");
     let models = crate::read_model_tiers(&agents.join("models.toml")).expect("tiers");
     let tasks = sample_catalogue();

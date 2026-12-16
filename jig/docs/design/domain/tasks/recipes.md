@@ -58,11 +58,19 @@ Each recipe:
 - `delegates`, its edges: at most 8, each a recipe of the same work and
   `at_most`, a whole number or none for the task bound alone;
 - `gathers`, for a gathering's recipe alone, one recipe of the work;
+- `kinds`, for a recipe whose contract is a change's alone: at most 4
+  other result kinds on the contract's connector, none by default
+  (revised 2026-12-15 from temper's
+  `temper/docs/design/domain/forge/change/direct.md`, 2). A creation made
+  from the recipe may name one of them in place of the template's kind,
+  so that the application can choose a task's result kind when it makes
+  the task, as temper chooses whether a change opens a pull request;
 - `parameters`, the recipe's, as the work's, kept for the application.
 
 - **Checked at the root's creation,** before authority: names valid and
   unique; the shown name within its bound; every edge and `gathers` naming a recipe of the work; `gathers`
-  on a gathering's recipe alone; each template shaped as a template is
+  on a gathering's recipe alone; `kinds` on a change's recipe alone,
+  each distinct and none the template's own kind; each template shaped as a template is
   (`../../protocol/configuration-templates.md`, 1); and the root made
   from its own recipe (4). A fault refuses the creation, naming the
   recipe and what fails.
@@ -79,8 +87,8 @@ Each recipe:
   (`../authority.md`, 6.3), or a procedure's step in no work (below). A client's request and jig's own `delegate` and
   `propose` tools carry none, so no party or agent writes the edges it
   is admitted by. temper's standing role proposing a gathering to its
-  person is one (temper's `temper/docs/design/domain/ways/README.md`,
-  10): accepted as the accepter's, the gathering is a party's root
+  person is one (temper's `temper/docs/design/domain/ways/roles.md`,
+  1): accepted as the accepter's, the gathering is a party's root
   (`gatherings.md`, 2), its work's recipes checked as at any root's
   creation.
 - **The root names its recipe,** one of its recipes, and is made from it
@@ -146,7 +154,10 @@ Each recipe:
   recipe's `gathers` is it. Within `at_most`: the parent's children made
   from that recipe, live and ended, are fewer than `at_most`. And made
   from it: its executor, contract, flags, label, resources and
-  `shallower` are the template's, its charter as the template names it (6); what the
+  `shallower` are the template's, its charter as the template names it (6),
+  but a change's kind, which may be the template's or one of the
+  recipe's `kinds` (2), its connector, words and choices the template's
+  still; what the
   template leaves to the creation (a budget given, a deadline given, its
   LLM choice within the charter's, its words) is the creation's, checked
   as any creation's. Its resources are the template's symbols
@@ -238,7 +249,9 @@ Each recipe:
 - **The root's record** keeps the recipes, default none; **every task's
   record** its work, default 0, and its recipe, default none; **a
   creation's member** names its recipe, default none, and a root's
-  carries the recipes, default none. Each is added with its default and
+  carries the recipes, default none; each recipe its `kinds`, default
+  none, so a work started before them admits its template's kind alone.
+  Each is added with its default and
   converted by the plan its fingerprints derive
   (`../../protocol/store/layouts.md`, 2). A store an earlier build wrote
   holds no work: its tasks record none and run as before.

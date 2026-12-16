@@ -222,11 +222,14 @@ record LandedBelow { change: u64 pull: u64 }
 record LandingBelow { green: fixed 32 changes: list 4 LandedBelow by_test: bool = false top: bool = false }
 record LandingSettlement { earlier: bool count: u32 files: list 8 bytes 4096 cut: bool }
 record LandingRepairAt { gate: u16 candidate: fixed 32 below: option LandingBelow settled: option LandingSettlement = none }
-enum Repair { ci, gate: Number, semantic, landing: LandingRepair, review: Commit, landing_at: LandingRepairAt, temper_dir: Commit, owner: Commit }
+enum Repair { ci, gate: Number, semantic, landing: LandingRepair, review: Commit, landing_at: LandingRepairAt, temper_dir: Commit, owner: Commit, approval: Commit }
 record RepairValue { why: Repair }
 record DelegateGate { number: u64 head: fixed 32 }
 record MergeDelegate { base: Commit from: option fixed 32 }
-enum Delegate { produce, repair: RepairValue, resolve: Commit, gate: DelegateGate, merge: MergeDelegate, close, finish, head: Commit }
+record LandDelegate { tip: fixed 32 upstream: option fixed 32 }
+record LandCommit { commit: fixed 32 tip: fixed 32 merged: option bool }
+enum DirectLand { landed: LandCommit, conflict, stale, lost, failed }
+enum Delegate { produce, repair: RepairValue, resolve: Commit, gate: DelegateGate, merge: MergeDelegate, close, finish, head: Commit, land: LandDelegate }
 record DelegateRef { task: u64 request: Delegate }
 record Producing { requested: bool }
 record ChangeHead { head: fixed 32 }
@@ -289,6 +292,11 @@ record ChangeFailure { line: bytes 1048576 }
 enum ChangeEnding { landed, no_change, cancelled, failed: ChangeFailure }
 record SignOff { person: u64 head: fixed 32 at: u64 }
 record OwnerAsk { task: u64 revision: u64 head: fixed 32 since: u64 }
+record ApprovalKey { scope: u32 rule: u32 role: u32 }
+record RuleApprovalAsk { key: ApprovalKey ask: OwnerAsk }
+record RuleSignOff { key: ApprovalKey signed: SignOff }
+record ApprovalDecline { key: ApprovalKey words: bytes 4096 }
+record DirectApprovals { head: fixed 32 asks: list 8192 RuleApprovalAsk signed: list 65536 RuleSignOff decline: option ApprovalDecline }
 record ChangeFollows { follow: u32 commits: list 1024 fixed 32 }
 # 04.4ac: goal issue projections and the root-authorized desired view.
 enum Phase { waiting, active, settling, held, done, failed, cancelled }
@@ -441,7 +449,9 @@ record ReceiptKey { project: u32 repository: Repository check_name: ReceiptCheck
 record LandingFlakeRerun { key: ReceiptKey run: u64 findings: list 64 u32 pending: list 16 JobAttempt redispatch: bool ended: bool = false }
 record LandingFollow { entry: LandingEntry dispatch: option DispatchWrite start: option u64 since: option u64 wall: option u64 try_number: u16 failed: bool reruns: list 65536 JobAttempt checks: option ChecksRevision = none }
 record LandingFollows { items: bytes 2097152 pieces LandingFollow }
-record LandingRow { read_hold: option bytes 256 = none last_event: option u64 = none turn_since: option u64 = none waiting: option LandingAwaited = none room: option u64 = none job: option HistoryJobRecord landing: LandingState asks: list 64 LandingAskSlot entries: list 65536 LandingEntry flake_reruns: list 65536 LandingFlakeRerun = [] follows: option LandingFollows = none gate_hold: option bytes 512 = none step_since: option u64 = none }
+record LandingPushWords { words: bytes 512 }
+enum LandingPush { landed, stale, lost: LandingPushWords, failed: LandingPushWords }
+record LandingRow { direct: bool = false push: option LandingPush = none read_hold: option bytes 256 = none last_event: option u64 = none turn_since: option u64 = none waiting: option LandingAwaited = none room: option u64 = none job: option HistoryJobRecord landing: LandingState asks: list 64 LandingAskSlot entries: list 65536 LandingEntry flake_reruns: list 65536 LandingFlakeRerun = [] follows: option LandingFollows = none gate_hold: option bytes 512 = none step_since: option u64 = none }
 record ReceiptRun { id: u64 number: u64 url: bytes 2048 }
 # Families 28 and 29 (temper/docs/design/protocol/store.md, 2).
 record FailedTests { tests: list 1024 FailingTest }
@@ -520,7 +530,7 @@ enum PatternLast { exact: Segment, open: Segment }
 record RulePattern { segments: bytes 65536 pieces Segment last: PatternLast }
 record RuleGate { number: u32 blocking: bool freshness: Freshness }
 record RuleApproval { role: u32 people: u32 freshness: Freshness }
-record LandingRule { pattern: RulePattern enforce: bool ci: bool up_to_date: bool gates: list 64 RuleGate approvals: list 64 RuleApproval sets: list 6 u8 }
+record LandingRule { pattern: RulePattern enforce: bool ci: bool up_to_date: bool gates: list 64 RuleGate approvals: list 64 RuleApproval sets: list 6 u8 pull_request: bool = true }
 record CharterValue { number: u32 }
 record TemplateGoal { design: bool close_out: bool }
 record ProjectQuestions { dropped route: Route = none }
@@ -729,7 +739,7 @@ record ChangeWay { producer: option WayCharter landing: WayRequirements gates: l
 record HandedDocuments { task: u64 commit: fixed 32 }
 record ClaimTest { repository: Repository id: bytes 512 }
 record ChangeClaim { finding: u32 test: option ClaimTest }
-record ChangeCold { landing_wait: option SettingsLandingWait = none prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 handed_documents: option HandedDocuments = none work: option WorkLanding = none claims: list 8 ChangeClaim = [] reverts: list 16 fixed 32 = [] }
+record ChangeCold { direct: bool = false landing_wait: option SettingsLandingWait = none prepared_source: option bytes 4096 = none way_policy: option ChangeWay = none person: option u64 = none goal_title: option bytes 256 = none draft: option bytes 256 = none milestone: option u64 = none source: option ChangeSource = none goal: option u64 task: u64 repository: Repository branch: bytes 4096 base: bytes 4096 title: bytes 1048576 body: bytes 1048576 base_repair: bool producing_charter: u32 review_charter: u32 producing_llm: option LlmChoice review_llm: option LlmChoice report: bytes 1048576 repairs: option fixed 32 follows: option ChangeFollows catch_up: option fixed 32 close: option bytes 16384 handed_documents: option HandedDocuments = none work: option WorkLanding = none claims: list 8 ChangeClaim = [] reverts: list 16 fixed 32 = [] }
 record Regate { receipt: ReceiptKey run: u64 taken: option u64 = none }
 record CloseRefused { counts: option fixed 32 }
 enum CloseOutdated { window ancestry }
@@ -749,7 +759,9 @@ record CopyUpdate { holder: u64 number: u32 head: fixed 32 commit: fixed 32 base
 record GoalBranchLanding { goal: u64 at: u64 }
 record ChildRecipe { task: u64 name: text 32 doing: option text 14 = none }
 record CopyLandingRepair { head: fixed 32 handed: LandingHanded run: option u64 regate: option Regate words: bytes 16384 }
-record ChangeHot { source_head: option fixed 32 = none prepared_base: option fixed 32 = none behind_wait: option BehindWait = none runner_ci: option RunnerCi = none settling: bool = false close_at: option CloseAt = none close_failures: option CloseFailures = none room: option u64 = none delegate_head: option fixed 32 = none delegate_flake: bool = false delegate_no_test: bool = false delegate_words: option ResultText = none regate: option Regate = none kept: option fixed 32 = none task_release: option TaskRelease job: option HistoryJobRecord signed: list 8 SignOff ending: option ChangeEnding repair_tasks: list 1024 u64 resolution_tasks: list 1024 u64 result: ChangeResult task: u64 priority: u32 change: Change ci: option ChangeCi pull: option u64 pending: option u64 effect: EffectResult delegate: option DelegateRef delegate_status: ChangeStatus spec_revision: u64 = 0 gate_revision: u64 = 0 verdicts: list 1024 GateReport gate_remarks: list 1024 GateRemark drift: option ChangeHold queue_repair: option u64 queue_repairs: u32 effect_account: option EffectAccount producer_failure: option bytes 512 questions: Questions follow_check: option FollowCheckProgress merge_result: option bytes 512 history: option ChangeHistory asks: list 16 LandingHanded = [] handed: u32 = 0 ci_recheck: option CiRecheck = none temper_dir_fault: option bytes 65536 = none copy_update: option CopyUpdate = none goal_base_released: bool = false owner_ask: option OwnerAsk = none owner_signed: option SignOff = none owner_words: option bytes 4096 = none close_refresh: option CloseRefresh = none goal_branch_landing: option GoalBranchLanding = none child_recipes: list 2048 ChildRecipe = [] copy_landing_repair: option CopyLandingRepair = none raised: text 524288 = "" raised_cut: u64 = 0 }
+enum FinishCheck { passed, no_hook, not_run }
+record HeadChecks { head: fixed 32 finish: FinishCheck base: option fixed 32 }
+record ChangeHot { source_head: option fixed 32 = none prepared_base: option fixed 32 = none behind_wait: option BehindWait = none runner_ci: option RunnerCi = none settling: bool = false close_at: option CloseAt = none close_failures: option CloseFailures = none room: option u64 = none delegate_head: option fixed 32 = none delegate_flake: bool = false delegate_no_test: bool = false delegate_words: option ResultText = none regate: option Regate = none kept: option fixed 32 = none task_release: option TaskRelease job: option HistoryJobRecord signed: list 8 SignOff ending: option ChangeEnding repair_tasks: list 1024 u64 resolution_tasks: list 1024 u64 result: ChangeResult task: u64 priority: u32 change: Change ci: option ChangeCi pull: option u64 pending: option u64 effect: EffectResult delegate: option DelegateRef delegate_status: ChangeStatus spec_revision: u64 = 0 gate_revision: u64 = 0 verdicts: list 1024 GateReport gate_remarks: list 1024 GateRemark drift: option ChangeHold queue_repair: option u64 queue_repairs: u32 effect_account: option EffectAccount producer_failure: option bytes 512 questions: Questions follow_check: option FollowCheckProgress merge_result: option bytes 512 history: option ChangeHistory asks: list 16 LandingHanded = [] handed: u32 = 0 ci_recheck: option CiRecheck = none temper_dir_fault: option bytes 65536 = none copy_update: option CopyUpdate = none goal_base_released: bool = false owner_ask: option OwnerAsk = none owner_signed: option SignOff = none owner_words: option bytes 4096 = none close_refresh: option CloseRefresh = none goal_branch_landing: option GoalBranchLanding = none child_recipes: list 2048 ChildRecipe = [] copy_landing_repair: option CopyLandingRepair = none checks: option HeadChecks = none direct_approvals: option DirectApprovals = none land: option DirectLand = none raised: text 524288 = "" raised_cut: u64 = 0 }
 
 record Subscriber { task: u64 number: u64 topic: Topic own_change: option u64 goal_tasks: option list 65536 u64 paths: list 1024 bytes 4096 named: bool = false }
 
@@ -882,7 +894,8 @@ record EditedDocument { name: bytes 128 edit: DocumentEdit }
 record DocumentsChange { files: list 64 EditedDocument patch: bytes 16384 cut: u64 }
 record PendingOfferDocuments { name: Name order: u64 commit: fixed 32 }
 record PendingDocumentsChange { work: u64 order: u64 change: DocumentsChange }
-record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none }
+record DeliveryFacts { merge_base: fixed 32 finish_hook: bool }
+record Written { order: u64 operation: WrittenOperation sender: WriteSender state: WriteState copy: option CopyWrite = none delivery: option DeliveryFacts = none }
 record Writes { name: Name head: option fixed 32 next: u64 entries: list 32 Written }
 
 # The repository revision (temper/docs/design/domain/forge/temper-dir.md, 3).

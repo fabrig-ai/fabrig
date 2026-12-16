@@ -31,7 +31,7 @@ impl Domain {
     /// A way's turn member with an unread or short sign-off does not take a place.
     /// A request for changes still goes to the merge judge, which can refuse it.
     pub(crate) fn turn_approval_wait(&self, row: &crate::ChangeRow) -> bool {
-        if row.way_policy.is_none() {
+        if !row.direct && row.way_policy.is_none() {
             return false;
         }
         let mut wait = false;
@@ -51,7 +51,7 @@ impl Domain {
     pub fn approval_waits(&self, _now: Wall, limits: &Limits) -> Box<[ApprovalWait]> {
         let mut waits = Map::with_capacity(limits.changes);
         for (task, row) in &self.changes {
-            if row.terminal() {
+            if row.direct || row.terminal() {
                 continue;
             }
             match row.change.state {

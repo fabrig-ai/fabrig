@@ -33,7 +33,19 @@ fn waiting() -> (Harness, Token, u64, u64) {
         panic!("read the checked delivery's messages before asking: {rows:?}")
     };
     assert_eq!((*owner, *pin, *commit), (hold, Commit::new([1; 32]), HEAD));
-    let rows = h.step(Event::Done { owner: hold, done: Done::CommitMessages { messages: Some(Box::new([])) } });
+    let merge_base = Commit::new([2; 32]);
+    let rows = h.step(Event::Done {
+        owner: hold,
+        done: Done::CommitMessages { base: merge_base, messages: Some(Box::new([])) },
+    });
+    let [Request::Io { owner, op: Op::FinishHook { commit, .. }, .. }] = rows.as_ref() else {
+        panic!("read the proposed commit's hook before asking: {rows:?}")
+    };
+    assert_eq!((*owner, *commit), (hold, HEAD));
+    let rows = h.step(Event::Done {
+        owner: hold,
+        done: Done::FinishHook { present: true, finish: temper_worker_domain_checkout::FinishHook::Same, hook: None },
+    });
     let [Request::AdmitAsk { client, cookie, ask }] = rows.as_ref() else {
         panic!("just an admission question: {rows:?}")
     };
@@ -41,6 +53,8 @@ fn waiting() -> (Harness, Token, u64, u64) {
         *ask,
         wire::Ask::Admit {
             documents_parent: None,
+            merge_base: Some(merge_base.raw()),
+            finish_hook: true,
             claims: Some(wire::AdmitClaims { lines: Box::new([]), reverts: Box::new([]) }),
             documents: None,
             offer: None,
@@ -153,7 +167,7 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
     let head = *commit;
     let rows = h.step(Event::Done {
         owner: hold,
-        done: Done::FinishHook { finish: temper_worker_domain_checkout::FinishHook::Same, hook: None },
+        done: Done::FinishHook { present: true, finish: temper_worker_domain_checkout::FinishHook::Same, hook: None },
     });
     let [
         Request::Git { .. },
@@ -171,6 +185,8 @@ fn an_offer_refusal_reaches_the_agent_as_the_delivery_refusal() {
         *ask,
         wire::Ask::Admit {
             documents_parent: None,
+            merge_base: None,
+            finish_hook: false,
             claims: None,
             documents: None,
             branch: b"offer".as_slice().into(),

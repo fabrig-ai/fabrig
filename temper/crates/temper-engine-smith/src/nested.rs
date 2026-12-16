@@ -394,8 +394,8 @@ fn llm(value: Option<&Value>) -> Result<Option<tasks::LlmChoice>, Problem> {
             Some(value) => Some(value.small(b"account")?),
             None => None,
         },
-        main: model_effort(value.required(b"main")?)?,
-        subagents,
+        main: Some(model_effort(value.required(b"main")?)?),
+        subagents: Some(subagents),
     }))
 }
 fn model_effort(value: &Value) -> Result<tasks::ModelEffort, Problem> {
@@ -429,11 +429,15 @@ mod tests {
         tasks::LlmChoice {
             later: None,
             account: None,
-            main: tasks::ModelEffort { model: 3, effort: Some(1), speed: skein_lib::Name::from_checked(b"ultrafast") },
-            subagents: Box::new([
+            main: Some(tasks::ModelEffort {
+                model: 3,
+                effort: Some(1),
+                speed: skein_lib::Name::from_checked(b"ultrafast"),
+            }),
+            subagents: Some(Box::new([
                 tasks::ModelEffort { model: 4, effort: None, speed: None },
                 tasks::ModelEffort { model: 5, effort: None, speed: skein_lib::Name::from_checked(b"standard") },
-            ]),
+            ])),
         }
     }
 

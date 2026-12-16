@@ -438,6 +438,7 @@ fn recipe(name: &[u8], member: &core::Delegate, executor: tasks::RecipeExecutor,
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

@@ -21,8 +21,8 @@ const ROOM: Size = Size { columns: 120, rows: 24 };
 fn llm(model: &[u8], effort: &[u8]) -> w::LlmChoice {
     w::LlmChoice {
         account: None,
-        main: w::ModelEffort { model: model.into(), effort: Some(effort.into()), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(w::ModelEffort { model: model.into(), effort: Some(effort.into()), speed: None }),
+        subagents: Some(List::with_capacity(0)),
         later: None,
     }
 }

@@ -16,7 +16,7 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
         root::Request::MakingCopied { key } => crate::setup::making::copied(engine, &key),
         root::Request::PlaygroundActs { .. } => {}
         root::Request::ResetAct { .. } => {}
-        root::Request::ForgeKept(record) => crate::forges::record(engine, record),
+        root::Request::ForgeKept(record) => crate::forges::record(engine, *record),
         root::Request::ForgeGone { forge } => crate::forge::gone::request(engine, forge),
         root::Request::ChoosePlace { request, kind, login } => crate::places::choose(engine, request, kind, login),
         root::Request::BoxGroup { forge, kind, request } => crate::places::start_group(engine, forge, kind, request),
@@ -143,7 +143,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             drain.unsettled.push(write).expect("at most one unfinished write per forge entry");
         }
         root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
-        root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
+        root::Request::Start { phase: None } => engine.store.routes.restored(),
+        root::Request::Start { phase: Some(_) } | root::Request::StartRefused { .. } => {}
         root::Request::LayPlayground(site) => crate::lay_stop::request(engine, site),
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),
@@ -392,7 +393,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         root::Delivery::Assigned { channel, assignment } => {
             // Take the restored deployment id, as the forge binds it at restore (domain/root-restart.md, 1.1).
             engine.workers.encoding.deployment = engine.domain.deployment().id;
-            engine.workers.assignment(engine.env.now, channel, assignment, &engine.values, &mut engine.worker_inputs);
+            engine.workers.assignment(engine.env.now, channel, *assignment, &engine.values, &mut engine.worker_inputs);
         }
         root::Delivery::ModelGiven { channel, given } => {
             let down = crate::assignment::model_given(*given, &engine.workers.encoding);

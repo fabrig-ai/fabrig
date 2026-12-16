@@ -221,6 +221,9 @@ pub(crate) mod merge_job;
 mod plain_change;
 
 mod contained_landing;
+mod direct_change;
+mod direct_gates;
+mod direct_turn;
 #[path = "forge_routes/held_change.rs"]
 mod held_change;
 #[path = "forge_routes/landing.rs"]
@@ -239,6 +242,7 @@ mod repair_green;
 mod resolution_head;
 mod resolution_release;
 mod stall_hold;
+mod stock_goal;
 
 #[path = "forge_routes/result.rs"]
 mod result;

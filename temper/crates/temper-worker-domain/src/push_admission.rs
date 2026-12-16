@@ -79,18 +79,20 @@ pub(crate) fn start(
             Some(tip) => Some(tip.raw()),
             None => None,
         };
-        let (offer, rewind, documents, documents_parent, claims) = match admission {
+        let (offer, rewind, documents, documents_parent, claims, merge_base, finish_hook) = match admission {
             checkout::Admission::Publication { base } => {
                 let ask = wire::Ask::AdmitPublication { tag, branch, base: base.raw(), commit: commit.raw() };
                 request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
                 return;
             }
-            checkout::Admission::Ordinary => (None, false, None, None, None),
-            checkout::Admission::Checked(claims) => (None, false, None, None, Some(claims)),
-            checkout::Admission::Rewind => (None, true, None, None, None),
+            checkout::Admission::Ordinary => (None, false, None, None, None, None, false),
+            checkout::Admission::Checked { claims, merge_base, finish_hook } => {
+                (None, false, None, None, Some(claims), Some(merge_base.raw()), finish_hook)
+            }
+            checkout::Admission::Rewind => (None, true, None, None, None, None, false),
             checkout::Admission::Documents { change, parent } => {
                 let parent = if let Some(parent) = parent { Some(parent.raw()) } else { None };
-                (None, false, Some(documents_change(change)), parent, None)
+                (None, false, Some(documents_change(change)), parent, None, None, false)
             }
             checkout::Admission::Offer { message, finish, way, hook, goals } => (
                 Some(wire::OfferFacts {
@@ -110,12 +112,16 @@ pub(crate) fn start(
                 None,
                 None,
                 None,
+                None,
+                false,
             ),
         };
         let ask = wire::Ask::Admit {
             documents,
             documents_parent,
             claims,
+            merge_base,
+            finish_hook,
             tag,
             branch,
             expected,
@@ -125,7 +131,21 @@ pub(crate) fn start(
         };
         request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
     } else {
-        reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));
+        reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()), out);
+    }
+}
+
+pub(crate) fn land(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    (client, hold): (Token, Token),
+    (branch, expected, commit): (Box<[u8]>, checkout::git::Commit, checkout::git::Commit),
+    last: Time,
+    out: &mut Queue<Request>,
+) {
+    start(domain, env, client, hold, 0, branch, Some(expected), commit, checkout::Admission::Ordinary, out);
+    if let Some(pending) = domain.push_admits.pending.get_mut(&client) {
+        pending.deadline = pending.deadline.min(last);
     }
 }
 
@@ -146,7 +166,7 @@ pub(crate) fn check_offer_way(
         let ask = wire::Ask::CheckOfferWay { tag, branch, way };
         request(domain, env, client, hold, (hosting.run, hosting.attempt), ask, None, out);
     } else {
-        reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()));
+        reply(domain, env, hold, Err(b"the attempt is not hosted".as_slice().into()), out);
     }
 }
 
@@ -269,7 +289,7 @@ pub(crate) fn asked(
     if pending.deadline >= env.now || pending.settlement.is_some() {
         match answer {
             host::AskAnswer::Refused if pending.settlement.is_some() => retry(pending, env),
-            host::AskAnswer::Refused => deny(domain, env, client, b"the engine refused the ask"),
+            host::AskAnswer::Refused => deny(domain, env, client, b"the engine refused the ask", out),
             host::AskAnswer::Bytes(bytes) => {
                 pending.phase = Phase::Decoding;
                 out.push(Request::AdmitAnswer { client, cookie: pending.cookie, bytes });
@@ -285,6 +305,7 @@ pub(crate) fn decoded(
     client: Token,
     cookie: u64,
     answer: Option<wire::Answer>,
+    out: &mut Queue<Request>,
 ) {
     let Some(pending) = domain.push_admits.pending.get_mut(&client) else { return };
     if pending.cookie != cookie || pending.phase != Phase::Decoding {
@@ -346,7 +367,7 @@ pub(crate) fn decoded(
         ) => Err(b"the engine answered a different ask".as_slice().into()),
         None => Err(b"the engine's answer did not decode".as_slice().into()),
     };
-    reply(domain, env, pending.hold, answer);
+    reply(domain, env, pending.hold, answer, out);
 }
 
 pub(crate) fn is_due(domain: &Domain, now: Time) -> bool {
@@ -376,7 +397,7 @@ pub(crate) fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reque
                 route::host_step(domain, env, host::Event::Ask { run, attempt, bytes });
             }
         } else {
-            deny(domain, env, client, b"the engine did not answer in time");
+            deny(domain, env, client, b"the engine did not answer in time", out);
         }
     }
 }
@@ -395,17 +416,25 @@ fn due(state: &Admits, now: Time) -> Option<Token> {
     None
 }
 
-fn deny(domain: &mut Domain, env: &Env<Limits>, client: Token, why: &[u8]) {
+fn deny(domain: &mut Domain, env: &Env<Limits>, client: Token, why: &[u8], out: &mut Queue<Request>) {
     let pending = domain.push_admits.pending.remove(&client).expect("waiting admission");
     if pending.mode == Mode::Files {
         file_reply(domain, env, pending.hold, checkout::files::Answer::Unanswered);
     } else {
-        reply(domain, env, pending.hold, Err(why.into()));
+        reply(domain, env, pending.hold, Err(why.into()), out);
     }
 }
 
-fn reply(domain: &mut Domain, env: &Env<Limits>, hold: Token, answer: Result<checkout::Admitted, Box<[u8]>>) {
-    route::checkout_step(domain, env, checkout::Event::PushAdmission { hold, answer });
+fn reply(
+    domain: &mut Domain,
+    env: &Env<Limits>,
+    hold: Token,
+    answer: Result<checkout::Admitted, Box<[u8]>>,
+    out: &mut Queue<Request>,
+) {
+    if !crate::jobs::land::admitted(domain, env, hold, &answer, out) {
+        route::checkout_step(domain, env, checkout::Event::PushAdmission { hold, answer });
+    }
 }
 
 pub(crate) fn files(

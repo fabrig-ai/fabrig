@@ -67,6 +67,7 @@ fn configuration() -> engine::Config {
         },
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
         approvals: Box::new([]),
     }]);
@@ -137,7 +138,7 @@ fn assigned(driver: &Driver, task: u64) -> Option<engine::Assignment> {
         if let Delivery::Assigned { assignment, .. } = delivery
             && assignment.task == task
         {
-            return Some(assignment.clone());
+            return Some(assignment.as_ref().clone());
         }
     }
     None
@@ -151,7 +152,7 @@ fn child_run(driver: &mut Driver, parent: u64) -> engine::Assignment {
                 && task.requester == tasks::Party::Task(parent)
                 && task.ended_at.is_none()
             {
-                return assignment.clone();
+                return assignment.as_ref().clone();
             }
         }
         // The finite forge rate window and evidence polls use simulated time.
@@ -418,6 +419,8 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
     let (ask, event) = driver.protocol.admit(
         (CHANNEL, worker.task, worker.attempt),
         Admit {
+            merge_base: None,
+            finish_hook: false,
             documents: None,
             documents_parent: None,
             claims: None,

@@ -939,12 +939,12 @@ pub(super) fn recorded_way_policy() -> top::change_way::ChangeWay {
             defaults: true,
             path_only: true,
             llm: Some(jig_domain_tasks::LlmChoice {
-                main: jig_domain_tasks::ModelEffort {
+                main: Some(jig_domain_tasks::ModelEffort {
                     model: 2,
                     effort: Some(1),
                     speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-                },
-                subagents: Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }]),
+                }),
+                subagents: Some(Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: None, speed: None }])),
                 account: None,
                 later: None,
             }),
@@ -973,6 +973,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         Cause, Change, Delegate, EffectResult, Freshness, Gate, GateKind, GateReport, Status,
     };
     top::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -988,6 +989,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: Some(top::TaskRelease { revision: 3, at: skein_lib::Wall::from_nanos(7), measure: false }),
@@ -1077,6 +1079,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -1087,6 +1090,7 @@ pub fn change_row(state: temper_engine_domain_forge_change::State) -> top::Chang
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }

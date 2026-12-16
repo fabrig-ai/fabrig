@@ -473,6 +473,29 @@ fn a_review_never_starts_with_a_cut_pull_identity() {
     assert!(super::review_words(&change_row(None), 1, &SHA1, &parameters, bound, TOUCHED).is_none());
 }
 
+#[test]
+fn a_direct_review_names_both_commits_before_lens_verdict_and_title() {
+    let (mut row, gate) = lensed_review();
+    row.direct = true;
+    row.pull = None;
+    let parameters =
+        [super::tasks::Parameter::Bytes { name: super::REVIEW_BASE_PARAMETER, value: COMMITS[0].1.into() }];
+    let words = super::review_words(&row, gate, &SHA256, &parameters, 1024, TOUCHED).unwrap();
+    let identity = word_parts(&[
+        b"Review this change at the named head\nBranch: temper/7\nBase: ",
+        COMMITS[0].1,
+        b"\nHead: ",
+        COMMITS[1].1,
+        b"\nJudge it by this lens: data safety\nWay gate `review` reviews separately because it has its own lens.\n",
+    ]);
+    let expected = word_parts(&[
+        &identity,
+        b"Call `finish` with form `verdict` and label `1` to approve or `2` to request changes. Put your reasons in `text`. Its title, supporting evidence: ",
+        &row.title,
+    ]);
+    assert_eq!(words, expected);
+}
+
 fn lensed_review() -> (super::forge::ChangeRow, u64) {
     use super::forge::change_way::{ChangeWay, WayCharter, WayGate, WayRequirements, way_gate, way_gate_number};
     use super::forge_change::Freshness;
@@ -575,8 +598,8 @@ fn separate_way_reviews_explain_their_model_or_charter() {
     let words = super::review_words(&row, number, &SHA1, &[], 512, TOUCHED).unwrap();
     assert!(skein_lib::bytes::find(&words, b"\nWay gate `review` reviews separately because its charter is not the deployment's reviewer word for word.\n").is_some());
     row.way_policy.as_mut().unwrap().gates[0].llm = Some(jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     });
@@ -1313,6 +1336,7 @@ fn preservation_words_yield_to_the_current_request_and_answers() {
 fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
     use super::{forge, forge_change as change};
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -1328,6 +1352,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -1412,6 +1437,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -1422,6 +1448,7 @@ fn change_row(pull: Option<u64>) -> super::forge::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }
@@ -1544,7 +1571,8 @@ fn word_parameters(
         | Delegate::Merge { .. }
         | Delegate::Close
         | Delegate::Head { .. }
-        | Delegate::Finish => {}
+        | Delegate::Finish
+        | Delegate::Land { .. } => {}
     }
     parameters.into_boxed()
 }
@@ -1641,7 +1669,8 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                             | Repair::Gate(_)
                             | Repair::Review { .. }
                             | Repair::TemperDir { .. }
-                            | Repair::Owner { .. } => before,
+                            | Repair::Owner { .. }
+                            | Repair::Approval { .. } => before,
                         };
                         assert!(preservation.ends_with(super::REPAIR_PRESERVATION));
                     }
@@ -1650,7 +1679,11 @@ fn every_delegate_ends_with_the_current_spec_and_rulings_within_the_spec_bound()
                         assert!(before.ends_with(b"merge result"));
                     }
                     Delegate::Produce => {}
-                    Delegate::Merge { .. } | Delegate::Close | Delegate::Head { .. } | Delegate::Finish => {
+                    Delegate::Merge { .. }
+                    | Delegate::Close
+                    | Delegate::Head { .. }
+                    | Delegate::Finish
+                    | Delegate::Land { .. } => {
                         unreachable!()
                     }
                 }
@@ -1771,7 +1804,8 @@ fn delegate_context_precedes_optional_evidence_and_producer_extras_under_tight_b
             | change::Delegate::Merge { .. }
             | change::Delegate::Close
             | change::Delegate::Head { .. }
-            | change::Delegate::Finish => unreachable!(),
+            | change::Delegate::Finish
+            | change::Delegate::Land { .. } => unreachable!(),
         };
         let context =
             super::change_context(row.task, request.0, request.1, &row.questions, false, room - required.len())

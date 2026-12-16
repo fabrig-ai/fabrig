@@ -51,6 +51,12 @@ This document holds the landing turn and its trains, split from [`landing.md`](l
   On GitHub, the landing advances the branch with a fast-forward-only
   `Write::UpdateRef`; temper’s App must always bypass a rule requiring
   a pull request (`forge/adoption.md`, 8).
+- **With no pull request:** a landing whose train's branch asks none
+  has opened none, and its branch is moved by the land job, the
+  candidate pushed as a fast-forward leased on the round's base
+  (`worker/jobs.md`, kind 10), in place of the round's merge; what this
+  section says of that merge's outcomes it says of the job's answer
+  (`forge/change/direct.md`, 4).
 - **Every member lands** when the branch's tip reads back as the
   candidate, or as a commit containing it. In stack order, the landing records each landed at its
   prefix, waits for its pull request's merge mark until one configured

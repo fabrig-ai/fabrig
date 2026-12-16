@@ -211,7 +211,7 @@ const UNKNOWN_EFFORT: u8 = 2;
 const UNKNOWN_MODEL: u8 = 2;
 
 fn choice(main: tasks::ModelEffort, subagents: &[tasks::ModelEffort]) -> tasks::LlmChoice {
-    tasks::LlmChoice { later: None, account: None, main, subagents: subagents.into() }
+    tasks::LlmChoice { later: None, account: None, main: Some(main), subagents: Some(subagents.into()) }
 }
 
 fn template_settings() -> Config {
@@ -305,7 +305,7 @@ fn compatible_merged_template_choices_are_accepted() {
 
 fn with_later(main: tasks::ModelEffort, later: tasks::ModelEffort) -> tasks::LlmChoice {
     tasks::LlmChoice {
-        later: Some(tasks::LlmLater { main: later, subagents: Box::new([]) }),
+        later: Some(tasks::LlmLater { main: Some(later), subagents: Some(Box::new([])) }),
         ..choice(main, NO_SUBAGENTS)
     }
 }
@@ -377,6 +377,51 @@ fn merged_template_choices_outside_the_effective_charter_are_refused() {
             "{name}: configuration"
         );
     }
+}
+
+#[test]
+fn template_defaults_and_edits_keep_only_the_members_they_name() {
+    use crate::routing::{party::dispatch::Routed, settings::dispatch};
+    use crate::settings::{Change, Decider, Edit, Item, Running, Setting, Value};
+
+    let mut configuration = template_settings();
+    let mut limits = limits();
+    limits.tasks.charters = 2;
+    limits.run_bytes = 4096;
+    let executor = people::TemplateExecutor::Charter(OTHER_CHARTER);
+    configuration.defaults.charters[1].policy.resume = true;
+    let named = tasks::LlmChoice { account: None, main: None, subagents: Some(Box::new([OTHER_CHOICE])), later: None };
+    let mut partial =
+        tasks::LlmChoice { later: Some(tasks::LlmLater { main: None, subagents: None }), ..named.clone() };
+    configuration.defaults.templates = Box::new([Template { executor, llm: Some(partial.clone()), ..template() }]);
+    let mut core = new_core(configuration, &limits).unwrap();
+    let setting = Setting::Template(PROJECT);
+    assert_eq!(core.settings.current().template(PROJECT).unwrap().llm, Some(named));
+
+    let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
+    let mut work = Queue::uncapped();
+    let mut routed = Routed::new(&mut work);
+    let room = dispatch::route_writes(&env.limits).unwrap();
+    let edit = |choice| Change {
+        against: 1,
+        running: Running::Stays,
+        items: Box::new([Item {
+            setting,
+            edit: Edit::Set(Value::Template(Box::new(Template { executor, llm: Some(choice), ..template() }))),
+        }]),
+    };
+    partial.subagents = Some(Box::new([FIRST_CHOICE]));
+    assert_eq!(
+        dispatch::decide(&mut core, &env, &mut routed, Decider::Party(OWNER), None, edit(partial.clone()), room),
+        Err(people::Refusal::NotWellFormed {
+            at: 0,
+            why: people::Malformed::Settings { setting, fault: crate::settings::Fault::Reference, detail: None },
+        }),
+    );
+    partial.subagents = Some(Box::new([]));
+    assert_eq!(dispatch::decide(&mut core, &env, &mut routed, Decider::Party(OWNER), None, edit(partial), room), Ok(2),);
+    let kept = tasks::LlmChoice { account: None, main: None, subagents: Some(Box::new([])), later: None };
+    assert_eq!(core.settings.current().template(PROJECT).unwrap().llm, Some(kept));
 }
 
 #[test]

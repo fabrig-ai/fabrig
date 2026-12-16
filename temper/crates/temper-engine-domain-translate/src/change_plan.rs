@@ -462,7 +462,7 @@ impl Inputs<'_> {
     pub fn refused_speed(&self, model: u8, choice: &tasks::LlmChoice) -> Option<skein_lib::Name<32>> {
         // Resolving a charter keeps this row's declared speed names and their order.
         let configured = self.core.settings.configured().models.get(usize::from(model));
-        for entry in core::iter::once(&choice.main).chain(&choice.subagents) {
+        for entry in core::iter::once(choice.main.as_ref()?).chain(choice.subagents.as_deref()?) {
             if entry.model != model {
                 continue;
             }
@@ -567,7 +567,7 @@ impl Inputs<'_> {
             Ok(grants) => grants,
             Err(why) => return Err(ChangeBuildRefused::Task(why)),
         };
-        let mut kinds = List::with_capacity(6);
+        let mut kinds = List::with_capacity(7);
         kinds.push(tasks::AuthorityExecutor::Charter(producer_charter)).expect("producer kind");
         if producer_charter != review_charter {
             kinds.push(tasks::AuthorityExecutor::Charter(review_charter)).expect("review kind");
@@ -605,6 +605,11 @@ impl Inputs<'_> {
             Some(handed) => Some(handed.text.as_ref()),
             None => way,
         };
+        let result_kind = change_result_kind(self.forge, repository, &base, way);
+        let land = tasks::AuthorityExecutor::Job(forge::LAND_KIND);
+        if result_kind == 2 && terms.delegation.kinds.contains(&land) {
+            kinds.push(land).expect("land kind");
+        }
         authority.delegation.kinds = if way.is_some() {
             // A goal's branch lands with its recipe's gates, within the closer's own authority.
             terms.delegation.kinds.clone()
@@ -700,7 +705,7 @@ impl Inputs<'_> {
             // Leave room for the pull's words and address as well as the merge id.
             contract: tasks::Contract::Change {
                 connector: self.connector,
-                kind: 1,
+                kind: result_kind,
                 words: self.task_limits.result_bytes,
                 choices: Box::new([]),
             },
@@ -724,6 +729,58 @@ impl Inputs<'_> {
         }
         false
     }
+}
+
+/// Pin the route and result resource at admission (forge/change/direct.md, 2).
+#[must_use]
+pub fn change_result_kind(
+    forge: &forge::Domain,
+    repository: &forge::Repository,
+    base: &[u8],
+    way: Option<&[u8]>,
+) -> u16 {
+    if forge.held_requires(repository, base, forge::Touched::UNKNOWN).pull_request {
+        return 1;
+    }
+    if let Some(text) = way {
+        let Ok(way) = temper_protocol_ways::read_change(text) else { return 1 };
+        if way.landing.ci || way.landing.up_to_date {
+            return 1;
+        }
+        // At admission no paths are known; every way rule can cover the change.
+        for rule in &way.rules {
+            if rule.ci || rule.up_to_date {
+                return 1;
+            }
+        }
+    }
+    2
+}
+
+/// Recipe-built changes carry their effective way and destination in the spec.
+#[must_use]
+pub fn recipe_change_result_kind(
+    forge: &forge::Domain,
+    project: u32,
+    spec: &tasks::Spec,
+    recipe: &tasks::Recipe,
+) -> Option<u16> {
+    if !recipe.kinds.contains(&2) {
+        return Some(1);
+    }
+    let mut tag = None;
+    let mut branch = None;
+    let mut way = None;
+    for parameter in &spec.parameters {
+        match parameter {
+            tasks::Parameter::Resource { name: 1, resource, .. } => tag = Some(*resource),
+            tasks::Parameter::Bytes { name: 2, value } => branch = Some(value.as_ref()),
+            tasks::Parameter::Bytes { name: forge::WAY_CHANGE, value } => way = Some(value.as_ref()),
+            tasks::Parameter::Resource { .. } | tasks::Parameter::Bytes { .. } | tasks::Parameter::Number { .. } => {}
+        }
+    }
+    let repository = forge.repository_tag(project, tag?)?;
+    Some(change_result_kind(forge, &repository, branch.unwrap_or(&repository.landing), way))
 }
 
 /// Share descendants equally, redistributing room beyond a member's policy cap.

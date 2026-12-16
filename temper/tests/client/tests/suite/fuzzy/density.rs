@@ -1484,6 +1484,7 @@ fn task_document(task: u64, project: u32) -> c::Task {
         context: None,
         llm: None,
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
     }
 }

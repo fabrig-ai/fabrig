@@ -7,12 +7,12 @@ use super::{
 pub(in crate::codec) fn wire_llm_choice(value: &c::LlmChoice) -> w::LlmChoice {
     w::LlmChoice {
         later: value.later.as_ref().map(|later| w::LlmLater {
-            main: wire_model_effort(&later.main),
-            subagents: list(later.subagents.iter().map(wire_model_effort)),
+            main: later.main.as_ref().map(wire_model_effort),
+            subagents: later.subagents.as_ref().map(|agents| list(agents.iter().map(wire_model_effort))),
         }),
         account: value.account,
-        main: wire_model_effort(&value.main),
-        subagents: list(value.subagents.iter().map(wire_model_effort)),
+        main: value.main.as_ref().map(wire_model_effort),
+        subagents: value.subagents.as_ref().map(|agents| list(agents.iter().map(wire_model_effort))),
     }
 }
 

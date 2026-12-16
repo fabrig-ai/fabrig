@@ -11,7 +11,8 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     let row = domain.forge.change(task)?;
     let (child, kind) = row.delegate.as_ref()?;
     let writing = *kind == forge_change::Delegate::Produce && domain.forge.written_parameter(task).is_some();
-    if !writing && *kind != forge_change::Delegate::Close && *kind != forge_change::Delegate::Finish {
+    let land = kind.is_land();
+    if !writing && !land && *kind != forge_change::Delegate::Close && *kind != forge_change::Delegate::Finish {
         return None;
     }
     let forge_change::State::Held {
@@ -21,12 +22,14 @@ fn failed_delegate(domain: &Domain, task: u64) -> Option<u64> {
     else {
         return None;
     };
-    let step = if *kind == forge_change::Delegate::Finish {
-        forge_change::State::Taking { requested: false }
+    let held = if land {
+        **was == (forge_change::State::Landing { head: was.pinned_head()? })
+    } else if *kind == forge_change::Delegate::Finish {
+        **was == (forge_change::State::Taking { requested: false })
     } else {
-        forge_change::State::Producing { requested: true }
+        **was == (forge_change::State::Producing { requested: true })
     };
-    if **was == step && row.delegate_status == forge_change::Status::Failed { Some(*child) } else { None }
+    (held && row.delegate_status == forge_change::Status::Failed).then_some(*child)
 }
 
 pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
@@ -38,6 +41,22 @@ pub(super) fn retire_on_hold(domain: &mut Domain, task: u64) -> Option<Op> {
     } else {
         None
     }
+}
+
+/// A lost job whose lease has been disproved must not keep the retry's writer or delegate slot.
+pub(super) fn retire_lost_land(context: &tasks::RunContext) -> Option<Op> {
+    for child in &context.delegates {
+        if child.executor == (tasks::Executor::Job { kind: forge::LAND_KIND })
+            && let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Lost), .. } = child.phase
+        {
+            return Some(Op::Cancel {
+                task: child.task,
+                reason: b"its land lease no longer holds".as_slice().into(),
+                grace: None,
+            });
+        }
+    }
+    None
 }
 
 pub(super) fn cancel(domain: &mut Domain, task: u64, part: Op) {

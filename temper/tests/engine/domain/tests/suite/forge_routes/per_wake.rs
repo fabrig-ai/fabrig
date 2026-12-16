@@ -131,9 +131,9 @@ fn reference_choice() -> tasks::LlmChoice {
     let high = tasks::ModelEffort { model: 0, effort: Some(1), speed: None };
     tasks::LlmChoice {
         account: None,
-        main: xhigh,
-        subagents: Box::new([high]),
-        later: Some(tasks::LlmLater { main: high, subagents: Box::new([high]) }),
+        main: Some(xhigh),
+        subagents: Some(Box::new([high])),
+        later: Some(tasks::LlmLater { main: Some(high), subagents: Some(Box::new([high])) }),
     }
 }
 

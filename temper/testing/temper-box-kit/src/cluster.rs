@@ -34,7 +34,7 @@ pub const SETTINGS: &[u8] = include_bytes!("../fixtures/cluster/settings.json");
 /// The retained cluster's description and process templates.
 #[must_use]
 pub fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/cluster")
+    skein_scratch::paths::tree().join("testing/temper-box-kit/fixtures/cluster")
 }
 
 /// The description rendered for one test's scratch, and its processes' state.

@@ -135,6 +135,7 @@ fn a_held_member_leaves_and_keeps_its_place_ahead_of_a_later_waiter() {
         task: LANDING,
         entry: 200,
         heard: top::LandingHeard {
+            push: temper_engine_domain_forge::PushHearing::Absent,
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),
@@ -364,6 +365,7 @@ fn a_nonstale_round_pull_or_merge_refusal_holds_then_release_prepares_with_recei
                 task: LANDING,
                 entry: 300,
                 heard: top::LandingHeard {
+                    push: temper_engine_domain_forge::PushHearing::Absent,
                     job: None,
                     outcomes: Box::new([]),
                     dependencies: Box::new([]),
@@ -409,6 +411,7 @@ fn a_nonstale_round_pull_or_merge_refusal_holds_then_release_prepares_with_recei
             task: LANDING,
             entry: 400,
             heard: top::LandingHeard {
+                push: temper_engine_domain_forge::PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -470,7 +473,7 @@ fn partially_recorded_landing() -> (World, Trains, api::Commit, change::State) {
         rule_paths: None,
         landing: LANDING,
         round,
-        pull: waiting.pull,
+        pull: waiting.pull.expect("member pull"),
         branch: waiting.branch.clone(),
         base: row.landing.branch.clone(),
         prefix: waiting.candidate.expect("prepared prefix"),

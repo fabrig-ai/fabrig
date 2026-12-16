@@ -18,7 +18,12 @@ impl Pair {
         Read::Compare { before: self.before, after: self.after }
     }
 
-    pub(crate) fn with_merge_base(mut self, comparison: Option<&Answer>, pull_base: Option<Commit>) -> Self {
+    pub(crate) fn with_merge_base(
+        mut self,
+        checks: Option<crate::HeadChecks>,
+        comparison: Option<&Answer>,
+        pull_base: Option<Commit>,
+    ) -> Self {
         let mut merge_base = None;
         if let Some(Answer::Compare { before, after, base, behind, .. }) = comparison
             && *before == self.before
@@ -29,7 +34,11 @@ impl Pair {
             }
             merge_base = *base;
         }
-        self.before = merge_base.or(pull_base).unwrap_or(self.before);
+        let kept = match checks {
+            Some(checks) if checks.head == self.after => checks.base,
+            Some(_) | None => None,
+        };
+        self.before = kept.or(merge_base).or(pull_base).unwrap_or(self.before);
         self
     }
 

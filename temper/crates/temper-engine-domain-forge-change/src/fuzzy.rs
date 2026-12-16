@@ -231,6 +231,7 @@ impl Forge {
                     Delegate::Produce
                     | Delegate::Close
                     | Delegate::Head { .. }
+                    | Delegate::Land { .. }
                     | Delegate::Finish
                     | Delegate::Repair(_)
                     | Delegate::Resolve { .. }

@@ -465,8 +465,8 @@ fn choice(model: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model, effort: Some(0), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -834,6 +834,7 @@ fn recipe(name: &[u8], charter: u32, contract: tasks::Contract) -> tasks::Recipe
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

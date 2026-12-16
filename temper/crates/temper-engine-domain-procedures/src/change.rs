@@ -455,7 +455,7 @@ pub fn landing_on_source(
 pub fn refused_speed(models: &[Model], model: u8, choice: &tasks::LlmChoice) -> Option<skein_lib::Name<32>> {
     // Resolving a charter keeps this row's declared speed names and their order.
     let configured = models.get(usize::from(model));
-    for entry in core::iter::once(&choice.main).chain(&choice.subagents) {
+    for entry in core::iter::once(choice.main.as_ref()?).chain(choice.subagents.as_deref()?) {
         if entry.model != model {
             continue;
         }
@@ -606,7 +606,7 @@ pub fn build_change(
         Ok(grants) => grants,
         Err(why) => return Err(ChangeBuildRefused::Task(why)),
     };
-    let mut kinds = List::with_capacity(6);
+    let mut kinds = List::with_capacity(7);
     kinds.push(tasks::AuthorityExecutor::Charter(producer_charter)).expect("producer kind");
     if producer_charter != review_charter {
         kinds.push(tasks::AuthorityExecutor::Charter(review_charter)).expect("review kind");
@@ -640,6 +640,11 @@ pub fn build_change(
             return Err(ChangeBuildRefused::Task(tasks::Refusal::Executor));
         }
         kinds.push(write).expect("write kind");
+    }
+    let result_kind = temper_engine_domain_translate::change_plan::change_result_kind(forge, repository, &base, way);
+    let land = tasks::AuthorityExecutor::Job(forge::LAND_KIND);
+    if result_kind == 2 && terms.delegation.kinds.contains(&land) {
+        kinds.push(land).expect("land kind");
     }
     authority.delegation.kinds = if way.is_some() {
         // A goal's branch lands with its recipe's gates, within the closer's own authority.
@@ -737,7 +742,7 @@ pub fn build_change(
         // Leave room for the pull's words and address as well as the merge id.
         contract: tasks::Contract::Change {
             connector,
-            kind: 1,
+            kind: result_kind,
             words: env.limits.tasks.result_bytes,
             choices: Box::new([]),
         },

@@ -45,7 +45,7 @@ fn member_at(row: &forge::LandingRow, branch: &[u8]) -> usize {
 }
 fn merged_member(row: &forge::LandingRow, pull: u64) -> Option<api::Commit> {
     for m in &row.landing.members {
-        if m.pull == pull {
+        if m.pull == Some(pull) {
             return m.candidate;
         }
     }
@@ -126,7 +126,7 @@ impl Round {
             let mut m = template.clone();
             m.change = 7_u64.checked_add(i.try_into().unwrap()).unwrap();
             m.unit = i.try_into().unwrap();
-            m.pull = 1_u64.checked_add(i.try_into().unwrap()).unwrap();
+            m.pull = Some(1_u64.checked_add(i.try_into().unwrap()).unwrap());
             m.head = Some(HEAD);
             m.base = Some(BASE);
             m.round = Some(number);
@@ -160,7 +160,7 @@ impl Round {
                 posted: policy::Posted::Nothing,
                 faults: 0,
             }]);
-            let mut change = r.ready_change(m.change, m.pull);
+            let mut change = r.ready_change(m.change, m.pull.unwrap());
             change.branch =
                 skein_lib::bytes::concat(&[b"temper/c", skein_lib::Decimal::of(i.try_into().unwrap()).as_bytes()]);
             r.send(forge::Event::Restore { record: forge::Stored::Change(Box::new(change)) });
@@ -273,7 +273,7 @@ impl Round {
         let mut r = Self::restoring(domain, env, &row);
         r.main = [19; 32];
         row.landing.branch = b"temper/1/g99".as_slice().into();
-        row.landing.members[0].pull = 1;
+        row.landing.members[0].pull = Some(1);
         r.prepare_turn(&mut row);
         r.send(forge::Event::Restore {
             record: forge::Stored::Hold(forge::Hold {
@@ -311,7 +311,7 @@ impl Round {
         m.base = Some(BASE);
         m.candidate = Some(GREEN);
         m.combined = Some(policy::Combine::Squash);
-        let mut change = self.ready_change(m.change, m.pull);
+        let mut change = self.ready_change(m.change, m.pull.unwrap());
         change.base = row.landing.branch.clone();
         change.branch = b"temper/c0".as_slice().into();
         self.send(forge::Event::Restore { record: forge::Stored::Change(Box::new(change)) });
@@ -437,6 +437,7 @@ impl Round {
             task: self.task,
             entry: self.entry,
             heard: forge::LandingHeard {
+                push: forge::PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),

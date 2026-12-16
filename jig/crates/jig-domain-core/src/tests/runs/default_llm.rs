@@ -84,16 +84,53 @@ fn an_omitted_choice_takes_each_models_own_default() {
 #[test]
 fn a_given_choice_keeps_low_despite_the_models_default() {
     let core = task_with_default(Some(chosen(0)), Some("high"), None);
-    assert_eq!(core.next_llm(core.tasks.task(TASK).unwrap()).unwrap(), chosen(0));
+    let selected = core.next_llm(core.tasks.task(TASK).unwrap()).unwrap();
+    let wanted = chosen(0);
+    assert_eq!(Some(selected.main), wanted.main);
+    assert_eq!(Some(selected.subagents), wanted.subagents);
     assert_eq!(core.chosen_policy(TASK).model.effort.as_deref(), Some(b"low".as_slice()));
+}
+
+#[test]
+fn a_clear_takes_charter_members_on_the_next_run() {
+    let mut core = task_with_default(Some(chosen(0)), Some("high"), Some("medium"));
+    let limits = limits();
+    let policy = core.chosen_policy(TASK);
+    assert_eq!(policy.model.effort.as_deref(), Some(b"low".as_slice()));
+    assert!(policy.alternatives.is_empty());
+
+    send_task(
+        &mut core,
+        &limits,
+        tasks::Event::Amend {
+            reads_project: false,
+            reply_to: ReplyTo::new(Token::new(1)),
+            by: tasks::Party::Person(1),
+            places: Box::default(),
+            operation: tasks::Amend {
+                funder: None,
+                task: TASK,
+                message: 1,
+                stop_run: false,
+                amendment: Box::new(tasks::Amendment {
+                    llm: Some(tasks::LlmChoice { account: None, main: None, subagents: None, later: None }),
+                    ..fixtures::unchanged(b"use the charter")
+                }),
+            },
+        },
+    );
+    assert!(core.tasks.task(TASK).unwrap().llm().is_none());
+    let policy = core.chosen_policy(TASK);
+    assert_eq!(policy.model.effort.as_deref(), Some(b"high".as_slice()));
+    assert_eq!(policy.alternatives[0].effort.as_deref(), Some(b"medium".as_slice()));
 }
 
 fn chosen(effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: 0, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: 0, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
     }
 }
 
@@ -120,12 +157,12 @@ fn with_speeds(choice: Option<tasks::LlmChoice>) -> Core {
 #[test]
 fn chosen_speeds_set_main_cost_and_subagent_speed() {
     let mut choice = chosen(0);
-    choice.main.speed = Some(skein_lib::Name::from_checked(b"ultrafast").unwrap());
-    choice.subagents = Box::new([tasks::ModelEffort {
+    choice.main.as_mut().unwrap().speed = Some(skein_lib::Name::from_checked(b"ultrafast").unwrap());
+    choice.subagents = Some(Box::new([tasks::ModelEffort {
         model: 1,
         effort: Some(1),
         speed: Some(skein_lib::Name::from_checked(b"fast").unwrap()),
-    }]);
+    }]));
     let core = with_speeds(Some(choice));
     let policy = core.chosen_policy(TASK);
     assert_eq!(policy.model.name.as_ref(), b"gpt-x");
@@ -143,10 +180,10 @@ fn standard_overrides_fast_and_an_omitted_speed_inherits_it() {
         (Some(chosen(0)), fast, None),
         (
             Some(tasks::LlmChoice {
-                main: tasks::ModelEffort {
+                main: Some(tasks::ModelEffort {
                     speed: Some(skein_lib::Name::from_checked(tasks::STANDARD_SPEED).unwrap()),
-                    ..chosen(0).main
-                },
+                    ..chosen(0).main.unwrap()
+                }),
                 ..chosen(0)
             }),
             None,
@@ -182,6 +219,31 @@ fn members_and_template_members_naming_no_choice_keep_none() {
 }
 
 #[test]
+fn a_recurring_member_checks_the_later_main_it_leaves() {
+    use super::first_usable::{fixture, install_charter, with_later};
+
+    let (mut core, limits) = fixture(false);
+    let charter = with_later(&core, 1);
+    install_charter(&mut core, &limits, charter);
+    let mut member = new_row(&core, 1, FUNDER, None);
+    member.authority.models = tasks::Models::Named(1);
+    member.llm = Some(tasks::LlmChoice { main: None, ..chosen(0) });
+    let mut procedure = new_row(&core, 2, FUNDER, None);
+    procedure.executor = tasks::Executor::Procedure { connector: 1, code: 1 };
+    procedure.recurring = Some(Box::new(tasks::RecurringTemplate {
+        key: 1,
+        batch: Box::new([member]),
+        overlap: tasks::RecurringOverlap::Skip,
+    }));
+    assert_eq!(
+        core.resolve_llm(&limits, core::slice::from_ref(&procedure), &[]),
+        Err(tasks::Problem::new(Some(2), tasks::Refusal::Llm { model: 1, why: tasks::LlmFault::Authority })),
+    );
+    procedure.recurring.as_mut().unwrap().batch[0].llm = Some(chosen(0));
+    assert_eq!(core.resolve_llm(&limits, &[procedure], &[]), Ok(()));
+}
+
+#[test]
 fn a_member_whose_authority_allows_none_of_its_charter_s_models_is_refused() {
     let (core, limits) = tree_core();
     let mut barred = new_row(&core, 2, FUNDER, None);
@@ -205,7 +267,7 @@ fn a_named_choice_can_take_a_model_from_any_charter_list() {
         let task = u64::from(model) + 1;
         let mut row = new_row(&core, task, FUNDER, None);
         let mut choice = chosen(0);
-        choice.main.model = model;
+        choice.main.as_mut().unwrap().model = model;
         row.llm = Some(choice.clone());
         let expected =
             if admitted { Ok(()) } else { Err(tasks::Refusal::Llm { model, why: tasks::LlmFault::Charter }) };
@@ -236,7 +298,7 @@ fn an_explicit_absence_does_not_take_a_level_added_to_the_catalogue() {
     configuration.settings.models[0] = model.clone();
     configuration.defaults.charters[0].policy.model = model;
     let mut choice = chosen(0);
-    choice.main.effort = None;
+    choice.main.as_mut().unwrap().effort = None;
     let mut core = with_task(configuration, Some(choice));
     core.settings.configured_mut().models[0] = scripted_model();
     let row = core.tasks.task(TASK).unwrap();

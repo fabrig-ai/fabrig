@@ -261,6 +261,7 @@ fn walk_configuration(limits: &engine::Limits) -> engine::Config {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     });
@@ -909,12 +910,12 @@ fn a_settings_file_asking_an_effort_its_model_does_not_offer_is_refused_by_name(
     template.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: c::Text::new(b"scripted".as_slice().into(), 256).expect("model"),
             effort: Some(c::Text::new(b"xhigh".as_slice().into(), 256).expect("effort")),
             speed: None,
-        },
-        subagents: skein_lib::List::with_capacity(0),
+        }),
+        subagents: Some(skein_lib::List::with_capacity(0)),
     });
     let file = format!(r#"{{"items":[{{"setting":{},"set":{}}}]}}"#, KINDS[1].selector, value_json(setting, value));
     let number = fixtures::give_with_file(

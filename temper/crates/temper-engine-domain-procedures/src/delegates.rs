@@ -1,6 +1,6 @@
 //! Decisions about a change's current delegates, and its held and ended results.
 use alloc::boxed::Box;
-use forge::change_words::{CONTEXT_OPENING, delegate_words, repair_flake, repair_no_test};
+use forge::change_words::{CONTEXT_OPENING, REVIEW_BASE_PARAMETER, delegate_words, repair_flake, repair_no_test};
 use forge::commit_text;
 use forge::routing::{append, child_authority, decimal, gate_executor};
 use jig_domain_contract::procedures::{self, Delegate, ProcedureStep, StepEnd};
@@ -132,6 +132,7 @@ fn pushing_kind(number: u16, executor: tasks::Executor, contract: &tasks::Contra
                 || executor == (tasks::Executor::Job { kind: forge::CLOSE_KIND })
                 || executor == (tasks::Executor::Job { kind: forge::HEAD_KIND })
                 || executor == (tasks::Executor::Job { kind: forge::WRITE_KIND })
+                || executor == (tasks::Executor::Job { kind: forge::LAND_KIND })
         }
         tasks::Contract::Report { .. } | tasks::Contract::Approval { .. } | tasks::Contract::Verdict { .. } => false,
     }
@@ -149,7 +150,7 @@ pub fn change_landing_words(
         forge,
         task,
         merge,
-        pull,
+        Some(pull),
         bound,
         change_cancelled(forge, task),
     )
@@ -368,6 +369,7 @@ pub fn cancel_change_repair(forge: &forge::Domain, task: u64, head: [u8; 32]) ->
                 forge_change::Delegate::Produce
                 | forge_change::Delegate::Close
                 | forge_change::Delegate::Head { .. }
+                | forge_change::Delegate::Land { .. }
                 | forge_change::Delegate::Finish
                 | forge_change::Delegate::Repair(_)
                 | forge_change::Delegate::Resolve { .. }
@@ -404,6 +406,7 @@ pub fn cancel_moved_change_delegate(forge: &forge::Domain, task: u64, head: [u8;
                 forge_change::Delegate::Produce
                 | forge_change::Delegate::Close
                 | forge_change::Delegate::Head { .. }
+                | forge_change::Delegate::Land { .. }
                 | forge_change::Delegate::Finish
                 | forge_change::Delegate::Repair(_)
                 | forge_change::Delegate::Resolve { .. }
@@ -519,7 +522,7 @@ pub fn cancel_completed_change(forge: &forge::Domain, env: &Env<Limits>, task: u
     ProcedureStep { card: None, ops: cancels.into_boxed(), ..ProcedureStep::new(StepEnd::Wait) }
 }
 
-/// Finish a landed change using its retained pull identity, or hold if it has none.
+/// Finish a landed change, requiring a retained pull identity only for the pull request route.
 #[must_use]
 pub fn finish_change_step(
     forge: &forge::Domain,
@@ -529,12 +532,17 @@ pub fn finish_change_step(
     merge: &skein_forge::api::Commit,
 ) -> ProcedureStep {
     let pull = match forge.change(task) {
-        Some(row) => row.pull,
-        None => None,
-    };
-    let Some(pull) = pull else {
-        let words = b"landed change has no retained pull request identity".as_slice().into();
-        return hold_decision(forge, connector, env, task, tasks::Hold::Procedure, words);
+        Some(row) if row.direct || row.pull.is_some() => {
+            if row.direct {
+                None
+            } else {
+                row.pull
+            }
+        }
+        Some(_) | None => {
+            let words = b"landed change has no retained pull request identity".as_slice().into();
+            return hold_decision(forge, connector, env, task, tasks::Hold::Procedure, words);
+        }
     };
     ProcedureStep::new(StepEnd::Result(landed_change(
         forge,
@@ -552,21 +560,34 @@ pub fn landed_change(
     connector: u16,
     task: u64,
     merge: &[u8; 32],
-    pull: u64,
+    pull: Option<u64>,
     result_bytes: u32,
 ) -> tasks::TaskResult {
+    let row = forge.change(task).expect("landed change");
     let bound = change_result_bound(forge, task);
+    // As with worker_link::settled_resource, the branch result names its repository.
+    let (kind, resource) = match pull {
+        Some(pull) => (1, pull),
+        None => (2, u64::from(row.repository.repository)),
+    };
     tasks::TaskResult::Change {
         raised: change_raised(forge, task, result_bytes),
         connector,
-        kind: 1,
-        resource: pull,
+        kind,
+        resource,
         title: tasks::ChangeTitle::new(forge::text::fit(
-            &forge.change(task).expect("landed change").title,
+            &row.title,
             usize::try_from(bound).expect("result bound"),
             "…".as_bytes(),
         )),
-        words: change_landing_words(forge, task, merge, pull, bound),
+        words: temper_engine_domain_translate::landing_result::words(
+            forge,
+            task,
+            merge,
+            pull,
+            bound,
+            change_cancelled(forge, task),
+        ),
     }
 }
 
@@ -745,6 +766,26 @@ pub fn change_delegate(
             &context,
         );
     }
+    if let forge_change::Delegate::Land { tip, upstream } = kind {
+        let name = forge::branch_name(row.repository, &row.base);
+        let holder = crate::workspace::workspace_holder(forge, config.forge_connector, &env.limits, &name)?;
+        let mut ancestor = holder == task;
+        for entry in &run.lineage {
+            ancestor |= entry.task == holder;
+        }
+        if !ancestor {
+            return None;
+        }
+        let bound = config.land_kind?;
+        let request = temper_engine_domain_translate::prepare::land_request(forge, row, tip, upstream)?;
+        return Some(hook_delegate(
+            forge::LAND_KIND,
+            forge::jobs::land(bound.spec, &request)?,
+            bound.result,
+            bound.deadline,
+            close_authority(&context),
+        ));
+    }
     if kind == forge_change::Delegate::Finish {
         let bound = config.finish_kind?;
         let (hook, push) = match &row.copy_update {
@@ -774,6 +815,7 @@ pub fn change_delegate(
         | forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
         | forge_change::Delegate::Finish => false,
     };
     if !asking {
@@ -832,6 +874,7 @@ pub fn change_delegate(
             | forge_change::Delegate::Merge { .. }
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish => &row.branch,
         };
         (row.base.clone(), branch.into())
@@ -843,6 +886,7 @@ pub fn change_delegate(
         forge_change::Delegate::Produce
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
         | forge_change::Delegate::Finish
         | forge_change::Delegate::Gate { .. }
         | forge_change::Delegate::Resolve { .. }
@@ -879,6 +923,7 @@ pub fn change_delegate(
         forge_change::Delegate::Merge { .. }
         | forge_change::Delegate::Close
         | forge_change::Delegate::Head { .. }
+        | forge_change::Delegate::Land { .. }
         | forge_change::Delegate::Finish => {
             return None;
         }
@@ -900,6 +945,11 @@ pub fn change_delegate(
         forge_change::Delegate::Gate { number, head } => {
             parameters.push(tasks::Parameter::Number { name: 7, value: number }).ok()?;
             parameters.push(tasks::Parameter::Bytes { name: 8, value: commit_text(&head) }).ok()?;
+            if let Some(base) = forge.review_base(row, head) {
+                parameters
+                    .push(tasks::Parameter::Bytes { name: REVIEW_BASE_PARAMETER, value: commit_text(&base) })
+                    .ok()?;
+            }
             let mut found = None;
             for gate in &row.change.gates {
                 if gate.number == number {
@@ -1036,6 +1086,7 @@ pub fn delegation(row: &jig_domain_contract::ops::RunContext) -> procedures::Del
 pub struct DelegateConfig {
     pub budgets: Budgets,
     pub finish_kind: Option<JobBound>,
+    pub land_kind: Option<JobBound>,
     pub merge_kind: Option<JobBound>,
     pub close_kind: Option<JobBound>,
     pub head_kind: Option<JobBound>,

@@ -6,7 +6,7 @@ use temper_client_journeys_tool::drive::deployment::{self, Place};
 use temper_service::startup::{self, Shape};
 
 pub fn root() -> PathBuf {
-    temper_qa_tool::setup("turn-landing")
+    temper_qa_tool::setup(&skein_scratch::paths::workspace(), "turn-landing").expect("turn-landing setup")
 }
 pub fn place() -> Place {
     Place::new(

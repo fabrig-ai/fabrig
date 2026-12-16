@@ -107,6 +107,7 @@ fn paths_end_at_a_bar_and_only_code_lands() {
                         enforce: rng.chance(500),
                         ci: rng.chance(500),
                         up_to_date: rng.chance(500),
+                        pull_request: true,
                         gates: (0..rng.below(4))
                             .map(|_| RuleGate {
                                 number: u32::try_from(rng.below(4)).unwrap(),

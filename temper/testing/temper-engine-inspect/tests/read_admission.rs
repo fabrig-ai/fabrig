@@ -39,6 +39,7 @@ fn a_landing_waits_on_its_read_admission_retry() {
             task,
             entry: task,
             heard: forge::LandingHeard {
+                push: forge::PushHearing::Absent,
                 job: None,
                 outcomes: Box::default(),
                 dependencies: Box::default(),

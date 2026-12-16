@@ -123,6 +123,7 @@ fn landing_rules(values: &Value) -> Box<[temper_engine_domain::LandingRule]> {
                 enforce: rule["enforce"].as_bool().expect("world rule enforce"),
                 ci: rule["ci"].as_bool().expect("world rule CI"),
                 up_to_date: rule["up_to_date"].as_bool().expect("world rule up to date"),
+                pull_request: true,
                 gates: gates.into_boxed_slice(),
                 approvals: approvals.into_boxed_slice(),
             });

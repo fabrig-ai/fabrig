@@ -177,16 +177,19 @@ fn old_choices(world: &mut World, invalid: bool) {
     assert_eq!(row.settings.task, HELD);
     row.agent_mut().unwrap().llm = Some(tasks::LlmChoice {
         account: Some(5),
-        main,
-        subagents: Box::new([selected(PRIMARY, Some(FALLBACK)), none]),
-        later: Some(tasks::LlmLater { main: selected(PRIMARY, Some(HELD_ONLY)), subagents: Box::new([main]) }),
+        main: Some(main),
+        subagents: Some(Box::new([selected(PRIMARY, Some(FALLBACK)), none])),
+        later: Some(tasks::LlmLater {
+            main: Some(selected(PRIMARY, Some(HELD_ONLY))),
+            subagents: Some(Box::new([main])),
+        }),
     });
     let row = stored_task(&mut world.store, NO_LEVELS);
     assert_eq!(row.settings.task, HELD);
     row.agent_mut().unwrap().llm = Some(tasks::LlmChoice {
         account: None,
-        main: if invalid { selected(PRIMARY, Some(UNKNOWN)) } else { none },
-        subagents: Box::default(),
+        main: if invalid { Some(selected(PRIMARY, Some(UNKNOWN))) } else { Some(none) },
+        subagents: Some(Box::default()),
         later: None,
     });
 }

@@ -238,9 +238,10 @@ Each list has one entry per line; `#` starts a comment line.
 
 ## The repository's hooks and fixture readers
 
-- **`.temper/hooks/deliver`** checks the delivery in the worker workspace using
-  the changed packages, their immediate consumers and named integration
-  targets. `.temper/hooks/finish` links to `deliver`.
+- **`.temper/hooks/deliver`** checks the delivery in the worker workspace
+  without compiling Rust; the close builds and tests the changed packages,
+  their immediate consumers and named integration targets
+  (`tools/pre-pr/design.md`, 1). `.temper/hooks/finish` links to `deliver`.
   A checker-only Gate runs the checker's Python suite
   (`tools/pre-pr/design.md`, 1). A goal is checked once, by its close,
   before it reaches the landing's gate.
@@ -250,6 +251,10 @@ Each list has one entry per line; `#` starts a comment line.
 - **`.temper/hooks/close`:** fabrig's close command, which settles status with
   `tools/close/close.py` and then checks the goal
   (`temper/docs/design/protocol/tooling.md`, 4.2).
+- **`.temper/hooks/warm`:** fetches locked dependencies and builds the base
+  with `cargo nextest run --workspace --no-run` and the two Clippy commands
+  above (`temper/docs/design/protocol/hooks.md`, 2). A change to it takes the
+  same Gate route as a change to `deliver` or `finish`.
 - **`.temper/hooks/config.toml`:** the non-executable hook time file, which sets
   the `close` timeout to 1,800 seconds (`temper/docs/design/protocol/hooks.md`, 2.3).
   A change to it takes the same Gate route as a change to `deliver` or `finish`.

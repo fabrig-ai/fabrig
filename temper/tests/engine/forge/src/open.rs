@@ -35,7 +35,7 @@ pub const MERGE_LATE_RECORD: Exclusion = Exclusion::new(
 #[must_use]
 pub fn recording_landed_squash(row: &LandingRow, number: u64, commit: skein_forge::api::Commit) -> bool {
     row.landing.members.iter().any(|member| {
-        member.pull == number
+        member.pull == Some(number)
             && member.combined == Some(Combine::Squash)
             && member.landed == Some(commit)
             && !member.recorded

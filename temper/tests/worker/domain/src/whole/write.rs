@@ -100,6 +100,7 @@ fn assign(files: &[(&[u8], &[u8])], expected: u64) -> Event {
             result: 512,
             outdated: false,
             finish: None,
+            land: None,
             trial: None,
             write: Some(Box::new(write::Request {
                 message: MESSAGE.into(),
@@ -339,11 +340,11 @@ pub fn publication(
             Some(wire::Answer::PublicationAdmitted)
         }
     };
-    world.publication_answer = admitted;
+    world.admission_answer = admitted;
     world.event(Event::Ready)?;
     assert_eq!(world.report.kinds[0].kind, tooling::PUBLISH_WAYS_KIND);
     world.event(assignment(publish_assignment(BATCH, base)))?;
-    let Some(wire::Ask::AdmitPublication { tag, branch, base: pinned, commit }) = world.publication_ask.take() else {
+    let Some(wire::Ask::AdmitPublication { tag, branch, base: pinned, commit }) = world.admission_ask.take() else {
         panic!("the final head and scoped target must be admitted before Git: {:?}", world.report.answer);
     };
     assert_eq!((tag, branch.as_ref(), pinned), (11, PUBLISH_BRANCH, translate::commit(base).raw()));

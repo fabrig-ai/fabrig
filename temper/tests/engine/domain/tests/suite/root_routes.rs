@@ -1555,11 +1555,9 @@ fn assigned(driver: &Driver) -> engine::Assignment {
     driver
         .delivered
         .iter()
-        .find_map(
-            |delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
-            },
-        )
+        .find_map(|delivery| {
+            if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.as_ref().clone()) } else { None }
+        })
         .unwrap_or_else(|| panic!("assigned chat: {:?}", driver.delivered))
 }
 
@@ -2680,7 +2678,7 @@ fn assigned_task(driver: &Driver, task: u64) -> engine::Assignment {
             if let Delivery::Assigned { assignment, .. } = item
                 && assignment.task == task
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }
@@ -3656,10 +3654,10 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     let mut delegate = plain_delegate(SPEC);
     delegate.tracked = Some(1);
     delegate.llm = Some(tasks::LlmChoice {
-        main: tasks::ModelEffort { model: 1, effort: Some(0), speed: None },
+        main: Some(tasks::ModelEffort { model: 1, effort: Some(0), speed: None }),
         later: None,
         account: None,
-        subagents: Box::new([]),
+        subagents: Some(Box::new([])),
     });
     let delegate = driver.recipe_member(parent.task, b"helper", delegate);
     let tool = engine::Tool::Delegate { batch: Box::new([delegate]) };
@@ -3684,7 +3682,10 @@ fn a_delegate_batch_and_its_named_answer_commit_together() {
     let child_row = live(&driver, child);
     assert_eq!(child_row.tracked, Some(1));
     assert_eq!(child_row.spec.words.as_ref(), SPEC);
-    assert_eq!(child_row.llm().expect("named LLM").main, tasks::ModelEffort { model: 1, effort: Some(0), speed: None });
+    assert_eq!(
+        child_row.llm().expect("named LLM").main,
+        Some(tasks::ModelEffort { model: 1, effort: Some(0), speed: None })
+    );
     park_task(&mut driver, &parent);
     let run = assigned_task(&driver, child);
     assert_eq!(run.run.policy.model.name.as_ref(), MODEL);
@@ -3856,7 +3857,7 @@ fn an_ended_delegate_can_be_named_as_a_later_tasks_input() {
             Delivery::Assigned { assignment, .. }
                 if assignment.task == parent.task && assignment.attempt > parent.attempt =>
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             }
             _ => None,
         })
@@ -4559,7 +4560,11 @@ fn restored_unreported_claim_spends_no_try_without_committed_work() {
             .delivered
             .iter()
             .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
+                if let Delivery::Assigned { assignment, .. } = delivery {
+                    Some(assignment.as_ref().clone())
+                } else {
+                    None
+                }
             })
             .expect("actual worker assignment before loss");
         if kept_turn {

@@ -8,7 +8,9 @@ A change's drift is a change of its branch or its pull request that the
 record of temper's writes doesn't explain (`../writes.md`, 4): each read
 of its branch, its pull request and its base is judged there, and a read
 the record explains is temper's own, whoever of temper's wrote it, never
-drift.
+drift. A change with no pull request has its branch's drift alone, and a
+release brings it back to its gates, never to opening its pull request
+(`direct.md`, 6).
 
 While its branch's writer slot is taken (jig's `domain/tasks/holds.md`, 3),
 by a run of one of its delegates, by a run that handed it the branch and

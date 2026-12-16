@@ -114,15 +114,15 @@ fn model_offers_and_template_previews_cross_engine_wire_and_link_whole() {
         let preview = jig_domain_tasks::LlmChoice {
             later: None,
             account: None,
-            main: jig_domain_tasks::ModelEffort {
+            main: Some(jig_domain_tasks::ModelEffort {
                 model: 0,
                 effort: if populated { Some(1) } else { None },
                 speed: None,
-            },
+            }),
             subagents: if populated {
-                Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: Some(0), speed: None }])
+                Some(Box::new([jig_domain_tasks::ModelEffort { model: 0, effort: Some(0), speed: None }]))
             } else {
-                Box::new([])
+                Some(Box::new([]))
             },
         };
         let choice = engine::translate::llm::choice(Some(&preview), &catalogue).unwrap().unwrap();
@@ -186,16 +186,16 @@ fn model_offers_and_template_previews_cross_engine_wire_and_link_whole() {
                 choice: c::LlmChoice {
                     later: None,
                     account: None,
-                    main: c::ModelEffort {
+                    main: Some(c::ModelEffort {
                         model: text(b"chosen"),
                         effort: if populated { Some(text(b"high")) } else { None },
                         speed: None,
-                    },
-                    subagents: if populated {
+                    }),
+                    subagents: Some(if populated {
                         list([c::ModelEffort { model: text(b"chosen"), effort: Some(text(b"low")), speed: None }])
                     } else {
                         List::with_capacity(0)
-                    },
+                    }),
                 }
             }
         );

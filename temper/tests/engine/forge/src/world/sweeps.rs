@@ -115,7 +115,8 @@ impl World {
         let fault =
             match row.landing.phase {
                 Phase::Held { why: Hold::Record { member }, .. } => {
-                    Restored::Reopened(row.landing.members[usize::from(member)].pull)
+                    let Some(pull) = row.landing.members[usize::from(member)].pull else { return false };
+                    Restored::Reopened(pull)
                 }
                 Phase::Held { why: Hold::Cleanup, .. }
                     if row.landing.round.cleanup.as_deref().is_some_and(|account| {
@@ -251,10 +252,10 @@ impl World {
         };
         let (_, kind, merge) = self.sweep_faults.others[index];
         let unrecorded = self.stored.iter().any(|(_, record)| {
-            matches!(record, top::Stored::Landing(row) if row.landing.members.iter().any(|m| m.pull == pull.number && !m.recorded))
+            matches!(record, top::Stored::Landing(row) if row.landing.members.iter().any(|m| m.pull == Some(pull.number) && !m.recorded))
         });
         let recorded = self.stored.iter().any(|(_, record)| {
-            matches!(record, top::Stored::Landing(row) if row.landing.members.iter().any(|m| m.pull == pull.number && m.recorded))
+            matches!(record, top::Stored::Landing(row) if row.landing.members.iter().any(|m| m.pull == Some(pull.number) && m.recorded))
         });
         let queued = !recorded
             && self.stored.iter().any(|(_, record)| {

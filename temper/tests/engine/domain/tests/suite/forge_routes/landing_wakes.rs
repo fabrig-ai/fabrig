@@ -162,7 +162,7 @@ fn holding_one_member_wakes_the_landing_for_the_other() {
     }
     let prefix = member(&world, landing, kept).landed.expect("the first member lands without the held suffix");
     // Give the held member's open pull the forge's new base before the restart comparison.
-    let pull = member(&world, landing, leaving).pull;
+    let pull = member(&world, landing, leaving).pull.expect("member pull");
     world.send(engine::Event::Forge(Box::new(forge_top::Event::Hint {
         hint: api::Hint { repository: forge_world::REPO, change: api::Change::Item(pull), key: None },
     })));

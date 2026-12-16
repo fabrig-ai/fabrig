@@ -108,7 +108,10 @@ fn a_ways_up_to_date_wait_adds_to_a_floor_that_does_not_update() {
     way.landing.up_to_date = true;
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let change = d.change(CHANGE).unwrap();
-    assert_eq!(d.change_requires(change, &adopted(), Touched::UNKNOWN), Requires { ci: false, up_to_date: true });
+    assert_eq!(
+        d.change_requires(change, &adopted(), Touched::UNKNOWN),
+        Requires { ci: false, up_to_date: true, pull_request: true }
+    );
     for (contains, expected) in [
         (change::Status::Unknown, JudgeVerdict::Wait),
         (change::Status::Failed, JudgeVerdict::Refuse),
@@ -441,8 +444,8 @@ fn a_deployment_review_with_its_own_model_runs_beside_the_floor_review() {
     let gate = &mut row.way_policy.as_mut().unwrap().gates[0];
     gate.charter = WayCharter::Deployment(row.review_charter);
     gate.llm = Some(jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     });
@@ -669,8 +672,8 @@ fn a_capped_review_remains_separate_from_configured_floor_gates() {
 #[test]
 fn a_lens_model_or_own_charter_keeps_the_capped_review_distinct() {
     let model = jig_domain_tasks::LlmChoice {
-        main: jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(jig_domain_tasks::ModelEffort { model: 2, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         account: None,
         later: None,
     };

@@ -3,10 +3,10 @@ use crate::{Undecodable, application, keys, records};
 use skein_codec::Record;
 use temper_engine_domain_forge_vocabulary as forge;
 
-// Writes holds up to 32 entries, each with a one-byte OfferFacts.wake at its bound.
+// Writes holds up to 32 entries, each with an optional 33-byte DeliveryFacts payload and its tag.
 // Writes dominates Row at the fixture limits; the row adds its two-byte version and one-byte variant tag.
-const APPLICATION_ROW_BYTES: u32 = 18_167_611;
-const WRITES_BYTES: u64 = 18_167_608;
+const APPLICATION_ROW_BYTES: u32 = 18_168_699;
+const WRITES_BYTES: u64 = 18_168_696;
 
 // Both TierRow bounds include 2,101 bytes for the optional whole execution, 55,629 for
 // the optional job reading (each with its tag), and 8,196 for job observations (length + 8,192 bytes).

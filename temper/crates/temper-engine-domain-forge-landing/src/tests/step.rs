@@ -40,7 +40,7 @@ fn landing_of_one() -> Landing {
             left: None,
             change: 8,
             repository: Repository { forge: 1, repository: 2 },
-            pull: 10,
+            pull: Some(10),
             head: None,
             base: None,
             candidate: None,
@@ -54,6 +54,7 @@ fn facts() -> Facts {
     Facts {
         opened: Some(10),
         opening: Status::Passed,
+        push: None,
         round_pull: crate::RoundPull::Unread,
         merge_refused: false,
         train_holder: None,

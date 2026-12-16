@@ -426,6 +426,7 @@ fn configured_world_with_storage(defaults: &jig_domain_core::settings::Defaults,
                 },
                 ci: false,
                 up_to_date: false,
+                pull_request: true,
                 gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
                 approvals: Box::new([]),
             }])),
@@ -1478,6 +1479,7 @@ approvals = [{ role = 1, people = 1 }]
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: (1..=FLOOR_REVIEWS)
             .map(|number| engine::Gate { number, blocking: false, freshness: engine::Freshness::Clean })
             .collect(),

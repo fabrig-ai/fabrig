@@ -231,7 +231,7 @@ fn assert_effort_layout(without_names: &Stored, bound: &Stored, declaration: &st
 #[test]
 fn registered_effort_members_default_on_upgrade_and_refuse_loss_on_rollback() {
     let main = tasks::ModelEffort { model: 1, effort: Some(0), speed: None };
-    let choice = tasks::LlmChoice { main, subagents: Box::new([]), later: None, account: None };
+    let choice = tasks::LlmChoice { main: Some(main), subagents: Some(Box::new([])), later: None, account: None };
     let saved = [tasks::SavedEffort {
         model: main.model,
         position: main.effort,

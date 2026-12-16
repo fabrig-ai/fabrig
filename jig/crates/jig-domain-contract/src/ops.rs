@@ -1408,39 +1408,96 @@ impl SavedEffort {
 }
 
 /// What an agent task's runs' LLMs are, including its creator's optional account preference
-/// (domain/tasks/README.md, section 3; domain/accounts-uses.md, section 1.3).
+/// (domain/tasks/models.md, 1 and 7; domain/accounts-uses.md, 1.3).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmChoice {
     /// Creator preference, distinct from the task's successfully claimed account.
     pub account: Option<u32>,
-    /// The model its runs use, and their check holds its most costly completion (domain/authority-checks.md,
-    /// section 1.3).
-    pub main: ModelEffort,
+    /// The model its runs use, or none to leave it to the charter.
+    pub main: Option<ModelEffort>,
     /// The models its runs' sub-agents may use, each named once, at most `MODELS`, among which
-    /// smith chooses within a run.
-    pub subagents: Box<[ModelEffort]>,
+    /// smith chooses within a run. None leaves them to the charter; an empty list names none.
+    pub subagents: Option<Box<[ModelEffort]>>,
     pub later: Option<LlmLater>,
 }
 
 impl LlmChoice {
-    /// A non-resuming run after the first activation presents only the later group.
+    /// A later group with no named members is absent (domain/tasks/models.md, 1).
     #[must_use]
-    pub fn for_run(&self, first: bool, resumes: bool) -> (ModelEffort, &[ModelEffort], Option<&LlmLater>) {
+    pub fn named_later(&self) -> Option<&LlmLater> {
+        let later = self.later.as_ref()?;
+        if later.main.is_some() || later.subagents.is_some() { Some(later) } else { None }
+    }
+
+    #[must_use]
+    pub fn names_member_or_account(&self) -> bool {
+        self.account.is_some() || self.main.is_some() || self.subagents.is_some() || self.named_later().is_some()
+    }
+
+    /// Canonical retained intent; an explicitly empty sub-agent list still names a member.
+    #[must_use]
+    pub fn normalized(choice: Option<Self>) -> Option<Self> {
+        let mut choice = choice?;
+        if choice.named_later().is_none() {
+            choice.later = None;
+        }
+        if choice.names_member_or_account() { Some(choice) } else { None }
+    }
+
+    /// Each later member falls back to the corresponding first member before it is left to the charter.
+    #[must_use]
+    pub fn for_run(&self, first: bool, resumes: bool) -> LlmGroup<'_> {
         if !first
             && !resumes
             && let Some(later) = &self.later
         {
-            return (later.main, &later.subagents, None);
+            return LlmGroup {
+                main: later.main.or(self.main),
+                subagents: later.subagents.as_deref().or(self.subagents.as_deref()),
+            };
         }
-        (self.main, &self.subagents, self.later.as_ref())
+        LlmGroup { main: self.main, subagents: self.subagents.as_deref() }
+    }
+
+    /// The first named model in encounter order, for a refusal of the whole choice.
+    #[must_use]
+    pub fn first_model(&self) -> Option<ModelEffort> {
+        for group in self.groups().into_iter().flatten() {
+            if let Some(model) = group.selections().next() {
+                return Some(model);
+            }
+        }
+        None
+    }
+
+    /// A named model or account cannot be used by a non-agent executor.
+    pub fn non_agent(&self) -> Result<(), Refusal> {
+        if let Some(model) = self.first_model() {
+            return Err(Refusal::Llm { model: model.model, why: LlmFault::Procedure });
+        }
+        if let Some(account) = self.account {
+            return Err(Refusal::Account { account, why: AccountWhy::Provider });
+        }
+        Ok(())
+    }
+
+    /// Whether a consumer that requires whole groups can take this choice.
+    #[must_use]
+    pub fn names_all_members(&self) -> bool {
+        for group in self.groups().into_iter().flatten() {
+            if group.main.is_none() || group.subagents.is_none() {
+                return false;
+            }
+        }
+        true
     }
 
     /// The groups in encounter order, preserving an absent later group.
     #[must_use]
     pub fn groups(&self) -> [Option<LlmGroup<'_>>; 2] {
-        let first = LlmGroup { main: self.main, subagents: &self.subagents };
+        let first = LlmGroup { main: self.main, subagents: self.subagents.as_deref() };
         match &self.later {
-            Some(later) => [Some(first), Some(LlmGroup { main: later.main, subagents: &later.subagents })],
+            Some(later) => [Some(first), Some(LlmGroup { main: later.main, subagents: later.subagents.as_deref() })],
             None => [Some(first), None],
         }
     }
@@ -1449,25 +1506,25 @@ impl LlmChoice {
 /// One borrowed group of a choice, in main-then-subagents order.
 #[derive(Debug)]
 pub struct LlmGroup<'a> {
-    pub main: ModelEffort,
-    pub subagents: &'a [ModelEffort],
+    pub main: Option<ModelEffort>,
+    pub subagents: Option<&'a [ModelEffort]>,
 }
 
 impl LlmGroup<'_> {
     pub fn selections(
         &self,
-    ) -> core::iter::Chain<core::iter::Once<ModelEffort>, core::iter::Copied<core::slice::Iter<'_, ModelEffort>>> {
-        core::iter::once(self.main).chain(self.subagents.iter().copied())
+    ) -> core::iter::Chain<core::option::IntoIter<ModelEffort>, core::iter::Copied<core::slice::Iter<'_, ModelEffort>>>
+    {
+        self.main.into_iter().chain(self.subagents.unwrap_or_default().iter().copied())
     }
 }
 
-/// The choice every run whose reasons hold no `first` takes
-/// (jig/docs/design/domain/tasks/README.md, 3).
+/// Overrides to the first members for a later run (jig/docs/design/domain/tasks/models.md, 7).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct LlmLater {
-    pub main: ModelEffort,
+    pub main: Option<ModelEffort>,
     /// Each named once, at most `MODELS`.
-    pub subagents: Box<[ModelEffort]>,
+    pub subagents: Option<Box<[ModelEffort]>>,
 }
 
 /// The model numbers a stock model's return moves
@@ -1547,13 +1604,18 @@ impl ModelMoves {
 
     /// Move the main and subagent choices, including the later choices.
     pub fn llm(&self, value: &mut LlmChoice) {
-        value.main = self.choice(value.main);
-        for choice in &mut value.subagents {
-            *choice = self.choice(*choice);
-        }
+        self.llm_group(&mut value.main, value.subagents.as_deref_mut());
         if let Some(later) = &mut value.later {
-            later.main = self.choice(later.main);
-            for choice in &mut later.subagents {
+            self.llm_group(&mut later.main, later.subagents.as_deref_mut());
+        }
+    }
+
+    fn llm_group(&self, main: &mut Option<ModelEffort>, subagents: Option<&mut [ModelEffort]>) {
+        if let Some(main) = main {
+            *main = self.choice(*main);
+        }
+        if let Some(subagents) = subagents {
+            for choice in subagents {
                 *choice = self.choice(*choice);
             }
         }

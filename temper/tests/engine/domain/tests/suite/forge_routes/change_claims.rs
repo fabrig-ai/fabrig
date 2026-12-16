@@ -124,6 +124,8 @@ fn ask(
     world.ask_admission(
         attempt(producer),
         w::Admit {
+            merge_base: None,
+            finish_hook: false,
             tag: item.tag,
             branch,
             expected,
@@ -255,6 +257,8 @@ fn a_workers_checked_admission_refuses_a_qa_claim_missing_its_test() {
     let head = world.worker_commit(expected.unwrap_or(1), b"repair", b"repaired");
     let claims = temper_worker_checkout_world::merges::claims::proposed_claims(b"Earlier work", b"Fixes-finding: 4");
     let bytes = temper_worker_service::translate::ask(temper_worker_domain::wire::Ask::Admit {
+        merge_base: None,
+        finish_hook: false,
         tag: item.tag,
         branch: branch.clone(),
         expected: expected.map(translate::commit),

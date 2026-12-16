@@ -151,8 +151,8 @@ pub fn ask_person(driver: &mut Driver, key: u8, ask: jig_domain_people::PartyInt
 pub fn choice(model: u8, effort: u8) -> tasks::LlmChoice {
     tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model, effort: Some(effort), speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model, effort: Some(effort), speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     }
 }
@@ -210,7 +210,9 @@ pub fn latest(driver: &Driver, task: u64) -> engine::Assignment {
         .iter()
         .rev()
         .find_map(|d| match d {
-            engine::Delivery::Assigned { assignment, .. } if assignment.task == task => Some(assignment.clone()),
+            engine::Delivery::Assigned { assignment, .. } if assignment.task == task => {
+                Some(assignment.as_ref().clone())
+            }
             _ => None,
         })
         .expect("task assigned")

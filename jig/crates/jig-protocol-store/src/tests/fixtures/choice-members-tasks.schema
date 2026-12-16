@@ -1,0 +1,9 @@
+family jig-store-tasks 13
+record ModelEffort { model: u8 effort: option u8 speed: option bytes 32 = none }
+record LlmLater { main: ModelEffort subagents: list 64 ModelEffort }
+record LlmChoice { main: ModelEffort subagents: list 64 ModelEffort later: option LlmLater account: option u32 }
+record DecidedProposal { number: u64 made: bool }
+record DecidedModel { model: text 4096 effort: option bytes 32 speed: option bytes 32 }
+record DecidedLlmLater { main: DecidedModel subagents: list 64 DecidedModel }
+record DecidedLlm { account: option u32 main: DecidedModel subagents: list 64 DecidedModel later: option DecidedLlmLater }
+record DecidedLine { revision: u64 proposal: option DecidedProposal llm: option DecidedLlm = none }

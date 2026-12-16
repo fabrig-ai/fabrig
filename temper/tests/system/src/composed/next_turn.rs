@@ -83,8 +83,8 @@ impl World {
                                 llm: Some(people::LlmChoice {
                                     later: None,
                                     account: None,
-                                    main: people::ModelEffort { model, effort, speed: None },
-                                    subagents: Box::default(),
+                                    main: Some(people::ModelEffort { model, effort, speed: None }),
+                                    subagents: Some(Box::default()),
                                 }),
                                 reason: b"Change next run".as_slice().into(),
                                 cadence: None,

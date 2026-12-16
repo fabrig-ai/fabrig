@@ -102,6 +102,7 @@ fn run(seed: u64) -> (Landing, Box<[Decision]>, [bool; 5], bool, u8) {
             | Decision::Repair { .. }
             | Decision::Proved
             | Decision::Merge { .. }
+            | Decision::Push { .. }
             | Decision::Stale
             | Decision::Open
             | Decision::Record { .. }
@@ -191,6 +192,7 @@ impl Asked {
             | Decision::Repair { .. }
             | Decision::Proved
             | Decision::Merge { .. }
+            | Decision::Push { .. }
             | Decision::Stale
             | Decision::Finish
             | Decision::Cancel
@@ -841,6 +843,7 @@ impl Top {
                     crate::Flight::Mine { run: Some(crate::Verdict::Running) };
                 self.later(tick, round, member, Effect::Run { candidate, passed, selected });
             }
+            Decision::Push { .. } => unreachable!("this fixture uses a round pull"),
             Decision::Merge { member, candidate } => {
                 let base = landing.members[usize::from(member)].base.unwrap();
                 self.facts.members[usize::from(member)].merge = Status::Pending;
@@ -1108,6 +1111,7 @@ fn prefix_search_tests(seed: u64) {
             | Decision::Repair { .. }
             | Decision::Proved
             | Decision::Merge { .. }
+            | Decision::Push { .. }
             | Decision::Stale
             | Decision::Finish
             | Decision::Cancel

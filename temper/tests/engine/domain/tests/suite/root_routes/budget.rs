@@ -17,6 +17,8 @@ fn assert_task_llm(task: &documents::Task, model: u8, effort: &[u8]) {
             first: TaskLlmGroup {
                 main: TaskModel { model, effort: Some(effort), speed: None },
                 subagents: Box::new([]),
+                charter_main: false,
+                charter_subagents: false,
             },
             later: None,
         })

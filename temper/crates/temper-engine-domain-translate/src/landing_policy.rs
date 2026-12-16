@@ -31,6 +31,7 @@ pub struct Approval {
 
 /// Forge branch checks for test worlds' builders alone.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the fixture carries each landing rule boolean")]
 pub struct LandingRule {
     pub connector: u16,
     pub kind: u16,
@@ -42,6 +43,7 @@ pub struct LandingRule {
     pub gates: Box<[Gate]>,
     pub approvals: Box<[Approval]>,
     pub sets: Box<[u8]>,
+    pub pull_request: bool,
 }
 
 /// Landing rules for test worlds' builders alone (domain/root-translation.md, 1).
@@ -151,6 +153,7 @@ fn rules(stock: &mut List<settings::Stock>, kind: u32, scope: u32, rules: &[Land
             up_to_date: rule.up_to_date,
             gates: gates.into_boxed(),
             approvals: approvals.into_boxed(),
+            pull_request: rule.pull_request,
         });
         stock
             .push(settings::Stock {

@@ -239,6 +239,7 @@ fn proving(mut landing: Landing, facts: &Facts, project: Project, limits: &Limit
                 Decision::Prepare { .. }
                 | Decision::Proved
                 | Decision::Merge { .. }
+                | Decision::Push { .. }
                 | Decision::Stale
                 | Decision::Finish
                 | Decision::Cancel

@@ -99,6 +99,7 @@ pub(super) fn seed_check_change(service: &mut crate::Service, task: u64) {
 fn check_change_row(task: u64) -> forge::ChangeRow {
     use temper_engine_domain_forge_change as change;
     forge::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -114,6 +115,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -173,6 +175,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -183,6 +186,7 @@ fn check_change_row(task: u64) -> forge::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }
@@ -374,8 +378,10 @@ fn an_admitted_landed_ask_answers_from_the_domain_without_a_commit() {
 fn an_attempt_without_a_push_destination_is_refused_admission() {
     let (mut service, run) = fixtures::claimed_chat();
     let before = service.engine.as_ref().unwrap().domain.deployment().commits;
-    let bytes = payload::ask(&v1::Ask::Admit(v1::Admit {
+    let bytes = payload::ask(&v1::Ask::Admit(Box::new(v1::Admit {
         documents_parent: None,
+        merge_base: None,
+        finish_hook: false,
         claims: None,
         documents: None,
         offer: None,
@@ -384,7 +390,7 @@ fn an_attempt_without_a_push_destination_is_refused_admission() {
         branch: b"change/7".as_slice().into(),
         expected: None,
         commit: [3; 32],
-    }));
+    })));
     let host::AskAnswer::Bytes(bytes) = answer(&mut service, &run, &bytes, 19) else { panic!("push admission answer") };
     assert_eq!(
         v1::Answer::decode(&fixtures::wire_limits(), &mut skein_lib::Reader::new(&bytes)).unwrap(),

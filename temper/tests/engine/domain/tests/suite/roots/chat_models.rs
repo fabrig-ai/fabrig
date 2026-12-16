@@ -100,7 +100,8 @@ fn configured_chat_world(
                 .iter_mut()
                 .find(|row| row.number == CHAT_TEMPLATE)
                 .expect("chat template");
-            chat.llm = Some(tasks::LlmChoice { account: None, main, subagents: Box::new([]), later: None });
+            chat.llm =
+                Some(tasks::LlmChoice { account: None, main: Some(main), subagents: Some(Box::new([])), later: None });
         }
         let settings = &mut config.core.settings;
         let base = &settings.llm_providers.providers[0];
@@ -181,7 +182,7 @@ fn me(world: &mut World) -> documents::FrameProjectRole {
 }
 
 fn preview(project: &documents::FrameProjectRole) -> Option<tasks::ModelEffort> {
-    project.defaults.iter().find(|(template, _)| *template == CHAT_TEMPLATE).map(|(_, choice)| choice.main)
+    project.defaults.iter().find(|(template, _)| *template == CHAT_TEMPLATE).and_then(|(_, choice)| choice.main)
 }
 
 fn start(world: &mut World, llm: Option<engine::WorkLlm>) -> u64 {
@@ -192,7 +193,7 @@ fn start(world: &mut World, llm: Option<engine::WorkLlm>) -> u64 {
 }
 
 fn selection(world: &World, task: u64) -> Option<tasks::ModelEffort> {
-    live_task(world, task).llm().map(|choice| choice.main)
+    live_task(world, task).llm().and_then(|choice| choice.main)
 }
 
 fn assert_run_model(world: &mut World, task: u64, name: &[u8], effort: &[u8], speed: Option<&[u8]>) {
@@ -264,7 +265,7 @@ fn offered_accounts(project: &documents::FrameProjectRole, model: u8) -> &[u32] 
 
 fn assert_account(world: &mut World, task: u64, preference: Option<u32>, taken: u32) {
     let row = live_task(world, task);
-    assert_eq!(row.llm().expect("task choice").account, preference);
+    assert_eq!(row.llm().and_then(|choice| choice.account), preference);
     let first = assigned(world, task);
     assert_eq!(first.run.accounts.first().expect("main account").account, taken);
 }
@@ -322,16 +323,19 @@ fn a_copy_chat_with_an_account_but_no_model_uses_its_preview() {
 
 #[test]
 fn a_work_start_checks_its_account_against_its_resolved_model() {
-    for (model, account, preference, taken, notice) in [
-        (Some(OPUS), SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, None),
-        (None, SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, None),
+    for (model, account, preference, taken, run_model, notice) in [
+        (Some(OPUS), SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, OPUS, None),
+        (None, SECOND_OPUS_ACCOUNT, Some(SECOND_OPUS_ACCOUNT), SECOND_OPUS_ACCOUNT, OPUS, None),
+        (None, SOL_ACCOUNT, Some(SOL_ACCOUNT), SOL_ACCOUNT, SOL, None),
         (
             Some(OPUS),
             SOL_ACCOUNT,
             None,
             FIRST_OPUS_ACCOUNT,
+            OPUS,
             Some(b"account 0: not offered for the starting model".as_slice()),
         ),
+        (None, 99, None, FIRST_OPUS_ACCOUNT, OPUS, Some(b"account 99: not offered for the starting model")),
     ] {
         let mut world = configured_chat_world(Some(PROJECT_WAYS), true, None, false, true);
         let request = engine::StartWork {
@@ -345,8 +349,11 @@ fn a_work_start_checks_its_account_against_its_resolved_model() {
         };
         let (task, _, ignored) = work::started(work::start(&mut world, START_CHAT, request), b"goal");
         assert_eq!(ignored.iter().map(Box::as_ref).collect::<Vec<_>>(), notice.as_slice());
-        assert_eq!(selection(&world, task), Some(OPUS_HIGH));
+        let expected =
+            tasks::LlmChoice { account: preference, main: model.map(|_| OPUS_HIGH), subagents: None, later: None };
+        assert_eq!(live_task(&world, task).llm(), tasks::LlmChoice::normalized(Some(expected)).as_ref());
         assert_account(&mut world, task, preference, taken);
+        assert_eq!(assigned(&mut world, task).run.policy.model.name.as_ref(), run_model);
         world.oracle_settle();
     }
 }

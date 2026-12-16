@@ -78,7 +78,7 @@ fn model(w: World) -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account: Some(1),
-        main: c::ModelEffort {
+        main: Some(c::ModelEffort {
             model: text(if has_playground(w) { "Scripted model" } else { "Opus" }),
             effort: match w {
                 Reference => Some(text("xhigh")),
@@ -86,8 +86,8 @@ fn model(w: World) -> c::LlmChoice {
                 FirstRun { .. } => None,
             },
             speed: None,
-        },
-        subagents: List::with_capacity(0),
+        }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 fn frame(w: World, connecting: bool, asking: bool) -> c::Me {
@@ -118,9 +118,9 @@ fn frame(w: World, connecting: bool, asking: bool) -> c::Me {
         member.templates = templates;
     }
     member.models = List::with_capacity(1);
-    let choice = model(w);
+    let main = model(w).main.expect("gallery choice names its main model");
     let mut efforts = List::with_capacity(1);
-    if let Some(effort) = choice.main.effort {
+    if let Some(effort) = main.effort {
         efforts.push(effort).expect("effort");
     }
     member
@@ -130,7 +130,7 @@ fn frame(w: World, connecting: bool, asking: bool) -> c::Me {
             number: 1,
             source: jig_client::contract::ModelSource::Stock,
             estimated: false,
-            name: choice.main.model,
+            name: main.model,
             provider: Some(17),
             description: None,
             prices: c::ModelPrices { input: 0, cached: 0, cache_write: None, output: 0, unit: 1 },
@@ -219,8 +219,8 @@ fn template_preview(member: &mut c::MeProject) {
             choice: c::LlmChoice {
                 later: None,
                 account: None,
-                main: c::ModelEffort { model: text("gpt-6-luna"), effort: None, speed: None },
-                subagents: List::with_capacity(0),
+                main: Some(c::ModelEffort { model: text("gpt-6-luna"), effort: None, speed: None }),
+                subagents: Some(List::with_capacity(0)),
             },
         })
         .expect("template preview");
@@ -1657,6 +1657,9 @@ fn change_panel(w: World, task: u64) -> Option<temper_client_protocol_wire::v1::
     let mut head = [0; 32];
     head[..4].copy_from_slice(&head_prefix);
     Some(w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,
@@ -3157,8 +3160,8 @@ fn document(w: World, number: u64) -> c::Task {
         Some(c::LlmChoice {
             later: None,
             account: Some(f.account),
-            main: c::ModelEffort { model: text(f.model), effort: f.effort.map(text), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(c::ModelEffort { model: text(f.model), effort: f.effort.map(text), speed: None }),
+            subagents: Some(List::with_capacity(0)),
         })
     };
     t.waits_on = match f.wait {
@@ -4589,6 +4592,7 @@ fn base_task(number: u64, title: &str) -> c::Task {
         context: None,
         llm: None,
         kept_account: None,
+        charter_gave: None,
         run_wait: None,
     }
 }
@@ -5968,8 +5972,8 @@ fn models_frame(me: &mut c::Me, one_account: bool, state: super::samples::ModelS
         choice: c::LlmChoice {
             later: None,
             account: None,
-            main: c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None },
-            subagents: List::with_capacity(0),
+            main: Some(c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("high")), speed: None }),
+            subagents: Some(List::with_capacity(0)),
         },
     }]));
 }

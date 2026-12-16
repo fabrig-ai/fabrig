@@ -85,8 +85,8 @@ fn fixture(openai: bool) -> (d::Domain, Token, Token) {
             choice: c::LlmChoice {
                 later: None,
                 account: None,
-                main: c::ModelEffort { model: text("claude-sonnet-5-5"), effort: Some(text("low")), speed: None },
-                subagents: List::with_capacity(0),
+                main: Some(c::ModelEffort { model: text("claude-sonnet-5-5"), effort: Some(text("low")), speed: None }),
+                subagents: Some(List::with_capacity(0)),
             },
         },
         c::MeDefault {
@@ -94,8 +94,8 @@ fn fixture(openai: bool) -> (d::Domain, Token, Token) {
             choice: c::LlmChoice {
                 later: None,
                 account: None,
-                main: c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("low")), speed: None },
-                subagents: List::with_capacity(0),
+                main: Some(c::ModelEffort { model: text("claude-opus-5-5"), effort: Some(text("low")), speed: None }),
+                subagents: Some(List::with_capacity(0)),
             },
         },
     ]));

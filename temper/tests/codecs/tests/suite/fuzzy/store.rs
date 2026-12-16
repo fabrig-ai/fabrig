@@ -570,6 +570,7 @@ fn setting_row(mutations: &mut temper_codecs_world::MutationBatch, rng: &mut Rng
             enforce: rng.below(2) == 0,
             ci: rng.below(2) == 0,
             up_to_date: rng.below(2) == 0,
+            pull_request: rng.below(2) == 0,
             gates: Box::new([s::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Exact }]),
             approvals: Box::new([s::RuleApproval { role: 1, people: 2, freshness: forge::JudgeFreshness::Clean }]),
         })
@@ -635,6 +636,7 @@ fn verification_row(
     });
     row_and_key(mutations, &row, rng, bounds);
     let row = forge::Stored::ChangeCold(Box::new(forge::ChangeCold {
+        direct: false,
         landing_wait: None,
         work: None,
         person: if rng.below(2) == 0 { None } else { Some(rng.next_u64()) },
@@ -681,8 +683,8 @@ fn way_policy(rng: &mut Rng) -> Option<Box<forge::change_way::ChangeWay>> {
     } else {
         Some(LlmChoice {
             account: None,
-            main: ModelEffort { model: 0, effort: Some(1), speed: None },
-            subagents: Box::new([ModelEffort { model: 1, effort: None, speed: None }]),
+            main: Some(ModelEffort { model: 0, effort: Some(1), speed: None }),
+            subagents: Some(Box::new([ModelEffort { model: 1, effort: None, speed: None }])),
             later: None,
         })
     };

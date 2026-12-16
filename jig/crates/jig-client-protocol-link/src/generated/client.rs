@@ -1125,16 +1125,28 @@ pub fn address_change_to_domain(record: jig_client_protocol_wire::v44::AddressCh
 pub fn llm_later_to_record(value: &jig_client_domain::contract::LlmLater) -> jig_client_protocol_wire::v44::LlmLater {
     let jig_client_domain::contract::LlmLater { main: field_000000, subagents: field_000001 } = value;
     jig_client_protocol_wire::v44::LlmLater {
-        main: crate::translate::client::model_effort_to_record(field_000000),
-        subagents: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source {
+        main: match field_000000 {
+            Some(item) => {
                 let converted = crate::translate::client::model_effort_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source {
+                        let converted = crate::translate::client::model_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         }
     }
 }
@@ -1142,16 +1154,28 @@ pub fn llm_later_to_record(value: &jig_client_domain::contract::LlmLater) -> jig
 pub fn llm_later_to_domain(record: jig_client_protocol_wire::v44::LlmLater, context: &crate::Limits) -> Result<jig_client_domain::contract::LlmLater, jig_client_protocol_wire::v44::Problem> {
     let jig_client_protocol_wire::v44::LlmLater { main: field_000000, subagents: field_000001 } = record;
     Ok(jig_client_domain::contract::LlmLater {
-        main: crate::translate::client::model_effort_to_domain(field_000000, context)?,
-        subagents: {
-            let source = field_000001;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
+        main: match field_000000 {
+            Some(item) => {
                 let converted = crate::translate::client::model_effort_to_domain(item, context)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000001 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = crate::translate::client::model_effort_to_domain(item, context)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         }
     })
 }
@@ -1167,16 +1191,28 @@ pub fn llm_choice_to_record(value: &jig_client_domain::contract::LlmChoice) -> j
             }
             None => None,
         },
-        main: crate::translate::client::model_effort_to_record(field_000001),
-        subagents: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source {
+        main: match field_000001 {
+            Some(item) => {
                 let converted = crate::translate::client::model_effort_to_record(item);
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source {
+                        let converted = crate::translate::client::model_effort_to_record(item);
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         },
         later: match field_000003 {
             Some(item) => {
@@ -1198,16 +1234,28 @@ pub fn llm_choice_to_domain(record: jig_client_protocol_wire::v44::LlmChoice, co
             }
             None => None,
         },
-        main: crate::translate::client::model_effort_to_domain(field_000001, context)?,
-        subagents: {
-            let source = field_000002;
-            let count = source.len();
-            let mut translated = skein_lib::List::with_capacity(count);
-            for item in source.into_boxed() {
+        main: match field_000001 {
+            Some(item) => {
                 let converted = crate::translate::client::model_effort_to_domain(item, context)?;
-                assert!(translated.push(converted).is_ok(), "one output per source item");
+                Some(converted)
             }
-            translated
+            None => None,
+        },
+        subagents: match field_000002 {
+            Some(item) => {
+                let converted = {
+                    let source = item;
+                    let count = source.len();
+                    let mut translated = skein_lib::List::with_capacity(count);
+                    for item in source.into_boxed() {
+                        let converted = crate::translate::client::model_effort_to_domain(item, context)?;
+                        assert!(translated.push(converted).is_ok(), "one output per source item");
+                    }
+                    translated
+                };
+                Some(converted)
+            }
+            None => None,
         },
         later: match field_000003 {
             Some(item) => {
@@ -4794,6 +4842,28 @@ pub fn output_frontier_to_domain(record: jig_client_protocol_wire::v44::OutputFr
         process: field_000001,
         length: field_000002,
         ended: field_000003
+    }
+}
+
+#[must_use]
+pub fn charter_gave_to_record(value: &jig_client_domain::contract::CharterGave) -> jig_client_protocol_wire::v44::CharterGave {
+    let jig_client_domain::contract::CharterGave { main: field_000000, subagents: field_000001, later_main: field_000002, later_subagents: field_000003 } = value;
+    jig_client_protocol_wire::v44::CharterGave {
+        main: *field_000000,
+        subagents: *field_000001,
+        later_main: *field_000002,
+        later_subagents: *field_000003
+    }
+}
+
+#[must_use]
+pub fn charter_gave_to_domain(record: jig_client_protocol_wire::v44::CharterGave) -> jig_client_domain::contract::CharterGave {
+    let jig_client_protocol_wire::v44::CharterGave { main: field_000000, subagents: field_000001, later_main: field_000002, later_subagents: field_000003 } = record;
+    jig_client_domain::contract::CharterGave {
+        main: field_000000,
+        subagents: field_000001,
+        later_main: field_000002,
+        later_subagents: field_000003
     }
 }
 

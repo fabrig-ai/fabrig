@@ -1441,6 +1441,7 @@ fn setup(
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Clean }]),
         approvals: Box::new([]),
     }]));

@@ -27,9 +27,9 @@ const HOLD_FILE: &[u8] = b"limits-held";
 const PERSON: u64 = 1;
 const IDENTITY_BOUND: &[u8] = b"people.identity_bytes 7\n";
 const IDENTITY_BYTES: u64 = 8; // The subject and login below, one past the held bound.
-const STOCK_VERSIONS: u32 = 16; // jig-protocol-config's standard profile.
+const STOCK_VERSIONS: u32 = 64; // jig-protocol-config's standard profile.
 const HELD_VERSIONS: u32 = STOCK_VERSIONS + 1;
-const RAISED_VERSIONS: u64 = 64; // The binary witness's copy uses the same raise.
+const RAISED_VERSIONS: u64 = 128; // The binary witness's copy uses the same raise.
 const TEMPLATE_HOLE: u32 = 9;
 const CHARTER_HOLE: u32 = 18;
 // The two numbering ranges are 1–32 and 33–64.

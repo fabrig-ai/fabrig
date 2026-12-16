@@ -292,8 +292,8 @@ fn stored_llm_choice_names_the_task_that_configuration_cannot_hold() {
     row.agent_mut().expect("agent fixture").llm = Some(tasks::LlmChoice {
         later: None,
         account: None,
-        main: tasks::ModelEffort { model: u8::MAX, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: u8::MAX, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
     });
     restore_task(&mut core, &env, period());
     restore_task(&mut core, &env, tasks::Stored::Live(Box::new(row)));

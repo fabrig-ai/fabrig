@@ -72,7 +72,7 @@ fn assert_live(world: &mut World, choices: [(u64, u8, &[u8]); 2]) {
         assert_eq!(task.settings.task, NEWEST);
         assert_eq!(
             task.llm().expect("named model").main,
-            tasks::ModelEffort { model: STOCK_INDEX, effort: Some(effort), speed: None }
+            Some(tasks::ModelEffort { model: STOCK_INDEX, effort: Some(effort), speed: None })
         );
         assert_eq!(task.effort_names(), Some([stock_choice(effort, name, false)].as_slice()));
         assert_eq!(task.authority.models, tasks::Models::Named(STOCK_MODELS));
@@ -250,7 +250,10 @@ fn a_staying_task_runs_its_held_models_effort_by_name() {
     let mut held_low = own.model;
     held_low.effort = Some(b"low".as_slice().into());
     assert_eq!(assignment.run.policy.model, held_low);
-    assert_eq!(fixtures::live_row(&world, task).llm().expect("stored stock choice").main.effort, Some(STOCK_LOW));
+    assert_eq!(
+        fixtures::live_row(&world, task).llm().expect("stored stock choice").main.unwrap().effort,
+        Some(STOCK_LOW)
+    );
     // Engine 6 step 3 ends the dead in-process claim at teardown's restart.
     world.broken();
 }

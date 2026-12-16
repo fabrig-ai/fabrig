@@ -80,9 +80,9 @@ fn read(root: &Path, at: &git::Place, pin: &[u8], head: &[u8]) -> Option<Box<[Bo
             words.push(arg.as_ref()).unwrap();
         }
         let args = words.as_slice();
-        next = if let Invocation::History(Step::Batch { ids, count }) = command {
+        next = if let Invocation::History(Step::Batch { base, ids, count }) = command {
             let out = run(root, args, ids);
-            history_batch(*count, &out.stdout, out.status.success(), &out.stderr)
+            history_batch(*base, *count, &out.stdout, out.status.success(), &out.stderr)
         } else {
             let out = run(root, args, b"");
             sequence::after(
@@ -96,7 +96,9 @@ fn read(root: &Path, at: &git::Place, pin: &[u8], head: &[u8]) -> Option<Box<[Bo
             )
         };
     }
-    let Next::End(git::Done::CommitMessages { messages }) = next else { panic!("expected history terminal: {next:?}") };
+    let Next::End(git::Done::CommitMessages { messages, .. }) = next else {
+        panic!("expected history terminal: {next:?}")
+    };
     messages
 }
 

@@ -572,21 +572,29 @@ pub(crate) fn llm_choice(value: Option<&w::LlmChoice>, limits: &Limits) -> Resul
     let Some(value) = value else {
         return Ok(None);
     };
-    let mut subagents = List::with_capacity(value.subagents.len());
-    for item in &value.subagents {
+    let main = value.main.as_ref().ok_or(w::paths::LLM_CHOICE_MAIN.problem(skein_codec::Reason::Malformed))?;
+    let agents =
+        value.subagents.as_ref().ok_or(w::paths::LLM_CHOICE_SUBAGENTS.problem(skein_codec::Reason::Malformed))?;
+    let mut subagents = List::with_capacity(agents.len());
+    for item in agents {
         subagents.push(llm_model_effort(item, limits)?).expect("same capacity");
     }
     let later = match &value.later {
         Some(later) => {
-            let mut subagents = List::with_capacity(later.subagents.len());
-            for item in &later.subagents {
+            let main = later.main.as_ref().ok_or(w::paths::LLM_LATER_MAIN.problem(skein_codec::Reason::Malformed))?;
+            let agents = later
+                .subagents
+                .as_ref()
+                .ok_or(w::paths::LLM_LATER_SUBAGENTS.problem(skein_codec::Reason::Malformed))?;
+            let mut subagents = List::with_capacity(agents.len());
+            for item in agents {
                 subagents.push(llm_model_effort(item, limits)?).expect("same capacity");
             }
-            Some(c::LlmLater { main: llm_model_effort(&later.main, limits)?, subagents })
+            Some(c::LlmLater { main: llm_model_effort(main, limits)?, subagents })
         }
         None => None,
     };
-    Ok(Some(c::LlmChoice { account: value.account, main: llm_model_effort(&value.main, limits)?, subagents, later }))
+    Ok(Some(c::LlmChoice { account: value.account, main: llm_model_effort(main, limits)?, subagents, later }))
 }
 
 pub(crate) fn llm_model_effort(value: &w::ModelEffort, limits: &Limits) -> Result<c::ModelEffort, w::Problem> {
@@ -1537,13 +1545,13 @@ pub(crate) fn llm_wire_choice(value: &c::LlmChoice) -> w::LlmChoice {
                 for item in &later.subagents {
                     subagents.push(llm_wire_model_effort(item)).expect("same capacity");
                 }
-                Some(w::LlmLater { main: llm_wire_model_effort(&later.main), subagents })
+                Some(w::LlmLater { main: Some(llm_wire_model_effort(&later.main)), subagents: Some(subagents) })
             }
             None => None,
         },
         account: value.account,
-        main: llm_wire_model_effort(&value.main),
-        subagents,
+        main: Some(llm_wire_model_effort(&value.main)),
+        subagents: Some(subagents),
     }
 }
 

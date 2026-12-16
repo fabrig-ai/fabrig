@@ -344,6 +344,17 @@ fn unsettled_merge(landing: &Landing, facts: &Facts, limits: &Limits, now: Wall)
     if turn_readback(member, fresh, facts.round_pull) {
         return Some(turn(landing.clone(), facts, limits, now));
     }
+    if let Some(push) = facts.push {
+        return match push {
+            crate::Push::Running => Some(wait(landing.clone(), None, Awaited::Merge)),
+            crate::Push::Landed if member.base == Some(fresh.main) => {
+                Some(wait(landing.clone(), Some(poll_at(limits, now)), Awaited::Merge))
+            }
+            crate::Push::Ready | crate::Push::Landed | crate::Push::Stale | crate::Push::Lost | crate::Push::Failed => {
+                None
+            }
+        };
+    }
     match fresh.merge {
         Status::Pending => Some(wait(landing.clone(), None, Awaited::Merge)),
         Status::Passed if member.base == Some(fresh.main) => {
@@ -421,6 +432,9 @@ fn decide(landing: &Landing, facts: &Facts, project: &Project, limits: &Limits, 
             }
             None => false,
         };
+        if !readback && facts.push == Some(crate::Push::Running) && matches_turn(&next.phase) {
+            return wait(next, None, Awaited::Merge);
+        }
         if !readback {
             for (member, fresh) in next.members.iter_mut().zip(&facts.members) {
                 if !active(member) {
@@ -723,7 +737,7 @@ fn prepared(mut landing: Landing, facts: &Facts) -> Stepped {
         landing.phase = Phase::Landed;
         return done(landing, Decision::Finish);
     }
-    if landing.round.pull.is_none() {
+    if facts.push.is_none() && landing.round.pull.is_none() {
         if let Some(pull) = facts.opened {
             landing.round.pull = Some(pull);
             landing.searched = None;
@@ -896,7 +910,7 @@ fn proving(mut landing: Landing, facts: &Facts, project: Project, limits: &Limit
         if !blamed(landing.members.get(usize::from(red)).expect("red member").left) {
             return boundary(landing, facts);
         }
-        if landing.round.pull.is_none() {
+        if facts.push.is_none() && landing.round.pull.is_none() {
             return open(landing, facts);
         }
     }
@@ -967,6 +981,7 @@ fn proving(mut landing: Landing, facts: &Facts, project: Project, limits: &Limit
                 | Decision::Judge { .. }
                 | Decision::Proved
                 | Decision::Merge { .. }
+                | Decision::Push { .. }
                 | Decision::Stale
                 | Decision::Finish
                 | Decision::Cancel
@@ -1164,6 +1179,40 @@ fn turn_judgement(landing: &mut Landing, facts: &Facts, top: u16) -> Option<Deci
     waiting
 }
 
+fn turn_push(
+    mut landing: Landing,
+    facts: &Facts,
+    limits: &Limits,
+    now: Wall,
+    push: crate::Push,
+    (member, candidate, base, tip): (u16, crate::Commit, crate::Commit, crate::Commit),
+) -> Stepped {
+    use crate::Push;
+    if push == Push::Running {
+        return wait(landing, None, Awaited::Merge);
+    }
+    if push == Push::Stale || (tip != base && push != Push::Failed) {
+        landing.round.ending = Some(crate::RoundEnd::Stale);
+        landing.round.changed = Some(0);
+        return done(landing, Decision::None);
+    }
+    match push {
+        Push::Ready => {
+            if let Some(decision) = turn_judgement(&mut landing, facts, member) {
+                return done(landing, decision);
+            }
+            landing.round.merges = landing.round.merges.saturating_add(1);
+            done(landing, Decision::Push { member, candidate, base })
+        }
+        Push::Landed => wait(landing, Some(poll_at(limits, now)), Awaited::Merge),
+        Push::Lost | Push::Failed => {
+            landing.phase = Phase::Held { was: Box::new(landing.phase), why: Hold::Turn };
+            done(landing, Decision::Hold(Hold::Turn))
+        }
+        Push::Running | Push::Stale => unreachable!("handled before push outcome"),
+    }
+}
+
 fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Stepped {
     let top = top(&landing);
     if let Some(top) = top {
@@ -1178,6 +1227,10 @@ fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Step
                 }
             }
         } else {
+            if let Some(push) = facts.push {
+                let base = member.base.expect("proved base");
+                return turn_push(landing, facts, limits, now, push, (top, candidate, base, fresh.main));
+            }
             if member.base != Some(fresh.main) {
                 landing.round.ending = Some(crate::RoundEnd::Stale);
                 landing.round.changed = Some(0);
@@ -1218,9 +1271,13 @@ fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Step
             };
         }
     }
+    tell_landed(landing, facts, limits, now)
+}
+
+fn tell_landed(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Stepped {
     for (index, (member, fresh)) in landing.members.iter_mut().zip(&facts.members).enumerate() {
         if let Some(prefix) = member.landed {
-            if member.combined == Some(crate::Combine::Squash) && !member.recorded {
+            if member.pull.is_some() && member.combined == Some(crate::Combine::Squash) && !member.recorded {
                 match fresh.record {
                     Status::Passed => member.recorded = true,
                     Status::Unknown => return done(landing, Decision::Record { member: position(index), prefix }),
@@ -1235,7 +1292,10 @@ fn turn(mut landing: Landing, facts: &Facts, limits: &Limits, now: Wall) -> Step
             if !member.told {
                 // Give manual-merge detection one poll from merge readback;
                 // the branch readback remains authoritative (domain/landing-turn.md, 1).
-                if member.combined == Some(crate::Combine::Merge) && fresh.merged != Some(prefix) {
+                if member.pull.is_some()
+                    && member.combined == Some(crate::Combine::Merge)
+                    && fresh.merged != Some(prefix)
+                {
                     let at = match &landing.phase {
                         Phase::Turn { at } => *at,
                         Phase::Waiting

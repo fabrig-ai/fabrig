@@ -91,7 +91,9 @@ exhaustively with no `_` arm (jig's `domain/root.md`, section 6).
   the pull request's number, the branch it landed into and the merge
   commit's first twelve digits. The run that asked hears which pull
   request landed, since jig gives a parent the result's words and never
-  its resource. The reported evidence of what the landing passed
+  its resource. A change with no pull request names none: its resource
+  its branch, and its line `Landed: squashed into temper/12/g12 as
+  0123456789ab.`, or `merged into` (`forge/change/direct.md`, 3). The reported evidence of what the landing passed
   (`forge/change/README.md`, 2) follows, fitted to what the bound leaves. A client
   reads the id from the first line. A result's
   words are text that summarises it (jig's `domain/tasks/README.md`, section 3,

@@ -107,9 +107,13 @@ pub(super) fn answered(
         | StepStage::CatchUp
         | StepStage::Reviews(_)
         | StepStage::FollowCheck(_)
+        | StepStage::ReviewBase
         | StepStage::WalkBase
+        | StepStage::PanelCompare(_)
         | StepStage::Paths
         | StepStage::TemperProbe
+        | StepStage::LandUpstream
+        | StepStage::LandParents
         | StepStage::TemperDir => unreachable!("a prepared-head read"),
     }
 }
@@ -496,13 +500,15 @@ fn accept(d: &mut Domain, env: &Env<Limits>, mut row: ChangeRow, head: Commit, o
     row.delegate_status = change::Status::Unknown;
     row.drift = None;
     if changed {
-        row.change = change::prepared_head(row.change, head, env.wall, row.pull.is_some());
+        row.change = change::prepared_head(row.change, head, env.wall, row.pull.is_some(), row.direct);
+        row.checks = Some(super::head_checks::delivered(head, None));
         row.regate = None;
         row.ci_recheck = None;
         row.runner_ci = None;
         invalidate(d, env, &mut row, &prior, out);
     } else {
-        row.change.state = change::prepared_head(row.change.clone(), head, env.wall, row.pull.is_some()).state;
+        row.change.state =
+            change::prepared_head(row.change.clone(), head, env.wall, row.pull.is_some(), row.direct).state;
     }
     for review in &mut row.change.capped_reviews {
         if let change::ReviewEvidence::Prepared { revision, source } = review.evidence

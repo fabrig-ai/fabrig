@@ -173,7 +173,7 @@ the root starts, amends and ends as they land
   names, setting the values it gives, and with no grant in its project's
   default way alone, setting none, choosing among them by the words its
   brief's *Ways* lists; a way starting with a gathering it proposes to
-  its person (`../ways/README.md`, 10): a change of a task with no goal
+  its person (`../ways/roles.md`, 1): a change of a task with no goal
   branch lands on its repository's landing branch
   (`../forge/change/README.md`); answer its own work's questions, and
   call `decided` where its project's classes let it

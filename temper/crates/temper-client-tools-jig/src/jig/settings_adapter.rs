@@ -317,28 +317,26 @@ pub fn form_held_revision(v: &c::HeldRevision) -> n::HeldRevision {
     n::HeldRevision { head: form_revision_head(&v.head), holders: v.holders }
 }
 
-pub fn form_llm_choice(v: &c::LlmChoice) -> n::LlmChoice {
-    n::LlmChoice {
-        later: match &v.later {
-            Some(later) => {
-                let mut subagents = List::with_capacity(later.subagents.len());
-                for item in &later.subagents {
-                    subagents.push(form_model_effort(item)).expect("one value per input");
-                }
-                Some(n::LlmLater { main: form_model_effort(&later.main), subagents })
-            }
-            None => None,
-        },
-        account: form_optional_u32(v.account.as_ref()),
-        main: form_model_effort(&v.main),
-        subagents: {
-            let mut out = List::with_capacity(v.subagents.len());
-            for item in &v.subagents {
-                out.push(form_model_effort(item)).expect("one value per input");
-            }
-            out
-        },
+pub fn form_llm_choice(v: &c::LlmChoice) -> Option<n::LlmChoice> {
+    let main = form_model_effort(v.main.as_ref()?);
+    let agents = v.subagents.as_ref()?;
+    let mut subagents = List::with_capacity(agents.len());
+    for item in agents {
+        subagents.push(form_model_effort(item)).expect("one value per input");
     }
+    let later = match &v.later {
+        Some(later) => {
+            let main = form_model_effort(later.main.as_ref()?);
+            let agents = later.subagents.as_ref()?;
+            let mut subagents = List::with_capacity(agents.len());
+            for item in agents {
+                subagents.push(form_model_effort(item)).expect("one value per input");
+            }
+            Some(n::LlmLater { main, subagents })
+        }
+        None => None,
+    };
+    Some(n::LlmChoice { main, subagents, later, account: form_optional_u32(v.account.as_ref()) })
 }
 pub fn client_llm_choice(v: &n::LlmChoice) -> c::LlmChoice {
     c::LlmChoice {
@@ -348,19 +346,19 @@ pub fn client_llm_choice(v: &n::LlmChoice) -> c::LlmChoice {
                 for item in &later.subagents {
                     subagents.push(client_model_effort(item)).expect("one value per input");
                 }
-                Some(c::LlmLater { main: client_model_effort(&later.main), subagents })
+                Some(c::LlmLater { main: Some(client_model_effort(&later.main)), subagents: Some(subagents) })
             }
             None => None,
         },
         account: client_optional_u32(v.account.as_ref()),
-        main: client_model_effort(&v.main),
-        subagents: {
+        main: Some(client_model_effort(&v.main)),
+        subagents: Some({
             let mut out = List::with_capacity(v.subagents.len());
             for item in &v.subagents {
                 out.push(client_model_effort(item)).expect("one value per input");
             }
             out
-        },
+        }),
     }
 }
 pub fn form_model_effort(v: &c::ModelEffort) -> n::ModelEffort {
@@ -1482,8 +1480,7 @@ fn form_optional_duration(v: Option<&Duration>) -> Option<Duration> {
     Some(*v)
 }
 fn form_optional_super_llm_choice(v: Option<&c::LlmChoice>) -> Option<n::LlmChoice> {
-    let v = v?;
-    Some(form_llm_choice(v))
+    form_llm_choice(v?)
 }
 fn client_optional_duration(v: Option<&Duration>) -> Option<Duration> {
     let v = v?;

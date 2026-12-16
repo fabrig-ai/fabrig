@@ -156,7 +156,7 @@ pub(super) fn push_files(
     fake::commit_bytes(head)
 }
 
-fn push(
+pub(super) fn push(
     d: &mut Driver,
     attempt: (Token, u64, u64),
     checkout: &engine::ForgeRepository,
@@ -213,6 +213,8 @@ fn admit_patch(
     let (number, event) = d.protocol.admit(
         attempt,
         worker::Admit {
+            merge_base: None,
+            finish_hook: false,
             documents: None,
             documents_parent: None,
             claims: None,

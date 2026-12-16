@@ -150,6 +150,7 @@ impl ChangeResult {
             }
             change::Repair::Review { .. } => self.repairs.add(b"a person asked for changes on the forge", bound),
             change::Repair::Owner { .. } => self.repairs.add(b"an owner asked for changes in temper", bound),
+            change::Repair::Approval { .. } => self.repairs.add(b"a rule approver asked for changes in temper", bound),
             change::Repair::TemperDir { .. } => self.repairs.add(b"temper's check of .temper/ found faults", bound),
             change::Repair::Gate(_) => self.repairs.add(b"review asked for changes", bound),
             change::Repair::Semantic => self.repairs.add(b"the base broke it", bound),
@@ -224,6 +225,15 @@ impl ChangeResult {
             self.check_words(&mut words, head, bound);
             self.review_words(&mut words, bound);
         }
+        words
+    }
+
+    /// The verdicts and repairs of a landing without CI (forge/change/direct.md, 3).
+    #[must_use]
+    pub fn direct_words(&self, bound: u32) -> ResultText {
+        let mut words = ResultText::empty();
+        self.repair_words(&mut words, bound);
+        self.review_words(&mut words, bound);
         words
     }
 

@@ -1,4 +1,4 @@
-//! A standing role's gathering belongs to the person who accepts it (domain/ways/README.md, 10).
+//! A standing role's gathering belongs to the person who accepts it (domain/ways/roles.md, 1).
 use super::*;
 use jig_domain_core::test_access;
 use jig_domain_core::{documents, reads};

@@ -228,6 +228,8 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
         (
             "Landing",
             Stored::Landing(d::LandingRow {
+                direct: false,
+                push: None,
                 formed: None,
                 read_hold: None,
                 gate_hold: None,
@@ -268,7 +270,7 @@ fn refused_rows(repository: Repository) -> Vec<(&'static str, Stored)> {
                             left: None,
                             change: 1,
                             repository: l::Repository { forge: repository.forge, repository: repository.repository },
-                            pull: 3,
+                            pull: Some(3),
                             head: None,
                             base: None,
                             candidate: None,

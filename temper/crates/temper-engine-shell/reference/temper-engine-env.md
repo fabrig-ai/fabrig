@@ -148,7 +148,7 @@ Generated from temper-engine's table (`skein/docs/design/runtime/shell-table.md`
 - **Set:** internal
 - **Reads**
 - **Form:** COMMIT
-- **Absent:** The build script supplies unknown when git identity is unavailable.
+- **Absent:** The build script supplies unknown in a debug build and when git identity is unavailable.
 - The build's commit and tracked-file dirty mark.
 - **Notes:** Read at compile time from temper-version's build script alone; not a runtime override.
 

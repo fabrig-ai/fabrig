@@ -38,7 +38,7 @@ fn without_projects() -> Box<[u8]> {
 // temper/docs/design/draft/waits-and-proofs.md, 11.
 #[test]
 fn stock_charters_do_not_instruct_agents_to_subscribe_or_wait_for_a_time() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     for directory in ["charters", "src/stock"] {
         for entry in std::fs::read_dir(root.join(directory)).unwrap() {
             let path = entry.unwrap().path();
@@ -89,13 +89,14 @@ fn stock_items_stay_within_the_stock_numbers() {
 #[test]
 fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, TRIAL_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, TRIAL_KIND, WRITE_KIND};
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
     let expected = [
         Executor::Charter(17),
         Executor::Job(FINISH_KIND),
+        Executor::Job(LAND_KIND),
         Executor::Job(HEAD_KIND),
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8), // Standalone Save.
@@ -166,7 +167,9 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_models_and
 #[test]
 fn stock_project_authority_keeps_its_tools_and_delegation() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{
+        FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND,
+    };
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
     let template = defaults.templates.iter().find(|template| template.number == 1).expect("stock chat template");
@@ -193,6 +196,7 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
         Executor::Job(3),
         Executor::Job(4),
         Executor::Job(FINISH_KIND),
+        Executor::Job(LAND_KIND),
         Executor::Job(HEAD_KIND),
         Executor::Job(WRITE_KIND),
         Executor::Procedure(8),
@@ -1935,6 +1939,7 @@ fn kinds_are_declared_with_their_bounds() {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([
             settings::RuleGate { number: 1, blocking: true, freshness: forge::JudgeFreshness::Exact },
             settings::RuleGate { number: 2, blocking: false, freshness: forge::JudgeFreshness::Clean },
@@ -2138,7 +2143,7 @@ fn kinds_are_declared_with_their_bounds() {
 
 #[test]
 fn the_binary_gives_the_forges_stock_at_every_start() {
-    // protocol/configuration/stock.md: both forge charters and each charter's words; the project rule is not a setting.
+    // protocol/configuration/stock-settings.md, 1: the project rules are not settings.
     const ITEMS: usize = 16;
     use temper_engine_domain_forge::{self as forge, settings};
     let engine = fixtures::engine();
@@ -2153,19 +2158,43 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
     );
     assert!(stock.iter().all(|item| settings::retired_refusal(item.kind).is_none()));
     assert_eq!(
-        settings::stock_project_rule(),
-        settings::LandingRule {
-            sets: Box::new([]),
-            pattern: forge::GatePattern {
-                segments: Box::new([b"branch".as_slice().into()]),
-                last: forge::GateLast::Open(Box::default()),
+        settings::Held::stock_project(7),
+        [
+            settings::Held {
+                scope: 7,
+                number: 1,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: forge::GateLast::Exact(b"main".as_slice().into()),
+                    },
+                    enforce: true,
+                    ci: true,
+                    up_to_date: true,
+                    pull_request: true,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
             },
-            enforce: true,
-            ci: true,
-            up_to_date: true,
-            gates: Box::default(),
-            approvals: Box::default(),
-        }
+            settings::Held {
+                scope: 7,
+                number: 2,
+                rule: settings::LandingRule {
+                    sets: Box::new([]),
+                    pattern: forge::GatePattern {
+                        segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+                        last: forge::GateLast::Open(Box::default()),
+                    },
+                    enforce: true,
+                    ci: false,
+                    up_to_date: false,
+                    pull_request: false,
+                    gates: Box::default(),
+                    approvals: Box::default(),
+                },
+            },
+        ]
     );
     for (item, kind, number, value) in
         [(&stock[0], 3, 1, settings::Value::Charter(2)), (&stock[1], 3, 2, settings::Value::Charter(4))]

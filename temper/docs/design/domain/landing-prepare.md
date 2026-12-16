@@ -82,12 +82,16 @@ The default, for a project with no prepare command:
     member's merge message: its title, its description's first
     paragraph, and its change, pull request and head as trailers,
     with its goal's for a train into its repository's main;
+    no pull request's for a member with none
+    (`forge/change/direct.md`, 3);
   - **squash:** the same merge, its tree committed as one commit whose
     only parent is the prefix below, with the member's squash message:
     its title, its description's first paragraph, then its own
     trailers, and its change, pull request, head and goal as trailers
-    (`../draft/squash-in.md`, section 3). A squash whose tree is the
-    one below's is still a commit.
+    (`../draft/squash-in.md`, section 3), the pull request's left out
+    where it has none. A squash whose tree is the one below's is still
+    a commit. The land job combines one member so onto its branch's tip
+    (`worker/jobs.md`, kind 10).
 - **The head's trailers:** the trailers a member's squash keeps come
   from its producer's words, or, where the words keep none, from its
   head commit's message (`../protocol/tooling.md`, 4, TRAILERS), which

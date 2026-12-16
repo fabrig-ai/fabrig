@@ -1,6 +1,7 @@
 # configuration-templates: status
 
-2026-12-06. Where the tree's code lags or departs from [configuration-templates.md](configuration-templates.md).
+2026-12-15. Where the tree's code lags or departs from [configuration-templates.md](configuration-templates.md).
+
 
 
 

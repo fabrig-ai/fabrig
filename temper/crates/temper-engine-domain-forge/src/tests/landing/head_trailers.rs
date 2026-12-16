@@ -105,7 +105,7 @@ fn the_round_reads_the_next_member_instead_of_the_next_containment_page() {
     let second = policy::Member {
         change: TRAIN_WAITER,
         branch: b"temper/1/l61-2".as_slice().into(),
-        pull: 3,
+        pull: Some(3),
         unit: 1,
         ..first.clone()
     };

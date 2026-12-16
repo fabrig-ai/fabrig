@@ -56,7 +56,7 @@ pub fn settings_setup(client: &Path, following: Vec<ctl::Call>) -> Vec<ctl::Step
 /// The GitHub stories' description and process templates.
 #[must_use]
 pub fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/github")
+    skein_scratch::paths::tree().join("testing/temper-box-kit/fixtures/github")
 }
 
 pub fn restart() {

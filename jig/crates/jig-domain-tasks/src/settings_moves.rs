@@ -14,13 +14,14 @@ pub(crate) fn may(task: &TaskRecord, newest: u32, charters: &[CharterModels], mo
     if version.models.is_none() {
         return false;
     }
-    let Some(choice) = task.llm() else {
-        let allowed = match moves {
-            Some(moves) => moves.models(task.authority.models),
-            None => task.authority.models,
-        };
-        return version.denied_order(allowed).is_none();
+    let allowed = match moves {
+        Some(moves) => moves.models(task.authority.models),
+        None => task.authority.models,
     };
+    if version.denied_main(allowed, task.llm()).is_some() {
+        return false;
+    }
+    let Some(choice) = task.llm() else { return true };
     let Some(names) = task.effort_names() else { return false };
     for group in choice.groups().into_iter().flatten() {
         for chosen in group.selections() {
@@ -173,12 +174,24 @@ struct ReturnSelection<'a> {
 
 impl ReturnSelection<'_> {
     fn group(&self, group: LlmGroup<'_>, names: &mut List<SavedEffort>) -> LlmLater {
-        let main = self.select(group.main, names);
-        let mut subagents = List::with_capacity(u32::try_from(group.subagents.len()).expect("bounded subagents"));
-        for chosen in group.subagents {
-            subagents.push(self.select(*chosen, names)).expect("one per selection");
+        let main = match group.main {
+            Some(main) => Some(self.select(main, names)),
+            None => None,
+        };
+        LlmLater { main, subagents: self.subagents(group.subagents, names) }
+    }
+
+    fn subagents(
+        &self,
+        subagents: Option<&[ModelEffort]>,
+        names: &mut List<SavedEffort>,
+    ) -> Option<Box<[ModelEffort]>> {
+        let subagents = subagents?;
+        let mut selected = List::with_capacity(u32::try_from(subagents.len()).expect("bounded subagents"));
+        for chosen in subagents {
+            selected.push(self.select(*chosen, names)).expect("one per selection");
         }
-        LlmLater { main, subagents: subagents.into_boxed() }
+        Some(selected.into_boxed())
     }
 
     fn select(&self, chosen: ModelEffort, names: &mut List<SavedEffort>) -> ModelEffort {

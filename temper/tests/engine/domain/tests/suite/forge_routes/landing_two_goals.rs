@@ -300,7 +300,9 @@ fn two_goals_land_in_one_green_turn() {
             panic!("change landed")
         };
         assert_eq!(Some(merge), member.candidate);
-        let raw::Answer::Pull(pull) = world.external(1, raw::Op::Read(raw::Read::Pull { number: member.pull })) else {
+        let raw::Answer::Pull(pull) =
+            world.external(1, raw::Op::Read(raw::Read::Pull { number: member.pull.expect("member pull") }))
+        else {
             panic!("member pull")
         };
         assert_eq!(pull.merged.map(translate::commit), member.candidate, "member merged at its prefix");

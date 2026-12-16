@@ -31,6 +31,7 @@ pub(super) fn goal_after(
         },
         ci: false,
         up_to_date: update,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]);

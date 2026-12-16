@@ -459,7 +459,7 @@ mod tests {
 
     #[test]
     fn seed_digest_mismatch_is_refused_before_writing_any_attempt() {
-        let seed = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/tasks/valid/seed");
+        let seed = skein_scratch::paths::package().join("tests/recorded/tasks/valid/seed");
         let scratch = skein_scratch::Scratch::new("bench-isolate");
         let fake_home = scratch.path().to_path_buf().join(format!("smith-bench-isolation-{}", std::process::id()));
         let guard = Guard::new(&fake_home, &fake_home.join("config"), &fake_home.join("state"), &[]).expect("guard");

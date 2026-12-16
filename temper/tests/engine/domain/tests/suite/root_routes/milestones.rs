@@ -9,7 +9,7 @@ fn assigned_task(driver: &Driver, task: u64) -> engine::Assignment {
         .iter()
         .rev()
         .find_map(|delivery| match delivery {
-            Delivery::Assigned { assignment, .. } if assignment.task == task => Some(assignment.clone()),
+            Delivery::Assigned { assignment, .. } if assignment.task == task => Some(assignment.as_ref().clone()),
             _ => None,
         })
         .expect("latest task assignment")

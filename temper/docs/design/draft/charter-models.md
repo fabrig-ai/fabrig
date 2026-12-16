@@ -7,8 +7,8 @@ from the order its main falls back through. It revises jig's
 `jig/docs/design/domain/tasks/README.md`, 3 and
 `jig/docs/design/domain/accounts-uses.md`, 1.3, where a task given no choice
 takes one list from its charter, its first usable model its main and the
-others its sub-agents'; and temper's `temper/docs/design/domain/ways/README.md`,
-3, where a recipe naming only sub-agents or `later` fixes the charter's first
+others its sub-agents'; and temper's `temper/docs/design/domain/ways/values.md`,
+1, where a recipe naming only sub-agents or `later` fixes the charter's first
 model as the task's main. It wins where they differ until its goals fold it
 in. Reasons: `charter-models.notes.md`.
 
@@ -200,7 +200,7 @@ the charter's fallback).
   naming nothing is no `later`. A template's choice
   (`jig/docs/design/protocol/configuration-templates.md`, 1) takes the same
   form, its JSON members optional.
-- **A way's recipe** (`temper/docs/design/domain/ways/README.md`, 3) gives
+- **A way's recipe** (`temper/docs/design/domain/ways/values.md`, 1) gives
   the task the members it names, as far as the catalogue, its settings
   charter and its authority allow them, and leaves the rest:
   - a recipe naming only `sub_agents` or `later` no longer fixes the
@@ -488,7 +488,7 @@ lines that name what it changes, each in a field's name, type path or value
    11 and 12; the room per wake lands with the settings form or before it.
 4. **temper: ways and tasks by member.** After 2 and 3. Section 4's ways,
    starts and change roles, 7's composer, 8's `task show`, 9's other pages;
-   `temper/docs/design/domain/ways/README.md`, 3, which is at 49 KB and so
+   `temper/docs/design/domain/ways/values.md`, 1, which is at 49 KB and so
    splits first, and `temper/docs/design/protocol/way-file.md`, 3.1.
 
 ## 15. Later

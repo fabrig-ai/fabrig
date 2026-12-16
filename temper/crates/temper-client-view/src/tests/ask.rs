@@ -555,8 +555,8 @@ fn ask_root(offers: &[(u32, &[u32])], held: &[u32], preview: &[u8]) -> d::Domain
             choice: c::LlmChoice {
                 later: None,
                 account: None,
-                main: c::ModelEffort { model: f::first_run::text(b"ordinary-chat"), effort: None, speed: None },
-                subagents: List::with_capacity(0),
+                main: Some(c::ModelEffort { model: f::first_run::text(b"ordinary-chat"), effort: None, speed: None }),
+                subagents: Some(List::with_capacity(0)),
             },
         },
         c::MeDefault {
@@ -564,12 +564,12 @@ fn ask_root(offers: &[(u32, &[u32])], held: &[u32], preview: &[u8]) -> d::Domain
             choice: c::LlmChoice {
                 later: None,
                 account: None,
-                main: c::ModelEffort {
+                main: Some(c::ModelEffort {
                     model: f::first_run::text(preview),
                     effort: Some(f::first_run::text(b"high")),
                     speed: None,
-                },
-                subagents: List::with_capacity(0),
+                }),
+                subagents: Some(List::with_capacity(0)),
             },
         },
     ]));
@@ -628,8 +628,8 @@ fn ask_picker_buttons_edit_the_draft() {
             f::root_event(&mut root, d::Event::Act { action });
         }
         let choice = root.pages().choice().requested.as_ref().unwrap();
-        assert_eq!(choice.main.model.bytes(), b"gpt-6-astra");
-        assert_eq!(choice.main.effort.as_ref().unwrap().bytes(), b"low");
+        assert_eq!(choice.main.as_ref().unwrap().model.bytes(), b"gpt-6-astra");
+        assert_eq!(choice.main.as_ref().unwrap().effort.as_ref().unwrap().bytes(), b"low");
         assert!(root.pages().chat().is_none());
     }
 }
@@ -641,8 +641,8 @@ fn asking_chat_picker_applies_to_its_next_run() {
     task.llm = Some(c::LlmChoice {
         later: None,
         account: None,
-        main: c::ModelEffort { model: f::first_run::text(b"chosen"), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: f::first_run::text(b"chosen"), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     });
     let mut acts = task.acts.as_slice().to_vec();
     acts.push(c::Offered { act: c::ActKind::Amend, admission: c::Admission::Allowed, effect: None });
@@ -662,7 +662,7 @@ fn asking_chat_picker_applies_to_its_next_run() {
         let action = crate::act(&mut view, id, Act::Press).expect("picker action");
         assert_eq!(action, d::Action::Pages(pages::Act::Choice(Choice::Model { index: 1, account: None })));
         f::root_event(&mut root, d::Event::Act { action });
-        assert_eq!(root.pages().choice().requested.as_ref().unwrap().main.model.bytes(), b"second");
+        assert_eq!(root.pages().choice().requested.as_ref().unwrap().main.as_ref().unwrap().model.bytes(), b"second");
         assert!(root.pages().choice().pending.is_some(), "the next-run amendment was sent");
     }
 }

@@ -14,7 +14,11 @@ printed in a world from the engine's own answers by
 
 - **One command:** `cargo run -p temper-client-gallery -- OUT`. It
   reads no configuration, environment, clock or network, and starts no
-  server.
+  server. It finds the checkout when it runs: the nearest directory at
+  or above its working directory that holds the web shell's first
+  stylesheet at the path the shell exports. When none does, it refuses,
+  naming that path and the directory it started from, and prints
+  nothing (`CODING.md`, 1).
   `OUT` is replaced whole when it holds the gallery's `index.html`,
   made when it is missing, and refused otherwise.
 - **Each state's page** as `OUT/NAME.html`: the view's tree for the
@@ -33,9 +37,12 @@ printed in a world from the engine's own answers by
   the bundle's page does, so `temper.css`'s files resolve as they do
   in the bundle. The bundle's own page and its empty module are unused.
   `temper-client-shell-web` owns those stylesheets and files and exports
-  their paths in that order, and the gallery takes them from it, never
-  building a path into the shell's directory
-  (`../../draft/archive/own-files.md`, 2).
+  their paths from the repository's root, in that order. The gallery
+  joins them to the checkout it found, never building a path into the
+  shell's directory (`../../draft/archive/own-files.md`, 2), and
+  refuses, naming the path, a stylesheet or the files' directory
+  missing there. The shell exports its first stylesheet's text too, by
+  `include_str!`, for the tests that read its rules.
 - **An index,** `OUT/index.html`: each state's name, in the gallery's
   order, linking its page, with its mockup's address beside it where a
   mockup draws it.
@@ -108,8 +115,9 @@ read by skein's fake person (`../../testing/fakes.md`, 4), as the
 gallery builds it.
 
 - **The names:** the states' names, in order, are `crates/temper-client-gallery-tool/names.txt`,
-  kept by hand, so a name gone, changed or added fails until the file
-  says so.
+  so a name gone, changed or added fails until the file says so. It is
+  kept by hand, or rewritten by the names' test when the tree's rewrite
+  switch is on (`../../cli/README.md`, 11.2's `rewrite()`).
 - **Each state holds what its name says:** a table of rows, each a
   name, its page's heading and the one part the state is about, found
   by role and name (the proposal in `chat-solo-T10`, the three

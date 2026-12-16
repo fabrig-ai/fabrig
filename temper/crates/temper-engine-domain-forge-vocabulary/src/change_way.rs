@@ -201,6 +201,7 @@ pub fn delegate_recipe(row: &crate::ChangeRow, kind: &change::Delegate, touched:
         }
         change::Delegate::Close
         | change::Delegate::Head { .. }
+        | change::Delegate::Land { .. }
         | change::Delegate::Finish
         | change::Delegate::Repair(_)
         | change::Delegate::Resolve { .. }

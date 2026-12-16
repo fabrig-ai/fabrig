@@ -348,10 +348,10 @@ fn a_templates_llm_choice_reads_declared_standard_and_omitted_speeds() {
     let engine = fixtures::engine(&document).expect("template speeds");
     let choice = engine.templates[0].llm.as_ref().expect("template choice");
     let later = choice.later.as_ref().expect("later choice");
-    assert_eq!(choice.main.speed.unwrap().as_bytes(), b"fast");
-    assert_eq!(choice.subagents[0].speed.unwrap().as_bytes(), jig_domain_tasks::STANDARD_SPEED);
-    assert_eq!(later.main.speed, None);
-    assert_eq!(later.subagents[0].speed.unwrap().as_bytes(), b"fast");
+    assert_eq!(choice.main.unwrap().speed.unwrap().as_bytes(), b"fast");
+    assert_eq!(choice.subagents.as_deref().unwrap()[0].speed.unwrap().as_bytes(), jig_domain_tasks::STANDARD_SPEED);
+    assert_eq!(later.main.unwrap().speed, None);
+    assert_eq!(later.subagents.as_deref().unwrap()[0].speed.unwrap().as_bytes(), b"fast");
 }
 
 #[test]
@@ -396,12 +396,12 @@ fn a_templates_llm_choice_names_configured_models_and_their_efforts() {
         chat.llm,
         Some(LlmChoice {
             later: Some(jig_domain_tasks::LlmLater {
-                main: ModelEffort { model: 1, effort: None, speed: None },
-                subagents: Box::new([ModelEffort { model: 0, effort: Some(0), speed: None }])
+                main: Some(ModelEffort { model: 1, effort: None, speed: None }),
+                subagents: Some(Box::new([ModelEffort { model: 0, effort: Some(0), speed: None }]))
             }),
             account: None,
-            main: ModelEffort { model: 0, effort: Some(1), speed: None },
-            subagents: Box::from([ModelEffort { model: 1, effort: None, speed: None }]),
+            main: Some(ModelEffort { model: 0, effort: Some(1), speed: None }),
+            subagents: Some(Box::from([ModelEffort { model: 1, effort: None, speed: None }])),
         })
     );
 }
@@ -558,8 +558,8 @@ fn a_seeded_executor_override_keeps_a_compatible_choice() {
         Some(LlmChoice {
             later: None,
             account: None,
-            main: ModelEffort { model: 0, effort: Some(1), speed: None },
-            subagents: Box::new([])
+            main: Some(ModelEffort { model: 0, effort: Some(1), speed: None }),
+            subagents: Some(Box::new([]))
         })
     );
 }
@@ -745,4 +745,47 @@ fn a_malformed_template_cadence_names_its_member_and_template() {
             }],
         );
     }
+}
+
+#[test]
+fn template_choices_preserve_left_members_and_explicit_empty_lists() {
+    use jig_domain_tasks::{LlmChoice, LlmLater, ModelEffort};
+    let config = with_models(
+        br#""alternatives": ["large"]"#,
+        br#""grace_ms":5000,"llm":{"sub_agents":[],"later":{"main":{"model":"large","effort":null}}}"#,
+    );
+    assert_eq!(
+        fixtures::engine(&config).unwrap().templates[0].llm,
+        Some(LlmChoice {
+            account: None,
+            main: None,
+            subagents: Some(Box::default()),
+            later: Some(LlmLater { main: Some(ModelEffort { model: 1, effort: None, speed: None }), subagents: None }),
+        })
+    );
+    let config = with_models(
+        br#""alternatives": []"#,
+        br#""grace_ms":5000,"llm":{"main":{"model":"small","effort":"low"},"later":{"sub_agents":[]}}"#,
+    );
+    assert_eq!(
+        fixtures::engine(&config).unwrap().templates[0].llm,
+        Some(LlmChoice {
+            account: None,
+            main: Some(ModelEffort { model: 0, effort: Some(0), speed: None }),
+            subagents: None,
+            later: Some(LlmLater { main: None, subagents: Some(Box::default()) }),
+        })
+    );
+}
+
+#[test]
+fn template_choices_drop_groups_leaving_every_member() {
+    for json in [br#""grace_ms":5000,"llm":{}"#.as_slice(), br#""grace_ms":5000,"llm":{"later":{}}"#] {
+        assert_eq!(fixtures::engine(&with_models(br#""alternatives": []"#, json)).unwrap().templates[0].llm, None);
+    }
+    let config = with_models(br#""alternatives": []"#, br#""grace_ms":5000,"llm":{"sub_agents":[],"later":{}}"#);
+    let engine = fixtures::engine(&config).unwrap();
+    let choice = engine.templates[0].llm.as_ref().unwrap();
+    assert_eq!(choice.subagents.as_deref(), Some([].as_slice()));
+    assert_eq!(choice.later, None);
 }

@@ -1,6 +1,6 @@
 # root-translation: status
 
-2026-12-14. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
+2026-12-15. Where the tree's code lags or departs from [root-translation.md](root-translation.md).
 
 
 

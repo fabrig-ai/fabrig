@@ -145,6 +145,14 @@ pub struct PanelSource {
     pub at: Option<[u8; 32]>,
     pub kept: Option<[u8; 32]>,
 }
+/// A direct change's comparison at the displayed head (domain/forge/change/direct.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PanelCompare {
+    pub base: [u8; 32],
+    pub files: Box<[Box<[u8]>]>,
+    pub changed: u32,
+}
+
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Panel {
     pub landing_held: bool,
@@ -159,6 +167,9 @@ pub struct Panel {
     pub head: Option<[u8; 32]>,
     pub source: Option<PanelSource>,
     pub pull: Option<u64>,
+    pub direct: bool,
+    pub checks: Option<crate::HeadChecks>,
+    pub compare: Option<PanelCompare>,
     pub step: PanelStep,
     pub hold: Option<change::Cause>,
     pub wait: Option<PanelWait>,
@@ -192,6 +203,17 @@ impl Panel {
         }
         bytes
     }
+    /// Heap bytes owned by the comparison paths, charged at document admission.
+    #[must_use]
+    pub fn compare_bytes(&self) -> usize {
+        let Some(compare) = &self.compare else { return 0 };
+        let mut bytes = size_of_val(compare.files.as_ref());
+        for path in &compare.files {
+            bytes = bytes.saturating_add(path.len());
+        }
+        bytes
+    }
+
     #[must_use]
     pub fn within(&self) -> bool {
         let names = skein_lib::usize_of(PANEL_NAME_BYTES);

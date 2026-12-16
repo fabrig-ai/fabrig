@@ -60,8 +60,10 @@
   own models and account; the next run's check uses the new choice and
   chooses its account again when its main model's LLM provider changed
   (../accounts-uses.md, 1.3). The new choice replaces the old whole, its `later`
-  with it (`README.md`, section 3): one given without `later` leaves the task none, and
-  the next run takes its first choice or its `later` by its reasons (`messages.md`, 6). A conversation that moves to another LLM provider
+  with it (`models.md`, 4): one given without `later` leaves the task none, one
+  naming no member and no account clears the task's, leaving every member to its
+  charter (`models.md`, 7), and
+  the next run takes its first members or its `later`'s by its reasons (`messages.md`, 6). A conversation that moves to another LLM provider
   or another account is carried over, its text, calls and results kept
   and the provider's opaque replay dropped (smith's
   `protocol/transcript.md`, section 4). An amendment naming another

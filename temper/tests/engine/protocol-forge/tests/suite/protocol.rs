@@ -12,6 +12,7 @@ use temper_engine_protocol_forge_world::{fixtures, protocol::Protocol};
 #[expect(clippy::too_many_lines, reason = "the fixture lists the full change row")]
 fn change_row() -> top::ChangeRow {
     top::ChangeRow {
+        direct: false,
         landing_wait: None,
         work: None,
         settling: false,
@@ -27,6 +28,7 @@ fn change_row() -> top::ChangeRow {
         kept: None,
         copy_update: None,
         copy_landing_repair: None,
+        checks: None,
         regate: None,
         ci_recheck: None,
         task_release: None,
@@ -111,6 +113,7 @@ fn change_row() -> top::ChangeRow {
         owner_ask: None,
         owner_signed: None,
         owner_words: None,
+        direct_approvals: None,
         runner_ci: None,
         close_at: None,
         close_failures: None,
@@ -121,6 +124,7 @@ fn change_row() -> top::ChangeRow {
         catch_up: None,
         close: None,
         merge_result: None,
+        land: None,
         history: None,
         follow_check: None,
     }
@@ -614,6 +618,7 @@ fn land_change(world: &mut Protocol) -> bool {
                 | top::Request::RelayRefusal { .. }
                 | top::Request::Reviewed { .. }
                 | top::Request::OwnerApproval { .. }
+                | top::Request::RuleApproval { .. }
                 | top::Request::WithdrawOwnerAsk { .. }
                 | top::Request::Resource { .. }
                 | top::Request::Adopted { .. }

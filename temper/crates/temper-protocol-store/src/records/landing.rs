@@ -101,7 +101,8 @@ fn encode_member(member: &d::Member) -> w::LandingMember {
             forge: member.repository.forge,
             repository: member.repository.repository,
         }),
-        pull: member.pull,
+        // The stored member uses zero for an absent pull number.
+        pull: member.pull.unwrap_or(0),
         head: member.head,
         base: member.base,
         candidate: member.candidate,
@@ -156,7 +157,7 @@ fn decode_member(member: w::LandingMember) -> d::Member {
         leave_told,
         change,
         repository: d::Repository { forge: repository.forge, repository: repository.repository },
-        pull,
+        pull: if pull == 0 { None } else { Some(pull) },
         head,
         base,
         candidate,
@@ -205,6 +206,8 @@ pub(super) fn encode(row: &top::LandingRow) -> w::LandingRow {
         flake_reruns.push(maps::landing_flake_rerun_to_record(rerun).expect(FITS)).expect(FITS);
     }
     w::LandingRow {
+        direct: row.direct,
+        push: encode_push(row.push.as_ref()),
         read_hold: row.read_hold.clone(),
         last_event: encode_wall(row.last_event),
         turn_since: encode_wall(row.turn_since),
@@ -229,6 +232,8 @@ pub(super) fn decode_receipt_key(key: w::ReceiptKey) -> top::ReceiptKey {
 }
 pub(super) fn decode(row: w::LandingRow, bounds: &crate::Bounds) -> Result<top::LandingRow, Undecodable> {
     let w::LandingRow {
+        direct,
+        push,
         read_hold,
         last_event,
         turn_since,
@@ -268,6 +273,8 @@ pub(super) fn decode(row: w::LandingRow, bounds: &crate::Bounds) -> Result<top::
         reruns.push(maps::landing_flake_rerun_to_domain(rerun)).expect(FITS);
     }
     Ok(top::LandingRow {
+        direct,
+        push: decode_push(push),
         formed,
         read_hold,
         last_event: decode_wall(last_event),
@@ -286,6 +293,24 @@ pub(super) fn decode(row: w::LandingRow, bounds: &crate::Bounds) -> Result<top::
         },
         gate_hold,
         step_since: decode_wall(step_since),
+    })
+}
+
+fn encode_push(push: Option<&top::LandingPush>) -> Option<w::LandingPush> {
+    Some(match push? {
+        top::LandingPush::Landed => w::LandingPush::Landed,
+        top::LandingPush::Stale => w::LandingPush::Stale,
+        top::LandingPush::Lost(words) => w::LandingPush::Lost(w::LandingPushWords { words: words.clone() }),
+        top::LandingPush::Failed(words) => w::LandingPush::Failed(w::LandingPushWords { words: words.clone() }),
+    })
+}
+
+fn decode_push(push: Option<w::LandingPush>) -> Option<top::LandingPush> {
+    Some(match push? {
+        w::LandingPush::Landed => top::LandingPush::Landed,
+        w::LandingPush::Stale => top::LandingPush::Stale,
+        w::LandingPush::Lost(words) => top::LandingPush::Lost(words.words),
+        w::LandingPush::Failed(words) => top::LandingPush::Failed(words.words),
     })
 }
 

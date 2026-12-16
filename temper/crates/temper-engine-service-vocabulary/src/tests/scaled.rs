@@ -56,7 +56,7 @@ fn eighty_live_goals_double_counts_until_their_caps() {
     counts(80);
     let (jig, own) = limits::base(80, derived::STOCK.payload, derived::STOCK).unwrap();
     assert_eq!(jig.core.tasks.tasks, 1536);
-    assert_eq!(own.forge.entries, 16);
+    assert_eq!(own.forge.entries, 128);
 }
 #[test]
 fn one_live_goal_rounds_each_count_up() {

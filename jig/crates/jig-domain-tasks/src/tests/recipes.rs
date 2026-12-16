@@ -34,6 +34,7 @@ fn recipe(name: &[u8], executor: RecipeExecutor) -> Recipe {
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }
@@ -119,6 +120,165 @@ fn move_to(h: &mut Harness, root: u64, set: Recipes) -> Result<u64, MoveRefusal>
         }
     }
     result
+}
+
+const CHANGE_CONNECTOR: u16 = 1;
+const CHANGE_CODE: u32 = 1;
+const TEMPLATE_KIND: u16 = 1;
+const ALTERNATE_KIND: u16 = 2;
+const CHANGE_WORDS: u32 = 32;
+
+fn change_contract(kind: u16) -> crate::Contract {
+    crate::Contract::Change { connector: CHANGE_CONNECTOR, kind, words: CHANGE_WORDS, choices: Box::new([]) }
+}
+
+fn change_recipes(revision: u64, kinds: &[u16]) -> Recipes {
+    let mut set = recipes(revision, 1);
+    let recipe = &mut set.recipes[1];
+    recipe.template.executor = RecipeExecutor::Procedure { connector: CHANGE_CONNECTOR, code: CHANGE_CODE };
+    recipe.template.contract = change_contract(TEMPLATE_KIND);
+    recipe.kinds = kinds.into();
+    set
+}
+
+fn change_root(set: Recipes) -> New {
+    let mut root = root(set);
+    root.authority.delegation.kinds = Box::new([crate::AuthorityExecutor::Procedure(CHANGE_CODE)]);
+    root
+}
+
+fn change_child(contract: crate::Contract) -> New {
+    let mut member = child(2, Some(b"child"));
+    member.executor = Executor::Procedure { connector: CHANGE_CONNECTOR, code: CHANGE_CODE };
+    member.contract = contract;
+    member
+}
+
+const WRONG_CONTRACT: &[u8] =
+    b"Work sample, creator recipe start, requested recipe child: not made from recipe: contract, flags or label";
+
+#[test]
+fn a_change_recipe_admits_its_template_kind_and_only_listed_alternates() {
+    for (kinds, kind, admitted) in [
+        (&[ALTERNATE_KIND][..], TEMPLATE_KIND, true),
+        (&[ALTERNATE_KIND], ALTERNATE_KIND, true),
+        (&[ALTERNATE_KIND], 3, false),
+        (&[], TEMPLATE_KIND, true),
+        (&[], ALTERNATE_KIND, false),
+    ] {
+        let mut h = Harness::new();
+        h.make(vec![change_root(change_recipes(1, kinds))]);
+        let contract = change_contract(kind);
+        let out = create(&mut h, Party::Task(1), None, Box::new([change_child(contract.clone())]));
+        if admitted {
+            let row = h.domain.task(2).unwrap_or_else(|| panic!("change not admitted: {out:?}"));
+            assert_eq!(row.contract, contract);
+        } else {
+            assert_eq!(failure(&out), WRONG_CONTRACT);
+            assert!(h.domain.task(2).is_none());
+        }
+    }
+}
+
+#[test]
+fn an_alternate_kind_does_not_change_the_other_contract_fields() {
+    let mut h = Harness::new();
+    h.make(vec![change_root(change_recipes(1, &[ALTERNATE_KIND]))]);
+    let choice = crate::Verdict { code: 1, words: CHANGE_WORDS, followups: 0, fields: Box::new([]) };
+    for (connector, words, choices) in [
+        (CHANGE_CONNECTOR + 1, CHANGE_WORDS, Box::default()),
+        (CHANGE_CONNECTOR, CHANGE_WORDS - 1, Box::default()),
+        (CHANGE_CONNECTOR, CHANGE_WORDS, Box::<[crate::Verdict]>::from([choice])),
+    ] {
+        let contract = crate::Contract::Change { connector, kind: ALTERNATE_KIND, words, choices };
+        let out = create(&mut h, Party::Task(1), None, Box::new([change_child(contract)]));
+        assert_eq!(failure(&out), WRONG_CONTRACT);
+        assert!(h.domain.task(2).is_none());
+    }
+}
+
+#[test]
+fn a_change_from_a_recipe_finishes_at_its_admitted_kind() {
+    let mut h = Harness::new();
+    h.make(vec![change_root(change_recipes(1, &[ALTERNATE_KIND]))]);
+    create(&mut h, Party::Task(1), None, Box::new([change_child(change_contract(ALTERNATE_KIND))]));
+    let result = |kind| crate::TaskResult::Change {
+        connector: CHANGE_CONNECTOR,
+        kind,
+        resource: 7,
+        title: crate::ChangeTitle::new(b"Changed".as_slice().into()),
+        words: Box::new([]),
+        raised: Box::new([]),
+    };
+    let (_, _, step) = h.domain.procedure_due(2).expect("the admitted change is due");
+    let read = h.domain.procedure_offered(2);
+    let finish = |result| Event::Procedure {
+        reads_project: false,
+        reply_to: to(),
+        task: 2,
+        step,
+        read,
+        decision: crate::ProcedureDecision::new(crate::StepEnd::Result(result)),
+    };
+    let out = h.send(finish(result(TEMPLATE_KIND)));
+    assert!(
+        out.iter().any(|request| match request {
+            Request::ProcedureRefused { task: 2, problem, .. } => problem.why == crate::Refusal::Contract,
+            _ => false,
+        }),
+        "{out:?}"
+    );
+    let outcome = result(ALTERNATE_KIND);
+    h.send(finish(outcome.clone()));
+    h.send(Event::EffectsSettled { task: 2 });
+    h.send(Event::Settled { task: 2 });
+    let crate::Stored::Ended(row) = &h.stored[&crate::Key::Ended(2)] else { panic!("ended change") };
+    assert_eq!(row.phase, crate::Phase::Ended(crate::Ending::Done(outcome)));
+}
+
+fn invalid_kind_sets(revision: u64) -> [Recipes; 4] {
+    let mut report = recipes(revision, 1);
+    report.recipes[1].kinds = Box::new([ALTERNATE_KIND]);
+    [
+        report,
+        change_recipes(revision, &[2, 3, 4, 5, 6]),
+        change_recipes(revision, &[ALTERNATE_KIND, ALTERNATE_KIND]),
+        change_recipes(revision, &[TEMPLATE_KIND]),
+    ]
+}
+
+#[test]
+fn new_work_refuses_invalid_recipe_kinds() {
+    let mut h = Harness::new();
+    for set in invalid_kind_sets(1) {
+        let out = create(&mut h, Party::Person(9), None, Box::new([change_root(set)]));
+        assert_eq!(
+            failure(&out),
+            b"Work sample, creator recipe (none), requested recipe child: invalid alternate result kinds"
+        );
+        assert!(h.domain.work(1).is_none());
+    }
+}
+
+#[test]
+fn moving_work_checks_the_new_recipe_kinds() {
+    let mut h = Harness::new();
+    let old = change_recipes(1, &[]);
+    h.make(vec![change_root(old.clone())]);
+    for set in invalid_kind_sets(2) {
+        assert_eq!(
+            move_to(&mut h, 1, set),
+            Err(MoveRefusal::Invalid(crate::RecipeFault {
+                recipe: Some(b"child".as_slice().into()),
+                why: crate::InvalidRecipe::Kinds,
+            }))
+        );
+        assert_eq!(h.domain.work(1), Some(&old));
+    }
+    let replacement = change_recipes(2, &[2, 3, 4, 5]);
+    assert_eq!(move_to(&mut h, 1, replacement), Ok(2));
+    create(&mut h, Party::Task(1), None, Box::new([change_child(change_contract(ALTERNATE_KIND))]));
+    assert_eq!(h.domain.task(2).expect("new kinds apply").contract, change_contract(ALTERNATE_KIND));
 }
 
 #[test]
@@ -494,7 +654,7 @@ fn invalid_work_definitions_name_the_section_two_fault() {
             InvalidRecipe::ShownBound => set.shown = Box::new([b'x'; OVER_SHOWN_BYTES]),
             InvalidRecipe::ShownText => set.shown = Box::new([0xff]),
             InvalidRecipe::Source => set.source = Box::new([b' '; 257]),
-            InvalidRecipe::Origin => unreachable!("origin has its own admission test"),
+            InvalidRecipe::Origin | InvalidRecipe::Kinds => unreachable!("each has its own admission test"),
             InvalidRecipe::Count => set.recipes = Box::new([]),
             InvalidRecipe::Duplicate => set.recipes[0].name = set.recipes[1].name.clone(),
             InvalidRecipe::Parameters => {

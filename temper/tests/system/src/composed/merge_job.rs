@@ -127,6 +127,7 @@ fn config(seed: u64) -> engine::Config {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         pattern: jig_domain_authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: jig_domain_authority::Last::Open(Box::default()),

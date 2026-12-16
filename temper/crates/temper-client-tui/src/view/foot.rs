@@ -451,7 +451,10 @@ pub(crate) fn read(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot 
         origin: tui.address().clone(),
         notice: match tui.notice() {
             Some(notice) => Some(words.notice(notice)),
-            None => None,
+            None => match root.terminal_change_refused() {
+                Some(task) => Some(words.say(Word::NoChange, &[Hole::Number(task)])),
+                None => None,
+            },
         },
         notice_in_list,
         offer_hint,
@@ -562,6 +565,39 @@ fn file_refusal(chat: Option<&chat::Chat>, words: &Words) -> Option<Box<[u8]>> {
         }
     }
     None
+}
+
+pub(super) fn change_page(root: &Domain, tui: &Tui, words: &Words, wall: Wall) -> Foot {
+    let mut foot = read(root, tui, words, wall);
+    let value = tui.command_words();
+    if let Some(composer) = &mut foot.composer {
+        composer.name = words.say(Word::Commands, &[]);
+        composer.placeholder = shared::say(words.view(), TerminalWord::Commands);
+        composer.value = copy_of(value);
+        composer.refusal = None;
+    }
+    foot.list = lists::commands(root, tui, words, value);
+    foot.rule = None;
+    foot.task_refusal = None;
+    foot.talk_name = None;
+    foot.talk_session = None;
+    foot.path_prompt = None;
+    foot.attachments = None;
+    foot.download = None;
+    foot.own_change = None;
+    foot.offer_hint = None;
+    foot.offer_status = None;
+    foot.goal_refusal = None;
+    foot.pause = false;
+    foot.paused = false;
+    foot.closed = None;
+    foot.launchpad = false;
+    foot.renaming = false;
+    foot.copy_pane = None;
+    foot.pane = None;
+    foot.calls = Calls::None;
+    foot.needs = Count::default();
+    foot
 }
 
 fn proposal_refusal(root: &Domain, words: &Words) -> Option<Box<[u8]>> {

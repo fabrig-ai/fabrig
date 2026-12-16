@@ -281,18 +281,25 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
                 later: None,
                 account: None,
                 main: if subagent {
-                    crate::ModelEffort { model: 0, effort: if efforts[0] == 0 { None } else { Some(0) }, speed: None }
+                    Some(crate::ModelEffort {
+                        model: 0,
+                        effort: if efforts[0] == 0 { None } else { Some(0) },
+                        speed: None,
+                    })
                 } else {
-                    chosen
+                    Some(chosen)
                 },
-                subagents: if subagent { Box::new([chosen]) } else { Box::new([]) },
+                subagents: if subagent { Some(Box::new([chosen])) } else { Some(Box::new([])) },
             });
             if later {
                 let choice = row.agent_mut().expect("agent fixture").llm.as_mut().unwrap();
                 choice.later = Some(crate::LlmLater { main: choice.main, subagents: choice.subagents.clone() });
-                choice.main =
-                    crate::ModelEffort { model: 0, effort: if efforts[0] == 0 { None } else { Some(0) }, speed: None };
-                choice.subagents = Box::new([]);
+                choice.main = Some(crate::ModelEffort {
+                    model: 0,
+                    effort: if efforts[0] == 0 { None } else { Some(0) },
+                    speed: None,
+                });
+                choice.subagents = Some(Box::new([]));
             }
             let mut cold = empty(&LIMITS);
             let efforts: Box<[_]> = efforts.iter().map(|count| effort_levels(&LEVELS[..*count])).collect();
@@ -323,6 +330,70 @@ fn configured_choice_failure_preserves_main_or_subagent_and_reason() {
 }
 
 #[test]
+fn restore_checks_the_held_phases_and_names_of_a_partial_choice() {
+    use crate::{CharterModels, EffortLevels, LlmChoice, ModelEffort, Models};
+
+    const A1: u8 = 0;
+    const A2: u8 = 1;
+    const B1: u8 = 2;
+    const B2: u8 = 3;
+    const FIRST: u64 = 1 << A1;
+    const BOTH: u64 = FIRST | (1 << B1);
+    let subagent = ModelEffort { model: A2, effort: Some(0), speed: None };
+    let denied = ModelEffort { model: B1, effort: None, speed: None };
+    let efforts =
+        [EffortLevels::empty(), crate::tests::effort_levels(&[b"low"]), EffortLevels::empty(), EffortLevels::empty()];
+    let held = CharterModels {
+        number: 1,
+        resumes: false,
+        revision: 1,
+        models: Some(Box::new([A1, A2])),
+        later: Some(Box::new([B1, B2])),
+        extra: Box::new([B1, B2]),
+        efforts: efforts.clone().into(),
+        speeds: Box::default(),
+    };
+    let newest = CharterModels { revision: 2, later: None, ..held.clone() };
+    for (models, chosen, fault) in [
+        (FIRST, subagent, Some((denied, Why::Charter))),
+        (
+            BOTH,
+            ModelEffort { effort: Some(1), ..subagent },
+            Some((ModelEffort { effort: Some(1), ..subagent }, Why::Effort)),
+        ),
+        (BOTH, subagent, None),
+    ] {
+        let mut source = one_task();
+        let stored = source.stored.get_mut(&Key::Live(DUE)).unwrap();
+        let row = live(stored);
+        row.authority.models = Models::Named(models | (1 << A2));
+        let choice = LlmChoice { account: None, main: None, subagents: Some(Box::new([chosen])), later: None };
+        row.agent_mut().unwrap().llm = Some(choice.clone());
+        let mut restored = cold(&source);
+        restored.send(Event::Charters {
+            newest: 2,
+            charters: Box::new([held.clone(), newest.clone()]),
+            catalogue: crate::tests::catalogue_with(efforts.clone().into()),
+        });
+        let checked = restored.send(Event::Check);
+        if let Some((chosen, why)) = fault {
+            refusal(&checked, Refusal::Restore);
+            assert_eq!(
+                restored.domain.restore_failure(),
+                Some(RestoreFailure { key: Key::Live(DUE), cause: C::LlmChoice { chosen, why } })
+            );
+        } else {
+            assert_eq!(restored.domain.restore_failure(), None);
+            restored.send(Event::Restored);
+            assert!(restored.domain.ready());
+            let row = restored.domain.task(DUE).unwrap();
+            assert_eq!(row.llm(), Some(&choice));
+            assert_eq!(row.effort_names(), Some(&[saved(A2, Some(0), Some(b"low"), false)][..]));
+        }
+    }
+}
+
+#[test]
 fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
     use crate::tests::effort_levels;
     const BASE: u32 = 1;
@@ -332,8 +403,8 @@ fn a_subagent_without_effort_restores_after_the_catalogue_adds_efforts() {
     let mut source = one_task();
     let choice = crate::LlmChoice {
         account: None,
-        main: crate::ModelEffort { model: MAIN, effort: Some(0), speed: None },
-        subagents: Box::new([crate::ModelEffort { model: SUBAGENT, effort: None, speed: None }]),
+        main: Some(crate::ModelEffort { model: MAIN, effort: Some(0), speed: None }),
+        subagents: Some(Box::new([crate::ModelEffort { model: SUBAGENT, effort: None, speed: None }])),
         later: None,
     };
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("live task") };
@@ -374,7 +445,7 @@ fn a_retained_speed_restores_under_its_held_charter() {
     let mut source = one_task();
     let speed = skein_lib::Name::from_checked(b"fast").unwrap();
     let chosen = crate::ModelEffort { model: MODEL, effort: None, speed: Some(speed) };
-    let choice = crate::LlmChoice { account: None, main: chosen, subagents: Box::new([]), later: None };
+    let choice = crate::LlmChoice { account: None, main: Some(chosen), subagents: Some(Box::new([])), later: None };
     let Some(Stored::Live(record)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("live task") };
     record.agent_mut().expect("agent fixture").llm = Some(choice.clone());
     let held = crate::CharterModels {
@@ -627,8 +698,12 @@ fn retained_choices_do_not_rejudge_authority_or_duplicate_models() {
     let mut source = one_task();
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
     let chosen = crate::ModelEffort { model: 0, effort: None, speed: None };
-    row.agent_mut().expect("agent fixture").llm =
-        Some(crate::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([chosen, chosen]) });
+    row.agent_mut().expect("agent fixture").llm = Some(crate::LlmChoice {
+        later: None,
+        account: None,
+        main: Some(chosen),
+        subagents: Some(Box::new([chosen, chosen])),
+    });
     row.authority.models = crate::Models::Named(0);
     let expected = row.llm().unwrap().clone();
     let mut restored = cold(&source);
@@ -666,11 +741,11 @@ fn a_bound_vocabulary_must_be_complete_ordered_and_fit_the_held_version() {
         let main = crate::ModelEffort { model: MODEL, effort: Some(0), speed: None };
         let agent = row.agent_mut().expect("agent fixture");
         agent.llm = Some(crate::LlmChoice {
-            main,
-            subagents: Box::default(),
+            main: Some(main),
+            subagents: Some(Box::default()),
             later: Some(crate::LlmLater {
-                main: crate::ModelEffort { effort: Some(1), ..main },
-                subagents: Box::default(),
+                main: Some(crate::ModelEffort { effort: Some(1), ..main }),
+                subagents: Some(Box::default()),
             }),
             account: None,
         });
@@ -713,7 +788,7 @@ fn an_unbound_choice_with_no_effort_can_keep_the_held_default() {
     let Some(Stored::Live(row)) = source.stored.get_mut(&Key::Live(DUE)) else { panic!("row") };
     let main = crate::ModelEffort { model: 0, effort: None, speed: None };
     row.agent_mut().expect("agent fixture").llm =
-        Some(crate::LlmChoice { main, subagents: Box::default(), later: None, account: None });
+        Some(crate::LlmChoice { main: Some(main), subagents: Some(Box::default()), later: None, account: None });
     let mut restored = cold(&source);
     restored.send(Event::Charters {
         newest: 2,

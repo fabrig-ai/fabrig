@@ -66,6 +66,7 @@ fn path_rules_agree_with_the_independent_pattern_statement() {
                 enforce: true,
                 ci: true,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([]),
                 approvals: Box::new([]),
             };

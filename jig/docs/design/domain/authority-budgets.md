@@ -48,8 +48,8 @@
   acceptance's answer says what was given. A proposal of jig's
   `propose` tool, or one carrying no recipes, still names amounts.
   temper's standing role proposing a gathering to its person is the one
-  such proposal (temper's `temper/docs/design/domain/ways/README.md`,
-  10).
+  such proposal (temper's `temper/docs/design/domain/ways/roles.md`,
+  1).
 - **A deadline given as a span.** A batch may give a task's deadline as
   a span: that long after the decision that makes the task, a batch's
   admission or the acceptance of the proposal that asks for it. This

@@ -67,7 +67,8 @@ pub(super) fn begin(holding: &mut Holding, repository: u32, tip: Commit) -> Next
 pub(super) const fn object_start(start: &Start) -> bool {
     match start {
         Start::Head { .. } | Start::Write { .. } | Start::PublishWays { .. } => true,
-        Start::Base { .. }
+        Start::Land
+        | Start::Base { .. }
         | Start::Branch { .. }
         | Start::Commit { .. }
         | Start::Merge { .. }
@@ -119,7 +120,8 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
         Step::Write => {
             let request = match &spec.start {
                 Start::Write { request, .. } | Start::PublishWays { request, .. } => request,
-                Start::Base { .. }
+                Start::Land
+                | Start::Base { .. }
                 | Start::Branch { .. }
                 | Start::Commit { .. }
                 | Start::Head { .. }

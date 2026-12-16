@@ -139,7 +139,7 @@ pub static FORMS: [Form; 91] = [
     Form { shape: Shape::ProjectNumber, name: b"project-number", choice: Choice::Number, line: b"Distinct project number (1 to 4,294,967,295); a changed list takes only live projects." },
     Form { shape: Shape::LimitOverride, name: b"limit-override", choice: Choice::Every, line: b"Reasoned override." },
 ];
-pub static FIELDS: [Field; 333] = [
+pub static FIELDS: [Field; 334] = [
     Field {
         shape: Shape::File,
         name: b"items",
@@ -1425,6 +1425,7 @@ pub static FIELDS: [Field; 333] = [
     Field { shape: Shape::LandingRule, name: b"enforce", value: Value::Boolean, list: None, null: false, line: b"True: criteria for every covered landing. False: change procedure alone checks." },
     Field { shape: Shape::LandingRule, name: b"ci", value: Value::Boolean, list: None, null: false, line: b"CI must have passed at the change's head." },
     Field { shape: Shape::LandingRule, name: b"up_to_date", value: Value::Boolean, list: None, null: false, line: b"change's head must contain its base's tip." },
+    Field { shape: Shape::LandingRule, name: b"pull_request", value: Value::Boolean, list: None, null: false, line: b"A change into these branches opens a pull request." },
     Field { shape: Shape::LandingRule, name: b"gates", value: Value::Shape(Shape::LandingGate), list: Some(Bound::Limit(Limit::LandingGates)), null: false, line: b"gates every change it covers asks for." },
     Field { shape: Shape::LandingRule, name: b"approvals", value: Value::Shape(Shape::LandingApproval), list: Some(Bound::Limit(Limit::LandingApprovals)), null: false, line: b"Distinct people per role required to approve by forge review." },
     Field { shape: Shape::LandingRule, name: b"sets", value: Value::Integer(Width::U8), list: Some(Bound::Limit(Limit::LandingSets)), null: false, line: b"Legacy path sets; omit or pass []. Write path rules in `.temper/ways.toml`." },

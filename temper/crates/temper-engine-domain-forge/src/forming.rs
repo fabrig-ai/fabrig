@@ -238,7 +238,7 @@ impl Domain {
             change: task,
             repository: landing::Repository { forge: row.repository.forge, repository: row.repository.repository },
             // A producing member has no pull yet; the top fills it before reading.
-            pull: row.pull.unwrap_or(0),
+            pull: if row.direct { None } else { row.pull },
             head: None,
             base: None,
             candidate: None,

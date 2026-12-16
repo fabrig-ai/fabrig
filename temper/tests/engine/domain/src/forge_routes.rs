@@ -369,6 +369,7 @@ pub struct StoryLimits {
     pub close_kind: Option<bool>,
     pub prepare_job: bool,
     pub head_job: bool,
+    pub land_job: bool,
     pub write_job: bool,
     pub publish_job: bool,
     pub trial_job: bool,
@@ -383,6 +384,8 @@ pub struct StoryLimits {
     pub delegation_depth: Option<u32>,
     pub landing_attempts: Option<u8>,
     pub landing_deployment: Option<Box<[engine::LandingRule]>>,
+    /// Leave the home without the fixture's landing file so it reads the stock rules.
+    pub omit_landing_fixture: bool,
     pub project_landing: Option<(u32, temper_landing_fixtures::ProjectLanding)>,
     pub project_policy: Option<jig_domain_core::ConfiguredPolicy>,
     pub settings_owner: Option<people::IdentityKey>,
@@ -397,6 +400,8 @@ pub struct StoryLimits {
     pub notes: Option<authority::Scopes>,
     /// The chat may delegate to its owner's role before goal narrowing.
     pub person_executor: bool,
+    /// Additional project roles the world's delegation ceilings can address.
+    pub person_roles: &'static [u32],
     /// The project policy includes maintainer and member roles, without adding landing rules.
     pub collaborator_roles: bool,
     /// An external procedure makes a change through its committed batch.
@@ -1143,6 +1148,7 @@ impl World {
                         },
                         ci: true,
                         up_to_date: true,
+                        pull_request: true,
                         gates: if agent_gate || owner_gate {
                             Box::new([engine::Gate {
                                 number: 1,
@@ -1252,6 +1258,7 @@ impl World {
                         },
                         ci: true,
                         up_to_date: true,
+                        pull_request: true,
                         gates: if agent_gate || owner_gate {
                             Box::new([engine::Gate {
                                 number: 1,
@@ -1335,11 +1342,14 @@ impl World {
                         authority.note_resources.clone_from(&resources);
                     }
                 }
-                if person_executor {
-                    for authority in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
-                        if !authority.delegation.kinds.contains(&authority::Executor::Role(0)) {
-                            authority.delegation.kinds =
-                                [authority.delegation.kinds.as_ref(), &[authority::Executor::Role(0)]].concat().into();
+                if person_executor || !timing.person_roles.is_empty() {
+                    let owners: &[u32] = if person_executor { &[0] } else { &[] };
+                    for &role in owners.iter().chain(timing.person_roles) {
+                        let executor = authority::Executor::Role(role);
+                        for entry in [&mut rules.ceiling, &mut policy.ceiling, &mut policy.roles[0].authority] {
+                            if !entry.delegation.kinds.contains(&executor) {
+                                entry.delegation.kinds = [entry.delegation.kinds.as_ref(), &[executor]].concat().into();
+                            }
                         }
                     }
                     let executors = u32::try_from(rules.ceiling.delegation.kinds.len()).expect("fixture kinds fit");
@@ -1819,6 +1829,7 @@ impl World {
                     },
                     ci: false,
                     up_to_date: false,
+                    pull_request: true,
                     gates: Box::default(),
                     approvals: Box::default(),
                     sets: Box::default(),
@@ -1907,7 +1918,7 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
             store_limits = *limits;
         }
         store_limits
@@ -2008,7 +2019,7 @@ impl World {
             .collect();
         let mut library = tree.clone();
         for (project, files) in &landing_files {
-            if *project == 1 {
+            if *project == 1 && !timing.omit_landing_fixture {
                 tree.push(raw::File {
                     path: temper_protocol_temper_dir::LANDING_TOML.into(),
                     content: files.landing_file(),
@@ -2147,6 +2158,11 @@ impl World {
         if timing.trial_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
         }
+        if timing.land_job {
+            // Lost land answers exercise write readback, not a resubmitted lease.
+            limits.tasks.retries.lost.retries = 0;
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::land_bound());
+        }
         if timing.head_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::head_bound());
         }
@@ -2160,7 +2176,7 @@ impl World {
                 temper_engine_service_vocabulary::limits::publish_ways_bound(),
             );
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job {
+        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
             bootstrap = if timing.write_job || timing.publish_job {
@@ -2697,6 +2713,8 @@ impl World {
         self.ask_admission(
             attempt,
             worker_wire::Admit {
+                merge_base: None,
+                finish_hook: false,
                 documents_parent: None,
                 claims: None,
                 documents: None,
@@ -2715,7 +2733,7 @@ impl World {
         attempt: (Token, u64, u64),
         ask: worker_wire::Admit,
     ) -> Option<worker_wire::Answer> {
-        self.ask_worker(attempt, &worker_wire::Ask::Admit(ask))
+        self.ask_worker(attempt, &worker_wire::Ask::Admit(Box::new(ask)))
     }
 
     pub fn ask_worker(&mut self, attempt: (Token, u64, u64), ask: &worker_wire::Ask) -> Option<worker_wire::Answer> {
@@ -3163,6 +3181,13 @@ impl World {
         self.drain_cut();
         self.stage_fixture_landing(project, body.into());
         self.restart_same();
+    }
+
+    /// Install a home file with explicitly written rules before adoption.
+    pub fn configure_home_landing_file(&mut self, project: u32, body: &[u8]) {
+        assert_eq!(self.env.now, Time::ZERO);
+        assert!(self.root.forge().home(project).is_none(), "the home file precedes adoption");
+        self.stage_fixture_landing(project, body.into());
     }
 
     fn write_fixture_landing(&mut self, project: u32) {
@@ -3856,9 +3881,9 @@ impl World {
                     }
                     Delivery::Assigned { assignment, .. } => {
                         if let Some(held) = &mut self.held_assignments {
-                            held.push(assignment);
+                            held.push(*assignment);
                         } else {
-                            self.assigned.push(assignment);
+                            self.assigned.push(*assignment);
                         }
                     }
                     Delivery::AssignedJob { job, workspace, .. } => {

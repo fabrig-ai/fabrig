@@ -103,10 +103,10 @@ fn speed(file: &mut File, table: Table) -> Option<Box<[u8]>> {
     Some(name)
 }
 
-fn sub_agents(file: &mut File, table: Table) -> Box<[WayModel]> {
-    let Some(raw) = file.value(table, b"sub_agents") else { return Box::new([]) };
+fn sub_agents(file: &mut File, table: Table) -> Option<Box<[WayModel]>> {
+    let raw = file.value(table, b"sub_agents")?;
     let why = b"an array of at most 8 sub-agent tables";
-    let Some(array) = file.bounded(raw, b"sub_agents", why, 0, SUB_AGENTS, true) else { return Box::new([]) };
+    let array = file.bounded(raw, b"sub_agents", why, 0, SUB_AGENTS, true)?;
     let count = file.elements(array).end;
     let mut result = List::with_capacity(count);
     let mut seen = Set::with_capacity(count);
@@ -126,7 +126,7 @@ fn sub_agents(file: &mut File, table: Table) -> Box<[WayModel]> {
             repeated(&mut file.faults, at, b"sub_agents", &model);
         }
     }
-    result.into_boxed()
+    Some(result.into_boxed())
 }
 
 /// Read the retained model names of one agent recipe.
@@ -140,13 +140,7 @@ pub fn read_llm(text: &[u8]) -> Result<WayLlm, Box<[Fault]>> {
     let root = file.root();
     let value = fields(&mut file, root, Outer::Record(&[]), Later::Allowed);
     if file.faults.count() == 0 {
-        return Ok(value.unwrap_or(WayLlm {
-            model: None,
-            effort: None,
-            speed: None,
-            sub_agents: Box::new([]),
-            later: None,
-        }));
+        return Ok(value.unwrap_or(WayLlm { model: None, effort: None, speed: None, sub_agents: None, later: None }));
     }
     Err(file.faults.boxed(PATH))
 }
@@ -168,16 +162,11 @@ pub(crate) fn write_fields(text: &mut Text, value: &WayLlm, sub_header: &[u8]) {
         text.quoted(b"model", model);
     }
     write_overrides(text, value.effort.as_deref(), value.speed.as_deref());
-    if value.model.is_none()
-        && value.effort.is_none()
-        && value.speed.is_none()
-        && value.sub_agents.is_empty()
-        && value.later.is_none()
-    {
-        // A present but empty choice must still be present when a role's record is re-read.
+    let Some(sub_agents) = &value.sub_agents else { return };
+    if sub_agents.is_empty() {
         text.put(b"sub_agents = []\n");
     }
-    for sub in &value.sub_agents {
+    for sub in sub_agents {
         text.put(sub_header);
         text.quoted(b"model", &sub.model);
         write_overrides(text, sub.effort.as_deref(), sub.speed.as_deref());

@@ -2598,6 +2598,20 @@ pub fn adopt_two_work_ways(front: &mut Joint, copy: bool) {
 }
 
 pub(crate) fn adopt_status_goal_way(front: &mut Joint) {
+    // This stand supplies pull reads, review and CI, not a kind 10 worker.
+    const LANDING: &[u8] = br"[[rules]]
+pattern = { segments = ['branch'], last = 'exact', value = 'main' }
+enforce = true
+ci = true
+up_to_date = true
+
+[[rules]]
+pattern = { segments = ['branch', 'temper'], last = 'open', value = '' }
+enforce = true
+ci = false
+up_to_date = false
+pull_request = true
+";
     const GOAL: &[u8] = br"headline = 'Goal'
 start = 'goal'
 [tasks.goal]
@@ -2619,6 +2633,7 @@ contract = 'change'
         &[
             (GOAL_REPOSITORY_ID, b".temper/ways.toml", b"offer = ['goal']\n"),
             (GOAL_REPOSITORY_ID, b".temper/ways/goal.toml", GOAL),
+            (GOAL_REPOSITORY_ID, b".temper/landing.toml", LANDING),
             (GOAL_REPOSITORY_ID, b".goal/project.md", b"shared plan"),
         ],
     );

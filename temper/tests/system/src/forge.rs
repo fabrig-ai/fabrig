@@ -230,6 +230,7 @@ impl World {
                         },
                         ci: true,
                         up_to_date: true,
+                        pull_request: true,
                         gates: Box::new([]),
                         approvals: Box::new([engine::Approval { role: 2, people: 1, freshness }]),
                     }]);
@@ -399,6 +400,8 @@ impl World {
         let (number, event) = self.protocol.admit(
             (crate::world::CHANNEL, run.task, run.attempt),
             worker_wire::Admit {
+                merge_base: None,
+                finish_hook: false,
                 documents_parent: None,
                 claims: None,
                 documents: None,
@@ -530,7 +533,7 @@ impl World {
                     Delivery::WebReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } => {
                         self.signed_in = Some(sign_in);
                     }
-                    Delivery::Assigned { assignment, .. } => self.assigned.push(assignment),
+                    Delivery::Assigned { assignment, .. } => self.assigned.push(*assignment),
                     Delivery::Link { down: host::LinkDown::Asked { run, attempt, number, answer }, .. } => {
                         assert!(self.push_answer.replace((run, attempt, number, answer)).is_none());
                     }

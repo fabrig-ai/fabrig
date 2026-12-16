@@ -162,7 +162,13 @@ This document holds LLM accounts through ctl, split from [`areas.md`](areas.md).
      resolution gives the model (jig's `domain/engine/executors.md`, 1),
      never a speed the template's choice gave a model the flags replace.
      An amendment's speed is the caller's too. `task show` prints a
-     choice's speed after its effort, `MODEL/EFFORT at SPEED`, and `model
+     choice's speed after its effort, `MODEL/EFFORT at SPEED`, and marks
+     each member its task leaves to its charter, from the task's
+     document (jig's `client/domain/contract/documents.md`, 1), at the
+     end of each of that member's lines: `main model: MODEL/EFFORT
+     (charter N's)`, N the task's charter; `--json`'s `llm` adds
+     `charter_gave`, `{"main": B, "subagents": B}`, as the document marks
+     them, both `false` where it marks none, and `model
      list` prints each model's speeds by name beside its efforts, its
      default speed marked as its default effort is, so that a person sees
      what they may choose. A faster speed costs more: the help's goal

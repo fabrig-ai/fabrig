@@ -1,4 +1,5 @@
-//! Read a checked change's claim facts before admitting its push (temper/docs/design/domain/finding-proofs.md, 3–4, 6).
+//! Read a checked change's claims, merge base and finish hook before admitting its push
+//! (temper/docs/design/domain/finding-proofs.md, 3–4, 6; temper/docs/design/domain/worker/checkouts-push.md, 1).
 use super::{Asked, Hold, Holding, Push, PushStep, State, admission, complete_push, end_push, io, nth, place};
 use crate::git::{Commit, Done, Op};
 use crate::{Admission, AdmitClaims, ClaimLine, Landing, Limits, Request};
@@ -40,21 +41,19 @@ pub(super) fn after(
     }
     let target = admission::Target::Branch { repository };
     let why = match done {
-        Done::CommitMessages { messages: Some(messages) } => match collect(&messages) {
+        Done::CommitMessages { base, messages: Some(messages) } => match collect(&messages) {
             Ok(claims) => {
-                return admission::ask_for(
-                    holding,
-                    id,
+                let at = place(holding.disk, nth(holding, repository));
+                io(id, Op::FinishHook { at, commit }, env, out);
+                return State::Pushing {
                     push,
-                    target,
-                    (commit, expected),
-                    Admission::Checked(claims),
-                    out,
-                );
+                    step: PushStep::ReadFinish { repository, commit, expected, merge_base: base, claims },
+                    asked,
+                };
             }
             Err(why) => why,
         },
-        Done::CommitMessages { messages: None } => PAST_HISTORY,
+        Done::CommitMessages { messages: None, .. } => PAST_HISTORY,
         failure @ (Done::Failed { .. } | Done::FailedWithOutput { .. }) => {
             return complete_push(holding, id, push, repository, super::failed_landing(failure), asked, env, out);
         }
@@ -81,6 +80,57 @@ pub(super) fn after(
     };
     let words = admission::refusal(&target.branch(holding, &push.to), why);
     complete_push(holding, id, push, repository, Landing::Unadmitted { words }, asked, env, out)
+}
+
+#[expect(clippy::too_many_arguments, reason = "the hook read completes the proposed push's admission facts")]
+pub(super) fn after_hook(
+    holding: &Holding,
+    id: Id<Hold>,
+    push: Push,
+    (repository, commit, expected): (u32, Commit, Option<Commit>),
+    (merge_base, claims): (Commit, AdmitClaims),
+    asked: Asked,
+    done: Done,
+    env: &Env<Limits>,
+    out: &mut Queue<Request>,
+) -> State {
+    if asked != Asked::Nothing {
+        return end_push(holding, push, asked, out);
+    }
+    match done {
+        Done::FinishHook { present, .. } => admission::ask_for(
+            holding,
+            id,
+            push,
+            admission::Target::Branch { repository },
+            (commit, expected),
+            Admission::Checked { claims, merge_base, finish_hook: present },
+            out,
+        ),
+        failure @ (Done::Failed { .. } | Done::FailedWithOutput { .. }) => {
+            complete_push(holding, id, push, repository, super::failed_landing(failure), asked, env, out)
+        }
+        Done::ChatFiles(_)
+        | Done::DocumentFiles { .. }
+        | Done::InvalidDocuments(_)
+        | Done::ParentUnreachable { .. }
+        | Done::Results { .. }
+        | Done::Paths { .. }
+        | Done::Looked { .. }
+        | Done::IsAncestor { .. }
+        | Done::Message { .. }
+        | Done::Brings { .. }
+        | Done::Merged
+        | Done::Conflicted { .. }
+        | Done::Succeeded
+        | Done::Fetched { .. }
+        | Done::Replayed { .. }
+        | Done::CommitMessages { .. }
+        | Done::Committed { .. }
+        | Done::Unchanged
+        | Done::Exists
+        | Done::Rejected => unreachable!("a finish hook read has its own terminals"),
+    }
 }
 
 fn collect(messages: &[Box<[u8]>]) -> Result<AdmitClaims, &'static [u8]> {

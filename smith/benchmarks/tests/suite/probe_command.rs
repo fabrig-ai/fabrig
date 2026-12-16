@@ -1,4 +1,4 @@
-//! Offline command controls use synthetic credentials and an unissued replay arm.
+//! Offline command controls cover runtime inputs and use synthetic credentials for the replay arm.
 
 use crate::common;
 
@@ -29,6 +29,7 @@ fn a_replay_arm_runs_through_the_probe_command_and_prints_one_line() {
         .arg(&arm)
         .arg("--shared-temporary")
         .arg(&shared)
+        .env("CARGO_MANIFEST_DIR", skein_scratch::paths::package())
         .env("HOME", &directory)
         .env("XDG_CONFIG_HOME", directory.join("config"))
         .env("XDG_STATE_HOME", directory.join("state"))
@@ -75,6 +76,36 @@ fn replay_arm(directory: &Path) -> PathBuf {
 }
 
 #[test]
+fn default_tree_requires_a_runtime_manifest_directory() {
+    let scratch = root("unset-manifest-directory");
+    let output = Command::new(skein_scratch::paths::binary("smith-bench"))
+        .arg("check")
+        .arg(scratch.path())
+        .env_clear()
+        .output()
+        .expect("offline check");
+    assert_eq!(output.status.code(), Some(2), "{}", String::from_utf8_lossy(&output.stdout));
+    assert_eq!(
+        output.stderr,
+        b"CARGO_MANIFEST_DIR is unset: run smith-bench with cargo run -p smith-bench, which sets it\n"
+    );
+}
+
+#[test]
+fn validate_names_missing_tasks_under_the_runtime_manifest_directory() {
+    let scratch = root("empty-manifest-directory");
+    let output = Command::new(skein_scratch::paths::binary("smith-bench"))
+        .arg("validate")
+        .env_clear()
+        .env("CARGO_MANIFEST_DIR", scratch.path())
+        .output()
+        .expect("offline validation refusal");
+    assert_eq!(output.status.code(), Some(2));
+    let diagnostic = String::from_utf8(output.stderr).expect("diagnostic");
+    assert!(diagnostic.contains(&format!("{}: tasks:", scratch.path().join("tasks").display())), "{diagnostic}");
+}
+
+#[test]
 fn a_missing_smoke_login_refuses_before_calibration() {
     let scratch = root("missing-smoke-login");
     let directory = scratch.path().join("root");
@@ -82,6 +113,7 @@ fn a_missing_smoke_login_refuses_before_calibration() {
     let output = Command::new(skein_scratch::paths::binary("smith-bench"))
         .args(["suite", "smoke"])
         .env_clear()
+        .env("CARGO_MANIFEST_DIR", skein_scratch::paths::package())
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", &directory)
         .env("XDG_CONFIG_HOME", directory.join("config"))

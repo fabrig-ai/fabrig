@@ -31,7 +31,7 @@ and bounds, `declarations.md`'s.
   this task is no standing role and has no work with a way``.
 - **What it makes, it makes as `goal` and `change` did** for the same
   caller: the same delegate, authority, funding and answer, from the same
-  resolution (`../ways/README.md`, 4, 6 and 10). What changes is the
+  resolution (`../ways/README.md`, 4 and 6, and `../ways/roles.md`, 1). What changes is the
   door: one tool, a recipe or way chosen by name whatever its executor,
   and the members only one executor takes refused on another (2).
 
@@ -80,19 +80,19 @@ belongs in each start, not beside batch: way``, as `change`'s `changes`
   budget has left, equally, refused when a share is no more than a run's
   minimum, as `change`'s batch shares it (`tools-change.md`, 1).
 - **The answer** is `goal`'s and `change`'s: the tasks made, in order,
-  or for a role's gathering, the proposal (`../ways/README.md`, 10).
+  or for a role's gathering, the proposal (`../ways/roles.md`, 1).
 
 ## 3. A standing role's start
 
 - **A way its grant names,** or left out its default, the first way its
   grant names that the project offers and that isn't a landing exit;
-  with no grant, the project's default alone (`../ways/README.md`, 2 and
-  10). Every project has ways, the stock's where its home holds no
+  with no grant, the project's default alone (`../ways/README.md`, 2, and `../ways/roles.md`, 1
+  ). Every project has ways, the stock's where its home holds no
   `ways.toml` (`../../draft/ways-only.md`, 3.2), so a role's `start`
   always starts a way: none runs with no way.
 - **What it makes is what the way's start makes,** the role its
   requester, its values the work's own within its grant, a gathering
-  proposed to its person, each as `../ways/README.md`, 10 says, in its
+  proposed to its person, each as `../ways/roles.md`, 1 says, in its
   order of refusals and its words, each saying that the role asks its
   person.
 - **Members only a change takes** (2) on a way whose start is no

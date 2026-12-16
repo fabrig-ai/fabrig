@@ -232,6 +232,7 @@ fn drawn_rule(rng: &mut Rng) -> v1::LandingRule {
         enforce: rng.chance(500),
         ci: rng.chance(500),
         up_to_date: rng.chance(500),
+        pull_request: rng.chance(500),
         gates,
         approvals,
         sets,

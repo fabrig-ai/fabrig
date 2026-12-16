@@ -50,6 +50,7 @@ jig-protocol-store.workspace = true
 settings-form.workspace = true
 skein-io.workspace = true
 skein-json.workspace = true
+skein-scratch.workspace = true
 temper-client-tools.workspace = true
 temper-engine-service-vocabulary.workspace = true
 temper-forge-setup.workspace = true

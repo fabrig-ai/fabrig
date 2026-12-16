@@ -1,4 +1,4 @@
-//! Forge addresses for pulls and charter files (temper/docs/design/client/forge/served.md, 2; records.md, 7).
+//! Forge addresses for pulls, comparisons and charter files (temper/docs/design/client/forge/served.md, 2; records.md, 7).
 use alloc::boxed::Box;
 use skein_lib::{Decimal, Writer};
 
@@ -22,6 +22,30 @@ pub fn pull_address(
     };
     let digits = Decimal::of(number);
     bounded_address(&[base, b"/", owner, b"/", name, route, digits.as_bytes()])
+}
+
+/// Build a comparison address at two pinned commits.
+#[must_use]
+pub fn compare_address(
+    kind: crate::Kind,
+    git: &[u8],
+    web: Option<&[u8]>,
+    repository: (&[u8], &[u8]),
+    before: skein_forge::api::Commit,
+    after: skein_forge::api::Commit,
+) -> Option<Box<[u8]>> {
+    let base = base(kind, git, web.or(Some(b"https://github.com")))?;
+    bounded_address(&[
+        base,
+        b"/",
+        repository.0,
+        b"/",
+        repository.1,
+        b"/compare/",
+        &crate::commit_text(&before),
+        b"...",
+        &crate::commit_text(&after),
+    ])
 }
 
 /// The project's charter file at the commit that supplied the role.

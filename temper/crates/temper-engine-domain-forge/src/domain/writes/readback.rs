@@ -24,6 +24,7 @@ enum Check {
     Tip { lost: bool },
     Pull,
     Contains { tip: Commit, contains: Commit, then: Then },
+    LandRange { lease: Commit, tip: Commit, candidate: Commit, page: u32 },
     Order { head: Commit, observed: Commit },
     PreviousCompare { head: Commit, waiting: Commit },
 }
@@ -252,6 +253,7 @@ fn read(d: &Domain, l: &Limits, name: &Name, order: u64, check: Check) -> Option
             Some(Read::Pull { number: super::pull_number(&entry.operation)?, ci: false })
         }
         Check::Contains { tip, contains, .. } => Some(Read::Commits { before: tip, after: contains, page: 1 }),
+        Check::LandRange { lease, tip, page, .. } => Some(Read::Commits { before: lease, after: tip, page }),
         Check::Order { .. } => unreachable!("the comparison was handled above"),
     }
 }
@@ -285,6 +287,7 @@ pub(crate) fn reading(d: &Domain, owner: Token) -> bool {
     if let Some(flight) = &d.write_reads.flight { flight.owner == owner } else { false }
 }
 
+#[expect(clippy::too_many_lines, reason = "the write's fresh read settles its record and wakes its sender together")]
 pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer, Error>, out: &mut Queue<Request>) {
     let Flight { key, check, live, .. } = d.write_reads.flight.take().expect("write read in flight");
     if !live {
@@ -319,6 +322,21 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
                 Found::Retry
             }
         }
+        Check::Contains { tip, then: Then::Push { lost: true }, .. }
+            if result == Err(Error::Missing)
+                && let Some((child, _, candidate)) = lost_push
+                && let Operation::Push { before: Some(lease), .. } = entry.operation
+                && lease != tip
+                && candidate != lease
+                && super::super::direct_land::waiting_on_push(d, &key.0, child).is_some() =>
+        {
+            // A candidate never pushed may be unknown to the forge. Read the range of
+            // known commits instead: a land candidate is a descendant of its lease.
+            Found::Check(Check::LandRange { lease, tip, candidate, page: 1 })
+        }
+        Check::LandRange { lease, tip, candidate, page } if entry.state.unsettled() => {
+            landed_in_range(lease, tip, candidate, page, result)
+        }
         Check::Contains { tip, then, .. } if entry.state.unsettled() => {
             use temper_engine_domain_forge_change::Status;
             match super::super::ancestry_status(result) {
@@ -343,7 +361,7 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
                 Status::Unknown | Status::Pending => Found::Retry,
             }
         }
-        Check::Tip { .. } | Check::Pull | Check::Contains { .. } => return,
+        Check::Tip { .. } | Check::Pull | Check::Contains { .. } | Check::LandRange { .. } => return,
     };
     if super::documents::is_ref(&key.0) {
         documents_answered(d, env, key, check, found, out);
@@ -352,6 +370,11 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
     let name = key.0.clone();
     let writer = if let Operation::Writer { .. } = entry.operation { Some(entry.sender) } else { None };
     apply(d, env, key, check, found, out);
+    if let Found::Confirm { .. } | Found::Refuse = found
+        && let Some((child, _, _)) = lost_push
+    {
+        super::super::direct_land::write_settled(d, &name, child);
+    }
     if let Some(sender) = writer {
         previous::end_rereading(d, env, &name, sender, check, found, out);
     }
@@ -361,7 +384,7 @@ pub(crate) fn answered(d: &mut Domain, env: &Env<Limits>, result: Result<Answer,
         && pin_lost_delegate(d, &name, task, attempt)
     {
         super::kept::sync_heads(d, env, out);
-        super::super::record_delegate_head(d, env, task, &name, commit, false, out);
+        super::super::record_delegate_head(d, env, (task, attempt), &name, commit, false, out);
     }
     if let Found::Confirm { .. }
     | Found::Refuse
@@ -428,11 +451,30 @@ fn pull_answer(name: &Name, op: &Operation, pull: &Pull) -> Found {
 fn is_lost_push_read(check: Check) -> bool {
     match check {
         Check::Tip { lost } | Check::Contains { then: Then::Push { lost }, .. } => lost,
+        Check::LandRange { .. } => true,
         Check::Pull
         | Check::Contains { then: Then::Writer { .. } | Then::Update { .. } | Then::UpdateBase, .. }
         | Check::Order { .. }
         | Check::PreviousCompare { .. } => false,
     }
+}
+
+fn landed_in_range(lease: Commit, tip: Commit, candidate: Commit, page: u32, result: Result<Answer, Error>) -> Found {
+    let Ok(Answer::Commits { commits, more }) = result else { return Found::Retry };
+    for commit in &commits {
+        if commit.id == candidate {
+            return Found::Confirm { after: None, pull: None };
+        }
+    }
+    if more {
+        if !commits.is_empty()
+            && let Some(page) = page.checked_add(1)
+        {
+            return Found::Check(Check::LandRange { lease, tip, candidate, page });
+        }
+        return Found::Retry;
+    }
+    Found::Refuse
 }
 
 fn pin_lost_delegate(d: &Domain, name: &Name, task: u64, attempt: u64) -> bool {

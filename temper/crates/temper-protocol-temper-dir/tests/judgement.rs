@@ -566,6 +566,16 @@ fn accepts_pre_merge_hook_times_in_format_one() {
 }
 
 #[test]
+fn accepts_warm_hook_times_in_format_one() {
+    const CONFIG_WITH_WARM: &[u8] = b"format = 1\n[warm]\ntimeout_seconds = 3600\n";
+    let (reading, _) = tree(&[At::Listing(HOOKS), At::File(CONFIG, CONFIG_WITH_WARM)]).read(FILE_BYTES);
+    assert_eq!(
+        reading.judge(Home::Here, &deployment(), &LANDING_BOUNDS, Some(&reading)),
+        Verdict { method: false, ci: false, faults: Box::new([]), more: 0, warnings: Box::new([]) }
+    );
+}
+
+#[test]
 fn method_means_any_listed_method_entry_not_hooks() {
     use At::{Entry, File, Listing};
     let cases: &[(&[At<'_>], bool)] = &[
@@ -827,7 +837,7 @@ fn load_fixture(tree: &mut Tree, path: &str, dir: &Path) {
 
 #[test]
 fn frozen_temper_dir_fixture_names_only_the_ways_faults() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("formats/temper-dir/1");
+    let root = skein_scratch::paths::package().join("formats/temper-dir/1");
     let mut tree = Tree::default();
     load_fixture(&mut tree, ROOT, &root);
     let (reading, _) = tree.read(FILE_BYTES);

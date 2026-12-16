@@ -43,4 +43,6 @@ pub use temper_protocol_hooks::{
 
 /// The finish check's job kind and repository-relative path (temper/docs/design/domain/copies/offers.md, 4).
 pub const FINISH_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(5);
+/// The leased direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
+pub const LAND_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(10);
 pub const FINISH_HOOK: &[u8] = b".temper/hooks/finish";

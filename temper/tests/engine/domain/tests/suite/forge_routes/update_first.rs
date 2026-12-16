@@ -37,6 +37,7 @@ pub(super) fn goal_world_stall(
         },
         ci: up_to_date,
         up_to_date,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));

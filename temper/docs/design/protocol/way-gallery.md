@@ -75,7 +75,7 @@ In this order, the stock four first:
   - `standing-triage`: the grant's lines, `Ways: change,
     milestone` (`way-reader.md`, 1.2): a way starting with a gathering is
     proposed to the role's person whatever the grant
-    (`../domain/ways/README.md`, 10), so the grant names Milestone
+    (`../domain/ways/roles.md`, 1), so the grant names Milestone
     among its ways, and no value it may set.
   - `hotfix`: its way's file whole, as the draft writes it.
 - **A file's path:** a project's file by its path from the repository's
@@ -125,7 +125,7 @@ In this order, the stock four first:
   (`way-reader.md`, 1.3): every part of a way's file, of `ways.toml` and of
   a role's grant, a section a place and a row a name, saying what it
   does, its values and bound, what leaving it out means, and who else
-  sets its value, by the four layers (`../domain/ways/README.md`, 3), so
+  sets its value, by the four layers (`../domain/ways/values.md`, 1), so
   that a chat can write any way that is possible, an entry of the
   gallery or not.
 - **Read** with `see help` by Ask temper and with `read_docs` by every

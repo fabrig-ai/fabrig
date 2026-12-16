@@ -41,12 +41,13 @@ mod viewport;
 #[cfg(any(target_arch = "wasm32", test))]
 mod ways_rail;
 
-/// Path to the browser bundle's first stylesheet.
-pub const MAIN_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/temper.css");
-/// Path to the browser bundle's second stylesheet.
-pub const TASK_PAGES_CSS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/task-pages.css");
-/// Path to the browser bundle's files directory.
-pub const FILES_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/files");
+/// The browser bundle's stylesheets in order, relative to the repository root.
+pub const STYLESHEETS: [&str; 2] =
+    ["temper/crates/temper-client-shell-web/temper.css", "temper/crates/temper-client-shell-web/task-pages.css"];
+/// The browser bundle's files directory, relative to the repository root.
+pub const FILES: &str = "temper/crates/temper-client-shell-web/files";
+/// The browser bundle's first stylesheet, as text.
+pub const MAIN_CSS_TEXT: &str = include_str!("../temper.css");
 
 /// The frame's reports (temper/docs/design/playground.md, 6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

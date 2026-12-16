@@ -3,6 +3,7 @@
 
 pub(crate) mod finish;
 mod head;
+pub(crate) mod land;
 pub(crate) mod output;
 mod pre_merge;
 mod prepare;
@@ -26,6 +27,7 @@ pub(crate) struct Spec {
     result: Option<(Box<[u8]>, u8)>,
     ceiling: u32,
     finish: Option<finish::Finish>,
+    land: Option<Box<land::Job>>,
     trial: Option<trial::Trial>,
     deadline: Duration,
     attempt_deadline: Time,
@@ -89,24 +91,14 @@ pub(crate) fn assign(
         Ok(items) => items,
         Err(wire::Undecodable) => return refuse(domain, run, attempt, b"workspace items", env, out),
     };
-    let checked = if items.documents.is_some() {
-        Err(b"documents require a hosted run".as_slice())
-    } else if items.files.is_some() {
-        Err(b"chat files require a hosted run".as_slice())
-    } else if job.kind != tooling::PUBLISH_WAYS_KIND && crate::assignment::has_publication(&items) {
-        Err(b"create-only access requires publish ways".as_slice())
-    } else if !items.repositories.is_empty() && job.workspace.is_none() {
-        Err(b"workstream".as_slice())
-    } else {
-        crate::assignment::check(&items, &env.limits)
-    };
-    if let Err(why) = checked {
+    if let Err(why) = check_items(job.kind, job.workspace.is_some(), &items, &env.limits) {
         return refuse(domain, run, attempt, why, env, out);
     }
     let Ok(mut spec) = spec else {
         // The wire boundary also decodes the typed requests for finish and write.
         let why: &[u8] = match job.kind {
             tooling::FINISH_KIND => b"finish job spec",
+            tooling::LAND_KIND => b"land job spec",
             tooling::TRIAL_KIND => b"trial job spec",
             tooling::WRITE_KIND | tooling::PUBLISH_WAYS_KIND => b"write request",
             JobKind(_) => b"job spec",
@@ -128,6 +120,14 @@ pub(crate) fn assign(
     let finish = if job.kind == tooling::FINISH_KIND {
         match finish::admit(&spec, &items) {
             Ok(finish) => Some(finish),
+            Err(why) => return refuse(domain, run, attempt, why, env, out),
+        }
+    } else {
+        None
+    };
+    let land = if job.kind == tooling::LAND_KIND {
+        match land::admit(&mut spec, &items, &env.limits) {
+            Ok(land) => Some(Box::new(land)),
             Err(why) => return refuse(domain, run, attempt, why, env, out),
         }
     } else {
@@ -159,6 +159,7 @@ pub(crate) fn assign(
                 ceiling,
                 deadline: job.deadline,
                 finish,
+                land,
                 trial,
                 pre_merge: None,
                 output: Box::new(output::Job::new(env.limits.tooling.output)),
@@ -169,6 +170,20 @@ pub(crate) fn assign(
         .expect("one staged spec per hosted slot and the entering assignment");
     assert!(prior.is_none(), "wire retries were dropped");
     route::host_step(domain, env, host::Event::Down(host::LinkDown::AssignJob { job }));
+}
+
+fn check_items(kind: JobKind, workspace: bool, items: &wire::Workspace, limits: &Limits) -> Result<(), &'static [u8]> {
+    if items.documents.is_some() {
+        Err(b"documents require a hosted run")
+    } else if items.files.is_some() {
+        Err(b"chat files require a hosted run")
+    } else if kind != tooling::PUBLISH_WAYS_KIND && crate::assignment::has_publication(items) {
+        Err(b"create-only access requires publish ways")
+    } else if !items.repositories.is_empty() && !workspace {
+        Err(b"workstream")
+    } else {
+        crate::assignment::check(items, limits)
+    }
 }
 
 fn own_job(
@@ -252,6 +267,7 @@ pub(crate) fn run(
     let spec = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("an admitted job has a staged spec");
     let own = spec.own.is_some();
     let ceiling = spec.ceiling;
+    let attempt_deadline = spec.attempt_deadline;
     let result = spec.result.take();
     if own && result.is_none() {
         return start_refused(domain, env, owner, b"built-in job result");
@@ -266,6 +282,9 @@ pub(crate) fn run(
     }
     if kind == tooling::FINISH_KIND {
         return finish::run(domain, env, owner, workspace, deadline, ceiling, out);
+    }
+    if kind == tooling::LAND_KIND {
+        return land::run(domain, env, owner, workspace, attempt_deadline, out);
     }
     let (directory, _) = workspace::job_directory(domain, workspace);
     let number = Decimal::of(directory.raw());
@@ -502,7 +521,20 @@ pub(crate) fn deliver(domain: &mut Domain, env: &Env<Limits>, owner: Token, work
         return;
     }
     let identity = workspace::job_run(domain, workspace);
-    let title = domain.job_specs.get(&identity).expect("job metadata lives through delivery").title.clone();
+    let job = domain.job_specs.get_mut(&identity).expect("job metadata lives through delivery");
+    if let Some(land) = &mut job.land {
+        let (outcome, left) = match land::delivery(land) {
+            land::Delivery::Pushed(commit) => {
+                (host::DeliveryOutcome::Delivered, workspace::job_pushed(domain, workspace, commit))
+            }
+            land::Delivery::Unchanged => (host::DeliveryOutcome::Nothing, workspace),
+            land::Delivery::Refused => (host::DeliveryOutcome::Refused, workspace),
+        };
+        let delivery = host::Delivery { outcome, changed: outcome == host::DeliveryOutcome::Delivered, left };
+        route::host_step(domain, env, host::Event::Delivered { owner, delivery });
+        return;
+    }
+    let title = job.title.clone();
     workspace::write(domain, env, owner, workspace, Write::Job { title });
 }
 
@@ -761,6 +793,10 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut checkout::
             },
         };
     }
+    if job.land.is_some() {
+        let repository = spec.repositories.first_mut().expect("a land job has one repository");
+        repository.start = checkout::Start::Land;
+    }
     let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
     let [repo] = spec.repositories.as_ref() else { return false };
     kind == JobKind(3) && repo.landing.is_none() && is_merge(&repo.start)
@@ -776,6 +812,7 @@ fn is_merge(start: &checkout::Start) -> bool {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Saved { .. }
         | Start::Prepare { .. }
         | Start::Replay { .. }

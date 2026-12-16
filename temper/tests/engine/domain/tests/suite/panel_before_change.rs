@@ -26,6 +26,10 @@ pub(super) fn seed_change_procedure(
     new.contract = tasks::Contract::Change { connector, kind: 1, words: 32, choices: Box::new([]) };
     new.spec.parameters = Box::new([tasks::Parameter::Resource { name: 1, connector, resource: forge::tag(1, 2) }]);
     new.authority = fixtures::report_delegate(b"change", Box::new([])).authority;
+    if producer.is_some() {
+        // The producer uses the sole model in the fixture's catalogue.
+        new.authority.models = tasks::Models::Named(1);
+    }
     new.authority.delegation =
         tasks::Delegation { kinds: Box::new([tasks::AuthorityExecutor::Charter(1)]), tasks: 1, depth: 1 };
     new.numbers.budget = new.authority.budget.spend;
@@ -64,6 +68,7 @@ fn producer_task(task: u64, child: u64, connector: u16) -> tasks::New {
     producer.executor = tasks::Executor::Agent { charter: 1 };
     producer.contract = tasks::Contract::Change { connector, kind: 1, words: 32, choices: Box::new([]) };
     producer.authority = fixtures::report_delegate(b"produce", Box::new([])).authority;
+    producer.authority.models = tasks::Models::Named(1);
     producer.numbers.budget = producer.authority.budget.spend;
     producer.funder = tasks::Funder::Task(task);
     producer

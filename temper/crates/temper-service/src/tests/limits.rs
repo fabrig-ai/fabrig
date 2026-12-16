@@ -1277,9 +1277,10 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     let merge = limits::merge_bound();
     let finish = limits::finish_bound();
     let head = limits::head_bound();
+    let land = limits::land_bound();
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land]);
     jig.core.tasks.spec_bytes = bound.spec - 1;
     assert_eq!(limits::jobs(&jig).as_ref(), [merge, finish, head]);
     jig.core.tasks.spec_bytes = bound.spec;
@@ -1288,7 +1289,7 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     jig.core.tasks.result_bytes = bound.result;
     assert_eq!(limits::jobs(&jig).as_ref(), [merge, head]);
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land]);
 }
 
 /// temper/docs/design/domain/worker/jobs.md.

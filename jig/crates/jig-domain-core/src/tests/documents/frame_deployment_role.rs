@@ -87,7 +87,7 @@ fn frame_deployment_role_preserves_every_builtin_and_admitted_policy_and_full_wi
                 held += List::<u32>::price(model.accounts.capacity()).unwrap();
             }
             for (_, choice) in &project.defaults {
-                held += len_u64(size_of_val(choice.subagents.as_ref()));
+                held += len_u64(size_of_val(choice.subagents.as_deref().unwrap()));
             }
         }
         assert!(document_with_context_bound(&limits, core.settings.kinds()).unwrap() >= held);

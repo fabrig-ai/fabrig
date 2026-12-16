@@ -110,7 +110,7 @@ fn retired_and_abandoned_load_slots_and_a_partial_page_fit_without_payload_clone
     assert!(out.is_empty(), "abandoned terminal does not wake its old waiter");
 }
 
-// Measured peak: 733,184 bytes; 25% headroom, rounded up to two significant digits.
+// Measured peak: 692,224 bytes (733,184-byte reference for the ceiling).
 const PARTIAL_DELIVERY_HEAP_CEILING: u64 = 920_000;
 
 #[test]
@@ -313,7 +313,7 @@ fn real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound(
     }
 }
 
-// Measured peak: 365,893 bytes; 25% headroom, rounded up to two significant digits.
+// Reference peak: 365,893 bytes; 25% headroom, rounded up to two significant digits.
 // Last measured 2026-12-16: 459,339 bytes (PassRelease).
 const ESCALATION_HEAP_CEILING: u64 = 460_000;
 

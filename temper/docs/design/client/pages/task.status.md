@@ -1,6 +1,6 @@
 # task: status
 
-2026-12-13. Where the tree's code lags or departs from [task.md](task.md).
+2026-12-15. Where the tree's code lags or departs from [task.md](task.md).
 
 
 

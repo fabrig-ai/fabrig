@@ -46,6 +46,7 @@ pub(super) fn config(seed: u64, park_cell: bool) -> engine::Config {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         pattern: jig_domain_authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: jig_domain_authority::Last::Open(Box::default()),
@@ -242,8 +243,8 @@ pub(super) fn goal(world: &World, goal: &Goal, milestone: Option<u64>) -> engine
     }
     call.values.llm = Some(tasks::LlmChoice {
         account: Some(account(goal.party)),
-        main: tasks::ModelEffort { model: 0, effort: None, speed: None },
-        subagents: Box::default(),
+        main: Some(tasks::ModelEffort { model: 0, effort: None, speed: None }),
+        subagents: Some(Box::default()),
         later: None,
     });
     engine::Application::StartWork(call)

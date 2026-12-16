@@ -178,16 +178,20 @@ pub(super) fn unreadable_suffix(why: Option<&str>, out: &mut Text) {
     }
 }
 fn decision_choice(choice: &c::LlmChoice, out: &mut Text) {
-    out.put(b" \xc2\xb7 model ");
-    decision_model(&choice.main, out);
-    for subagent in &choice.subagents {
+    if let Some(main) = &choice.main {
+        out.put(b" \xc2\xb7 model ");
+        decision_model(main, out);
+    }
+    for subagent in choice.subagents.iter().flatten() {
         out.put(b" \xc2\xb7 sub-agent model ");
         decision_model(subagent, out);
     }
     if let Some(later) = &choice.later {
-        out.put(b" \xc2\xb7 later model ");
-        decision_model(&later.main, out);
-        for subagent in &later.subagents {
+        if let Some(main) = &later.main {
+            out.put(b" \xc2\xb7 later model ");
+            decision_model(main, out);
+        }
+        for subagent in later.subagents.iter().flatten() {
             out.put(b" \xc2\xb7 later sub-agent model ");
             decision_model(subagent, out);
         }
@@ -375,8 +379,8 @@ pub(super) fn model_decision() -> c::ActivityLine {
             proposal: None,
             llm: Some(c::LlmChoice {
                 account: None,
-                main: c::ModelEffort { model: name(b"gpt-6.2-sol"), effort: Some(name(b"high")), speed: None },
-                subagents: skein_lib::List::with_capacity(0),
+                main: Some(c::ModelEffort { model: name(b"gpt-6.2-sol"), effort: Some(name(b"high")), speed: None }),
+                subagents: Some(skein_lib::List::with_capacity(0)),
                 later: None,
             }),
         },

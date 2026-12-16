@@ -393,8 +393,8 @@ fn a_task_held_to_an_account_runs_on_it_alone() {
         let llm =
             core.account_llm(1, seed.models(), tasks::Payer::Party(PERSON), PROJECT, held).expect("it serves a model");
         assert_eq!(llm.account, Some(held), "{held_accounts:?}");
-        assert_eq!(llm.main, main, "{held_accounts:?}");
-        assert_eq!(llm.subagents.as_ref(), &[subagent], "{held_accounts:?}");
+        assert_eq!(llm.main, Some(main), "{held_accounts:?}");
+        assert_eq!(llm.subagents.as_deref().unwrap(), &[subagent], "{held_accounts:?}");
         drop(step(&mut core, &env, event(seed, Some(llm))));
         let choice = core.run_choice(task).expect("the named account is usable");
         assert_eq!(choice.policy.model.name.as_ref(), model, "{held_accounts:?}");
@@ -414,8 +414,8 @@ fn an_account_choice_requires_coverage_and_waits_for_its_source() {
             Some(tasks::LlmChoice {
                 later: None,
                 account: Some(1),
-                main: tasks::ModelEffort { model: 1, effort: Some(1), speed: None },
-                subagents: Box::new([tasks::ModelEffort { model: 0, effort: Some(0), speed: None }]),
+                main: Some(tasks::ModelEffort { model: 1, effort: Some(1), speed: None }),
+                subagents: Some(Box::new([tasks::ModelEffort { model: 0, effort: Some(0), speed: None }])),
             }),
         ),
     ] {

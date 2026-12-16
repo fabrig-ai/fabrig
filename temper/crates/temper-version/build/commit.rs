@@ -1,6 +1,11 @@
 //! Pure decisions over git's answers (temper/docs/design/release.md, 3).
 use std::path::{Path, PathBuf};
 
+/// Whether the build reads git: a release build alone, by Cargo's `PROFILE`.
+pub fn reads_git(profile: Option<&str>) -> bool {
+    profile == Some("release")
+}
+
 /// Twelve lowercase hex digits, with tracked changes marked, or an unavailable identity.
 pub fn word(head: Option<&[u8]>, status: Option<&[u8]>) -> String {
     let (Some(head), Some(status)) = (head, status) else {

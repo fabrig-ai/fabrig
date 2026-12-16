@@ -12,7 +12,7 @@ mod switcher;
 
 #[test]
 fn no_source_of_the_web_shell_names_the_old_mark() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     let mut files = Vec::new();
     for entry in std::fs::read_dir(root).expect("bundle source directory") {
         let path = entry.expect("bundle source entry").path();
@@ -42,7 +42,7 @@ fn no_source_of_the_web_shell_names_the_old_mark() {
 
 #[test]
 fn stylesheet_assets_follow_the_same_origin_policy() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let root = &skein_scratch::paths::package();
     for mut css in [include_str!("../../temper.css"), include_str!("../../task-pages.css")] {
         while let Some((_, reference)) = css.split_once("url(") {
             let (url, rest) = if let Some(quoted) = reference.strip_prefix('"') {

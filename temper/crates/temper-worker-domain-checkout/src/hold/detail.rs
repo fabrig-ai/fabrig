@@ -60,9 +60,9 @@ pub(super) fn preparation_detail(
                 candidate::Step::HookCheckout => b"check out member for hooks",
                 candidate::Step::HookMerge { .. } => b"merge prefix into member",
                 candidate::Step::Merge => b"merge member",
-                candidate::Step::Brings => b"compare upstream",
-                candidate::Step::Message => b"read member head message",
-                candidate::Step::Commit { .. } => b"commit candidate",
+                candidate::Step::Combine(crate::combine::Step::Brings) => b"compare upstream",
+                candidate::Step::Combine(crate::combine::Step::Message) => b"read member head message",
+                candidate::Step::Combine(crate::combine::Step::Commit { .. }) => b"commit candidate",
                 candidate::Step::Existing => b"fetch earlier prefix",
                 candidate::Step::SameTree => b"compare earlier prefix tree",
                 candidate::Step::Parent | candidate::Step::Member => b"check earlier prefix ancestry",
@@ -163,6 +163,7 @@ pub(super) fn preparation_detail(
             | Start::Head { .. }
             | Start::Write { .. }
             | Start::PublishWays { .. }
+            | Start::Land
             | Start::Prepare { .. } => unreachable!("only a merged start refuses a head's conflict"),
         };
         let mut hex = Writer::new(hex_length(theirs));

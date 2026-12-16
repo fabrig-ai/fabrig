@@ -1,4 +1,5 @@
-//! Supplied preferences and next-run waits (jig's client/domain/contract/documents.md, 1).
+//! Task model choices and next-run waits (jig/docs/design/client/domain/contract/documents.md, 1;
+//! client/ctl/areas-accounts.md, 1).
 use super::{Cut, Text, accounts};
 use crate::jig::{
     call::{Call, Value},
@@ -25,15 +26,24 @@ fn number(value: Option<u32>, out: &mut Encoder) {
 }
 pub(super) fn encode_task(value: &c::Task, out: &mut Encoder, cut: &mut Cut) {
     out.key(b"llm");
-    match &value.llm {
-        None => out.null(),
-        Some(choice) => {
-            out.object_start();
-            out.key(b"account");
-            number(choice.account, out);
-            models(&choice.main, &choice.subagents, out, cut);
-            out.object_end();
-        }
+    if let Some(choice) = &value.llm
+        && let (Some(main), Some(agents)) = (&choice.main, &choice.subagents)
+    {
+        out.object_start();
+        out.key(b"account");
+        number(choice.account, out);
+        models(main, agents, out, cut);
+        let (main_from_charter, subagents_from_charter) = charter_gave(value);
+        out.key(b"charter_gave");
+        out.object_start();
+        out.key(b"main");
+        out.boolean(main_from_charter);
+        out.key(b"subagents");
+        out.boolean(subagents_from_charter);
+        out.object_end();
+        out.object_end();
+    } else {
+        out.null();
     }
     out.key(b"kept_account");
     number(value.kept_account, out);
@@ -41,18 +51,23 @@ pub(super) fn encode_task(value: &c::Task, out: &mut Encoder, cut: &mut Cut) {
     encode_run_wait(value.run_wait, out);
 }
 pub(super) fn encode_decision_choice(choice: &c::LlmChoice, out: &mut Encoder, cut: &mut Cut) {
+    let (Some(main), Some(agents)) = (&choice.main, &choice.subagents) else {
+        out.null();
+        return;
+    };
     out.object_start();
     out.key(b"account");
     number(choice.account, out);
-    models(&choice.main, &choice.subagents, out, cut);
+    models(main, agents, out, cut);
     out.key(b"later");
-    match &choice.later {
-        Some(later) => {
-            out.object_start();
-            models(&later.main, &later.subagents, out, cut);
-            out.object_end();
-        }
-        None => out.null(),
+    if let Some(later) = &choice.later
+        && let (Some(main), Some(agents)) = (&later.main, &later.subagents)
+    {
+        out.object_start();
+        models(main, agents, out, cut);
+        out.object_end();
+    } else {
+        out.null();
     }
     out.object_end();
 }
@@ -173,14 +188,41 @@ fn deadline(label: &[u8], until: Option<skein_lib::Wall>, out: &mut Encoder) {
     out.object_end();
     out.object_end();
 }
-/// Print the supplied main and ordered sub-agent choices, with their optional efforts and speeds.
-pub(super) fn text_choice(choice: Option<&c::LlmChoice>, out: &mut Text) {
-    let Some(choice) = choice else { return };
-    out.put(b"\nmain model: ");
-    text_model(&choice.main, out);
-    for entry in &choice.subagents {
+/// Print the resolved main and ordered sub-agent choices and mark those the charter gave.
+pub(super) fn text_choice(task: &c::Task, out: &mut Text) {
+    let Some(choice) = &task.llm else { return };
+    let (main_from_charter, subagents_from_charter) = charter_gave(task);
+    if let Some(main) = &choice.main {
+        out.put(b"\nmain model: ");
+        text_model(main, out);
+        text_charter_gave(&task.chip.executor, main_from_charter, out);
+    }
+    for entry in choice.subagents.iter().flatten() {
         out.put(b"\nsub-agent model: ");
         text_model(entry, out);
+        text_charter_gave(&task.chip.executor, subagents_from_charter, out);
+    }
+}
+fn charter_gave(task: &c::Task) -> (bool, bool) {
+    match task.charter_gave {
+        Some(gave) => (gave.main, gave.subagents),
+        None => (false, false),
+    }
+}
+fn text_charter_gave(executor: &c::ChipExecutor, gave: bool, out: &mut Text) {
+    if !gave {
+        return;
+    }
+    match executor {
+        c::ChipExecutor::Agent { charter, .. } => {
+            out.put(b" (charter ");
+            out.number(u64::from(*charter));
+            out.put(b"'s)");
+        }
+        c::ChipExecutor::Procedure { .. }
+        | c::ChipExecutor::Party { .. }
+        | c::ChipExecutor::Role { .. }
+        | c::ChipExecutor::Job { .. } => {}
     }
 }
 fn text_model(value: &c::ModelEffort, out: &mut Text) {
@@ -298,9 +340,11 @@ fn wait_explanation(
 }
 fn empty_account_explanation(task: &c::Task, limits: &crate::jig::Limits, parts: &dyn Parts, out: &mut Text) {
     out.put(b"\n  no account serving this work yet");
-    if let Some(choice) = &task.llm {
+    if let Some(choice) = &task.llm
+        && let Some(main) = &choice.main
+    {
         out.put(b" (shown model: ");
-        out.words(choice.main.model.bytes());
+        out.words(main.model.bytes());
         out.put(b")");
     }
     out.put(b"\n  without an explicit model, a usable account may select another offered model");

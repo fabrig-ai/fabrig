@@ -605,7 +605,7 @@ fn the_journal_prices_each_pending_settings_withdrawal() {
 
 #[test]
 fn settings_revision_limits_are_positive_and_size_the_children() {
-    let (revisions, versions) = (8, 16);
+    let (revisions, versions) = (8, 64);
     let limits = crate::stock().core;
     assert_eq!(limits.settings.revisions, revisions);
     assert_eq!(limits.settings.versions, versions);

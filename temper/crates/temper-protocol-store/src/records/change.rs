@@ -557,6 +557,14 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
         child_recipes.push(map::child_recipe_to_record(child)).expect(FITS);
     }
     w::ChangeHot {
+        land: match &value.land {
+            Some(land) => Some(map::direct_land_to_record(land)),
+            None => None,
+        },
+        checks: match &value.checks {
+            Some(checks) => Some(map::head_checks_to_record(checks)),
+            None => None,
+        },
         child_recipes,
         raised: value.raised.lines.clone(),
         raised_cut: value.raised.cut,
@@ -669,6 +677,10 @@ pub(super) fn encode_change_hot(value: &top::ChangeHot) -> w::ChangeHot {
             None => None,
         },
         owner_words: value.owner_words.clone(),
+        direct_approvals: match &value.direct_approvals {
+            Some(approvals) => Some(map::direct_approvals_to_record(approvals).expect(FITS)),
+            None => None,
+        },
         questions: map::questions_to_record(&value.questions).expect(FITS),
         follow_check: match &value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_record(value).expect(FITS)),
@@ -720,6 +732,14 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
         child_recipes.push(map::child_recipe_to_domain(child)).expect(FITS);
     }
     Ok(top::ChangeHot {
+        land: match value.land {
+            Some(land) => Some(map::direct_land_to_domain(land)),
+            None => None,
+        },
+        checks: match value.checks {
+            Some(checks) => Some(map::head_checks_to_domain(checks)),
+            None => None,
+        },
         child_recipes: child_recipes.into_boxed(),
         raised: top::RaisedLines { lines: value.raised, cut: value.raised_cut },
         source_head: value.source_head,
@@ -831,6 +851,10 @@ pub(super) fn decode_change_hot(value: w::ChangeHot) -> Result<top::ChangeHot, s
             None => None,
         },
         owner_words: value.owner_words,
+        direct_approvals: match value.direct_approvals {
+            Some(approvals) => Some(Box::new(map::direct_approvals_to_domain(approvals))),
+            None => None,
+        },
         questions: map::questions_to_domain(value.questions).or(Err(super::Undecodable::Malformed))?,
         follow_check: match value.follow_check {
             Some(value) => Some(map::follow_check_progress_to_domain(value)),
@@ -915,13 +939,28 @@ fn decode_model_effort(value: w::ModelEffort) -> jig_domain_core_vocabulary::tas
     };
     jig_domain_core_vocabulary::tasks::ModelEffort { model: value.model, effort: value.effort, speed }
 }
-pub(super) fn encode_llm(value: Option<&jig_domain_core_vocabulary::tasks::LlmChoice>) -> Option<w::LlmChoice> {
-    let jig_domain_core_vocabulary::tasks::LlmChoice { main, subagents, account, .. } = value?;
+fn encode_llm(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> Result<w::LlmChoice, w::Problem> {
+    let (main, subagents) = whole_llm_group(value.main, value.subagents.as_deref())?;
+    if let Some(later) = &value.later {
+        whole_llm_group(later.main, later.subagents.as_deref())?;
+    }
     let mut models = List::with_capacity(u32::try_from(subagents.len()).expect("admitted count"));
     for model in subagents {
         models.push(encode_model_effort(*model)).expect("same count");
     }
-    Some(w::LlmChoice { main: encode_model_effort(*main), subagents: models, account: *account })
+    Ok(w::LlmChoice { main: encode_model_effort(main), subagents: models, account: value.account })
+}
+
+fn whole_llm_group(
+    main: Option<jig_domain_core_vocabulary::tasks::ModelEffort>,
+    subagents: Option<&[jig_domain_core_vocabulary::tasks::ModelEffort]>,
+) -> Result<
+    (jig_domain_core_vocabulary::tasks::ModelEffort, &[jig_domain_core_vocabulary::tasks::ModelEffort]),
+    w::Problem,
+> {
+    let main = main.ok_or(w::paths::LLM_CHOICE_MAIN.problem(skein_codec::Reason::Malformed))?;
+    let subagents = subagents.ok_or(w::paths::LLM_CHOICE_SUBAGENTS.problem(skein_codec::Reason::Malformed))?;
+    Ok((main, subagents))
 }
 pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_core_vocabulary::tasks::LlmChoice> {
     let w::LlmChoice { main, subagents, account } = value?;
@@ -931,8 +970,8 @@ pub(super) fn decode_llm(value: Option<w::LlmChoice>) -> Option<jig_domain_core_
     }
     Some(jig_domain_core_vocabulary::tasks::LlmChoice {
         later: None,
-        main: decode_model_effort(main),
-        subagents: models.into_boxed(),
+        main: Some(decode_model_effort(main)),
+        subagents: Some(models.into_boxed()),
         account,
     })
 }
@@ -976,9 +1015,8 @@ pub fn landing_below_to_domain(value: w::LandingBelow) -> d::Below {
     decode_below(Some(value)).expect("present below")
 }
 
-#[must_use]
-pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> w::LlmChoice {
-    encode_llm(Some(value)).expect("present choice")
+pub fn llm_choice_to_record(value: &jig_domain_core_vocabulary::tasks::LlmChoice) -> Result<w::LlmChoice, w::Problem> {
+    encode_llm(value)
 }
 
 #[must_use]

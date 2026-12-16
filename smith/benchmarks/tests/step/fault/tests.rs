@@ -8,7 +8,7 @@ fn a_refused_seed_names_the_seed_step() {
 
 #[test]
 fn a_refused_attempt_keeps_the_seed_step() {
-    let template = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/recorded/results/attempt.json");
+    let template = skein_scratch::paths::package().join("tests/recorded/results/attempt.json");
     let mut identity = smith_bench::read_result(&template).expect("template").identity;
     identity.run = "refused-seed".into();
     identity.attempt = "one".into();

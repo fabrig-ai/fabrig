@@ -262,7 +262,7 @@ The store starts a snapshot for each map when the log since its last snapshot st
 |---|---|---|---|---|
 | `core.settings.proposals` | count | 8 | next start | Bounds pending settings proposals. |
 | `core.settings.revisions` | count | 8 | next start | Bounds settings revisions held besides the newest. |
-| `core.settings.versions` | count | 16 | next start | Bounds charter versions held besides the newest settings view. |
+| `core.settings.versions` | count | 64 | next start | Bounds charter versions held besides the newest settings view. |
 | `core.settings.history` | count | 64 | next start | Bounds revision records kept in the store beyond those held. |
 | `core.settings.alternatives` | count | 63 | next start | Bounds model alternatives in a charter policy. |
 | `core.settings.permissions` | count | 32 | next start | Bounds permissions in one settings policy value. |

@@ -18,7 +18,7 @@ fn a_batch_counts_its_members_templates() {
     let mut template_batch: Box<[New]> = Box::new([task(1, &[]), task(2, &[1])]);
     let chosen = crate::ModelEffort { model: 0, effort: None, speed: None };
     template_batch[0].llm =
-        Some(crate::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([chosen]) });
+        Some(crate::LlmChoice { later: None, account: None, main: Some(chosen), subagents: Some(Box::new([chosen])) });
     let template_bytes = crate::batch_bytes(&template_batch).unwrap();
     member.recurring =
         Some(Box::new(RecurringTemplate { key: 1, batch: template_batch, overlap: RecurringOverlap::Skip }));
@@ -39,9 +39,9 @@ fn a_batch_accounts_for_both_choices_subagent_arrays() {
     let chosen = crate::ModelEffort { model: 0, effort: None, speed: skein_lib::Name::from_checked(b"fast") };
     member.llm = Some(crate::LlmChoice {
         account: None,
-        main: chosen,
-        subagents: Box::new([chosen]),
-        later: Some(crate::LlmLater { main: chosen, subagents: Box::new([chosen]) }),
+        main: Some(chosen),
+        subagents: Some(Box::new([chosen])),
+        later: Some(crate::LlmLater { main: Some(chosen), subagents: Some(Box::new([chosen])) }),
     });
     assert_eq!(crate::batch_bytes(&[member]), Some(plain + 2 * SUBAGENT_BYTES));
 }
@@ -61,7 +61,8 @@ fn a_batch_past_its_bytes_is_not_bounded() {
 fn followups_past_the_batch_bytes_are_invalid() {
     let mut batch: Box<[New]> = Box::new([task(1, &[]), task(2, &[1])]);
     let chosen = crate::ModelEffort { model: 0, effort: None, speed: None };
-    batch[0].llm = Some(crate::LlmChoice { later: None, account: None, main: chosen, subagents: Box::new([chosen]) });
+    batch[0].llm =
+        Some(crate::LlmChoice { later: None, account: None, main: Some(chosen), subagents: Some(Box::new([chosen])) });
     let held = bytes(&batch);
     let contract =
         Contract::Verdict { choices: Box::new([Verdict { code: 7, fields: Box::new([]), words: 32, followups: 2 }]) };

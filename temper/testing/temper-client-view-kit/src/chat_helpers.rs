@@ -234,7 +234,12 @@ pub fn model_effort(model: &str, effort: Option<&str>) -> c::ModelEffort {
 
 #[must_use]
 pub fn model_choice(model: &str, effort: Option<&str>) -> c::LlmChoice {
-    c::LlmChoice { later: None, account: None, main: model_effort(model, effort), subagents: List::with_capacity(0) }
+    c::LlmChoice {
+        later: None,
+        account: None,
+        main: Some(model_effort(model, effort)),
+        subagents: Some(List::with_capacity(0)),
+    }
 }
 
 #[must_use]

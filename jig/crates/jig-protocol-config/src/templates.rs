@@ -393,8 +393,8 @@ fn priority(document: &Document, at: u32, path: &Path, problems: &mut Problems) 
     Ok(Some(value.ok_or(What::Bound)?))
 }
 
-/// A template's LLM choice: `null` for its charter's default, or a main model and the models its
-/// run's sub-agents may use, each named once (protocol/configuration-templates.md, 1; domain/tasks/README.md, 3).
+/// A template's LLM choice leaves each unnamed member to its charter
+/// (protocol/configuration-templates.md, 1; domain/tasks/models.md, 1).
 fn choice(
     document: &Document,
     at: u32,
@@ -414,7 +414,8 @@ fn choice(
                 Some(mut object) => {
                     let later = choice_models(&mut object, document, &path, models, problems);
                     object.finish(document, &path, problems);
-                    Some(later?)
+                    let later = later?;
+                    if later.main.is_some() || later.subagents.is_some() { Some(later) } else { None }
                 }
                 None => return Err(What::Kind),
             }
@@ -423,6 +424,9 @@ fn choice(
     };
     object.finish(document, path, problems);
     let first = first?;
+    if first.main.is_none() && first.subagents.is_none() && later.is_none() {
+        return Ok(None);
+    }
     Ok(Some(tasks::LlmChoice { account: None, main: first.main, subagents: first.subagents, later }))
 }
 
@@ -434,16 +438,22 @@ fn choice_models(
     models: &[Model],
     problems: &mut Problems,
 ) -> Result<tasks::LlmLater, What> {
-    let main = match object.required(document, b"main", path, problems) {
-        Some(at) => model_effort(document, at, &path.member(b"main"), models, problems),
-        None => None,
+    let main = match object.member(document, b"main") {
+        Some(at) => match model_effort(document, at, &path.member(b"main"), models, problems) {
+            Some(main) => Ok(Some(main)),
+            None => Err(What::Refers),
+        },
+        None => Ok(None),
     };
-    let items = check::list(object, document, b"sub_agents", tasks::MODELS, path, problems);
-    let items = items.ok_or(What::Kind)?;
+    let Some(at) = object.member(document, b"sub_agents") else {
+        return Ok(tasks::LlmLater { main: main?, subagents: None });
+    };
+    let path = path.member(b"sub_agents");
+    let items = report_list(read::list(document, at, tasks::MODELS), &path, problems).ok_or(What::Kind)?;
     let mut subagents = List::<tasks::ModelEffort>::with_capacity(items.len());
     let mut whole = true;
     for (index, at) in items.iter().enumerate() {
-        let path = check::index(&path.member(b"sub_agents"), index);
+        let path = check::index(&path, index);
         let Some(chosen) = model_effort(document, *at, &path, models, problems) else {
             whole = false;
             continue;
@@ -459,10 +469,10 @@ fn choice_models(
             subagents.push(chosen).expect("sub-agents bounded by the list");
         }
     }
-    match main {
-        Some(main) if whole => Ok(tasks::LlmLater { main, subagents: subagents.into_boxed() }),
-        Some(_) | None => Err(What::Refers),
+    if !whole {
+        return Err(What::Refers);
     }
+    Ok(tasks::LlmLater { main: main?, subagents: Some(subagents.into_boxed()) })
 }
 /// One model a template's choice names, with its effort and optional speed
 /// (jig/docs/design/protocol/configuration-templates.md, 1).
@@ -560,10 +570,12 @@ fn charters_models(
     path: &Path,
     problems: &mut Problems,
 ) {
-    if !among(charter, models, choice.main) {
+    if let Some(main) = choice.main
+        && !among(charter, models, main)
+    {
         problems.push(path.member(b"main").member(b"model"), What::Refers);
     }
-    for (index, chosen) in choice.subagents.iter().enumerate() {
+    for (index, chosen) in choice.subagents.as_deref().unwrap_or_default().iter().enumerate() {
         if !among(charter, models, *chosen) {
             problems.push(check::index(&path.member(b"sub_agents"), index).member(b"model"), What::Refers);
         }

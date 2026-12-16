@@ -364,7 +364,12 @@ fn task() -> d::Task {
         instructions: None,
         llm: Some(TaskLlm {
             account: None,
-            first: TaskLlmGroup { main: TaskModel { model: 1, effort: None, speed: None }, subagents: Box::new([]) },
+            first: TaskLlmGroup {
+                main: TaskModel { model: 1, effort: None, speed: None },
+                subagents: Box::new([]),
+                charter_main: false,
+                charter_subagents: false,
+            },
             later: None,
         }),
         kept_account: None,
@@ -651,6 +656,9 @@ fn panel(pull: Option<u64>) -> Box<temper_engine_domain_forge::Document> {
         landing: b"main".as_slice().into(),
         head: Some(HASH),
         pull,
+        direct: false,
+        checks: None,
+        compare: None,
         step: f::PanelStep::Queued { place: 1, ahead: Box::new([]) },
         hold: Some(c::Cause::Repairs),
         wait: None,

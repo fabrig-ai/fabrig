@@ -296,7 +296,7 @@ impl Protocol {
         attempt: (Token, u64, u64),
         ask: temper_protocol_worker_wire::v1::Admit,
     ) -> (u64, engine::Event) {
-        self.ask_worker(attempt, &temper_protocol_worker_wire::v1::Ask::Admit(ask))
+        self.ask_worker(attempt, &temper_protocol_worker_wire::v1::Ask::Admit(Box::new(ask)))
     }
 
     /// Ask with a fresh link number, as the scripted worker before or after a push.

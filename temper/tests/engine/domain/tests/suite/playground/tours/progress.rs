@@ -43,10 +43,14 @@ struct Tour {
 
 impl Tour {
     fn arm(name: &'static [u8], words: &[u8]) -> Self {
+        Self::arm_with_landing_file(name, words, None)
+    }
+
+    fn arm_with_landing_file(name: &'static [u8], words: &[u8], landing_file: Option<&[u8]>) -> Self {
         let demo = fixture();
         let (mut driver, person) = history::history_driver(&demo);
         driver.forge = Some(seeded_peer_with_branches(&demo.story, Some(BRANCHES)));
-        start(&mut driver, person);
+        start_with_landing_file(&mut driver, person, landing_file);
         let project = row(&driver).expect("playground").project.expect("project");
         let answer = apply(&mut driver, &demo, person, project, 110, 110, arm(project, name));
         assert_eq!(answer, engine::ApplicationAnswer::StartTour(TourStart::Started));
@@ -252,7 +256,9 @@ fn a_milestone_tour_follows_only_its_accepted_work() {
 
 #[test]
 fn a_tour_follows_ci_on_the_goals_own_change() {
-    let mut tour = Tour::arm(MILESTONE, COMMENTS);
+    const RULE: &[u8] = b"[[rules]]\npattern = { segments = ['branch'], last = 'open', value = '' }\n\
+        enforce = true\nci = true\nup_to_date = true\npull_request = true\n";
+    let mut tour = Tour::arm_with_landing_file(MILESTONE, COMMENTS, Some(RULE));
     history::connect_worker(&mut tour.driver, SLOTS);
     let (milestone, [pins, _]) = accept_comments(&mut tour);
     let task = arrival::start_change(&mut tour.driver, pins, 1, "recipe", DRAW_PINS);

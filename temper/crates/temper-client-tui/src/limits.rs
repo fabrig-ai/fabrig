@@ -166,17 +166,26 @@ pub fn for_columns(domain: &Domain, view: &skein_ui::Limits, field: u32, columns
         .checked_add(path)?;
     let copy = copy_room(domain, &forge, u32::from(columns))?;
     let delegates = delegate_room(domain, u32::from(columns))?;
+    let change_rows = 16_u32
+        .checked_add(temper_client_protocol_wire::GATES)?
+        .checked_add(crate::view::change::APPROVAL_ROWS)?
+        .checked_add(crate::view::change::FILE_ROWS)?
+        .checked_add(temper_client_protocol_wire::v1::CEILINGS.verifying_tiers)?;
+    let change_nodes = change_rows.checked_mul(2)?.checked_add(2)?;
+    let change_row = crate::view::change::ROW_BYTES.checked_add(3)?;
+    let change_text = change_rows.checked_mul(change_row)?.checked_add(foot_text)?.checked_add(own)?;
     let screens = skein_ui::Limits {
         // Signing in: Page, Main, ten pairs of blocks and text leaves,
         // the field, ContentInfo and its paragraph and status text pairs.
-        nodes,
+        nodes: nodes.max(change_nodes.checked_add(foot_nodes)?),
         // Welcome's Forge item can contain two refusal paragraphs with text leaves.
         depth: 10,
-        text_per_node: field.max(file_field).max(line).max(most).max(project_item).max(path),
+        text_per_node: field.max(file_field).max(line).max(most).max(project_item).max(path).max(change_row),
         text_bytes: signing
+            .max(change_text)
             .max(launchpad.checked_add(own)?.checked_add(foot_text)?.checked_add(line.checked_mul(note_lines)?)?),
         styles_per_node: 2,
-        patches: nodes.checked_mul(4)?,
+        patches: nodes.max(change_nodes.checked_add(foot_nodes)?).checked_mul(4)?,
         // /waiting and /send each add a command binding.
         bindings: 16_u32.max(choices).max(projects),
         ..skein_ui::Limits::EMPTY

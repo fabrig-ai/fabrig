@@ -6,7 +6,12 @@ const OPEN: Flags = Flags { conversation: true, ended_by: EndedBy::Requester, ..
 const RESULT_CHAT: Flags = Flags { conversation: true, ..Flags::PLAIN };
 
 fn choice(model: u8, effort: Option<u8>) -> LlmChoice {
-    LlmChoice { later: None, account: None, main: ModelEffort { model, effort, speed: None }, subagents: Box::new([]) }
+    LlmChoice {
+        later: None,
+        account: None,
+        main: Some(ModelEffort { model, effort, speed: None }),
+        subagents: Some(Box::new([])),
+    }
 }
 
 fn listening(flags: Flags) -> World {
@@ -107,9 +112,9 @@ fn each_amended_choice_keeps_its_names_at_that_decision() {
     const STANDARD: &[u8] = b"standard";
     let mut w = listening(OPEN);
     let mut first = choice(FIRST_MODEL, Some(HIGH));
-    first.main.speed = Some(skein_lib::Name::from_checked(STANDARD).unwrap());
+    first.main.as_mut().unwrap().speed = Some(skein_lib::Name::from_checked(STANDARD).unwrap());
     first.account = Some(PREFERENCE);
-    first.subagents = Box::new([choice(SECOND_MODEL, None).main]);
+    first.subagents = Some(Box::new([choice(SECOND_MODEL, None).main.unwrap()]));
     amend(&mut w, first, None);
     amend(&mut w, choice(SECOND_MODEL, None), None);
 
@@ -119,14 +124,14 @@ fn each_amended_choice_keeps_its_names_at_that_decision() {
         [
             Some(&tasks::DecidedLlm {
                 account: Some(PREFERENCE),
-                main: decided_model(b"model-0", Some(b"high"), Some(STANDARD)),
-                subagents: Box::new([decided_model(b"model-1", None, None)]),
+                main: Some(decided_model(b"model-0", Some(b"high"), Some(STANDARD))),
+                subagents: Some(Box::new([decided_model(b"model-1", None, None)])),
                 later: None,
             }),
             Some(&tasks::DecidedLlm {
                 account: None,
-                main: decided_model(b"model-1", None, None),
-                subagents: Box::default(),
+                main: Some(decided_model(b"model-1", None, None)),
+                subagents: Some(Box::default()),
                 later: None,
             }),
         ]
@@ -248,7 +253,7 @@ fn a_new_effort_alone_is_a_new_choice() {
 #[test]
 fn a_subagents_model_is_part_of_the_choice() {
     let mut next = choice(0, Some(0));
-    next.subagents = Box::new([ModelEffort { model: 1, effort: None, speed: None }]);
+    next.subagents = Some(Box::new([ModelEffort { model: 1, effort: None, speed: None }]));
     changed_choice(next);
 }
 

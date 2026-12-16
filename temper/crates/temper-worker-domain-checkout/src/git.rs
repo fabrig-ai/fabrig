@@ -433,6 +433,7 @@ pub enum Done {
     },
     /// Complete raw messages, or none if the count or total byte bound was exceeded.
     CommitMessages {
+        base: Commit,
         messages: Option<Box<[Box<[u8]>]>>,
     },
     /// The local upstream contribution query.
@@ -463,6 +464,7 @@ pub enum Done {
     },
     /// `FinishHook`: relation and the deliver entry's object id in the checked tree.
     FinishHook {
+        present: bool,
         finish: crate::FinishHook,
         hook: Option<Box<[u8]>>,
     },

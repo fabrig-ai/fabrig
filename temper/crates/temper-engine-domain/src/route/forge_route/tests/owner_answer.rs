@@ -135,6 +135,29 @@ fn act(domain: &mut Domain, env: &Env<Limits>, key: u8, op: Op, refused: bool) {
 }
 
 #[test]
+fn a_direct_approval_refuses_both_a_service_and_a_person_of_another_role() {
+    let (mut domain, env) = fixture(true);
+    let mut row = domain.forge.change(CHANGE).unwrap().clone();
+    row.direct = true;
+    let ask = row.owner_ask.take().unwrap();
+    let key = forge::ApprovalKey { scope: PROJECT, rule: 2, role: people::Role::Maintainer.number() };
+    row.direct_approvals = Some(Box::new(forge::DirectApprovals {
+        head: HEAD,
+        asks: Box::new([forge::RuleApprovalAsk { key, ask }]),
+        ..forge::DirectApprovals::default()
+    }));
+    restore_forge(&mut domain, &env, forge::Stored::Change(Box::new(row)));
+    for (role, kind, key) in
+        [(people::Role::Maintainer, people::Kind::Service, 1), (people::Role::Owner, people::Kind::Person, 3)]
+    {
+        roster(&mut domain, &env, role, kind);
+        act(&mut domain, &env, key, take(), true);
+        let op = approve(&domain);
+        act(&mut domain, &env, key + 1, op, true);
+    }
+}
+
+#[test]
 fn a_linked_ask_screens_take_and_answer_against_the_current_person_owner() {
     let (mut domain, mut env) = fixture(true);
     roster(&mut domain, &env, people::Role::Maintainer, people::Kind::Person);

@@ -105,7 +105,7 @@ force; under the stock, what it takes for a home whose tree holds no
   at the same `number` can't both be given; the held words read, and
   the draft names no charters among what the stock gives.
 - **Rules by path and path sets:** the stock ways', recorded at each
-  change's start (`../ways/README.md`, 3 and 9).
+  change's start (`../ways/values.md`, 1, and `../ways/README.md`, 9).
 - **The delivery hook's hint:** none (`temper-dir.md`, 3).
 - **The landing:** the project's landing rules, how it lands and the
   owners' sign-off, as for a home holding no `.temper/`

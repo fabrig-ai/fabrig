@@ -2,8 +2,8 @@
 use super::{Holding, Next, PrepareStep, Tips, borrowed, failure, nth, place, pre_merge, tips_mut};
 use crate::{
     Candidate, CandidateMember, CandidateSpec, Combination, HookBudget, HookKind, Left, MemberConflict, Repository,
-    Start,
-    git::{Commit, Done, Into, Op, Place, Trees, Want},
+    Start, combine,
+    git::{Commit, Done, Into, Op, Trees, Want},
 };
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, len_u64};
@@ -36,6 +36,7 @@ pub(super) fn new(repositories: &[Repository]) -> Option<Box<Stack>> {
         | Start::Head { .. }
         | Start::Write { .. }
         | Start::PublishWays { .. }
+        | Start::Land
         | Start::Replay { .. }
         | Start::Commit { .. }
         | Start::Saved { .. }
@@ -74,9 +75,7 @@ pub(super) enum Step {
     Base,
     Checkout,
     Merge,
-    Brings,
-    Message,
-    Commit { squash: bool },
+    Combine(combine::Step),
     Existing,
     SameTree,
     Parent,
@@ -141,9 +140,7 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
                 | Step::Member
                 | Step::Checkout
                 | Step::Merge
-                | Step::Brings
-                | Step::Message
-                | Step::Commit { .. }
+                | Step::Combine(_)
                 | Step::Advance
                 | Step::MainCheckout
                 | Step::MainMerge
@@ -171,9 +168,7 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
                 | Step::Upstream
                 | Step::Base
                 | Step::Merge
-                | Step::Brings
-                | Step::Message
-                | Step::Commit { .. }
+                | Step::Combine(_)
                 | Step::Existing
                 | Step::SameTree
                 | Step::Parent
@@ -196,35 +191,14 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
         Step::HookMerge { trees } => {
             Op::Merge { at, theirs: stack.parent, trees, identity: spec.identity, account: spec.account }
         }
-        Step::Brings => Op::Brings {
-            at,
-            head: member(holding, repository).head,
-            base: request.base,
-            upstream: request.upstream.expect("upstream step"),
-        },
-        Step::Message => Op::Message { at, commit: member(holding, repository).head },
-        Step::Commit { squash } => commit_op(holding, repository, at, squash),
-    }
-}
-
-fn commit_op(holding: &Holding, repository: u32, at: Place, squash: bool) -> Op {
-    let stack = stack(holding);
-    let member = member(holding, repository);
-    let title = if squash {
-        stack.squash_with_head_trailers.as_ref().unwrap_or(&member.squash_message)
-    } else {
-        &member.message
-    };
-    Op::Commit {
-        at,
-        parent: stack.parent,
-        merging: if squash { None } else { Some(member.head) },
-        always: true,
-        title: title.clone(),
-        body: Box::new([]),
-        identity: nth(holding, repository).identity,
-        snapshot: None,
-        staged: stack.conflict.is_some(),
+        Step::Combine(step) => combine::op(
+            step,
+            (at, spec.identity),
+            member(holding, repository),
+            (request.base, stack.parent, request.upstream),
+            stack.squash_with_head_trailers.as_deref(),
+            stack.conflict.is_some(),
+        ),
     }
 }
 
@@ -323,9 +297,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Member
             | Step::Checkout
             | Step::Merge
-            | Step::Brings
-            | Step::Message
-            | Step::Commit { .. }
+            | Step::Combine(_)
             | Step::Advance
             | Step::MainCheckout
             | Step::MainMerge
@@ -370,9 +342,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Upstream
             | Step::Base
             | Step::Merge
-            | Step::Brings
-            | Step::Message
-            | Step::Commit { .. }
+            | Step::Combine(_)
             | Step::HookMerge { .. }
             | Step::MainMerge => unreachable!("checkout terminal"),
         },
@@ -387,29 +357,26 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Upstream
             | Step::Base
             | Step::Checkout
-            | Step::Brings
-            | Step::Message
-            | Step::Commit { .. }
+            | Step::Combine(_)
             | Step::Advance
             | Step::MainCheckout
             | Step::HookCheckout
             | Step::Restore => unreachable!("merge terminal"),
         },
         Done::Brings { brings } => {
-            assert_eq!(step, Step::Brings, "contribution terminal");
-            commit_member(holding, repository, !brings)
+            assert_eq!(step, Step::Combine(combine::Step::Brings), "contribution terminal");
+            next(repository, Step::Combine(combine::after_brings(member(holding, repository), brings)))
         }
         Done::Message { message } => {
-            assert!(step == Step::Message, "message terminal");
+            assert_eq!(step, Step::Combine(combine::Step::Message), "message terminal");
             if let Some(message) = message {
-                let squash = &member(holding, repository).squash_message;
-                let composed = temper_protocol_member_message::with_head_trailers(squash, &message);
+                let composed = combine::message(member(holding, repository), &message);
                 stack_mut(holding).squash_with_head_trailers = Some(composed);
             }
-            next(repository, Step::Commit { squash: true })
+            next(repository, Step::Combine(combine::Step::Commit { squash: true }))
         }
         Done::Committed { commit } => {
-            let Step::Commit { squash } = step else { unreachable!("commit terminal") };
+            let Step::Combine(combine::Step::Commit { squash }) = step else { unreachable!("commit terminal") };
             let member = member(holding, repository).number;
             let stack = stack_mut(holding);
             stack.squash_with_head_trailers = None;
@@ -423,8 +390,10 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
                 if branch { classified(holding, repository) } else { next(repository, Step::MainCheckout) }
             }
             Step::HookMerge { .. } => pre_merge::check_hook(repository, HookKind::Merge, merge_hook_conflicted),
-            Step::Commit { .. } if stack(holding).conflict.is_some() => left(holding, repository, Some(Left::Failed)),
-            Step::Commit { .. } => Next::Failed(crate::Failure::Transient),
+            Step::Combine(combine::Step::Commit { .. }) if stack(holding).conflict.is_some() => {
+                left(holding, repository, Some(Left::Failed))
+            }
+            Step::Combine(combine::Step::Commit { .. }) => Next::Failed(crate::Failure::Transient),
             Step::Existing
             | Step::SameTree
             | Step::Parent
@@ -433,8 +402,7 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Step::Upstream
             | Step::Base
             | Step::Checkout
-            | Step::Brings
-            | Step::Message
+            | Step::Combine(combine::Step::Brings | combine::Step::Message)
             | Step::Advance
             | Step::MainCheckout
             | Step::HookCheckout
@@ -476,20 +444,10 @@ pub(super) fn left(holding: &mut Holding, repository: u32, reason: Option<Left>)
 }
 
 pub(super) fn combined_next(holding: &Holding, repository: u32) -> Next {
-    let squash = member(holding, repository).squash;
-    if squash && request(holding, repository).upstream.is_some() {
-        next(repository, Step::Brings)
-    } else {
-        commit_member(holding, repository, squash)
-    }
-}
-
-fn commit_member(holding: &Holding, repository: u32, squash: bool) -> Next {
-    if squash && member(holding, repository).head_trailers {
-        next(repository, Step::Message)
-    } else {
-        next(repository, Step::Commit { squash })
-    }
+    next(
+        repository,
+        Step::Combine(combine::after_merge(member(holding, repository), request(holding, repository).upstream)),
+    )
 }
 
 fn finish_member(holding: &mut Holding, repository: u32, reuse: bool) -> Next {

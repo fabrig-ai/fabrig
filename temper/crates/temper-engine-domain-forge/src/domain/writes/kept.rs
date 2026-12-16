@@ -213,6 +213,7 @@ mod tests {
         outputs(&mut d, ForgeEvent::Change { row });
         let entries = Box::new([
             Written {
+                delivery: None,
                 order: 1,
                 operation: Operation::Push { before: Some(OLDER), after: PIN },
                 sender: SENDER,
@@ -220,6 +221,7 @@ mod tests {
                 copy: None,
             },
             Written {
+                delivery: None,
                 order: 2,
                 operation: Operation::Update { pull: 1, before: PIN, base: OLDER, after: None },
                 sender: SENDER,

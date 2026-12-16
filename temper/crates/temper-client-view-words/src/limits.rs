@@ -28,6 +28,11 @@ impl Limits {
         let follows_nodes = follows_boxes.checked_mul(24)?.checked_add(receiving.rows.checked_mul(7)?)?;
         let follows_text = follows_boxes.checked_mul(8)?.checked_mul(follows_phrase)?;
         let wire = temper_client_protocol_wire::v1::CEILINGS;
+        // A direct change draws the named paths whole. They come from one
+        // admitted panel; the finish check and the omission each take a paragraph and text.
+        let comparison_bytes = u32::try_from(receiving.document_bytes).ok()?;
+        let comparison_path = comparison_bytes.min(wire.compare_files_item);
+        let comparison_nodes = wire.compare_files.checked_mul(2)?.checked_add(4)?;
         // A tag (2) and dialog, with the larger of the step list and
         // the arrival list. A row is an item, two named texts and a button
         // at most. The dialog's fixed room includes its footer and refusal.
@@ -297,7 +302,8 @@ impl Limits {
             .checked_add(window_nodes.checked_add(live_nodes)?.max(output_nodes))?
             .checked_add(document)?
             .checked_add(home_nodes)?
-            .checked_add(guide)?;
+            .checked_add(guide)?
+            .checked_add(comparison_nodes)?;
         let tree = skein_ui::Limits {
             nodes,
             depth: receiving.rows.checked_add(34)?,
@@ -309,6 +315,7 @@ impl Limits {
                 .max(turn.checked_mul(2)?)
                 .max(builder_name)
                 .max(offer_answer)
+                .max(comparison_path)
                 .max(
                     temper_client_protocol_wire::v1::CEILINGS
                         .deployment_answer_program_login_some
@@ -318,7 +325,9 @@ impl Limits {
             // Whole builder names are held once per document row.
             text_bytes: text_bytes
                 .checked_add(receiving.rows.checked_mul(builder_name)?)?
-                .checked_add(guide.checked_mul(text)?)?,
+                .checked_add(guide.checked_mul(text)?)?
+                .checked_add(comparison_bytes)?
+                .checked_add(text.checked_mul(4)?)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
             drawing_bytes: 2048_u32.max(crate::paths::DATA).max(crate::rail::DATA),
             scene_marks: skein_ui::flow::marks(24)?.max(crate::paths::MARKS).max(crate::rail::MARKS),

@@ -33,3 +33,15 @@ pub struct ShortApproval {
     pub counted: Box<[crate::Reviewer]>,
     pub sets: u8,
 }
+
+/// The project membership roles' names (temper/docs/design/domain/forge/change/direct.md, 5).
+#[must_use]
+pub fn role_name(number: u32) -> Box<[u8]> {
+    match number {
+        0 => Box::from(b"owner".as_slice()),
+        1 => Box::from(b"maintainer".as_slice()),
+        2 => Box::from(b"member".as_slice()),
+        3 => Box::from(b"observer".as_slice()),
+        4.. => skein_lib::bytes::concat(&[b"role ", skein_lib::Decimal::of(u64::from(number)).as_bytes()]),
+    }
+}

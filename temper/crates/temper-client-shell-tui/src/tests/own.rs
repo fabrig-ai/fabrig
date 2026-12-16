@@ -406,12 +406,12 @@ fn pickers_with_current_values() -> Host {
         template: jig_client::shapes::CHAT,
         choice: w::LlmChoice {
             account: None,
-            main: w::ModelEffort {
+            main: Some(w::ModelEffort {
                 model: b"model".as_slice().into(),
                 effort: Some(b"high".as_slice().into()),
                 speed: Some(b"fast".as_slice().into()),
-            },
-            subagents: List::with_capacity(0),
+            }),
+            subagents: Some(List::with_capacity(0)),
             later: None,
         },
     }]));
@@ -480,8 +480,8 @@ fn a_model_without_efforts_returns_to_the_box() {
     assert_eq!(host.root.pages().listing(), None);
     let me = host.root.pages().me(host.root.client()).unwrap();
     let choice = host.root.pages().choice().chosen(me).unwrap();
-    assert_eq!(choice.main.model.bytes(), b"plain");
-    assert!(choice.main.effort.is_none());
+    assert_eq!(choice.main.as_ref().unwrap().model.bytes(), b"plain");
+    assert!(choice.main.as_ref().unwrap().effort.is_none());
 }
 
 pub(super) fn picker_speed(name: &[u8]) -> w::SettingSpeed {

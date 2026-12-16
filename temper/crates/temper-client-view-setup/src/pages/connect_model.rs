@@ -929,8 +929,9 @@ fn facts(b: &mut Builder, root: &Domain, w: &Words, way: Way) {
     if let Some(project) = root.pages().project()
         && let Some(template) = jig_client::shapes::template(me, project, jig_client::shapes::CHAT)
         && let Some(choice) = &template.llm
+        && let Some(main) = &choice.main
     {
-        pair(b, w, W::ReadyModel, &crate::words::shown(choice.main.model.bytes(), w));
+        pair(b, w, W::ReadyModel, &crate::words::shown(main.model.bytes(), w));
     }
     pair(
         b,

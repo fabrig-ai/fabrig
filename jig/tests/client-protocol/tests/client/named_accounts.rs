@@ -63,8 +63,8 @@ fn choice(account: u32) -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account: Some(account),
-        main: c::ModelEffort { model: text(b"scripted"), effort: Some(text(b"high")), speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: text(b"scripted"), effort: Some(text(b"high")), speed: None }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 fn prepared() -> (Story, u64, (u32, u32), (u32, u32)) {

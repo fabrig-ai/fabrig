@@ -20,7 +20,7 @@ fn amend_sends_only_the_main_choice_change() {
 fn amend_sends_the_named_effort() {
     let (root, call) = f::send_choice_amend(f::MODEL_AMEND, f::choice_task(c::Admission::Allowed));
     let c::Ask::Amend { change, .. } = f::act_ask(&root, call) else { panic!("amend") };
-    assert_eq!(change.llm.as_ref().expect("choice").main.effort, Some(f::act_text(f::EFFORT_NAME)));
+    assert_eq!(change.llm.as_ref().expect("choice").main.as_ref().unwrap().effort, Some(f::act_text(f::EFFORT_NAME)));
 }
 const AMEND: &[&str] = &["task", "amend", "41", "--rev", "7", "because"];
 
@@ -37,18 +37,18 @@ fn amend_sends_speeds_in_a_main_replacement_or_a_subagent_edit() {
         }
         let mut task = f::choice_task(c::Admission::Allowed);
         let choice = task.llm.as_mut().unwrap();
-        choice.main.speed = Some(f::act_text(b"standard"));
+        choice.main.as_mut().unwrap().speed = Some(f::act_text(b"standard"));
         let mut plain = f::model_effort(b"plain-model", None);
         plain.speed = Some(f::act_text(b"standard"));
-        let mut other = choice.subagents.get(0).unwrap().clone();
+        let mut other = choice.subagents.as_ref().unwrap().get(0).unwrap().clone();
         other.speed = Some(f::act_text(b"ultrafast"));
-        choice.subagents = List::from_boxed(Box::new([plain, other]));
+        choice.subagents = Some(List::from_boxed(Box::new([plain, other])));
         let mut expected = choice.clone();
         if main {
-            expected.main = f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME));
-            expected.main.speed = Some(f::act_text(b"fast"));
+            expected.main = Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)));
+            expected.main.as_mut().unwrap().speed = Some(f::act_text(b"fast"));
         } else {
-            expected.subagents.get_mut(0).unwrap().speed = Some(f::act_text(b"fast"));
+            expected.subagents.as_mut().unwrap().get_mut(0).unwrap().speed = Some(f::act_text(b"fast"));
         }
 
         let argv = f::extended(AMEND, flags);
@@ -93,8 +93,8 @@ fn amend_can_start_a_task_choice() {
         Some(c::LlmChoice {
             later: None,
             account: None,
-            main: f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME)),
-            subagents: List::with_capacity(0),
+            main: Some(f::model_effort(f::MODEL_NAME, Some(f::EFFORT_NAME))),
+            subagents: Some(List::with_capacity(0)),
         })
     );
 }
@@ -392,7 +392,7 @@ fn amend_sends_no_effort_for_an_effortless_model() {
     let (root, call) = f::send_choice_amend(f::EFFORTLESS_AMEND, f::choice_task(c::Admission::Allowed));
     let c::Ask::Amend { change, .. } = f::act_ask(&root, call) else { panic!("amend") };
     let mut expected = f::prior_choice();
-    expected.main = f::model_effort(f::EFFORTLESS_MODEL_NAME, None);
+    expected.main = Some(f::model_effort(f::EFFORTLESS_MODEL_NAME, None));
     assert_eq!(change.llm, Some(expected));
 }
 #[test]

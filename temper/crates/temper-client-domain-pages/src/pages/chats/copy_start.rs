@@ -147,21 +147,7 @@ pub(in crate::pages) fn send(
     if !has_words(words) || !choice.valid(me) {
         return None;
     }
-    let llm = match choice.start_choice(me, project, jig_client::shapes::CHAT, accounts) {
-        Some(choice) => Some(w::WorkLlm {
-            model: Some(choice.main.model.bytes().into()),
-            effort: match &choice.main.effort {
-                Some(effort) => Some(effort.bytes().into()),
-                None => None,
-            },
-            speed: match &choice.main.speed {
-                Some(speed) => Some(speed.bytes().into()),
-                None => None,
-            },
-            account: choice.account,
-        }),
-        None => None,
-    };
+    let llm = work_llm(choice.start_choice(me, project, jig_client::shapes::CHAT, accounts));
     let work = w::StartChat {
         project,
         words: words.into(),
@@ -175,6 +161,23 @@ pub(in crate::pages) fn send(
     let key = Key { asker: Owner::Pages.asker(), number: *serial };
     out.push(Request::Client(jig_client::Event::Send { key, name: None, request }));
     Some(key)
+}
+
+fn work_llm(choice: Option<c::LlmChoice>) -> Option<w::WorkLlm> {
+    let choice = choice?;
+    let main = choice.main?;
+    Some(w::WorkLlm {
+        model: Some(main.model.bytes().into()),
+        effort: match &main.effort {
+            Some(effort) => Some(effort.bytes().into()),
+            None => None,
+        },
+        speed: match &main.speed {
+            Some(speed) => Some(speed.bytes().into()),
+            None => None,
+        },
+        account: choice.account,
+    })
 }
 
 #[expect(clippy::disallowed_methods, reason = "the composer reads text for Unicode whitespace before submitting it")]

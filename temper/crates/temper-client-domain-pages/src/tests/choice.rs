@@ -13,8 +13,8 @@ fn choice(model: &[u8]) -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account: Some(7),
-        main: c::ModelEffort { model: fixtures::acts::text(model), effort: None, speed: None },
-        subagents: List::with_capacity(0),
+        main: Some(c::ModelEffort { model: fixtures::acts::text(model), effort: None, speed: None }),
+        subagents: Some(List::with_capacity(0)),
     }
 }
 fn me() -> c::Me {
@@ -107,7 +107,7 @@ const HIGH: &[u8] = b"high";
 fn high_choice(model: &[u8]) -> c::LlmChoice {
     let mut choice = choice(model);
     choice.account = None;
-    choice.main.effort = Some(fixtures::acts::text(HIGH));
+    choice.main.as_mut().unwrap().effort = Some(fixtures::acts::text(HIGH));
     choice
 }
 
@@ -229,6 +229,141 @@ fn copy_creation_pins_the_preview_and_selected_account() {
     }
 }
 
+fn model_effort(model: &[u8], effort: Option<&[u8]>) -> c::ModelEffort {
+    let effort = match effort {
+        Some(effort) => Some(fixtures::acts::text(effort)),
+        None => None,
+    };
+    c::ModelEffort { model: fixtures::acts::text(model), effort, speed: None }
+}
+
+fn subagents(model: &[u8]) -> List<c::ModelEffort> {
+    List::from_boxed(Box::new([model_effort(model, None)]))
+}
+
+fn me_with_charter_fill(template: u32) -> c::Me {
+    let mut me = preview_accounts(&[PRIMARY_ACCOUNT, OTHER_ACCOUNT]);
+    let project = me.projects.get_mut(0).unwrap();
+    let first = project.models.get_mut(0).unwrap();
+    first.name = fixtures::acts::text(b"m1");
+    first.speeds = List::from_boxed(Box::new([speed(b"fast", 2)]));
+    project.defaults = List::from_boxed(Box::new([c::MeDefault {
+        template,
+        choice: c::LlmChoice {
+            account: None,
+            main: Some(model_effort(b"m1", Some(HIGH))),
+            subagents: Some(subagents(b"m2")),
+            later: Some(c::LlmLater {
+                main: Some(model_effort(b"m1", Some(b"medium"))),
+                subagents: Some(List::with_capacity(0)),
+            }),
+        },
+    }]));
+    me
+}
+
+fn asking_page(me: &c::Me) -> fixtures::chats::Page {
+    fixtures::chats::Page::new(me.clone(), crate::Address::Ask { project: PROJECT })
+}
+
+fn ask_choice(page: &fixtures::chats::Page, me: &c::Me) -> Option<c::LlmChoice> {
+    let asks = start_ask(page.pages.choice(), me, Some(&account_sources(false, true)));
+    let [c::Ask::Create { project: PROJECT, tasks }] = asks.as_ref() else { panic!("one Ask temper create") };
+    let [task] = tasks.as_slice() else { panic!("one Ask temper task") };
+    task.llm.clone()
+}
+
+fn pinned_ask_main() -> c::LlmChoice {
+    c::LlmChoice {
+        account: Some(OTHER_ACCOUNT),
+        main: Some(model_effort(b"m1", Some(HIGH))),
+        subagents: None,
+        later: None,
+    }
+}
+
+#[test]
+fn ask_creation_leaves_preview_members_to_the_charter() {
+    let me = me_with_charter_fill(ASKING_TEMPLATE);
+    let page = asking_page(&me);
+    assert_eq!(ask_choice(&page, &me), Some(pinned_ask_main()));
+}
+
+fn ask_with_configured_subagents(later: Option<c::LlmLater>) -> c::Me {
+    let mut me = me_with_charter_fill(ASKING_TEMPLATE);
+    let named = c::LlmChoice { account: None, main: None, subagents: Some(subagents(b"m3")), later };
+    configure(&mut me, ASKING_TEMPLATE, Some(named));
+    me
+}
+
+#[test]
+fn ask_creation_keeps_members_the_template_names() {
+    let later = Some(c::LlmLater { main: Some(model_effort(b"m3", None)), subagents: None });
+    let me = ask_with_configured_subagents(later.clone());
+    let page = asking_page(&me);
+    let expected = c::LlmChoice { subagents: Some(subagents(b"m3")), later, ..pinned_ask_main() };
+    assert_eq!(ask_choice(&page, &me), Some(expected));
+}
+
+#[test]
+fn a_template_without_main_previews_the_resolved_main() {
+    let me = ask_with_configured_subagents(None);
+    let page = asking_page(&me);
+    let shown = page.pages.choice().chosen(&me).expect("resolved preview");
+    assert_eq!(shown.main, Some(model_effort(b"m1", Some(HIGH))));
+}
+
+#[test]
+fn ask_creation_uses_the_persons_named_members() {
+    let me = ask_with_configured_subagents(None);
+    let mut page = asking_page(&me);
+    let chosen = c::LlmChoice {
+        account: None,
+        subagents: Some(subagents(b"m4")),
+        later: Some(c::LlmLater { main: None, subagents: Some(List::with_capacity(0)) }),
+        ..pinned_ask_main()
+    };
+    page.pages.choice.picked = true;
+    page.pages.choice.requested = Some(chosen.clone());
+    assert_eq!(ask_choice(&page, &me), Some(c::LlmChoice { account: Some(OTHER_ACCOUNT), ..chosen }));
+}
+
+#[test]
+fn picker_edits_do_not_name_preview_filled_members() {
+    let me = ask_with_configured_subagents(None);
+    for (act, main) in [
+        (Act::Model { index: 1, account: None }, model_effort(OPUS, Some(HIGH))),
+        (Act::Effort { index: 0 }, model_effort(b"m1", Some(b"low"))),
+        (
+            Act::Speed { index: Some(0) },
+            c::ModelEffort { speed: Some(fixtures::acts::text(b"fast")), ..model_effort(b"m1", Some(HIGH)) },
+        ),
+    ] {
+        let mut page = asking_page(&me);
+        page.pages.choice.edit(&me, Some(&account_sources(false, true)), act);
+        let expected = c::LlmChoice { main: Some(main), subagents: Some(subagents(b"m3")), ..pinned_ask_main() };
+        assert_eq!(ask_choice(&page, &me), Some(expected));
+    }
+}
+
+#[test]
+fn new_chat_sends_only_the_shown_main_and_account() {
+    let mut me = me_with_charter_fill(CHAT);
+    let shown = &mut me.projects.get_mut(0).unwrap().defaults.get_mut(0).unwrap().choice;
+    shown.main.as_mut().unwrap().speed = Some(fixtures::acts::text(b"fast"));
+    let page = fixtures::chats::Page::new(me.clone(), crate::Address::NewChat);
+    let start = start_test_copy(page.pages.choice(), &me, Some(&account_sources(false, true)));
+    assert_eq!(
+        start.llm,
+        Some(w::WorkLlm {
+            model: Some(b"m1".as_slice().into()),
+            effort: Some(HIGH.into()),
+            speed: Some(b"fast".as_slice().into()),
+            account: Some(OTHER_ACCOUNT),
+        })
+    );
+}
+
 #[test]
 fn a_copy_start_without_a_model_sends_no_choice() {
     assert_eq!(start_test_copy(&draft(), &me(), None).llm, None);
@@ -260,18 +395,21 @@ fn home_and_new_chat_preview_chat_while_ask_previews_ask() {
 
 #[test]
 fn home_ask_without_a_pick_takes_asks_preview() {
-    for intent in [None, Some(high_choice(OPUS))] {
+    for (intent, expected) in
+        [(None, c::LlmChoice { subagents: None, ..high_choice(OPUS) }), (Some(high_choice(OPUS)), high_choice(OPUS))]
+    {
         let mut me = me_with_previews();
         configure(&mut me, CHAT, Some(high_choice(SOL)));
-        configure(&mut me, ASKING_TEMPLATE, intent.clone());
-        assert_eq!(home_ask(me, None).llm, Some(high_choice(OPUS)));
+        configure(&mut me, ASKING_TEMPLATE, intent);
+        assert_eq!(home_ask(me, None).llm, Some(expected));
     }
 }
 
 #[test]
 fn home_ask_uses_a_pick_even_on_the_default_row() {
     for (index, model) in [(0, SOL), (1, OPUS)] {
-        assert_eq!(home_ask(me_with_previews(), Some(index)).llm, Some(high_choice(model)));
+        let expected = c::LlmChoice { subagents: None, ..high_choice(model) };
+        assert_eq!(home_ask(me_with_previews(), Some(index)).llm, Some(expected));
     }
 }
 
@@ -287,13 +425,13 @@ fn a_main_model_edit_preserves_the_remaining_choice() {
     let me = with_models(fixtures::chats::asking_me());
     let mut draft = template_draft(ASKING_TEMPLATE);
     let mut original = choice(b"first");
-    original.main.speed = Some(fixtures::acts::text(b"fast"));
-    original.subagents = List::with_capacity(1);
-    original.subagents.push(original.main.clone()).unwrap();
+    original.main.as_mut().unwrap().speed = Some(fixtures::acts::text(b"fast"));
+    original.subagents = Some(List::with_capacity(1));
+    original.subagents.as_mut().unwrap().push(original.main.clone().unwrap()).unwrap();
     draft.reset(draft.context, Some(&original));
     draft.edit(&me, None, Act::Model { index: 1, account: None });
-    original.main.speed = None;
-    original.main.model = fixtures::acts::text(b"second");
+    original.main.as_mut().unwrap().speed = None;
+    original.main.as_mut().unwrap().model = fixtures::acts::text(b"second");
     original.account = None;
     let asks = start_ask(&draft, &me, None);
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
@@ -324,7 +462,7 @@ fn amended(mut draft: Draft, task: &c::Task) -> Queue<crate::pages::Request> {
 #[test]
 fn a_missing_required_effort_prevents_start() {
     let (me, mut draft) = effort_draft();
-    draft.requested.as_mut().unwrap().main.effort = None;
+    draft.requested.as_mut().unwrap().main.as_mut().unwrap().effort = None;
     assert!(suggest(&draft, &me, b"Hello").is_empty());
 }
 #[test]
@@ -444,8 +582,7 @@ fn ask_temper_pins_its_preview_to_the_default_account() {
     let draft = template_draft(ASKING_TEMPLATE);
     let asks = start_ask(&draft, &me, Some(&account_sources(false, true)));
     let [c::Ask::Create { tasks, .. }] = asks.as_ref() else { panic!("create") };
-    let mut expected = high_choice(OPUS);
-    expected.account = Some(OTHER_ACCOUNT);
+    let expected = c::LlmChoice { account: Some(OTHER_ACCOUNT), subagents: None, ..high_choice(OPUS) };
     assert_eq!(tasks.get(0).unwrap().llm, Some(expected));
 }
 
@@ -518,7 +655,7 @@ fn a_tasks_unoffered_choice_stays_valid() {
 fn preview(me: &mut c::Me, model: &[u8], effort: Option<&[u8]>) {
     let mut chosen = choice(model);
     chosen.account = None;
-    chosen.main.effort = match effort {
+    chosen.main.as_mut().unwrap().effort = match effort {
         Some(effort) => Some(fixtures::acts::text(effort)),
         None => None,
     };
@@ -590,7 +727,7 @@ fn one_press_on_a_task_sends_one_amendment() {
     let asks = fixtures::acts::sent(&mut out);
     let [c::Ask::Amend { task: number, change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
     assert_eq!(*number, task.chip.task);
-    assert_eq!(change.llm.as_ref().unwrap().main.model.bytes(), b"second");
+    assert_eq!(change.llm.as_ref().unwrap().main.as_ref().unwrap().model.bytes(), b"second");
 }
 const PRIMARY_ACCOUNT: u32 = 1;
 const OTHER_ACCOUNT: u32 = 3;
@@ -711,7 +848,7 @@ fn allowed_chat_rows_amend_by_their_original_index() {
         let asks = fixtures::acts::sent(&mut out);
         let [c::Ask::Amend { change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
         let llm = change.llm.as_ref().unwrap();
-        assert_eq!((llm.main.model.bytes(), llm.account), (model, Some(account)));
+        assert_eq!((llm.main.as_ref().unwrap().model.bytes(), llm.account), (model, Some(account)));
     }
 }
 
@@ -743,7 +880,7 @@ fn dismissing_the_effort_menu_keeps_the_models_default() {
         pages::step(&mut pages, &env, &client, pages::Event::Act { act: close }, &mut out);
         let asks = fixtures::acts::sent(&mut out);
         let [c::Ask::Amend { task: number, change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
-        let main = &change.llm.as_ref().unwrap().main;
+        let main = change.llm.as_ref().unwrap().main.as_ref().unwrap();
         assert_eq!(
             (*number, main.model.bytes(), main.effort.as_ref().unwrap().bytes()),
             (task.chip.task, b"second".as_slice(), HIGH)
@@ -782,8 +919,8 @@ fn a_model_then_an_effort_press_send_one_amendment_each() {
         let c::Ask::Amend { task: number, change, .. } = *ask else { panic!("amendment: {ask:?}") };
         assert_eq!(number, task);
         let amended = change.llm.expect("amended model choice");
-        assert_eq!(amended.main.model.bytes(), b"second");
-        assert_eq!(amended.main.effort.as_ref().expect("amended effort").bytes(), effort);
+        assert_eq!(amended.main.as_ref().unwrap().model.bytes(), b"second");
+        assert_eq!(amended.main.as_ref().unwrap().effort.as_ref().expect("amended effort").bytes(), effort);
 
         let outcome = jig_client::Outcome::Answered(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
             c::DocumentOutcome::Amended { task },
@@ -826,10 +963,11 @@ fn effort_with_no_request_starts_from_the_default() {
     let mut me = me_requiring_effort();
     preview(&mut me, b"first", Some(b"high"));
     let speed = fixtures::acts::text(b"fast");
-    me.projects.get_mut(0).unwrap().defaults.get_mut(0).unwrap().choice.main.speed = Some(speed.clone());
+    me.projects.get_mut(0).unwrap().defaults.get_mut(0).unwrap().choice.main.as_mut().unwrap().speed =
+        Some(speed.clone());
     let mut draft = draft();
     draft.edit(&me, None, Act::Effort { index: 0 });
-    let main = draft.requested.unwrap().main;
+    let main = draft.requested.unwrap().main.unwrap();
     assert_eq!(main.effort.unwrap().bytes(), b"low");
     assert_eq!(main.speed, Some(speed));
 }
@@ -864,7 +1002,7 @@ fn a_second_press_while_changing_does_nothing() {
     let mut out = Queue::uncapped();
     press(&mut pages, &client, 0, &mut out);
     assert!(out.is_empty());
-    assert_eq!(pages.choice.requested.as_ref().unwrap().main.model.bytes(), b"second");
+    assert_eq!(pages.choice.requested.as_ref().unwrap().main.as_ref().unwrap().model.bytes(), b"second");
 }
 #[test]
 fn the_menu_holds_across_a_revision() {
@@ -925,7 +1063,7 @@ fn a_speed_press_on_a_task_sends_one_amendment() {
         let [c::Ask::Amend { task: number, change, .. }] = asks.as_ref() else { panic!("one amendment: {asks:?}") };
         assert_eq!(*number, task.chip.task);
         let mut expected = task.llm.clone().unwrap();
-        expected.main.speed = Some(fixtures::acts::text(named));
+        expected.main.as_mut().unwrap().speed = Some(fixtures::acts::text(named));
         assert_eq!(change.llm, Some(expected), "the model and effort stay, the speed is {named:?}");
     }
 }
@@ -940,7 +1078,7 @@ fn a_speed_on_the_launchpad_is_the_drafts_and_its_chats_take_it() {
     let draft = page.pages.choice();
     let ultrafast = Some(fixtures::acts::text(b"ultrafast"));
     assert!(draft.picked);
-    assert_eq!(draft.requested.as_ref().unwrap().main.speed, ultrafast);
+    assert_eq!(draft.requested.as_ref().unwrap().main.as_ref().unwrap().speed, ultrafast);
 
     let suggested = copy_start(suggest(draft, &me, b"Hello"));
     assert_eq!(suggested.llm.unwrap().speed.as_deref(), Some(b"ultrafast".as_slice()));
@@ -969,11 +1107,11 @@ fn a_model_press_keeps_a_speed_only_where_the_model_declares_it() {
         (b"standard", 2, None),
     ] {
         let mut original = choice(b"first");
-        original.main.speed = Some(fixtures::acts::text(named));
+        original.main.as_mut().unwrap().speed = Some(fixtures::acts::text(named));
         let mut draft = draft();
         draft.reset(draft.context, Some(&original));
         draft.edit(&me, None, Act::Model { index, account: None });
-        let main = &draft.requested.as_ref().unwrap().main;
+        let main = draft.requested.as_ref().unwrap().main.as_ref().unwrap();
         let pressed = me.projects.get(0).unwrap().models.get(index).unwrap();
         assert_eq!(main.model, pressed.name);
         let speed = match &main.speed {

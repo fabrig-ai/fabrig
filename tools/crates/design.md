@@ -255,8 +255,8 @@ test an integration test binary of its own so that it stays in the fuzzy suite (
   its alone: `listeners.rs` with `suite`, and `managed_client.rs`, `managed_sitting.rs` and
   `relay_managed.rs` with `live_github_managed`.
 - **The kit's fixtures** live at `temper/testing/temper-box-kit/fixtures/`: `cluster/`,
-  `cluster-turn/` and `github/`. The kit names them from its `CARGO_MANIFEST_DIR` and
-  exports those paths to temper-box's tests.
+  `cluster-turn/` and `github/`. The kit names them from its tree's root, when the test runs
+  (`skein_scratch::paths::tree()`), and exports those paths to temper-box's tests.
 - **Its tests:** the five `#[test]`s in `forge_land.rs` and `forge_land/rung.rs` move to `suite`, so
   they run once, where `suite` and `proof_live` each ran them. The eight in the managed files stay
   with them. The helpers under `cfg(test)` that `suite` calls become plain.

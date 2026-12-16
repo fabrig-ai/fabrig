@@ -275,6 +275,7 @@ fn landing_step(world: &mut World, entry: u64) {
         task: LANDING,
         entry,
         heard: top::LandingHeard {
+            push: temper_engine_domain_forge::PushHearing::Absent,
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),

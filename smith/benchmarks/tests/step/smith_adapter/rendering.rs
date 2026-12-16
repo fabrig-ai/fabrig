@@ -162,7 +162,7 @@ trust = {{ der = [{root}] }}
 }
 
 pub(super) fn probe_directory() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tasks/probes")
+    skein_scratch::paths::package().join("tasks/probes")
 }
 
 pub(super) fn authored_task(name: &str) -> Task {

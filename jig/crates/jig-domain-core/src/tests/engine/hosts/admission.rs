@@ -276,8 +276,8 @@ fn an_unsupported_llm_choice_names_its_charter_and_fault() {
     let check = CallCheck::Choice {
         charter,
         choice: ops::LlmChoice {
-            main: ops::ModelEffort { model, effort: None, speed: None },
-            subagents: Box::new([]),
+            main: Some(ops::ModelEffort { model, effort: None, speed: None }),
+            subagents: Some(Box::new([])),
             later: None,
             account: None,
         },

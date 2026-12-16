@@ -105,6 +105,13 @@ impl Routes {
         }
         true
     }
+    /// Release the load table left by the restore walk if no continuation owns it.
+    pub fn restored(&mut self) {
+        if self.pending.is_empty() {
+            self.pending = Map::with_capacity(self.pending.capacity());
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn exhaust_tokens(&mut self) {
         self.next = u64::MAX;

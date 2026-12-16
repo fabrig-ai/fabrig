@@ -971,20 +971,20 @@ fn change_with_role_choices(speeds: bool) -> temper_engine_domain_forge_vocabula
     row.repairs = Some([28; 32]);
     row.producing_llm = Some(LlmChoice {
         later: None,
-        main: ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") },
-        subagents: Box::new([
+        main: Some(ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") }),
+        subagents: Some(Box::new([
             ModelEffort { model: 0, effort: Some(0), speed: named_speed(speeds, b"fast") },
             ModelEffort { model: 2, effort: None, speed: None },
-        ]),
+        ])),
         account: Some(17),
     });
     row.review_llm = Some(LlmChoice {
         later: None,
-        main: ModelEffort { model: 4, effort: Some(2), speed: named_speed(speeds, b"standard") },
-        subagents: Box::new([
+        main: Some(ModelEffort { model: 4, effort: Some(2), speed: named_speed(speeds, b"standard") }),
+        subagents: Some(Box::new([
             ModelEffort { model: 1, effort: None, speed: None },
             ModelEffort { model: 3, effort: Some(1), speed: named_speed(speeds, b"ultrafast") },
-        ]),
+        ])),
         account: None,
     });
     row
@@ -2307,6 +2307,8 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
                 Some(c::Ask::Repair { gate: 0, candidate: [1; 32], settled: None, below: None }),
             ] {
                 let row = forge::Stored::Landing(forge::LandingRow {
+                    direct: false,
+                    push: None,
                     formed: None,
                     read_hold: None,
                     gate_hold: None,
@@ -2351,7 +2353,7 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
                             left: None,
                             change: 51,
                             repository: l::Repository { forge: 1, repository: 2 },
-                            pull: 7,
+                            pull: Some(7),
                             head: Some([1; 32]),
                             base: Some([2; 32]),
                             candidate: Some([1; 32]),
@@ -2385,6 +2387,8 @@ fn landing_rows_preserve_phases_proofs_asks_and_effects() {
 fn landing_with_clock(clock: Option<temper_engine_domain_forge_change::Clock>) -> forge::Stored {
     use temper_engine_domain_forge_landing as l;
     forge::Stored::Landing(forge::LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -2438,7 +2442,7 @@ fn landing_with_settlement(settled: Option<temper_engine_domain_forge_landing::S
         left: None,
         change: 51,
         repository: l::Repository { forge: 1, repository: 2 },
-        pull: 7,
+        pull: Some(7),
         head: Some([1; 32]),
         base: Some([2; 32]),
         candidate: Some([7; 32]),
@@ -2497,7 +2501,7 @@ fn temper_dir_departure_round_trips_in_a_landing_and_its_history() {
         left: Some(why),
         change: 51,
         repository: l::Repository { forge: 1, repository: 2 },
-        pull: 7,
+        pull: Some(7),
         head: Some([1; 32]),
         base: Some([2; 32]),
         candidate: Some([7; 32]),
@@ -2854,6 +2858,8 @@ fn landing_faults_and_own_holds_are_mutually_exclusive() {
                 last_prepare: None,
             };
             let row = v25::LandingRow {
+                direct: false,
+                push: None,
                 read_hold: None,
                 gate_hold: None,
                 last_event: None,
@@ -5270,7 +5276,7 @@ fn change_parts_round_trip_agree_with_keys_and_join_the_generated_rows() {
             row.room = Some(random.next_u64());
             let model = ModelEffort { model: 0, effort: None, speed: None };
             row.producing_llm =
-                Some(LlmChoice { account: None, main: model, subagents: Box::new([model]), later: None });
+                Some(LlmChoice { account: None, main: Some(model), subagents: Some(Box::new([model])), later: None });
             row.review_llm = row.producing_llm.clone();
             row.close = Some(b"close".as_slice().into());
             row.merge_result = Some(b"merged".as_slice().into());
@@ -5749,6 +5755,7 @@ fn the_writes_family_keeps_a_branch_and_its_bounded_ordered_entries() {
     for order in 1..=limit {
         entries
             .push(Written {
+                delivery: None,
                 copy: None,
                 order,
                 operation: Operation::Update { pull: 19, before: [1; 32], base: [2; 32], after: None },
@@ -5805,6 +5812,31 @@ fn owner_record_row() -> forge::ChangeRow {
     row.owner_signed = Some(forge::SignOff { person: OWNER, head: OWNER_HEAD, at: Wall::from_nanos(12) });
     row.owner_words = Some(Box::new([b'x'; forge::OWNER_WORDS]));
     row
+}
+
+#[test]
+fn a_direct_approval_keeps_each_rules_ask_sign_off_and_decline_after_decoding() {
+    use temper_engine_domain_forge_change::{Repair, State};
+    let key = forge::ApprovalKey { scope: 1, rule: 2, role: 1 };
+    let old = owner_record_row();
+    let mut row =
+        fixtures::change_row(State::Repairing { requested: true, why: Repair::Approval { head: OWNER_HEAD } });
+    row.direct = true;
+    row.direct_approvals = Some(Box::new(forge::DirectApprovals {
+        head: OWNER_HEAD,
+        asks: Box::new([forge::RuleApprovalAsk {
+            key: forge::ApprovalKey { rule: 3, ..key },
+            ask: old.owner_ask.unwrap(),
+        }]),
+        signed: Box::new([forge::RuleSignOff { key, signed: old.owner_signed.unwrap() }]),
+        decline: Some(forge::ApprovalDecline { key, words: old.owner_words.unwrap() }),
+    }));
+    let (cold, hot) = row.clone().split();
+    let stored = forge::Stored::ChangeHot(Box::new(hot));
+    let bounds = crate::bounds(&fixtures::LIMITS, fixtures::LIMITS.client.op_bytes).unwrap();
+    let decoded = records::decode(&records::encode(&stored), &bounds).unwrap();
+    let forge::Stored::ChangeHot(decoded) = decoded else { panic!("change hot part") };
+    assert_eq!(forge::ChangeRow::join(cold, *decoded), row);
 }
 
 #[test]

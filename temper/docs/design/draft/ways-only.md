@@ -25,7 +25,7 @@ Revised 2026-12-04, when goal 31925 asked how `temper ctl change open` and Save 
 
 - **A person,** with `temper ctl`, the web or the TUI.
 - **A service,** jig's other party: "A party is a person or a service", a service "makes the requests a person makes" (`jig/docs/design/domain/people/README.md`, 3). An agent outside the deployment acts either as its person, through their sign-in, or as a service.
-- **A standing role,** which is no party but a task of its person's, starting work with its `goal` and `change` tools under its grant (`../domain/ways/README.md`, 10; `../domain/agent/standing.md`, 5).
+- **A standing role,** which is no party but a task of its person's, starting work with its `goal` and `change` tools under its grant (`../domain/ways/roles.md`, 1; `../domain/agent/standing.md`, 5).
 - **A chat,** by an offer its person accepts (`../domain/copies/offers.md`, 3); and the chats today's web pages start, of charter 1, by their own `goal` and `change` (`../domain/agent/tools-goal.md`, 1; `../domain/agent/tools-change.md`, 1).
 - **Running work,** along its way's edges: a goal's coordinator calls `change` or `goal` naming a recipe its recipe `delegates` (`../domain/agent/tools-change.md`, 1, `recipe`; `jig/docs/design/domain/tasks/recipes.md`, 4).
 - **Code on a setting's behalf:** a repair goal for red findings, made by the root for the triager in the shape kind 4's `repairs.goal` gives (`../domain/red-repairs.md`, 4.3 and 7); a follow's changes, made by the follow task with kind 12's `producer` (`../domain/forge/follows.md`, 2 and 4).
@@ -40,7 +40,7 @@ Revised 2026-12-04, when goal 31925 asked how `temper ctl change open` and Save 
 
 ### 2.3 Work of no way
 
-- **A start with `--template`,** from any command, runs with no way (`../domain/ways/README.md`, 2). So does `goal start` or `milestone new` in a project with no `ways.toml`, and a role's call there (`../domain/ways/README.md`, 10).
+- **A start with `--template`,** from any command, runs with no way (`../domain/ways/README.md`, 2). So does `goal start` or `milestone new` in a project with no `ways.toml`, and a role's call there (`../domain/ways/roles.md`, 1).
 - **The web and the TUI** start from templates, with no way: the web's New, its chats of the old kinds and its start sheet; the TUI's design session (`../client/pages/goal.md`, 3; [one-door.status.md](one-door.status.md)).
 - **The engine makes them:** a goal from template 2 and the caller's charter where the caller's work has no recipes (`member` in `temper/crates/temper-engine-domain/src/route/goal.rs`), a change from the procedure's own shape (`change_member`, called from `temper/crates/temper-engine-domain/src/route/forge_route/work_change.rs`).
 - **Repairs and follows** take their shapes from settings (2.1), never a way.
@@ -86,7 +86,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 ### 3.2 Every project has ways
 
 - **Its own or the stock's,** as today (`../domain/ways/README.md`, 2): where the home's revision holds `ways.toml`, its `offer`; else the stock's; and a project with no home, the stock's. So "no way" is never a project's state, only a start's refusal.
-- **The stock's ways are named for what each makes** (the user, 2026-12-03): `land`, your own diff; `change`, one change an agent writes and another reviews; `goal`, one goal building its changes on its own branch; and `milestone`, several goals; offered in that order (`../protocol/way-file.md`, 8). `change` is Hand it over renamed, its file otherwise as it is, its headline "Change" and its line "Describe a change. One agent writes it, another reviews it, and temper lands it." Fabrig's own `.temper/ways/hand-it-over.toml` becomes `change.toml`, its `offer` with it; the gallery's entry follows (`../protocol/way-gallery.md`); a role's grant naming `hand-it-over` is amended by its person or a maintainer before the build is deployed (`../domain/ways/README.md`, 10); and a chat's standing offer of `hand-it-over` is carried over to `change`, as code already offers again an offer whose way is no longer an exit (`../domain/copies/offers.md`, 3). `goal` is fabrig's `.temper/ways/goal.toml` with no models named, so its agents take their charters' (`../domain/ways/README.md`, 3): its start `goal`, an agent of the stock charter `goal` holding its own branch, landing whole into the repository's landing branch, CI and up to date, delegating changes into its branch, each built by the implementer, its `[reaches]` Milestone's. It takes `words` and `documents`, as Hand it over and Milestone do, so it is a chat's exit too, between them (`../protocol/way-file.md`, 4.4); fabrig's own `goal.toml` gains the same `takes`, so its chats offer it. So every project has a way for one goal: a person's, a role's, a chat's and a repair's (5.5). `goal`'s headline is "Goal" and its line fabrig's, "Build one goal on its own branch and land it when done."
+- **The stock's ways are named for what each makes** (the user, 2026-12-03): `land`, your own diff; `change`, one change an agent writes and another reviews; `goal`, one goal building its changes on its own branch; and `milestone`, several goals; offered in that order (`../protocol/way-file.md`, 8). `change` is Hand it over renamed, its file otherwise as it is, its headline "Change" and its line "Describe a change. One agent writes it, another reviews it, and temper lands it." Fabrig's own `.temper/ways/hand-it-over.toml` becomes `change.toml`, its `offer` with it; the gallery's entry follows (`../protocol/way-gallery.md`); a role's grant naming `hand-it-over` is amended by its person or a maintainer before the build is deployed (`../domain/ways/roles.md`, 1); and a chat's standing offer of `hand-it-over` is carried over to `change`, as code already offers again an offer whose way is no longer an exit (`../domain/copies/offers.md`, 3). `goal` is fabrig's `.temper/ways/goal.toml` with no models named, so its agents take their charters' (`../domain/ways/values.md`, 1): its start `goal`, an agent of the stock charter `goal` holding its own branch, landing whole into the repository's landing branch, CI and up to date, delegating changes into its branch, each built by the implementer, its `[reaches]` Milestone's. It takes `words` and `documents`, as Hand it over and Milestone do, so it is a chat's exit too, between them (`../protocol/way-file.md`, 4.4); fabrig's own `goal.toml` gains the same `takes`, so its chats offer it. So every project has a way for one goal: a person's, a role's, a chat's and a repair's (5.5). `goal`'s headline is "Goal" and its line fabrig's, "Build one goal on its own branch and land it when done."
 - **Unread waits,** as today: a project with a home whose `.temper/` has not been read yet answers a start unread, and the terminal waits (`../domain/ways/README.md`, 2).
 
 ### 3.3 No work of no way
@@ -101,7 +101,7 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 - **`StartWork { project, way, words, from, repository, into, values, after }`** on the clients' wire, and its keyed request in the engine: the `command` member goes (`../client/ctl/ways.md`, 4).
 - **The way's `start` recipe says what is made,** as resolution does today (`../domain/ways/README.md`, 4): an agent, a change, a gathering, or a person. Nothing is fitted to a command.
 - **Its inputs are refused where the start can't take them,** each named, in place of a command that doesn't fit: `repository` where the start holds no branch and makes no change; a `priority` where its start isn't tracked (`../domain/ways/README.md`, 2); `into` where the work named gathers no recipe; `from` where the way takes no code, and its absence where the way takes `diff` (4.5).
-- **A start whose way begins with a gathering** is still a person's own: a role's proposes it (`../domain/ways/README.md`, 10).
+- **A start whose way begins with a gathering** is still a person's own: a role's proposes it (`../domain/ways/roles.md`, 1).
 
 ### 4.2 The default
 
@@ -147,10 +147,10 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 
 ### 5.2 A standing role
 
-- **`start`,** one tool, in place of `goal` and `change`: `way`, a way its grant names, or left out its default (4.2); `words`; `repository`; `into`; its values within its grant (`../protocol/way-reader.md`, 1.2). The grant's refusals stay (`../domain/ways/README.md`, 10).
+- **`start`,** one tool, in place of `goal` and `change`: `way`, a way its grant names, or left out its default (4.2); `words`; `repository`; `into`; its values within its grant (`../protocol/way-reader.md`, 1.2). The grant's refusals stay (`../domain/ways/roles.md`, 1).
 - **Its brief lists its ways:** each way its grant names and the project offers, by its name, headline and line, and what its start takes, as a chat's brief lists its exits ([one-door.md](one-door.md), 3.1). Its charter says to choose by those words; no tool declaration names a kind of work.
 - **A role with no grant** starts the project's default way alone.
-- **Its `delegate`** never makes a root of work: a leaf alone, as with `ways.toml` today (`../domain/ways/README.md`, 10).
+- **Its `delegate`** never makes a root of work: a leaf alone, as with `ways.toml` today (`../domain/ways/roles.md`, 1).
 
 ### 5.3 Running work
 
@@ -217,8 +217,8 @@ Under ways, a draft is no kind of work. It is what a way's start takes, `documen
 - **A way's file, its resolution, its record,** and running work keeping its way (`../protocol/way-file.md`; `../domain/ways/README.md`, 4, 6 and 9).
 - **The chat** and its offers, `[chat]` and the accept (`../domain/copies/offers.md`), but for 4.5's; `takes` keeps its values and rules, read now by every door.
 - **A change from a pushed branch,** once started: taking its head, its source kept and served, the branch the person's (`../domain/forge/change/opened.md`, 4 to 6); and Save's judging and writing of its batch (`../domain/forge/change/written.md`, 2 to 5).
-- **The floor** and the work's own rule (`../domain/ways/README.md`, 3 and 7).
-- **Standing roles** start with `role start`, and a way still brings none (`../domain/ways/README.md`, 10). **Ask temper** keeps its door.
+- **The floor** and the work's own rule (`../domain/ways/values.md`, 1, and `../domain/ways/README.md`, 7).
+- **Standing roles** start with `role start`, and a way still brings none (`../domain/ways/roles.md`, 1). **Ask temper** keeps its door.
 - **jig's templates** stay the shapes recipes resolve to (`../domain/ways/README.md`, 4); only their use as a door goes.
 
 ## 9. Upgrades

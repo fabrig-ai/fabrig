@@ -1,4 +1,4 @@
-//! Standing-role amendments before root admission (`temper/docs/design/domain/ways/README.md`, 10).
+//! Standing-role amendments before root admission (`temper/docs/design/domain/ways/roles.md`, 1).
 use crate::work_tools;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;

@@ -135,11 +135,13 @@ fn only_landing_repairs_with_named_failed_tests_offer_the_flake_choice() {
                     | change::Repair::Gate(_)
                     | change::Repair::Review { .. }
                     | change::Repair::TemperDir { .. }
-                    | change::Repair::Owner { .. },
+                    | change::Repair::Owner { .. }
+                    | change::Repair::Approval { .. },
                 )
                 | change::Delegate::Produce
                 | change::Delegate::Close
                 | change::Delegate::Head { .. }
+                | change::Delegate::Land { .. }
                 | change::Delegate::Finish
                 | change::Delegate::Gate { .. }
                 | change::Delegate::Resolve { .. }

@@ -4,8 +4,8 @@ use super::*;
 fn the_repair_make_returns_jigs_llm_refusal_without_writing_a_goal() {
     let choice = tasks::LlmChoice {
         account: None,
-        main: tasks::ModelEffort { model: u8::MAX, effort: None, speed: None },
-        subagents: Box::new([]),
+        main: Some(tasks::ModelEffort { model: u8::MAX, effort: None, speed: None }),
+        subagents: Some(Box::new([])),
         later: None,
     };
     refused_make(1, Some(choice), b"Refused: model not configured");

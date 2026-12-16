@@ -217,7 +217,7 @@ pub struct WayLlm {
     pub model: Option<Box<[u8]>>,
     pub effort: Option<Box<[u8]>>,
     pub speed: Option<Box<[u8]>>,
-    pub sub_agents: Box<[WayModel]>,
+    pub sub_agents: Option<Box<[WayModel]>>,
     pub later: Option<Box<WayLlm>>,
 }
 

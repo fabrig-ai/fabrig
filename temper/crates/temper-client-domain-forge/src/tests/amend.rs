@@ -63,17 +63,19 @@ fn choice(model: &[u8]) -> c::LlmChoice {
     c::LlmChoice {
         later: None,
         account: Some(7),
-        main: c::ModelEffort { model: text(model), effort: Some(text(b"high")), speed: None },
-        subagents,
+        main: Some(c::ModelEffort { model: text(model), effort: Some(text(b"high")), speed: None }),
+        subagents: Some(subagents),
     }
 }
 fn next_choice() -> c::LlmChoice {
     let mut choice = choice(b"second");
     choice.account = Some(8);
-    choice.main.effort = None;
-    choice.subagents.clear();
+    choice.main.as_mut().unwrap().effort = None;
+    choice.subagents.as_mut().unwrap().clear();
     choice
         .subagents
+        .as_mut()
+        .unwrap()
         .push(c::ModelEffort { model: text(b"worker"), effort: Some(text(b"medium")), speed: None })
         .unwrap();
     choice

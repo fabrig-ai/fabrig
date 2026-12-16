@@ -596,9 +596,16 @@ fn project_amend<'a>(row: &mut CompoundTask<'a>, plan: &'a crate::control::Amend
         if crate::llm::replaces_account(row.kept_account, choice) {
             row.kept_account = None;
         }
-        if let Some(names) = plan.effort_names.as_deref() {
-            row.llm = Some(choice);
-            row.effort_names = Some(names);
+        match &plan.llm_edit {
+            crate::control::LlmEdit::Keep => {}
+            crate::control::LlmEdit::Clear => {
+                row.llm = None;
+                row.effort_names = None;
+            }
+            crate::control::LlmEdit::Set(names) => {
+                row.llm = Some(choice);
+                row.effort_names = Some(names);
+            }
         }
     }
     if let Some(value) = &amendment.spec {

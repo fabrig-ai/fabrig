@@ -1,4 +1,4 @@
-//! Change-role choices (temper/docs/design/domain/ways/README.md, 3).
+//! Change-role choices (temper/docs/design/domain/ways/values.md, 1).
 use super::{Offers, core, filter_change_choice, tasks};
 use skein_lib::{List, Name};
 use tasks::{LlmChoice, LlmLater, ModelEffort, Models};
@@ -47,11 +47,11 @@ fn values() -> (core::Charter, [core::Model; CATALOGUE_ROWS]) {
 }
 
 fn choice(main: ModelEffort) -> LlmChoice {
-    LlmChoice { account: None, main, subagents: Box::default(), later: None }
+    LlmChoice { account: None, main: Some(main), subagents: Some(Box::default()), later: None }
 }
 
 fn later(main: ModelEffort) -> LlmLater {
-    LlmLater { main, subagents: Box::default() }
+    LlmLater { main: Some(main), subagents: Some(Box::default()) }
 }
 
 #[test]
@@ -121,14 +121,14 @@ fn unoffered_change_choices_are_dropped_with_their_notice() {
             "sub-agent outside the authority",
             full.view().get(charter.number),
             ONLY_MAIN,
-            LlmChoice { subagents: Box::new([SECONDARY]), ..choice(PRIMARY) },
+            LlmChoice { subagents: Some(Box::new([SECONDARY])), ..choice(PRIMARY) },
             b"Ignored producer llm: model m1 is not offered by its charter or authority.",
         ),
         (
             "repeated sub-agent, before checking its effort",
             full.view().get(charter.number),
             Models::ALL,
-            LlmChoice { subagents: Box::new([SECONDARY, pick(ALTERNATIVE, Some(HIGH))]), ..choice(PRIMARY) },
+            LlmChoice { subagents: Some(Box::new([SECONDARY, pick(ALTERNATIVE, Some(HIGH))])), ..choice(PRIMARY) },
             b"Ignored producer llm: choice for model m1 is not offered by its charter or authority.",
         ),
         (
@@ -160,8 +160,8 @@ fn offered_change_choice_keeps_main_subagent_and_later() {
     let (charter, catalogue) = values();
     let offered = LlmChoice {
         account: None,
-        main: ModelEffort { speed: Some(speed(tasks::STANDARD_SPEED)), ..PRIMARY },
-        subagents: Box::new([ModelEffort { speed: Some(speed(b"fast")), ..SECONDARY }]),
+        main: Some(ModelEffort { speed: Some(speed(tasks::STANDARD_SPEED)), ..PRIMARY }),
+        subagents: Some(Box::new([ModelEffort { speed: Some(speed(b"fast")), ..SECONDARY }])),
         later: Some(later(PRIMARY)),
     };
     let mut selected = Some(offered.clone());

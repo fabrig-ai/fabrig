@@ -35,6 +35,7 @@ fn start_at(
     mut change: Box<s::Change>,
     model: bool,
 ) -> Queue<Output> {
+    s::templates::normalize_edits(&mut change.items);
     change.items = s::returns::complete(core.settings.current(), change.items);
     let room = route_writes(&env.limits)
         .expect("validated settings room")
@@ -345,6 +346,7 @@ fn decide_with(
     if change.against != previous {
         return Err(people::Refusal::Stale { newest: previous });
     }
+    s::templates::normalize_edits(&mut change.items);
     change.items = s::returns::complete(core.settings.current(), change.items);
     preflight(core, env, &change, proposal)?;
     if kept.is_empty() && !project_policy::changes(core, &change.items) {
@@ -926,7 +928,8 @@ fn append_task_outputs(
     }
 }
 
-pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32, items: Box<[s::Item]>) {
+pub(super) fn prepare_proposal(core: &mut Core, env: &Env<Limits>, against: u32, mut items: Box<[s::Item]>) {
+    s::templates::normalize_edits(&mut items);
     let completed = s::returns::completed(core.settings.current(), &items);
     let checked = completed.as_deref().unwrap_or(&items);
     let mut extra = 0_usize;

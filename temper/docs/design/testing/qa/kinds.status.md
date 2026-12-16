@@ -1,6 +1,6 @@
 # kinds: status
 
-2026-12-01. Where temper's code lags or departs from [kinds.md](kinds.md).
+2026-12-16. Where temper's code lags or departs from [kinds.md](kinds.md).
 
 - **Design departs:** 7: from QA pass 64's request 1
   (`../../../development/qa/requests/pass-64-1.md`), decided by its goal's cut:
