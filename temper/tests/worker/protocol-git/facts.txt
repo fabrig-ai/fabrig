@@ -2,3 +2,8 @@
 # git version 2.47.3
 holds git-follows-a-renamed-repository-redirect
 holds protected-push-is-remote-rejected-declined
+holds copy-keeps-unchanged-mtimes
+holds copy-writes-changed-and-removes-deleted
+holds copy-stages-nothing
+holds copy-status-is-clean
+holds copy-commits-an-edit-within-the-refresh-second
