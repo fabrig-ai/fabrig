@@ -10,7 +10,7 @@ use skein_lib::List;
 
 mod audit;
 mod held;
-pub use held::{HeldLayout, judge_held_layout};
+pub use held::{HeldLayout, HeldLayouts};
 
 pub(super) fn count(store: &Store, layouts: &Layouts, index: u32, id: u16) -> Option<u64> {
     // Only this type's ranges can contribute to its count. Select them once,
