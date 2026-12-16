@@ -311,6 +311,31 @@ fn shuffled_languages_keep_owner_scoped_ids_capacities_and_whole_load_refusals()
     );
 }
 
+#[test]
+fn a_shuffled_declaration_load_agrees_with_sorted_input_at_the_text_limit() {
+    let shapes = shuffled_shapes();
+    let words = shuffled_language(false);
+    let mut sorted = shapes.clone();
+    sorted.sort_unstable();
+    let mut ordered_words = words.clone();
+    ordered_words.phrases.sort_unstable();
+    let mut text_bytes = 0_u32;
+    for (_, text) in ROWS {
+        text_bytes = text_bytes.checked_add(u32::try_from(text.len()).unwrap()).unwrap();
+    }
+    let limits = PhraseLimits { phrases: 6, segments: 6, text_bytes, ..LIMITS };
+    let reference = Phrasebook::load(sorted.clone(), Box::new([ordered_words.clone()]), &limits).unwrap();
+    let shuffled = Phrasebook::load(shapes.clone(), Box::new([words.clone()]), &limits).unwrap();
+    for (id, _) in ROWS {
+        assert_eq!(shuffled.capacity(id), reference.capacity(id));
+        assert_eq!(shuffled.say(0, id, &[]), reference.say(0, id, &[]));
+    }
+    let smaller = PhraseLimits { text_bytes: text_bytes - 1, ..limits };
+    for (shapes, language) in [(shapes, words), (sorted, ordered_words)] {
+        assert_eq!(Phrasebook::load(shapes, Box::new([language]), &smaller).unwrap_err(), Invalid::Limit);
+    }
+}
+
 fn twice(bytes: &[u8]) -> Box<[u8]> {
     let mut writer = skein_lib::Writer::new(bytes.len().checked_mul(2).unwrap());
     writer.put(bytes).unwrap();
