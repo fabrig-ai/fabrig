@@ -238,9 +238,10 @@ Each list has one entry per line; `#` starts a comment line.
 
 ## The repository's hooks and fixture readers
 
-- **`.temper/hooks/deliver`** checks the delivery in the worker workspace using
-  the changed packages, their immediate consumers and named integration
-  targets. `.temper/hooks/finish` links to `deliver`.
+- **`.temper/hooks/deliver`** checks the delivery in the worker workspace
+  without compiling Rust; the close builds and tests the changed packages,
+  their immediate consumers and named integration targets
+  (`tools/pre-pr/design.md`, 1). `.temper/hooks/finish` links to `deliver`.
   A checker-only Gate runs the checker's Python suite
   (`tools/pre-pr/design.md`, 1). A goal is checked once, by its close,
   before it reaches the landing's gate.

@@ -110,7 +110,9 @@ receipts, this section takes precedence.
   its checkout runs with no transport allowed and no lazy fetch, its
   cargo commands run offline, and the scratch it makes holds only what it
   copies from its checkout. A close whose checkout lacks main's counts is
-  relaxed rather than broken (4.1).
+  relaxed rather than broken (4.1). Of the repository's hooks, `warm`
+  alone may use the network (`temper/docs/design/protocol/hooks.md`,
+  2.4); it runs none of this checker, which stays offline.
 - **A base the worker pins.** The worker writes `refs/temper/landing`, the
   landing branch's tip as fetched at prepare, in each change producer's
   checkout and never moves it within the hold
