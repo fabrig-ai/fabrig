@@ -75,6 +75,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         Op::Store { .. } | Op::Base { .. } => None,
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => Some(*workspace),
         Op::Clone { at, .. }
+        | Op::CopyBase { at, .. }
         | Op::Reds { at, .. }
         | Op::Reset { at, .. }
         | Op::Pack { at, .. }
@@ -130,6 +131,7 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Pack { .. }
         | Op::Point { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::Look { .. }
@@ -171,6 +173,7 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Pack { .. }
         | Op::Point { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
@@ -311,6 +314,10 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
             Done::Succeeded
         }
+        Op::CopyBase { .. } => Done::FailedWithOutput {
+            fault: Fault::Broken,
+            diagnostic: git_limits::PushDiagnostic::new(b"not modelled yet", 0),
+        },
         Op::Clone { at, remote, store } => {
             assert!(disk.exists(&dir(at.workspace)), "a workspace made before its clone");
             let format = git::object_format(disk, &store_path(store));

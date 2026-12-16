@@ -312,6 +312,7 @@ fn fetched(
                 commit: tip,
                 clean: true,
                 keep_ignored: false,
+                copied_index: false,
                 identity: job.identity,
                 account: job.account,
             },

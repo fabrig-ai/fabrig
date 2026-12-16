@@ -311,8 +311,14 @@ pub(crate) struct WriteFile {
     next: Option<Box<Next>>,
     fd: Option<Fd>,
     written: u32,
-    overwrite: bool,
+    mode: WriteMode,
     phase: WritePhase,
+}
+#[derive(Debug)]
+enum WriteMode {
+    Create,
+    Replace,
+    CopyAlternates,
 }
 #[derive(Debug)]
 enum WritePhase {
@@ -322,30 +328,47 @@ enum WritePhase {
     Close { failed: bool },
 }
 impl WriteFile {
-    pub fn alternates(at: &git::Place, store: Token, remote: Box<[u8]>, format: invocation::Format) -> Self {
+    pub fn alternates(
+        at: &git::Place,
+        store: Token,
+        remote: Box<[u8]>,
+        format: invocation::Format,
+        copied: bool,
+    ) -> Self {
         let path = invocation::joined(&[&invocation::git_dir(at), b"/objects/info/alternates"]);
         let bytes = invocation::joined(&[b"../../../../stores/", &name(store), b"/objects\n"]);
-        Self::new(path, bytes, Next::Run(Command::Remote { remote, format }), false)
+        let mode = if copied { WriteMode::CopyAlternates } else { WriteMode::Create };
+        Self::new(path, bytes, Next::Run(Command::Remote { remote, format }), mode)
     }
     pub fn create(path: Box<[u8]>, bytes: Box<[u8]>, next: Next) -> Self {
-        Self::new(path, bytes, next, false)
+        Self::new(path, bytes, next, WriteMode::Create)
     }
     pub fn replace(path: Box<[u8]>, bytes: Box<[u8]>, next: Next) -> Self {
-        Self::new(path, bytes, next, true)
+        Self::new(path, bytes, next, WriteMode::Replace)
     }
-    fn new(path: Box<[u8]>, bytes: Box<[u8]>, next: Next, overwrite: bool) -> Self {
-        Self { path, bytes, next: Some(Box::new(next)), fd: None, written: 0, overwrite, phase: WritePhase::Open }
+    fn new(path: Box<[u8]>, bytes: Box<[u8]>, next: Next, mode: WriteMode) -> Self {
+        Self { path, bytes, next: Some(Box::new(next)), fd: None, written: 0, mode, phase: WritePhase::Open }
     }
     pub fn first(&self, settings: &Settings) -> Action {
         self.first_at(settings.root)
     }
     pub fn first_at(&self, root: Fd) -> Action {
-        let how = if self.overwrite { OpenHow::WriteNoFollow } else { OpenHow::CreateNoFollow { mode: Some(0o600) } };
+        let how = match self.mode {
+            WriteMode::Create => OpenHow::CreateNoFollow { mode: Some(0o600) },
+            WriteMode::Replace | WriteMode::CopyAlternates => OpenHow::WriteNoFollow,
+        };
         Action::Run(open(root, self.path.clone(), how))
     }
-    pub fn complete(&mut self, result: Result<Done, Error>, stop: bool) -> Action {
+    pub fn complete(&mut self, result: Result<Done, Error>, root: Fd, stop: bool) -> Action {
         let failed = match self.phase {
             WritePhase::Open => {
+                if result == Err(Error::NotFound)
+                    && !stop
+                    && let WriteMode::CopyAlternates = self.mode
+                {
+                    self.mode = WriteMode::Create;
+                    return self.first_at(root);
+                }
                 let Ok(fd) = fd(result) else { return broken() };
                 self.fd = Some(fd);
                 false
@@ -372,7 +395,7 @@ impl WriteFile {
         }
         let fd = self.fd.expect("file opened");
         if skein_lib::usize_of(self.written) == self.bytes.len() {
-            if self.overwrite {
+            if let WriteMode::Replace | WriteMode::CopyAlternates = self.mode {
                 self.phase = WritePhase::Truncate;
                 return Action::Run(Op::Truncate { fd, length: u64::from(self.written) });
             }

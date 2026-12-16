@@ -14,6 +14,7 @@ mod reds;
 mod results;
 mod sweep;
 mod view;
+mod workspace_copy;
 use objects::{Look, Make, Store, WriteFile};
 pub(crate) use sweep::SetAside;
 use sweep::Sweep;
@@ -82,6 +83,7 @@ pub(crate) enum Phase {
     BasePrepare(bases::Prepare),
     BasePlace(bases::Place),
     BaseAside(bases::Aside),
+    CopyAside(workspace_copy::Aside),
     Keep(kept::File),
     Make(Make),
     Look(Look),
@@ -195,6 +197,7 @@ impl Task {
             | Phase::BasePrepare(_)
             | Phase::BasePlace(_)
             | Phase::BaseAside(_)
+            | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)
@@ -226,6 +229,16 @@ impl Task {
     }
     pub fn base_alternates(base: Token, next: Next) -> Task {
         Task::new(Some(b"alternates"), Phase::WriteFile(bases::alternates(base, next)))
+    }
+    pub fn copy_aside(at: git::Place, view: bool, next: Next) -> Task {
+        let part = if view { workspace_copy::Part::View } else { workspace_copy::Part::Tree };
+        Task::new(Some(b"copy"), Phase::CopyAside(workspace_copy::Aside::new(at, part, next, false)))
+    }
+    pub fn copy_cleanup(at: git::Place, done: git::Done) -> Task {
+        Task::new(
+            None,
+            Phase::CopyAside(workspace_copy::Aside::new(at, workspace_copy::Part::Tree, Next::End(done), true)),
+        )
     }
     pub fn base_place(base: Token, remote: &[u8], head: git::Commit, when: u64) -> Task {
         Task::new(Some(b"place base"), Phase::BasePlace(bases::Place::new(base, remote, head, when)))
@@ -268,6 +281,7 @@ impl Task {
             | Phase::BaseLayout(_)
             | Phase::BasePrepare(_)
             | Phase::BaseAside(_)
+            | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)
@@ -295,8 +309,14 @@ impl Task {
     pub fn install(store: Token, directory: &[u8], done: Box<git::Done>) -> Task {
         Task::new(Some(b"install"), Phase::Store(Store::install(store, directory, done)))
     }
-    pub fn alternates(at: &git::Place, store: Token, remote: Box<[u8]>, format: invocation::Format) -> Task {
-        Task::new(Some(b"alternates"), Phase::WriteFile(WriteFile::alternates(at, store, remote, format)))
+    pub fn alternates(
+        at: &git::Place,
+        store: Token,
+        remote: Box<[u8]>,
+        format: invocation::Format,
+        copied: bool,
+    ) -> Task {
+        Task::new(Some(b"alternates"), Phase::WriteFile(WriteFile::alternates(at, store, remote, format, copied)))
     }
     pub fn merge_head(at: &git::Place, merging: git::Commit, format: invocation::Format, conflict: bool) -> Task {
         let path = invocation::joined(&[&invocation::git_dir(at), b"/MERGE_HEAD"]);
@@ -362,6 +382,7 @@ impl Task {
             | Phase::BasePrepare(_)
             | Phase::BasePlace(_)
             | Phase::BaseAside(_)
+            | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)
@@ -388,6 +409,7 @@ impl Task {
             Phase::BasePrepare(prepare) => prepare.first(dirs),
             Phase::BasePlace(place) => place.first(dirs),
             Phase::BaseAside(aside) => aside.first(dirs),
+            Phase::CopyAside(aside) => aside.first(dirs, settings),
             Phase::Keep(file) => file.first(dirs),
             Phase::Make(make) => make.first(dirs),
             Phase::Look(look) => look.first(settings),
@@ -457,11 +479,12 @@ impl Task {
             Phase::BasePrepare(prepare) => prepare.complete(complete.result, dirs, stop),
             Phase::BasePlace(place) => place.complete(complete.result, dirs, stop),
             Phase::BaseAside(aside) => aside.complete(complete.result, dirs, stop),
+            Phase::CopyAside(aside) => aside.complete(complete.result, dirs, settings, stop),
             Phase::Keep(file) => file.complete(complete.result, dirs, stop),
             Phase::Make(make) => make.complete(complete.result, dirs, settings, stop),
             Phase::Look(look) => look.complete(complete.result, stop),
             Phase::Store(store) => store.complete(complete.result, dirs, stop),
-            Phase::WriteFile(file) => file.complete(complete.result, stop),
+            Phase::WriteFile(file) => file.complete(complete.result, settings.root, stop),
             Phase::View(view) => view.complete(complete, dirs, settings, limits, stop),
             Phase::Scan(scan) => scan.complete(complete, settings, limits, stop),
             Phase::Index(file) => file.complete(complete, settings, limits, stop),
@@ -529,6 +552,7 @@ impl Task {
             | Phase::BasePrepare(_)
             | Phase::BasePlace(_)
             | Phase::BaseAside(_)
+            | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
             | Phase::Look(_)

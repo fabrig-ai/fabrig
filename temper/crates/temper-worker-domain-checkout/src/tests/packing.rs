@@ -60,7 +60,7 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
                 assert_eq!(store, store_token(b"a"));
                 Done::Succeeded
             }
-            Op::Make { .. } | Op::Clone { .. } => {
+            Op::Make { .. } | Op::Clone { .. } | Op::CopyBase { .. } => {
                 assert_eq!(*fetches, 0, "the same workspace is reused");
                 Done::Succeeded
             }

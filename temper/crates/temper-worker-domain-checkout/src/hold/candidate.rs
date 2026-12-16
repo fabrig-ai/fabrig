@@ -178,6 +178,7 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             },
             clean: true,
             keep_ignored: false,
+            copied_index: false,
             identity: spec.identity,
             account: spec.account,
         },

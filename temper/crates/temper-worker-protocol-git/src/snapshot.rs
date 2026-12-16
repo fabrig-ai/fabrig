@@ -15,6 +15,7 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         | git::Op::Make { .. }
         | git::Op::Look { .. }
         | git::Op::Clone { .. }
+        | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
@@ -173,6 +174,7 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Make { .. }
         | git::Op::Look { .. }
         | git::Op::Clone { .. }
+        | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }

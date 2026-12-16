@@ -199,6 +199,8 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
             Next::Snapshot { .. }
             | Next::BaseMake
             | Next::BaseCopy { .. }
+            | Next::CopyBase
+            | Next::CopyViewAside
             | Next::BaseAlternates { .. }
             | Next::BasePlace
             | Next::BaseDiscard

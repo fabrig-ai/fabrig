@@ -170,6 +170,7 @@ impl Harness {
                 | Op::Counts { .. }
                 | Op::Make { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::Create { .. }
                 | Op::CheckOut { .. }
                 | Op::Contents { .. }
@@ -437,6 +438,7 @@ fn workspace_of(op: &Op) -> Token {
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => *workspace,
         Op::Reds { at, .. }
         | Op::Clone { at, .. }
+        | Op::CopyBase { at, .. }
         | Op::Reset { at, .. }
         | Op::Pack { at, .. }
         | Op::Point { at, .. }
@@ -507,6 +509,7 @@ fn a_new_workspace_is_made_then_each_repository_cloned_fetched_and_checked_out()
     assert_eq!(h.next(hold, Done::Succeeded), fetch_a);
     let check_out_a = Op::CheckOut {
         keep_ignored: false,
+        copied_index: false,
         at: place(workspace, b"a"),
         commit: commit(1),
         clean: true,
@@ -526,6 +529,7 @@ fn a_new_workspace_is_made_then_each_repository_cloned_fetched_and_checked_out()
     assert_eq!(h.next(hold, Done::Succeeded), fetch_b);
     let check_out_b = Op::CheckOut {
         keep_ignored: false,
+        copied_index: false,
         at: place(workspace, b"b"),
         commit: commit(2),
         clean: true,
@@ -849,7 +853,15 @@ fn a_missing_base_branch_is_created_from_the_default_branch() {
     let check_out = h.replaced(hold, commit(1));
     assert_eq!(
         check_out,
-        Op::CheckOut { keep_ignored: false, at, commit: commit(9), clean: true, identity: 0, account: None }
+        Op::CheckOut {
+            keep_ignored: false,
+            copied_index: false,
+            at,
+            commit: commit(9),
+            clean: true,
+            identity: 0,
+            account: None
+        }
     );
     let ready = prepared(h.one(Event::Done { owner: hold, done: Done::Succeeded }));
     let Prepared::Ready { .. } = ready else { panic!("ready: {ready:?}") };
@@ -1417,6 +1429,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Op::Make { .. }
             | Op::Look { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::CheckOut { .. }
             | Op::Create { .. }
             | Op::Contents { .. }
@@ -1573,6 +1586,7 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Store { .. }
                 | Op::Look { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::Point { .. }
                 | Op::Counts { .. }
                 | Op::Create { .. }
@@ -1630,6 +1644,7 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Store { .. }
                 | Op::Look { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::Fetch { .. }
                 | Op::Point { .. }
                 | Op::Counts { .. }
@@ -1803,6 +1818,7 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Store { .. }
             | Op::Look { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
             | Op::Point { .. }
@@ -1935,6 +1951,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
             | Op::Make { .. }
                     | Op::Look { .. }
                     | Op::Clone { .. }
+                    | Op::CopyBase { .. }
                     | Op::Fetch { .. }
                     | Op::Create { .. }
                     | Op::Contents { .. }
@@ -2780,6 +2797,7 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Point { .. }
         | Op::Store { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Message { .. }
@@ -3722,6 +3740,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Point { .. }
                 | Op::Counts { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::CheckOut { .. } => Done::Succeeded,
                 Op::Look { .. }
                 | Op::Create { .. }

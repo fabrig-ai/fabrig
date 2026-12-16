@@ -143,6 +143,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
                 | Op::Keep { .. }
                 | Op::Make { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::Create { .. }
                 | Op::CheckOut { .. }
                 | Op::Contents { .. } => Done::Succeeded,

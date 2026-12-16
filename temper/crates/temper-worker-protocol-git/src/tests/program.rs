@@ -250,6 +250,7 @@ fn request(program: Option<&[u8]>, remote: bool) -> Request {
         } else {
             git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at,
                 commit: fixtures::COMMIT,
                 clean: true,

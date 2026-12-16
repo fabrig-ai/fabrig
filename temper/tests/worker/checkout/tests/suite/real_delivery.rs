@@ -467,6 +467,7 @@ impl World {
         assert_eq!(
             self.perform(git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: at.clone(),
                 commit: parent,
                 clean: true,

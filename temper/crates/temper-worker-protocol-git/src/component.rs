@@ -2,7 +2,7 @@
 use crate::{
     Event, Identity, Limits, Outputs, Request, Settings, Unfit, Unusable, Version,
     files::{Action, Directories, SetAside, Task},
-    invocation::{BaseCommand, Command},
+    invocation::{self, BaseCommand, Command, WorkspaceCopy},
     limits,
     operation::Operation,
     sequence::{self, Next},
@@ -118,6 +118,7 @@ impl Component {
                 | crate::files::Phase::BasePrepare(_)
                 | crate::files::Phase::BasePlace(_)
                 | crate::files::Phase::BaseAside(_)
+                | crate::files::Phase::CopyAside(_)
                 | crate::files::Phase::Keep(_)
                 | crate::files::Phase::Make(_)
                 | crate::files::Phase::Look(_)
@@ -319,6 +320,7 @@ impl Component {
             | git::Op::Keep { .. }
             | git::Op::Make { .. }
             | git::Op::Clone { .. }
+            | git::Op::CopyBase { .. }
             | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::FinishHook { .. }
@@ -338,7 +340,8 @@ impl Component {
             event(out, Event::Done { owner, done: git::Done::Failed { fault: git::Fault::Broken } });
             return;
         }
-        if now >= deadline {
+        let copy_base = op.kind() == git::Kind::CopyBase;
+        if now >= deadline && !copy_base {
             event(out, Event::Done { owner, done: git::Done::Failed { fault: git::Fault::TimedOut } });
             return;
         }
@@ -349,7 +352,14 @@ impl Component {
         let mut next = sequence::first(&op);
         // Concurrent first uses check independently; only completed answers
         // are reused, and the last completed check replaces the cache.
-        if let Some(program) = crate::invocation::item_program(&op)
+        if now >= deadline {
+            next = Next::End(git::Done::Failed { fault: git::Fault::TimedOut });
+        } else if copy_base && self.settings.cp.is_none() {
+            next = Next::End(git::Done::FailedWithOutput {
+                fault: git::Fault::Broken,
+                diagnostic: git::PushDiagnostic::new(invocation::NO_CP, 0).named(b"cp"),
+            });
+        } else if let Some(program) = invocation::item_program(&op)
             && op.kind() != git::Kind::Store
         {
             next = match &self.checked {
@@ -419,7 +429,7 @@ impl Component {
                         Next::End(git::Done::Failed { fault })
                     } else {
                         let op = operation.op.as_ref().expect("item operation");
-                        let program = crate::invocation::item_program(op).expect("item version check");
+                        let program = invocation::item_program(op).expect("item version check");
                         self.checked = Some((Box::from(program), version));
                         operation.ran = false;
                         if usable(version) {
@@ -531,6 +541,8 @@ impl Component {
             | Next::Alternates { .. }
             | Next::BaseMake
             | Next::BaseCopy { .. }
+            | Next::CopyBase
+            | Next::CopyViewAside
             | Next::BaseAlternates { .. }
             | Next::BasePlace
             | Next::BaseDiscard
@@ -549,8 +561,7 @@ impl Component {
                 }
                 let operation = self.slots.get(id).expect("live index");
                 if let Command::Store { .. } = &command
-                    && let Some(program) =
-                        crate::invocation::item_program(operation.op.as_ref().expect("Store operation"))
+                    && let Some(program) = invocation::item_program(operation.op.as_ref().expect("Store operation"))
                 {
                     let checked = match &self.checked {
                         Some((checked, answer)) if checked.as_ref() == program => Some(usable(*answer)),
@@ -572,10 +583,10 @@ impl Component {
                 }
                 if operation.program(&self.settings, &command).is_none() {
                     let op = operation.op.as_ref().expect("no program is an operation failure");
-                    let diagnostic = crate::invocation::no_program(op, &command);
+                    let diagnostic = invocation::no_program(op, &command);
                     let next = sequence::after(op, &command, 128, b"", &diagnostic, 0, &self.checkout);
                     let operation = self.slots.get_mut(id).expect("live operation");
-                    operation.word = Some(crate::invocation::word(&command));
+                    operation.word = Some(invocation::word(&command));
                     operation.command = command;
                     self.advance(id, next, out);
                     return;
@@ -614,6 +625,7 @@ impl Component {
                 };
                 self.file_start(id, Task::keep(*workspace, mark.as_ref()), out);
             }
+            Next::CopyBase | Next::CopyViewAside => self.copy_aside(id, next == Next::CopyViewAside, out),
             Next::Make => {
                 let Some(git::Op::Make { workspace, stores }) = &self.slots.get(id).expect("live index").op else {
                     unreachable!("Make sequence")
@@ -656,12 +668,16 @@ impl Component {
             }
             Next::RemakeView { done, format } => self.view_start(id, done, true, true, format, out),
             Next::Alternates { format } => {
-                let Some(git::Op::Clone { at, store, remote } | git::Op::Look { at, store, remote }) =
-                    &self.slots.get(id).expect("live index").op
-                else {
-                    unreachable!("Clone sequence")
+                let op = &self.slots.get(id).expect("live index").op;
+                let (at, store, remote, copied) = if let Some(git::Op::CopyBase { at, store, remote, .. }) = op {
+                    (at, store, remote, true)
+                } else {
+                    let Some(git::Op::Clone { at, store, remote } | git::Op::Look { at, store, remote }) = op else {
+                        unreachable!("Clone sequence");
+                    };
+                    (at, store, remote, false)
                 };
-                self.file_start(id, Task::alternates(at, *store, remote.clone(), format), out);
+                self.file_start(id, Task::alternates(at, *store, remote.clone(), format, copied), out);
             }
             Next::Reds { directory, content, watch, marker, rerun } => {
                 self.file_start(id, Task::reds(directory, content, watch, marker, rerun), out);
@@ -684,6 +700,7 @@ impl Component {
                     | git::Op::Keep { .. }
                     | git::Op::Make { .. }
                     | git::Op::Clone { .. }
+                    | git::Op::CopyBase { .. }
                     | git::Op::Fetch { .. }
                     | git::Op::Counts { .. }
                     | git::Op::Create { .. }
@@ -707,8 +724,8 @@ impl Component {
                     | git::Op::Documents { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };
-                let directory = crate::invocation::git_dir(at);
-                let place = crate::invocation::place(at);
+                let directory = invocation::git_dir(at);
+                let place = invocation::place(at);
                 let operation = self.slots.get_mut(id).expect("live scan");
                 if cut && operation.scan_index.is_none() {
                     operation.scan_index = Some(directory.clone());
@@ -719,6 +736,18 @@ impl Component {
             }
         }
     }
+    fn copy_aside(&mut self, id: Id<Operation>, view: bool, out: &mut Outputs) {
+        let Some(git::Op::CopyBase { at, store, by, .. }) = &self.slots.get(id).expect("live copy").op else {
+            unreachable!("workspace copy sequence");
+        };
+        let next = if view {
+            Next::Run(Command::Format)
+        } else {
+            crate::workspace_copy::run(WorkspaceCopy::Tree { store: *store, by: *by, tree: invocation::place(at) })
+        };
+        self.file_start(id, Task::copy_aside(at.clone(), view, next), out);
+    }
+
     fn base_files(&mut self, id: Id<Operation>, next: Next, out: &mut Outputs) {
         let Some(git::Op::Base { at, operation }) = &self.slots.get(id).expect("live base operation").op else {
             unreachable!("base file sequence");
@@ -740,6 +769,8 @@ impl Component {
             Next::BaseDiscard => Task::base_discard(base),
             Next::BaseRetire => Task::base_retire(base),
             Next::Probed { .. }
+            | Next::CopyBase
+            | Next::CopyViewAside
             | Next::ChatFiles
             | Next::ReadDocuments
             | Next::WriteDocuments { .. }
@@ -766,7 +797,7 @@ impl Component {
     }
 
     fn prepare_index(&mut self, id: Id<Operation>, command: &Command, out: &mut Outputs) -> bool {
-        use crate::invocation::SnapshotCheck;
+        use invocation::SnapshotCheck;
         let operation = self.slots.get_mut(id).expect("live index");
         let done = if let Command::CommitTree { .. } | Command::SnapshotCheck(SnapshotCheck::Changed { .. }) = command {
             true
@@ -782,7 +813,7 @@ impl Component {
             && let Some(parents) = operation.check_merge.take()
         {
             let Some(git::Op::Commit { at, .. }) = &operation.op else { unreachable!("snapshot commit") };
-            let directory = crate::invocation::git_dir(at);
+            let directory = invocation::git_dir(at);
             operation.scan_index = Some(directory.clone());
             let next = Next::Run(Command::SnapshotCheck(SnapshotCheck::Stage { parents }));
             self.file_start(id, Task::copy_index(directory, next), out);
@@ -809,7 +840,7 @@ impl Component {
         done: Box<git::Done>,
         retry: bool,
         remake: bool,
-        format: Option<crate::invocation::Format>,
+        format: Option<invocation::Format>,
         out: &mut Outputs,
     ) {
         let operation = self.slots.get_mut(id).expect("view operation");
@@ -829,6 +860,15 @@ impl Component {
         if let Some(directory) = operation.scan_index.take() {
             let done = operation.named(done);
             let task = Task::remove_index(directory, Next::End(done), operation.word);
+            self.file_start(id, task, out);
+            return;
+        }
+        if !operation.settling_copy()
+            && let Some(git::Op::CopyBase { at, .. }) = &operation.op
+            && let git::Done::Failed { .. } | git::Done::FailedWithOutput { .. } = &done
+        {
+            let task = Task::copy_cleanup(at.clone(), operation.named(done));
+            operation.settle_copy();
             self.file_start(id, task, out);
             return;
         }
@@ -915,7 +955,7 @@ impl Component {
                 self.insert(operation);
                 return;
             }
-            b"no cp on this machine".as_slice()
+            invocation::NO_CP
         } else {
             b"could not write warming/probe".as_slice()
         };
@@ -996,9 +1036,11 @@ impl Component {
             }
             Action::Operation(mut next) => {
                 let operation = self.slots.get(id).expect("live index");
+                let settling_copy = operation.settling_copy();
                 // Chat file tasks settle their own cancellation: a successful
                 // exclusive write hands cleanup ownership to the checkout.
                 if let Some(fault) = operation.stop
+                    && !settling_copy
                     && !task.is_chat_files()
                     && !task.base_moves_started()
                 {
@@ -1011,8 +1053,12 @@ impl Component {
                 let make = operation.op.as_ref().expect("file op").kind() == git::Kind::Make
                     || task.replaces_documents()
                     || task.moved_to_trash;
+                if settling_copy {
+                    // Both moves have settled; wake the sweep before reporting the copy's fault.
+                    self.maintain(true, out);
+                }
                 self.advance(id, next, out);
-                self.maintain(make, out);
+                self.maintain(make && !settling_copy, out);
             }
             Action::Layout(_) | Action::BasesReady(_) | Action::Swept { .. } | Action::Closed => {
                 unreachable!("operation file task")
@@ -1039,11 +1085,16 @@ impl Component {
         let Some(mut task) = operation.file.take() else {
             return;
         };
-        if now >= operation.deadline && operation.stop.is_none() {
+        if !operation.settling_copy() && now >= operation.deadline && operation.stop.is_none() {
             operation.stop = Some(git::Fault::TimedOut);
         }
-        let action =
-            task.complete(complete, &mut self.directories, &self.settings, &self.limits, operation.stop.is_some());
+        let action = task.complete(
+            complete,
+            &mut self.directories,
+            &self.settings,
+            &self.limits,
+            !operation.settling_copy() && operation.stop.is_some(),
+        );
         self.file_action(id, task, action, out);
     }
     /// Kill at most one due child, settle due store waiters, and start a due sweep.
@@ -1051,6 +1102,7 @@ impl Component {
         for (_, id) in &self.index {
             let operation = self.slots.get_mut(*id).expect("live index");
             if (operation.op.is_some() || operation.command == Command::Base(BaseCommand::Probe))
+                && !operation.settling_copy()
                 && operation.stop.is_none()
                 && operation.deadline <= now
             {
@@ -1121,6 +1173,7 @@ impl Component {
         for (_, id) in &self.index {
             let operation = self.slots.get(*id).expect("live index");
             if (operation.op.is_some() || operation.command == Command::Base(BaseCommand::Probe))
+                && !operation.settling_copy()
                 && operation.stop.is_none()
                 && (earliest.is_none() || Some(operation.deadline) < earliest)
             {

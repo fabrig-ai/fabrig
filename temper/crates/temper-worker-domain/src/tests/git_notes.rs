@@ -29,6 +29,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Make { .. }
         | Op::Store { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Point { .. }
         | Op::Counts { .. }
         | Op::Create { .. }
@@ -203,6 +204,7 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (
             Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: at.clone(),
                 commit: COMMIT,
                 clean: true,

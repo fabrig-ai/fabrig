@@ -413,6 +413,7 @@ fn run(
             commit: head,
             clean: true,
             keep_ignored: false,
+            copied_index: false,
             identity: spec.identity,
             account: spec.account,
         },

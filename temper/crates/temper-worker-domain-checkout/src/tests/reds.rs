@@ -40,6 +40,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::Keep { .. }
             | Op::Make { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::CheckOut { .. }
             | Op::Counts { .. } => Done::Succeeded,
             other @ (Op::Reds { .. }

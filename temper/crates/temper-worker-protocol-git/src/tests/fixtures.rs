@@ -170,8 +170,11 @@ pub struct Started {
 }
 impl Started {
     pub fn unstarted() -> Started {
+        Self::unstarted_with(settings())
+    }
+    fn unstarted_with(settings: crate::Settings) -> Started {
         Started {
-            component: crate::Component::new(&limits(), &checkout(), settings()).expect("valid limits"),
+            component: crate::Component::new(&limits(), &checkout(), settings).expect("valid settings"),
             below: Below::new(),
             now: skein_lib::Time::ZERO,
             file: None,
@@ -181,7 +184,10 @@ impl Started {
         Self::laid_out()
     }
     pub fn version_checked() -> Started {
-        let mut started = Self::unstarted();
+        Self::version_checked_with(settings())
+    }
+    pub fn version_checked_with(settings: crate::Settings) -> Started {
+        let mut started = Self::unstarted_with(settings);
         started.version();
         started
     }
@@ -208,9 +214,7 @@ impl Started {
         started
     }
     pub fn sweep_pending() -> Started {
-        let mut started = Self::unstarted();
-        started.component = crate::Component::new(&limits(), &checkout(), operation_settings()).expect("valid");
-        started.version();
+        let mut started = Self::version_checked_with(operation_settings());
         started.finish_layout();
         assert_eq!(started.below.out.events.pop(), Some(crate::Event::Started));
         started

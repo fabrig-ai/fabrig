@@ -466,6 +466,7 @@ impl World {
             | Op::Keep { .. }
             | Op::Make { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Create { .. }
             | Op::CheckOut { .. }
             | Op::Counts { .. }

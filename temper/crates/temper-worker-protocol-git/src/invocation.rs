@@ -3,6 +3,7 @@ pub use crate::base::Command as BaseCommand;
 pub use crate::copies::Command as CopyCommand;
 pub use crate::projection::Step as Project;
 pub use crate::snapshot::{Check as SnapshotCheck, Parents as MergeParents};
+pub use crate::workspace_copy::Command as WorkspaceCopy;
 use crate::{Identity, contents, tree_merge};
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Token, Writer, base64};
@@ -189,6 +190,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
         git::Op::Store { git, .. } => git.as_deref(),
         git::Op::Clone { at, .. }
+        | git::Op::CopyBase { at, .. }
         | git::Op::Reds { at, .. }
         | git::Op::Reset { at, .. }
         | git::Op::Pack { at, .. }
@@ -216,10 +218,14 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
     }
 }
 
+pub(crate) const NO_CP: &[u8] = b"no cp on this machine";
+
 /// The synthetic fatal output uses the URL this invocation would pass git.
 pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
-    if let Command::Base(BaseCommand::Copy { .. } | BaseCommand::Probe) = command {
-        return Box::from(b"no cp on this machine".as_slice());
+    if let Command::Base(step) = command
+        && step.is_cp()
+    {
+        return Box::from(NO_CP);
     }
     let remote = if let Command::IsAncestor { .. } = command { ancestry_remote(op) } else { command_remote(command) };
     let prefix = b"fatal: no git on this machine";
@@ -256,6 +262,7 @@ fn command_remote(command: &Command) -> Option<&[u8]> {
             | BaseCommand::Refresh { .. }
             | BaseCommand::Diff { .. }
             | BaseCommand::Copy { .. }
+            | BaseCommand::Workspace(_)
             | BaseCommand::Probe,
         )
         | Command::Reds(_)
@@ -308,6 +315,7 @@ fn ancestry_remote(op: &git::Op) -> Option<&[u8]> {
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Clone { .. }
+        | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
@@ -453,12 +461,7 @@ pub fn arguments(command: &Command) -> Box<[Box<[u8]>]> {
 /// The complete vector for a command in its operation (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
-    if let Command::Store { .. }
-    | Command::Version
-    | Command::Clone { .. }
-    | Command::Origin { .. }
-    | Command::Base(BaseCommand::Copy { .. } | BaseCommand::Probe) = command
-    {
+    if let Command::Store { .. } | Command::Version | Command::Clone { .. } | Command::Origin { .. } = command {
         return arguments(command);
     }
     if let Command::CountObjects { store: Some(store) } | Command::Repack { store: Some(store) } = command {
@@ -470,7 +473,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
             let store = store_dir(at.store);
             return arguments_at(command, Some(&store), None);
         }
-        git::Op::Clone { at, store, .. } | git::Op::Look { at, store, .. } => {
+        git::Op::Clone { at, store, .. } | git::Op::CopyBase { at, store, .. } | git::Op::Look { at, store, .. } => {
             if let Command::Format = command {
                 let store = store_dir(*store);
                 return arguments_at(command, Some(&store), None);
@@ -511,7 +514,8 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
     };
     let lazy_blobs =
         if let (git::Op::Push { lazy_blobs, .. }, Command::Push { .. }) = (op, command) { *lazy_blobs } else { false };
-    arguments_with_blobs(command, Some(&git_dir(at)), Some(&place(at)), lazy_blobs)
+    let copied_index = if let git::Op::CheckOut { copied_index, .. } = op { *copied_index } else { false };
+    arguments_with_settings(command, Some(&git_dir(at)), Some(&place(at)), lazy_blobs, copied_index)
 }
 
 fn base_arguments(base: Token, command: &Command) -> Box<[Box<[u8]>]> {
@@ -529,15 +533,16 @@ fn base_arguments(base: Token, command: &Command) -> Box<[Box<[u8]>]> {
 /// The invocation names its metadata and work tree after all settings (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
-    arguments_with_blobs(command, git_dir, work_tree, false)
+    arguments_with_settings(command, git_dir, work_tree, false, false)
 }
 
 #[expect(clippy::too_many_lines, reason = "the command table bounds its argv before building it")]
-fn arguments_with_blobs(
+fn arguments_with_settings(
     command: &Command,
     git_dir: Option<&[u8]>,
     work_tree: Option<&[u8]>,
     lazy_blobs: bool,
+    copied_index: bool,
 ) -> Box<[Box<[u8]>]> {
     if let Command::Base(step) = command
         && let Some(args) = step.cp_arguments()
@@ -610,7 +615,14 @@ fn arguments_with_blobs(
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
-    if let Command::Base(BaseCommand::CheckOut { .. }) = command {
+    let reduced = if let Command::Base(BaseCommand::CheckOut { .. }) = command {
+        true
+    } else if let Command::CheckOut { .. } = command {
+        copied_index
+    } else {
+        false
+    };
+    if reduced {
         words(&mut out, &[b"-c", b"core.checkStat=minimal", b"-c", b"core.trustctime=false"]);
     }
     let promisor = if let Command::CheckOut { .. }
@@ -1009,6 +1021,7 @@ pub(crate) fn environment_for(
             | git::Kind::Pack
             | git::Kind::Point
             | git::Kind::Clone
+            | git::Kind::CopyBase
             | git::Kind::Look
             | git::Kind::FinishHook
             | git::Kind::DiffPaths
@@ -1079,6 +1092,7 @@ pub(crate) fn environment_for(
             | git::Kind::Pack
             | git::Kind::Point
             | git::Kind::Clone
+            | git::Kind::CopyBase
             | git::Kind::Look
             | git::Kind::FinishHook
             | git::Kind::DiffPaths

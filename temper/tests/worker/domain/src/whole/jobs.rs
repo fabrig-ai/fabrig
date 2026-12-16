@@ -360,6 +360,7 @@ impl World {
                     }
                     git::Op::Keep { .. } | git::Op::Store { .. }
                     | git::Op::Clone { .. }
+                    | git::Op::CopyBase { .. }
                     | git::Op::Reds { .. }
                     | git::Op::Reset { .. }
                     | git::Op::Pack { .. }

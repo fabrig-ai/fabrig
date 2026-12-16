@@ -268,6 +268,7 @@ fn checkout_and_clean_deadlines_name_the_invocation_in_flight() {
             owner: fixtures::OWNER,
             op: git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: fixtures::at(),
                 commit: fixtures::COMMIT,
                 clean: true,
@@ -310,6 +311,7 @@ fn a_cancel_during_a_queued_clean_spawn_names_clean() {
         owner: fixtures::OWNER,
         op: git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: fixtures::at(),
             commit: fixtures::COMMIT,
             clean: true,
@@ -410,6 +412,7 @@ fn a_cancel_between_invocations_starts_no_further_one() {
         owner: fixtures::OWNER,
         op: git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: fixtures::at(),
             commit: fixtures::COMMIT,
             clean: true,
@@ -775,6 +778,7 @@ fn history_fetch_failure_names_log_and_keeps_the_object() {
 fn only_the_promisor_invocations_receive_lazy_fetch_credentials() {
     let checkout = git::Op::CheckOut {
         keep_ignored: false,
+        copied_index: false,
         at: fixtures::at(),
         commit: fixtures::COMMIT,
         clean: true,

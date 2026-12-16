@@ -1360,6 +1360,7 @@ impl World {
             | Op::Counts { .. }
             | Op::Make { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Create { .. }
             | Op::CheckOut { .. }
             | Op::Look { .. }
@@ -1521,6 +1522,7 @@ impl World {
             | Op::Keep { .. }
             | Op::Make { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Reds { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
@@ -1695,6 +1697,7 @@ impl World {
                     Kind::Make => told.makes += 1,
                     Kind::Clone => told.clones += 1,
                     Kind::Base
+                    | Kind::CopyBase
                     | Kind::Files
                     | Kind::Keep
                     | Kind::Reds

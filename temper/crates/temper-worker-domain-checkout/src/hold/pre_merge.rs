@@ -133,7 +133,9 @@ pub(super) fn git_op(holding: &Holding, repository: u32, phase: Phase) -> Op {
     let account = spec.account;
     match phase {
         Phase::Contents { .. } => Op::Contents { at, theirs, identity, account },
-        Phase::Recheck { .. } => Op::CheckOut { at, commit: head, clean: true, keep_ignored: false, identity, account },
+        Phase::Recheck { .. } => {
+            Op::CheckOut { at, commit: head, clean: true, keep_ignored: false, copied_index: false, identity, account }
+        }
         Phase::Check { .. } | Phase::Run { .. } => unreachable!("the hook runs outside git's lane"),
     }
 }

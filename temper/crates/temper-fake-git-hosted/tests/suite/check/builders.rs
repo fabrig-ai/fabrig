@@ -240,6 +240,7 @@ impl Examples {
             commit: one,
             clean: true,
             keep_ignored,
+            copied_index: false,
             identity: 1,
             account: None,
         };

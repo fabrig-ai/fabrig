@@ -180,6 +180,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
             scenario(
                 git::Op::CheckOut {
                     keep_ignored: false,
+                    copied_index: false,
                     at: at(),
                     commit: ONE,
                     clean: true,
@@ -195,6 +196,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
             scenario(
                 git::Op::CheckOut {
                     keep_ignored: false,
+                    copied_index: false,
                     at: at(),
                     commit: ONE,
                     clean: false,

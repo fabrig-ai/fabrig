@@ -412,7 +412,15 @@ fn lazy_fetch_routing_selects_the_repository_owners_identity() {
         ])),
     };
     for op in [
-        git::Op::CheckOut { keep_ignored: false, at: at.clone(), commit, clean: true, identity: 3, account: Some(22) },
+        git::Op::CheckOut {
+            keep_ignored: false,
+            copied_index: false,
+            at: at.clone(),
+            commit,
+            clean: true,
+            identity: 3,
+            account: Some(22),
+        },
         git::Op::Merge { at: at.clone(), theirs: commit, trees: None, identity: 3, account: Some(22) },
         git::Op::ProjectHead {
             at,

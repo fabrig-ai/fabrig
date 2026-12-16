@@ -101,6 +101,7 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             Op::Make { .. }
             | Op::Store { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Pack { .. }
             | Op::Counts { .. }
             | Op::Reds { .. } => Done::Succeeded,

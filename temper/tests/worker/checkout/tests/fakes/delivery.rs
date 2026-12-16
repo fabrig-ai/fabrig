@@ -59,6 +59,8 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
             Next::ReadDocuments
             | Next::BaseMake
             | Next::BaseCopy { .. }
+            | Next::CopyBase
+            | Next::CopyViewAside
             | Next::BaseAlternates { .. }
             | Next::BasePlace
             | Next::BaseDiscard

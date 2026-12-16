@@ -15,6 +15,7 @@ pub enum Fault {
 pub struct Invocation {
     word: Box<[u8]>,
     copy: Option<Copy>,
+    write: Option<(Vec<u8>, Box<[u8]>)>,
     pub exit: u8,
     pub stdout: Box<[u8]>,
     pub stderr: Box<[u8]>,
@@ -31,13 +32,27 @@ impl Invocation {
     pub fn captured(case: &str) -> Self {
         let Transcript { argv, exit, stdout, stderr } = transcripts::read(case);
         let word = git_command(argv.split(|byte| *byte == b'\n').skip(1)).expect("captured command");
-        Self { word: word.into(), copy: None, exit, stdout, stderr, fault: Fault::None }
+        Self { word: word.into(), copy: None, write: None, exit, stdout, stderr, fault: Fault::None }
     }
     #[must_use]
     pub fn scripted(word: &[u8], exit: u8, stdout: &[u8], stderr: &[u8]) -> Self {
-        Self { word: word.into(), copy: None, exit, stdout: stdout.into(), stderr: stderr.into(), fault: Fault::None }
+        Self {
+            word: word.into(),
+            copy: None,
+            write: None,
+            exit,
+            stdout: stdout.into(),
+            stderr: stderr.into(),
+            fault: Fault::None,
+        }
     }
-    /// A scripted cp checks its program and whole argv, including the two final paths.
+    /// Script one file changed by a successful git command.
+    #[must_use]
+    pub fn writing(mut self, path: &[u8], bytes: &[u8]) -> Self {
+        self.write = Some((path.to_vec(), bytes.into()));
+        self
+    }
+    /// A scripted cp checks its program and whole argv, including all paths.
     #[must_use]
     pub fn cp(program: &[u8], args: &[&[u8]], exit: u8, stderr: &[u8]) -> Self {
         Self {
@@ -365,6 +380,17 @@ impl Below {
                 self.tree.insert([directory.as_slice(), suffix].concat(), Node::Directory);
             }
         }
+        if invocation.exit == 0
+            && invocation.fault == Fault::None
+            && let Some((path, bytes)) = invocation.write
+        {
+            let separator = path.iter().rposition(|byte| *byte == b'/').expect("scripted file has a parent");
+            assert!(
+                matches!(self.tree.get(&path[..separator]), Some(Node::Directory)),
+                "scripted file's parent exists"
+            );
+            self.tree.insert(path, Node::File(bytes));
+        }
         let child = self.token();
         let mut pipes = Vec::new();
         for spec in &spawn.pipes {
@@ -393,16 +419,33 @@ impl Below {
     fn copy(&mut self, spawn: &kernel::Spawn, invocation: &Invocation, copy: &Copy) {
         assert_eq!(spawn.program, copy.program, "cp uses the configured program");
         assert_eq!(spawn.args, copy.args, "cp argv agrees with the script");
-        let [.., from, to] = spawn.args.as_ref() else { panic!("cp has two operands") };
-        assert!(self.tree.contains_key(from.as_ref()), "cp source exists");
-        assert!(!self.tree.contains_key(to.as_ref()), "cp destination was cleared first");
-        if invocation.exit == 0 && invocation.fault == Fault::None {
-            let prefix = [from.as_ref(), b"/"].concat();
+        let separator = spawn.args.iter().position(|arg| arg.as_ref() == b"--").expect("cp separates options");
+        let [sources @ .., to] = &spawn.args[separator + 1..] else { panic!("cp has a destination") };
+        let installs = invocation.exit == 0 && invocation.fault == Fault::None;
+        match sources {
+            [] => panic!("cp has sources"),
+            [from] => {
+                assert!(!self.tree.contains_key(to.as_ref()), "cp destination was cleared first");
+                self.copy_path(from, to, installs);
+            }
+            _ => {
+                assert!(matches!(self.tree.get(to.as_ref()), Some(Node::Directory)), "cp destination was initialized");
+                for from in sources {
+                    let name = from.rsplit(|byte| *byte == b'/').next().expect("cp source has a name");
+                    self.copy_path(from, &[to.as_ref(), b"/", name].concat(), installs);
+                }
+            }
+        }
+    }
+    fn copy_path(&mut self, from: &[u8], to: &[u8], installs: bool) {
+        assert!(self.tree.contains_key(from), "cp source exists: {from:?}");
+        if installs {
+            let prefix = [from, b"/"].concat();
             let copied: Vec<_> = self
                 .tree
                 .iter()
-                .filter(|(path, _)| path.as_slice() == from.as_ref() || path.starts_with(&prefix))
-                .map(|(path, node)| ([to.as_ref(), &path[from.len()..]].concat(), node.clone()))
+                .filter(|(path, _)| path.as_slice() == from || path.starts_with(&prefix))
+                .map(|(path, node)| ([to, &path[from.len()..]].concat(), node.clone()))
                 .collect();
             self.tree.extend(copied);
         }
@@ -632,8 +675,9 @@ impl Below {
                 let from = usize::try_from(*from).expect("bounded write");
                 let at = usize::try_from(*at).expect("bounded offset");
                 let mut updated = content.to_vec();
-                updated.resize(at + bytes.len() - from, 0);
-                updated[at..].copy_from_slice(&bytes[from..]);
+                let end = at + bytes.len() - from;
+                updated.resize(updated.len().max(end), 0);
+                updated[at..end].copy_from_slice(&bytes[from..]);
                 *content = updated.into_boxed_slice();
                 Ok(Done::Count(u32::try_from(bytes.len() - from).expect("small write")))
             }
@@ -647,6 +691,15 @@ impl Below {
                 let n = bytes.len().min(buf.len());
                 buf[..n].copy_from_slice(&bytes[..n]);
                 Ok(Done::Count(u32::try_from(n).expect("small read")))
+            }
+            Op::Truncate { fd, length } => {
+                let Node::File(content) = self.tree.get_mut(&self.files[fd].path).expect("opened file") else {
+                    return Err(Error::IsADirectory);
+                };
+                let mut updated = content.to_vec();
+                updated.resize(usize::try_from(*length).expect("small file length"), 0);
+                *content = updated.into_boxed_slice();
+                Ok(Done::Nothing)
             }
             Op::Sync { fd } => {
                 assert!(self.files.contains_key(fd));
@@ -725,7 +778,6 @@ impl Below {
             | Op::Send { .. }
             | Op::Shutdown { .. }
             | Op::Append { .. }
-            | Op::Truncate { .. }
             | Op::Spawn { .. }
             | Op::Wait { .. }
             | Op::ReapWithUsage { .. }

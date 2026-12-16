@@ -126,6 +126,14 @@ pub enum Op {
         remote: Box<[u8]>,
         store: Token,
     },
+    /// Copy a repository from its base without reaching the forge (protocol/git-bases.md, 2.9).
+    CopyBase {
+        at: Place,
+        remote: Box<[u8]>,
+        store: Token,
+        head: Commit,
+        by: bases::Copies,
+    },
     /// Fetch `want` into the store and point the repository at it. Ends
     /// in `Fetched`, or fails `Missing` if the forge has no such branch or
     /// commit, or no default branch.
@@ -180,6 +188,7 @@ pub enum Op {
         commit: Commit,
         clean: bool,
         keep_ignored: bool,
+        copied_index: bool,
         identity: u32,
         account: Option<u64>,
     },
@@ -581,6 +590,7 @@ pub enum Kind {
     Look,
     Make,
     Clone,
+    CopyBase,
     Fetch,
     Counts,
     Point,
@@ -618,6 +628,7 @@ impl Op {
             Op::Make { .. } => Kind::Make,
             Op::Look { .. } => Kind::Look,
             Op::Clone { .. } => Kind::Clone,
+            Op::CopyBase { .. } => Kind::CopyBase,
             Op::Fetch { .. } => Kind::Fetch,
             Op::Counts { .. } => Kind::Counts,
             Op::Point { .. } => Kind::Point,
@@ -668,6 +679,7 @@ impl Op {
             | Op::Pack { .. }
             | Op::Point { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Look { .. }
             | Op::Message { .. }
             | Op::CommitMessages { .. }

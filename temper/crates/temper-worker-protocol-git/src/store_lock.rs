@@ -39,6 +39,7 @@ impl Access {
                 | git::Op::Store { .. }
                 | git::Op::Look { .. }
                 | git::Op::Clone { .. }
+                | git::Op::CopyBase { .. }
                 | git::Op::Point { .. }
                 | git::Op::Create { .. }
                 | git::Op::CheckOut { .. }
@@ -66,6 +67,7 @@ impl Access {
                 | BaseCommand::Refresh { .. }
                 | BaseCommand::Diff { .. }
                 | BaseCommand::Copy { .. }
+                | BaseCommand::Workspace(_)
                 | BaseCommand::Probe,
             )
             | Command::CountObjects { store: None }

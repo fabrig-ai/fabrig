@@ -822,6 +822,7 @@ impl Cache {
             | Op::Store { .. }
             | Op::Look { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Point { .. }
             | Op::Create { .. }
             | Op::IsAncestor { .. }

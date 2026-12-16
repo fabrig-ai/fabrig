@@ -95,6 +95,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Create { .. }
         | Op::CheckOut { .. }
         | Op::Contents { .. } => Done::Succeeded,
