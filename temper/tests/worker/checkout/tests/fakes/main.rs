@@ -3,6 +3,7 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 
+mod base_copies;
 mod bases;
 mod chat;
 mod copies;

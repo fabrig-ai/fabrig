@@ -200,6 +200,17 @@ fn unprepared_words_name_the_run_failure_and_escape_the_hosted_detail() {
     );
 }
 
+/// temper/docs/design/domain/worker/checkouts-prepare.md, 1.1: a copy that failed and was cloned has its line.
+#[test]
+fn copy_failed_words_name_the_run_and_attempt_and_escape_the_detail() {
+    let detail = b"copy: Broken (workspace 3, repository 0 fabrig, command cp, operation 12 ms of 10000 ms, prepare 40 ms, queued 0 ms): no cp on this machine\n";
+    let note = worker::Note::CopyFailed { run: 5, attempt: 2, detail: detail.as_slice().into() };
+    assert_eq!(
+        worker_note_words(BINARY, note),
+        "temper-worker worker: run 5 attempt 2 copy failed, cloned: copy: Broken (workspace 3, repository 0 fabrig, command cp, operation 12 ms of 10000 ms, prepare 40 ms, queued 0 ms): no cp on this machine\\n\n"
+    );
+}
+
 /// temper/docs/design/domain/worker/hosted-runs.md, 1.3: agent faults use serve's failure form.
 #[test]
 fn agent_stopped_words_include_only_the_no_progress_bound() {

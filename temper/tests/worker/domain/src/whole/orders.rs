@@ -94,6 +94,7 @@ fn collect(
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::CopyFailed { .. }
             | Request::FenceRefused { .. }
             | Request::Hello { .. }
             | Request::Link(_) => {}

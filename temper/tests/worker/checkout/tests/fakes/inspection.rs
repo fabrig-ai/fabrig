@@ -59,6 +59,7 @@ impl Fixture {
                 files: None,
                 documents: None,
                 rerun: None,
+                bases: false,
                 key: key.into(),
                 repositories: Box::new([Repository {
                     copy: false,

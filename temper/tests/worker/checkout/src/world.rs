@@ -338,6 +338,8 @@ pub struct World {
     told: Told,
     lost: u64,
     trace: Trace,
+    /// The worker's copy-failed lines, by client, in order.
+    copy_failures: Vec<(u64, Box<[u8]>)>,
 }
 
 impl World {
@@ -405,6 +407,7 @@ impl World {
             told: Told::default(),
             lost: 0,
             trace: Trace::default(),
+            copy_failures: Vec::new(),
         }
     }
 
@@ -507,6 +510,22 @@ impl World {
     #[must_use]
     pub fn told(&self) -> (Told, u64) {
         (self.told, self.lost.saturating_add(self.domain.facts_lost()))
+    }
+
+    /// The kind of the git operation in flight for the client's hold, if one is.
+    #[must_use]
+    pub fn in_flight(&self, client: u64) -> Option<Kind> {
+        let client = self.clients.get(&client)?;
+        let hold = client.hold?;
+        self.ops.get(hold)?;
+        client.asked.last().map(Op::kind)
+    }
+
+    /// The details of the copies that failed and were cloned instead, by client, in order: what the
+    /// worker's log line for each says (temper/docs/design/domain/worker/checkouts-prepare.md, 1.1).
+    #[must_use]
+    pub fn copy_failures(&self) -> &[(u64, Box<[u8]>)] {
+        &self.copy_failures
     }
 
     /// What crossed between the domain and the world, in order, with times.
@@ -745,7 +764,7 @@ impl World {
                 expected: None,
                 delivered: None,
                 pin: None,
-                landing: None,
+                landing: if plan.landing && writable { Some(b"main".as_slice().into()) } else { None },
                 name: name.clone().into(),
                 remote: remote.clone().into(),
                 start,
@@ -793,8 +812,14 @@ impl World {
                 way => repositories[0].name = names[usize::try_from(way - 2).expect("small")].into(),
             }
         }
-        let spec =
-            Spec { files: None, documents: None, rerun: None, key: key.into(), repositories: repositories.into() };
+        let spec = Spec {
+            files: None,
+            documents: None,
+            rerun: None,
+            bases: plan.bases,
+            key: key.into(),
+            repositories: repositories.into(),
+        };
         let client = self.clients.get_mut(&name).expect("a client submitted");
         client.repos = repos;
         client.operation = Some(Operation::Prepare);
@@ -988,6 +1013,7 @@ impl World {
             Request::Io { owner, op, deadline } => self.start_op(owner, op, deadline),
             Request::Cancel { owner } => self.cancel_op(owner),
             Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("a checkout story hosts no merge job"),
+            Request::CopyFailed { client, detail } => self.copy_failures.push((client.raw(), detail)),
             Request::Warmed { client, warmed } => self.warmed(client.raw(), warmed),
             Request::Placed { client, placed } => self.placed(client.raw(), placed),
         }
@@ -1050,8 +1076,18 @@ impl World {
             if let Some(named) = repo.commit {
                 assert_eq!(commit, named, "a repository starts at the commit its spec names");
             }
-            let tree = self.tree(workspace, &repo.name);
+            let mut tree = self.tree(workspace, &repo.name);
             let expected = self.forge.tree(commit);
+            if client.asked.iter().any(|op| matches!(op, Op::CopyBase { at, .. } if *at.repository == *repo.name)) {
+                // A copy keeps the ignored files its base held (domain/worker/checkouts-prepare.md, 1.1).
+                let ignored: Vec<&[u8]> = expected
+                    .get(b".gitignore".as_slice())
+                    .into_iter()
+                    .flat_map(|bytes| bytes.split(|byte| *byte == b'\n'))
+                    .filter(|line| line.ends_with(b"/"))
+                    .collect();
+                tree.retain(|path, _| expected.contains_key(path) || !ignored.iter().any(|dir| path.starts_with(dir)));
+            }
             if self.checked_out.contains_key(&(hold, repo.name.clone())) {
                 assert_eq!(tree, expected, "a repository is checked out at its starting point");
             } else {
@@ -1251,6 +1287,7 @@ impl World {
         } else if operation == Some(Operation::Prepare) && op.kind() != Kind::Keep {
             assert!(client.packs.is_empty(), "packing follows all other git operations of a prepare");
         }
+        client.asked.push(op.clone());
         if operation == Some(Operation::Prepare) {
             self.start_preparing_io(owner);
         }
@@ -1825,6 +1862,9 @@ fn describe_request(request: &Request) -> String {
         }
         Request::PreMerge { hold, op, .. } => format!("pre-merge {} {op:?}", hold.raw()),
         Request::PreMergeNote { client, note } => format!("pre-merge note {} {note:?}", client.raw()),
+        Request::CopyFailed { client, detail } => {
+            format!("copy failed {} {}", client.raw(), String::from_utf8_lossy(detail))
+        }
         Request::Cancel { owner } => format!("cancel {}", owner.raw()),
     }
 }

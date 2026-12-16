@@ -404,7 +404,7 @@ fn run(
             at,
             commit: head,
             clean: true,
-            keep_ignored: false,
+            keep_ignored: super::keeps_ignored(holding, delivery.repository),
             copied_index: false,
             identity: spec.identity,
             account: spec.account,

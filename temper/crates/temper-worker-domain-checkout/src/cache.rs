@@ -78,6 +78,12 @@ pub struct Store {
     fetches: u32,
     base: Option<Base>,
     updating: bool,
+    /// Copies of the base in flight (domain/worker/bases.md, 4.1).
+    copies: u32,
+    /// The update whose move of the base waits or runs.
+    mover: Option<Id<Hold>>,
+    /// Holds whose copy of the base waits for that move.
+    copiers: Queue<Id<Hold>>,
 }
 
 /// The base placed beside this store (domain/worker/bases.md, section 2).
@@ -100,6 +106,17 @@ enum Making {
         owner: Id<Hold>,
     },
     Made,
+}
+
+/// How a copy of a base goes when it is asked (domain/worker/bases.md, 4.1).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Copying {
+    /// The repository has no base.
+    Without,
+    /// An update's move of the base waits or runs: the copy waits for it.
+    Wait,
+    /// The base in place, to copy.
+    Base(Base),
 }
 
 pub(crate) enum Claim {
@@ -364,11 +381,54 @@ impl Cache {
         Ok(Borrowed { store, token: entry.token })
     }
 
-    pub(crate) fn end_update(&mut self, store: Id<Store>) {
+    /// The copies that waited for the update's move, if it had one waiting or running.
+    pub(crate) fn end_update(&mut self, store: Id<Store>) -> Queue<Id<Hold>> {
         let entry = self.stores.get_mut(store).expect("the update borrows its store");
         assert!(entry.updating, "only one update can end");
         entry.updating = false;
+        entry.mover = None;
+        let copiers = mem::replace(&mut entry.copiers, Queue::uncapped());
         self.updates = self.updates.checked_sub(1).expect("an update returns its place once");
+        copiers
+    }
+
+    /// The update `id` moves the base of `store`: true if copies in flight make its move wait.
+    pub(crate) fn want_move(&mut self, store: Id<Store>, id: Id<Hold>) -> bool {
+        let entry = self.stores.get_mut(store).expect("the update borrows its store");
+        entry.mover = Some(id);
+        entry.copies > 0
+    }
+
+    /// The update's moves have ended: the copies that waited for them.
+    pub(crate) fn end_move(&mut self, store: Id<Store>) -> Queue<Id<Hold>> {
+        let entry = self.stores.get_mut(store).expect("the update borrows its store");
+        entry.mover = None;
+        mem::replace(&mut entry.copiers, Queue::uncapped())
+    }
+
+    /// How a copy of the base of `store` goes, asked now.
+    pub(crate) fn copying(&self, store: Id<Store>) -> Copying {
+        let entry = self.stores.get(store).expect("a hold borrows its store");
+        match entry.base {
+            None => Copying::Without,
+            Some(_) if entry.mover.is_some() => Copying::Wait,
+            Some(base) => Copying::Base(base),
+        }
+    }
+
+    pub(crate) fn wait_copy(&mut self, store: Id<Store>, hold: Id<Hold>) {
+        self.stores.get_mut(store).expect("a hold borrows its store").copiers.push(hold);
+    }
+
+    pub(crate) fn unwait_copy(&mut self, store: Id<Store>, hold: Id<Hold>) {
+        unqueue(&mut self.stores.get_mut(store).expect("a hold borrows its store").copiers, hold);
+    }
+
+    /// A copy ended: the update to resume if its move waited for the last one.
+    pub(crate) fn end_copy(&mut self, store: Id<Store>) -> Option<Id<Hold>> {
+        let entry = self.stores.get_mut(store).expect("a hold borrows its store");
+        entry.copies = entry.copies.checked_sub(1).expect("a copy ends once");
+        if entry.copies == 0 { entry.mover } else { None }
     }
 
     pub(crate) fn base(&self, store: Id<Store>) -> Option<Base> {
@@ -481,6 +541,9 @@ impl Cache {
                 fetches: 0,
                 base: None,
                 updating: false,
+                copies: 0,
+                mover: None,
+                copiers: Queue::uncapped(),
             })
             .expect("new remote room")
     }
@@ -716,13 +779,24 @@ impl Cache {
     }
 
     /// The workspace `id` holds `repositories`, each cloned.
-    pub(crate) fn cloned(&mut self, id: Id<Workspace>, repositories: &[Repository], stores: &[Borrowed]) {
+    pub(crate) fn cloned(
+        &mut self,
+        id: Id<Workspace>,
+        repositories: &[Repository],
+        stores: &[Borrowed],
+        copied: &Map<u32, u32>,
+    ) {
         let workspace = self.workspaces.get_mut(id).expect("a hold's workspace is of the cache");
         let mut cloned = List::with_capacity(count(repositories.len()));
-        for (repository, borrowed) in repositories.iter().zip(stores) {
-            let pack_operations = match workspace.disk.repository(&repository.name) {
-                Some(clone) if clone.remote == repository.remote => clone.pack_operations,
-                Some(_) | None => 0,
+        for (place, (repository, borrowed)) in repositories.iter().zip(stores).enumerate() {
+            // A copy starts at its base's count (domain/worker/checkouts.md, section 4).
+            let pack_operations = if let Some(base) = copied.get(&count(place)) {
+                *base
+            } else {
+                match workspace.disk.repository(&repository.name) {
+                    Some(clone) if clone.remote == repository.remote => clone.pack_operations,
+                    Some(_) | None => 0,
+                }
             };
             cloned
                 .push(Cloned {
@@ -774,6 +848,10 @@ impl Cache {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);
                 }
             }
+            Op::CopyBase { store, .. } => {
+                let entry = self.stores.get_mut(store_id(stores, *store)).expect("the hold borrows its store");
+                entry.copies = entry.copies.checked_add(1).expect("a copy is asked once for each hold");
+            }
             Op::Pack { at, store } => {
                 if let Some(store) = store {
                     self.reset_fetches(store_id(stores, *store));
@@ -788,7 +866,6 @@ impl Cache {
             | Op::Make { .. }
             | Op::Store { .. }
             | Op::Clone { .. }
-            | Op::CopyBase { .. }
             | Op::Point { .. }
             | Op::Create { .. }
             | Op::IsAncestor { .. }

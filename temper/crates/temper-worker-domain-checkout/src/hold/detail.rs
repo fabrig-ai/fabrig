@@ -80,6 +80,7 @@ pub(super) fn preparation_detail(
         PrepareStep::Store { repository, .. } => (b"store", Some(repository)),
         PrepareStep::Make => (b"make", None),
         PrepareStep::Clone { repository, .. } => (b"clone", Some(repository)),
+        PrepareStep::Copy { repository } => (b"copy", Some(repository)),
         PrepareStep::Fetch { repository, .. } => (b"fetch", Some(repository)),
         PrepareStep::Default { repository, .. } => (b"fetch default", Some(repository)),
         PrepareStep::Create { repository, .. } => (b"create base", Some(repository)),

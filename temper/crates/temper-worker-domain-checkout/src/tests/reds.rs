@@ -86,6 +86,7 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::Warmed { .. }
             | Request::Placed { .. }
             | Request::PreMergeNote { .. }
+            | Request::CopyFailed { .. }
             | Request::Cancel { .. }) => panic!("prepare survives optional IO failure: {other:?}"),
         }
     }

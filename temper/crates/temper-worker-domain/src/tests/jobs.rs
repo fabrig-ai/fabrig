@@ -648,3 +648,120 @@ fn merge_and_close_jobs_wait_for_admission_before_delivering() {
         }
     }
 }
+
+/// The operations a prepare asks up to its first check out, each answered as a git that does as it is told.
+fn asked_to_check_out(h: &mut Harness, mut rows: Box<[Request]>) -> List<Op> {
+    use crate::checkout::git::Kind;
+    let mut asked = List::uncapped();
+    for _ in 0..16_u32 {
+        let mut next = None;
+        for row in &rows {
+            if let Request::Io { owner, op, .. } = row {
+                asked.push(op.clone()).expect("room for each operation");
+                if op.kind() == Kind::CheckOut {
+                    return asked;
+                }
+                let done = if let Op::Fetch { .. } = op {
+                    Done::Fetched { commit: Commit::new([1; 32]) }
+                } else {
+                    Done::Succeeded
+                };
+                next = Some((*owner, done));
+            }
+        }
+        let (owner, done) = next.expect("the prepare goes on");
+        rows = h.step(Event::Done { owner, done });
+    }
+    panic!("the prepare checks out: {asked:?}")
+}
+
+/// Whether `asked` holds an operation of `kind`.
+fn asks(asked: &List<Op>, kind: crate::checkout::git::Kind) -> bool {
+    for op in asked {
+        if op.kind() == kind {
+            return true;
+        }
+    }
+    false
+}
+
+/// `(clean, keep_ignored, copied_index)` of the last operation of `asked`, a check out.
+fn last_check_out(asked: &List<Op>) -> (bool, bool, bool) {
+    let Some(Op::CheckOut { clean, keep_ignored, copied_index, .. }) = asked.last() else { panic!("{asked:?}") };
+    (*clean, *keep_ignored, *copied_index)
+}
+
+/// temper/docs/design/domain/worker/jobs.md, 2, kind 4; temper/docs/design/domain/worker/checkouts-prepare.md, 1.1.
+#[test]
+fn a_run_and_a_close_job_copy_a_repository_with_a_base_and_no_other_job_does() {
+    use crate::checkout::bases::{Copies, Kept};
+    use crate::checkout::git::Kind;
+    let base = || {
+        let kept = Kept { remote: Box::from(b"org/app".as_slice()), head: Commit::new([9; 32]), when: 1 };
+        Box::new([kept])
+    };
+    for (number, copies) in [(4, true), (3, false), (CHECK_KIND.0, false)] {
+        let job_kind = JobKind(number);
+        let mut declared = kind(true);
+        declared.bound.kind = job_kind;
+        let mut h = Harness::new();
+        h.domain = Domain::new(&h.env.limits, Box::new([declared]));
+        h.domain.restore_bases(base(), Copies::Clone);
+        h.step(Event::Ready);
+        let command: &[u8] = if number == 4 { b"work/.temper/hooks/close" } else { b"work/.temper/hooks/merge" };
+        let rows = h.step(job_with_admission(job_kind, command));
+        let asked = asked_to_check_out(&mut h, rows);
+        let (made, other) = if copies { (Kind::CopyBase, Kind::Clone) } else { (Kind::Clone, Kind::CopyBase) };
+        assert!(asks(&asked, made) && !asks(&asked, other), "kind {number}: {asked:?}");
+        assert_eq!(last_check_out(&asked), (true, copies, copies), "kind {number}: its start's check out");
+    }
+    let mut h = Harness::new();
+    h.domain.restore_bases(base(), Copies::Clone);
+    h.step(Event::Ready);
+    let rows = h.step(fixtures::assignment_of(77, &[b"work"], 0));
+    let asked = asked_to_check_out(&mut h, rows);
+    assert!(asks(&asked, Kind::CopyBase), "a run's repository is copied");
+    assert_eq!(last_check_out(&asked), (true, true, true));
+}
+
+/// temper/docs/design/domain/worker/checkouts-prepare.md, 1.1.
+#[test]
+fn a_failed_copy_is_noted_for_the_workers_log_by_its_run_and_attempt_and_the_prepare_clones() {
+    use crate::checkout::bases::{Copies, Kept};
+    use crate::checkout::git::{Fault, Kind};
+    let mut h = Harness::new();
+    let kept = Kept { remote: Box::from(b"org/app".as_slice()), head: Commit::new([9; 32]), when: 1 };
+    h.domain.restore_bases(Box::new([kept]), Copies::Clone);
+    h.step(Event::Ready);
+    let mut rows = h.step(fixtures::assignment_of(fixtures::RUN.raw(), &[b"work"], 0));
+    let copy = loop {
+        let mut asked = None;
+        for row in &rows {
+            if let Request::Io { owner, op, .. } = row {
+                asked = Some((*owner, op.kind()));
+            }
+        }
+        let (owner, kind) = asked.expect("the prepare goes on");
+        if kind == Kind::CopyBase {
+            break owner;
+        }
+        rows = h.step(Event::Done { owner, done: Done::Succeeded });
+    };
+    let rows = h.step(Event::Done { owner: copy, done: Done::Failed { fault: Fault::Broken } });
+    let mut noted = List::uncapped();
+    let mut cloned = false;
+    for row in &rows {
+        if let Request::CopyFailed { run, attempt, detail } = row {
+            noted.push((*run, *attempt, detail.clone())).expect("room for each note");
+        }
+        if let Request::Io { op, .. } = row
+            && op.kind() == Kind::Clone
+        {
+            cloned = true;
+        }
+    }
+    let [(run, attempt, detail)] = noted.as_slice() else { panic!("one note: {rows:?}") };
+    assert_eq!((*run, *attempt), (fixtures::RUN, fixtures::ATTEMPT));
+    assert!(detail.starts_with(b"copy: Broken (workspace "), "{detail:?}");
+    assert!(cloned, "{rows:?}");
+}

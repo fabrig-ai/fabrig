@@ -1,6 +1,7 @@
 //! Feed the domain events, inspect the requests that come out.
 
 mod admission;
+mod base_copies;
 mod bases;
 mod copies;
 mod kept;
@@ -39,7 +40,14 @@ fn merge_spec() -> Spec {
     let mut repo = repository(b"a", true);
     repo.start = Start::Merge { branch: bytes(b"main"), base: commit(7) };
     repo.expected = Some(commit(1));
-    Spec { files: None, documents: None, rerun: None, key: bytes(b"merge"), repositories: Box::new([repo]) }
+    Spec {
+        files: None,
+        documents: None,
+        rerun: None,
+        bases: false,
+        key: bytes(b"merge"),
+        repositories: Box::new([repo]),
+    }
 }
 
 /// The domain, its environment and its output queue.
@@ -208,6 +216,7 @@ impl Harness {
                 | Request::Warmed { .. }
                 | Request::Placed { .. }
                 | Request::PreMergeNote { .. }
+                | Request::CopyFailed { .. }
                 | Request::Cancel { .. }) => panic!("the prepare goes on: {other:?}"),
             }
         }
@@ -316,7 +325,7 @@ fn store_token(name: &[u8]) -> Token {
 }
 
 fn spec(key: &[u8], repositories: Box<[Repository]>) -> Spec {
-    Spec { files: None, documents: None, rerun: None, key: bytes(key), repositories }
+    Spec { files: None, documents: None, rerun: None, bases: false, key: bytes(key), repositories }
 }
 
 /// The workstream `key` with the writable `a` and the read-only `b`.
@@ -389,6 +398,7 @@ fn landings(request: Request) -> Box<[Landing]> {
         | Request::Warmed { .. }
         | Request::Placed { .. }
         | Request::PreMergeNote { .. }
+        | Request::CopyFailed { .. }
         | Request::Cancel { .. }) => panic!("the push ends: {other:?}"),
     }
 }
@@ -417,6 +427,7 @@ fn refused(request: Request) -> Refusal {
         | Request::Warmed { .. }
         | Request::Placed { .. }
         | Request::PreMergeNote { .. }
+        | Request::CopyFailed { .. }
         | Request::Cancel { .. }) => panic!("refused: {other:?}"),
     }
 }
@@ -1498,6 +1509,7 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Request::Warmed { .. }
             | Request::Placed { .. }
             | Request::PreMergeNote { .. }
+            | Request::CopyFailed { .. }
             | Request::Cancel { .. }) => panic!("preparation progresses: {other:?}"),
         }
     }
@@ -2949,7 +2961,14 @@ fn merged_spec(heads: &[Commit]) -> Spec {
     let mut repo = repository(b"a", true);
     repo.identity = 3;
     repo.start = Start::Merged { branch: bytes(b"main"), heads: heads.into() };
-    Spec { files: None, documents: None, rerun: None, key: bytes(b"merged"), repositories: Box::new([repo]) }
+    Spec {
+        files: None,
+        documents: None,
+        rerun: None,
+        bases: false,
+        key: bytes(b"merged"),
+        repositories: Box::new([repo]),
+    }
 }
 
 /// Complete the fetches and clean checkout; the first ancestry query is in flight.
@@ -3726,6 +3745,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Request::Warmed { .. }
                 | Request::Placed { .. }
                 | Request::PreMergeNote { .. }
+                | Request::CopyFailed { .. }
                 | Request::Cancel { .. }) => {
                     panic!("both become ready: {other:?}");
                 }

@@ -1063,6 +1063,13 @@ impl Worker {
             root::Request::Unprepared { run, attempt, failure, detail } => {
                 self.note_unprepared(run, attempt, failure, &detail);
             }
+            root::Request::CopyFailed { run, attempt, detail } => {
+                self.notes.push(crate::worker_alone::Note::CopyFailed {
+                    run: run.raw(),
+                    attempt: attempt.raw(),
+                    detail,
+                });
+            }
             root::Request::ResultsIgnored { owner, tag, reason } => {
                 self.notes.push(crate::worker_alone::Note::ResultsIgnored { owner: owner.raw(), tag, reason });
             }

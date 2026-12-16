@@ -28,6 +28,7 @@ fn delivery_spec(remote: &[u8], push: &[u8], start: checkout::Start) -> checkout
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"delivery".as_slice().into(),
         repositories: Box::new([checkout::Repository {
             copy: false,
@@ -175,6 +176,7 @@ impl World {
             files: None,
             documents: None,
             rerun: None,
+            bases: false,
             key: b"view".as_slice().into(),
             repositories: Box::new([checkout::Repository {
                 copy: false,
@@ -937,6 +939,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"paged-merge".as_slice().into(),
         repositories: Box::new([checkout::Repository {
             copy: false,
@@ -1404,6 +1407,7 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         files: None,
         key: b"documents".as_slice().into(),
         rerun: None,
+        bases: false,
         repositories: Box::new([]),
         documents: Some(Box::new(checkout::documents::Item {
             destination: None,

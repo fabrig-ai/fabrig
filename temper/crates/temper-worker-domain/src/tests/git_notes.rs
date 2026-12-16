@@ -117,6 +117,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::CopyFailed { .. }
             | Request::FenceRefused { .. }
             | Request::ResultsIgnored { .. }
             | Request::RedsAsk { .. }

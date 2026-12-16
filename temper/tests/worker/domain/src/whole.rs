@@ -299,6 +299,7 @@ impl World {
         bytes.into()
     }
 
+    #[expect(clippy::too_many_lines, reason = "the world takes each request of the worker in one table")]
     fn take(&mut self, request: Request) {
         match request {
             Request::Paused { state } => self.root_pauses.push(state),
@@ -386,6 +387,7 @@ impl World {
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::CopyFailed { .. }
             | Request::FenceRefused { .. } => {}
             Request::Warm { .. } | Request::WarmNote(_) => panic!("unscripted warm request: {request:?}"),
             Request::EncodeGuides { .. }
