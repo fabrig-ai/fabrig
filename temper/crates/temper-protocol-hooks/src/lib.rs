@@ -26,6 +26,7 @@ pub struct Times {
     pub merge: Option<u32>,
     pub close: Option<u32>,
     pub trial: Option<u32>,
+    pub warm: Option<u32>,
 }
 
 /// Why a time file was refused, on a line from 1 or at 0 for the whole file.
@@ -104,7 +105,8 @@ pub fn times(file: &[u8]) -> Result<Times, Fault> {
     if file.len() > CONFIG_BYTES {
         return Err(fault(0, b"file too large"));
     }
-    let mut times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None };
+    let mut times =
+        Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None, warm: None };
     let mut seen = 0;
     let mut current = None;
     let mut rest = file;
@@ -259,6 +261,7 @@ enum Moment {
     Merge,
     Close,
     Trial,
+    Warm,
 }
 
 impl Moment {
@@ -270,6 +273,7 @@ impl Moment {
             Self::Merge => 4,
             Self::Close => 8,
             Self::Trial => 32,
+            Self::Warm => 64,
         }
     }
 
@@ -281,6 +285,7 @@ impl Moment {
             Self::Merge => &mut times.merge,
             Self::Close => &mut times.close,
             Self::Trial => &mut times.trial,
+            Self::Warm => &mut times.warm,
         }
     }
 }
@@ -304,6 +309,7 @@ fn table(name: &[u8], line: u32) -> Result<Moment, Fault> {
         b"merge" => Ok(Moment::Merge),
         b"close" => Ok(Moment::Close),
         b"trial" => Ok(Moment::Trial),
+        b"warm" => Ok(Moment::Warm),
         _ => Err(Fault::Line { line, why: bytes::concat(&[b"unknown table `", name, b"`"]) }),
     }
 }

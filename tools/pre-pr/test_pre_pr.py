@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -844,6 +845,55 @@ class Delivery(unittest.TestCase):
                 self.assertTrue(script.stat().st_mode & 0o111)
                 commands = [line for line in script.read_text().splitlines() if line.startswith('exec ')]
                 self.assertEqual(commands, ['exec python3 -I -B ' + command])
+
+    def warm_hook(self, fail_step=0):
+        checkout = self.root / 'base tree'
+        script = checkout / '.temper/hooks/warm'
+        script.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(HERE.parents[1] / '.temper/hooks/warm', script)
+        packages = checkout / '.config/gate/wasm32.txt'
+        packages.parent.mkdir(parents=True, exist_ok=True)
+        packages.write_text('# wasm packages\n\n  first # inline comment\n\tsecond extra words\n')
+        bin_dir = self.root / 'bin'
+        bin_dir.mkdir(exist_ok=True)
+        cargo = bin_dir / 'cargo'
+        cargo.write_text('''#!/bin/sh
+set -eu
+printf '%s\\t' "$PWD" "$@" >> "$TRACE"
+printf '\\n' >> "$TRACE"
+if [ "$(wc -l < "$TRACE")" -eq "$FAIL_STEP" ]; then
+    exit 23
+fi
+''')
+        cargo.chmod(0o755)
+        trace = self.root / f'cargo-{fail_step}.log'
+        env = {'PATH': str(bin_dir) + os.pathsep + os.defpath, 'TRACE': str(trace), 'FAIL_STEP': str(fail_step)}
+        with mock.patch.object(subprocess, 'Popen', POPEN):
+            result = subprocess.run([script, 'warm'], cwd=self.root, env=env, capture_output=True, timeout=10)
+        calls = [row.removesuffix('\t').split('\t') for row in trace.read_text().splitlines()]
+        expected = [[str(checkout.resolve()), *args] for args in [
+            ['fetch', '--locked'],
+            ['nextest', 'run', '--workspace', '--no-run'],
+            ['clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'],
+            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second', '--', '-D', 'warnings'],
+        ]]
+        return result, calls, expected
+
+    def test_warm_hook_is_an_executable_regular_file(self):
+        script = HERE.parents[1] / '.temper/hooks/warm'
+        self.assertTrue(script.is_file() and not script.is_symlink() and script.stat().st_mode & 0o111)
+
+    def test_warm_hook_builds_from_its_own_checkout_in_order(self):
+        result, calls, expected = self.warm_hook()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, expected)
+
+    def test_warm_hook_stops_at_each_failing_cargo_step(self):
+        for step in (1, 2, 3, 4):
+            with self.subTest(step=step):
+                result, calls, expected = self.warm_hook(step)
+                self.assertEqual(result.returncode, 23, result.stderr)
+                self.assertEqual(calls, expected[:step])
 
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'
@@ -2786,6 +2836,22 @@ class Gate(unittest.TestCase):
                  redirect_stdout(io.StringIO()):
                 self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), 0)
             execute.assert_called_once_with(['python3', '-I', '-B', 'tools/pre-pr/test_pre_pr.py'], cwd=root, timeout=600)
+
+    def test_warm_hook_selects_checker_tests(self):
+        path = '.temper/hooks/warm'
+        suite = ['python3', '-I', '-B', 'tools/pre-pr/test_pre_pr.py']
+        self.assertEqual(GATE.route({path}), 'checker')
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
+            root = Path(tmp)
+            with mock.patch.object(PRE, 'run', return_value=(0, '')) as run, \
+                 mock.patch.object(PRE, 'citations', return_value=(0, [])), \
+                 mock.patch.object(PRE, 'outward', return_value=(0, [])):
+                PRE.workspace_checks(root, [path], 'tree', {}, [], {})
+            self.assertEqual([call.args[0] for call in run.call_args_list], [suite])
+            execute = mock.Mock(return_value=subprocess.CompletedProcess([], 0))
+            with mock.patch.object(subprocess, 'check_output', return_value=os.fsencode(path) + b'\0'):
+                self.assertEqual(GATE.checks(root, 'base', 'head', root, execute), 0)
+            execute.assert_called_once_with(suite, cwd=root, timeout=600)
 
     def test_hook_config_selects_checker_tests(self):
         path = '.temper/hooks/config.toml'

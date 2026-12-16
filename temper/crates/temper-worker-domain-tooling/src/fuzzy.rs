@@ -33,13 +33,14 @@ fn drawn_time_files_read_back_the_seconds_written() {
         let mut rng = Rng::new(seed);
         let mut file = Vec::new();
         let mut expected =
-            Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None };
-        let mut tables: [(&[u8], &mut Option<u32>); 5] = [
+            Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None, warm: None };
+        let mut tables: [(&[u8], &mut Option<u32>); 6] = [
             (b"deliver", &mut expected.deliver),
             (b"finish", &mut expected.finish),
             (b"pre-merge", &mut expected.pre_merge),
             (b"merge", &mut expected.merge),
             (b"close", &mut expected.close),
+            (b"warm", &mut expected.warm),
         ];
         for last in (1..tables.len()).rev() {
             let other =

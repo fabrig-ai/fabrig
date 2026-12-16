@@ -1,6 +1,7 @@
 use crate::{CONFIG_BYTES, Fault, Times, cut_text, times};
 
-const SILENT: Times = Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None };
+const SILENT: Times =
+    Times { deliver: None, finish: None, pre_merge: None, merge: None, close: None, trial: None, warm: None };
 const PAST_CONFIG_BYTES: usize = CONFIG_BYTES + 1;
 const WORKER: &[u8] = b"temper-worker";
 
@@ -55,6 +56,56 @@ fn a_trial_hook_and_its_time_are_read_without_accepting_unknown_tables() {
     assert_eq!(times(b"[trial]\ntimeout_seconds = 42\n"), Ok(Times { trial: Some(42), ..SILENT }));
     let fault = times(b"[trial]\ntimeout_seconds = 42\n[trials]\n").expect_err("unknown table");
     assert_eq!(fault.text(WORKER).as_ref(), b".temper/hooks/config.toml:3: unknown table `trials`");
+}
+
+#[test]
+fn reads_the_written_warm_time() {
+    let cases: &[(&[u8], u32)] = &[
+        (b"[warm]\ntimeout_seconds = 3600\n", 3600),
+        (b"[warm]\ntimeout_seconds = 1\n", 1),
+        (b"[warm]\ntimeout_seconds = 4294967295\n", u32::MAX),
+    ];
+    for &(file, seconds) in cases {
+        assert_eq!(times(file), Ok(Times { warm: Some(seconds), ..SILENT }), "file {file:?}");
+    }
+}
+
+#[test]
+fn reports_a_faulty_warm_table_on_its_line() {
+    let cases: &[(&[u8], u32, &[u8])] = &[
+        (b"[warm]\n[warm]\n", 2, b"duplicate table"),
+        (b"[warm]\ntimeout_seconds = 1\ntimeout_seconds = 2\n", 3, b"duplicate key"),
+        (b"[warm]\ntimeout_seconds = 0\n", 2, b"a value of 0"),
+        (b"[warm]\ntimeout_seconds = 4294967296\n", 2, b"does not parse"),
+        (b"[warm]\ntimeout = 5\n", 2, b"unknown key `timeout`"),
+        (b"[warms]", 1, b"unknown table `warms`"),
+    ];
+    for &(file, line, why) in cases {
+        assert_eq!(times(file), Err(Fault::Line { line, why: why.into() }), "file {file:?}");
+    }
+}
+
+#[test]
+fn reads_all_seven_times_into_distinct_fields() {
+    let file = b"[deliver]\ntimeout_seconds = 1\n\
+                 [finish]\ntimeout_seconds = 2\n\
+                 [pre-merge]\ntimeout_seconds = 3\n\
+                 [merge]\ntimeout_seconds = 4\n\
+                 [close]\ntimeout_seconds = 5\n\
+                 [trial]\ntimeout_seconds = 6\n\
+                 [warm]\ntimeout_seconds = 7\n";
+    assert_eq!(
+        times(file),
+        Ok(Times {
+            deliver: Some(1),
+            finish: Some(2),
+            pre_merge: Some(3),
+            merge: Some(4),
+            close: Some(5),
+            trial: Some(6),
+            warm: Some(7),
+        })
+    );
 }
 
 #[test]

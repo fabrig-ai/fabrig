@@ -299,8 +299,8 @@ The checker's entry points are `.temper/hooks/deliver`,
 `.temper/hooks/finish` and `.temper/hooks/close`. The non-executable
 `.temper/hooks/config.toml` sets hook time limits
 (`temper/docs/design/protocol/hooks.md`, 2.3). A delivery that changes an
-entry point or the time file runs the checker's own tests; the gate's
-scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs.
+entry point, `.temper/hooks/warm` or the time file runs the checker's own
+tests; the gate's scope (`.forgejo/scripts/gate_scope.py`) uses the same inputs.
 
 ## 3. What it selects
 
