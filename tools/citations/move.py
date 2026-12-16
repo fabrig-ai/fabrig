@@ -203,6 +203,7 @@ class Plan:
         self.line_cache = {}
         self.edited_away_rows = set()
         self.edits = collections.defaultdict(dict)
+        self.untouched = set()
         self.consumed = collections.defaultdict(list)
         self.rewritten, self.rewritten_files = 0, set()
         self.bare_rewritten = 0
@@ -948,6 +949,21 @@ class Plan:
         if label != cite.link.text:
             self.edit(cite.link.start, cite.link.end, label)
 
+    def touched(self):
+        """Every path whose place, headings or rows the map changes, with its companions.
+
+        A file outside it that holds none of its last components can't change its reading:
+        a token resolves only to a path with the token's last component (resolve, by
+        exists and suffix_candidates), and a bare or status number reads the file's own
+        document or one of its tokens'. Its headings stay, and rewrite edits a citation
+        only where a reading's path or number moves. So both passes leave it unread, the
+        same as reading it, which finds it agreeing with itself.
+        """
+        paths = (set(self.rows) | self.layout_sources | set(self.moves) | set(self.moves.values())
+                 | self.created | self.renumbers)
+        companions = {p[:-3] + ".status.md" for p in paths if p.endswith(".md")}
+        return paths | companions | {c.doc_of_status(p) for p in paths | companions}
+
     def rewrite(self):
         before = c.Tree(str(self.root), self.tracked)
         before.docs = sorted((p for p, _ in c.walk(str(self.root), every_md=True) if p in self.tracked), key=c.document_order)
@@ -973,6 +989,8 @@ class Plan:
                 anchors[e.src, h.start + 1] = (e.dst, "")
         introduced = collections.defaultdict(list)
         checked = dict(c.walk(str(self.root)))
+        touched = self.touched()
+        names = sorted({os.path.basename(p) for p in touched})
         for path in sorted(self.tracked):
             if skipped_text(path) or not readable_text(self.root, path):
                 continue
@@ -981,6 +999,10 @@ class Plan:
                 continue
             is_code = checked.get(path, True)
             if is_code and ".md" not in text:
+                continue
+            if path not in touched and not any(name in text for name in names):
+                # Untouched, it reads the same before and after and gets no edit (touched).
+                self.untouched.add(path)
                 continue
             readings = ([self.decide_bare(cite, text.split("\n"), record=True)
                          for cite in self.read_citations(before, path, text.split("\n"), is_code)]
@@ -1466,6 +1488,10 @@ class Plan:
         extra_paths = {self.moves.get(p, p) for p in self.extra_paths}
         for path in sorted(set(checked) | extra_paths):
             if path not in self.final_tracked or not readable_text(root, path):
+                continue
+            if path in self.untouched and not self.edits.get(path):
+                # Never moved or edited, and agreeing with itself (touched).
+                readings[path] = []
                 continue
             with (root / path).open(encoding="utf-8", errors="surrogateescape") as fh:
                 text = fh.read()
