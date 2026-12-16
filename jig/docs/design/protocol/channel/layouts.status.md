@@ -1,6 +1,8 @@
 # layouts: status
 
-2026-12-02. Where jig's code lags or departs from [layouts.md](layouts.md).
+2026-12-16. Where jig's code lags or departs from [layouts.md](layouts.md).
+
+- **Not yet:** 3, 7 and 8: `spoken`, `schema_and_spoken`, each wire's `wire::layout`, `Plans::new` and `with_written` and the engine workers' constructors take no prepared schemas, and there is no `TEXTS`: each parses and fingerprints the engine's texts at each call, and no test compares a prepared start with a fresh one. [in flight: change 41572]
 
 - **Not yet:** 2.1 and 4.1: the engine converts a kept part's `Turn` body
   but writes its `KeptPart` envelope at the engine's layout. A worker
