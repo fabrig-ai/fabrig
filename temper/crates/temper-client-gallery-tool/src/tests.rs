@@ -1,5 +1,6 @@
 use super::*;
-use skein_scratch::Scratch;
+use skein_scratch::{Scratch, paths};
+use temper_client_shell_web::MAIN_CSS_TEXT;
 use temper_client_view_kit::readers::{has_text_run as has_text, require_named as find};
 
 #[test]
@@ -185,12 +186,67 @@ fn print_refuses_a_directory_not_its_own() {
     let scratch = Scratch::new("temper-client-gallery-refusal");
     let file = scratch.path().join("precious");
     fs::write(&file, b"keep me").expect("foreign file");
-    match print(scratch.path()) {
+    match print(&paths::workspace(), scratch.path()) {
         Err(Refusal::NotGallery { out }) => assert_eq!(out, scratch.path()),
         other => panic!("expected NotGallery, got {other:?}"),
     }
     assert_eq!(fs::read(&file).expect("file untouched"), b"keep me");
     assert_eq!(fs::read_dir(scratch.path()).expect("directory untouched").count(), 1);
+}
+
+#[test]
+fn checkout_finds_the_nearest_ancestor_with_the_first_stylesheet() {
+    assert_eq!(checkout(&paths::package()).expect("package is in the workspace"), paths::workspace());
+
+    let scratch = Scratch::new("temper-client-gallery-nearest");
+    let nested = scratch.path().join("nested");
+    let start = nested.join("deeper");
+    fs::create_dir_all(&start).expect("nested working directory");
+    for root in [scratch.path(), nested.as_path()] {
+        let stylesheet = root.join(STYLESHEETS[0]);
+        fs::create_dir_all(stylesheet.parent().expect("stylesheet parent")).expect("stylesheet directory");
+        fs::write(stylesheet, b"/* checkout marker */").expect("first stylesheet");
+    }
+    assert_eq!(checkout(&start).expect("nested checkout"), nested);
+    assert_eq!(checkout(&nested).expect("checkout at the start"), nested);
+}
+
+#[test]
+fn checkout_outside_a_repository_names_the_marker_and_start() {
+    let why = checkout(Path::new("/")).expect_err("no checkout at filesystem root");
+    assert_eq!(
+        why.to_string(),
+        "no temper/crates/temper-client-shell-web/temper.css in / or above it: run it inside the repository's checkout"
+    );
+}
+
+#[test]
+fn print_refuses_the_first_missing_bundle_asset_before_touching_output() {
+    let scratch = Scratch::new("temper-client-gallery-missing-bundle");
+    let root = scratch.path().join("empty-checkout");
+    fs::create_dir(&root).expect("empty checkout");
+    let out = scratch.path().join("gallery");
+    let first = root.join("temper/crates/temper-client-shell-web/temper.css");
+    let why = print(&root, &out).expect_err("missing first stylesheet");
+    assert_eq!(why.to_string(), format!("missing bundle asset: {}", first.display()));
+    assert!(!out.exists(), "a missing asset does not create the gallery");
+
+    fs::create_dir_all(first.parent().expect("stylesheet parent")).expect("stylesheet directory");
+    fs::write(first, b"/* first stylesheet */").expect("first stylesheet");
+    fs::create_dir(&out).expect("previous gallery");
+    let index = out.join("index.html");
+    fs::write(&index, b"previous index").expect("previous index");
+    let second = root.join(STYLESHEETS[1]);
+    let why = print(&root, &out).expect_err("missing second stylesheet");
+    assert_eq!(why.to_string(), format!("missing bundle asset: {}", second.display()));
+    assert_eq!(fs::read(&index).expect("index untouched"), b"previous index");
+
+    fs::write(second, b"/* second stylesheet */").expect("second stylesheet");
+    let files = root.join(FILES);
+    fs::write(&files, b"not a directory").expect("wrong kind of files entry");
+    let why = print(&root, &out).expect_err("missing files directory");
+    assert_eq!(why.to_string(), format!("missing bundle asset: {}", files.display()));
+    assert_eq!(fs::read(index).expect("index untouched"), b"previous index");
 }
 
 #[test]
@@ -548,7 +604,7 @@ fn the_person_menu_sample_opens_above_its_row() {
     assert!(!person.contains("role=\"menuitem\">Telling you</div>"));
     assert!(person.contains("role=\"menuitem\">Sign out</div>"));
     assert_eq!(person.matches("role=\"menuitem\"").count(), SHIPPED_ITEMS);
-    let css = fs::read_to_string(MAIN_CSS).unwrap();
+    let css = MAIN_CSS_TEXT;
     let panel = css
         .lines()
         .find(|line| line.starts_with("#app > .temper-rail > .temper-rail-foot > .temper-rail-person > [role=menu] {"))
@@ -559,7 +615,7 @@ fn the_person_menu_sample_opens_above_its_row() {
 
 #[test]
 fn the_accounts_tabs_sign_out_hides_over_a_phones_width_alone() {
-    let css = fs::read_to_string(MAIN_CSS).unwrap();
+    let css = MAIN_CSS_TEXT;
     let mut selectors = Vec::new();
     let mut start = 0;
     let mut hiding_rules = 0;
@@ -590,7 +646,7 @@ fn the_accounts_tabs_sign_out_hides_over_a_phones_width_alone() {
 
 #[test]
 fn the_rails_link_state_is_one_word_out_of_the_foot_over_a_phones_width_alone() {
-    let css = fs::read_to_string(MAIN_CSS).unwrap();
+    let css = MAIN_CSS_TEXT;
     let foot = "#app > .temper-rail > .temper-rail-foot";
     // :is() takes its most specific argument: the word's [role=status].temper-behind
     // makes (1, 4, 0), outweighing the item's (1, 3, 0) regardless of source order.
@@ -870,7 +926,7 @@ fn ask_opening_buttons_render_their_label_and_caption_as_children() {
 
 #[test]
 fn ask_opening_keeps_the_requested_overlay_and_icons() {
-    let css = fs::read_to_string(MAIN_CSS).unwrap();
+    let css = MAIN_CSS_TEXT;
     let overlay = r"#app > .temper-session .temper-starter > .temper-ask-line { margin: 0; font-size: 15px; line-height: 1.55; color: var(--gf-ink-2); text-align: center; }
 #app > .temper-session .temper-starter > .temper-ask-line > span { overflow-wrap: anywhere; }
 #app > .temper-session .temper-starter > .temper-ask-cards { width: min(600px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
@@ -908,7 +964,7 @@ fn ask_opening_keeps_the_requested_overlay_and_icons() {
     ] {
         assert!(!css.contains(gone), "unused selector {gone}");
     }
-    let files = std::path::Path::new(MAIN_CSS).parent().unwrap().join("files");
+    let files = paths::workspace().join(FILES);
     for (file, svg) in [
         (
             "ask-question.svg",
