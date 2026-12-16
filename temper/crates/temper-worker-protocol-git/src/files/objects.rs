@@ -139,6 +139,8 @@ pub(crate) struct Store {
 #[derive(Debug)]
 enum StorePhase {
     Aside(Token),
+    AsideBase(Token),
+    AsideWarming { token: Token, failed: bool },
     Find,
     Close(Fd),
     Create,
@@ -163,10 +165,23 @@ impl Store {
             done,
         }
     }
+    pub fn settling_aside(&self) -> bool {
+        match self.phase {
+            StorePhase::AsideBase(_) | StorePhase::AsideWarming { .. } => true,
+            StorePhase::Aside(_)
+            | StorePhase::Find
+            | StorePhase::Close(_)
+            | StorePhase::Create
+            | StorePhase::Install
+            | StorePhase::Discard => false,
+        }
+    }
     pub fn first(&self, dirs: &mut Directories) -> Action {
         let stores = dirs.stores.expect("layout");
         Action::Run(match self.phase {
             StorePhase::Aside(aside) => dirs.rename(stores, name(aside)),
+            StorePhase::AsideBase(aside) => dirs.rename(dirs.bases.expect("layout"), name(aside)),
+            StorePhase::AsideWarming { token, .. } => dirs.rename(dirs.warming.expect("layout"), name(token)),
             StorePhase::Find => open(stores, name(self.token), OpenHow::DirectoryNoFollow),
             StorePhase::Close(fd) => Op::Close { fd },
             StorePhase::Create => mkdir(dirs.making.expect("layout"), &self.temporary),
@@ -182,11 +197,19 @@ impl Store {
     }
     pub fn complete(&mut self, result: Result<Done, Error>, dirs: &mut Directories, stop: bool) -> Action {
         match self.phase {
-            StorePhase::Aside(_) => {
-                if result.is_err() && result != Err(Error::NotFound) {
+            StorePhase::Aside(token) => {
+                if aside_failed(result) {
                     return broken();
                 }
-                if stop {
+                self.phase = StorePhase::AsideBase(token);
+                self.first(dirs)
+            }
+            StorePhase::AsideBase(token) => {
+                self.phase = StorePhase::AsideWarming { token, failed: aside_failed(result) };
+                self.first(dirs)
+            }
+            StorePhase::AsideWarming { failed, .. } => {
+                if stop || failed || aside_failed(result) {
                     return broken();
                 }
                 self.phase = StorePhase::Find;
@@ -304,6 +327,9 @@ impl WriteFile {
         let bytes = invocation::joined(&[b"../../../../stores/", &name(store), b"/objects\n"]);
         Self::new(path, bytes, Next::Run(Command::Remote { remote, format }), false)
     }
+    pub fn create(path: Box<[u8]>, bytes: Box<[u8]>, next: Next) -> Self {
+        Self::new(path, bytes, next, false)
+    }
     pub fn replace(path: Box<[u8]>, bytes: Box<[u8]>, next: Next) -> Self {
         Self::new(path, bytes, next, true)
     }
@@ -311,8 +337,11 @@ impl WriteFile {
         Self { path, bytes, next: Some(Box::new(next)), fd: None, written: 0, overwrite, phase: WritePhase::Open }
     }
     pub fn first(&self, settings: &Settings) -> Action {
+        self.first_at(settings.root)
+    }
+    pub fn first_at(&self, root: Fd) -> Action {
         let how = if self.overwrite { OpenHow::WriteNoFollow } else { OpenHow::CreateNoFollow { mode: Some(0o600) } };
-        Action::Run(open(settings.root, self.path.clone(), how))
+        Action::Run(open(root, self.path.clone(), how))
     }
     pub fn complete(&mut self, result: Result<Done, Error>, stop: bool) -> Action {
         let failed = match self.phase {
@@ -356,6 +385,10 @@ impl WriteFile {
         self.phase = WritePhase::Close { failed };
         close(self.fd.expect("file opened"))
     }
+}
+
+fn aside_failed(result: Result<Done, Error>) -> bool {
+    result.is_err() && result != Err(Error::NotFound)
 }
 
 fn temporary(dirs: &mut Directories) -> Box<[u8]> {

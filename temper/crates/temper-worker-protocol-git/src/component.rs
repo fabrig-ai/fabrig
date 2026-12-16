@@ -2,7 +2,7 @@
 use crate::{
     Event, Identity, Limits, Outputs, Request, Settings, Unfit, Unusable, Version,
     files::{Action, Directories, SetAside, Task},
-    invocation::Command,
+    invocation::{BaseCommand, Command},
     limits,
     operation::Operation,
     sequence::{self, Next},
@@ -11,13 +11,16 @@ use crate::{
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};
 use skein_lib::{Duration, Id, List, Map, Slab, Time, Token};
-use temper_worker_domain_checkout::{self as checkout, git};
+use temper_worker_domain_checkout::{self as checkout, bases, git};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Start {
     Idle,
     Checking,
     Layout,
+    ProbeWrite,
+    Probing,
+    ProbeCleanup,
     Started,
     Unusable,
     Aborted,
@@ -54,6 +57,9 @@ pub struct Component {
     sweep_again: bool,
     sweep_reports: List<Reported>,
     checked: Option<(Box<[u8]>, Option<Version>)>,
+    kept_bases: Box<[bases::Kept]>,
+    copies: bases::Copies,
+    copies_why: Option<Box<[u8]>>,
 }
 fn usable(version: Option<Version>) -> bool {
     version >= Some(Version { major: 2, minor: 41, patch: 0 })
@@ -89,6 +95,9 @@ impl Component {
             sweep_again: false,
             sweep_reports: List::with_capacity(SWEEP_REPORTS),
             checked: None,
+            kept_bases: Box::new([]),
+            copies: bases::Copies::Bytes,
+            copies_why: None,
         })
     }
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -105,6 +114,10 @@ impl Component {
                 | crate::files::Phase::ChatFiles(_)
                 | crate::files::Phase::Layout(_, _)
                 | crate::files::Phase::KeptLayout(_)
+                | crate::files::Phase::BaseLayout(_)
+                | crate::files::Phase::BasePrepare(_)
+                | crate::files::Phase::BasePlace(_)
+                | crate::files::Phase::BaseAside(_)
                 | crate::files::Phase::Keep(_)
                 | crate::files::Phase::Make(_)
                 | crate::files::Phase::Look(_)
@@ -117,7 +130,11 @@ impl Component {
             },
             None => false,
         };
-        let due = !self.shutting_down && (self.start == Start::Checking || self.start == Start::Layout);
+        let due = !self.shutting_down
+            && match self.start {
+                Start::Checking | Start::Layout | Start::ProbeWrite | Start::Probing | Start::ProbeCleanup => true,
+                Start::Idle | Start::Started | Start::Unusable | Start::Aborted => false,
+            };
         (
             pending || due || self.sweep_again || self.sweep_at.is_some(),
             self.sweep_failures,
@@ -279,11 +296,7 @@ impl Component {
         out: &mut Outputs,
     ) {
         let needs_identity = match &op {
-            git::Op::Base { .. } => {
-                // The component does not yet run base operations.
-                event(out, Event::Done { owner, done: git::Done::Failed { fault: git::Fault::Broken } });
-                return;
-            }
+            git::Op::Base { operation, .. } => operation.identity_and_account().is_some(),
             git::Op::Documents { operation, .. } => operation.identity().is_some(),
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
@@ -374,7 +387,7 @@ impl Component {
         let startup = operation.op.is_none();
         let checking = operation.command == Command::Version;
         let version = operation.found_version();
-        if !startup && now >= operation.deadline {
+        if (!startup || !checking) && now >= operation.deadline {
             operation.cancel(git::Fault::TimedOut, &self.checkout, out);
         }
         let next = operation.up(input, &self.settings, &self.checkout, out);
@@ -382,9 +395,13 @@ impl Component {
             if startup {
                 let aborted = operation.aborted;
                 self.retire(id);
-                if aborted {
+                if aborted || self.shutting_down {
                     self.start = Start::Aborted;
                     self.maintain(false, out);
+                    return;
+                }
+                if !checking {
+                    self.probe_result(next, out);
                     return;
                 }
                 let program = self.settings.git.as_ref().expect("startup checked a configured program");
@@ -466,9 +483,7 @@ impl Component {
                 operation.view_done = Some(done);
                 let command = match format {
                     Some(format) => Command::Clone {
-                        directory: crate::invocation::place(
-                            sequence::view_place(operation.op.as_ref().expect("view operation")).expect("view place"),
-                        ),
+                        directory: sequence::view_tree(operation.op.as_ref().expect("view operation")),
                         format,
                         bare: false,
                     },
@@ -514,6 +529,13 @@ impl Component {
             | Next::View { .. }
             | Next::RemakeView { .. }
             | Next::Alternates { .. }
+            | Next::BaseMake
+            | Next::BaseCopy { .. }
+            | Next::BaseAlternates { .. }
+            | Next::BasePlace
+            | Next::BaseDiscard
+            | Next::BaseRetire
+            | Next::Probed { .. }
             | Next::WriteMergeHead { .. }) => other,
         };
         match next {
@@ -548,7 +570,7 @@ impl Component {
                         }
                     }
                 }
-                if operation.program(&self.settings).is_none() {
+                if operation.program(&self.settings, &command).is_none() {
                     let op = operation.op.as_ref().expect("no program is an operation failure");
                     let diagnostic = crate::invocation::no_program(op, &command);
                     let next = sequence::after(op, &command, 128, b"", &diagnostic, 0, &self.checkout);
@@ -575,6 +597,13 @@ impl Component {
                 operation.spawn(token, command, &self.settings, &self.limits, out);
                 assert!(self.index.insert(token, id).expect("same operation").is_none(), "unique token");
             }
+            base @ (Next::BaseMake
+            | Next::BaseCopy { .. }
+            | Next::BaseAlternates { .. }
+            | Next::BasePlace
+            | Next::BaseDiscard
+            | Next::BaseRetire) => self.base_files(id, base, out),
+            Next::Probed { .. } => unreachable!("probe is a startup operation"),
             Next::Snapshot { .. } | Next::InitView { .. } => {
                 unreachable!("continuations were resolved before dispatch")
             }
@@ -690,6 +719,52 @@ impl Component {
             }
         }
     }
+    fn base_files(&mut self, id: Id<Operation>, next: Next, out: &mut Outputs) {
+        let Some(git::Op::Base { at, operation }) = &self.slots.get(id).expect("live base operation").op else {
+            unreachable!("base file sequence");
+        };
+        let base = at.base;
+        let task = match next {
+            Next::BaseMake => Task::base_make(base, Next::Run(Command::Format)),
+            Next::BaseCopy { by } => Task::base_copy(base, Next::Run(Command::Base(BaseCommand::Copy { base, by }))),
+            Next::BaseAlternates { format } => {
+                let bases::Operation::Make { remote } = operation.as_ref() else { unreachable!("base Make sequence") };
+                Task::base_alternates(base, Next::Run(Command::Remote { remote: remote.clone(), format }))
+            }
+            Next::BasePlace => {
+                let bases::Operation::Place { remote, head, when } = operation.as_ref() else {
+                    unreachable!("base Place sequence")
+                };
+                Task::base_place(base, remote, *head, *when)
+            }
+            Next::BaseDiscard => Task::base_discard(base),
+            Next::BaseRetire => Task::base_retire(base),
+            Next::Probed { .. }
+            | Next::ChatFiles
+            | Next::ReadDocuments
+            | Next::WriteDocuments { .. }
+            | Next::Reds { .. }
+            | Next::Results { .. }
+            | Next::Snapshot { .. }
+            | Next::Keep
+            | Next::Make
+            | Next::Look { .. }
+            | Next::Store
+            | Next::InstallStore { .. }
+            | Next::Alternates { .. }
+            | Next::View { .. }
+            | Next::InitView { .. }
+            | Next::RemakeView { .. }
+            | Next::Scan { .. }
+            | Next::WriteMergeHead { .. }
+            | Next::Run(_)
+            | Next::End(_) => {
+                unreachable!("base file step")
+            }
+        };
+        self.file_start(id, task, out);
+    }
+
     fn prepare_index(&mut self, id: Id<Operation>, command: &Command, out: &mut Outputs) -> bool {
         use crate::invocation::SnapshotCheck;
         let operation = self.slots.get_mut(id).expect("live index");
@@ -739,8 +814,12 @@ impl Component {
     ) {
         let operation = self.slots.get_mut(id).expect("view operation");
         operation.viewed = true;
-        let at = sequence::view_place(operation.op.as_ref().expect("view operation")).expect("view place");
-        let task = Task::view(at, done, retry, remake, format);
+        let op = operation.op.as_ref().expect("view operation");
+        let task = if let git::Op::Base { at, .. } = op {
+            Task::base_view(at.base, done, retry, remake, format)
+        } else {
+            Task::view(sequence::view_place(op).expect("view place"), done, retry, remake, format)
+        };
         self.file_start(id, task, out);
     }
     /// Every terminal with output names where it ended
@@ -768,7 +847,9 @@ impl Component {
         match action {
             Action::Run(kind) => self.background_run(task, kind, out),
             Action::Closed => {}
-            Action::Layout(_) | Action::Swept { .. } | Action::Operation(_) => unreachable!("background first step"),
+            Action::Layout(_) | Action::BasesReady(_) | Action::Swept { .. } | Action::Operation(_) => {
+                unreachable!("background first step")
+            }
         }
     }
     fn background_run(&mut self, mut task: Task, kind: kernel::Op, out: &mut Outputs) {
@@ -786,19 +867,21 @@ impl Component {
         match action {
             Action::Run(kind) => self.background_run(task, kind, out),
             Action::Layout(result) => {
-                if self.start != Start::Aborted {
-                    match result {
-                        Ok(()) => {
-                            self.start = Start::Started;
-                            event(out, Event::Started);
-                        }
-                        Err(error) => {
-                            self.start = Start::Unusable;
-                            event(out, Event::Unusable { why: Unusable::Layout { error } });
-                        }
-                    }
+                let error = result.expect_err("successful layout collects bases");
+                if !self.shutting_down {
+                    self.start = Start::Unusable;
+                    event(out, Event::Unusable { why: Unusable::Layout { error } });
                 }
-                self.maintain(result.is_ok(), out);
+                self.maintain(false, out);
+            }
+            Action::BasesReady(bases) => {
+                if self.shutting_down {
+                    self.maintain(false, out);
+                } else {
+                    self.kept_bases = bases;
+                    self.start = Start::ProbeWrite;
+                    self.background(Task::probe_write(), out);
+                }
             }
             Action::Swept { changed, set_aside, refused_removal } => {
                 self.sweep_refused_removal = refused_removal;
@@ -806,8 +889,44 @@ impl Component {
                 self.sweep_end(now, changed, set_aside, out);
             }
             Action::Closed => {}
-            Action::Operation(_) => unreachable!("background file task"),
+            Action::Operation(next) => {
+                if self.shutting_down {
+                    self.maintain(false, out);
+                } else if self.start == Start::ProbeWrite {
+                    self.probe_start(now, next, out);
+                } else {
+                    assert_eq!(self.start, Start::ProbeCleanup, "probe cleanup");
+                    self.start = Start::Started;
+                    event(out, Event::Started);
+                    self.maintain(true, out);
+                }
+            }
         }
+    }
+    fn probe_start(&mut self, now: Time, written: Next, out: &mut Outputs) {
+        let failure = if let Next::End(git::Done::Succeeded) = written {
+            if self.settings.cp.is_some() {
+                let token = self.token().expect("startup invocation token");
+                let command = Command::Base(BaseCommand::Probe);
+                let deadline = now.saturating_add(self.checkout.local_timeout);
+                let mut operation = Operation::new(token, token, deadline, None, None, command.clone());
+                operation.spawn(token, command, &self.settings, &self.limits, out);
+                self.start = Start::Probing;
+                self.insert(operation);
+                return;
+            }
+            b"no cp on this machine".as_slice()
+        } else {
+            b"could not write warming/probe".as_slice()
+        };
+        self.probe_result(crate::base::probe_failed(b"", failure), out);
+    }
+    fn probe_result(&mut self, next: Next, out: &mut Outputs) {
+        let Next::Probed { copies, why } = next else { unreachable!("probe terminal") };
+        self.copies = copies;
+        self.copies_why = why;
+        self.start = Start::ProbeCleanup;
+        self.background(Task::probe_cleanup(), out);
     }
     fn sweep_report(&mut self, entry: SetAside, out: &mut Outputs) {
         let SetAside { path, error, report } = entry;
@@ -881,6 +1000,7 @@ impl Component {
                 // exclusive write hands cleanup ownership to the checkout.
                 if let Some(fault) = operation.stop
                     && !task.is_chat_files()
+                    && !task.base_moves_started()
                 {
                     next = if operation.ran {
                         sequence::failed(fault, b"", 0)
@@ -888,12 +1008,15 @@ impl Component {
                         Next::End(git::Done::Failed { fault })
                     };
                 }
-                let make =
-                    operation.op.as_ref().expect("file op").kind() == git::Kind::Make || task.replaces_documents();
+                let make = operation.op.as_ref().expect("file op").kind() == git::Kind::Make
+                    || task.replaces_documents()
+                    || task.moved_to_trash;
                 self.advance(id, next, out);
                 self.maintain(make, out);
             }
-            Action::Layout(_) | Action::Swept { .. } | Action::Closed => unreachable!("operation file task"),
+            Action::Layout(_) | Action::BasesReady(_) | Action::Swept { .. } | Action::Closed => {
+                unreachable!("operation file task")
+            }
         }
     }
     /// Settle owned kernel work before advancing or answering its caller.
@@ -927,7 +1050,10 @@ impl Component {
     pub fn fire(&mut self, now: Time, out: &mut Outputs) {
         for (_, id) in &self.index {
             let operation = self.slots.get_mut(*id).expect("live index");
-            if operation.op.is_some() && operation.stop.is_none() && operation.deadline <= now {
+            if (operation.op.is_some() || operation.command == Command::Base(BaseCommand::Probe))
+                && operation.stop.is_none()
+                && operation.deadline <= now
+            {
                 operation.cancel(git::Fault::TimedOut, &self.checkout, out);
                 break;
             }
@@ -957,6 +1083,21 @@ impl Component {
     pub fn take_kept(&mut self) -> Box<[git::Kept]> {
         core::mem::replace(&mut self.directories.marks, List::uncapped()).into_boxed()
     }
+    /// The bases kept by startup (temper/docs/design/protocol/git-bases.md, 5).
+    #[must_use]
+    pub fn take_bases(&mut self) -> Box<[bases::Kept]> {
+        core::mem::replace(&mut self.kept_bases, Box::new([]))
+    }
+    /// How copies go after startup's probe (temper/docs/design/protocol/git-bases.md, 4).
+    #[must_use]
+    pub const fn copies(&self) -> bases::Copies {
+        self.copies
+    }
+    /// Why the probe chose bytes, if it did.
+    #[must_use]
+    pub fn copies_why(&self) -> Option<&[u8]> {
+        self.copies_why.as_deref()
+    }
     #[must_use]
     pub fn accepts(&self, event: &io::Event) -> bool {
         let Some(owner) = io_owner(event) else {
@@ -979,7 +1120,7 @@ impl Component {
         let mut earliest = self.sweep_at;
         for (_, id) in &self.index {
             let operation = self.slots.get(*id).expect("live index");
-            if operation.op.is_some()
+            if (operation.op.is_some() || operation.command == Command::Base(BaseCommand::Probe))
                 && operation.stop.is_none()
                 && (earliest.is_none() || Some(operation.deadline) < earliest)
             {
@@ -1004,6 +1145,8 @@ impl Component {
             && self.directories.gitdirs.is_none()
             && self.directories.stores.is_none()
             && self.directories.making.is_none()
+            && self.directories.bases.is_none()
+            && self.directories.warming.is_none()
     }
     #[must_use]
     pub fn operations(&self) -> u32 {

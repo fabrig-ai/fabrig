@@ -23,6 +23,8 @@ pub fn worker_service_ending(
 #[expect(clippy::too_many_lines, reason = "each worker note has one exhaustive line translation")]
 pub fn note_line(binary: &str, note: service::Note) -> String {
     match note {
+        service::Note::CopiesByClone => format!("{binary} worker: copies by clone\n"),
+        service::Note::CopiesByBytes { why } => copies_by_bytes_line(binary, &why),
         service::Note::Git { run, attempt, job, repository, what } => {
             use temper_worker_domain::{
                 Git,
@@ -198,6 +200,19 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         }
     }
 }
+fn copies_by_bytes_line(binary: &str, why: &[u8]) -> String {
+    let mut line = format!("{binary} worker: copies by bytes: ");
+    for character in String::from_utf8_lossy(why).chars() {
+        if character.is_control() {
+            line.extend(character.escape_debug());
+        } else {
+            line.push(character);
+        }
+    }
+    line.push('\n');
+    line
+}
+
 fn reach_line(run: u64, attempt: u64, reach: service::SpawnReach) -> String {
     use skein_io::kernel::Rights;
     use std::fmt::Write as _;

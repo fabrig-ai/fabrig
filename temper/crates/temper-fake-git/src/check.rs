@@ -132,7 +132,8 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             | Command::CommitTree { .. }
             | Command::Documents(Documents::Commit { .. }) => {}
             Command::MergeBases { .. } if private_index.is_some() => {}
-            Command::UpdateIndex { .. }
+            Command::Base(_)
+            | Command::UpdateIndex { .. }
             | Command::Reds(_)
             | Command::Origin { .. }
             | Command::Version
@@ -323,7 +324,8 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::Create { remote, .. }
         | Command::Push { remote, .. }
         | Command::Documents(Documents::Fetch { remote, .. } | Documents::Push { remote, .. }) => Some(remote),
-        Command::Copy(..)
+        Command::Base(_)
+        | Command::Copy(..)
         | Command::Reds(_)
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }

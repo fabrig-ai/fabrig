@@ -21,19 +21,20 @@ pub enum Step {
 pub enum Roots {
     Merge(Box<[git::Commit]>),
     Projected(git::Commit),
+    Base(git::Commit),
 }
 
 impl Roots {
     pub(crate) fn commits(&self) -> &[git::Commit] {
         match self {
             Self::Merge(commits) => commits,
-            Self::Projected(commit) => core::slice::from_ref(commit),
+            Self::Projected(commit) | Self::Base(commit) => core::slice::from_ref(commit),
         }
     }
 
     fn done(&self) -> Next {
         Next::End(match self {
-            Self::Merge(_) => git::Done::Succeeded,
+            Self::Merge(_) | Self::Base(_) => git::Done::Succeeded,
             Self::Projected(commit) => git::Done::Committed { commit: *commit },
         })
     }

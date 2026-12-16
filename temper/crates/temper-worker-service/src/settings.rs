@@ -11,4 +11,6 @@ pub struct Worker {
     pub root: Box<[u8]>,
     /// The absolute path of the git program, or none on this machine.
     pub git: Option<Box<[u8]>>,
+    /// The machine's `cp`, resolved by the shell (protocol/git-bases.md, 4).
+    pub cp: Option<Box<[u8]>>,
 }

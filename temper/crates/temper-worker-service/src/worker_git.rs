@@ -31,6 +31,7 @@ impl Git {
             &crate::worker_settings::checkout(own.checkout),
             component::Settings {
                 git: worker.git.clone(),
+                cp: worker.cp.clone(),
                 home: home.finish(),
                 root,
                 prefix: crate::tokens::git(0).ok_or(problem(b"git", What::Bound))?,
@@ -209,6 +210,7 @@ impl crate::Worker {
         for _ in 0..self.git.out.events.len() {
             match self.git.out.events.pop().expect("git events") {
                 component::Event::Started => {
+                    self.note_copies();
                     self.root.restore_workspaces(self.git.component.take_kept());
                     self.start_run_files();
                 }
@@ -230,6 +232,19 @@ impl crate::Worker {
             self.submitted.push(self.git.out.kernel.pop().expect("git kernel"));
         }
     }
+    /// Report the settled startup probe once (temper/docs/design/protocol/git-bases.md, 4).
+    fn note_copies(&mut self) {
+        use crate::worker_alone::Note;
+        use temper_worker_domain_checkout::bases::Copies;
+        let note = match self.git.component.copies() {
+            Copies::Clone => Note::CopiesByClone,
+            Copies::Bytes => Note::CopiesByBytes {
+                why: Box::from(self.git.component.copies_why().expect("the bytes result names its reason")),
+            },
+        };
+        self.notes().push(note);
+    }
+
     pub(crate) fn git_request(&mut self, request: component::Request) {
         self.git.component.down(self.env.now, request, &mut self.git.out);
         self.git_drain();

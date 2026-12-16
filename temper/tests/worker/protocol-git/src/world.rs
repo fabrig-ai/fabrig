@@ -13,7 +13,7 @@ use skein_world::{
 use std::collections::BTreeMap;
 use temper_worker_domain_checkout::git;
 use temper_worker_inspect::{faults::TRASH_STUCK, inspect_trash, inspection};
-use temper_worker_protocol_git::{Component, Event, Request};
+use temper_worker_protocol_git::{Component, Event, Request, Settings};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
@@ -97,7 +97,14 @@ fn deliver(component: &mut Component, below: &mut Below, now: Time, input: Input
 
 /// Drain submitted work, without advancing the world's time to future deadlines.
 pub fn settle(component: &mut Component, below: &mut Below, now: Time, draw: &mut u64) {
+    drain(component, below, now, draw, false);
+}
+
+fn drain(component: &mut Component, below: &mut Below, now: Time, draw: &mut u64, until_event: bool) {
     for _ in 0..10_000 {
+        if until_event && !below.out.events.is_empty() {
+            return;
+        }
         below.drain();
         let Some(input) = below.next(draw) else {
             return;
@@ -122,15 +129,28 @@ pub struct World {
 impl World {
     #[must_use]
     pub fn new(seed: u64, tree: BTreeMap<Vec<u8>, Node>) -> Self {
-        let mut below =
-            Below::new(Script { invocations: [Invocation::captured("version")].into(), ..Script::default() });
+        Self::with_startup(
+            seed,
+            tree,
+            fixtures::settings(),
+            Script { invocations: [Invocation::captured("version")].into(), ..Script::default() },
+        )
+    }
+
+    #[must_use]
+    pub fn with_startup(seed: u64, tree: BTreeMap<Vec<u8>, Node>, settings: Settings, script: Script) -> Self {
+        let mut below = Below::new(script);
         below.tree.extend(tree);
-        let mut component =
-            Component::new(&fixtures::limits(), &fixtures::checkout(), fixtures::settings()).expect("valid limits");
+        let mut component = Component::new(&fixtures::limits(), &fixtures::checkout(), settings).expect("valid limits");
         let mut draw = seed;
         component.start(Time::ZERO, &mut below.out);
-        settle(&mut component, &mut below, Time::ZERO, &mut draw);
+        drain(&mut component, &mut below, Time::ZERO, &mut draw, true);
         assert_eq!(below.out.events.pop(), Some(Event::Started));
+        assert!(below.script.invocations.is_empty(), "startup's commands have run before Started");
+        for path in [b"warming/probe".as_slice(), b"warming/probe-clone"] {
+            assert!(!below.tree.contains_key(path), "probe files are set aside before Started: {path:?}");
+        }
+        settle(&mut component, &mut below, Time::ZERO, &mut draw);
         while let Some(event) = below.out.events.pop() {
             assert!(matches!(event, Event::Unswept { .. }), "unexpected startup event: {event:?}");
         }

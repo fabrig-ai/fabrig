@@ -13,12 +13,15 @@ pub struct WorkerStand {
 }
 impl WorkerStand {
     pub fn new() -> Self {
+        Self::with_worker(super::worker())
+    }
+    pub(crate) fn with_worker(worker: Worker) -> Self {
         let mut below = Below::new(Script::default());
         below.out.io = skein_lib::Queue::with_capacity(128);
         below.out.kernel = skein_lib::Queue::with_capacity(32);
         below.adopt_root(kernel::Fd::new(9));
         below.script.invocations.push_back(Invocation::captured("version"));
-        Self { worker: super::worker(), below, seed: 7, expect_reach: None }
+        Self { worker, below, seed: 7, expect_reach: None }
     }
     pub fn turn(&mut self) -> bool {
         self.worker.iterate(self.worker.env.now, self.worker.env.wall);
@@ -87,12 +90,20 @@ impl WorkerStand {
         panic!("requested git command is spawned");
     }
 }
+pub(crate) fn read_no_cp(worker: &mut Worker) {
+    assert_eq!(
+        worker.notes().pop(),
+        Some(crate::worker_alone::Note::CopiesByBytes { why: b"no cp on this machine".as_slice().into() })
+    );
+}
+
 pub fn started_worker() -> WorkerStand {
     let mut stand = WorkerStand::new();
     super::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
             assert!(stand.worker.git.ready);
+            read_no_cp(&mut stand.worker);
             return stand;
         }
     }

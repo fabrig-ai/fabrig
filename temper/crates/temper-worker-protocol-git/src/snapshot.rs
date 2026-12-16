@@ -114,7 +114,8 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         }
         Command::SnapshotCheck(check) => check.after(op, code, stdout),
         Command::SnapshotReset { commit } if code == 0 => Some(Next::End(git::Done::Committed { commit: *commit })),
-        Command::Reds(_)
+        Command::Base(_)
+        | Command::Reds(_)
         | Command::SnapshotHead
         | Command::SnapshotMerge { .. }
         | Command::SnapshotFetch { .. }

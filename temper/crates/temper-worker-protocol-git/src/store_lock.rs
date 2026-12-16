@@ -1,6 +1,6 @@
 //! A store fetch shares its lock; Pack's store part holds it alone
 //! (temper/docs/design/protocol/git-operations.md, 1.14, A store's lock).
-use crate::invocation::Command;
+use crate::invocation::{BaseCommand, Command};
 use skein_lib::Token;
 use temper_worker_domain_checkout::git;
 
@@ -16,6 +16,10 @@ impl Access {
     /// Only store invocations retain an access; a repository invocation releases it.
     pub fn for_command(op: &git::Op, command: &Command) -> Option<Access> {
         match command {
+            Command::Base(BaseCommand::Fetch { .. } | BaseCommand::Hook { .. }) => {
+                let git::Op::Base { at, .. } = op else { unreachable!("base look's store") };
+                Some(Access { store: at.base, shared: true })
+            }
             Command::Documents(_) => {
                 let git::Op::Documents { at, .. } = op else { unreachable!("documents store") };
                 Some(Access { store: at.store, shared: true })
@@ -57,7 +61,14 @@ impl Access {
                 | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. } => unreachable!("store fetch belongs to Fetch or Counts"),
             },
-            Command::CountObjects { store: None }
+            Command::Base(
+                BaseCommand::CheckOut { .. }
+                | BaseCommand::Refresh { .. }
+                | BaseCommand::Diff { .. }
+                | BaseCommand::Copy { .. }
+                | BaseCommand::Probe,
+            )
+            | Command::CountObjects { store: None }
             | Command::Repack { store: None }
             | Command::Reds(_)
             | Command::Format

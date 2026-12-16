@@ -737,6 +737,7 @@ pub(crate) fn socket_stand_with_limits(
     fixtures::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
+            fixtures::read_no_cp(&mut stand.worker);
             return stand;
         }
     }

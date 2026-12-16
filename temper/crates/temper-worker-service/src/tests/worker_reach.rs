@@ -362,6 +362,7 @@ fn startup_without_a_memlock_budget_is_quiet_about_it() {
     settle(&mut stand);
     assert_eq!(stand.worker.notes().pop(), Some(Note::FenceReady));
     assert_eq!(stand.worker.notes().pop(), Some(Note::ReachPath { path: b"/opt/tools".as_slice().into() }));
+    fixtures::read_no_cp(&mut stand.worker);
     assert!(stand.worker.notes().is_empty());
 }
 

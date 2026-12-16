@@ -309,6 +309,7 @@ pub fn worker_settings() -> temper_worker_service::settings::Worker {
         },
         root: b"worker-root".as_slice().into(),
         git: Some(b"/usr/bin/git".as_slice().into()),
+        cp: None,
     }
 }
 #[must_use]

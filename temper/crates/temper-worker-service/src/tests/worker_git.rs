@@ -11,6 +11,55 @@ use temper_worker_domain::{
 use temper_worker_protocol_git_world::io::Invocation;
 
 #[test]
+fn startup_reports_the_copy_probe_once_after_it_settles() {
+    use crate::worker_alone::Note;
+    use skein_lib::stream;
+
+    const CP: &[u8] = b"/fixture/bin/cp";
+    const WHY: &[u8] = b"cp: Operation not supported";
+    for (code, expected) in [(0, Note::CopiesByClone), (1, Note::CopiesByBytes { why: WHY.into() })] {
+        let mut settings = crate::settings::Worker { cp: Some(CP.into()), ..fixtures::worker_settings() };
+        // Fit a worker Hello with its application bytes and frame overhead.
+        settings.jig.limits.as_mut().expect("worker limits").io.output = 2 * 1_048_576;
+        let mut stand = fixtures::WorkerStand::with_worker(fixtures::worker_with(&settings));
+        fixtures::read_unavailable_fence(&mut stand.worker);
+        let (owner, spawn) = stand.answer_until_spawn(b"warming/probe");
+        assert_eq!(spawn.program.as_ref(), CP);
+        let args = [b"--reflink=always".as_slice(), b"--", b"warming/probe", b"warming/probe-clone"];
+        assert_eq!(spawn.args.len(), args.len());
+        for (actual, expected) in spawn.args.iter().zip(args) {
+            assert_eq!(actual.as_ref(), expected);
+        }
+        assert!(!stand.worker.git_ready());
+        assert!(stand.worker.notes().is_empty());
+        let child = Token::new(1);
+        let stdout = Token::new(2);
+        let stderr = Token::new(3);
+        stand.worker.up(fixtures::NOW, io::Event::Spawned { owner, child, pipes: Box::new([stdout, stderr]) });
+        if code != 0 {
+            stand.worker.up(fixtures::NOW, io::Event::Stream { owner: stderr, up: stream::Up::Bytes(WHY.into()) });
+        }
+        for owner in [stdout, stderr] {
+            stand.worker.up(fixtures::NOW, io::Event::Stream { owner, up: stream::Up::End });
+        }
+        stand.worker.up(fixtures::NOW, io::Event::Exited { owner, exit: kernel::Exit::Code(code) });
+        stand.worker.up(fixtures::NOW, io::Event::Closed { owner: child });
+        stand.worker.io().clear(); // The scripted child and pipes have all ended.
+        assert!(stand.worker.notes().is_empty(), "the probe's cleanup has not settled");
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                break;
+            }
+        }
+        assert!(stand.worker.git_ready());
+        assert_eq!(stand.worker.notes().pop(), Some(expected));
+        assert!(stand.worker.notes().is_empty());
+        assert!(!stand.turn());
+        assert!(stand.worker.notes().is_empty(), "only one note per start");
+    }
+}
+
+#[test]
 fn the_worker_takes_an_unswept_entry_as_a_note() {
     use temper_worker_protocol_git_world::io::Node;
     let mut stand = fixtures::WorkerStand::new();
@@ -20,6 +69,7 @@ fn the_worker_takes_an_unswept_entry_as_a_note() {
     for _ in 0_u16..1000 {
         if !stand.turn() {
             assert!(stand.worker.git.ready);
+            fixtures::read_no_cp(&mut stand.worker);
             assert_eq!(
                 stand.worker.notes().pop(),
                 Some(crate::worker_alone::Note::Unswept {

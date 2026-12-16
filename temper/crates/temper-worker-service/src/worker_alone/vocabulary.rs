@@ -14,6 +14,11 @@ pub enum Stop {
 }
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Note {
+    /// The startup copy probe's result (protocol/git-bases.md, 4).
+    CopiesByClone,
+    CopiesByBytes {
+        why: Box<[u8]>,
+    },
     FenceReady,
     FenceUnavailable {
         why: Box<[u8]>,

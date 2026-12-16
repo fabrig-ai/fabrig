@@ -1,4 +1,5 @@
 //! Sized builders for protocol/git.md, section 3, and protocol/git-operations.md, section 1, and protocol/git.md, section 5.
+pub use crate::base::Command as BaseCommand;
 pub use crate::copies::Command as CopyCommand;
 pub use crate::projection::Step as Project;
 pub use crate::snapshot::{Check as SnapshotCheck, Parents as MergeParents};
@@ -30,6 +31,7 @@ pub const SETTINGS: [&[u8]; 13] = [
 /// One invocation in an operation's fixed sequence.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Command {
+    Base(BaseCommand),
     Documents(crate::documents::Step),
     Overlay(crate::overlay::Step),
     Project(Project),
@@ -177,7 +179,14 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
             | temper_worker_domain_checkout::documents::Operation::Commit { .. }
             | temper_worker_domain_checkout::documents::Operation::Push { .. } => at.git.as_deref(),
         },
-        git::Op::Base { .. } | git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
+        git::Op::Base { at, operation } => {
+            if crate::base::uses_git(operation) {
+                at.git.as_deref()
+            } else {
+                None
+            }
+        }
+        git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
         git::Op::Store { git, .. } => git.as_deref(),
         git::Op::Clone { at, .. }
         | git::Op::Reds { at, .. }
@@ -209,48 +218,47 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
 
 /// The synthetic fatal output uses the URL this invocation would pass git.
 pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
-    let remote = match command {
+    if let Command::Base(BaseCommand::Copy { .. } | BaseCommand::Probe) = command {
+        return Box::from(b"no cp on this machine".as_slice());
+    }
+    let remote = if let Command::IsAncestor { .. } = command { ancestry_remote(op) } else { command_remote(command) };
+    let prefix = b"fatal: no git on this machine";
+    if let Some(remote) = remote {
+        let address = remote.strip_prefix(b"https://").or(remote.strip_prefix(b"http://")).unwrap_or(remote);
+        let mut end = address.len();
+        for (index, byte) in address.iter().enumerate() {
+            if *byte == b'/' {
+                end = index;
+                break;
+            }
+        }
+        let host = address.get(..end).expect("host within URL");
+        joined(&[prefix, b" for ", host])
+    } else {
+        Box::from(prefix.as_slice())
+    }
+}
+
+fn command_remote(command: &Command) -> Option<&[u8]> {
+    match command {
         Command::Documents(step) => step.remote(),
-        Command::SnapshotFetch { remote, .. }
+        Command::Base(BaseCommand::Fetch { remote, .. })
+        | Command::SnapshotFetch { remote, .. }
         | Command::Remote { remote, .. }
         | Command::Store { remote, .. }
         | Command::Fetch { remote, .. }
         | Command::FetchCounts { remote, .. }
         | Command::Create { remote, .. }
         | Command::Push { remote, .. } => Some(remote.as_ref()),
-        Command::IsAncestor { .. } => match op {
-            git::Op::Push { remote, .. } => Some(remote.as_ref()),
-            git::Op::Look { .. } | git::Op::DiffPaths { .. } | git::Op::Brings { .. } | git::Op::IsAncestor { .. } => {
-                None
-            }
-            git::Op::Store { .. }
-            | git::Op::Keep { .. }
-            | git::Op::Make { .. }
-            | git::Op::Clone { .. }
-            | git::Op::Reds { .. }
-            | git::Op::Reset { .. }
-            | git::Op::Pack { .. }
-            | git::Op::Point { .. }
-            | git::Op::Fetch { .. }
-            | git::Op::Counts { .. }
-            | git::Op::Create { .. }
-            | git::Op::CheckOut { .. }
-            | git::Op::Contents { .. }
-            | git::Op::Replay { .. }
-            | git::Op::FinishHook { .. }
-            | git::Op::Merge { .. }
-            | git::Op::Message { .. }
-            | git::Op::CommitMessages { .. }
-            | git::Op::ProjectHead { .. }
-            | git::Op::WriteFiles { .. }
-            | git::Op::Commit { .. }
-            | git::Op::Tracked { .. }
-            | git::Op::ChatFiles { .. }
-            | git::Op::Base { .. }
-            | git::Op::Documents { .. }
-            | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
-        },
-        Command::Reds(_)
+        Command::Base(
+            BaseCommand::Hook { .. }
+            | BaseCommand::CheckOut { .. }
+            | BaseCommand::Refresh { .. }
+            | BaseCommand::Diff { .. }
+            | BaseCommand::Copy { .. }
+            | BaseCommand::Probe,
+        )
+        | Command::Reds(_)
         | Command::Contents(_)
         | Command::TreeMerge(_)
         | Command::SnapshotHead
@@ -287,22 +295,41 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
         | Command::BringsList { .. }
         | Command::Project(_)
         | Command::Overlay(_)
+        | Command::IsAncestor { .. }
         | Command::CommitTree { .. } => None,
-    };
-    let prefix = b"fatal: no git on this machine";
-    if let Some(remote) = remote {
-        let address = remote.strip_prefix(b"https://").or(remote.strip_prefix(b"http://")).unwrap_or(remote);
-        let mut end = address.len();
-        for (index, byte) in address.iter().enumerate() {
-            if *byte == b'/' {
-                end = index;
-                break;
-            }
-        }
-        let host = address.get(..end).expect("host within URL");
-        joined(&[prefix, b" for ", host])
-    } else {
-        Box::from(prefix.as_slice())
+    }
+}
+
+fn ancestry_remote(op: &git::Op) -> Option<&[u8]> {
+    match op {
+        git::Op::Push { remote, .. } => Some(remote.as_ref()),
+        git::Op::Look { .. } | git::Op::DiffPaths { .. } | git::Op::Brings { .. } | git::Op::IsAncestor { .. } => None,
+        git::Op::Store { .. }
+        | git::Op::Keep { .. }
+        | git::Op::Make { .. }
+        | git::Op::Clone { .. }
+        | git::Op::Reds { .. }
+        | git::Op::Reset { .. }
+        | git::Op::Pack { .. }
+        | git::Op::Point { .. }
+        | git::Op::Fetch { .. }
+        | git::Op::Counts { .. }
+        | git::Op::Create { .. }
+        | git::Op::CheckOut { .. }
+        | git::Op::Contents { .. }
+        | git::Op::Replay { .. }
+        | git::Op::FinishHook { .. }
+        | git::Op::Merge { .. }
+        | git::Op::Message { .. }
+        | git::Op::CommitMessages { .. }
+        | git::Op::ProjectHead { .. }
+        | git::Op::WriteFiles { .. }
+        | git::Op::Commit { .. }
+        | git::Op::Tracked { .. }
+        | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
+        | git::Op::Documents { .. }
+        | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
     }
 }
 
@@ -357,6 +384,7 @@ pub(crate) fn words(out: &mut List<Box<[u8]>>, bytes: &[&[u8]]) {
 /// Git's subcommand as argv names it (temper/docs/design/protocol/git.md, section 6).
 pub(crate) const fn word(command: &Command) -> &'static [u8] {
     match command {
+        Command::Base(step) => step.word(),
         Command::Documents(step) => step.word(),
         Command::Contents(step) => match step {
             contents::Step::Bases { .. } => b"merge-base",
@@ -425,7 +453,12 @@ pub fn arguments(command: &Command) -> Box<[Box<[u8]>]> {
 /// The complete vector for a command in its operation (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
-    if let Command::Store { .. } | Command::Version | Command::Clone { .. } | Command::Origin { .. } = command {
+    if let Command::Store { .. }
+    | Command::Version
+    | Command::Clone { .. }
+    | Command::Origin { .. }
+    | Command::Base(BaseCommand::Copy { .. } | BaseCommand::Probe) = command
+    {
         return arguments(command);
     }
     if let Command::CountObjects { store: Some(store) } | Command::Repack { store: Some(store) } = command {
@@ -452,7 +485,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
             at
         }
         git::Op::ChatFiles { .. } => unreachable!("chat files do not run git"),
-        git::Op::Base { .. } => unreachable!("the component does not schedule base operations"),
+        git::Op::Base { at, .. } => return base_arguments(at.base, command),
         git::Op::Store { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => return arguments(command),
         git::Op::Reds { at, .. }
         | git::Op::Reset { at, .. }
@@ -481,6 +514,18 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
     arguments_with_blobs(command, Some(&git_dir(at)), Some(&place(at)), lazy_blobs)
 }
 
+fn base_arguments(base: Token, command: &Command) -> Box<[Box<[u8]>]> {
+    use crate::files::bases;
+    if let Command::Format | Command::Base(BaseCommand::Fetch { .. } | BaseCommand::Hook { .. }) = command {
+        return arguments_at(command, Some(&store_dir(base)), None);
+    }
+    let git_dir = bases::git_dir(base);
+    if let Command::CountObjects { .. } | Command::Repack { .. } | Command::Remote { .. } = command {
+        return arguments_at(command, Some(&git_dir), None);
+    }
+    arguments_at(command, Some(&git_dir), Some(&bases::tree(base)))
+}
+
 /// The invocation names its metadata and work tree after all settings (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_at(command: &Command, git_dir: Option<&[u8]>, work_tree: Option<&[u8]>) -> Box<[Box<[u8]>]> {
@@ -494,6 +539,11 @@ fn arguments_with_blobs(
     work_tree: Option<&[u8]>,
     lazy_blobs: bool,
 ) -> Box<[Box<[u8]>]> {
+    if let Command::Base(step) = command
+        && let Some(args) = step.cp_arguments()
+    {
+        return args;
+    }
     let extra = match command {
         Command::Staged(crate::staged::Step::Scan { files, .. }) => {
             u32::try_from(files.len()).expect("bounded conflict page")
@@ -503,7 +553,8 @@ fn arguments_with_blobs(
             u32::try_from(roots.commits().len()).expect("bounded tree roots")
         }
         Command::BringsList { bases, .. } => u32::try_from(bases.len()).expect("bounded merge-base stdout"),
-        Command::Reds(_)
+        Command::Base(_)
+        | Command::Reds(_)
         | Command::CountObjects { .. }
         | Command::Repack { .. }
         | Command::Format
@@ -559,7 +610,11 @@ fn arguments_with_blobs(
     for setting in SETTINGS {
         words(&mut out, &[b"-c", setting]);
     }
+    if let Command::Base(BaseCommand::CheckOut { .. }) = command {
+        words(&mut out, &[b"-c", b"core.checkStat=minimal", b"-c", b"core.trustctime=false"]);
+    }
     let promisor = if let Command::CheckOut { .. }
+    | Command::Base(BaseCommand::CheckOut { .. })
     | Command::Copy(crate::copies::Command::Replay { .. } | crate::copies::Command::Abort { .. })
     | Command::Merge { .. }
     | Command::MergeHistory { .. }
@@ -581,6 +636,7 @@ fn arguments_with_blobs(
         push(&mut out, &joined(&[b"--work-tree=", directory]));
     }
     match command {
+        Command::Base(step) => step.git_arguments(&mut out),
         Command::Documents(step) => crate::documents::arguments(step, &mut out),
         Command::Contents(step) => contents_arguments(&mut out, step),
         Command::TreeMerge(step) => tree_arguments(&mut out, step, git_dir),
