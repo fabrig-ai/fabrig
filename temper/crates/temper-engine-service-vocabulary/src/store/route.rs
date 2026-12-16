@@ -300,7 +300,7 @@ pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Result<store:
         engine::StoreRequest::Catalogue { .. } => unreachable!("the store owner replaces its catalogue directly"),
         engine::StoreRequest::Switch => Ok(store::Request::Switch { owner: Token::new(u64::MAX - 2) }),
         engine::StoreRequest::Commit { number, writes } => {
-            let writes = match commit_writes(writes) {
+            let writes = match List::try_map_boxed(writes, commit_write) {
                 Ok(writes) => writes,
                 Err(why) => return Err(Refusal::Commit { number, why }),
             };
@@ -346,34 +346,29 @@ pub fn down(routes: &mut Routes, request: engine::StoreRequest) -> Result<store:
     }
 }
 
-fn commit_writes(writes: Box<[engine::Write]>) -> Result<Box<[store::Write]>, RouteStop> {
-    let mut out = List::allocated(u32::try_from(writes.len()).expect("writes are bounded by root.journal.writes"));
-    for write in writes {
-        let translated = match write {
-            engine::Write::Output { task, record } => store::Write::Output { task, record },
-            engine::Write::DropHistory { task } => store::Write::DropHistory { task },
-            engine::Write::DropTranscript { task } => store::Write::DropTranscript { task },
-            engine::Write::Wires => store::Write::Wires,
-            engine::Write::Erase(engine::Key::Wires | engine::Key::Opening(_)) => return Err(RouteStop::Erase),
-            engine::Write::Opening(opening) => store::Write::Opening(opening_to_store(opening)),
-            engine::Write::CopySettingsRevision(number) => {
-                let (from, to) = core::settings::history_copy(number);
-                store::Write::Copy { from, to }
-            }
-            engine::Write::Save(engine::Record::Core(row)) => store::Write::Save(row),
-            engine::Write::Erase(engine::Key::Core(key)) => store::Write::Erase(key),
-            engine::Write::Save(engine::Record::Forge { row }) => store::Write::Put {
-                key: families::keys::encode(&temper_engine_domain_forge::stored_key(&row), u32::MAX)
-                    .ok_or(RouteStop::Key)?,
-                value: families::records::encode(&row),
-            },
-            engine::Write::Erase(engine::Key::Forge(key)) => {
-                store::Write::Remove { key: families::keys::encode(&key, u32::MAX).ok_or(RouteStop::Key)? }
-            }
-        };
-        out.push(translated).expect("one store write per input write");
-    }
-    Ok(out.into_boxed())
+fn commit_write(write: engine::Write) -> Result<store::Write, RouteStop> {
+    Ok(match write {
+        engine::Write::Output { task, record } => store::Write::Output { task, record },
+        engine::Write::DropHistory { task } => store::Write::DropHistory { task },
+        engine::Write::DropTranscript { task } => store::Write::DropTranscript { task },
+        engine::Write::Wires => store::Write::Wires,
+        engine::Write::Erase(engine::Key::Wires | engine::Key::Opening(_)) => return Err(RouteStop::Erase),
+        engine::Write::Opening(opening) => store::Write::Opening(opening_to_store(opening)),
+        engine::Write::CopySettingsRevision(number) => {
+            let (from, to) = core::settings::history_copy(number);
+            store::Write::Copy { from, to }
+        }
+        engine::Write::Save(engine::Record::Core(row)) => store::Write::Save(row),
+        engine::Write::Erase(engine::Key::Core(key)) => store::Write::Erase(key),
+        engine::Write::Save(engine::Record::Forge { row }) => store::Write::Put {
+            key: families::keys::encode(&temper_engine_domain_forge::stored_key(&row), u32::MAX)
+                .ok_or(RouteStop::Key)?,
+            value: families::records::encode(&row),
+        },
+        engine::Write::Erase(engine::Key::Forge(key)) => {
+            store::Write::Remove { key: families::keys::encode(&key, u32::MAX).ok_or(RouteStop::Key)? }
+        }
+    })
 }
 
 fn read(

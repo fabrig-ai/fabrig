@@ -314,7 +314,7 @@ fn real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound(
 }
 
 // Measured peak: 365,893 bytes; 25% headroom, rounded up to two significant digits.
-// Last measured 2026-12-15: 459,895 bytes (PassRelease), after charter phases.
+// Last measured 2026-12-16: 459,339 bytes (PassRelease).
 const ESCALATION_HEAP_CEILING: u64 = 460_000;
 
 #[test]
