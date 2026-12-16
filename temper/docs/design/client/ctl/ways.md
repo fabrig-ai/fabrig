@@ -51,7 +51,7 @@ moves running work to its way's newest revision. What a start does is
   gathering task, never the branch to land into. Source refusals are
   `../../domain/forge/change/opened.md`, 2's. A start without code where
   it is required is refused, ``way `land` lands code you hand in: give
-  --from BRANCH``; code where the way takes none, ``way `milestone` takes
+  --from BRANCH``; code where the way takes none, ``way `change` takes
   no code: leave out --from``.
 - **`--repository`** is needed where the project has more than one
   writable repository and the way's start holds a branch or makes a
