@@ -34,14 +34,16 @@ fn exits_keep_offer_order_and_the_ways_words() {
             takes: Box::new([Take::Diff]),
         }
     );
-    for (exit, name, headline) in [
-        (change, b"change".as_slice(), b"Change".as_slice()),
-        (goal, b"goal", b"Goal"),
-        (mile, b"milestone", b"Milestone"),
+    let words_and_documents = [Take::Words, Take::Documents];
+    let diff_and_words_and_documents = [Take::Diff, Take::Words, Take::Documents];
+    for (exit, name, headline, takes) in [
+        (change, b"change".as_slice(), b"Change".as_slice(), words_and_documents.as_slice()),
+        (goal, b"goal", b"Goal", &diff_and_words_and_documents),
+        (mile, b"milestone", b"Milestone", &diff_and_words_and_documents),
     ] {
         assert_eq!(
             (exit.name.as_ref(), exit.headline.as_ref(), exit.kind, exit.takes.as_ref()),
-            (name, headline, ExitKind::Delegate, &[Take::Words, Take::Documents][..])
+            (name, headline, ExitKind::Delegate, takes)
         );
     }
 

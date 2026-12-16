@@ -80,7 +80,12 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         let bytes = std::fs::read(root.join(&path)).expect("frozen way");
         let frozen = read_way(name, &bytes).expect("frozen way reads");
         let mut built = read_way(name, stock.text).expect("stock way reads");
-        assert_eq!(built.takes.as_ref(), [Take::Words, Take::Documents]);
+        let takes: &[Take] = if stock_name == b"change" {
+            &[Take::Words, Take::Documents]
+        } else {
+            &[Take::Diff, Take::Words, Take::Documents]
+        };
+        assert_eq!(built.takes.as_ref(), takes);
         built.takes = Box::default();
         assert!(frozen.tasks.iter().all(|task| task.doing.is_none()));
         for task in &mut built.tasks {
@@ -110,6 +115,11 @@ fn frozen_ways_fixture_reads_and_judges_the_project_defaults() {
         assert_eq!(built, frozen);
         tree.replace_file(&format!("{ROOT}/{path}"), stock.text);
     }
+    // The stock Milestone hands its diff to Land; the frozen tree above stays unchanged.
+    let catalogue = core::str::from_utf8(&fixture).expect("UTF-8 ways.toml");
+    let catalogue = catalogue.replacen("offer = [", "offer = [\"land\", ", 1);
+    tree.replace_file(OFFERS, catalogue.as_bytes());
+    tree.file(".temper/ways/land.toml", temper_protocol_ways::STOCK_LAND.text);
     let (built, _) = tree.read(FILE_BYTES);
     judge_ways_with_warnings(&built, warnings.as_slice());
 }

@@ -481,7 +481,8 @@ fn every_built_gallery_entry_reads_good() {
         if copied.is_some() {
             assert_eq!(names, [entry.name]);
         } else if own_defaults {
-            assert_eq!(names, [b"change".as_slice(), b"milestone"]);
+            assert_eq!(names, [b"land".as_slice(), b"change", b"milestone"]);
+            assert!(ways.offered[1].default, "Change remains the default with Land offered first");
         } else {
             assert_eq!(names, [b"land".as_slice(), b"change", b"goal", b"milestone"]);
         }
