@@ -103,8 +103,11 @@ them.
   }
   ```
 
-  `layout` parses `TEXT` with `skein_codec::schema::parse` and returns
-  its `fingerprints().family().digest()`. A focused test in each crate
+  `layout` finds `TEXT` in `prepared` by whole text
+  (`skein_codec::schema::prepared`) and returns the kept family
+  fingerprint's digest; only on a miss, as with an empty slice, does it
+  parse `TEXT` with `skein_codec::schema::parse` and compute
+  `fingerprints().family().digest()`, the same digest either way. A focused test in each crate
   holds `FAMILY` and `VERSION` equal to the header and `VERSION` equal to
   its frozen number. No worker wire has a `FLOOR`; `temper-host-tools`
   keeps its own (7). Every writer and
