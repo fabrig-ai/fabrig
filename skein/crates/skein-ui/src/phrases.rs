@@ -3,6 +3,7 @@
 //! Each phrase's capacity is the longest form in any loaded language with
 //! every hole at its bound. Saying allocates its measured final bytes, within
 //! that capacity, and preserves reference spans for the owner's semantic builder.
+//! A loaded book owns flat blocks of plain data, with one allocation to copy each nonempty block.
 //! No domain vocabulary, platform language or application is known here.
 
 use alloc::boxed::Box;
@@ -206,18 +207,51 @@ pub enum Invalid {
     /// Typed values do not fit the phrase's shape.
     Values { id: PhraseId },
 }
-#[derive(Clone, Debug)]
-struct Capacity {
-    id: PhraseId,
-    bytes: u32,
+#[derive(Clone, Copy, Debug)]
+struct Block {
+    start: u32,
+    end: u32,
+}
+impl Block {
+    const EMPTY: Self = Self { start: 0, end: 0 };
+
+    fn bounds(self) -> core::ops::Range<usize> {
+        usize_of(self.start)..usize_of(self.end)
+    }
+}
+#[derive(Clone, Copy, Debug)]
+struct Declaration {
+    holes: Block,
+    plural: Option<u16>,
+    capacity: u32,
+}
+#[derive(Clone, Copy, Debug)]
+struct Presentation {
+    plural: PluralRule,
+    span_unit: SpanUnit,
+    wall: WallFormat,
+}
+#[derive(Clone, Copy, Debug)]
+struct Forms {
+    one: Block,
+    other: Block,
+}
+#[derive(Clone, Copy, Debug)]
+enum PackedSegment {
+    Text(Block),
+    Hole { index: u16, kind: HoleKind },
 }
 /// Checked language data and the capacities shared across its languages.
 #[derive(Clone, Debug)]
 pub struct Phrasebook {
     ids: Box<[u64]>,
-    shapes: Box<[PhraseShape]>,
-    languages: Box<[Language]>,
-    capacities: List<Capacity>,
+    declarations: Box<[Declaration]>,
+    holes: Box<[HoleShape]>,
+    languages: Box<[Presentation]>,
+    // In sorted id order, with an entry for each language in its input order.
+    forms: Box<[Forms]>,
+    segments: Box<[PackedSegment]>,
+    text: Box<[u8]>,
     limits: PhraseLimits,
 }
 /// A reference's name span in the saying, for the caller's binding table.
@@ -328,19 +362,7 @@ impl Phrasebook {
         if segments > limits.segments || text > limits.text_bytes {
             return Err(Invalid::Limit);
         }
-        let mut capacities = List::with_capacity(limits.phrases);
-        for (index, shape) in shapes.iter().enumerate() {
-            let mut bytes = 0_u32;
-            for language in &languages {
-                let words = language.phrases.get(index).expect("every sorted phrase was checked");
-                for form in &words.forms {
-                    bytes = bytes.max(form_capacity(shape, language, form)?);
-                }
-            }
-            capacities.push(Capacity { id: shape.id, bytes }).expect("declared phrases fit their limit");
-        }
-        let book = Phrasebook { ids, shapes, languages, capacities, limits: *limits };
-        Ok(book)
+        pack(ids, &shapes, &languages, segments, text, *limits)
     }
     /// The checked loading envelope, for a composing root to price its words.
     #[must_use]
@@ -351,21 +373,20 @@ impl Phrasebook {
     #[must_use]
     pub fn capacity(&self, id: PhraseId) -> Option<u32> {
         let index = self.ids.binary_search(&id.key()).ok()?;
-        let capacity = self.capacities.get(u32::try_from(index).expect("phrase index fits its u32 bound"))?;
-        assert!(capacity.id == id, "capacity has the id table's order");
-        Some(capacity.bytes)
+        let declared = self.declarations.get(index).expect("declarations have the id table's order");
+        Some(declared.capacity)
     }
     /// Say typed facts in a selected loaded language, with measured bounded bytes.
     pub fn say(&self, language: u16, id: PhraseId, values: &[Hole]) -> Result<Saying, Invalid> {
         let Ok(index) = self.ids.binary_search(&id.key()) else {
             return Err(Invalid::Unknown { id });
         };
-        let shape = self.shapes.get(index).expect("id table has the shapes' order");
-        if values.len() != shape.holes.len() {
+        let declared = self.declarations.get(index).expect("declarations have the id table's order");
+        let holes = self.holes.get(declared.holes.bounds()).expect("declaration's packed holes");
+        if values.len() != holes.len() {
             return Err(Invalid::Values { id });
         }
-        for (index, value) in values.iter().enumerate() {
-            let declared = shape.holes.get(index).expect("value count equals shape count");
+        for (declared, value) in holes.iter().zip(values) {
             if !value.has_kind(declared.kind) {
                 return Err(Invalid::Values { id });
             }
@@ -378,54 +399,43 @@ impl Phrasebook {
                 Hole::Number(_) | Hole::WideNumber(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) => {}
             }
         }
-        let language = self.languages.get(usize::from(language)).ok_or(Invalid::Language)?;
-        let class = match shape.plural {
-            Some(index) => {
-                let count = match values.get(usize::from(index)).expect("plural index was checked") {
-                    Hole::Number(count) => *count,
-                    Hole::WideNumber(_)
-                    | Hole::Amount(_)
-                    | Hole::Span(_)
-                    | Hole::Wall(_)
-                    | Hole::Name(_)
-                    | Hole::Reference { .. } => {
-                        return Err(Invalid::Values { id });
-                    }
-                };
-                match language.plural {
-                    PluralRule::English => {
-                        if count == 1 {
-                            PluralClass::One
-                        } else {
-                            PluralClass::Other
-                        }
-                    }
-                }
-            }
-            None => PluralClass::Other,
+        let language = usize::from(language);
+        let presentation = *self.languages.get(language).ok_or(Invalid::Language)?;
+        let class = select_class(id, declared.plural, presentation.plural, values)?;
+        let entry = index
+            .checked_mul(self.languages.len())
+            .expect("phrase's form row fits")
+            .checked_add(language)
+            .expect("language's form entry fits");
+        let forms = self.forms.get(entry).expect("every phrase was packed for each language");
+        let form = match class {
+            PluralClass::One => forms.one,
+            PluralClass::Other => forms.other,
         };
-        let words = language.phrases.get(index).expect("every sorted phrase was checked");
-        let form = form(words, class).expect("every required form was checked");
+        let segments = self.segments.get(form.bounds()).expect("form's packed segments");
         let mut size = 0_u32;
-        for segment in &form.segments {
+        for segment in segments {
             let bytes = match segment {
-                Segment::Text(bytes) => crate::tree::length(bytes),
-                Segment::Hole { index, kind } => {
-                    measure(values.get(usize::from(*index)).expect("hole was checked"), *kind, language)
+                PackedSegment::Text(block) => block.end.checked_sub(block.start).expect("literal range is ordered"),
+                PackedSegment::Hole { index, kind } => {
+                    measure(values.get(usize::from(*index)).expect("hole was checked"), *kind, presentation)
                 }
             };
             size = size.checked_add(bytes).ok_or(Invalid::Overflow)?;
         }
-        assert!(size <= self.capacity(id).expect("phrase capacity was checked"), "saying fits its loaded capacity");
+        assert!(size <= declared.capacity, "saying fits its loaded capacity");
         let mut writer = Writer::new(usize_of(size));
         let mut references = List::with_capacity(u32::try_from(values.len()).expect("hole count fits u32"));
-        for segment in &form.segments {
+        for segment in segments {
             match segment {
-                Segment::Text(bytes) => writer.put(bytes).expect("literal fits the measured saying"),
-                Segment::Hole { index, kind } => {
+                PackedSegment::Text(block) => {
+                    let bytes = self.text.get(block.bounds()).expect("segment's packed literal");
+                    writer.put(bytes).expect("literal fits the measured saying");
+                }
+                PackedSegment::Hole { index, kind } => {
                     let value = values.get(usize::from(*index)).expect("hole was checked");
                     let start = u32::try_from(writer.written()).expect("saying size fits u32");
-                    write(value, *kind, language, &mut writer);
+                    write(value, *kind, presentation, &mut writer);
                     match value {
                         Hole::Reference { number, .. } => {
                             let end = u32::try_from(writer.written()).expect("saying size fits u32");
@@ -445,6 +455,115 @@ impl Phrasebook {
         }
         let text = writer.finish();
         Ok(Saying { text, references: references.into_boxed() })
+    }
+}
+
+#[expect(
+    clippy::disallowed_types,
+    reason = "the flat form table is allocated once at the checked phrase-language product, which can exceed u32"
+)]
+fn pack(
+    ids: Box<[u64]>,
+    shapes: &[PhraseShape],
+    languages: &[Language],
+    segment_count: u32,
+    text_bytes: u32,
+    limits: PhraseLimits,
+) -> Result<Phrasebook, Invalid> {
+    use alloc::vec::Vec;
+
+    let form_count = shapes.len().checked_mul(languages.len()).ok_or(Invalid::Overflow)?;
+    if core::alloc::Layout::array::<Forms>(form_count).is_err() {
+        return Err(Invalid::Overflow);
+    }
+    let mut forms = Vec::with_capacity(form_count);
+    let mut declarations = List::allocated(u32::try_from(shapes.len()).expect("shapes fit their u32 limit"));
+    let mut presentations = List::allocated(u32::try_from(languages.len()).expect("languages fit their u16 limit"));
+    let mut segments = List::allocated(segment_count);
+    let mut text = Writer::new(usize_of(text_bytes));
+    let mut hole_count = 0_u32;
+    for shape in shapes {
+        let count = u32::try_from(shape.holes.len()).expect("holes fit their u16 limit");
+        hole_count = hole_count.checked_add(count).expect("each declared hole has a checked segment");
+    }
+    let mut holes = List::allocated(hole_count);
+    for language in languages {
+        let presentation = Presentation { plural: language.plural, span_unit: language.span_unit, wall: language.wall };
+        presentations.push(presentation).expect("one presentation per language");
+    }
+    for (index, shape) in shapes.iter().enumerate() {
+        let start = holes.len();
+        for hole in &shape.holes {
+            holes.push(*hole).expect("room for every declared hole");
+        }
+        let hole_block = Block { start, end: holes.len() };
+        let mut capacity = 0;
+        for language in languages {
+            let phrase = language.phrases.get(index).expect("every sorted phrase was checked");
+            let mut ranges = Forms { one: Block::EMPTY, other: Block::EMPTY };
+            for form in &phrase.forms {
+                capacity = capacity.max(form_capacity(shape, language, form)?);
+                let block = pack_form(form, &mut segments, &mut text);
+                match form.class {
+                    PluralClass::One => ranges.one = block,
+                    PluralClass::Other => ranges.other = block,
+                }
+            }
+            forms.push(ranges);
+        }
+        let declared = Declaration { holes: hole_block, plural: shape.plural, capacity };
+        declarations.push(declared).expect("one declaration per shape");
+    }
+    Ok(Phrasebook {
+        ids,
+        declarations: declarations.into_boxed(),
+        holes: holes.into_boxed(),
+        languages: presentations.into_boxed(),
+        forms: forms.into_boxed_slice(),
+        segments: segments.into_boxed(),
+        text: text.finish(),
+        limits,
+    })
+}
+
+fn pack_form(form: &Form, segments: &mut List<PackedSegment>, text: &mut Writer) -> Block {
+    let start = segments.len();
+    for segment in &form.segments {
+        let packed = match segment {
+            Segment::Text(bytes) => {
+                let start = u32::try_from(text.written()).expect("literal byte total was checked");
+                text.put(bytes).expect("room for every checked literal");
+                let end = u32::try_from(text.written()).expect("literal byte total was checked");
+                PackedSegment::Text(Block { start, end })
+            }
+            Segment::Hole { index, kind } => PackedSegment::Hole { index: *index, kind: *kind },
+        };
+        segments.push(packed).expect("room for every checked segment");
+    }
+    Block { start, end: segments.len() }
+}
+
+fn select_class(id: PhraseId, plural: Option<u16>, rule: PluralRule, values: &[Hole]) -> Result<PluralClass, Invalid> {
+    let Some(index) = plural else {
+        return Ok(PluralClass::Other);
+    };
+    let count = match values.get(usize::from(index)).expect("plural index was checked") {
+        Hole::Number(count) => *count,
+        Hole::WideNumber(_)
+        | Hole::Amount(_)
+        | Hole::Span(_)
+        | Hole::Wall(_)
+        | Hole::Name(_)
+        | Hole::Reference { .. } => return Err(Invalid::Values { id }),
+    };
+    match rule {
+        PluralRule::English => {
+            if count == 1 {
+                Ok(PluralClass::One)
+            } else {
+                Ok(PluralClass::Other)
+            }
+        }
     }
 }
 
@@ -603,7 +722,7 @@ fn form_capacity(shape: &PhraseShape, language: &Language, form: &Form) -> Resul
     }
     Ok(capacity)
 }
-fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
+fn measure(hole: &Hole, kind: HoleKind, language: Presentation) -> u32 {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => width(*value),
         Hole::WideNumber(value) => crate::tree::length(WideDecimal::of(*value).as_bytes()),
@@ -633,7 +752,7 @@ fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
 fn decimal(value: u64, writer: &mut Writer) {
     writer.put(Decimal::of(value).as_bytes()).expect("decimal fits the measured saying");
 }
-fn write(hole: &Hole, kind: HoleKind, language: &Language, writer: &mut Writer) {
+fn write(hole: &Hole, kind: HoleKind, language: Presentation, writer: &mut Writer) {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => decimal(*value, writer),
         Hole::WideNumber(value) => {
