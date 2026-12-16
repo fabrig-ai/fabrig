@@ -148,6 +148,15 @@ pub fn identifier_line(source: &str, identifier: &str) -> Option<usize> {
         .map(|(at, _)| source[..at].bytes().filter(|byte| *byte == b'\n').count() + 1)
 }
 
+// The non-ASCII members of Rust's Pattern_White_Space set, in UTF-8.
+fn non_ascii_whitespace(bytes: &[u8]) -> usize {
+    match bytes {
+        [0xc2, 0x85, ..] => 2,
+        [0xe2, 0x80, 0x8e | 0x8f | 0xa8 | 0xa9, ..] => 3,
+        _ => 0,
+    }
+}
+
 fn located_tokens(source: &str) -> Vec<(usize, Token<'_>)> {
     let bytes = source.as_bytes();
     let mut result = Vec::new();
@@ -155,8 +164,13 @@ fn located_tokens(source: &str) -> Vec<(usize, Token<'_>)> {
     while at < bytes.len() {
         let start = at;
         let rest = &bytes[at..];
-        if rest[0].is_ascii_whitespace() {
+        if rest[0].is_ascii_whitespace() || rest[0] == b'\x0b' {
             at += 1;
+        } else if rest[0] >= 128
+            && let length = non_ascii_whitespace(rest)
+            && length > 0
+        {
+            at += length;
         } else if rest.starts_with(b"//") {
             at += rest.iter().position(|byte| *byte == b'\n').unwrap_or(rest.len());
         } else if rest.starts_with(b"/*") {
@@ -179,7 +193,14 @@ fn located_tokens(source: &str) -> Vec<(usize, Token<'_>)> {
         } else if rest[0].is_ascii_alphabetic() || rest[0] == b'_' || rest[0] >= 128 {
             let length = rest
                 .iter()
-                .position(|byte| !byte.is_ascii_alphanumeric() && *byte != b'_' && *byte < 128)
+                .enumerate()
+                .position(|(index, byte)| {
+                    if *byte < 128 {
+                        !byte.is_ascii_alphanumeric() && *byte != b'_'
+                    } else {
+                        non_ascii_whitespace(&rest[index..]) > 0
+                    }
+                })
                 .unwrap_or(rest.len());
             result.push((start, Token::Word(&source[at..at + length])));
             at += length;
