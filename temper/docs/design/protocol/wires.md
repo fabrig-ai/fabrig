@@ -99,7 +99,7 @@ them.
       pub const FAMILY: &str;          // the family's name, as its header gives it
       pub const VERSION: u16;          // its version, as its header gives it: frozen
       pub const TEXT: &str;            // its current schema text, embedded by include_str!
-      pub fn layout() -> [u8; 32];     // TEXT's family fingerprint (skein's data/codec/fingerprints.md, 1)
+      pub fn layout(prepared: &[Schema]) -> [u8; 32]; // TEXT's family fingerprint, prepared once (floor.md, 3)
   }
   ```
 
@@ -138,7 +138,8 @@ them.
   `smith-charter` and `smith-transcript`, from their crates' texts (jig's
   `protocol/channel/layouts.md`, 7).
 - **The wires are computed from the texts when the service builds**
-  (`../testing/checks.md`, 1):
+  (`../testing/checks.md`, 1), read from the schemas prepared once a
+  process (`floor.md`, 3):
   the engine where it makes its workers host, the worker where it checks
   its link's limits, `worker_settings::prepare`, which keeps its channel
   table and its `Spoken`s in what it prepares. A start that checks its
@@ -211,7 +212,7 @@ them.
 
 - **temper's `Application`** (jig's `protocol/channel/layouts.md`, 7):
   its `Spoken` for `temper-worker-wire`, from its embedded text
-  (`temper_protocol_worker_wire::spoken()`), and its roots:
+  (`temper_protocol_worker_wire::spoken`), and its roots:
 
   | `Carried` | Declaration of `temper-worker-wire` | Its direction |
   |---|---|---|
@@ -462,7 +463,7 @@ them.
 
 - **Two tables:** `temper_engine_service::wires()` builds the display
   table for `versions`, in this order: jig's four
-  (`jig_protocol_worker_wire::spoken()`), then `temper-worker-wire`,
+  (`jig_protocol_worker_wire::spoken`), then `temper-worker-wire`,
   each its name and its layout, from its `Spoken`; no wire's version is
   read as a range. The host tools' contract is no wire of it: a text
   contract with versions of its own (7), shown apart with its floor

@@ -5,9 +5,6 @@
 - **Design lags:** 4.1: `skein/docs/design/testing/README.md`, 9 leaves the highs' merge open, and `Highs`' doc
   in `skein/testing/skein-heap/src/lib.rs` bounds the overcount of today's merge, not of a pass that frees a
   quarter of the table.
-- **Design lags:** 3.1 and 4.2: `jig/docs/design/protocol/store/opening-owners.md`, 1 lets a shell supply
-  prepared schemas to a store's open alone; the worker wire's plans, its spoken versions and each wire's layout
-  parse their schemas at each start.
 - **Design lags:** 3.2 and 4.8: `tools/tiers/layers.md`, 9.4 and `.config/nextest.toml`'s default filter leave
   temper's engine domain, client and one-process worlds out of the gate, keeping a list of named engine domain
   tests, the long playground tours among them.

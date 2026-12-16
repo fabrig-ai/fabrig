@@ -85,6 +85,7 @@ impl Fingerprint {
 }
 impl Schema {
     pub fn fingerprints(&self) -> Fingerprints;
+    pub fn family_fingerprint(&self) -> Fingerprint; // the family's, kept by a prepared schema (run-time.md, 1.4)
 }
 impl Fingerprints {
     pub fn declaration(&self, at: DeclIx) -> Fingerprint;
