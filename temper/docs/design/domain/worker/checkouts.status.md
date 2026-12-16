@@ -30,11 +30,6 @@ saved start overtaken by a repair remains deferred (`../forge/README.md`, sectio
 
 - **Not yet:** the whole document and `README.md`, 8: git's invocations in contained process trees;
   `temper-worker-protocol-git` runs them as plain child processes.
-- **Not yet:** 1, 3 and 30: `TEMPER_INTERNAL_WORKSPACE_REUSE`, set in the
-  worker's environment at its start, still keeps a workspace's clone for a new
-  workstream and `workspaces` and `gitdirs` across a restart, a first hold
-  looking at each repository it names; it goes for good
-  (`../../draft/warm-bases.md`, section 7). [in flight: change 41710]
 - **Not yet:** 1 and 4: a run's repository whose remote has a base is reset
   or made from nothing at each hold, never copied from its base, and its count
   starts at 0 (`checkouts-prepare.md`, 1.1). [in flight: change 41720]

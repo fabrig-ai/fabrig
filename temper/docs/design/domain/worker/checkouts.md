@@ -102,8 +102,8 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
     merge (*Push commits what the run checked*, below), so a commit or a
     merge a run made itself reaches the branch as its files alone.
   - **A checkout made with one directory**, before the worker kept two,
-    is set aside at the worker's start with every workspace
-    (`../../protocol/git.md`, section 2).
+    is set aside at the worker's start with every workspace no mark
+    names (section 26; `../../protocol/git.md`, section 2).
   - **What the fence closes:** a confined attempt's reach grants the run's git the
     objects it borrows, read-only, and nothing else of the worker's
     directory or the store (`reach.md`, section 2), so a run's command
