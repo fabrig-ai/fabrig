@@ -18,7 +18,9 @@ The reasons for `warm-bases.md`, from ops' work on a dev.fabrig.ai worker and th
 - **Borrowing the base's objects through alternates,** in place of copying its packs: an update would remove what a live workspace reads.
 - **The reduced stat check for every git of a copy,** as ops' reference sets it: a delivery's commit stages with `git add --all`, so an edit of the same size within the index entry's second could go unseen. The draft reduces it for the one check out after a copy, whose files are known to be the base's, then refreshes with git's whole check, about 7 s per hold for fabrig (the review of 2026-12-15).
 - **temper's own refresh of a copied index,** each entry's stat rewritten from its copied file without reading it, since a reflink copy's contents are the base's: it would save those 7 s, but git has no command for it, so it is later.
-- **Where the hook runs:** the user chose unconfined in the worker's account, which is how merge and close hooks already run and is where main's third-party crates can be fetched for confined runs.
+- **Where the hook runs:** the user chose unconfined in the worker's account, which is how merge and close hooks already run.
+- **The store keeping each landed head's contents,** in place of the copy carrying the base's packs: it would help every workspace, base or none, but ends the store's blob-less rule.
+- **A first warm that keeps what a killed build left,** so the next move builds on it: a base half-built is one more state to keep apart, and an owner who needs a longer first warm raises the hook's time.
 - **CI's own reference, kept:** the user chose for CI to copy the worker's base once it can, so one build serves both.
 
 ## 3. Settled with the user, 2026-12-16
@@ -27,6 +29,8 @@ The reasons for `warm-bases.md`, from ops' work on a dev.fabrig.ai worker and th
 - **The hook is the only switch,** with no worker or deployment setting. A confined run can't write a base. An unconfined run can, but it already has the worker account whole: the stores, the worker's git directories and the worker's own files. So a setting guarding bases would guard nothing an unconfined run lacks. The review of 2026-12-15 had asked for an opt-in setting, as workspace reuse has. Reuse needs its own because it hands a workspace a run wrote to the next workstream, confined or not; a base is written by the worker and its hook alone.
 - **`TEMPER_INTERNAL_WORKSPACE_REUSE` goes for good,** in the change that brings the copies, not after a trial: the base does what the variable was for, for every repository whose project lands the hook.
 - **A warm job goes to every worker at every move, hook or none,** and its checkout decides, as a merge or a close job's does: one rule, no forge read of the engine's per repository per landing, at the cost of a job that ends at once where no hook is. Skipping repositories whose last job found none is later, if the cost shows.
+- **Crates for confined runs are left out.** A confined run needs main's third-party crates to build whatever its workspace started from, a copy of a base or a checkout from nothing, so where they live and how a run reaches them is confinement's (`confinement.md`, 6.2; `../domain/worker/reach.md`, section 6), not the base's. The warm hook still fetches what its own build needs.
+- **The rest as recommended:** a copy carries the base's packs and the store stays blob-less; the copy is the machine's `cp -a --reflink=always`; a failed warm shows on the worker's row; disk needs a note beside the worker's disk budget and nothing else; a warm's time is the hooks' ceiling unless the repository says otherwise.
 
 ## 4. Found beside it
 
