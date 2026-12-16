@@ -1,9 +1,12 @@
 //! Workers as settings (temper/docs/design/client/pages/workers.md, 1).
 use super::{Request, accounts};
-use crate::owner::Owner;
+use crate::{forge, owner::Owner};
 use alloc::boxed::Box;
-use jig_client::{Client, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, contract as c};
+use jig_client::{
+    Client, Family, Handle, Key, Latest, Outcome, Readable, Readout, State, Told, Watchable, contract as c,
+};
 use skein_lib::{Decimal, List, Queue};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -28,8 +31,15 @@ impl Pending {
     }
 }
 #[derive(Debug)]
+struct BasesWatch {
+    handle: Handle,
+    document: Option<w::Bases>,
+}
+
+#[derive(Debug)]
 pub struct Builders {
-    handle: Option<Handle>,
+    deployment: Option<Handle>,
+    bases: Option<BasesWatch>,
     places: List<(u32, Box<[u8]>)>,
     name: Box<[u8]>,
     add_places: Box<[u8]>,
@@ -47,7 +57,8 @@ pub enum Read<'a> {
 impl Default for Builders {
     fn default() -> Self {
         Self {
-            handle: None,
+            deployment: None,
+            bases: None,
             places: List::uncapped(),
             name: Box::default(),
             add_places: b"4".as_slice().into(),
@@ -58,23 +69,43 @@ impl Default for Builders {
     }
 }
 impl Builders {
-    pub(crate) fn configure(&mut self, role: bool, next: &mut u64, out: &mut Queue<Request>) {
-        if role && self.handle.is_none() {
-            let handle = Handle { asker: Owner::Pages.asker(), number: *next };
-            *next = next.checked_add(1).expect("page handles fit");
-            self.handle = Some(handle);
+    pub(crate) fn configure(&mut self, role: bool, watch_bases: bool, next: &mut u64, out: &mut Queue<Request>) {
+        if !role {
+            self.leave(out);
+            return;
+        }
+        if self.deployment.is_none() {
+            let handle = super::handle(next);
+            self.deployment = Some(handle);
             out.push(Request::Client(jig_client::Event::Watch {
                 handle,
-                subject: jig_client::Watchable::Jig(c::Subject::Deployment),
+                subject: Watchable::Jig(c::Subject::Deployment),
             }));
-        } else if !role {
-            self.leave(out);
+        }
+        if !watch_bases {
+            self.leave_bases(out);
+        } else if self.bases.is_none() {
+            let handle = super::handle(next);
+            self.bases = Some(BasesWatch { handle, document: None });
+            out.push(Request::Client(jig_client::Event::Watch {
+                handle,
+                subject: Watchable::Family {
+                    scope: c::Scope::Deployment,
+                    window: c::Window { rows: 0, after: None },
+                    record: Family {
+                        family: wire::FORGE,
+                        version: wire::CLIENT_VERSION,
+                        bytes: wire::watching(&w::Watching { watch: w::Watch::Bases }),
+                    },
+                },
+            }));
         }
     }
     pub(crate) fn leave(&mut self, out: &mut Queue<Request>) {
-        if let Some(handle) = self.handle.take() {
+        if let Some(handle) = self.deployment.take() {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
+        self.leave_bases(out);
         if let Some(Pending::Reading { handle, .. }) = self.pending.take() {
             out.push(Request::Client(jig_client::Event::Unwatch { handle }));
         }
@@ -84,8 +115,27 @@ impl Builders {
         self.digest = Box::default();
         self.refused = None;
     }
-    pub(super) fn watches(&self, handle: Handle) -> bool {
-        self.handle == Some(handle)
+    fn leave_bases(&mut self, out: &mut Queue<Request>) {
+        if let Some(bases) = self.bases.take() {
+            out.push(Request::Client(jig_client::Event::Unwatch { handle: bases.handle }));
+        }
+    }
+    pub(super) fn watched(&mut self, client: &Client, handle: Handle, limits: forge::Limits) -> bool {
+        if self.deployment == Some(handle) {
+            return true;
+        }
+        if let Some(bases) = &mut self.bases
+            && bases.handle == handle
+        {
+            bases.document = bases_document(client, handle, limits);
+            return true;
+        }
+        false
+    }
+    /// The Workers tab's readable bases document.
+    #[must_use]
+    pub fn bases(&self) -> Option<&w::Bases> {
+        self.bases.as_ref()?.document.as_ref()
     }
     #[must_use]
     pub fn read<'a>(&self, client: &'a Client) -> Read<'a> {
@@ -93,7 +143,7 @@ impl Builders {
         if me.deployment_role.is_none() {
             return Read::NoRole;
         }
-        let Some(handle) = self.handle else { return Read::Unknown };
+        let Some(handle) = self.deployment else { return Read::Unknown };
         let Some(doc) = client.document(handle) else { return Read::Unknown };
         if let Some(refused) = doc.too_large {
             return Read::TooLarge(refused);
@@ -340,6 +390,19 @@ impl Builders {
         self.pending = None;
     }
 }
+
+fn bases_document(client: &Client, handle: Handle, limits: forge::Limits) -> Option<w::Bases> {
+    let Some(jig_client::Document { state: State::Live, latest: Some(Latest::Family(record)), too_large: None }) =
+        client.document(handle)
+    else {
+        return None;
+    };
+    if record.family != wire::FORGE || record.version != wire::CLIENT_VERSION {
+        return None;
+    }
+    wire::decode_bases(&record.bytes, &forge::wire_limits(&limits)?)
+}
+
 #[expect(clippy::manual_find, reason = "step crates use explicit traversal, not predicate closures")]
 fn worker(deployment: &c::Deployment, number: u32) -> Option<&c::WorkerState> {
     for worker in &deployment.worker_settings {

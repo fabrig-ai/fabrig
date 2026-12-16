@@ -136,13 +136,17 @@ fn a_keyed_setup_answers_the_client_and_the_same_key_replays_without_asking_the_
     );
 }
 fn watch() -> Event {
+    watch_subject(0)
+}
+
+fn watch_subject(subject: u64) -> Event {
     Event::Party(PartyInput::Watch {
         watcher: WATCHER,
         sign_in: SIGN_IN,
         subject: jig_domain_core::documents::Watched::Application {
             scope: people::ApplicationScope::Deployment,
             connector: 0,
-            subject: Token::new(0),
+            subject: Token::new(subject),
         },
         window: jig_domain_core::documents::Window { rows: 1, after: None },
     })
@@ -224,6 +228,32 @@ fn a_party_without_a_deployment_role_cannot_watch_forges_or_ask_the_box() {
             panic!("a party without a deployment role never reaches the box")
         }
     }
+}
+
+#[test]
+fn any_deployment_role_can_watch_bases() {
+    for role in [people::Role::Observer, people::Role::Member, people::Role::Maintainer, people::Role::Owner] {
+        let (mut domain, env) = signed_in(Some(role));
+        engine::try_step(&mut domain, &env, watch_subject(engine::BASES_SUBJECT)).unwrap();
+        assert_eq!(
+            settle(&mut domain, &env).as_ref(),
+            [Request::Party(PartyRequest::Deliver(Delivery::Bases { watcher: WATCHER }))],
+            "deployment role {role:?}"
+        );
+    }
+}
+
+#[test]
+fn a_party_without_a_deployment_role_cannot_watch_bases() {
+    let (mut domain, env) = signed_in(None);
+    engine::try_step(&mut domain, &env, watch_subject(engine::BASES_SUBJECT)).unwrap();
+    assert_eq!(
+        settle(&mut domain, &env).as_ref(),
+        [Request::Party(PartyRequest::WatchRefused {
+            watcher: WATCHER,
+            why: jig_domain_core::WatchRefusal::NotAllowed
+        })]
+    );
 }
 
 fn row(connection: forge::Connection) -> forge::Row {

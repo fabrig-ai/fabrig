@@ -84,6 +84,9 @@ pub fn carried_at_start(number: u64) -> Request {
     Request::EraseCarried { number }
 }
 
+/// The forge's deployment subject for worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+pub const BASES_SUBJECT: u64 = 1 << 55;
+
 pub use temper_engine_domain_ways as ways;
 
 /// The standing follow procedure and its owner-word refusals.

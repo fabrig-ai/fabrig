@@ -78,6 +78,11 @@ impl Limits {
         let text = text.max(3400).max(wire.tour_step_words);
         // Builders draws each admitted host name whole, as name and text (client/pages/README.md).
         let builder_name = jig_client::contract::PROGRAM_HOST_NAME.checked_mul(2)?;
+        // Each base has a line, named detail and text leaf; a cut adds a paragraph and text.
+        let worker_base = words.worker_base_capacity()?;
+        let bases_nodes = wire.bases_bases.checked_mul(3)?.checked_add(2)?;
+        let bases_text =
+            wire.bases_bases.checked_mul(worker_base.checked_mul(2)?)?.checked_add(text.checked_mul(2)?)?;
         let markdown = skein_ui::markdown::max_nodes(receiving.text)?;
         let card = card_nodes(receiving, markdown)?;
         let inbox_cards = card.checked_mul(temper_client_domain::pages::inbox::card_capacity(receiving.reads))?;
@@ -303,7 +308,8 @@ impl Limits {
             .checked_add(document)?
             .checked_add(home_nodes)?
             .checked_add(guide)?
-            .checked_add(comparison_nodes)?;
+            .checked_add(comparison_nodes)?
+            .checked_add(bases_nodes)?;
         let tree = skein_ui::Limits {
             nodes,
             depth: receiving.rows.checked_add(34)?,
@@ -314,6 +320,7 @@ impl Limits {
                 .max(classes_phrase.checked_mul(2)?)
                 .max(turn.checked_mul(2)?)
                 .max(builder_name)
+                .max(worker_base)
                 .max(offer_answer)
                 .max(comparison_path)
                 .max(
@@ -327,6 +334,7 @@ impl Limits {
                 .checked_add(receiving.rows.checked_mul(builder_name)?)?
                 .checked_add(guide.checked_mul(text)?)?
                 .checked_add(comparison_bytes)?
+                .checked_add(bases_text)?
                 .checked_add(text.checked_mul(4)?)?,
             // Room for a flow and a 32-stop path (client/pages/chat/conversation.md, 3).
             drawing_bytes: 2048_u32.max(crate::paths::DATA).max(crate::rail::DATA),

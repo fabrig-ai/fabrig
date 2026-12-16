@@ -1131,6 +1131,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::WorkerFigures { .. }
         | Delivery::PlaygroundNote { .. }
         | Delivery::Forges { .. }
+        | Delivery::Bases { .. }
         | Delivery::ForgeDocument { .. }
         | Delivery::Trials { .. }
         | Delivery::Ways { .. }

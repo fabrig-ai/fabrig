@@ -143,6 +143,7 @@ fn kind(opening: &w::Open) -> &'static str {
     match forge::decode_watching(&family.record, &f::CEILINGS).expect("forge subject").watch {
         f::Watch::Change(_) => "ChangePanel",
         f::Watch::Forges => "Forges",
+        f::Watch::Bases => "Bases",
         f::Watch::Landing(_) => "LandingPanel",
         f::Watch::Landings(_) => "LandingsPanel",
         f::Watch::Dismissed => "Dismissals",

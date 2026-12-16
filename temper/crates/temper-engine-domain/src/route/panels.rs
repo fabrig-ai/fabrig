@@ -92,6 +92,9 @@ pub(crate) fn document(
     } else {
         None
     };
+    let mut bases = connector == domain.config.forge_connector
+        && scope == ApplicationScope::Deployment
+        && subject == Token::new(crate::BASES_SUBJECT);
     let mut panel = panel(domain, env, connector, scope, subject.raw(), party, rosters);
     if let Some(Document::Changes(view)) = &mut panel {
         crate::changes_from::fill(domain, env, decision, party, view);
@@ -99,11 +102,12 @@ pub(crate) fn document(
     if let Some(Document::Decisions(view)) = panel {
         return crate::decided::start(domain, env, decision, party, watcher, connector, subject, view);
     }
-    let outcome = if panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
-        views::Made::Ready
-    } else {
-        views::Made::Gone { why: views::End::Gone }
-    };
+    let outcome =
+        if bases || panel.is_some() || forges.is_some() || trials.is_some() || approvals.is_some() || ways.is_some() {
+            views::Made::Ready
+        } else {
+            views::Made::Gone { why: views::End::Gone }
+        };
     let mut requests = crate::engine::step(
         &mut domain.engine,
         env,
@@ -123,7 +127,10 @@ pub(crate) fn document(
             emit(
                 decision,
                 &env.limits,
-                if let Some(document) = ways.take() {
+                if bases {
+                    bases = false;
+                    Delivery::Bases { watcher }
+                } else if let Some(document) = ways.take() {
                     Delivery::Ways { watcher, document: Box::new(document) }
                 } else if let Some(document) = approvals.take() {
                     Delivery::Approvals { watcher, document: Box::new(document) }
@@ -163,7 +170,7 @@ pub(crate) fn document(
         }
     }
     assert!(
-        panel.is_none() && forges.is_none() && trials.is_none() && approvals.is_none() && ways.is_none(),
+        !bases && panel.is_none() && forges.is_none() && trials.is_none() && approvals.is_none() && ways.is_none(),
         "every ready document was taken where it was made"
     );
 }

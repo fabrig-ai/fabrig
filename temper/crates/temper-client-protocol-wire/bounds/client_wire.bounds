@@ -43,6 +43,7 @@ AttentionHeld: ceilings encoded=276 decoded=256; at_most(3) encoded=23 decoded=3
 AttentionReds: ceilings encoded=4 decoded=0; at_most(3) encoded=4 decoded=0
 AttentionRepairing: ceilings encoded=9 decoded=0; at_most(3) encoded=9 decoded=0
 AuthorityHold: ceilings encoded=516 decoded=512; at_most(3) encoded=7 decoded=3
+Bases: ceilings encoded=1660935 decoded=1687552; at_most(3) encoded=283 decoded=354
 BatchFile: ceilings encoded=16873 decoded=16865; at_most(3) encoded=14 decoded=6
 BlameStrength: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 BlamedGate: ceilings encoded=74 decoded=0; at_most(3) encoded=74 decoded=0
@@ -678,6 +679,8 @@ Verifying: ceilings encoded=262308 decoded=262656; at_most(3) encoded=57 decoded
 View: ceilings encoded=96949 decoded=110144; at_most(3) encoded=659 decoded=1674
 ViewAnswer: ceilings encoded=96951 decoded=110144; at_most(3) encoded=661 decoded=1674
 ViewRead: ceilings encoded=520 decoded=512; at_most(3) encoded=11 decoded=3
+WarmBase: ceilings encoded=1622 decoded=1536; at_most(3) encoded=92 decoded=6
+WarmFailed: ceilings encoded=556 decoded=512; at_most(3) encoded=47 decoded=3
 Watch: ceilings encoded=14 decoded=0; at_most(3) encoded=14 decoded=0
 Watching: ceilings encoded=16 decoded=0; at_most(3) encoded=16 decoded=0
 Way: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0

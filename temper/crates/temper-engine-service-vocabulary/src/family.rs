@@ -790,6 +790,11 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(0),
                     },
+                    w::Watch::Bases => jig_domain_core::documents::Watched::Application {
+                        scope: jig_domain_core::people::ApplicationScope::Deployment,
+                        connector: wire::FORGE,
+                        subject: Token::new(root::BASES_SUBJECT),
+                    },
                     w::Watch::Change(subject) if subject.task > 0 && subject.task < forge::copy_subject(0) => {
                         jig_domain_core::documents::Watched::Application {
                             scope,

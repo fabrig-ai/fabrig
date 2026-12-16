@@ -1381,6 +1381,38 @@ fn forges_watches_name_the_deployment_subject() {
 }
 
 #[test]
+fn bases_watches_name_the_deployment_subject() {
+    let watching = w::Watching { watch: w::Watch::Bases };
+    let event = forge_exchange(watch_exchange(wire::FORGE, wire::CLIENT_VERSION, wire::watching(&watching))).unwrap();
+    let root::Event::Party(root::PartyInput::Watch { watcher, sign_in, subject, window }) = event else {
+        panic!("bases watch")
+    };
+    assert_eq!((watcher, sign_in), (WATCHER, 3));
+    assert_eq!(
+        subject,
+        jig_domain_core::documents::Watched::Application {
+            scope: people::ApplicationScope::Deployment,
+            connector: wire::FORGE,
+            subject: Token::new(root::BASES_SUBJECT),
+        }
+    );
+    assert_eq!(window, jig_domain_core::documents::Window { rows: 2, after: None });
+}
+
+#[test]
+fn bases_deliveries_encode_an_empty_forge_document() {
+    let request = root::PartyRequest::Deliver(root::Delivery::Bases { watcher: WATCHER });
+    let Some(kit::Event::Application(kit::FromApplication::Delivery { watcher, family, record })) =
+        crate::clients::translation::to_component(request)
+    else {
+        panic!("bases delivery")
+    };
+    assert_eq!((watcher, family), (WATCHER, wire::FORGE));
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert_eq!(document, w::Bases { bases: List::with_capacity(0), cut: false });
+}
+
+#[test]
 fn setup_outcomes_use_the_family_answer_including_unknown() {
     let jig = jig_protocol_config_fixtures::small().clients.wire;
     for (outcome, expected) in [

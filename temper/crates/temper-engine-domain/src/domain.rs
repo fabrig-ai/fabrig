@@ -1634,6 +1634,7 @@ fn released_into(
         | Delivery::Procedure { .. }
         | Delivery::Assigned { .. }
         | Delivery::Forges { .. }
+        | Delivery::Bases { .. }
         | Delivery::ForgeDocument { .. }
         | Delivery::Trials { .. }
         | Delivery::Ways { .. }

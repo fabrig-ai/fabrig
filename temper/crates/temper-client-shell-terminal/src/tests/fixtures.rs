@@ -250,10 +250,7 @@ pub fn page(address: &temper_client_domain::Address, signed_out: bool) -> skein_
     temper_client_view::build(&mut view, &root, NOW, &mut Queue::with_capacity(tree_limits().patches));
     copy_tree(view.tree())
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "the fixture answers page and session documents and the changes family watch"
-)]
+#[expect(clippy::too_many_lines, reason = "the fixture answers page, session and forge documents")]
 fn populate_page(
     root: &mut client::Domain,
     env: &skein_lib::Env<client::Limits>,
@@ -396,6 +393,8 @@ fn populate_page(
                     && matches!(address, client::Address::Changes { .. })
                 {
                     wire::ways_panel(&temper_fixtures::client_documents::offered_ways(subject.project, &[b"change"]))
+                } else if let w::Watch::Bases = &watching.watch {
+                    wire::bases(&workers_bases())
                 } else {
                     continue;
                 };
@@ -1091,6 +1090,23 @@ fn workers_deployment() -> contract::Deployment {
         },
     ]));
     doc
+}
+
+fn workers_bases() -> temper_client_protocol_wire::v1::Bases {
+    use temper_client_protocol_wire::v1::{Bases, WarmBase, WarmFailed};
+    Bases {
+        bases: skein_lib::List::from_boxed(Box::new([WarmBase {
+            worker: 2,
+            repository: b"o/r".as_slice().into(),
+            head: Some([0x1a; 32]),
+            failure: Some(WarmFailed {
+                head: [0x0f; 32],
+                at: NOW.as_nanos(),
+                words: b"hook `.temper/hooks/warm`: ran past its 3600 s".as_slice().into(),
+            }),
+        }])),
+        cut: false,
+    }
 }
 
 fn page_frame(address: &client::Address) -> contract::Me {

@@ -120,6 +120,10 @@ pub enum Delivery {
         forges: temper_engine_domain_forge::Forges,
         playground_revision: u32,
     },
+    /// The deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+    Bases {
+        watcher: Token,
+    },
     SourceSignedOut {
         to: ReplyTo,
         channel: Token,
@@ -621,6 +625,7 @@ impl Decision {
             | Delivery::WorkerFigures { .. }
             | Delivery::SourceSignedOut { .. }
             | Delivery::Ways { .. }
+            | Delivery::Bases { .. }
             | Delivery::AssignedJob { .. }
             | Delivery::Link { .. }
             | Delivery::ModelGiven { .. }
