@@ -1,14 +1,18 @@
 //! The setup catalogue on disk and at a kept build's commit (qa/kinds.md, 7).
-use crate::{Refusal, faces::GitFace};
+use crate::{Refusal, faces::GitFace, refused};
 use std::path::{Path, PathBuf};
 
 /// The catalogue's path from the repository root.
 pub const SETUPS: &str = "temper/crates/temper-qa-tool/setups";
 
-/// The directory of a setup shipped in this package.
-#[must_use]
-pub fn setup(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("setups").join(name)
+/// Find a setup directory under the caller's repository root.
+pub fn setup(root: &Path, name: &str) -> Result<PathBuf, Refusal> {
+    let directory = root.join(SETUPS).join(name);
+    if directory.is_dir() {
+        Ok(directory)
+    } else {
+        Err(refused(format!("setup {name}: {} is not a directory", directory.display())))
+    }
 }
 
 /// The files committed to Hello's main in the turn-landing and restored-read setups.
