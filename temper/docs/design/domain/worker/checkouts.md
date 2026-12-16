@@ -57,7 +57,7 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
   bytes of the SHA-256 digest of the remote's bytes read big-endian, so a
   restart finds each remote's store under the name it had, whatever order
   prepares name remotes in. The cache keeps at most
-  `checkout.workspaces` times `checkout.repositories` plus two stores
+  `checkout.workspaces` times (`checkout.repositories` plus two) stores
   (`../../protocol/configuration/limits.md`), the most its checkouts,
   their documents and the bases' updates can borrow at once
   (`bases.md`, section 2); a remote that finds them all taken takes the

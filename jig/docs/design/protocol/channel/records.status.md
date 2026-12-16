@@ -18,4 +18,5 @@
 - **Not yet:** 3: on redial, the application's worker emits its hello and
   replays its retained answers in one step, before forwarding the hub's
   `draining` notice.
+- **Not yet:** 1: the hello carries no `application` bytes, and a worker's root gives none with the hub's `Opened` (`../../domain/hosts/hub.md`, the opening's *One vocabulary toward the link*). [in flight: change 41476]
 

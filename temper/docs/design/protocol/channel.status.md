@@ -3,6 +3,7 @@
 2026-12-08. Where temper's code lags or departs from [channel.md](channel.md).
 
 
+- **Not yet:** 1 to 3: the hello carries no `Bases`, and the wire has no such record. [in flight: change 41482]
 - **Not yet:** 8: jig's ceiling for `saved` is 65,536, below what temper's payload ceilings let the checkout's conflicts make, so a raise of `checkout.conflicts` past about 120 meets it before the links' rooms.
 
 - **Not yet:** 8: a Forgejo connected as its admin is not refused at its connect when its remote could pass the checkout's `name_bytes`: the start holds the machine's places alone to it (`temper-service/src/startup/checks.rs`, `machine_remote`), and a longer remote fails its item's encoding at an assignment (`temper-service/src/translate.rs`, `repository_item`).
