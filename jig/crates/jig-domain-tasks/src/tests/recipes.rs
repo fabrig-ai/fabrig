@@ -208,6 +208,7 @@ fn a_change_from_a_recipe_finishes_at_its_admitted_kind() {
         resource: 7,
         title: crate::ChangeTitle::new(b"Changed".as_slice().into()),
         words: Box::new([]),
+        raised: Box::new([]),
     };
     let (_, _, step) = h.domain.procedure_due(2).expect("the admitted change is due");
     let read = h.domain.procedure_offered(2);
