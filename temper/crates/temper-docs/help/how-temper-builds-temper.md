@@ -2,7 +2,7 @@
 
 Kind: way
 
-How fabrig builds temper, with temper: one way among many. Start from it, from something smaller, or from your own words.
+Fabrig builds temper using temper’s stock ways and charters. A request that names no way and hands in no code starts a Change. The pipeline below starts with a Goal.
 
 ## 1. In one picture
 
@@ -32,11 +32,11 @@ Parts land into their goals’ branches many an hour; a goal done lands into mai
 | | temper itself | Yours to set |
 |---|---|---|
 | **Plans** | A goal per draft, which designers cut into parts, the first parts out at once | From one chat per change to goals with plans |
-| **Models** | Opus 5.5 to design and coordinate, gpt-6.1-sol to code | Any plan or model, for each role |
+| **Models** | Stock charter settings choose from usable accounts: Opus 5.5 or GPT-6.2 Astra for goals, GPT-6.2 Sol or Sonnet 5.5 for coding | Set model preferences for each role |
 | **Workers** | Several machines, several slots each | The deployment’s configuration |
 | **Branches** | A branch per goal, caught up from main | From straight to main to a branch per goal |
 | **Landing** | Each part into its goal’s branch, many an hour; the goal into main whole | From one change at a time to whole goals |
 | **QA** | Agents walk main after each landing | Later |
 | **Questions** | The goal’s agent, then you | From everything to you to only what agents cannot settle |
 
-Each row is a setting, unless it says otherwise. Tell the chat what to keep, and what to change.
+Tell the chat what to keep and what to change.

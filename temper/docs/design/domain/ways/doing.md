@@ -24,9 +24,7 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   work's record, so no running task's word needs its way read again.
 - **The stock ways** (5): implementers say "implementing", reviewers
   "in review"; a goal's own agent says nothing of its own.
-- **Upgrades** (6): a key of format 1 that a build before refuses, so
-  fabrig's own `.temper/ways/` take it only once dev.fabrig.ai runs a
-  build that reads it.
+- **Upgrades** (6): a key of format 1 that a build before refuses.
 
 ## 2. A recipe's word
 
@@ -159,10 +157,8 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   temper's steps.
 - **A goal's agent declares nothing,** so a goal's In flight line keeps
   "moving", and a milestone's gathering runs nothing of its own.
-- **fabrig's own `.temper/ways/`** take the same words on `build` and
-  `review` in `change.toml`, `goal.toml` and `milestone.toml` once
-  dev.fabrig.ai runs a build that reads `doing` (6). Until then their
-  changes say temper's "building" and "in review".
+- **Fabrig uses the stock ways** (`README.md`, 2), so it takes these
+  words from the stock recipes.
 
 ## 6. Upgrades
 
@@ -170,13 +166,9 @@ the TUI's `../../client/tui/pages/status.md`, 1.
   (`../../protocol/way-file.md`, 11): a build before refuses it as an
   unknown key (`../../protocol/way-file.md`, 2), so a project landing it
   keeps its last good revision there.
-- **fabrig's own files gain it only once dev.fabrig.ai runs a build that
-  reads it.** The older build can't tolerate it: its reader refuses
-  every name its table lacks (`../../protocol/way-reader.md`, 1.3), and
-  the check before landing judges a change to `.temper/ways/` by the
-  deployment's build (`../forge/temper-dir.md`, 4), so landing `doing`
-  into fabrig's files sooner would be refused. The stock ways are
-  temper's own files and ship with the build that reads them.
+  The check before landing judges a change to `.temper/ways/` by the
+  deployment's build (`../forge/temper-dir.md`, 4). Temper ships its
+  stock ways with the build that reads them.
 - **The work's records:** a recipe in a record written before holds no
   word, and a change text none on its producer or gates: each reads as
   none, and its rows say temper's words. The change rows' way and its

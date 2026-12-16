@@ -409,8 +409,8 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
   reads or can do", at `"must-ask"`. `change`, headline "Change", is Hand it over renamed: its
   change takes `gates = ["review"]` with `max_verdicts = 1`. `goal`,
   headline "Goal" and line "Build one goal on its own branch and land it
-  when done.", is fabrig's own `goal.toml` with no model: its start an
-  agent of charter `goal` holding a branch that lands whole into `base`,
+  when done.", starts an agent of charter `goal` holding a branch that
+  lands whole into `base`,
   CI and up to date, delegating `change`, a change `into = "parent"`
   that `build`, an `implementer`, produces. `milestone` gathers such a
   goal, landing `into = "base"` with `gates = []`; its change lands
@@ -599,12 +599,8 @@ Focused, with fuzzy where it says, in the reader's crate.
   gathers, which the build before took and whose landing its closer
   then held for want of a parent's branch, is a fault from this build:
   a project's revision holding one stays its last good revision.
-- **dev.fabrig.ai** needs no step: fabrig's `.temper/` holds no
-  `ways.toml`.
 - **`[defaults] combine`,** from the build of
-  `../draft/archive/temper-dir-settings.execution.md`'s S2. fabrig's
-  `ways.toml` gains it only once
-  dev.fabrig.ai runs a build that reads it
+  `../draft/archive/temper-dir-settings.execution.md`'s S2
   (`../draft/archive/temper-dir-settings.md`, 8). No stored value moves: the
   train's combine is read from the revision's bytes, and a prepare
   request keeps its form (`../domain/landing-share.md`, 7).
@@ -619,7 +615,7 @@ Focused, with fuzzy where it says, in the reader's crate.
   the gallery held it. Such a revision is refused
   by name at its next judgement; a stored revision holding one fails
   to resolve the way it touches until the project lands a fix, which is
-  judged as any revision is. fabrig's `.temper/` holds neither.
+  judged as any revision is.
 - **Records:** old work keeps its recipes. No offer without a way is
   stored when the new build is deployed (`../draft/ways-only.md`, 9);
   a Pair record never supplies a way missing from a delivery or offer
@@ -627,7 +623,7 @@ Focused, with fuzzy where it says, in the reader's crate.
 - **`takes`' `words`, `documents` and `branch`,** from the build of C3
   (`../draft/one-door.execution.md`). The stock Hand it over and
   Milestone take them from this build, in temper's own files, which no
-  project's revision holds. fabrig's `.temper/` ways take `diff` alone.
+  project's revision holds.
   `diff` beside them comes with `../draft/land-first.md`, 7's build.
 - **The stock Goal and Milestone taking `diff`** (8), in temper's own
   files, which no project's revision holds: a project that copied either
@@ -635,8 +631,7 @@ Focused, with fuzzy where it says, in the reader's crate.
   the copy's base by the build before holds no landing, so its accept
   finds its landing changed, is refused, and the same commit is offered
   again with its landing (`../domain/copies/offers.md`, 3.4, step 1); one
-  made at the base is accepted as before. dev.fabrig.ai needs no step:
-  fabrig's `.temper/` offers its own `goal` and `milestone`.
+  made at the base is accepted as before.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
   tree is judged laid on itself (`temper-dir.md`, 8), so its revision
@@ -647,8 +642,8 @@ Focused, with fuzzy where it says, in the reader's crate.
   cut is made at each read. The clients' wire carries a way's line,
   `OfferedWay`'s and `ChatExit`'s, at 160 bytes, a layout change, so a
   client of the build before finds temper's owner not served
-  (`wires.md`, 9). The stock lines are 59, 80 and 71 bytes, fabrig's
-  `.temper/` ways' the same, and the gallery's files carry no other.
+  (`wires.md`, 9). The stock lines are 59, 80 and 71 bytes, and the
+  gallery's files carry no other.
 - **`default`, one name,** in place of `[default]`'s table, is
   `temper-dir.md`, 10's; the stock's `change` and `goal` come with the
   same build (8), in temper's own files.
@@ -658,12 +653,10 @@ Focused, with fuzzy where it says, in the reader's crate.
   whose accept was refused, is refused as a way no longer offered and
   offered again by none (`../domain/copies/offers.md`, 3.1). A change
   that writes the file is refused until it drops `takes` or starts
-  otherwise. No stored value moves; the stock ways, the gallery's and
-  fabrig's `.temper/` hold none.
+  otherwise. No stored value moves; the stock and gallery ways hold none.
 - **`doing`,** a key of format 1 read first by its build
-  (`../domain/ways/doing.md`, 6): a build before refuses it by name, so
-  fabrig's own `.temper/ways/` gain it only once dev.fabrig.ai runs a
-  build that reads it. A recipe or a change text a build before wrote
+  (`../domain/ways/doing.md`, 6): a build before refuses it by name.
+  A recipe or a change text a build before wrote
   holds none, and reads as none.
 
 ## 12. Later

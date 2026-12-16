@@ -464,12 +464,8 @@ Focused, with fuzzy where it says, in the judgement's crate.
   before it refuses a front matter naming it, so nothing temper ships or
   writes names it until the release after the build that reads it.
 - **A charter's `runs`** (3.3) joins format 1 as `line` did: a build
-  before refuses it, so nothing temper ships or writes names it, and
-  fabrig's own `.temper/charters/goal.md` gains
-  `runs = { first = "designer", later = "coordinator" }` in a landing of
-  its own once dev.fabrig.ai runs a build that reads it; meanwhile its
-  goals are named so by the stock run names (`configuration/engine.md`,
-  9). A build gone back then drops the stored names (jig's
+  before refuses it, so nothing temper ships or writes names it. A
+  build gone back drops the stored names (jig's
   `jig/docs/design/domain/engine/project-charters.md`, 8), and its last
   good revision of `.temper/` is the one before the key.
 - **`ways.toml`'s `default`** (3.1) is one name at format 1, in place of
@@ -480,10 +476,9 @@ Focused, with fuzzy where it says, in the judgement's crate.
   that isn't a landing exit. A build before refuses a name there, as
   "a table of start commands", so a project landing `default = NAME`
   keeps its last good revision on that build, and the check before
-  landing (`../domain/forge/temper-dir.md`, 4) refuses it there: fabrig's
-  `.temper/` drops its table and orders `offer` instead, its default its
-  first offered way under both builds, and writes `default` once
-  dev.fabrig.ai runs a build that reads it.
+  landing (`../domain/forge/temper-dir.md`, 4) refuses it there. A project
+  can order `offer` to give both builds the same default until its
+  deployment runs a build that reads `default = NAME`.
 - **`questions` goes** (`../draft/project-as-code.md`, 3): a change
   recipe's and `[defaults]`' (`way-file.md`, 4.1, and `ways-toml.md`, 1) and a grant's
   (`way-reader.md`, 1.2), since every change a task makes relays its
@@ -495,8 +490,8 @@ Focused, with fuzzy where it says, in the judgement's crate.
   revision holding one stays the last good one. A later build reads
   each as an unknown key. A change text (`way-reader.md`, 1.1) keeps
   `questions`, written `"up"`, and a build before's `"none"` reads as
-  it did, so running work keeps its route. The stock ways, the
-  gallery's and fabrig's `.temper/` hold none; the frozen format-1
+  it did, so running work keeps its route. The stock and gallery ways
+  hold none; the frozen format-1
   fixture of 7 that holds `questions = "up"` reads with its warning.
 
 ## 11. Later

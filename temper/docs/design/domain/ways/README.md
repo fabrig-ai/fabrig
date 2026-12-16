@@ -71,8 +71,9 @@ are `../../client/ctl/ways.md`.
 - **The ways offered:** where the project's `.temper/` in force holds
   `ways.toml` (`../forge/temper-dir-stock.md`, 2), its `offer`, no stock
   way; else the stock ways, `land`, `change`, `goal` and `milestone`
-  (`../../protocol/way-file.md`, 8). A project with no home has nothing
-  to read and is offered the stock ways.
+  (`../../protocol/way-file.md`, 8). Fabrig has no `ways.toml` and uses
+  these stock ways. A project with no home has nothing to read and is
+  also offered the stock ways.
 - **The default** (`../../draft/ways-only.md`, 4.2), for a start naming
   no way and handing in no code: `ways.toml`'s `default`, else the first
   way `offer` names that isn't a landing exit
@@ -551,8 +552,9 @@ temper's world.
   alone; a move to the newest, and one refused for a missing recipe.
 - **A story:** `change` and `milestone` started from `temper ctl` in a
   project whose `.temper/` holds them, end to end over the fake forge;
-  and fabrig's own `.temper/` judged with no fault, its default and each
-  of its ways started.
+  and fabrig's home with its landing and CI files judged with no fault,
+  using the stock reaches with no path sets, the stock default and
+  named ways, and the stock chat exits.
 - **Roles,** in temper's engine world: granted ways started by `start`
   by name, and the grant's first way as its default; each
   refusal of `roles.md`, 1, in its order; a value set freely, one

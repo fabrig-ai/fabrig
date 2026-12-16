@@ -179,8 +179,7 @@ its charter says so. Each section is cut within the brief's room
 - **A line:** ``- `NAME`, SUBJECT[, at most N].``, SUBJECT `an agent`,
   `a change` or `a person`, and `, at most N` where its edge sets
   `at_most`. A recipe delegating nothing gives one line, ``- None: your
-  recipe delegates no recipe.``. Fabrig's own `goal` way's agent, for
-  one:
+  recipe delegates no recipe.``. The stock `goal` way's agent, for one:
 
   ```
   - `change`, a change.

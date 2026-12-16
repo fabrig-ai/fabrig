@@ -1,19 +1,13 @@
-//! Fabrig's own home method (temper/docs/design/domain/ways/README.md, 2).
-use super::{World, forge_top, live_task, request_cancel, tasks, ways, work};
+//! Fabrig's home uses the stock ways (temper/docs/design/domain/ways/README.md, 2).
+use super::{
+    Duration, Key, Record, World, approval_identity, fake, forge_top, forge_world, live_task, raw, request_cancel,
+    tasks, tiers, ways, work,
+};
 use temper_client_protocol_wire::v1 as w;
-use temper_protocol_reaches::{Act, Class, Classes, Item, PathSet, Subject};
+use temper_engine_domain_world::tier_runs;
+use temper_protocol_reaches::{Act, Classes};
 
-const HOME_PATHS: [&str; 9] = [
-    ".temper/ways.toml",
-    ".temper/ways/goal.toml",
-    ".temper/ways/milestone.toml",
-    ".temper/ways/change.toml",
-    ".temper/ways/land.toml",
-    ".temper/charters/chat.md",
-    ".temper/charters/goal.md",
-    ".temper/charters/implementer.md",
-    ".temper/charters/reviewer.md",
-];
+const HOME_PATHS: [&str; 2] = [".temper/landing.toml", ".temper/ci.toml"];
 const PROJECT: u32 = 1;
 const BUDGET: u64 = 10_000;
 
@@ -26,83 +20,83 @@ fn start(world: &mut World, key: u8, request: w::StartWork, expected_way: &[u8])
 
 fn home_files() -> [(&'static [u8], Vec<u8>); HOME_PATHS.len()] {
     let root = skein_scratch::paths::workspace();
+    for path in [".temper/ways.toml", ".temper/ways", ".temper/charters"] {
+        assert!(!root.join(path).try_exists().unwrap_or_else(|why| panic!("check {path}: {why}")), "found {path}");
+    }
     HOME_PATHS.map(|path| {
         let bytes = std::fs::read(root.join(path)).unwrap_or_else(|why| panic!("read {path}: {why}"));
-        if path.starts_with(".temper/charters/") {
-            // temper/docs/design/draft/waits-and-proofs.md, 11.
-            let words = String::from_utf8_lossy(&bytes).to_ascii_lowercase();
-            for retired in ["subscri", "timer"] {
-                assert!(!words.contains(retired), "{path} still names {retired}");
-            }
-        }
         (path.as_bytes(), bytes)
     })
 }
 
 fn adopt_home(home: &[(&[u8], Vec<u8>); HOME_PATHS.len()]) -> World {
-    const HOME_FILE_BYTES: u32 = 64 * 1024;
-    let files = home.each_ref().map(|(path, bytes)| (*path, bytes.as_slice()));
+    let [landing, ci] = home.each_ref().map(|(path, bytes)| (*path, bytes.as_slice()));
+    // CI judgement checks the workflow names in the fake GitHub tree.
+    let workflow = b"on: workflow_dispatch\n".as_slice();
+    let files =
+        [landing, ci, (b".github/workflows/gate.yml", workflow), (b".github/workflows/tier-main.yml", workflow)];
     let mut world = work::unadopted();
-    world.fake_env.limits.limits.content_bytes = HOME_FILE_BYTES;
-    let world = work::method_world(world, &files);
+    let workflows = [b"gate.yml".as_slice(), b"tier-main.yml"].map(|file| raw::Workflow {
+        file: file.into(),
+        jobs: Box::new([b"test".as_slice().into()]),
+        requirements: Box::new([]),
+        fails: Box::new([]),
+        flaky: Box::new([]),
+        report: None,
+        select: None,
+        latency_min: Duration::ZERO,
+        latency_max: Duration::ZERO,
+        silent: 0,
+        passes: 1_000,
+        cue: None,
+    });
+    world.fake_env.limits.limits.workflows = 2;
+    world.fake_env.limits.limits.workflow_runs = 2;
+    approval_identity::forge_with_workflows(&mut world, Box::new(workflows));
+    fake::grant(&mut world.fake, b"org/repo", 2, raw::Permission::Write);
+    fake::grant(&mut world.fake, b"org/repo", 7, raw::Permission::Read);
+    let mut world = work::method_world(world, &files);
     let home = world.root.project_temper_revision(PROJECT).expect("fabrig's home revision");
     assert!(home.method && home.refused.is_none(), "fabrig's method was not accepted: {:?}", home.refused);
+    // Adoption starts the after-landing tier's baseline. Drain it before the restart oracle.
+    let key = Key::Forge(forge_top::Key::Tier { repository: forge_world::REPO, tier: b"after".as_slice().into() });
+    tier_runs::until(&mut world, tier_runs::RUN_TICKS, "fabrig's after tier baseline judged", |world| {
+        matches!(world.store.rows.get(&key), Some(Record::Forge { row }) if matches!(row.as_ref(),
+            forge_top::Stored::Tier(tier) if tier.record.sequence == 1 && tier.posting.is_none()))
+    });
+    tiers::sign_in(&mut world);
     world
 }
 
 #[test]
-fn fabrigs_home_without_written_reaches_keeps_the_stock_items_and_budgets_set() {
-    let mut home = home_files();
-    let (_, ways) = home.iter_mut().find(|(path, _)| *path == b".temper/ways.toml").expect("fabrig's ways.toml");
-    let mut in_reaches = false;
-    *ways = std::str::from_utf8(ways)
-        .expect("fabrig's ways.toml is UTF-8")
-        .split_inclusive('\n')
-        .filter(|line| {
-            let heading = line.trim_start();
-            if heading.starts_with('[') {
-                in_reaches = matches!(heading.trim_end(), "[defaults.reaches]" | "[[defaults.reaches.narrow]]");
-            }
-            !in_reaches
-        })
-        .collect::<String>()
-        .into_bytes();
-    let mut world = adopt_home(&home);
+fn fabrigs_home_keeps_the_stock_reaches_and_no_sets() {
+    let mut world = adopt_home(&home_files());
     let classes = world.root.forge().project_classes(PROJECT);
-    let [kinds @ .., budgets] = classes.items.as_ref() else { panic!("the table includes a budgets set") };
-    assert_eq!(kinds, Classes::stock().items.as_ref(), "items 1 to 10 come from stock");
-    assert_eq!(kinds.len(), 10);
+    assert_eq!(classes.items, Classes::stock().items);
+    assert_eq!(classes.items.len(), 10);
     assert_eq!(classes.acting(Act::Repair), 8);
-    assert_eq!(*budgets, Item { subject: Subject::Set(1), words: Box::default(), class: Class::Ask, act: None });
-    assert_eq!(
-        classes.sets.as_ref(),
-        &[PathSet {
-            number: 1,
-            name: b"budgets".as_slice().into(),
-            patterns: Box::new([b"tools/tiers/budgets.toml".as_slice().into()]),
-        }]
-    );
+    assert!(classes.sets.is_empty());
     world.close();
 }
 
 #[test]
-fn fabrigs_home_ways_start_work_and_offer_chat_exits() {
+fn fabrigs_home_offers_the_stock_ways() {
     let mut world = adopt_home(&home_files());
-    let goal = start(&mut world, 151, ways::start_request(BUDGET, b"Plan the examples"), b"goal");
-    let row = live_task(&world, goal);
-    assert_eq!((row.work, row.recipe.as_deref()), (goal, Some(b"goal".as_slice())));
-    assert!(matches!(row.executor(), tasks::Executor::Agent { .. }));
-
-    let mut request = ways::start_request(BUDGET, b"Fix the example");
-    request.way = Some(b"change".as_slice().into());
-    let change = start(&mut world, 152, request, b"change");
+    let change = start(&mut world, 151, ways::start_request(BUDGET, b"Fix the example"), b"change");
     let row = ways::until(&mut world, "the recorded change", |world| world.store.change(change));
-    let policy = row.way_policy.as_ref().expect("fabrig's recorded Change policy");
+    let policy = row.way_policy.as_ref().expect("the recorded stock Change policy");
     let [review] = policy.gates.as_ref() else { panic!("one named review") };
     assert_eq!(
         (review.name.as_ref(), review.defaults, review.blocking, review.max_verdicts),
-        (b"review".as_slice(), false, true, None)
+        (b"review".as_slice(), false, true, Some(1))
     );
+
+    let mut request = ways::start_request(BUDGET, b"Plan the examples");
+    request.way = Some(b"goal".as_slice().into());
+    let goal = start(&mut world, 152, request, b"goal");
+    let row = live_task(&world, goal);
+    assert_eq!((row.work, row.recipe.as_deref()), (goal, Some(b"goal".as_slice())));
+    assert!(matches!(row.executor(), tasks::Executor::Agent { .. }));
 
     let mut request = ways::start_request(2 * BUDGET, b"Build the examples");
     request.way = Some(b"milestone".as_slice().into());
