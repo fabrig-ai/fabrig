@@ -174,24 +174,7 @@ impl Plans {
             }
         }
         for entry in written {
-            let Some(wire) = engine_wire(&mut wires, entry.wire) else {
-                return Err(words::wire(entry.wire, &[b": the engine's written entry names an unspoken wire"]));
-            };
-            if wire.text.schema().find(entry.declaration.as_bytes()).is_none() {
-                return Err(words::wire(
-                    entry.wire,
-                    &[b": no declaration ", entry.declaration.as_bytes(), b" for the written entry"],
-                ));
-            }
-            for earlier in &wire.written {
-                if earlier == entry {
-                    return Err(words::wire(
-                        entry.wire,
-                        &[b": written entry stated twice for ", entry.declaration.as_bytes()],
-                    ));
-                }
-            }
-            wire.written.push(*entry).expect("one slot per written entry");
+            add_written(&mut wires, entry)?;
         }
         Ok(Plans {
             wires,
@@ -330,6 +313,25 @@ fn engine_wire<'a>(wires: &'a mut List<EngineWire>, name: &str) -> Option<&'a mu
         }
     }
     None
+}
+
+fn add_written(wires: &mut List<EngineWire>, entry: &Written) -> Result<(), Box<[u8]>> {
+    let Some(wire) = engine_wire(wires, entry.wire) else {
+        return Err(words::wire(entry.wire, &[b": the engine's written entry names an unspoken wire"]));
+    };
+    if wire.text.schema().find(entry.declaration.as_bytes()).is_none() {
+        return Err(words::wire(
+            entry.wire,
+            &[b": no declaration ", entry.declaration.as_bytes(), b" for the written entry"],
+        ));
+    }
+    for earlier in &wire.written {
+        if earlier == entry {
+            return Err(words::wire(entry.wire, &[b": written entry stated twice for ", entry.declaration.as_bytes()]));
+        }
+    }
+    wire.written.push(*entry).expect("one slot per written entry");
+    Ok(())
 }
 
 fn add_need(name: &str, schema: &Schema, needs: &mut List<Need>, need: Need) -> Result<(), Box<[u8]>> {
