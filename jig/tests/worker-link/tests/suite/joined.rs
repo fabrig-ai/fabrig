@@ -628,6 +628,24 @@ fn resumed_continues(world: &mut joined::Joined) {
     assert!(world.worker_root.iter().any(|r| matches!(r, Request::Down { down: host::LinkDown::Acknowledge { run, attempt }, .. } if (*run, *attempt) == (fixtures::RUN_SEVEN, fixtures::ATTEMPT_TWO))));
 }
 
+#[test]
+fn the_largest_hello_fits_the_room_on_each_stock_profile() {
+    use jig_protocol_worker_link::{self as link, Limits};
+    use jig_protocol_worker_wire::{CEILINGS, Kind, sizes};
+    use jig_worker_link_world::fixtures;
+
+    const HEADER: u32 = 8;
+    assert_eq!(CEILINGS.hello_application, jig_domain_link::HELLO_APPLICATION_BYTES);
+    for (name, profile) in [("small", jig_protocol_config_fixtures::small()), ("stock", jig_protocol_config::stock())] {
+        let engine = jig_test_service::limits::small(&profile).workers;
+        let sizes = sizes::Sizes { slots: profile.hub.slots, ..engine.sizes };
+        let limits = Limits { sizes, chunk: engine.chunk, room: engine.room, ..fixtures::joined_limits() };
+        let frame = sizes::largest_body(&sizes, Kind::Hello).expect("largest Hello body") + HEADER;
+        assert!(frame <= limits.room, "{name}: largest Hello frame is {frame} bytes (room: {})", limits.room);
+        assert!(link::valid(&limits), "{name}: invalid worker link limits");
+    }
+}
+
 // Both real sides keep a resumed producer going within io's room
 // (jig/docs/design/protocol/channel/liveness.md, 1, and jig/docs/design/protocol/channel/README.md, 10, and jig/docs/design/protocol/channel/testing.md, 1).
 #[test]

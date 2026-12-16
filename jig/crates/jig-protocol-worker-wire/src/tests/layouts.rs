@@ -787,7 +787,7 @@ fn written_entries_require_spoken_text_with_a_unique_declaration_and_layout() {
 
 #[test]
 fn a_hello_without_an_application_field_reads_it_empty() {
-    let worker = parse(&replace(crate::SCHEMA, "    application: bytes 1048576 = 0x\n", ""));
+    let worker = parse(&replace(crate::SCHEMA, "    application: bytes 393216 = 0x\n", ""));
     let mut peer = judge_worker(&worker);
     let mut body = Buffer::with_capacity(ROOM);
     draw(

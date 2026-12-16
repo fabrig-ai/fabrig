@@ -563,6 +563,32 @@ fn write_base(stand: &mut fixtures::WorkerStand, base: &temper_protocol_worker_w
 }
 
 #[test]
+fn the_largest_bases_record_fits_in_a_hello() {
+    use skein_lib::{Decimal, List, bytes};
+    use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record};
+
+    let mut kept = List::with_capacity(CEILINGS.bases_bases);
+    let prefix = b"https://forge.example/org/";
+    let width = skein_lib::usize_of(CEILINGS.base_remote) - prefix.len();
+    for index in 0..CEILINGS.bases_bases {
+        let suffix = Decimal::of(u64::from(index));
+        let padding = "0".repeat(width - suffix.as_bytes().len());
+        let remote = bytes::concat(&[prefix, padding.as_bytes(), suffix.as_bytes()]);
+        kept.push(root::checkout::bases::Kept {
+            remote,
+            head: git::Commit::new([2; 32]),
+            when: u64::from(CEILINGS.bases_bases - index),
+        })
+        .expect("one row per retained base");
+    }
+    let application = crate::worker_route::hello_bases(kept.into_boxed());
+    let encoded = skein_lib::len_u64(application.len());
+    let budget = u64::from(jig_domain_link::HELLO_APPLICATION_BYTES);
+    assert!(encoded <= budget, "largest Bases record is {encoded} bytes (hello application bound: {budget})");
+    assert_eq!(encoded, Bases::encoded_bound(&CEILINGS).expect("bounded Bases record"));
+}
+
+#[test]
 fn the_hello_limits_its_bases_to_the_first_256() {
     use skein_lib::{Decimal, List, bytes};
     use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record};

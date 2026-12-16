@@ -46,7 +46,7 @@ GrantValue: ceilings encoded=8198 decoded=8192; at_most(3) encoded=9 decoded=3
 Granted: ceilings encoded=8234 decoded=8192; at_most(3) encoded=45 decoded=3
 Guides: ceilings encoded=1048596 decoded=1048576; at_most(3) encoded=23 decoded=3
 Header: ceilings encoded=8200 decoded=8192; at_most(3) encoded=14 decoded=6
-Hello: ceilings encoded=2693210 decoded=3152896; at_most(3) encoded=276 decoded=219
+Hello: ceilings encoded=2037850 decoded=2497536; at_most(3) encoded=276 decoded=219
 HostAnswer: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 Hosting: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Inbound: ceilings encoded=1049633 decoded=1049600; at_most(3) encoded=39 decoded=6

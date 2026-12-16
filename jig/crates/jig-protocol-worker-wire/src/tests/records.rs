@@ -7,7 +7,7 @@ use skein_lib::{Duration, List, Reader};
 
 // Hello151 + fresh1 + endpoint count4 + 64 identities of4 + jobs count4 + two bounds of20
 // + the length-prefixed application bytes.
-const HELLO_MAX: u32 = 151 + 1 + 4 + crate::v22::CEILINGS.bounds_program_endpoints * 4 + 4 + 2 * 20 + 4 + 1_048_576;
+const HELLO_MAX: u32 = 151 + 1 + 4 + crate::v22::CEILINGS.bounds_program_endpoints * 4 + 4 + 2 * 20 + 4 + 393_216;
 fn hello_schema() -> skein_channel::Schema {
     crate::schema(&fixtures::LIMITS).expect("small schema")
 }

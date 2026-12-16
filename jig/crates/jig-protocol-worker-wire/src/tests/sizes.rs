@@ -122,7 +122,7 @@ const ANSWER_STOPPED: u32 = (1 + 1 + 8) + (4 + 16 * (4 + 256));
 // Usage87, and UsageRead493 (read8 + tag1 + count4 + 8 windows59 + header8).
 // Job output adds 1,000 bytes of room plus its largest frame (begin: 32+1+4+256+8+8=309).
 const WORKER_WITHOUT_FACTS: u32 = 399
-    + (4 + 1_048_576)
+    + (4 + 393_216)
     + 71
     + 259
     + ANSWER_STOPPED
