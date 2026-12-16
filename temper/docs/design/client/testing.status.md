@@ -1,6 +1,6 @@
 # testing: status
 
-2026-12-05. Where the tree's code lags or departs from [testing.md](testing.md).
+2026-12-16. Where the tree's code lags or departs from [testing.md](testing.md).
 
 - **Not yet:** the whole document: a walk through planning, a live report and
   delegate tasks, Pause, Resume, a message and Close, which the request
@@ -27,6 +27,10 @@
   the welcome role-scope gap remains `pages/welcome.status.md`, 1.
   the unfinished-forge name remains `forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `forge/records.status.md` (Not yet).
    the App-not-installed reason remains `forge/family.status.md`, 6.
+- **Not yet:** 1, *What the step fixtures build*: the TUI's fixtures load the English words
+  at each call, about twice a test, and its tables load them for each row [in flight: change 41562].
+- **Not yet:** 1, *What the step fixtures build*: the shell TUI's fixtures load the English
+  words for each host they build [in flight: change 41563].
 - **Design departs:** `pages/README.md` and `pages/settings.md`, section 2 and `testing.md`, from the request `ui-walk-large` of 2026-11-06:
   -  a proposal of settings shows in the Needs you of a project's owner who also
     owns the deployment, those who can decide it, by that plan's cut: a project's owner
