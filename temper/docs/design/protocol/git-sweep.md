@@ -23,7 +23,8 @@ entry by hand. Why an entry belongs to another user is the deployment's.
   error changes.
 - **Passes run again:** at once after a pass that removed or moved
   something; a minute after one that changed nothing but set something
-  aside; otherwise at the next `Make` or the next start.
+  aside; otherwise at the next `Make`, the next operation that moves an
+  entry into `trash`, or the next start.
 - **One file operation at a time,** and none once the worker shuts down;
   what is left then is swept after the next start.
 
@@ -106,8 +107,12 @@ pass meets (section 4).
 ## 4. When a pass runs
 
 - **It starts** once the layout is made at a start (`git.md`, 2), when a
-  `Make` ends, succeeded or failed (`git-operations.md`, 1.1), and when its time
-  comes (below). One pass runs at a time: a `Make` that ends while a pass
+  `Make` ends, succeeded or failed (`git-operations.md`, 1.1), when any
+  other operation ends after one of its moves into `trash` completed,
+  whatever its later steps did (a `Store`'s aside with its base,
+  `git-operations.md`, 1.11 and `git-bases.md`, 6; a broken view set
+  aside; a base or `warming` a base operation sets aside), and when its
+  time comes (below). One pass runs at a time: a `Make` that ends while a pass
   runs has the next pass start as soon as that one ends, since its cursor
   may be past what the `Make` added.
 - **At once again** after a pass that changed `trash` (section 2): what it
@@ -121,8 +126,8 @@ pass meets (section 4).
   it is due. So an entry a person makes removable is swept within a
   minute, and one still failing is tried once a minute and reported only
   when its error changes (section 3).
-- **Otherwise** the sweep waits for the next `Make` or the next start: a
-  pass that changed nothing and set nothing aside found `trash` empty.
+- **Otherwise** the sweep waits for the next `Make`, move into `trash`
+  or start: a pass that changed nothing and set nothing aside found `trash` empty.
 - **At shutdown** no pass starts and no deadline is given; a pass running
   ends at its next step, closing what it holds, and what is left is swept
   after the next start. A pass to come holds nothing open, so it never
