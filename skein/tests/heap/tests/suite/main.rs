@@ -7,3 +7,7 @@ mod meter;
 mod refused;
 mod runtime;
 mod span;
+
+mod fuzzy {
+    mod drawn;
+}
