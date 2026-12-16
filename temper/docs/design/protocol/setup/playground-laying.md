@@ -404,7 +404,8 @@ adoption, which needs the forge connected, and the arrival, is laid.
   through the engine's reads of the laid world; store and forge agreeing
   both ways, every branch, head, pull request and check a row names the
   forge's at that state, and every branch under the playground's prefix
-  the forge holds named by a row; and from it, each a focused test: the
+  the forge holds named by a row; and from it, each a focused test, those
+  that only start there loading it kept (below): the
   answered question lets its goal land and its dependent run, the cursor
   fix's pending CI ends and it lands, the translations land, a chat
   answers new words by the turn its script picks, and each tour is walked
@@ -417,6 +418,57 @@ adoption, which needs the forge connected, and the arrival, is laid.
   armed and walked from the laid arrival with their steps; a start sent
   while it reads *laid* answered *running* then; and its reset removing
   what a starting one's removes.
+- **The laid Whiteboard kept** (`../../draft/fast-focused.md`, 3.1 and
+  4.7): Whiteboard as `tests/engine`'s world lays it without a merge
+  job, taken once the laying has committed and before the restart, so
+  that a test starting from the laid arrival loads it instead of laying
+  again, and still opens it by the restart (section 4). It holds:
+  - the store at the laid commit: what a store rebuilt from it needs to
+    hold the laid store's durable entries, typed rows, catalogue and
+    last commit;
+  - the fake forge's domain, by `Domain::image` (skein's
+    `testing/fakes/forge-laid.md`, 4), restored by `Domain::from_image`
+    under the laying's forge configuration;
+  - the laying's numbers, by the deployment header they were taken
+    from: the loader numbers the screenplay's seed again from it by the
+    laying's allocator (3.1), so its numbers are the laying's.
+- **Its clock and configuration are fixed,** never kept: the state is
+  laid and opened at the laying's start time, under the world's
+  configuration for Whiteboard, which the laying and the loader build
+  by the same code. A configuration that changes what is laid changes
+  the kept bytes (below); one that doesn't changes nothing kept.
+- **Kept beside its story:** `temper-playground` holds it as
+  `stories/whiteboard/laid.bin` and exports its bytes in
+  `temper_playground::stories` as `WHITEBOARD_LAID`, apart from the
+  arrival log and named by nothing in the worker's module, so the
+  browser's worker never links it (`../../playground.md`, 5.1 and 9).
+  Its form is `tests/engine`'s world's own, which alone writes and
+  reads it: a leading tag names the form, no other form is read, and
+  `temper-playground` never decodes it.
+- **Its drift test,** in `tests/engine`'s world, runs wherever the
+  tests that load the state run. It lays Whiteboard afresh as above,
+  takes its state and compares the bytes with the kept ones; on any
+  difference it fails with both sizes and the first part that differs,
+  naming its write mode (`SKEIN_CODEGEN_WRITE=1`), in which it writes
+  the fresh state to the kept file instead. A change to the laying, the
+  screenplay, a row's stored form, the forge's image or the
+  configuration turns it red until the state is written again. The
+  laying draws nothing the world does not seed and reads only the fixed
+  clock, so two layings write the same bytes; a difference between them
+  is the laying's fault, fixed where it is, never masked by the
+  comparison. It then opens the kept state and the fresh one alike, by
+  the restart, and finds the same store rows and the same forge image
+  once both have settled, so a loaded arrival is the laid one.
+- **Who loads it:** the tests that start from the laid arrival and check
+  what follows it, each opening it by the ordinary restart: the tours
+  walked from it, the cursor fix's laid CI ending, the translations
+  landing as their chat hears, and Ask temper answering a fresh opening.
+  The laying's and the restart's own tests lay for real (Whiteboard read
+  at its arrival, store and forge agreeing, the start's acts then the
+  laying with its cursor fix, and the small seeds' tests), and so do the
+  continuations laid
+  with a merge job, whose configuration differs. A loader that cannot
+  read the kept bytes fails naming the drift test's write mode.
 - **The service's laying,** in the service's own tests: a start whose
   host lays a small seed commits it as the store's next commit and ends
   *laid*; started again, the service opens on it and the start reads

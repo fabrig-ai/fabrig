@@ -72,39 +72,15 @@ use temper_client_domain::{
 use temper_client_tui::{BoxEnd, BoxStage, ComposerPlace, Event, Local, Note, Own, Row, Scheme, Tab, Told, WalkStep};
 use temper_client_view::shared::NeedTarget;
 
-fn settings() -> Settings {
-    let mut limits = limits::tui();
+fn fixture_settings(mut limits: limits::Limits) -> Settings {
     // The largest frames in these fixtures are the 120 by 40 launchpad open checks.
-    limits.most = Size { columns: 120, rows: 40 };
+    limits.most = crate::testing::HOST_MOST;
     Settings { limits, download_directory: false }
 }
 
 fn host() -> Host {
-    Host::new(&settings(), 7, Time::ZERO, Wall::EPOCH)
-}
-
-/// Fresh hosts sharing only the settings and words checked by the first host.
-struct Hosts {
-    settings: Settings,
-    host: Host,
-    first: bool,
-}
-impl Hosts {
-    fn new() -> Self {
-        let settings = settings();
-        let host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
-        Self { settings, host, first: true }
-    }
-
-    fn next(&mut self) -> &mut Host {
-        if self.first {
-            self.first = false;
-        } else {
-            let words = self.host.view.words().clone();
-            self.host = Host::with_checked_words(&self.settings, words, 7, Time::ZERO, Wall::EPOCH);
-        }
-        &mut self.host
-    }
+    let (limits, words) = crate::testing::stock().into_parts();
+    Host::with_checked_words(&fixture_settings(limits), words, 7, Time::ZERO, Wall::EPOCH)
 }
 
 fn start(host: &mut Host, credential: Option<Secret>) -> Duties {
@@ -538,7 +514,7 @@ fn reports_keep_their_order() {
 fn the_tui_layout_uses_the_frames_width_limit() {
     const MOST_COLUMNS: u16 = temper_client_tui::HALVES - 1;
     const NARROWER_COLUMNS: u16 = MOST_COLUMNS - 1;
-    let mut settings = settings();
+    let mut settings = fixture_settings(crate::testing::stock_fixture().limits().clone());
     settings.limits.most.columns = MOST_COLUMNS;
     let mut host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
     // The usual start reports a terminal one column wider than this frame can draw.
@@ -555,10 +531,18 @@ fn the_tui_layout_uses_the_frames_width_limit() {
 fn the_shipped_limits_are_valid() {
     let limits = limits::tui();
     assert!(limits::valid(&limits));
-    let _ = Host::new(&Settings { limits: limits.clone(), download_directory: false }, 7, Time::ZERO, Wall::EPOCH);
+    let (_, words) = crate::testing::stock().into_parts();
+    let _ = Host::with_checked_words(
+        &Settings { limits: limits.clone(), download_directory: false },
+        words,
+        7,
+        Time::ZERO,
+        Wall::EPOCH,
+    );
     let mut too_small = limits;
     too_small.view.nodes = 0;
     assert!(!limits::valid(&too_small));
+    assert!(limits::Checked::new(too_small).is_none());
 }
 
 #[test]
@@ -576,6 +560,7 @@ fn the_run_is_made_from_the_shipped_limits() {
     let mut too_large = limits;
     too_large.most = Size { rows: u16::MAX, columns: u16::MAX };
     assert!(!limits::valid(&too_large));
+    assert!(limits::Checked::new(too_large).is_none());
 }
 
 fn ask(duties: &Duties) -> skein_lib::Token {
@@ -652,7 +637,6 @@ fn approval_is_asked_once_per_opening() {
 
 #[test]
 fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
-    let mut hosts = Hosts::new();
     for (address, code, tail, opens) in [
         ("127.0.0.1:8367", "WDJB-MJHT", "", true),
         ("127.0.0.1:9000", "WDJB-MJHT", "", true),
@@ -661,7 +645,7 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
         ("127.0.0.1:8367", "WDJB-MJHT&next=http://x", "", false),
         ("127.0.0.1:8367", "WDJB-MJHT", "http://evil.example/", false),
     ] {
-        let host = hosts.next();
+        let host = &mut host();
         let duties = host.report(Report::Start(Start {
             working: Box::default(),
             set_up: false,
@@ -695,7 +679,6 @@ fn approval_addresses_use_only_the_tuis_authority_and_a_valid_code() {
 #[test]
 fn approval_enter_replaces_only_an_ended_or_pasted_take() {
     use jig_client_protocol_wire as w;
-    let mut hosts = Hosts::new();
     for answer in [
         w::ApprovalSignInAnswer::Refused,
         w::ApprovalSignInAnswer::Expired,
@@ -705,7 +688,7 @@ fn approval_enter_replaces_only_an_ended_or_pasted_take() {
         w::ApprovalSignInAnswer::Waiting,
     ] {
         let waiting = answer == w::ApprovalSignInAnswer::Waiting;
-        let host = hosts.next();
+        let host = &mut host();
         let exchange = ask(&start(host, None));
         let duties = reply(host, exchange, approval_bytes(b"WDJBMJHT", b""));
         let take = duties
@@ -751,7 +734,7 @@ fn approval_enter_replaces_only_an_ended_or_pasted_take() {
         Some(w::ApprovalAskAnswer::Busy),
         None,
     ] {
-        let host = hosts.next();
+        let host = &mut host();
         let exchange = ask(&start(host, None));
         if let Some(answer) = answer {
             let mut writer = skein_lib::Writer::new(
@@ -1186,9 +1169,8 @@ fn the_engines_link_signs_in_and_falls_back() {
         },
     ]);
     let mut failures = Vec::new();
-    let settings = settings();
     for row in rows {
-        local_row(&settings, row, &mut failures);
+        local_row(row, &mut failures);
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
@@ -1215,8 +1197,8 @@ fn start_local(host: &mut Host, front: bool, local: bool, credential: Option<Sec
     }))
 }
 
-fn local_row(settings: &Settings, row: LocalRow, failures: &mut Vec<String>) {
-    let mut host = Host::new(settings, 7, Time::ZERO, Wall::EPOCH);
+fn local_row(row: LocalRow, failures: &mut Vec<String>) {
+    let mut host = host();
     let duties =
         start_local(&mut host, row.front, row.local, row.held.then(|| Secret::new(Box::new([7; 40]))), row.note);
     if host.state().front() != row.front {
@@ -1361,7 +1343,10 @@ pub(crate) fn stream_bytes(event: &w::StreamEvent) -> Box<[u8]> {
     writer.finish()
 }
 pub(crate) fn hello_bytes() -> Box<[u8]> {
-    hello_for_owners(limits::tui().native.client.client.domain.owners, records::frame_record())
+    hello_for_owners(
+        temper_client_shell_terminal::limits::native().client.client.domain.owners,
+        records::frame_record(),
+    )
 }
 pub(crate) fn me_bytes(_duties: &Duties) -> Box<[u8]> {
     let watch = 0;
@@ -1628,25 +1613,9 @@ fn signed_host_pending(
     wall: Wall,
     project: Option<u32>,
 ) -> (Host, Duties) {
-    // These fixtures exercise the TUI, not the native shell's capacity checks.
-    let native = temper_client_shell_terminal::limits::native();
-    let view = temper_client_tui::limits(&native.client, &skein_ui::Limits::EMPTY, limits::LINK).unwrap();
-    let limits = limits::Limits {
-        native,
-        view,
-        most: Size { columns: 120, rows: 40 },
-        paste: native.client.client.domain.long_text,
-        interval: limits::INTERVAL,
-    };
-    let shared = temper_client_view::words::Words::english(
-        temper_client_protocol_wire::FORGE,
-        native.client.client.domain.text,
-        temper_client_view::words::Shell::Terminal,
-    )
-    .unwrap();
-    let words = temper_client_tui::words::Words::english(shared, &native.client).unwrap();
-    let mut host =
-        Host::with_checked_words(&Settings { limits, download_directory: false }, words, 7, Time::ZERO, Wall::EPOCH);
+    let (mut limits, words) = crate::testing::stock().into_parts();
+    limits.view = crate::testing::signed_view();
+    let mut host = Host::with_checked_words(&fixture_settings(limits), words, 7, Time::ZERO, Wall::EPOCH);
     start_at(
         &mut host,
         Some(Secret::new(Box::new([7; 40]))),
@@ -2326,14 +2295,13 @@ fn a_kept_theme_starts_the_next_host_in_it() {
 #[test]
 fn a_kept_thinking_preference_starts_the_next_host_in_it() {
     use temper_client_tui::THINKING_KEY;
-    let mut hosts = Hosts::new();
     for (bytes, shown) in [
         (Some(b"shown".as_slice()), true),
         (Some(b"hidden".as_slice()), false),
         (Some(b"unreadable".as_slice()), false),
         (None, false),
     ] {
-        let host = hosts.next();
+        let host = &mut host();
         let mut kept = vec![jig_client::Record { key: b"other".as_slice().into(), bytes: Box::new([]) }];
         if let Some(bytes) = bytes {
             kept.push(jig_client::Record { key: THINKING_KEY.into(), bytes: bytes.into() });
@@ -4639,7 +4607,6 @@ mod quit;
 #[test]
 fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
     use crate::host::Stop;
-    let settings = settings();
     let ended = BoxStage::Ended { end: BoxEnd::Exited { code: 0 } };
     for stage in [
         BoxStage::Finding,
@@ -4653,7 +4620,7 @@ fn front_stages_wait_for_an_asked_end_and_quits_stop_twice() {
         BoxStage::Ended { end: BoxEnd::Killed { signal: 9 } },
     ] {
         for command in [false, true] {
-            let mut host = Host::new(&settings, 7, Time::ZERO, Wall::EPOCH);
+            let mut host = host();
             let duties = host.report(Report::Start(Start {
                 working: Box::default(),
                 set_up: true,

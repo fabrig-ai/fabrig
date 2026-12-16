@@ -1,6 +1,7 @@
 //! Feed the domain events, inspect the requests that come out.
 
 mod admission;
+mod bases;
 mod copies;
 mod kept;
 
@@ -149,8 +150,12 @@ impl Harness {
                 Op::Documents { operation, .. } if **operation == crate::documents::Operation::Empty => {
                     Done::DocumentFiles { files: Box::default() }
                 }
-                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                    panic!("not a checkout-owned operation")
+                Op::Tracked { .. }
+                | Op::PushLeased { .. }
+                | Op::Base { .. }
+                | Op::Documents { .. }
+                | Op::ChatFiles { .. } => {
+                    panic!("unexpected operation in this workspace fixture")
                 }
                 Op::Look { .. } => Done::Looked { holds: false },
                 Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
@@ -206,6 +211,8 @@ impl Harness {
                 | Request::Saved { .. }
                 | Request::Released { .. }
                 | Request::PreMerge { .. }
+                | Request::Warmed { .. }
+                | Request::Placed { .. }
                 | Request::PreMergeNote { .. }
                 | Request::Cancel { .. }) => panic!("the prepare goes on: {other:?}"),
             }
@@ -385,6 +392,8 @@ fn landings(request: Request) -> Box<[Landing]> {
         | Request::Released { .. }
         | Request::Io { .. }
         | Request::PreMerge { .. }
+        | Request::Warmed { .. }
+        | Request::Placed { .. }
         | Request::PreMergeNote { .. }
         | Request::Cancel { .. }) => panic!("the push ends: {other:?}"),
     }
@@ -411,6 +420,8 @@ fn refused(request: Request) -> Refusal {
         | Request::Released { .. }
         | Request::Io { .. }
         | Request::PreMerge { .. }
+        | Request::Warmed { .. }
+        | Request::Placed { .. }
         | Request::PreMergeNote { .. }
         | Request::Cancel { .. }) => panic!("refused: {other:?}"),
     }
@@ -419,8 +430,8 @@ fn refused(request: Request) -> Refusal {
 /// The workspace a held workspace's operations name.
 fn workspace_of(op: &Op) -> Token {
     match op {
-        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-            panic!("not a checkout-owned operation")
+        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Base { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
+            panic!("unexpected operation in this workspace fixture")
         }
         Op::Store { .. } => panic!("a store has no workspace"),
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => *workspace,
@@ -1379,8 +1390,12 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
     let mut seen = List::uncapped();
     for _ in 0..32_u32 {
         let done = match &op {
-            Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                panic!("not a checkout-owned operation")
+            Op::Tracked { .. }
+            | Op::PushLeased { .. }
+            | Op::Base { .. }
+            | Op::Documents { .. }
+            | Op::ChatFiles { .. } => {
+                panic!("unexpected operation in this workspace fixture")
             }
             Op::Fetch { into: Into::Landing, .. } => Done::Fetched { commit: tip },
             Op::Counts { .. } => counts.clone(),
@@ -1428,6 +1443,8 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Request::Saved { .. }
             | Request::Released { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::Cancel { .. }) => panic!("preparation progresses: {other:?}"),
         }
@@ -1536,8 +1553,12 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
         let mut pointed = false;
         for op in &ops {
             match op {
-                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                    panic!("not a checkout-owned operation")
+                Op::Tracked { .. }
+                | Op::PushLeased { .. }
+                | Op::Base { .. }
+                | Op::Documents { .. }
+                | Op::ChatFiles { .. } => {
+                    panic!("unexpected operation in this workspace fixture")
                 }
                 Op::Fetch { .. } => fetched = fetched.checked_add(1).expect("bounded prepare"),
                 Op::Point { into: Into::Landing, commit, .. } => {
@@ -1586,8 +1607,12 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
         let mut pinned = false;
         for op in &ops {
             match op {
-                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                    panic!("not a checkout-owned operation")
+                Op::Tracked { .. }
+                | Op::PushLeased { .. }
+                | Op::Base { .. }
+                | Op::Documents { .. }
+                | Op::ChatFiles { .. } => {
+                    panic!("unexpected operation in this workspace fixture")
                 }
                 Op::Fetch { into: Into::Landing, want: Want::Commit { commit: pin }, .. } => {
                     assert_eq!(*pin, commit(8));
@@ -1752,8 +1777,12 @@ fn pin_count(ops: &List<Op>) -> usize {
     let mut fetched = false;
     for op in ops {
         match op {
-            Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                panic!("not a checkout-owned operation")
+            Op::Tracked { .. }
+            | Op::PushLeased { .. }
+            | Op::Base { .. }
+            | Op::Documents { .. }
+            | Op::ChatFiles { .. } => {
+                panic!("unexpected operation in this workspace fixture")
             }
             Op::Fetch { into, .. } => {
                 if !fetched {
@@ -1892,7 +1921,7 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     break;
                 }
                 let done = match op {
-                    Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => panic!("not a checkout-owned operation"),
+                    Op::Tracked { .. } | Op::PushLeased { .. } | Op::Base { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => panic!("unexpected operation in this workspace fixture"),
                     Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit },
                     Op::CheckOut { .. } | Op::Counts { .. } => Done::Succeeded,
                     Op::Message { .. } |                     Op::CommitMessages { .. } => panic!("this fixture has no commit messages"),
@@ -2389,12 +2418,14 @@ fn the_facts_tell_what_happened_and_drop_what_does_not_fit() {
 
 #[test]
 fn limits_require_workspaces_repositories_and_representable_hold_slots() {
+    // At one repository, the three store slots per workspace are the tighter bound.
+    const WORKSPACES: u32 = u32::MAX / 3;
     assert!(valid(&LIMITS));
     assert!(!valid(&Limits { workspaces: 0, ..LIMITS }));
     assert!(!valid(&Limits { preparations: 0, ..LIMITS }));
     assert!(!valid(&Limits { repositories: 0, ..LIMITS }));
-    assert!(valid(&Limits { workspaces: u32::MAX / 2, repositories: 1, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: u32::MAX / 2 + 1, repositories: 1, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: WORKSPACES, repositories: 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: WORKSPACES + 1, repositories: 1, ..LIMITS }));
 }
 
 fn explained(fault: Fault) -> Landing {
@@ -2734,8 +2765,8 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
     assert_eq!(op.kind(), kind);
     match op {
         Op::Replay { .. } | Op::FinishHook { .. } => panic!("not a copy operation"),
-        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-            panic!("not a checkout-owned operation")
+        Op::Tracked { .. } | Op::PushLeased { .. } | Op::Base { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
+            panic!("unexpected operation in this workspace fixture")
         }
         Op::Fetch { account, .. }
         | Op::Counts { account, .. }
@@ -3674,8 +3705,12 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
         let mut ready = false;
         for _ in 0..16_u32 {
             let done = match &op {
-                Op::Tracked { .. } | Op::PushLeased { .. } | Op::Documents { .. } | Op::ChatFiles { .. } => {
-                    panic!("not a checkout-owned operation")
+                Op::Tracked { .. }
+                | Op::PushLeased { .. }
+                | Op::Base { .. }
+                | Op::Documents { .. }
+                | Op::ChatFiles { .. } => {
+                    panic!("unexpected operation in this workspace fixture")
                 }
                 Op::Store { .. } => panic!("exactly one Store per remote"),
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
@@ -3726,6 +3761,8 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Request::Saved { .. }
                 | Request::Released { .. }
                 | Request::PreMerge { .. }
+                | Request::Warmed { .. }
+                | Request::Placed { .. }
                 | Request::PreMergeNote { .. }
                 | Request::Cancel { .. }) => {
                     panic!("both become ready: {other:?}");
@@ -3792,8 +3829,9 @@ fn a_damaged_fetch_rebuilds_its_workspace_but_never_its_store() {
 }
 #[test]
 fn store_capacity_must_fit_even_when_hold_capacity_fits() {
-    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 1, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX - 1, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 2, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX - 2, ..LIMITS }));
 }
 
 #[test]

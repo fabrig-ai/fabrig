@@ -76,6 +76,7 @@ fn hosted_calling(requester: tasks::Party, flags: tasks::Flags) -> (Engine, Env<
                 worker: 0,
                 hello: link::Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::new([]),

@@ -1,11 +1,11 @@
 //! One operation owns its identity until its terminal, and one child at a time
 //! (temper/docs/design/protocol/git.md, 7).
 use crate::{
-    Identity, Limits, Outputs, Settings, Version,
+    Identity, Limits, Outputs, Settings, Version, base,
     capped::Capped,
     contents::{self, Step as Contents},
     history::{self, Step as History},
-    invocation::{self, Command},
+    invocation::{self, BaseCommand, Command},
     output,
     ring::ByteRing,
     sequence::{self, Next},
@@ -14,7 +14,7 @@ use crate::{
 use alloc::boxed::Box;
 use skein_io::{self as io, kernel};
 use skein_lib::{Time, Token, stream};
-use temper_worker_domain_checkout::{self as checkout, git};
+use temper_worker_domain_checkout::{self as checkout, bases, git};
 
 #[derive(Debug)]
 pub(crate) struct Operation {
@@ -161,7 +161,11 @@ impl Operation {
             }
         };
         let kind = self.environment_kind(kind);
-        let mut credentials = true;
+        let mut credentials = if let Some(git::Op::Base { operation, .. }) = &self.op {
+            operation.identity_and_account().is_some()
+        } else {
+            true
+        };
         if let Command::Documents(step) = &self.command {
             credentials = step.remote().is_some();
         }
@@ -201,11 +205,15 @@ impl Operation {
                 owner: io_owner,
                 spawn: kernel::Spawn {
                     reach: None,
-                    program: Box::from(self.program(settings).expect("program checked before spawning")),
+                    program: Box::from(self.program(settings, &self.command).expect("program checked before spawning")),
                     args: match &self.op {
                         Some(op) if self.view_done.is_some() && self.command == Command::Format => {
-                            let at = sequence::view_place(op).expect("view operation");
-                            invocation::arguments_at(&self.command, Some(&invocation::git_dir(at)), None)
+                            let directory = if let git::Op::Base { at, .. } = op {
+                                crate::files::bases::git_dir(at.base)
+                            } else {
+                                invocation::git_dir(sequence::view_place(op).expect("view operation"))
+                            };
+                            invocation::arguments_at(&self.command, Some(&directory), None)
                         }
                         Some(op) => invocation::arguments_for(op, &self.command),
                         None => invocation::arguments(&self.command),
@@ -270,6 +278,7 @@ impl Operation {
             },
             other @ (git::Done::DocumentFiles { .. }
             | git::Done::ChatFiles(_)
+            | git::Done::Base(_)
             | git::Done::InvalidDocuments(_)
             | git::Done::Results { .. }
             | git::Done::Paths { .. }
@@ -292,7 +301,12 @@ impl Operation {
             | git::Done::Failed { .. }) => other,
         }
     }
-    pub fn program<'a>(&'a self, settings: &'a Settings) -> Option<&'a [u8]> {
+    pub fn program<'a>(&'a self, settings: &'a Settings, command: &Command) -> Option<&'a [u8]> {
+        if let Command::Base(step) = command
+            && step.is_cp()
+        {
+            return settings.cp.as_deref();
+        }
         if let Some(op) = &self.op
             && let Some(program) = invocation::item_program(op)
         {
@@ -304,7 +318,8 @@ impl Operation {
         if self.view_done.is_some() {
             return None;
         }
-        match self.command {
+        match &self.command {
+            Command::Base(step) => step.environment_kind(),
             Command::Documents(crate::documents::Step::Push { .. }) => Some(git::Kind::Push),
 
             Command::Documents(
@@ -436,12 +451,14 @@ impl Operation {
                 Tree::Head | Tree::Connected { .. } | Tree::Commit { .. } | Tree::Checkout { .. } | Tree::Merge { .. },
             )
             | Command::Contents(Contents::Bases { .. } | Contents::Missing { .. })
+            | Command::Base(_)
             | Command::IsAncestor { .. }
             | Command::Push { .. } => false,
         }
     }
     fn input(&self) -> Box<[u8]> {
         match &self.command {
+            Command::Base(_) => Box::new([]),
             Command::Staged(step) => step.input(),
             Command::Documents(step) => step.input(self.op.as_ref().expect("documents invocation")),
             Command::Overlay(step) => step.input(self.op.as_ref().expect("overlay invocation")),
@@ -543,6 +560,7 @@ impl Operation {
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
                 | git::Op::ChatFiles { .. }
+                | git::Op::Base { .. }
                 | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. },
             )
@@ -564,6 +582,7 @@ impl Operation {
         }
         if fault == git::Fault::Cancelled
             && !self.aborted
+            && self.op.is_some()
             && self.command != Command::Version
             && let Some(next) = self.ready(checkout)
         {
@@ -573,7 +592,14 @@ impl Operation {
                         return;
                     }
                 }
-                Next::ReadDocuments
+                Next::BaseMake
+                | Next::BaseCopy { .. }
+                | Next::BaseAlternates { .. }
+                | Next::BasePlace
+                | Next::BaseDiscard
+                | Next::BaseRetire
+                | Next::Probed { .. }
+                | Next::ReadDocuments
                 | Next::WriteDocuments { .. }
                 | Next::Results { .. }
                 | Next::Reds { .. }
@@ -612,6 +638,9 @@ impl Operation {
     #[expect(clippy::too_many_lines, reason = "the terminal stdout rules cover every command in one table")]
     fn result(&self, child: &Child, checkout: &checkout::Limits) -> Next {
         let tail = child.stderr.tail();
+        if self.command == Command::Base(BaseCommand::Probe) {
+            return self.probe_result(child.exited, &tail);
+        }
         if let Some(fault) = self.stop {
             return sequence::failed(fault, &tail, child.stderr.dropped());
         }
@@ -627,6 +656,14 @@ impl Operation {
             return messages.finish(child.exited == Some(kernel::Exit::Code(0)), &tail, child.stderr.dropped());
         }
         let stdout = child.stdout.as_bytes();
+        if let Command::Base(BaseCommand::Diff { .. }) = self.command
+            && child.exited == Some(kernel::Exit::Code(0))
+        {
+            return match base::checked(stdout, child.dropped != 0, checkout) {
+                Some(done) => Next::End(done),
+                None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
+            };
+        }
         if let Some(paths) = &child.tree_paths
             && child.exited == Some(kernel::Exit::Code(0))
         {
@@ -678,6 +715,7 @@ impl Operation {
                         | git::Op::IsAncestor { .. }
                         | git::Op::Push { .. }
                         | git::Op::ChatFiles { .. }
+                        | git::Op::Base { .. }
                         | git::Op::Documents { .. }
                         | git::Op::PushLeased { .. },
                     )
@@ -705,11 +743,15 @@ impl Operation {
             }
             // Staged::Unmerged only needs to know whether any entry is left.
             Command::Staged(crate::staged::Step::Unmerged)
+            | Command::Base(
+                BaseCommand::Diff { .. } | BaseCommand::Refresh { .. } | BaseCommand::Copy { .. } | BaseCommand::Probe,
+            )
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::TreeMerge(Tree::Merge { .. })
             | Command::Contents(Contents::Missing { .. } | Contents::Fetch { .. }) => false,
-            Command::Reds(_)
+            Command::Base(BaseCommand::Fetch { .. } | BaseCommand::Hook { .. } | BaseCommand::CheckOut { .. })
+            | Command::Reds(_)
             | Command::Staged(
                 crate::staged::Step::Scan { .. }
                 | crate::staged::Step::Remove { .. }
@@ -808,6 +850,28 @@ impl Operation {
             Some(kernel::Exit::Signal(_)) | None => sequence::failed(git::Fault::Broken, &tail, child.stderr.dropped()),
         }
     }
+    fn probe_result(&self, exit: Option<kernel::Exit>, tail: &[u8]) -> Next {
+        match self.stop {
+            Some(git::Fault::TimedOut) => return base::probe_failed(tail, b"copy probe timed out"),
+            Some(git::Fault::Cancelled) => return base::probe_failed(tail, b"copy probe cancelled"),
+            Some(
+                git::Fault::Broken
+                | git::Fault::Missing { .. }
+                | git::Fault::Refused
+                | git::Fault::Workflows
+                | git::Fault::Unreachable,
+            ) => {
+                return base::probe_failed(tail, b"copy probe did not complete");
+            }
+            None => {}
+        }
+        match exit {
+            Some(kernel::Exit::Code(0)) => Next::Probed { copies: bases::Copies::Clone, why: None },
+            Some(kernel::Exit::Code(_)) => base::probe_failed(tail, b"cp failed without stderr"),
+            Some(kernel::Exit::Signal(_)) => base::probe_failed(tail, b"cp was terminated by a signal"),
+            None => base::probe_failed(tail, b"cp did not exit"),
+        }
+    }
     fn stdout_read(&self) -> stream::Read {
         if let Command::History(_) = self.command {
             stream::Read::Arrived { max: 16_384 }
@@ -821,6 +885,7 @@ impl Operation {
     }
     fn delimiter(&self) -> u8 {
         match &self.command {
+            Command::Base(step) => step.delimiter(),
             Command::Project(step) => step.delimiter(),
             Command::Overlay(step) => step.delimiter(),
             Command::Unmerged
@@ -976,16 +1041,7 @@ impl Operation {
                 failed = true;
                 Phase::Spawning { failed, capture }
             }
-            io::Event::Closed { owner } if owner == self.io_owner && failed => {
-                return Some(Next::End(if self.ran {
-                    git::Done::FailedWithOutput {
-                        fault: self.stop.unwrap_or(git::Fault::Broken),
-                        diagnostic: git::PushDiagnostic::empty(),
-                    }
-                } else {
-                    git::Done::Failed { fault: self.stop.unwrap_or(git::Fault::Broken) }
-                }));
-            }
+            io::Event::Closed { owner } if owner == self.io_owner && failed => return Some(self.spawn_failed()),
             io::Event::Listening { .. }
             | io::Event::Accepted { .. }
             | io::Event::Connecting { .. }
@@ -1003,6 +1059,21 @@ impl Operation {
             | io::Event::Closed { .. } => Phase::Spawning { failed, capture },
         };
         None
+    }
+    fn spawn_failed(&self) -> Next {
+        if self.command == Command::Base(BaseCommand::Probe) {
+            return if self.stop.is_some() {
+                self.probe_result(None, b"")
+            } else {
+                base::probe_failed(b"", b"could not start cp")
+            };
+        }
+        let fault = self.stop.unwrap_or(git::Fault::Broken);
+        Next::End(if self.ran {
+            git::Done::FailedWithOutput { fault, diagnostic: git::PushDiagnostic::empty() }
+        } else {
+            git::Done::Failed { fault }
+        })
     }
     fn active(
         &mut self,

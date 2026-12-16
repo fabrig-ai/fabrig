@@ -2114,7 +2114,7 @@ impl World {
                 }
             },
             worker::Request::Job { owner, op } => self.job_operation(owner, op),
-            worker::Request::Hello(hello) => {
+            worker::Request::Hello { hello, .. } => {
                 if self.absence.enabled {
                     self.absence.hello_pending = true;
                     self.absence.hellos.push(hello.hosting.to_vec());
@@ -2167,6 +2167,9 @@ impl World {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
             worker::Request::Trial { .. } => panic!("the composed story scripts no trial job"),
+            worker::Request::Warm { .. } | worker::Request::WarmNote(_) => {
+                panic!("the composed story scripts no warm job")
+            }
             worker::Request::EncodeLand { .. } => panic!("the composed story scripts no land job"),
             worker::Request::EncodeFinish { owner, answer } => {
                 let own = temper_service_core::limits::stock();
@@ -2650,6 +2653,20 @@ fn signed_in_forge_party(words: &[u8], key: people::IdentityKey) -> parties::Par
 fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker::checkout::git::Op {
     use worker::checkout::git::Op;
     let remote = match &mut op {
+        Op::Base { operation, .. } => {
+            use worker::checkout::bases::Operation;
+            match operation.as_mut() {
+                Operation::Look { remote, .. } | Operation::Make { remote } => remote,
+                Operation::Copy { .. }
+                | Operation::CheckOut { .. }
+                | Operation::Contents { .. }
+                | Operation::Check { .. }
+                | Operation::Pack { .. }
+                | Operation::Place { .. }
+                | Operation::Discard
+                | Operation::Retire => return op,
+            }
+        }
         Op::Documents { operation, .. } => {
             use worker::checkout::documents::Operation;
             match operation.as_mut() {

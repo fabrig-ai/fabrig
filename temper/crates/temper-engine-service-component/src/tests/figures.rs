@@ -156,6 +156,7 @@ impl Peer {
                             link::Event::Hello {
                                 hello: jig_domain_link::Hello {
                                     fresh: false,
+                                    application: Box::new([]),
                                     reads_usage: true,
                                     models: false,
                                     jobs: Box::new([]),

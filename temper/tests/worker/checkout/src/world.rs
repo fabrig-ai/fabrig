@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use skein_lib::{Duration, Rng, Time, Token};
+use skein_lib::{Duration, Rng, Time, Token, Wall};
 use skein_world::domain::{Key, Ledger, Schedule, Span, Stage, Trace};
 use skein_world::faults::FaultLedger;
 use skein_world::inspect::{Moment, check_tables, check_waits};
@@ -9,13 +9,16 @@ use temper_fake_checkout::Checkout;
 use temper_fake_checkout::git::{Created, Remote, Tree};
 use temper_worker_domain_checkout::git::{Done, Fault, Kept, KeptState, Kind, Missing, Op, Want};
 use temper_worker_domain_checkout::{
-    Cached, Domain, Event, Fact, Failure, Landing, Limits, Message, Outcome, Prepared, Refusal, Repository, Request,
-    Spec, Start, valid,
+    Cached, Copies, Domain, Event, Fact, Failure, Landing, Limits, Message, Outcome, Prepared, Refusal, Repository,
+    Request, Spec, Start, valid,
 };
 
 use crate::client::{Client, Interrupt, Operation, Pick, Plan, Release, Repo};
 use crate::forge::{Forge, Move};
 use crate::translate;
+
+mod warm;
+pub use warm::{Update, WarmIo};
 
 fn object_markers(disk: &Checkout, objects: &[u8]) -> BTreeSet<u64> {
     disk.tree(objects).into_keys().filter_map(|name| std::str::from_utf8(&name).ok()?.parse().ok()).collect()
@@ -270,6 +273,8 @@ enum Work {
     Ambiguous(Op),
     /// Partial disk effects, answered at the operation's deadline.
     Cut(Op),
+    /// A placement wrote its mark and moved the old base, but its second move fails.
+    WarmMoveFault { base: Token, remote: Box<[u8]>, head: temper_worker_domain_checkout::git::Commit, when: u64 },
     /// It ends so, having done nothing.
     Ending(Done),
 }
@@ -303,6 +308,7 @@ pub struct World {
     settings: Settings,
     faults: crate::faults::Faults,
     domain: Domain,
+    updates: warm::Updates,
     stage: Stage<Limits, Event, Request>,
     wire: Schedule<Delivery>,
     disk: Checkout,
@@ -370,6 +376,7 @@ impl World {
             }
         }
         let mut domain = Domain::new(&settings.checkout);
+        domain.restore_bases(Box::new([]), Copies::Bytes);
         if settings.reuse {
             domain.reuse_workspaces();
         }
@@ -381,6 +388,7 @@ impl World {
             settings,
             faults: crate::faults::Faults::default(),
             domain,
+            updates: warm::Updates::default(),
             stage: Stage::uncapped(settings.checkout),
             wire: Schedule::new(),
             disk,
@@ -429,6 +437,7 @@ impl World {
             }
         }
         self.domain.restore_workspaces(marks.into_boxed_slice());
+        self.restore_bases();
         self.stage = Stage::uncapped(self.settings.checkout);
         self.holds.clear();
         self.workspaces.clear();
@@ -591,15 +600,25 @@ impl World {
     /// Runs until nothing is left to happen, then checks the invariants of a
     /// settled world. Panics if it takes more than `iterations`.
     pub fn run(&mut self, iterations: u32) {
+        self.drive(iterations, |_| false);
+        self.assert_settled();
+    }
+
+    /// Pause between iterations at a scenario's observation point, without advancing the clock.
+    pub fn run_until(&mut self, iterations: u32, at: impl FnMut(&Self) -> bool) {
+        assert!(self.drive(iterations, at), "the world became quiet before the observation point");
+    }
+
+    fn drive(&mut self, iterations: u32, mut at: impl FnMut(&Self) -> bool) -> bool {
         for _ in 0..iterations {
             self.iterate().unwrap_or_else(|finding| panic!("{finding}"));
+            if at(self) {
+                return true;
+            }
             if self.has_work_now() {
                 continue;
             }
-            let Some(next) = self.wire.next_time() else {
-                self.assert_settled();
-                return;
-            };
+            let Some(next) = self.wire.next_time() else { return false };
             assert!(next > self.now, "time moves forward");
             self.now = next;
         }
@@ -611,6 +630,7 @@ impl World {
         self.iteration += 1;
         self.faults.tick(self.iteration, &self.disk);
         self.stage.tick(self.now);
+        self.stage.env.wall = Wall::from_nanos(self.now.as_nanos());
         self.deliver();
         while let Some(event) = self.stage.next_event() {
             self.log(&format!("checkout <- {}", describe_event(&event)));
@@ -962,17 +982,18 @@ impl World {
                 panic!("merged dependency questions use the hold-level stories")
             }
             Request::Results { .. } | Request::ResultsEnd { .. } => {}
+            Request::Held { client, hold } if self.updates.clients.contains_key(&client.raw()) => {
+                self.held_warm(client.raw(), hold);
+            }
             Request::Held { client, hold } => {
                 let name = client.raw();
                 let client = self.clients.get_mut(&name).expect("the domain answers a client that asked");
                 assert_eq!(client.operation, Some(Operation::Prepare), "a hold is for a prepare in flight");
                 assert!(client.hold.is_none(), "a prepare is held once");
                 client.hold = Some(hold);
+                assert!(!self.updates.holds.contains_key(&hold), "a hold has one client");
                 assert!(self.holds.insert(hold, name).is_none(), "every hold has a name of its own");
-                if self.preparing.len() < usize::try_from(self.settings.checkout.preparations).expect("small") {
-                    self.preparing.insert(hold);
-                } else {
-                    self.preparations_waiting.push_back(hold);
+                if !self.take_permit(hold) {
                     self.stats.queued += 1;
                 }
             }
@@ -983,6 +1004,8 @@ impl World {
             Request::Io { owner, op, deadline } => self.start_op(owner, op, deadline),
             Request::Cancel { owner } => self.cancel_op(owner),
             Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("a checkout story hosts no merge job"),
+            Request::Warmed { client, warmed } => self.warmed(client.raw(), warmed),
+            Request::Placed { client, placed } => self.placed(client.raw(), placed),
         }
     }
 
@@ -992,17 +1015,9 @@ impl World {
         assert!(client.prepared.is_none(), "a client prepares once");
         client.prepared = Some(prepared.clone());
         if let Some(hold) = client.hold {
-            assert!(!self.preparing_io.contains(&hold), "a cancelled prepare keeps its permit until io ends");
-            if self.preparing.remove(&hold) {
-                if let Some(oldest) = self.preparations_waiting.pop_front() {
-                    self.preparing.insert(oldest);
-                }
-            } else {
-                assert!(self.preparations_waiting.contains(&hold), "a held prepare is active or queued");
-                assert_eq!(*prepared, Prepared::Aborted, "only an abort ends a queued prepare");
-                self.preparations_waiting.retain(|waiting| *waiting != hold);
-            }
+            self.return_permit(hold, *prepared == Prepared::Aborted);
         }
+        let client = self.clients.get_mut(&name).expect("a client submitted");
         let stats = &mut self.stats;
         match prepared {
             Prepared::Candidate { .. } => unreachable!("branch-only clients"),
@@ -1200,9 +1215,44 @@ impl World {
         }
     }
 
+    fn take_permit(&mut self, hold: Token) -> bool {
+        if self.preparing.len() < usize::try_from(self.settings.checkout.preparations).expect("small") {
+            assert!(self.preparing.insert(hold));
+            true
+        } else {
+            self.preparations_waiting.push_back(hold);
+            false
+        }
+    }
+
+    fn return_permit(&mut self, hold: Token, aborted: bool) {
+        assert!(!self.preparing_io.contains(&hold), "a cancelled preparation keeps its permit until io ends");
+        if self.preparing.remove(&hold) {
+            if let Some(oldest) = self.preparations_waiting.pop_front() {
+                assert!(self.preparing.insert(oldest));
+            }
+        } else {
+            assert!(self.preparations_waiting.contains(&hold), "a preparation is active or queued");
+            assert!(aborted, "only an abort ends a queued preparation");
+            self.preparations_waiting.retain(|waiting| *waiting != hold);
+        }
+    }
+
     // io.
 
+    fn start_preparing_io(&mut self, owner: Token) {
+        assert!(self.preparing_io.insert(owner), "one operation per preparation");
+        let count = u32::try_from(self.preparing_io.len()).expect("small");
+        assert!(count <= self.settings.checkout.preparations, "io never holds more preparations than permits");
+        assert!(self.preparing.contains(&owner), "only preparations admitted in arrival order may ask io");
+        self.stats.most_preparing_io = self.stats.most_preparing_io.max(count);
+    }
+
     fn start_op(&mut self, owner: Token, op: Op, deadline: Time) {
+        if let Some(&client) = self.updates.holds.get(&owner) {
+            self.start_warm_io(owner, client, op, deadline);
+            return;
+        }
         let name = *self.holds.get(&owner).expect("an operation is a hold's");
         let client = self.clients.get_mut(&name).expect("a hold's client");
         assert!(client.release != Release::Done, "no operation touches a workspace after its release");
@@ -1211,7 +1261,6 @@ impl World {
             operation.is_some() || client.release == Release::Asked || op.kind() == Kind::Keep,
             "git runs while its client waits; a held mark may finish after its answer"
         );
-        let limits = self.settings.checkout;
         if let Op::Pack { at, store } = &op {
             assert_eq!(operation, Some(Operation::Prepare), "only a prepare packs");
             client.packs.push((at.clone(), *store));
@@ -1219,14 +1268,8 @@ impl World {
             assert!(client.packs.is_empty(), "packing follows all other git operations of a prepare");
         }
         if operation == Some(Operation::Prepare) {
-            assert!(self.preparing_io.insert(owner), "one operation per prepare");
-            let count = u32::try_from(self.preparing_io.len()).expect("small");
-            assert!(count <= limits.preparations, "io never holds more prepares than preparation permits");
-            assert!(self.preparing.contains(&owner), "only prepares admitted in arrival order may ask io");
-            self.stats.most_preparing_io = self.stats.most_preparing_io.max(count);
+            self.start_preparing_io(owner);
         }
-        let timeout = if op.is_remote() { limits.remote_timeout } else { limits.local_timeout };
-        assert_eq!(deadline, self.now.saturating_add(timeout), "an operation's deadline is by where it runs");
         if let Some(identity) = translate::identity(&op) {
             assert_eq!(identity, IDENTITY, "an operation acts as its repository's identity");
         }
@@ -1243,6 +1286,13 @@ impl World {
             assert!(self.making.insert(owner, *store).is_none());
         }
         let verifies = self.attempt(owner, operation, &op);
+        self.schedule_io(owner, op, deadline, true, verifies);
+    }
+
+    fn schedule_io(&mut self, owner: Token, op: Op, deadline: Time, workspace: bool, verifies: Option<Vec<u8>>) {
+        let limits = self.settings.checkout;
+        let timeout = if op.is_remote() { limits.remote_timeout } else { limits.local_timeout };
+        assert_eq!(deadline, self.now.saturating_add(timeout), "an operation's deadline is by where it runs");
         let span = if op.is_remote() { self.settings.remote } else { self.settings.local };
         let mut ends = self.now.saturating_add(self.latency(span));
         let cut = self.faults.draws_cut(op.kind());
@@ -1273,7 +1323,9 @@ impl World {
         }
         let delivery = self.schedule(ends, Delivery::Ran { owner });
         self.ops.open(owner, Pending { delivery, work, verifies });
-        self.stats.ops += 1;
+        if workspace {
+            self.stats.ops += 1;
+        }
     }
 
     /// Notes a push `owner` asks for, while its client pushes or saves; and
@@ -1314,6 +1366,7 @@ impl World {
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
             | Op::ChatFiles { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
@@ -1335,10 +1388,18 @@ impl World {
     /// after a network draw, having done nothing, unless it ends of itself
     /// first.
     fn cancel_op(&mut self, owner: Token) {
-        let name = self.holds.get(&owner).expect("a cancel names a hold's operation");
-        let client = self.clients.get(name).expect("a hold's client");
-        assert_eq!(client.operation, Some(Operation::Prepare), "only a prepare's operation is cancelled, not a push's");
-        self.stats.cancels += 1;
+        if let Some(&client) = self.updates.holds.get(&owner) {
+            self.note_warm_cancel(client);
+        } else {
+            let name = self.holds.get(&owner).expect("a cancel names a hold's operation");
+            let client = self.clients.get(name).expect("a hold's client");
+            assert_eq!(
+                client.operation,
+                Some(Operation::Prepare),
+                "only a prepare's operation is cancelled, not a push's"
+            );
+            self.stats.cancels += 1;
+        }
         let Some(pending) = self.ops.get(owner) else {
             // It ended in the iteration the cancel was sent.
             self.stats.cancels_crossed += 1;
@@ -1372,8 +1433,14 @@ impl World {
                 self.perform(owner, op, false);
                 Done::Failed { fault: Fault::TimedOut }
             }
+            Work::WarmMoveFault { base, remote, head, when } => {
+                translate::place_base(&mut self.disk, base, &remote, head, when, true)
+            }
             Work::Ending(done) => done,
         };
+        if let Some(&client) = self.updates.holds.get(&owner) {
+            self.end_warm_io(client);
+        }
         if let Some(remote) = pending.verifies {
             let attempt = self.attempts.get_mut(&(owner, remote)).expect("a push is verified once asked for");
             attempt.verified = match done {
@@ -1387,6 +1454,7 @@ impl World {
                 | Done::FailedWithOutput { .. }
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -1412,6 +1480,10 @@ impl World {
         reason = "the operation boundary records transferred objects and changed working paths"
     )]
     fn perform(&mut self, owner: Token, op: Op, cut: bool) -> Done {
+        if self.updates.holds.contains_key(&owner) {
+            assert!(!cut, "warm operations use their own scripted faults");
+            return self.perform_warm(op);
+        }
         // As it takes effect: its hold still holds its workspace, and its
         // client still waits for the operation it is part of.
         let workspace = translate::workspace(&op);
@@ -1461,6 +1533,7 @@ impl World {
             | Op::WriteFiles { .. }
             | Op::Push { .. }
             | Op::ChatFiles { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Look { .. }
@@ -1569,6 +1642,7 @@ impl World {
             | Done::FailedWithOutput { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -1620,7 +1694,8 @@ impl World {
                 match op {
                     Kind::Make => told.makes += 1,
                     Kind::Clone => told.clones += 1,
-                    Kind::Files
+                    Kind::Base
+                    | Kind::Files
                     | Kind::Keep
                     | Kind::Reds
                     | Kind::Reset
@@ -1672,6 +1747,7 @@ impl World {
 
     /// The invariants of a world where nothing is left to happen.
     fn assert_settled(&self) {
+        self.assert_warm_settled();
         assert_eq!(self.domain.holds(), 0, "every hold has been released and reclaimed");
         assert_eq!(self.domain.idle(), self.domain.workspaces(), "every workspace is idle");
         assert!(self.ops.is_empty() && self.cancel_lost.is_empty(), "every operation has ended, once");
@@ -1765,6 +1841,8 @@ fn describe_event(event: &Event) -> String {
         Event::Prepare { client, spec } => {
             format!("prepare {} {:?}", client.raw(), String::from_utf8_lossy(&spec.key))
         }
+        Event::Warm { client, spec } => format!("warm {} {:?}", client.raw(), spec.head),
+        Event::Place { hold, hook } => format!("place {} {hook:?}", hold.raw()),
         Event::Push { hold, .. } => format!("push {}", hold.raw()),
         Event::Save { hold, .. } => format!("save {}", hold.raw()),
         Event::Abort { hold } => format!("abort {}", hold.raw()),
@@ -1796,6 +1874,8 @@ fn describe_request(request: &Request) -> String {
         Request::ResultsEnd { client, check } => format!("results end {} {check}", client.raw()),
         Request::Held { client, hold } => format!("held {} {}", client.raw(), hold.raw()),
         Request::Prepared { client, prepared } => format!("prepared {} {prepared:?}", client.raw()),
+        Request::Warmed { client, warmed } => format!("warmed {} {warmed:?}", client.raw()),
+        Request::Placed { client, placed } => format!("placed {} {placed:?}", client.raw()),
         Request::Pushed { client, outcome } => format!("pushed {} {outcome:?}", client.raw()),
         Request::Saved { client, outcome } => format!("saved {} {outcome:?}", client.raw()),
         Request::Released { client } => format!("released {}", client.raw()),

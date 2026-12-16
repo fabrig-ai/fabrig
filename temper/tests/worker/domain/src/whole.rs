@@ -33,6 +33,7 @@ pub mod pause;
 pub mod prepare;
 pub mod restarts;
 pub mod trial;
+pub mod warm;
 pub mod workload;
 pub mod write;
 
@@ -114,8 +115,9 @@ struct World {
     model_reply: Option<agent::Reply>,
     unsent: u32,
     answer: Option<(host::RunAnswer, wire::Work, Option<wire::Preparation>)>,
-    /// The workstreams the last hello named.
+    /// The workstreams and bases the last hello named.
     workstreams: Box<[u64]>,
+    bases: Box<[temper_worker_domain::checkout::bases::Kept]>,
     stops: u32,
     root_pauses: Vec<jig_domain_link::PauseState>,
     shutdown_notices: u32,
@@ -185,6 +187,7 @@ impl World {
             unsent: 0,
             answer: None,
             workstreams: Box::new([]),
+            bases: Box::new([]),
             stops: 0,
             root_pauses: Vec::new(),
             shutdown_notices: 0,
@@ -325,13 +328,13 @@ impl World {
             | Request::SourceFault => {
                 panic!("this fixture declares no program sources: {request:?}")
             }
-            Request::Hello(hello) => {
+            Request::Hello { hello, bases } => {
                 if let Some(observer) = &mut self.restart_observer {
                     observer.hello(self.env.now, hello.hosting.len());
                 }
                 assert!(hello.hosting.len() <= 1);
                 self.report.stop_bound = hello.stop_bound;
-                self.workstreams = hello.workstreams;
+                (self.workstreams, self.bases) = (hello.workstreams, bases);
             }
             Request::Link(up) => self.link(up),
             Request::Answer { run, attempt, answer, work, preparation } => {
@@ -384,6 +387,7 @@ impl World {
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. } => {}
+            Request::Warm { .. } | Request::WarmNote(_) => panic!("unscripted warm request: {request:?}"),
             Request::EncodeGuides { .. }
             | Request::Trial { .. }
             | Request::EncodeLand { .. }
@@ -1041,16 +1045,23 @@ pub fn unprepared(seed: u64) -> Result<(host::Ending, Option<wire::Preparation>)
     Ok((answer.ending, preparation))
 }
 
-/// The workstreams a worker's hello names once a run delivered and went.
-pub fn workstreams(seed: u64) -> Result<Box<[u64]>, String> {
+pub type CheckoutNames = (Box<[u64]>, Box<[temper_worker_domain::checkout::bases::Kept]>);
+
+/// The checkout's workstreams and bases named on reopening the link.
+pub fn hello_checkout(seed: u64) -> Result<CheckoutNames, String> {
+    use temper_worker_domain::checkout::{bases, git::Commit};
     let mut world = World::new(seed);
+    world.domain.restore_bases(
+        Box::new([bases::Kept { remote: b"org/build".as_slice().into(), head: Commit::new([12; 32]), when: 7 }]),
+        bases::Copies::Bytes,
+    );
     world.start()?;
     world.story(Case::Delivered)?;
     world.event(Event::Link(host::LinkDown::Acknowledge { run: RUN, attempt: ATTEMPT }))?;
     world.up = false;
     world.event(Event::Lost)?;
     world.connect()?;
-    Ok(world.workstreams)
+    Ok((world.workstreams, world.bases))
 }
 
 /// A host call crossing the engine link, its reply decoded by the agent,

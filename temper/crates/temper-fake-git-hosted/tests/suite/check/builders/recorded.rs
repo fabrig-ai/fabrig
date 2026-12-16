@@ -7,7 +7,7 @@ use skein_io::kernel::Spawn;
 use std::collections::BTreeMap;
 use temper_worker_protocol_git_world::{
     fixtures,
-    io::{Invocation, Node, Script, is_command},
+    io::{Invocation, Node, Script, git_command},
     referee::{Expected, Verdict},
     world::{Scenario, Stop, World},
 };
@@ -181,11 +181,7 @@ fn probe<const N: usize>(world: &mut World, op: Op, steps: [(Command, Vec<u8>); 
             .zip(stdout)
             .map(|(command, stdout)| {
                 let args = invocation::arguments_for(&op, command);
-                let subcommand = args
-                    .iter()
-                    .skip(2 * invocation::SETTINGS.len())
-                    .find(|word| is_command(word))
-                    .expect("command word");
+                let subcommand = git_command(args.iter().map(AsRef::as_ref)).expect("command word");
                 Invocation::scripted(subcommand, 0, &stdout, b"")
             })
             .collect(),

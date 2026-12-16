@@ -22,7 +22,7 @@ The pages a person meets it on are `../../client/pages/settings.md`, 2.
 | jig's `engine.templates` | jig's templates | jig's chat (1) and goal (2), and temper's Ask temper (5), standing role (7) and milestone (8) |
 | jig's `engine.policies` | jig's policies projects are made from | the stock policy (1) |
 | jig's `engine.rules` | jig's rules | temper's stock rules, the landing's two requirements among them (3) |
-| `application.landing` | temper's kind 1, the deployment's landing rules (`settings-kinds.md`, 1); each project's are its home's `.temper/landing.toml`'s (`../landing-file.md`) | the stock's rules 1 and 2, held in code: a pull request, CI passed and up to date on `main`, and none of them on a goal's branch, `temper/`, with no gate (`stock-settings.md`, 1); no deployment rule |
+| `application.landing` | temper's kind 1, the deployment's landing rules (`settings-kinds.md`, 1); each project's are its home's `.temper/landing.toml`'s (`../landing-file.md`) | the stock's rules 1 and 2, held in code: a pull request, CI passed and up to date on `main`, and none of them on a goal's branch, any branch beginning `temper`, with no gate (`stock-settings.md`, 1); no deployment rule |
 | `application.charter` | temper's kind 3: the forge's charter (`settings-kinds.md`, 1) | charter 2 |
 
 - **What stays** is `engine.md`'s other members and jig's other parts:

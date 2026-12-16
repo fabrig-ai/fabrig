@@ -288,6 +288,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
         };
         let directories: &[&[u8]] = match command {
             Command::Version | Command::Clone { .. } | Command::Store { .. } | Command::Origin { .. } => &[],
+            Command::Base(_) => unreachable!("base commands are tested in the base argument table"),
             Command::Documents(_)
             | Command::CountObjects { store: Some(_) }
             | Command::Repack { store: Some(_) }

@@ -360,6 +360,11 @@ fake person. What waits is in section 15, and what is open in section
   its limits; a book that fails is refused, naming the phrase. A
   phrase's capacity is the longest it makes in any language given, every
   hole at its bound.
+- **Copied cheaply:** once loaded, a book keeps its declarations, its
+  languages' words and its capacities in a few blocks, so that a copy
+  costs a few allocations however many phrases it holds. An owner whose
+  views each keep their own words copies the book its shell loaded once,
+  rather than loading it for each view.
 - **Saying** writes into a bounded buffer, within that capacity, with
   skein-lib's decimal for numbers.
 - **The language** is the person's, as the shell reads it from the

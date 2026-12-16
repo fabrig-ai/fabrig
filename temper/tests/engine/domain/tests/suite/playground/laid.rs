@@ -204,15 +204,23 @@ pub(super) fn world_with_adoption(
 }
 
 fn world_with_source(
-    mut forge: ForgeStand,
+    forge: ForgeStand,
     seed: &Seed,
     adoption: forge::Adoption,
     restore_page_rows: Option<u32>,
     source: temper_engine_domain_world::forge_routes::World,
 ) -> World {
-    let mut config = source.restart_configuration();
-    let mut limits = source.env.limits;
+    let (config, limits) = configuration(seed, restore_page_rows, source.restart_configuration(), source.env.limits);
     drop(source);
+    seeded_world(forge, seed, adoption, config, &limits, Store::with_limits(&limits))
+}
+
+pub(super) fn configuration(
+    seed: &Seed,
+    restore_page_rows: Option<u32>,
+    mut config: engine::Config,
+    mut limits: engine::Limits,
+) -> (engine::Config, engine::Limits) {
     if let Some(rows) = restore_page_rows {
         limits.loads.rows = rows;
     }
@@ -247,7 +255,18 @@ fn world_with_source(
             row.model.cache_life_ms = 0;
         }
     }
-    let mut driver = seed_project(&config, &limits);
+    (config, limits)
+}
+
+pub(super) fn seeded_world(
+    mut forge: ForgeStand,
+    seed: &Seed,
+    adoption: forge::Adoption,
+    config: engine::Config,
+    limits: &engine::Limits,
+    store: Store,
+) -> World {
+    let mut driver = seed_project_over(store, &config, limits);
     let name = api::Read::Locate { owner: adoption.owner.clone(), name: adoption.name.clone() };
     let api::Answer::Located { repository } =
         forge.read(api::Repository { forge: adoption.forge, repository: 0 }, name)
@@ -255,14 +274,18 @@ fn world_with_source(
         panic!("the fake holds the adoption's repository");
     };
     let repository = api::Repository { forge: adoption.forge, repository };
-    let site = site(&driver, &config, &limits, seed.triager.is_some(), adoption, repository);
+    let site = site(&driver, &config, limits, seed.triager.is_some(), adoption, repository);
     let store = driver.take_store();
-    World { store, config, limits, forge, site }
+    World { store, config, limits: *limits, forge, site }
 }
 
 fn seed_project(config: &engine::Config, limits: &engine::Limits) -> Driver {
+    seed_project_over(Store::with_limits(limits), config, limits)
+}
+
+fn seed_project_over(store: Store, config: &engine::Config, limits: &engine::Limits) -> Driver {
     let mut driver = Driver::configured(
-        Store::with_limits(limits),
+        store,
         [
             temper_engine_domain_world::oracle::config::copy(config),
             temper_engine_domain_world::oracle::config::copy(config),

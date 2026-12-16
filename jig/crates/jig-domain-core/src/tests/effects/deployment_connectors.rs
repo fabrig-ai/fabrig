@@ -150,6 +150,7 @@ fn deployment_complete_connector_registry_does_not_hide_original_refusal_history
                 channel: Token::new(channel),
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),
@@ -208,6 +209,7 @@ fn a_refused_hello_shows_its_agent_shortfall() {
             channel: Token::new(9),
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -311,6 +313,7 @@ fn program_facts() -> (Core, Env<Limits>) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -476,6 +479,7 @@ fn a_hellos_reason_reaches_the_held_refusal() {
             channel,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

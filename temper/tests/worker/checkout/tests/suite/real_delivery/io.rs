@@ -28,6 +28,7 @@ impl Driver {
         let root_fd = skein_shell::open_root(root).expect("worker root");
         let settings = Settings {
             git: Some(program.into()),
+            cp: None,
             home: root.join("home").as_os_str().as_encoded_bytes().into(),
             root: root_fd,
             prefix: 6_u64 << 60,

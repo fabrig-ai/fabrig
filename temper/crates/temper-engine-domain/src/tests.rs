@@ -709,6 +709,7 @@ fn released(delivery: Delivery) -> crate::Released {
 fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
     jig_domain_link::Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::new([]),

@@ -127,6 +127,7 @@ fn host_models(world: &mut World, models: bool) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models,
                 jobs: Box::default(),

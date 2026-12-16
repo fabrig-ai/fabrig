@@ -74,7 +74,7 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
             | Project::Tip { .. }
             | Project::Contains { .. } => Ok(()),
         },
-        Command::Tracked { .. } | Command::UpdateIndex { .. } => Err(Refusal::Usage),
+        Command::Base(_) | Command::Tracked { .. } | Command::UpdateIndex { .. } => Err(Refusal::Usage),
         Command::Push { .. } => {
             if let Op::Push { lazy_blobs: true, .. } = op {
                 Err(Refusal::Usage)

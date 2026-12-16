@@ -345,18 +345,19 @@ fn act(root: &mut Domain, action: d::pages::Act) {
 }
 fn draw(part: foot::Foot) -> crate::View {
     let (root, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
+    let mut view = f::view();
+    let tui = Tui::new(f::ADDRESS);
     let body = if part.rule.is_some() {
-        view::Body::Chat(view::chat::read(&root, &Tui::new(f::ADDRESS), &f::words(), f::NOW, &[]))
+        view::Body::Chat(view::chat::read(&root, &tui, view.words(), f::NOW, &[]))
     } else {
         view::Body::Launchpad(view::launchpad::read(
             &root,
-            &Tui::new(f::ADDRESS),
-            &f::words(),
+            &tui,
+            view.words(),
             f::NOW,
             &mut view::launchpad::FirstShown::new(),
         ))
     };
-    let mut view = f::view();
     view::signed(&mut view, &view::Signed { body, foot: part }, &root, &mut Queue::uncapped());
     view
 }

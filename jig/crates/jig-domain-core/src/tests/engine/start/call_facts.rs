@@ -110,6 +110,7 @@ fn workers(world: &mut World) {
                 worker: u32::try_from(task.checked_sub(1).unwrap()).unwrap(),
                 hello: link::Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     slots: 1,

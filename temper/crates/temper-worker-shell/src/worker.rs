@@ -74,7 +74,14 @@ pub(crate) fn part_with(
     if let Some(claude) = &programs.claude {
         part.claude = Some(claude.as_os_str().as_bytes().into());
     }
+    part.worker.cp = cp_program(environment);
     Ok(part)
+}
+
+/// The machine's copy program, from the worker process's PATH (temper/docs/design/protocol/git-bases.md, 4).
+#[must_use]
+pub fn cp_program(environment: &[EnvironmentEntry]) -> Option<Box<[u8]>> {
+    temper_shell::lookup::find(environment, b"cp").map(|path| path.as_os_str().as_bytes().into())
 }
 
 /// Construct from figures fetched on the shell's or a world's ring.

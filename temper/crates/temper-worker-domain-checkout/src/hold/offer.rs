@@ -152,6 +152,7 @@ pub(super) fn after(
             | Done::Unchanged
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }

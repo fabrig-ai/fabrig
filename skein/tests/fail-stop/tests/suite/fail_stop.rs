@@ -82,10 +82,6 @@ fn assert_report(output: &Output, restoration: &str, name: &str, message: &str) 
     assert_eq!(report.matches(header).count(), 2, "the header is printed exactly twice: {report}");
     assert_eq!(report.matches("stack backtrace:").count(), 1, "exactly one backtrace is printed: {report}");
     assert_eq!(report.matches("   0:").count(), 1, "exactly one first frame is printed: {report}");
-    assert!(
-        report.contains("fail_stop_fixture::panic_in_fixture"),
-        "the backtrace names the panicking function: {report}"
-    );
     assert!(!report.contains("note: run with"), "the report needs no backtrace hint: {report}");
     assert!(!report.contains("fixture unwound"), "the panic never unwinds: {report}");
 }

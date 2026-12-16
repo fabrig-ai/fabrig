@@ -103,6 +103,7 @@ fn reconnect(world: &mut World, seed: u64) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

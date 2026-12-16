@@ -29,6 +29,7 @@ fn hosted_records(records: Vec<accounts::Stored>, granted: bool) -> (Core, Env<L
             channel: Token::new(77),
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

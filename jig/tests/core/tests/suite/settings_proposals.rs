@@ -219,6 +219,7 @@ fn a_runs_proposal_belongs_as_a_partys_does() {
                 worker: 0,
                 hello: Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),
@@ -1740,6 +1741,7 @@ fn release_host(world: &mut World, hosting: Box<[Hosting]>) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

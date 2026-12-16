@@ -29,13 +29,14 @@ use core::mem;
 use skein_lib::bytes::copy_of;
 use skein_lib::{Id, List, Map, Queue, Slab, Token};
 
+use crate::bases;
 use crate::boundary::{Refusal, Repository};
 use crate::facts::Cached;
-use crate::git::Op;
+use crate::git::{Commit, Op};
 use crate::hold::Hold;
 
 /// Operations that make a place due for Pack (domain/worker/checkouts.md, *Kept packed*).
-const PACK_DUE: u32 = 25;
+pub(crate) const PACK_DUE: u32 = 25;
 
 #[derive(Debug)]
 pub struct Workspace {
@@ -77,19 +78,43 @@ pub struct Store {
     waiters: Queue<Id<Hold>>,
     aside: Option<Token>,
     fetches: u32,
+    base: Option<Base>,
+    updating: bool,
 }
+
+/// The base placed beside this store (domain/worker/bases.md, section 2).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Base {
+    pub head: Commit,
+    pub when: u64,
+    pub pack_operations: u32,
+}
+
 /// One maker owns the claim until its Store ends, even when asked to abort.
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug)]
 enum Making {
     Unmade,
-    By { owner: Id<Hold> },
+    By {
+        owner: Id<Hold>,
+    },
+    /// A replacement's Store still owns the old path of this token.
+    AfterAside {
+        owner: Id<Hold>,
+    },
     Made,
 }
 
 pub(crate) enum Claim {
     Made,
-    Make,
+    Make { aside: Option<Token> },
     Waiting,
+}
+
+/// The waiters a Store settles, including a new borrower of the path it set aside.
+pub(crate) struct SettledStore {
+    pub waiters: Queue<Id<Hold>>,
+    pub succeeded: bool,
+    pub reborrower: Option<Id<Hold>>,
 }
 
 #[derive(Debug)]
@@ -104,7 +129,6 @@ pub(crate) struct Granted {
 pub(crate) struct Borrowed {
     pub store: Id<Store>,
     pub token: Token,
-    pub aside: Option<Token>,
 }
 
 /// Whether a workspace is held, or idle since the release that `since`
@@ -127,6 +151,7 @@ pub(crate) struct Cache {
     next_token: u64,
     reuse: bool,
     stores: Slab<Store>,
+    updates: u32,
 }
 
 impl Workspace {
@@ -161,7 +186,7 @@ impl Store {
     pub const fn is_made(&self) -> bool {
         match self.making {
             Making::Made => true,
-            Making::Unmade | Making::By { .. } => false,
+            Making::Unmade | Making::By { .. } | Making::AfterAside { .. } => false,
         }
     }
 
@@ -169,7 +194,7 @@ impl Store {
     #[must_use]
     pub const fn maker(&self) -> Option<Token> {
         match self.making {
-            Making::By { owner } => Some(owner.token()),
+            Making::By { owner } | Making::AfterAside { owner } => Some(owner.token()),
             Making::Unmade | Making::Made => None,
         }
     }
@@ -224,6 +249,7 @@ impl Cache {
             next_token: 0,
             reuse: false,
             stores: Slab::with_capacity(stores),
+            updates: 0,
         }
     }
 
@@ -283,6 +309,86 @@ impl Cache {
             self.keys.insert(key, id).expect("workspace capacity");
             self.idle.insert(self.releases, id).expect("workspace capacity");
         }
+    }
+
+    /// Keep a store slot for each base the start validated, newest first.
+    pub(crate) fn restore_bases(&mut self, bases: Box<[bases::Kept]>) {
+        let mut ordered = Map::uncapped();
+        for kept in bases {
+            ordered.insert((kept.when, kept.remote.clone()), kept).expect("uncapped bases");
+        }
+        for _ in 0..ordered.len() {
+            let (key, _) = ordered.last().expect("remaining bases");
+            let key = key.clone();
+            let kept = ordered.remove(&key).expect("newest base");
+            let store = if let Some(id) = self.find_store(&kept.remote) {
+                id
+            } else if self.stores.is_full() {
+                continue;
+            } else {
+                self.store(&kept.remote)
+            };
+            let entry = self.stores.get_mut(store).expect("restored store");
+            assert!(entry.base.is_none(), "one kept base per remote");
+            entry.making = Making::Made;
+            entry.base = Some(Base { head: kept.head, when: kept.when, pack_operations: 0 });
+        }
+    }
+
+    pub(crate) fn bases(&self) -> Box<[bases::Kept]> {
+        let mut ordered = Map::uncapped();
+        for (_, store) in &self.stores {
+            if let Some(base) = store.base {
+                ordered.insert((base.when, store.token.raw()), store).expect("uncapped bases");
+            }
+        }
+        let mut bases = List::with_capacity(ordered.len());
+        for _ in 0..ordered.len() {
+            let (key, _) = ordered.last().expect("remaining bases");
+            let key = *key;
+            let store = ordered.remove(&key).expect("newest base");
+            let base = store.base.expect("ordered with its time");
+            bases
+                .push(bases::Kept { remote: store.remote.clone(), head: base.head, when: base.when })
+                .expect("one per ordered base");
+        }
+        bases.into_boxed()
+    }
+
+    fn places_full(&self) -> bool {
+        let held = self.workspaces.len().checked_sub(self.idle.len()).expect("idle workspaces are cached");
+        held.checked_add(self.updates).expect("each hold takes a place") == self.workspaces.capacity()
+    }
+
+    pub(crate) fn borrow_base(&mut self, remote: &[u8]) -> Result<Borrowed, Refusal> {
+        if let Some(id) = self.find_store(remote)
+            && self.stores.get(id).expect("assigned store").updating
+        {
+            return Err(Refusal::Busy);
+        }
+        if self.places_full() {
+            return Err(Refusal::Full);
+        }
+        let store = self.store(remote);
+        let entry = self.stores.get_mut(store).expect("assigned store");
+        entry.updating = true;
+        self.updates = self.updates.checked_add(1).expect("one update per place");
+        Ok(Borrowed { store, token: entry.token })
+    }
+
+    pub(crate) fn end_update(&mut self, store: Id<Store>) {
+        let entry = self.stores.get_mut(store).expect("the update borrows its store");
+        assert!(entry.updating, "only one update can end");
+        entry.updating = false;
+        self.updates = self.updates.checked_sub(1).expect("an update returns its place once");
+    }
+
+    pub(crate) fn base(&self, store: Id<Store>) -> Option<Base> {
+        self.stores.get(store).expect("the update borrows its store").base
+    }
+
+    pub(crate) fn set_base(&mut self, store: Id<Store>, base: Option<Base>) {
+        self.stores.get_mut(store).expect("the update borrows its store").base = base;
     }
 
     /// Workspaces made so far.
@@ -349,27 +455,27 @@ impl Cache {
                 .clone();
             let store = self.store(&remote);
             let entry = self.stores.get(store).expect("assigned store");
-            stores.push(Borrowed { store, token: entry.token, aside: entry.aside }).expect("spec room");
+            stores.push(Borrowed { store, token: entry.token }).expect("spec room");
         }
         let entry = self.workspaces.get_mut(workspace).expect("held workspace");
         Ok(Granted { workspace, cached, token: entry.token, kept: entry.kept.take(), stores: stores.into_boxed() })
     }
-    fn store(&mut self, remote: &[u8]) -> Id<Store> {
+    fn find_store(&self, remote: &[u8]) -> Option<Id<Store>> {
         for (id, store) in &self.stores {
             if store.remote.as_ref() == remote {
-                return id;
+                return Some(id);
             }
+        }
+        None
+    }
+
+    fn store(&mut self, remote: &[u8]) -> Id<Store> {
+        if let Some(id) = self.find_store(remote) {
+            return id;
         }
         let mut aside = None;
         if self.stores.is_full() {
-            let mut unborrowed = None;
-            for (id, store) in &self.stores {
-                if !self.borrowed(id, &store.remote) {
-                    unborrowed = Some(id);
-                    break;
-                }
-            }
-            let id = unborrowed.expect("a new remote displaces a store no workspace can borrow");
+            let id = self.evictable_store().expect("a new remote displaces a store nothing borrows");
             aside = Some(self.stores.get(id).expect("evicted store").token);
             self.stores.retire(id);
             self.stores.reclaim();
@@ -385,9 +491,31 @@ impl Cache {
                 waiters: Queue::uncapped(),
                 aside,
                 fetches: 0,
+                base: None,
+                updating: false,
             })
             .expect("new remote room")
     }
+    fn evictable_store(&self) -> Option<Id<Store>> {
+        let mut oldest = None;
+        for (id, store) in &self.stores {
+            if store.updating || self.borrowed(id, &store.remote) {
+                continue;
+            }
+            let Some(base) = store.base else {
+                return Some(id);
+            };
+            let key = (base.when, store.token.raw());
+            if let Some((previous, _)) = oldest
+                && previous <= key
+            {
+                continue;
+            }
+            oldest = Some((key, id));
+        }
+        if let Some((_, id)) = oldest { Some(id) } else { None }
+    }
+
     fn borrowed(&self, store: Id<Store>, remote: &[u8]) -> bool {
         for (_, workspace) in &self.workspaces {
             match workspace.used {
@@ -412,22 +540,60 @@ impl Cache {
         }
         false
     }
-    /// Claim only the store the prepare is about to make: no hold waits with
-    /// an unfinished claim on another store.
+    /// Claim only the store about to be made: no hold waits with an unfinished
+    /// claim on another store. A returning remote waits if the operation
+    /// setting aside its old path already started.
     pub(crate) fn claim(&mut self, store: Id<Store>, hold: Id<Hold>) -> Claim {
-        let entry = self.stores.get_mut(store).expect("a hold borrows its store");
-        match entry.making {
+        let entry = self.stores.get(store).expect("a hold borrows its store");
+        let token = entry.token;
+        let making = entry.making;
+        let aside = entry.aside;
+        match making {
             Making::Made => Claim::Made,
-            Making::Unmade => {
-                entry.making = Making::By { owner: hold };
-                Claim::Make
-            }
-            Making::By { owner } => {
+            Making::By { owner } | Making::AfterAside { owner } => {
                 assert!(owner != hold, "a maker never waits on itself");
-                entry.waiters.push(hold);
+                self.stores.get_mut(store).expect("borrowed store").waiters.push(hold);
                 Claim::Waiting
             }
+            Making::Unmade => {
+                let retiring = self.aside_maker(token);
+                let aside = match aside {
+                    Some(victim) if self.knows_store(victim) || self.aside_maker(victim).is_some() => None,
+                    Some(_) | None => aside,
+                };
+                let entry = self.stores.get_mut(store).expect("borrowed store");
+                if let Some(owner) = retiring {
+                    entry.making = Making::AfterAside { owner };
+                    entry.waiters.push(hold);
+                    return Claim::Waiting;
+                }
+                entry.making = Making::By { owner: hold };
+                entry.aside = aside;
+                Claim::Make { aside }
+            }
         }
+    }
+
+    fn knows_store(&self, token: Token) -> bool {
+        for (_, store) in &self.stores {
+            if store.token == token {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn aside_maker(&self, token: Token) -> Option<Id<Hold>> {
+        for (_, store) in &self.stores {
+            if store.aside != Some(token) {
+                continue;
+            }
+            match store.making {
+                Making::By { owner } => return Some(owner),
+                Making::Unmade | Making::Made | Making::AfterAside { .. } => {}
+            }
+        }
+        None
     }
 
     pub(crate) fn unwait(&mut self, store: Id<Store>, hold: Id<Hold>) {
@@ -436,14 +602,16 @@ impl Cache {
     }
 
     /// Finish the claim and hand back the holds to resume, FIFO: every waiter
-    /// on success, just the longest-waiting successor otherwise.
-    pub(crate) fn finished(&mut self, store: Id<Store>, hold: Id<Hold>, succeeded: bool) -> Queue<Id<Hold>> {
+    /// on success, just the longest-waiting successor otherwise. An eviction
+    /// becoming settled also lets its path be made again.
+    pub(crate) fn finished(&mut self, store: Id<Store>, hold: Id<Hold>, succeeded: bool) -> SettledStore {
         let entry = self.stores.get_mut(store).expect("a maker borrows its store");
         match entry.making {
             Making::By { owner } => assert!(owner == hold, "only the maker ends the claim"),
-            Making::Unmade | Making::Made => unreachable!("a Store owns the claim"),
+            Making::Unmade | Making::Made | Making::AfterAside { .. } => unreachable!("a Store owns the claim"),
         }
-        if succeeded {
+        let aside = entry.aside;
+        let waiters = if succeeded {
             entry.making = Making::Made;
             entry.aside = None;
             mem::replace(&mut entry.waiters, Queue::uncapped())
@@ -454,7 +622,25 @@ impl Cache {
                 successor.push(waiter);
             }
             successor
+        };
+        let mut reborrower = None;
+        if let Some(victim) = aside {
+            for (_, entry) in &mut self.stores {
+                if entry.token == victim {
+                    match entry.making {
+                        Making::AfterAside { owner } => {
+                            assert!(owner == hold, "the old path has one owner");
+                            entry.making = Making::Unmade;
+                            reborrower = entry.waiters.pop();
+                        }
+                        Making::Unmade | Making::Made | Making::By { .. } => {}
+                    }
+                    self.stores.get_mut(store).expect("the maker's store").aside = None;
+                    break;
+                }
+            }
         }
+        SettledStore { waiters, succeeded, reborrower }
     }
 
     /// Holds a workspace for the workstream `key`, whose spec names
@@ -470,11 +656,15 @@ impl Cache {
     ) -> Result<(Id<Workspace>, Cached), Refusal> {
         if let Some(found) = self.keys.get(&*key) {
             let id = *found;
-            let workspace = self.workspaces.get_mut(id).expect("a key names a workspace of the cache");
+            let workspace = self.workspaces.get(id).expect("a key names a workspace of the cache");
             let since = match workspace.used {
                 Use::Held => return Err(Refusal::Busy),
                 Use::Idle { since } => since,
             };
+            if self.places_full() {
+                return Err(Refusal::Full);
+            }
+            let workspace = self.workspaces.get_mut(id).expect("a key names a workspace of the cache");
             self.idle.remove(&since);
             workspace.used = Use::Held;
             if workspace.kept.is_some() {
@@ -491,6 +681,9 @@ impl Cache {
             }
             workspace.disk = Disk::Unknown;
             return Ok((id, Cached::Rebuilt));
+        }
+        if self.places_full() {
+            return Err(Refusal::Full);
         }
         if !self.workspaces.is_full() {
             let workspace = Workspace {
@@ -576,6 +769,15 @@ impl Cache {
         workspace.disk = Disk::Holds { repositories: cloned.into_boxed() };
     }
 
+    pub(crate) fn count_fetch(&mut self, store: Id<Store>) {
+        let entry = self.stores.get_mut(store).expect("the hold borrows its store");
+        entry.fetches = entry.fetches.saturating_add(1);
+    }
+
+    pub(crate) fn reset_fetches(&mut self, store: Id<Store>) {
+        self.stores.get_mut(store).expect("the hold borrows its store").fetches = 0;
+    }
+
     pub(crate) fn store_due(&self, store: Id<Store>) -> bool {
         self.stores.get(store).expect("a hold borrows its store").fetches >= PACK_DUE
     }
@@ -592,8 +794,7 @@ impl Cache {
     pub(crate) fn asked(&mut self, workspace: Id<Workspace>, stores: &[Borrowed], op: &Op) {
         match op {
             Op::Fetch { store, .. } | Op::Counts { store, .. } => {
-                let entry = self.stores.get_mut(store_id(stores, *store)).expect("a hold borrows its store");
-                entry.fetches = entry.fetches.saturating_add(1);
+                self.count_fetch(store_id(stores, *store));
             }
             Op::CheckOut { at, .. }
             | Op::Replay { at, .. }
@@ -608,8 +809,7 @@ impl Cache {
             }
             Op::Pack { at, store } => {
                 if let Some(store) = store {
-                    let entry = self.stores.get_mut(store_id(stores, *store)).expect("a hold borrows its store");
-                    entry.fetches = 0;
+                    self.reset_fetches(store_id(stores, *store));
                 }
                 if let Some(clone) = self.repository_mut(workspace, &at.repository) {
                     clone.pack_operations = 0;
@@ -634,6 +834,7 @@ impl Cache {
             | Op::Commit { snapshot: None, .. }
             | Op::Push { .. }
             | Op::PushLeased { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::ChatFiles { .. } => {}
         }

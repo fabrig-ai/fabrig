@@ -31,6 +31,33 @@ fn capacity_checks_follow_the_public_connector() {
 }
 
 #[test]
+fn the_stock_english_capacities_and_view_limits_agree_with_the_walk() {
+    use crate::words::{Shell, Words};
+    let mut domain = fixtures::limits();
+    domain.client.domain.text = 512;
+    for shell in [Shell::Terminal, Shell::Browser] {
+        let words = Words::english(temper_client_protocol_wire::FORGE, domain.client.domain.text, shell).unwrap();
+        let mut walked = words.clone();
+        walked.walk_capacities();
+        assert_eq!(words.ordinary_capacity(), walked.ordinary_capacity(), "{shell:?} ordinary");
+        assert_eq!(words.classes_capacity(), walked.classes_capacity(), "{shell:?} classes");
+        assert_eq!(words.follows_capacity(), walked.follows_capacity(), "{shell:?} follows");
+        assert_eq!(crate::Limits::of(&domain, &words).unwrap(), crate::Limits::of(&domain, &walked).unwrap());
+    }
+}
+
+#[test]
+fn english_refuses_the_first_text_bound_that_overflows_a_form() {
+    use crate::words::{Shell, Words};
+    use skein_ui::phrases::Invalid;
+    let connector = temper_client_protocol_wire::FORGE;
+    for shell in [Shell::Terminal, Shell::Browser] {
+        Words::english(connector, 536_870_890, shell).expect("the preceding bound fits");
+        assert_eq!(Words::english(connector, 536_870_891, shell).err(), Some(Invalid::Overflow));
+    }
+}
+
+#[test]
 fn validity_accepts_stock_limits_and_refuses_invalid_edges() {
     // The structural axes shipped by the terminal and browser limit readers.
     const STOCK_TEXT: u32 = 512;

@@ -157,7 +157,11 @@ fn file_steps(root: &Path, mut task: Task, fail: bool) -> git::Done {
                 );
             }
             Action::Operation(Next::End(done)) => return done,
-            Action::Operation(_) | Action::Layout(_) | Action::Swept { .. } | Action::Closed => {
+            Action::Operation(_)
+            | Action::Layout(_)
+            | Action::BasesReady(_)
+            | Action::Swept { .. }
+            | Action::Closed => {
                 panic!("check files finish")
             }
         }
@@ -193,6 +197,13 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
             Next::Results { directory } => return file_steps(root, Task::results(directory), fail),
             Next::End(done) => return done,
             Next::Snapshot { .. }
+            | Next::BaseMake
+            | Next::BaseCopy { .. }
+            | Next::BaseAlternates { .. }
+            | Next::BasePlace
+            | Next::BaseDiscard
+            | Next::BaseRetire
+            | Next::Probed { .. }
             | Next::Look { .. }
             | Next::ChatFiles
             | Next::Keep

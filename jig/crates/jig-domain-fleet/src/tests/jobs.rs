@@ -16,6 +16,7 @@ fn worker(h: &mut Harness, channel: Token, jobs: Box<[JobBound]>) {
 fn greet(h: &mut Harness, channel: Token, worker: u32, jobs: Box<[JobBound]>) {
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 2,
@@ -71,6 +72,7 @@ fn a_named_job_restored_through_adopt_returns_only_to_its_worker_on_busy() {
     h.step(adopt);
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 1,
@@ -98,6 +100,7 @@ fn a_job_prefers_its_workstream_and_waits_for_a_free_slot() {
     worker(&mut h, C1, Box::new([JOB]));
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 1,
@@ -120,6 +123,7 @@ fn adopting_a_job_drops_a_turn_retained_before_its_claim() {
     let mut h = Harness::new(Limits { turns: 2, ..LIMITS });
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 1,
@@ -141,6 +145,7 @@ fn a_job_needs_no_run_models_or_login_inventory() {
     let mut h = Harness::new(LIMITS);
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 1,

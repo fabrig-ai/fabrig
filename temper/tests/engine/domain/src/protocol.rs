@@ -84,6 +84,7 @@ pub fn hello_with_jobs(
             worker,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs,

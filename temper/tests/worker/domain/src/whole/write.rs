@@ -101,6 +101,7 @@ fn assign(files: &[(&[u8], &[u8])], expected: u64) -> Event {
             outdated: false,
             finish: None,
             land: None,
+            warm: None,
             trial: None,
             write: Some(Box::new(write::Request {
                 message: MESSAGE.into(),

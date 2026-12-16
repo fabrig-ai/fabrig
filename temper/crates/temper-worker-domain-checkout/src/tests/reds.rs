@@ -15,7 +15,11 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
     let mut marked = false;
     for _ in 0..32_u32 {
         let done = match &op {
-            Op::Documents { .. } | Op::ChatFiles { .. } | Op::Tracked { .. } | Op::PushLeased { .. } => {
+            Op::Base { .. }
+            | Op::Documents { .. }
+            | Op::ChatFiles { .. }
+            | Op::Tracked { .. }
+            | Op::PushLeased { .. } => {
                 panic!("not a checkout-owned operation")
             }
             Op::Reds { at, action: Reds::Prepare { wait_ms, rerun_processes } } => {
@@ -79,6 +83,8 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Request::Saved { .. }
             | Request::Released { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::Cancel { .. }) => panic!("prepare survives optional IO failure: {other:?}"),
         }

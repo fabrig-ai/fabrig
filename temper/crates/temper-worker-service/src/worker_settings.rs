@@ -45,6 +45,24 @@ pub struct Prepared {
     pub payload: v1::Limits,
     pub prefix: u64,
     pub address: io::Addr,
+    pub agents_environment: Box<[Box<[u8]>]>,
+}
+
+impl Prepared {
+    /// Retain the configured agent environment for repository warm hooks.
+    #[must_use]
+    pub fn with_agents_environment(
+        mut self,
+        entries: &[crate::startup::worker::application::EnvironmentEntry],
+    ) -> Self {
+        let count = u32::try_from(entries.len()).expect("bounded environment count");
+        let mut environment = skein_lib::List::with_capacity(count);
+        for (key, value) in entries {
+            environment.push(skein_lib::bytes::concat(&[key, b"=", value])).expect("one binding per entry");
+        }
+        self.agents_environment = environment.into_boxed();
+        self
+    }
 }
 
 pub(crate) fn problem(member: &[u8], what: What) -> Problems {
@@ -98,7 +116,16 @@ pub fn prepare(worker: &settings::Worker, agent: &Agent, own: &Limits) -> Result
         return Err(problem(b"limits", What::Bound));
     }
     let wires = wires(&payload).or(Err(problem(b"limits", What::Bound)))?;
-    Ok(Prepared { root: domain_limits, link, schema, wires, payload, prefix, address })
+    Ok(Prepared {
+        root: domain_limits,
+        link,
+        schema,
+        wires,
+        payload,
+        prefix,
+        address,
+        agents_environment: Box::new([]),
+    })
 }
 
 #[must_use]
@@ -417,6 +444,20 @@ pub fn land_bound() -> jig_domain_link::JobBound {
     }
 }
 
+/// The warm declaration (temper/docs/design/domain/worker/jobs.md, 2, kind 11).
+#[must_use]
+pub fn warm_bound() -> jig_domain_link::JobBound {
+    use skein_lib::Duration;
+    use temper_protocol_worker_wire::{WARM_RESULT_BYTES, WARM_SPEC_BYTES};
+    use temper_worker_domain::{tooling::WARM_KIND, warm::UPDATE_SECONDS};
+    jig_domain_link::JobBound {
+        kind: jig_domain_link::JobKind(WARM_KIND),
+        spec: WARM_SPEC_BYTES,
+        result: WARM_RESULT_BYTES,
+        deadline: limits::hook_job_deadline_limit().saturating_add(Duration::from_secs(UPDATE_SECONDS)),
+    }
+}
+
 /// The worker's declared kinds, ascending (protocol/services.md, 5).
 #[must_use]
 pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
@@ -446,5 +487,6 @@ pub fn job_kinds() -> Box<[temper_worker_domain::tooling::Kind]> {
         },
         temper_worker_domain::tooling::Kind { bound: trial_bound(), verb: b"trial".as_slice().into(), delivers: false },
         temper_worker_domain::tooling::Kind { bound: land_bound(), verb: b"land".as_slice().into(), delivers: true },
+        temper_worker_domain::tooling::Kind { bound: warm_bound(), verb: b"warm".as_slice().into(), delivers: false },
     ])
 }

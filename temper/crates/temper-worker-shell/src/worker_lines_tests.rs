@@ -4,6 +4,20 @@ use temper_worker_service::{Refusal, WorkerJobEnding, WorkerLoss, worker_alone a
 const BINARY: &str = "temper-worker";
 
 #[test]
+fn copy_probe_lines_name_the_binary_and_the_reason() {
+    assert_eq!(worker_note_words(BINARY, worker::Note::CopiesByClone), "temper-worker worker: copies by clone\n");
+    let why = b"cp: failed to clone 'warming/probe-clone' from 'warming/probe': Operation not supported";
+    assert_eq!(
+        worker_note_words("temper-box", worker::Note::CopiesByBytes { why: why.as_slice().into() }),
+        "temper-box worker: copies by bytes: cp: failed to clone 'warming/probe-clone' from 'warming/probe': Operation not supported\n"
+    );
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::CopiesByBytes { why: b"cp: failure\r?".as_slice().into() }),
+        "temper-worker worker: copies by bytes: cp: failure\\r?\n"
+    );
+}
+
+#[test]
 fn unswept_lines_escape_the_path_and_name_the_error() {
     let note = worker::Note::Unswept {
         path: b"trash/4/target\n\xff".as_slice().into(),
@@ -599,5 +613,69 @@ fn startup_readiness_is_not_an_attempt_mode() {
     assert_eq!(
         worker_note_words(BINARY, worker::Note::FenceUnavailable { why: why.as_bytes().into() }),
         format!("reach: cannot confine assigned attempts: {why}\n"),
+    );
+}
+
+#[test]
+fn a_warm_line_names_both_heads_timings_ceiling_and_outcome() {
+    use skein_lib::{Duration, Token};
+    use temper_worker_domain::{
+        checkout::{
+            bases::{Step, Took},
+            git::Commit,
+        },
+        warm::{Cut, Note, Outcome},
+    };
+    let mut before = [0; 32];
+    before[..20].fill(0xa1);
+    let mut target = [0; 32];
+    target[..20].fill(0xb2);
+    let mut note = Box::new(Note {
+        base: Token::new(31),
+        remote: b"https://forge.example/org/app\r".as_slice().into(),
+        from: Some(Commit::new(before)),
+        to: Commit::new(target),
+        before: Box::new([
+            Took { step: Step::Look, time: Duration::from_millis(12) },
+            Took { step: Step::Copy, time: Duration::from_millis(108) },
+        ]),
+        hook: Some(Duration::from_millis(31)),
+        after: Box::new([
+            Took { step: Step::Check, time: Duration::from_millis(77) },
+            Took { step: Step::Place, time: Duration::from_millis(21) },
+        ]),
+        cut: Some(Cut { asked: 7200, ceiling: 3600 }),
+        outcome: Outcome::Warmed,
+    });
+    assert_eq!(
+        super::warm_line(BINARY, &note),
+        concat!(
+            "temper-worker worker: base 31 https://forge.example/org/app\\r: ",
+            "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1 -> b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2; ",
+            "look 12 ms; copy 108 ms; hook 31 ms; check 77 ms; place 21 ms; ",
+            "hook asks 7200 s, past the project's ceiling: runs at 3600 s; warmed\n",
+        )
+    );
+    note.from = None;
+    note.before = Box::new([Took { step: Step::Look, time: Duration::from_millis(12) }]);
+    note.hook = None;
+    note.after = Box::new([]);
+    note.cut = None;
+    note.outcome = Outcome::NoHook;
+    assert_eq!(
+        super::warm_line(BINARY, &note),
+        concat!(
+            "temper-worker worker: base 31 https://forge.example/org/app\\r: ",
+            "none -> b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2; look 12 ms; no hook\n",
+        )
+    );
+    note.outcome = Outcome::Failed { detail: b"warm update: look: unavailable\nretry".as_slice().into() };
+    assert_eq!(
+        worker_note_words(BINARY, worker::Note::Warm(note)),
+        concat!(
+            "temper-worker worker: base 31 https://forge.example/org/app\\r: ",
+            "none -> b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2; look 12 ms; ",
+            "failed: warm update: look: unavailable\\nretry\n",
+        )
     );
 }

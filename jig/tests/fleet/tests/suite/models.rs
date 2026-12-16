@@ -83,6 +83,7 @@ impl Fleet {
 fn hello(bounds: Bounds) -> Hello {
     Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::default(),

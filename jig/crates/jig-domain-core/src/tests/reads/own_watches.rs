@@ -385,6 +385,7 @@ fn hello() -> fleet::Event {
         channel: Token::new(77),
         hello: Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             jobs: Box::default(),

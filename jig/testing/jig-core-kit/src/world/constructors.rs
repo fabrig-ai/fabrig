@@ -152,6 +152,7 @@ impl World {
 
                         hello: Hello {
                             fresh: false,
+                            application: Box::new([]),
                             reads_usage: true,
                             models: false,
                             jobs: Box::default(),
@@ -202,6 +203,7 @@ impl World {
 
                     hello: Hello {
                         fresh: false,
+                        application: Box::new([]),
                         reads_usage: true,
                         models: false,
                         jobs: Box::default(),

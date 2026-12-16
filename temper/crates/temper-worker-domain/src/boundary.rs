@@ -86,6 +86,11 @@ pub enum Event {
         owner: Token,
         event: crate::trial::Event,
     },
+    /// An answer from the warm hook reader, process runner or result encoder.
+    Warm {
+        owner: Token,
+        event: crate::warm::Event,
+    },
     /// Terminal for `EncodeLand`.
     LandEncoded {
         owner: Token,
@@ -354,7 +359,10 @@ pub enum Request {
     /// The source-command component violated its contract; stop this worker.
     SourceFault,
     /// What the worker says first on every channel to the engine.
-    Hello(jig_domain_link::Hello),
+    Hello {
+        hello: jig_domain_link::Hello,
+        bases: Box<[crate::checkout::bases::Kept]>,
+    },
     /// Anything else up the link, but an answer.
     Link(host::LinkUp),
     /// A run's one answer, jig's record, with temper's parts beside it: what
@@ -373,6 +381,13 @@ pub enum Request {
         owner: Token,
         op: crate::trial::Request,
     },
+    /// An operation for the warm job's hook or result.
+    Warm {
+        owner: Token,
+        op: crate::warm::Request,
+    },
+    /// The base update ended; report its steps and outcome on the worker's log.
+    WarmNote(Box<crate::warm::Note>),
     /// Encode the typed finish answer before giving jig its retained result.
     EncodeLand {
         owner: Token,

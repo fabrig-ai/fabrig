@@ -247,6 +247,7 @@ fn assign(world: &mut World, head: u64, program: &[u8]) -> Result<(), String> {
             finish: None,
             write: None,
             land: None,
+            warm: None,
             trial: None,
             command: program.into(),
             request: REQUEST.into(),

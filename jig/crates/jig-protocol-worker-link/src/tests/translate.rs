@@ -203,9 +203,13 @@ fn a_named_part_missing_from_the_root_is_dropped() {
 }
 
 #[test]
-fn the_hello_carries_the_hubs_agent_bounds_and_hosting() {
-    let frame = translate::hello(fixtures::hello(), &fixtures::codec()).expect("hello");
+fn the_hello_carries_the_hubs_agent_bounds_hosting_and_application_bytes() {
+    let bytes = b"bases\x00\xff";
+    let mut hello = fixtures::hello();
+    hello.application = bytes.as_slice().into();
+    let frame = translate::hello(hello, &fixtures::codec()).expect("hello");
     let record = wire::Hello::decode(&fixtures::codec(), &mut body(&frame)).expect("hello");
+    assert_eq!(record.application.as_ref(), bytes);
     assert_eq!((record.slots, record.stop_bound), (1, skein_lib::Duration::from_secs(1)));
     assert_eq!(record.workstreams.get(0), Some(&3));
     let run = record.hosting.get(0).expect("hosting");

@@ -353,6 +353,7 @@ fn reconnect_with_stale_attempt(driver: &mut World, task: u64, attempt: u64) {
             worker: WORKER_NUMBER,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

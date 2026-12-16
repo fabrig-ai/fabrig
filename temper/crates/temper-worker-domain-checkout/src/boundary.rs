@@ -3,13 +3,18 @@
 //! checkout's clients and the protocol layer. The checkout defines them; its
 //! parent depends on it.
 //!
-//! Two shapes cross it. A client's hold on a workspace: an [`Event::Prepare`]
+//! A client's hold on a workspace: an [`Event::Prepare`]
 //! is answered by exactly one [`Request::Prepared`], after a
 //! [`Request::Held`] that names the hold if it was admitted; the client
 //! addresses the hold by that name until an [`Event::Release`], answered by
 //! exactly one [`Request::Released`], and may meanwhile push or save, each
 //! answered by exactly one [`Request::Pushed`] or [`Request::Saved`]. Every
-//! record back carries the client's token (4.2). And operations out with
+//! record back carries the client's token (4.2). An update to a base starts
+//! with [`Event::Warm`], answered by [`Request::Warmed`] after `Held` if
+//! admitted. Only a ready update proceeds to [`Event::Place`], answered by
+//! [`Request::Placed`]; the client never releases the hold.
+//!
+//! Operations go out with
 //! exactly one terminal event in: an [`Request::Io`] is ended by exactly one
 //! [`Event::Done`], after a [`Request::Cancel`] too, and its `owner`, the
 //! hold's token, is echoed on it.
@@ -28,6 +33,7 @@ use alloc::boxed::Box;
 
 use skein_lib::{Duration, Time, Token};
 
+use crate::bases::{Placed, WarmHook, WarmSpec, Warmed};
 use crate::git::{Commit, Done, Missing, Op, Place, Trees};
 
 /// Hook exchange during checkout preparation (temper/docs/design/protocol/tooling.md, 4.1 and 4.3).
@@ -125,6 +131,10 @@ pub enum Event {
     /// until it releases it. Answered by exactly one `Prepared`, after a
     /// `Held` if it was admitted.
     Prepare { client: Token, spec: Spec },
+    /// Update a repository's base on behalf of `client`.
+    Warm { client: Token, spec: WarmSpec },
+    /// Settle the update after its hook ended.
+    Place { hold: Token, hook: WarmHook },
     /// A kind-3 job, which may transform the trees of its one merge.
     PrepareMergeJob { client: Token, spec: Spec },
     /// The terminal for a pre-merge probe or run, even after `Stop`.
@@ -221,8 +231,7 @@ pub enum Request {
         client: Token,
         check: u64,
     },
-    /// The prepare for `client` was admitted, and `hold` names its hold from
-    /// now on.
+    /// The prepare or base update for `client` was admitted, and `hold` names it from now on.
     Held {
         client: Token,
         hold: Token,
@@ -231,6 +240,16 @@ pub enum Request {
     Prepared {
         client: Token,
         prepared: Prepared,
+    },
+    /// Exactly one per `Warm`; only `Ready` needs a `Place`.
+    Warmed {
+        client: Token,
+        warmed: Warmed,
+    },
+    /// Exactly one per `Place`, ending the update.
+    Placed {
+        client: Token,
+        placed: Placed,
     },
     /// The push for `client` has ended: exactly one per `Push`.
     Pushed {

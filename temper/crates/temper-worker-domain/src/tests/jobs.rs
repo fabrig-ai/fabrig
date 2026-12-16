@@ -87,6 +87,7 @@ fn assignment(decoded: bool, writable: bool) -> Event {
             write: None,
             land: None,
             trial: None,
+            warm: None,
             command: Box::from(b"home/tools/check".as_slice()),
             request: Box::from(b"request".as_slice()),
             refusal: false,
@@ -111,6 +112,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
         if let Request::Io { owner, op, .. } = &row {
             let done = match op {
                 Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
+                Op::Base { .. } => unreachable!("this fixture runs no base updates"),
                 Op::Documents { .. } => unreachable!("not a documents fixture"),
                 Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
                 Op::Commit { title, body, at, .. } => {
@@ -208,7 +210,7 @@ fn answer(rows: &[Request]) -> &host::JobEnding {
 fn the_hello_states_the_job_capabilitys_kinds() {
     let mut h = harness(false);
     let rows = h.step(Event::Ready);
-    let [Request::Hello(hello)] = rows.as_ref() else { panic!("one hello") };
+    let [Request::Hello { hello, .. }] = rows.as_ref() else { panic!("one hello") };
     assert_eq!(hello.jobs.as_ref(), &[kind(false).bound]);
 }
 

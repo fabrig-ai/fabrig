@@ -12,8 +12,13 @@ pub enum End {
 pub enum Stop {
     Start(Problems),
 }
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(PartialEq, Eq, Debug)]
 pub enum Note {
+    /// The startup copy probe's result (protocol/git-bases.md, 4).
+    CopiesByClone,
+    CopiesByBytes {
+        why: Box<[u8]>,
+    },
     FenceReady,
     FenceUnavailable {
         why: Box<[u8]>,
@@ -58,6 +63,8 @@ pub enum Note {
         repository: Box<[u8]>,
         what: temper_worker_domain::Git,
     },
+    /// A base update's operator line (domain/worker/bases.md, 6).
+    Warm(Box<temper_worker_domain::warm::Note>),
     /// A link pause's operator line (domain/worker/README.md, 2).
     Paused {
         state: jig_domain_link::PauseState,

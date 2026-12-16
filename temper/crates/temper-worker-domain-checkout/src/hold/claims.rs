@@ -59,6 +59,7 @@ pub(super) fn after(
         }
         Done::ChatFiles(_)
         | Done::DocumentFiles { .. }
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
@@ -112,6 +113,7 @@ pub(super) fn after_hook(
         }
         Done::ChatFiles(_)
         | Done::DocumentFiles { .. }
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }

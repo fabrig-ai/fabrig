@@ -33,6 +33,7 @@ pub(super) fn preparation_detail(
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
