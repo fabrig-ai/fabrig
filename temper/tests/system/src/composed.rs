@@ -2653,6 +2653,20 @@ fn signed_in_forge_party(words: &[u8], key: people::IdentityKey) -> parties::Par
 fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker::checkout::git::Op {
     use worker::checkout::git::Op;
     let remote = match &mut op {
+        Op::Base { operation, .. } => {
+            use worker::checkout::bases::Operation;
+            match operation.as_mut() {
+                Operation::Look { remote, .. } | Operation::Make { remote } => remote,
+                Operation::Copy { .. }
+                | Operation::CheckOut { .. }
+                | Operation::Contents { .. }
+                | Operation::Check { .. }
+                | Operation::Pack { .. }
+                | Operation::Place { .. }
+                | Operation::Discard
+                | Operation::Retire => return op,
+            }
+        }
         Op::Documents { operation, .. } => {
             use worker::checkout::documents::Operation;
             match operation.as_mut() {
