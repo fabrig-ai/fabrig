@@ -2,6 +2,8 @@
 
 Kind: way
 
+How fabrig builds temper, with temper: one way among many. Start from it, from something smaller, or from your own words.
+
 Fabrig builds temper using temper’s stock ways and charters. A request that names no way and hands in no code starts a Change. The pipeline below starts with a Goal.
 
 ## 1. In one picture
