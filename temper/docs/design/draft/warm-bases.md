@@ -1,16 +1,16 @@
 # Warm workspaces from a base
 
-Draft, 2026-12-15, from ops' work that day on a dev.fabrig.ai worker, with the user's choices; the user carries it on from here. A new workspace starts from an empty directory today (`../domain/worker/checkouts.md`, section 1), so a run's first build compiles the whole repository, and for fabrig that is most of a run's wait before its first edit is checked. Ops kept a reference checkout warm at main outside temper and copied it by reflink into each CI job, and the gate went from compiling to finding everything fresh. This draft takes that into the worker: a warm base per repository, kept at its landing branch's head by the worker, which each new workspace copies.
+Draft, 2026-12-15, from ops' work that day on a dev.fabrig.ai worker, with the user's choices, revised with the user on 2026-12-16. A new workspace starts from an empty directory today (`../domain/worker/checkouts.md`, section 1), so a run's first build compiles the whole repository, and for fabrig that is most of a run's wait before its first edit is checked. Ops kept a reference checkout warm at main outside temper and copied it by reflink into each CI job, and the gate went from compiling to finding everything fresh. This draft takes that into the worker: a warm base per repository, kept at its landing branch's head by the worker, which each new workspace copies.
 
-It answers `../domain/worker/checkouts.md`, section 30's *A workspace kept past its workstream* another way: a workspace stays its workstream's, and what crosses workstreams is the base, which no confined run can write. It adds a moment, `warm`, to `../protocol/hooks.md`, 2.1, and departs for that hook alone from *A hook uses only what its checkout holds* (`../protocol/hooks.md`, section 3; `../protocol/tooling.md`, section 2). Its reasons, what was measured and the alternatives weighed are in `warm-bases.notes.md`.
+It answers `../domain/worker/checkouts.md`, section 30's *A workspace kept past its workstream* another way: a workspace stays its workstream's, and what crosses workstreams is the base, which no confined run can write; so `TEMPER_INTERNAL_WORKSPACE_REUSE` goes for good. It adds a moment, `warm`, to `../protocol/hooks.md`, 2.1, and departs for that hook alone from *A hook uses only what its checkout holds* (`../protocol/hooks.md`, section 3; `../protocol/tooling.md`, section 2). Its reasons, what was measured and the alternatives weighed are in `warm-bases.notes.md`.
 
 ## 1. In one page
 
 - **A base per repository** (section 3): a work tree at its landing branch's head, with what the project's build left in it, and its git directory with its index and its files' contents, under `bases/` in the worker's root beside `stores/`. Kept by the worker, granted to no confined run.
-- **The project says how to warm it** (section 4): `.temper/hooks/warm`, run in the base after each update, from the landing branch's version. fabrig's runs the gate's build commands. No hook, no base: today's behaviour.
-- **Refreshed after each landing** (section 5), one update at a time per base: the worker copies the base, checks the new head out in the copy, runs the hook there, checks the tree is still the head's and puts the copy in place whole, so no workspace ever copies a half-updated base. How the worker learns of a landing is open (13.1).
+- **The project turns it on, and says how to warm it** (section 4): `.temper/hooks/warm`, run in the base after each update, from the landing branch's version. The hook is the only switch: no setting of the worker's or the deployment's turns bases on or off. fabrig's runs the gate's build commands. No hook, no base: today's behaviour.
+- **Refreshed after each landing** (section 5), one update at a time per base: the engine tells each worker of each move of the landing branch, by a job, and the worker copies the base, checks the new head out in the copy, runs the hook there, checks the tree is still the head's and puts the copy in place whole, so no workspace ever copies a half-updated base.
 - **A workspace is a copy of the base** (section 6): a reflink copy of its work tree, index and contents, then a check out of the run's start, which rewrites only the files that differ, so a build recompiles only the crates they reach. The workspace's layout, its two git directories and its reach stay as they are. A root that can't clone files makes workspaces as today.
-- **A fresh copy per hold** (section 7): with copies this cheap, each hold of a repository with a base copies it afresh, and `TEMPER_INTERNAL_WORKSPACE_REUSE` goes.
+- **A fresh copy per hold** (section 7): with copies this cheap, each hold of a repository with a base copies it afresh, and `TEMPER_INTERNAL_WORKSPACE_REUSE` goes for good, with the change that brings the copies.
 - **CI copies the worker's base later** (section 10), in place of its own reference checkout (the user's choice).
 
 ## 2. What it's built from
@@ -26,8 +26,8 @@ On a dev.fabrig.ai worker, outside temper, as of 2026-12-15 (figures and detail:
 
 ### 3.1 One per repository
 
-- **Its key is the repository's remote,** as a store's is (`../domain/worker/checkouts.md`, section 2), and it follows one branch, its landing branch, main for fabrig, as the worker is told of it (13.1). Every start of the repository finds it by its remote, whatever its item names: a landing branch, a pin, a goal's branch (`../domain/worker/hosted-runs.md`, 1.1; section 8).
-- **Which repositories have one:** those whose landing branch's head holds a `warm` hook (section 4), on a worker whose root clones files (6.3) and that keeps bases (13.7). Any other has none, and its workspaces are made as today. A head without the hook retires the base: it goes to `trash`.
+- **Its key is the repository's remote,** as a store's is (`../domain/worker/checkouts.md`, section 2), and it follows one branch, its landing branch, main for fabrig, as the engine tells the worker of it (5.1). Every start of the repository finds it by its remote, whatever its item names: a landing branch, a pin, a goal's branch (`../domain/worker/hosted-runs.md`, 1.1; section 8).
+- **Which repositories have one:** those whose landing branch's head holds a `warm` hook (section 4), on every worker whose root clones files (6.3). The hook is the switch (the user, 2026-12-16): a project turns bases on by landing it and off by removing it, and its owners see it land as any change to `.temper/hooks/` (`../protocol/hooks.md`, section 3). Any other repository has none, and its workspaces are made as today. A head without the hook retires the base: it goes to `trash`.
 - **Its first warm** is an update from nothing (5.2). Until one ends whole, workspaces are made as today.
 
 ### 3.2 Where it sits
@@ -54,7 +54,7 @@ the worker's root
 
 - **The worker and the hook:** the worker's git operations name its git directory and tree as they name a workspace's (`../protocol/git.md`, section 3), and the `.git` in its tree is a view written as a run's is (`../protocol/git-operations.md`, 1.13), so the hook's git sees the head, clean, as a run's would. The hook is the project's landed code, run in the worker's account as a merge or a close job's hook is (4.2), so what it leaves in the base reaches every workspace copied from it, as main's code does.
 - **No confined run is granted it:** a confined run's reach grants its own workspace and borrowed objects alone, never the worker's root (`../domain/worker/reach.md`, section 2). A workspace copied from it is an ordinary workspace, granted as any.
-- **An unconfined run or job could write it,** as it could write a store or a worker's git directory today (`../domain/worker/checkouts.md`, section 3), and a base's build outputs, unlike git's objects, are run by every later run unchecked. So a worker keeps bases only where its unconfined work is trusted (13.7).
+- **An unconfined run or job could write it,** as it can write anything of the worker account's: the stores, the worker's git directories (`../domain/worker/checkouts.md`, section 3) and the worker's own files, since its processes have the account's access whole (`../domain/worker/reach.md`, opening). A base opens nothing to it that it doesn't hold already, though what it writes there, build outputs that every later run executes unchecked, reaches further than a store's objects. So nothing but the hook turns bases on (3.1): a deployment that runs work it doesn't trust unconfined has given that work the worker, base or none.
 
 ## 4. The warm hook
 
@@ -69,20 +69,25 @@ the worker's root
 ### 4.2 How it runs
 
 - **As a job's command runs** (`../protocol/tooling.md`, section 2): in the worker's account, its process group killed whole at its time and reaped before anything is put in place, with no credential and no token. Its output goes to the worker's log, bounded as a job's (`../domain/worker/output.md`).
-- **Unconfined** (the user, 2026-12-15): no Landlock reach, as no job has one (`../domain/worker/reach.md`, section 1). It is landed code, the trust a merge or a close job's hook already has, run on each worker that keeps the base.
+- **Unconfined** (the user, 2026-12-15): no Landlock reach, as no job has one (`../domain/worker/reach.md`, section 1). It is landed code, the trust a merge or a close job's hook already has, run by each worker's warm job (5.1).
 - **Its environment** is the agents' own, `application.environment` (`../protocol/configuration/worker.md`, section 1), which holds no forge credential, so that `PATH`, the toolchains and the caches it names (`CARGO_HOME` among them) are the ones a run builds with; `HOME` and `TMPDIR` are the base's private `home/`.
 - **Its network** is the machine's, as a job's is, and unlike a job's command it may use it: it fetches what main's build needs from where the build names, third-party crates among them, which a confined run can't (section 9). It never reaches the forge: it holds no credential for it. This is the hook's departure from `../protocol/hooks.md`, section 3 and `../protocol/tooling.md`, section 2 (the user, 2026-12-15).
-- **Its time:** a `[warm]` table's `timeout_seconds` in `.temper/hooks/config.toml`, read as `../protocol/hooks.md`, 2.3 reads the others' and cut at the same ceiling, `forge.hook_timeout_max_ms`; silent, the ceiling (13.9). An older reader faults an unknown table and fails every hook of the repository with it (`../protocol/hooks.md`, 2.3), so a repository names `[warm]` only once its workers and its engine read it.
+- **Its time:** a `[warm]` table's `timeout_seconds` in `.temper/hooks/config.toml`, read as `../protocol/hooks.md`, 2.3 reads the others' and cut at the same ceiling, `forge.hook_timeout_max_ms`; silent, the ceiling (13.6). An older reader faults an unknown table and fails every hook of the repository with it (`../protocol/hooks.md`, 2.3), so a repository names `[warm]` only once its workers and its engine read it.
 
 ## 5. Kept at the head
 
-### 5.1 When
+### 5.1 Told by the engine
 
-- **After each move of the landing branch's tip,** by temper or by anyone, the worker updates the base to the new head. How it learns of a move is open (13.1); whatever tells it, it acts the same.
-- **One update at a time per base,** the next taking the newest tip, as a tier does (`../domain/after-landing-runs.md`, section 2): a move during an update makes one more once it ends, at the newest head then, so one update covers every landing since the last.
-- **A worker catches up:** at its start, and whenever it is told of a head, a base whose head differs from the landing branch's newest updates; so a new worker, or one that was away, warms without a landing.
-- **A failed update** leaves the base where it was, and is tried again at the next move, or once a while has passed with none (13.1).
-- **Beside the worker's work:** an update builds as a run does, so it takes one of the worker's places while it runs (13.1).
+The engine tells each worker of each move (the user, 2026-12-16): it already follows branches' tips, and only an assignment gives a worker the identity that a fetch and a check out's contents need (`../domain/worker/checkouts.md`, section 26: the worker holds no identity until one grants it).
+
+- **A warm job,** a job kind of temper's beside trial's (`../domain/worker/jobs.md`), hosted as any job is (jig's `domain/hosts/hub.md`, section 9): its spec names the repository, its landing branch and the head to warm; its workspace's item names the repository's remote and its forge's identity, which the workspace keeps and the hook is never given; its result is the head warmed, or that the head holds no hook. Its prepare is 5.2's steps 1 to 4, in `warming/`, its run the hook, and steps 6 to 8 end it; it holds no workspace of the cache and delivers nothing. It takes a place as any job does, so admission and the disk budget count it.
+- **Declared only where it can run:** a worker declares the warm kind in its hello only where its root clones files (6.3), so the engine sends none to a worker that couldn't keep a base.
+- **The engine follows each repository's landing branch,** as it follows a tier's (`../domain/after-landing-runs.md`, section 2), whether or not a tier names it: at each move of its tip, by temper or by anyone, it sends each linked worker that declared the kind one warm job for that repository at the new head.
+- **The job's checkout decides,** as a merge or a close job's does (`../protocol/hooks.md`, 4.2): a head with the hook is warmed (5.2); a head without it retires the worker's base, if it has one, and the job ends at once, its cost a fetch and one read of the head's tree (13.7).
+- **One at a time per worker and repository,** the next at the newest tip, as a tier's runs are: a move while a warm job is out makes one more once it ends, at the newest head then, so one update covers every landing since the last.
+- **A worker catches up:** its hello names each base it kept, by remote and head (3.2), and the engine sends a warm job to a worker whose base's head isn't its branch's newest, and to a newly linked worker for each repository whose last warm found the hook, so a new worker, or one that was away, warms without waiting for a landing.
+- **A failed warm job** is tried again within its tries, as any job is (jig's `domain/hosts/hub.md`, section 9), then waits for the next move. The base stays where it was meanwhile.
+- **New to jig: a job for a named worker.** The fleet places a job on any host that declared its kind (jig's `domain/engine/fleet.md`, section 2); a warm job is for one worker, its base's. jig gains that before temper uses it, as it owns placement.
 
 ### 5.2 How
 
@@ -97,7 +102,7 @@ the worker's root
 
 - **The second move is the update's end.** Before it, the base is the old one; after it, the new one. A failure, a cancel or a stop before it moves `warming/<token>` to `trash` and leaves the base as it was. A crash between the two moves leaves no base, and the next update makes one from nothing.
 - **Each step under its operation's deadline,** the forge's or the disk's (`../domain/worker/checkouts.md`, section 6), and the hook under its own (4.2).
-- **Told in the worker's log:** each update's base, the heads it moved from and to, each step's time and how it ended. A failed hook leaves the base where it was, so later workspaces copy the older head and pay the difference. How a failure is told beyond the log is open (13.6).
+- **Told in the worker's log:** each update's base, the heads it moved from and to, each step's time and how it ended. A failed hook leaves the base where it was, so later workspaces copy the older head and pay the difference. How a failure is told beyond the log is open (13.4).
 
 ## 6. A workspace from a base
 
@@ -126,7 +131,7 @@ A repository of a run's hold whose remote has a base, on a root that clones file
 
 - **Clone or nothing:** each file is cloned, never copied byte by byte, since a byte copy of 56 GB would cost more than the build it saves. A copy that fails to clone a file fails, its workspace is made from nothing as today, and the worker's log says why.
 - **Known at the start:** the worker clones a file within its root at its start, and keeps no base where it can't, saying why once in its log (`EOPNOTSUPP`, or `EXDEV` across filesystems). XFS with reflink, btrfs and APFS clone; ext4 doesn't.
-- **Its mechanism** is the machine's `cp -a --reflink=always`, run as git's processes are run (`../protocol/git.md`, section 3), or skein's files cloning each file: 13.4.
+- **Its mechanism** is the machine's `cp -a --reflink=always`, run as git's processes are run (`../protocol/git.md`, section 3), or skein's files cloning each file: 13.3.
 - **The contents travel with the copy:** what the base's git directory holds of its head's contents, the copy carries, and the rest is in the store, which the workspace borrows as the base does (5.2, step 4). So a check out fetches only the contents its start adds, and every later operation of the hold finds the base head's contents without the forge. Copying them, rather than borrowing the base's directory through alternates, keeps a workspace whole when an update moves the base out from under it. Nothing more is promised offline: history the store lacks is fetched as today.
 
 ### 6.4 The copied index
@@ -145,7 +150,7 @@ A repository of a run's hold whose remote has a base, on a root that clones file
 ## 7. A fresh copy per hold
 
 - **Each hold of a repository with a base copies it afresh,** a workstream's later run included, where today it would reset its cached checkout: the workstream's own outputs go with the old copy, and the compile cache, where the deployment has one, serves what it built already. A leaf change rebuilds in about 10 s for fabrig without it.
-- **So `TEMPER_INTERNAL_WORKSPACE_REUSE` goes** once copies serve dev.fabrig.ai (13.5): its look, its keeping of `workspaces` and `gitdirs` across a start, and `../domain/worker/checkouts.status.md`'s departure for it. Its purpose, a workspace that acts as a long-lived build directory, is the base's. What crosses workstreams is then the base, which no confined run can write, never a workspace a run wrote; the trust an unconfined run needs is 13.7's.
+- **So `TEMPER_INTERNAL_WORKSPACE_REUSE` goes for good** (the user, 2026-12-16), in the change that brings the copies (section 11, part 3): the variable, its look at a workspace's first hold, its keeping of `workspaces` and `gitdirs` across a start, their tests, and `../domain/worker/checkouts.status.md`'s departure for it. Its purpose, a workspace that acts as a long-lived build directory, is the base's, for each repository whose project lands the hook; a repository without one has its workspaces made from nothing, as every deployment that never set the variable has them today. What crosses workstreams is then the base, which no confined run can write, never a workspace a run wrote (3.3).
 
 ## 8. Goal branches
 
@@ -156,7 +161,7 @@ A repository of a run's hold whose remote has a base, on a root that clones file
 
 - **A confined run can't fetch them** where its builds look: its `HOME` and `TMPDIR` are its scratch, and its reach grants no cache (`../domain/worker/reach.md`, sections 6 and 7).
 - **The warm hook fetches main's** into the `CARGO_HOME` the agents' environment names (4.2), where a confined run reads them if its reach grants them. A change that adds a crate main lacks still needs it fetched, as today.
-- **That grant is not designed yet:** `confinement.md`, 6.2 drafts a read-only cache that `../domain/worker/reach.md` doesn't carry, and cargo's own needs from it, its package cache's lock and its credentials file beside the registry, decide what may be granted (13.3).
+- **That grant is not designed yet:** `confinement.md`, 6.2 drafts a read-only cache that `../domain/worker/reach.md` doesn't carry, and cargo's own needs from it, its package cache's lock and its credentials file beside the registry, decide what may be granted (13.2).
 
 ## 10. CI from the worker's base
 
@@ -169,10 +174,9 @@ Later, and the user's choice: CI copies the worker's base in place of its own re
 ## 11. Its parts, and how each is checked
 
 1. **The `warm` hook's contract** in `../protocol/hooks.md`: its moment, its `[warm]` table, how it runs and its departure (section 4). Then fabrig's `.temper/hooks/warm`, the file alone, its table only once its workers and engine read it. Checked: the reader's tests for the table, temper's `.temper/` check taking the hook, and the hook, run by hand in a reflink copy of a checkout, leaving the gate's build commands nothing to compile.
-2. **The base, kept by the worker** (sections 3 and 5), behind the trigger the user picks (13.1). Checked in the checkout world on fake git and disk (`temper/tests/worker/checkout`): a first warm; an update; a failed hook, a failed tree check and a cancelled update each leaving the old base; a move during an update; a head without the hook retiring the base; a restart keeping a whole base and setting aside `warming` and a base whose `head` doesn't read; a store set aside taking its base. Then an update's figures on dev.fabrig.ai.
-3. **Workspaces copied from it** (section 6). Checked in the checkout world: a hold with a base copies; one with no base, a base not yet warm or a root that can't clone makes from nothing; a kept workspace is taken up with no copy; copies and an update's moves keep their order. The fact of 6.4 against real git. On dev.fabrig.ai: a prepare's time, a leaf change's first build, `git status` in the run's git, and a delivery holding an edit made within a second of the prepare.
-4. **`TEMPER_INTERNAL_WORKSPACE_REUSE` goes** (section 7, 13.5).
-5. **CI from the base** (section 10), skein's shared lock and exchange first.
+2. **The warm job and the base** (sections 3 and 5): jig's job for a named worker first, then the engine following each landing branch and sending warm jobs, then the worker's base. Checked in jig's world: a job for a named worker goes to that worker alone, and waits for it while it is away. In the engine's: a warm job to each worker that declared the kind at each move, one at a time per worker and repository, the next at the newest tip, and a catch-up from a hello. In the checkout world on fake git and disk (`temper/tests/worker/checkout`): a first warm; an update; a failed hook, a failed tree check and a cancelled update each leaving the old base; a head without the hook retiring the base; a restart keeping a whole base and setting aside `warming` and a base whose `head` doesn't read; a store set aside taking its base. Then an update's figures on dev.fabrig.ai.
+3. **Workspaces copied from it, and `TEMPER_INTERNAL_WORKSPACE_REUSE` gone** (sections 6 and 7), in one change. Checked in the checkout world: a hold with a base copies; one with no base, a base not yet warm or a root that can't clone makes from nothing; a kept workspace is taken up with no copy; copies and an update's moves keep their order; the reuse tests go with the variable. The fact of 6.4 against real git. On dev.fabrig.ai: a prepare's time, a leaf change's first build, `git status` in the run's git, and a delivery holding an edit made within a second of the prepare.
+4. **CI from the base** (section 10), skein's shared lock and exchange first.
 
 ## 12. Later
 
@@ -184,38 +188,30 @@ Later, and the user's choice: CI copies the worker's base in place of its own re
 
 ## 13. Open questions
 
-### 13.1 How the worker learns of a landing
-
-The user settles it later. Recommended: **the engine tells it.** The engine already follows a landing branch's tip, moved by temper or by anyone, for its tiers (`../domain/after-landing-runs.md`, section 2), and only an assignment gives a worker the identity that a fetch and a check out of contents need (`../domain/worker/checkouts.md`, section 26: the worker holds no identity until one grants it). A job of a new kind, sent to each worker that keeps a base, would carry that identity, take a place while it builds (5.1) and be seen as any job. It needs: the engine following each repository's landing branch whether or not a tier names it; the worker's hello naming each base's remote and head, so a new or returning worker is sent an update at once (5.1); a retry after a failed update when the tip doesn't move again; and placing a job on a named worker, new to jig. Alternatives: the worker polls the forge, which needs a standing identity on the worker, which the design keeps off it; or a prepare whose landing pin is past the base's head starts an update after it, with that hold's identity, which needs no engine work but rides on a hold, and leaves the first workspace after each landing on the older base.
-
-### 13.2 The base's contents for its copies
+### 13.1 The base's contents for its copies
 
 Recommended: the copy carries what the base's git directory holds, and the store what it already held (6.3), local and whole. Alternative: the store keeps each head's contents, `../domain/worker/checkouts.md`, section 30's *File contents fetched once per checkout*, which would help every workspace but changes the store's blob-less rule (section 2 there).
 
-### 13.3 Crates for confined runs
+### 13.2 Crates for confined runs
 
 Recommended: carry `confinement.md`, 6.2's read-only cache into `../domain/worker/reach.md` as the registry's paths alone, named by the worker's configuration, never `CARGO_HOME`'s credentials, and let the warm hook fill them (section 9), once a confined build with the deployed toolchain shows cargo works with them read-only. How dev.fabrig.ai's worker gives confined runs main's crates today isn't recorded here.
 
-### 13.4 The copy's mechanism
+### 13.3 The copy's mechanism
 
 Recommended first: `cp -a --reflink=always`, proven on dev.fabrig.ai, one process under the disk deadline, refusing to fall back to a byte copy. Alternative: skein's files cloning file by file (`FICLONE`), no program needed, at the cost of a walk of the tree in the worker, which macOS's `clonefile` would want anyway.
 
-### 13.5 Retiring `TEMPER_INTERNAL_WORKSPACE_REUSE`
-
-Section 7. Recommended: yes, once dev.fabrig.ai has run on copies for a few days and its figures hold.
-
-### 13.6 A failed warm told beyond the log
+### 13.4 A failed warm told beyond the log
 
 Recommended: the worker's row says each base's head and its last failure; a finding for a hook that fails at several heads running is later.
 
-### 13.7 Where a worker keeps bases
+### 13.5 Disk
 
-An unconfined run or job can write a base, and its outputs are run by every later run (3.3). Recommended: a worker keeps bases only where its deployment says its unconfined work is trusted, by a setting of the worker's, off by default, as workspace reuse is opt-in today for the same reason (`../domain/worker/checkouts.status.md`). Alternative: bases wherever the root clones, the trust the stores already rest on.
+With the hook the only switch (3.1), every worker whose root clones keeps a base for each repository that lands one: about one full build's space each, physical, beside what copies share. A workspace's own build costs as much today, so a worker holding one workspace of the repository spends no more. A copy costs only what a run rewrites physically, but XFS project quotas charge a clone in full, its logical size, so a deployment that bounds workspaces by project quota can't use copies. `TEMPER_WORKER_DISK_BUDGET` samples the filesystem's free bytes (`../protocol/configuration/worker.md`, section 2), so admission sees a base's space and barely a copy's. Recommended: the deployment's docs say so; nothing in temper changes.
 
-### 13.8 Disk quotas
-
-A copy costs only what a run rewrites physically, but XFS project quotas charge a clone in full, its logical size, so a deployment that bounds workspaces by project quota can't keep bases. `TEMPER_WORKER_DISK_BUDGET` samples the filesystem's free bytes (`../protocol/configuration/worker.md`, section 2), which a clone barely spends. Recommended: the deployment's docs say so; nothing in temper changes.
-
-### 13.9 The first warm's time
+### 13.6 The first warm's time
 
 Recommended: silent, the hooks' ceiling, 3,600 s unless an owner sets it (`../protocol/hooks.md`, 2.3). A first warm from nothing with a cold compile cache may need more, and a killed warm is discarded whole (5.2), so it would fail the same way at every move: its owner raises the ceiling and the hook's `timeout_seconds`. Alternative: a first warm alone keeps what a killed build left, and the next move builds on it.
+
+### 13.7 Warm jobs where no hook is
+
+Each move of each repository's landing branch sends a warm job to each worker that declared the kind (5.1), and for a repository without the hook each ends at once, after a fetch and a read of one tree, but holding a place meanwhile. Recommended: so, as a merge or a close job is made with no forge read deciding (`../protocol/hooks.md`, 4.2); if a deployment shows the cost, the engine sends none for a repository whose last warm job found no hook until a landing changes `.temper/hooks/`. Alternative: the engine reads whether the new head holds `.temper/hooks/warm`, as it reads the home repository's `.temper/` at its tip (`../domain/forge/temper-dir.md`), and sends warm jobs only where it does.

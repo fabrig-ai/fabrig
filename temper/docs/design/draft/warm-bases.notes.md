@@ -15,11 +15,18 @@ The reasons for `warm-bases.md`, from ops' work on a dev.fabrig.ai worker and th
 - **Overlayfs, or btrfs snapshots:** they avoid even the copy, but need mounts, privileges or a given filesystem. A reflink copy needs a filesystem that clones, and nothing else, and is proven.
 - **One `target/` shared by every workspace:** cargo's lock on its build directory serializes the builds of every run on the worker.
 - **A workspace kept across workstreams** (`TEMPER_INTERNAL_WORKSPACE_REUSE`): it keeps what a run wrote and hands it to the next workstream, which is why it is off by default (`../domain/worker/checkouts.status.md`). A base is written by the worker and its hook alone.
-- **Borrowing the base's objects through alternates,** in place of copying its packs: a swap would remove what a live workspace reads.
-- **temper's own refresh of a copied index,** each entry's stat rewritten from its copied file without reading it, since a reflink copy's contents are the base's: git has no command for it, and the two stat settings do the same with git's own code.
+- **Borrowing the base's objects through alternates,** in place of copying its packs: an update would remove what a live workspace reads.
+- **The reduced stat check for every git of a copy,** as ops' reference sets it: a delivery's commit stages with `git add --all`, so an edit of the same size within the index entry's second could go unseen. The draft reduces it for the one check out after a copy, whose files are known to be the base's, then refreshes with git's whole check, about 7 s per hold for fabrig (the review of 2026-12-15).
+- **temper's own refresh of a copied index,** each entry's stat rewritten from its copied file without reading it, since a reflink copy's contents are the base's: it would save those 7 s, but git has no command for it, so it is later.
 - **Where the hook runs:** the user chose unconfined in the worker's account, which is how merge and close hooks already run and is where main's third-party crates can be fetched for confined runs.
 - **CI's own reference, kept:** the user chose for CI to copy the worker's base once it can, so one build serves both.
 
-## 3. Found beside it
+## 3. Settled with the user, 2026-12-16
+
+- **The engine tells the worker of a landing,** by a warm job to each worker. The engine already follows branches' tips for its tiers, and only an assignment gives a worker the identity a fetch needs, so a worker polling the forge would need a standing identity the design keeps off it. A prepare that noticed main had moved would need no engine work, but would ride on a hold and leave the first workspace after each landing on the older base.
+- **The hook is the only switch,** with no worker or deployment setting. A confined run can't write a base. An unconfined run can, but it already has the worker account whole: the stores, the worker's git directories and the worker's own files. So a setting guarding bases would guard nothing an unconfined run lacks. The review of 2026-12-15 had asked for an opt-in setting, as workspace reuse has. Reuse needs its own because it hands a workspace a run wrote to the next workstream, confined or not; a base is written by the worker and its hook alone.
+- **`TEMPER_INTERNAL_WORKSPACE_REUSE` goes for good,** in the change that brings the copies, not after a trial: the base does what the variable was for, for every repository whose project lands the hook.
+
+## 4. Found beside it
 
 - **A fetched Claude Code isn't granted to confined runs.** The worker doesn't grant a Claude Code fetched into its cache directory to a confined run, and smith reports the denied exec as "the program source is not signed in through a subscription", where `../domain/worker/reach.md`, section 3 has a program that can't run reported as such, never as a sign-in. dev.fabrig.ai's worker works around it with `[programs] claude` under `/usr/local`. Worth a finding of its own; not this draft's.
