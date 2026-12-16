@@ -1,5 +1,5 @@
 # layouts: status
 
-2026-11-27. Where skein's code lags or departs from [layouts.md](layouts.md).
+2026-12-16. Where skein's code lags or departs from [layouts.md](layouts.md).
 
-No gap.
+- **Not yet:** 6: temper's derivation of the deployed builds' texts still runs in `temper-codecs-world`, beside tests whose dependencies its sweep doesn't read.

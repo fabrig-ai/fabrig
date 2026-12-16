@@ -265,7 +265,11 @@ start afresh. Staging is made again at dev's build for each drill
 - **The deployed layouts are guarded.** A focused test holds every
   family the production owner sets declare (2), and the client's kept
   records (jig's `client/domain/view-state.md`), against the texts of
-  each build whose layouts dev.fabrig.ai's store holds:
+  each build whose layouts dev.fabrig.ai's store holds. The test and the
+  builds' texts sit in the codecs' sweeps' package, whose dependencies
+  are their inputs alone (`../testing/README.md`, 5; skein's
+  `data/codec/golden.md`, 1, *memory*), so the gate runs the guard
+  when a family's text, a set, the registry or a kept build changes:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
     F0 settled every value (`../draft/archive/store-floor.md`, 2);
     `13efa77461`, a build dev.fabrig.ai ran, whose layouts its store may

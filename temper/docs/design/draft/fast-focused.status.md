@@ -10,8 +10,6 @@
   tests, the long playground tours among them.
 - **Design lags:** 4.4: `temper/docs/design/client/view.md`, 1 has each view own its phrasebook; a copy made
   cheaper keeps it, and sharing words between views would change it, the view's owner's call.
-- **Design lags:** 4.6: `skein/docs/design/data/codec/golden.md`, 1 puts each family's memory check in its
-  owner's suite; the draft gives the sweeps a package of their inputs.
 - **Design lags:** 4.7: `temper/docs/design/protocol/setup/playground-laying.md`, 6 checks the laying by laying
   it; no stored laid state exists.
 - **Design lags:** 4.8: `temper/docs/design/client/journey-walks.md`, 7 asks five of the walk tool's tests to
