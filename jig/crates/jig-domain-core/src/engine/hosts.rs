@@ -35,6 +35,10 @@ impl State {
     pub(crate) const fn pieces_dropped(&self) -> u64 {
         self.port.pieces_dropped
     }
+
+    pub(crate) fn has_job_offer(&self, run: Token, attempt: Token) -> bool {
+        if let Some(job) = self.port.jobs.get(&run.raw()) { job.attempt == attempt.raw() } else { false }
+    }
 }
 
 #[derive(Hash, Debug)]
@@ -135,7 +139,7 @@ pub(super) fn input(link: &mut Link, Channel(channel): Channel, input: In) -> Op
     Some(CoreEvent::Fleet(event))
 }
 
-pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
+pub(super) fn assembled(core: &mut Core, input: Assembled) -> CoreEvent {
     CoreEvent::Fleet(match input {
         Assembled::Run { assignment, workstream, kinds, version } => {
             let task = assignment.task;
@@ -143,7 +147,7 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
             let attempt = Token::new(assignment.attempt);
             let placement = assignment.run.placement;
             let grants = assignment.grants.clone();
-            link.runs.insert(task, assignment).expect("one assembled run per claim");
+            core.hosting.port.runs.insert(task, assignment).expect("one assembled run per claim");
             fleet::Event::Start {
                 placement: Some(placement),
                 grants,
@@ -167,14 +171,15 @@ pub(super) fn assembled(link: &mut Link, input: Assembled) -> CoreEvent {
                 deadline: job.deadline,
             };
             let workstream = job.workstream;
-            link.jobs.insert(task, job).expect("one assembled job per claim");
+            let worker = core.job_worker_position(task);
+            core.hosting.port.jobs.insert(task, job).expect("one assembled job per claim");
             fleet::Event::StartJob {
                 reply_to: ReplyTo::new(run),
                 run,
                 attempt,
                 workstream,
                 job: bound,
-                worker: None,
+                worker,
                 adopt: false,
             }
         }

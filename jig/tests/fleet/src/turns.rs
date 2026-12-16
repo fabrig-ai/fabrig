@@ -345,6 +345,7 @@ impl World {
     fn adopt(&mut self) {
         self.step(Event::Adopt {
             kept_part: 0,
+            job: None,
             kept_output: 0,
             worker: None,
             holds: Box::new([]),

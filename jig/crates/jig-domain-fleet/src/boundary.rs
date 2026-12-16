@@ -70,6 +70,13 @@ pub struct Assignment {
     pub answered: Token,
 }
 
+/// A restored job's bound and named worker position (jig/docs/design/domain/engine/fleet.md, 2).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct NamedJob {
+    pub bound: jig_domain_link::JobBound,
+    pub worker: u32,
+}
+
 /// parent -> fleet
 #[derive(PartialEq, Eq, Hash, Debug)]
 pub enum Event {
@@ -201,6 +208,7 @@ pub enum Event {
         attempt: Token,
         /// Worker position from the claim's proof, none for an engine host or an older proof.
         worker: Option<u32>,
+        job: Option<NamedJob>,
         /// The committed prefix restored with the claim; zero before its first turn.
         kept: u32,
         kept_part: u32,

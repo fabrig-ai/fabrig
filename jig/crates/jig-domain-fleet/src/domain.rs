@@ -638,29 +638,41 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
             );
         }
         Event::Inbound { run, attempt, message } => call::inbound(domain, run, attempt, message, out),
-        Event::Adopt { reply_to, run, attempt, kept, kept_part, kept_output, kind, worked, holds, grants, worker } => {
-            match kind {
-                HostKind::Engine => {
-                    if worked {
-                        out.push(Request::Lost { to: reply_to, run, attempt });
-                    } else {
-                        out.push(Request::NotStarted { to: reply_to, run, attempt });
-                    }
-                }
-                HostKind::Worker => {
-                    if attempt::adopt(
-                        domain,
-                        env,
-                        reply_to,
-                        attempt::Names { run, attempt },
-                        attempt::Adoption { kept, kept_part, kept_output, worker, job: None },
-                        out,
-                    ) {
-                        crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
-                    }
+        Event::Adopt {
+            reply_to,
+            run,
+            attempt,
+            kept,
+            kept_part,
+            kept_output,
+            kind,
+            worked,
+            holds,
+            grants,
+            worker,
+            job,
+        } => match kind {
+            HostKind::Engine => {
+                if worked {
+                    out.push(Request::Lost { to: reply_to, run, attempt });
+                } else {
+                    out.push(Request::NotStarted { to: reply_to, run, attempt });
                 }
             }
-        }
+            HostKind::Worker => {
+                let job = attempt::JobClaim::named(job);
+                if attempt::adopt(
+                    domain,
+                    env,
+                    reply_to,
+                    attempt::Names { run, attempt },
+                    attempt::Adoption { kept, kept_part, kept_output, worker, job },
+                    out,
+                ) {
+                    crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
+                }
+            }
+        },
         Event::Cross { reply_to, run, attempt, worked, worker } => {
             attempt::cross(domain, env, reply_to, run, attempt, (worked, worker), out);
         }

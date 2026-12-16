@@ -338,6 +338,13 @@ pub(crate) struct JobClaim {
     pub(crate) worker: Option<u32>,
 }
 
+impl JobClaim {
+    pub(crate) fn named(job: Option<crate::NamedJob>) -> Option<Self> {
+        let job = job?;
+        Some(Self { bound: job.bound, worker: Some(job.worker) })
+    }
+}
+
 impl Attempt {
     fn job_worker(&self) -> Option<u32> {
         match self.job {

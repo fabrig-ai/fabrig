@@ -852,6 +852,16 @@ pub(crate) fn route_fleet(
     work: &mut Queue<Work>,
     mut event: fleet::Event,
 ) -> Queue<Output> {
+    // Busy refuses an offer, not an adopted claim found on a worker.
+    if let fleet::Event::Answer { run, attempt, answer: fleet::Answer::Busy, terminal, .. } = &event
+        && let Some(row) = core.tasks.task(run.raw())
+        && let tasks::Executor::Job { .. } = row.executor()
+        && !core.hosting.has_job_offer(*run, *attempt)
+    {
+        let mut out = Queue::uncapped();
+        forget_answer_part(terminal.part, &mut out);
+        return out;
+    }
     if let fleet::Event::Start { run, attempt, placement: Some(placement), .. } = &event
         && !core.fleet.placement_available(*placement)
     {

@@ -60,6 +60,37 @@ fn a_busy_job_is_placed_again_and_its_answer_is_acknowledged() {
     );
 }
 
+/// jig/docs/design/domain/engine/fleet.md, 2: adoption keeps the job target apart from the proof's worker.
+#[test]
+fn a_named_job_restored_through_adopt_returns_only_to_its_worker_on_busy() {
+    let mut h = Harness::new(LIMITS);
+    worker(&mut h, C1, Box::new([JOB]));
+    let mut adopt = fixtures::adopt(R1, A1, 0);
+    let Event::Adopt { job, .. } = &mut adopt else { panic!("adoption") };
+    *job = Some(crate::NamedJob { bound: JOB, worker: 1 });
+    h.step(adopt);
+    let hello = Hello {
+        fresh: false,
+        reads_usage: true,
+        models: false,
+        slots: 1,
+        stop_bound: Duration::ZERO,
+        bounds: fixtures::bounds(),
+        jobs: Box::new([JOB]),
+        workstreams: Box::new([]),
+        hosting: Box::new([Hosting { run: R1, attempt: A1, phase: Phase::Active }]),
+    };
+    assert!(h.step(Event::Hello { channel: C2, worker: 1, hello }).contains(&Request::Placed { run: R1, attempt: A1 }));
+    h.step(Event::Answer { channel: C2, run: R1, attempt: A1, answer: Answer::Busy, terminal: terminal(1) });
+    assert!(h.settle().is_empty(), "the other covering worker must not be assigned the restored claim");
+    h.step(Event::Lost { channel: C2 });
+    greet(&mut h, C3, 1, Box::new([JOB]));
+    assert_eq!(
+        h.settle().as_ref(),
+        &[Request::AssignJob { channel: C3, run: R1, attempt: A1 }, Request::Placed { run: R1, attempt: A1 }]
+    );
+}
+
 /// jig/docs/design/domain/engine/executors.md, 5: affinity and capacity are shared with runs.
 #[test]
 fn a_job_prefers_its_workstream_and_waits_for_a_free_slot() {
