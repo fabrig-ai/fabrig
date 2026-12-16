@@ -460,7 +460,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   the application's bytes when the job is made (jig's
   `domain/tasks/lifecycle.md`, 3.1) and only the root makes it: the one record
   of a protocol crate the root encodes, a pure function of the
-  command's path and the request's two commits. The domain reads no
+  command's path and the request's two commits; a warm job's, of its
+  `WarmRequest` alone, its command empty (section 2, kind 11). The domain reads no
   job's result: the change acts on its branch, read afresh, and carries
   the result's bytes as words.
 - **A spec reaches the worker at the worker's layout:** jig's store
