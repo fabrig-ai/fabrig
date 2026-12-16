@@ -445,7 +445,9 @@ smith's agent processes, and declares in its hello the kinds it runs:
     step of the update that fails, or an update the checkout refuses at
     its entrance, fails the job as a preparation that failed, naming the
     step (section 4). Either way the base stays at its previous head,
-    and the job is tried again within its tries.
+    save where the place itself fails: then the base is forgotten and
+    set aside, and the next update makes one from nothing (`bases.md`,
+    3.3). The job is tried again within its tries.
   - **Its bounds:** a spec of 4,096 bytes, a result of 512 and a
     deadline of the hooks' deadline limit, 86,400 seconds, plus 3,600
     for the update's own steps; an engine gives each warm job the

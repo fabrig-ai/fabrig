@@ -75,7 +75,7 @@ Why the head's tree is read before the copy, where the draft copies first (`../.
 ## 6. Told
 
 - **The hello names each base the cache holds,** by its remote and head, the most recently warmed first, at most 256, in temper's `Bases` record carried as the hello's application bytes (`../../protocol/channel.md`, section 2; jig's `protocol/channel/records.md`, 1), so the engine can bring a worker that was away up to each branch's newest head (`../../draft/warm-bases.md`, 5.1).
-- **The warm job's answer** says the head warmed or that the head has no hook, or fails naming the step or the hook (`jobs.md`, 2, kind 11), so the base stays at its previous head and later workspaces pay the difference.
+- **The warm job's answer** says the head warmed or that the head has no hook, or fails naming the step or the hook (`jobs.md`, 2, kind 11), so the base stays at its previous head and later workspaces pay the difference; a place that fails is the exception, leaving no base until the next update makes one from nothing (section 3.3).
 - **The worker's log** has one line at each update's end: the base's token and remote, the heads it moved from and to, each step's time, and how it ended; and one at the start saying how copies go (section 4).
 
 ## 7. Later
