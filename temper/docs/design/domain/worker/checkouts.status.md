@@ -37,4 +37,4 @@ saved start overtaken by a repair remains deferred (`../forge/README.md`, sectio
   (`../../draft/warm-bases.md`, section 7). [in flight: change 41710]
 - **Not yet:** 1 and 4: a run's repository whose remote has a base is reset
   or made from nothing at each hold, never copied from its base, and its count
-  starts at 0 (`checkouts-prepare.md`, 1.1). [in flight: change 41717]
+  starts at 0 (`checkouts-prepare.md`, 1.1). [in flight: change 41720]
