@@ -298,8 +298,8 @@ start afresh. Staging is made again at dev's build for each drill
     comments may change and a declaration no row is read by may go; a
     family whose version moved passes where the guard names that move
     with the section designing how dev.fabrig.ai's store gets there: the
-    openings' family, 1 to 2, whose rows of 1 are read by their head
-    alone and cleared at the next start (jig's
+    openings' family, 1 or 2 to 3, whose rows of 1 and 2 are read by their
+    head alone and cleared at the next start (jig's
     `protocol/store/records.md`, 3, *The workers' openings*).
   - **Inventory:** each family the sets declare is kept at each build,
     or is new since it; a family that was stored at a build and is
