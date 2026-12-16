@@ -72,6 +72,7 @@ fn a_named_job_restored_through_adopt_returns_only_to_its_worker_on_busy() {
     h.step(adopt);
     let hello = Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 1,
