@@ -106,6 +106,8 @@ the worker's root directory     workers[].root
 │   └── <repository>/           a repository's work tree, side by side with the others; its .git the run's (4.13)
 ├── gitdirs/<token>/<repository>/  the worker's git directory of that work tree, bare (4.2)
 ├── stores/<token>/             a repository's store, bare, named by the store's token in decimal (4.11), kept across starts
+├── bases/<token>/              a repository's base, named by its store's token, kept across starts (git-bases.md)
+├── warming/<token>/            a base being updated, moved into `bases` once whole (git-bases.md)
 ├── making/<m>/                 a store being made, moved into `stores` once whole (4.11)
 ├── trash/<n>/                  what Make set aside, emptied by the sweep
 ├── home/                       git's HOME: empty, private
@@ -140,7 +142,10 @@ the worker's root directory     workers[].root
   (`../domain/worker/checkouts.md`), while what must survive is never on
   the worker (`../domain/worker/README.md`, section 1). A store half made
   when the worker stopped is in `making`, and goes with it; git's `HOME`
-  must be empty. It never touches `agent/`, which the
+  must be empty. `bases` stays too, made where absent, and `warming`
+  goes as `making` does: the start keeps each base that reads whole,
+  sets aside any other, and then probes how copies go
+  (`git-bases.md`, sections 4 and 5). It never touches `agent/`, which the
   worker's start writes before its loop and no operation of the
   component's names.
 - **What it depends on:** `skein-lib`, `skein-io` and the checkout's

@@ -26,6 +26,8 @@ tested. What is open is listed in section 10.
     evidence, smith's record of the delivery's reply (section 2);
   - **beside a grant:** a git identity's value, one secret in jig's
     credential grant (section 6);
+  - **up, in the hello:** the bases the worker keeps, each by its
+    remote and head (`../domain/worker/bases.md`, section 6);
   - **up and down, an ask and its answer** (jig's
     `domain/hosts/hub.md`, 10): a run's goal's reds, asked as its checks
     start, and a check's results, reported as it ends, `Ask` and
@@ -77,6 +79,7 @@ worker's root      Event::Assign { assignment, items }                  Request:
 | what it saved | an answer's `work.saved` | up | `Saved` | `Parts.saved` | `wire::Work.saved` |
 | a failed preparation | a failed answer's `unprepared`, `permanent`'s `resource` | up | `Preparation` | `Parts.preparation` | `wire::Preparation` |
 | a git identity's value | a grant's `value`, from the application's table | down | `Identity` | the identities' table | the worker's identities' table |
+| the bases the worker keeps | the hello's `application` | up | `Bases`, each a `Base`: the remote and the head; at most 256, the most recently warmed first | the worker's bases, for its warm jobs' catch-up (`../draft/warm-bases.md`, 5.1) | the checkout's bases (`../domain/worker/bases.md`, section 6) |
 | a delivery's evidence | an assignment's `answered` calls: a delivery answer's `evidence` | down | smith's channel record of the delivery's reply | opaque | the worker's routing |
 
 - **The routing encodes and decodes** with `temper-protocol-worker-wire`,
@@ -95,7 +98,7 @@ worker's root      Event::Assign { assignment, items }                  Request:
   in `temper-protocol-worker-wire`, covers every encoding of temper's
   carried on the channel: the workspace items with per-repository
   saved-work branches, the left and saved work, the preparation, a job's
-  spec and a git identity's value. A delivery's evidence is smith's
+  spec, a git identity's value and the hello's bases. A delivery's evidence is smith's
   record, under `smith-channel`'s version.
 - **Checked at the opening.** The services give both channel components
   its `Spoken` statement as they make them, and a worker whose layout

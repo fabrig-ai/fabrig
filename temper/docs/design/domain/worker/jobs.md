@@ -16,6 +16,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
 | 8, publish ways | the batch's files over the pinned home landing tip, created at one new branch outside the managed prefix (`../forge/change/written.md`, 4) | the write request of kind 7; the scoped workspace names the pinned base and the absent target | the commit published, or a definite name collision; an uncertain write is reconciled, not retried as a collision |
 | 9, trial | a flake's trials: the repository's `trial` hook run once per trial at a pinned commit, a fresh process each (`../finding-proofs.md`, 11) | the repository, the pinned commit, the finding and its claim's number, the flake's source and ids, and the trials still to run | the trials passed, the CPU they spent in milliseconds, and how it ended: the trials all passed, a trial failed (its number and log), a trial couldn't run here (its words), or the job's time ran short |
 | 10, land | a change's landing with no pull request (`../forge/change/direct.md`, 3 and 4): a member combined onto its landing branch's tip as temper's merge train combines one (`../landing-prepare.md`, 1.2), or a landing's proved prefix taken as it is, pushed to the landing branch as a fast-forward, leased on that tip | the repository, the landing branch and its expected tip, and either the member (its change, head, messages and `combine`, whether to take its head's trailers, and the branch's upstream's tip) or the commit to push | landed, with the commit pushed; a conflict, with its files; or stale, the branch not at the tip given |
+| 11, warm | a repository's base brought to its landing branch's head by the head's `warm` hook (`bases.md`) | the repository, its landing branch and the head | the head warmed, or that the head holds no hook |
 
 ## 1. Job declarations, commands and delivery
 
@@ -26,7 +27,7 @@ smith's agent processes, and declares in its hello the kinds it runs:
   result's bytes and its longest deadline. Prepare and key are the first
   two, by the table, merge the third, close the fourth, finish the
   fifth, head the sixth and write the seventh, publish ways the eighth,
-  trial the ninth, land the tenth; a worker
+  trial the ninth, land the tenth, warm the eleventh; a worker
   declares a kind only once it is built, and none before. A kind's
   meaning to a worker is fixed by its number: a change of it is a new
   kind, so a job is never placed on a worker of a build that reads it
@@ -406,6 +407,49 @@ smith's agent processes, and declares in its hello the kinds it runs:
   `unrun`. Its bounds: a spec of 65,536 bytes, a result of 4,096 and a
   deadline of the hooks' ceiling, the deployment's
   `forge.hook_timeout_max_ms` (`../landing-settings.md`, 1.1).
+- **The warm kind,** kind 11, verb `warm`, not delivering, temper's own:
+  a repository's base brought to its landing branch's head (`bases.md`).
+  Its spec's command is empty. Its request is the worker wire's
+  `WarmRequest`: the repository's name and its landing branch, each at
+  most 1,024 bytes, and the head. Its items hold that one repository
+  alone, by that name, read-only, its start the head as a commit, with no
+  saved work, admission or copy, and neither documents nor files;
+  anything else is refused as invalid, naming why, and so is a deadline
+  past its bound. It holds no workspace of the cache: its item gives the
+  base's update its remote, program, identity and account (`bases.md`,
+  3.1), and the identity's credential reaches the update's fetches alone.
+  - **Its run:** the checkout's update brings the base to the head's
+    contents (`bases.md`, 3.2, steps 1 to 5), a head without the hook
+    ending the job there. Otherwise the worker finds and checks
+    `.temper/hooks/warm` in `warming/<token>/tree` and reads its time,
+    the `[warm]` table's or the ceiling the items carry, as
+    `../../protocol/hooks.md`, 2.2, 2.3 and 4.4 say. It runs the hook
+    only where what is left of the job's deadline covers that time and
+    600 seconds for the update's end, and runs it as
+    `../../protocol/hooks.md`, 2.4 says: its argument list the hook's
+    path, then `warm`; its directory the tree; its environment the
+    agents' own (`../../protocol/configuration/worker.md`, section 1)
+    with `HOME` and `TMPDIR` the base's `home/`, and nothing added, no
+    credential and no token. Its output is the job's (`output.md`). The
+    worker kills its group at its time, at the job's cancel or deadline,
+    or as the worker aborts, and reaps it before the update goes on. Exit
+    0: the checkout checks the tree, packs and puts the base in place
+    (`bases.md`, 3.2, steps 7 to 9); any other end sets the update aside.
+  - **Its result** is the worker wire's `WarmResult`: `warmed`, with the
+    head, or `no_hook`. A hook refused, a fault of `config.toml`, a
+    hook's exit other than 0 or its signal, its time, a deadline that
+    leaves it no room, or tracked files the check finds changed fail the
+    job as the command's failure, its tail naming the hook and why, as
+    ``hook `.temper/hooks/warm`: ran past its 3600 s`` or ``hook
+    `.temper/hooks/warm`: left tracked files changed: Cargo.lock``. A
+    step of the update that fails, or an update the checkout refuses at
+    its entrance, fails the job as a preparation that failed, naming the
+    step (section 4). Either way the base stays at its previous head,
+    and the job is tried again within its tries.
+  - **Its bounds:** a spec of 4,096 bytes, a result of 512 and a
+    deadline of the hooks' deadline limit, 86,400 seconds, plus 3,600
+    for the update's own steps; an engine gives each warm job the
+    project's ceiling plus those 3,600 seconds.
 
 ## 3. Writing the spec and bounding the request
 

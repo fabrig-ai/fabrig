@@ -235,6 +235,7 @@ forge, temper adds:
   - `domain/worker/checkouts-prepare.md`: checkout preparation, starting points and failure diagnostics.
   - `domain/worker/checkouts-push.md`: delivery, saving and their open questions.
   - `domain/worker/jobs.md`: job kinds, commands and failure diagnostics.
+  - `domain/worker/bases.md`: a repository's base, its updates by the warm job, its copies, a restart and what the worker tells of it.
   - `domain/worker/output.md`: a job's processes' output, its chunks and its bounds.
   - `testing/README.md`: the testing overview, neighbours and layout.
   - `testing/tiers.md`: temper's testing tiers and their open work.
@@ -281,6 +282,7 @@ forge, temper adds:
   - `protocol/store-restart.md`: the store's restart and restore protocol.
   - `protocol/git.md`: git invocation mechanics, processes and testing.
   - `protocol/git-operations.md`: the checkout's git operations.
+  - `protocol/git-bases.md`: a repository's base: its git and file operations, its `head`, the start's probe of how copies go.
   - `protocol/temper-dir.md`: what temper reads of a repository's `.temper/` and the judgement it makes of it.
   - `protocol/way-file.md`: a way's file, its recipes, the stock ways' files and their checks.
   - `protocol/ways-toml.md`: project defaults, gate recipes and the chat's recipe.
