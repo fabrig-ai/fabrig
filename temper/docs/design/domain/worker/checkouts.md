@@ -18,6 +18,10 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
   its prepare as transient. A cached checkout is reused only if it holds
   exactly the repositories named, by directory and remote, and is reset
   to the assignment's starting point: nothing local is authoritative.
+  A run's repository whose remote has a base is not reset but copied
+  afresh from the base at each hold, as in a new one
+  (`checkouts-prepare.md`, 1.1), so the workstream's own build outputs go
+  with the old copy.
   One that a killed or broken git may have damaged is not trusted, and is
   rebuilt from an empty directory, as a new one is. The cache holds a
   fixed number of checkouts; once they are all made, a new workstream
@@ -99,11 +103,7 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
     merge a run made itself reaches the branch as its files alone.
   - **A checkout made with one directory**, before the worker kept two,
     is set aside at the worker's start with every workspace
-    (`../../protocol/git.md`, section 2); where a deployment keeps its
-    workspaces across a restart (`checkouts.status.md`), the first hold
-    gives it a worker's directory made afresh from its store, and its
-    `.git` becomes the run's, never read, nothing in it trusted, so
-    nothing in it cleaned.
+    (`../../protocol/git.md`, section 2).
   - **What the fence closes:** a confined attempt's reach grants the run's git the
     objects it borrows, read-only, and nothing else of the worker's
     directory or the store (`reach.md`, section 2), so a run's command
@@ -125,7 +125,8 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
   it, from 0 when it is made and at the worker's start. A repository's
   count is its worker's git directory's: it stays with the clone while
   the workspace is reused or kept, and starts at 0 again when the
-  workspace is made again. A store is due at 25, and so is a
+  workspace is made again, or at its base's count when it is copied from
+  its base, whose packs it copies (`checkouts-prepare.md`, 1.1). A store is due at 25, and so is a
   repository: half the 50 packs past which a `Pack` repacks
   (`../../protocol/git-operations.md`, 1.14), so a place holds about 75 packs at
   most between two counts. A prepare, a run's or a job's, that would end
@@ -224,7 +225,7 @@ Preparing a checkout is in [`checkouts-prepare.md`](checkouts-prepare.md); pushi
     key, oldest first.
   - **Taken up by a saved start of its workstream** whose fetched saved
     commit is, for every repository, the one its mark names: the hold
-    keeps the trees as they are, with no make, clone or checkout, its
+    keeps the trees as they are, with no make, clone, copy or checkout, its
     start and head that commit and its pushed baseline fetched as a saved
     start's is. Any other start of that workstream, or a saved commit
     that differs, makes the workspace again from empty, as a saved start
@@ -326,20 +327,11 @@ Pushing's open questions are in [`checkouts-push.md`](checkouts-push.md), sectio
 - **File contents fetched once per checkout.** A check out's or a merge's
   lazy fetch writes into its checkout's worker's directory, not the store, so two
   checkouts of one repository each fetch the contents they check out, and a
-  checkout made again from an empty directory fetches them again. Measured
+  checkout made again from an empty directory fetches them again; one
+  copied from its base carries what the base's git directory holds
+  (`../../protocol/git-bases.md`, 2.9), and fetches only what its start adds. Measured
   on one deployment's forge, a blob-less store's clone took 2.3 s and 50 MB
   where a full one took 17.4 s and 198 MB (2026-11-12). Default: so; a
   store that keeps the contents its checkouts fetched, if a deployment
   shows the repeated fetches. A store made full before stores were
   blob-less stays whole, its later fetches blob-less.
-- **A workspace kept past its workstream.** The cache is keyed by workstream,
-  so a new one starts from an empty directory and every file is new to a
-  build, though its history is the store's. Keyed by repository, it could
-  keep a working tree across workstreams and a restart. The default stays
-  per workstream: a confined assignment does not make a reused workspace
-  safe to pass to another workstream whose fetch or push uses another
-  identity (`../../protocol/git-later.md`, section 1). The reuse departure
-  for one trusted person's work in `checkouts.status.md`
-  considers only the least recently used, and after a restart only the one a
-  first hold takes, since nothing says which workstream held which. So a
-  clone another workstream wanted can be made again, wasteful and never wrong.

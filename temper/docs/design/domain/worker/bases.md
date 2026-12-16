@@ -1,6 +1,6 @@
 # A repository's base
 
-The checkout child domain keeps, for each repository whose landing branch's head holds a `warm` hook (`../../protocol/hooks.md`, 4.4), a base: a work tree at that head with what the hook built in it, which a warm job brings to each new head (`jobs.md`, 2, kind 11). This document holds the base as the checkout keeps it: what it is and where it sits, how an update is admitted, runs and ends, how its copies go, what a restart finds and what the worker tells of it. Its git and file operations are `../../protocol/git-bases.md`'s. It builds `../../draft/warm-bases.md`, sections 3, 5.2 and 6.3; workspaces copied from a base are that draft's section 6.
+The checkout child domain keeps, for each repository whose landing branch's head holds a `warm` hook (`../../protocol/hooks.md`, 4.4), a base: a work tree at that head with what the hook built in it, which a warm job brings to each new head (`jobs.md`, 2, kind 11). This document holds the base as the checkout keeps it: what it is and where it sits, how an update is admitted, runs and ends, how its copies go, what a restart finds and what the worker tells of it. Its git and file operations are `../../protocol/git-bases.md`'s. It builds `../../draft/warm-bases.md`, sections 3, 5.2, 6.2 and 6.3; a run's repository copied from its base is `checkouts-prepare.md`, 1.1.
 
 ## 1. In one page
 
@@ -8,6 +8,7 @@ The checkout child domain keeps, for each repository whose landing branch's head
 - **Brought to each head by an update** (section 3), one at a time per base: the update builds the new base in `warming/<token>`, runs the hook there, checks the tree and puts it in place whole with two moves, so `bases/<token>` is always one whole base at one head, or nothing.
 - **A head without the hook retires the base,** and costs a fetch and one read of the head's tree, never a copy.
 - **Copies clone where the root can,** `cp -a --reflink=always`, and copy bytes where it can't, `cp -a --reflink=never`, as the start's probe found (section 4).
+- **Copied into each run's workspace** (`checkouts-prepare.md`, 1.1), in order with its updates' moves: no move while a copy reads it, no copy while a move waits or runs (4.1).
 - **Kept across starts,** each read again at the start and set aside where it doesn't read whole (section 5).
 - **Told:** the hello names each base by its remote and head, the worker's log each update's steps, and the warm job's answer the head warmed (section 6).
 - **No confined run is granted it** (`reach.md`, section 2); the hook that builds it is landed code run unconfined in the worker's account (`../../protocol/hooks.md`, 2.4).
@@ -47,14 +48,14 @@ Each is one operation of `../../protocol/git-bases.md`, under its deadline, the 
 6. **The hook,** the job's: the update is ready, and the warm job finds, checks and runs `.temper/hooks/warm` in `warming/<token>/tree` (`jobs.md`, 2, kind 11), then tells the checkout how it ended.
 7. **Check:** the index is refreshed with git's whole check, then the tracked files that differ from the head are listed. Any is the hook's fault, and fails the update. So a base's index matches its tree by git's whole check, and its tracked files are exactly its head's.
 8. **Pack** the base's git directory where its count is due, and its store where the store's is (section 2), as a prepare packs (`checkouts.md`, section 4): a `Pack`'s fault fails nothing.
-9. **Place:** `head` is written, then `bases/<token>` moved to `trash` and `warming/<token>` moved to `bases/<token>`; the first warm has only the second move.
+9. **Place:** once no copy reads the base (4.1), `head` is written, then `bases/<token>` moved to `trash` and `warming/<token>` moved to `bases/<token>`; the first warm has only the second move.
 
 Why the head's tree is read before the copy, where the draft copies first (`../../draft/warm-bases.md`, 5.2): every move of every repository's landing branch sends each worker a warm job, hook or none (5.1), and the draft costs one without a hook at a fetch and one read of a tree. Reading it first keeps that cost, and keeps a byte copy's whole size out of it. The hook's presence read in the tree and in the checked-out files is one answer, since the check out writes the tree exactly (`../../protocol/hooks.md`, 4.4).
 
 ### 3.3 How it ends
 
 - **Warmed:** the second move is the update's end. Before it the base is the old one; after it, the new one, at the head the job's answer names.
-- **No hook:** the base retired, if there was one, nothing in `warming`.
+- **No hook:** the base retired, if there was one, once no copy reads it (4.1), nothing in `warming`.
 - **Discarded:** any step that fails before the moves, a hook refused or failed or past its time, a check that finds a tracked file changed, an abort, or the job's deadline or cancel, moves `warming/<token>` to `trash` and leaves the base as it was; the job fails, naming the step or the hook. A refusal at the entrance touches nothing.
 - **The moves are never cut:** an abort while they run lets them settle, and the update is answered as they ended, as a push is (`checkouts-push.md`, section 7). A place that fails leaves the base unknown: the cache forgets it, `Retire` sets aside whatever of `bases/<token>` and `warming/<token>` is there, and the next update makes one from nothing.
 - **A stop or a crash** leaves `warming/<token>` for the next start to set aside (section 5); one between the two moves leaves no base, and the next update makes one from nothing.
@@ -62,10 +63,21 @@ Why the head's tree is read before the copy, where the draft copies first (`../.
 
 ## 4. Copies: by clone or by bytes
 
-- **Known at the start:** the git component clones a file within the worker's root at its start and hands the checkout its answer, clone or bytes and why, which the worker's log says once (`../../protocol/git-bases.md`, section 4). The checkout names that answer in each `Copy`.
-- **Where the root clones,** each copy is the machine's `cp -a --reflink=always`: seconds for fabrig's base, and almost no space until a run writes. A clone that fails there fails the update, the base staying where it was and the log saying why, so a fault never quietly costs a byte copy's space.
-- **Where it can't,** each copy is `cp -a --reflink=never`, a copy of every byte. It is still warm: `cp -a` keeps each file's mode and mtime, so a build finds the hook's outputs fresh, at the cost of the whole tree in time and space at each update.
+- **Two kinds of copy:** an update's, `Copy`, of `bases/<token>` into `warming/<token>` (3.2), and a run's, `CopyBase`, of its tree, index and objects into a workspace (`checkouts-prepare.md`, 1.1; `../../protocol/git-bases.md`, 2.9).
+- **Known at the start:** the git component clones a file within the worker's root at its start and hands the checkout its answer, clone or bytes and why, which the worker's log says once (`../../protocol/git-bases.md`, section 4). The checkout names that answer in each copy.
+- **Where the root clones,** each copy is the machine's `cp -a --reflink=always`: seconds for fabrig's base, and almost no space until a run writes. A clone that fails there fails the update, the base staying where it was, or makes a run's repository from nothing (`checkouts-prepare.md`, 1.1), the log saying why either way, so a fault never quietly costs a byte copy's space.
+- **Where it can't,** each copy is `cp -a --reflink=never`, a copy of every byte. It is still warm: `cp -a` keeps each file's mode and mtime, so a build finds the hook's outputs fresh, at the cost of the whole tree in time and space at each update and each workspace's copy. A deployment whose disk copies fabrig's base slower than the disk's deadline, `checkout.local_timeout_ms`, raises it.
 - **Never `--reflink=auto`,** which falls back to bytes file by file without a word: on a root that clones, a fault would then cost a byte copy unseen.
+
+### 4.1 Copies and moves in order
+
+The checkout starts every copy of a base itself, so it knows which are reading each base, and orders them with the update's moves of `bases/<token>`, its `Place` and its `Retire` (3.2, 3.3), so that no copy reads a base half moved and no workspace holds half of two heads:
+
+- **A move waits for the copies in flight:** an update that reaches `Place` or `Retire` while a run's `CopyBase` of the base is in flight asks it once the last one has ended. Its `Copy` of the base, at the update's start, reads it as a run's copy does and needs no wait: neither moves it.
+- **A copy waits for a move:** a run's copy asked while a move of its base waits or runs waits, with no operation in flight, until the move ends, then copies the base then in place at its head then, or, with none left, makes the repository from nothing (`checkouts-prepare.md`, 1.1). New copies never pass a waiting move, so a stream of holds can't hold an update back for ever.
+- **Each wait counts against its operation's deadline,** fixed when the wait begins, the disk's for each (`checkouts.md`, section 6), and the operation is asked with it once the wait ends. One whose deadline has passed by then is never asked: a `Place` ends its update discarded, the base as it was; a `Retire` leaves the base to the next update; a copy is a copy that failed. Copies in flight were asked before the move and end by their own deadlines, so a move waits at most one disk deadline: seconds where the root clones.
+- **An abort or a release** ends a waiting copy's prepare aborted at once, as a prepare waiting for another's store does (`checkouts.md`, section 7), and a waiting `Place`'s update discarded. The moves themselves are never cut (3.3).
+- **No file lock:** only a reader outside the worker needs one, CI's (`../../draft/warm-bases.md`, section 9).
 
 ## 5. Across a restart
 
@@ -80,4 +92,4 @@ Why the head's tree is read before the copy, where the draft copies first (`../.
 
 ## 7. Later
 
-- Workspaces made from a base, and CI reading it, are the draft's (`../../draft/warm-bases.md`, sections 6 and 9); a base per goal branch, skein's files cloning each file, and the rest are its section 11.
+- CI reading a base is the draft's (`../../draft/warm-bases.md`, section 9); a base per goal branch, jobs' checkouts copied from a base, skein's files cloning each file, and the rest are its section 11.

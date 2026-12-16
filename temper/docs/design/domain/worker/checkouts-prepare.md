@@ -14,6 +14,20 @@ This document holds checkout preparation, its starting points and failure diagno
   needs before then are made by the engine, as effects (../forge/branches.md
   ).
 
+### 1.1 A repository copied from its base
+
+A run's repository whose remote has a base (`bases.md`) starts from a copy of it, so a build finds the hook's outputs fresh and recompiles only what its start changes (`../../draft/warm-bases.md`, sections 6 and 7):
+
+- **Copied where it would be made:** where the hold would `Clone` the repository, after the workspace's `Make` or in a workstream's cached workspace alike, it asks `CopyBase` with the base's head and the start's answer, clone or bytes (`../../protocol/git-bases.md`, 2.9; `bases.md`, section 4). The prepare then fetches as today, and its start's check out is `CheckOut` with `copied_index`, `clean` and `keep_ignored` (`../../protocol/git-bases.md`, 2.10): git's stat check reduced for it alone, untracked files removed, a saved start's too, ignored ones kept, then the index refreshed with git's whole check. A hold's repositories are each copied or cloned as their own remote allows.
+- **Which bases:** a base the cache holds when the repository's turn comes, its update put in place whole (`bases.md`, 3.3). A remote with none, or whose first warm hasn't ended, is cloned as today.
+- **Afresh at each hold:** a workstream's later run copies its repository again where today it resets its cached one, `CopyBase` setting the old one aside, so nothing ignored crosses holds; the compile cache, where a deployment has one, serves what the workstream built already. A chat's copy (`../copies/README.md`, 3) is copied when first made, and its later turns take its workspace as today, its build outputs outliving a turn.
+- **A run's alone:** the spec says whether its repositories may be copied, which the worker sets for a run's prepare and never for a job's: a job's checkout is made as today (`../../draft/warm-bases.md`, section 11).
+- **A copy that fails makes the repository from nothing,** in the same hold, for any fault but the hold's abort or release: `CopyBase` has set its directories aside, `Clone` makes them, and the prepare goes on as today's, its check out unreduced. The worker's log has a line for it, as 12.3 has for a failed prepare, its detail 12.1's with the stage `copy`: `<binary> worker: run <run> attempt <attempt> copy failed, cloned: <detail>`. So where the root clones, a fault costs a build from nothing, told, and never a byte copy's space (`bases.md`, section 4).
+- **In order with the base's updates** (`bases.md`, 4.1): the copy holds the base while it runs, and one asked while an update's move of the base waits or runs waits, its wait counted against its deadline; a base gone once the move ends leaves the repository to `Clone`.
+- **Its count** of packing (`checkouts.md`, section 4) starts at its base's, whose packs it copied.
+- **Every later check out of the repository in the hold keeps ignored files** (`../../protocol/git-bases.md`, 2.10): a merge's base and its merged head checked out (sections 8 and 9), a design delivery's: the hold is one workstream's, its ignored files the base's or its own build's, and its next hold copies afresh.
+- **A kept workspace stays as it is:** one kept or held for its run is taken up as `checkouts.md`, section 26 has it, with no copy, and its later check outs are as today's.
+
 ## 2. The landing pin
 
 - **The landing pin.** A repository whose item names a landing branch
@@ -209,7 +223,7 @@ stored format changes; the worker's line and serve's print it escaped
 ```
 
 - **`<stage>`:** the step the prepare was in, in the words it has always had
-  (`make`, `store`, `clone`, `fetch`, `check out`, `fetch landing`,
+  (`make`, `store`, `clone`, `copy`, `fetch`, `check out`, `fetch landing`,
   `fetch counts`, `merge`, `check out merged`, a job's `fetch member` and the rest;
   `hold.rs`, `preparation_detail`). A step that checks reds files fails
   nothing and has no detail.
