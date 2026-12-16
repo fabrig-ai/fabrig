@@ -51,9 +51,11 @@ In this order, the stock four first:
 
 - **Its files** are `../draft/ways-gallery.md`'s, as this build reads
   them:
-  - `docs-fast-lane`: `.temper/ways.toml` offering `change` and
-    `milestone`, its default the first, its rule written `sets = ["docs"]` with `unless_only =
-    true` (`ways-toml.md`, 1); the two ways' files with `ci` left out of
+  - `docs-fast-lane`: `.temper/ways.toml` offering `land`, `change` and
+    `milestone`, its default `change`, the first that is no landing
+    exit, its rule written `sets = ["docs"]` with `unless_only =
+    true` (`ways-toml.md`, 1); Land is offered since Milestone hands in
+    a chat's code through it (`way-file.md`, 4.4 and 8); the three ways' files with `ci` left out of
     their landings into `base`, so they take the default's `false`, and
     with no `max_verdicts` on Change's review, as the draft's file has
     none: it stays uncapped and shares the floor's rule 1 as an uncapped
@@ -69,7 +71,9 @@ In this order, the stock four first:
     asking two owners of a change touching it (`ways-toml.md`, 1), so
     that changing it is a change to `.temper/` an owner signs off
     (`../domain/forge/temper-dir.md`, 5); no setting holds a path set
-    (`configuration/settings-kinds.md`, 1).
+    (`configuration/settings-kinds.md`, 1). It offers `land`, `change`
+    and `milestone`, the three the stock's files, Land since Milestone
+    hands in a chat's code through it (`way-file.md`, 4.4 and 8).
   - `second-opinion`: its way's file and its own charter,
     `.temper/charters/data-safety-reviewer.md`, whole.
   - `standing-triage`: the grant's lines, `Ways: change,
@@ -186,7 +190,9 @@ Focused, with fuzzy where it says.
   - `milestone`: a goal's change into its branch, then the branch
     landing whole.
   - `docs-fast-lane`: a change touching only documentation landing with
-    no CI, one touching a source file waiting for it.
+    no CI, one touching a source file waiting for it. Its files differ
+    from the stock's only as 2 says: `ci` left out of each landing into
+    `base`, and no `max_verdicts` on Change's review.
   - `sensitive-paths`: a change touching `auth/` waiting for two owners,
     one that doesn't landing without.
   - `standing-triage`: a role with the grant starting `change`, its

@@ -246,7 +246,7 @@ fn a_way_row_describes_its_exit_and_derives_its_chat_preview() {
     for (name, exit, takes, next, words) in [
         (b"land".as_slice(), Some(CopyExitKind::Landing), [Diff].as_slice(), Step::Produce, b"it makes".as_slice()),
         (b"change", Some(CopyExitKind::Delegate), [Words, Documents].as_slice(), Step::Produce, b"build"),
-        (b"goal", Some(CopyExitKind::Delegate), [Words, Documents].as_slice(), Step::Plan, b"plan"),
+        (b"goal", Some(CopyExitKind::Delegate), [Diff, Words, Documents].as_slice(), Step::Plan, b"plan"),
         (b"careful-newcomer", None, [].as_slice(), Step::Produce, b"build"),
     ] {
         let way = fixture(name);
@@ -336,14 +336,18 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                     assert_eq!(row.path.as_ref(), Some(&expected), "{:?}", way.name);
                 }
                 GalleryKind::Defaults => {
-                    let base =
-                        [b".temper/ways.toml".as_slice(), b".temper/ways/change.toml", b".temper/ways/milestone.toml"];
+                    let base = [
+                        b".temper/ways.toml".as_slice(),
+                        b".temper/ways/land.toml",
+                        b".temper/ways/change.toml",
+                        b".temper/ways/milestone.toml",
+                    ];
                     if row.name.as_ref() == b"sensitive-paths" {
                         assert_eq!(files, base);
                     } else {
                         assert_eq!(row.name.as_ref(), b"docs-fast-lane");
-                        let [manifest, change, milestone] = base;
-                        assert_eq!(files, [manifest, change, milestone, b".temper/landing.toml"]);
+                        let [manifest, land, change, milestone] = base;
+                        assert_eq!(files, [manifest, land, change, milestone, b".temper/landing.toml"]);
                     }
                     let path = row.path.as_ref().expect("defaults shown on their first offered way");
                     let mut builds = false;
@@ -351,6 +355,7 @@ fn gallery_rows_draw_ways_and_list_the_other_entries() {
                         builds |= stop.step == ways::Step::Produce;
                     }
                     assert!(builds);
+                    assert_eq!(path.stops[2].words.as_ref(), b"you accept", "Land is the first accompanying offer");
                 }
                 GalleryKind::Floor => panic!("no floor-only example in this gallery"),
                 GalleryKind::Grant => {

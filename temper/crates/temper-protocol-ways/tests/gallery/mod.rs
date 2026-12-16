@@ -23,13 +23,19 @@ fn gallery_has_ordered_unique_names_and_complete_entries() {
             "docs-fast-lane",
             Defaults,
             None,
-            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml", ".temper/landing.toml"],
+            &[
+                ".temper/ways.toml",
+                ".temper/ways/land.toml",
+                ".temper/ways/change.toml",
+                ".temper/ways/milestone.toml",
+                ".temper/landing.toml",
+            ],
         ),
         (
             "sensitive-paths",
             Defaults,
             None,
-            &[".temper/ways.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml"],
+            &[".temper/ways.toml", ".temper/ways/land.toml", ".temper/ways/change.toml", ".temper/ways/milestone.toml"],
         ),
         (
             "second-opinion",

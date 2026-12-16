@@ -78,6 +78,10 @@ const ENTRIES: &[GalleryEntry] = &[
             files: &[
                 GalleryFile { path: b".temper/ways.toml", text: include_bytes!("gallery/docs-fast-lane/ways.toml") },
                 GalleryFile {
+                    path: b".temper/ways/land.toml",
+                    text: include_bytes!("gallery/docs-fast-lane/land.toml"),
+                },
+                GalleryFile {
                     path: b".temper/ways/change.toml",
                     text: include_bytes!("gallery/docs-fast-lane/change.toml"),
                 },
@@ -98,6 +102,7 @@ const ENTRIES: &[GalleryEntry] = &[
             needs: None,
             files: &[
                 GalleryFile { path: b".temper/ways.toml", text: include_bytes!("gallery/sensitive-paths.toml") },
+                GalleryFile { path: b".temper/ways/land.toml", text: STOCK_LAND.text },
                 GalleryFile { path: b".temper/ways/change.toml", text: CHANGE },
                 GalleryFile { path: b".temper/ways/milestone.toml", text: MILESTONE },
             ],
@@ -194,7 +199,7 @@ fn taking(entry: &GalleryEntry, out: &mut Writer) -> Result<(), Overflow> {
             out.put(b"\n```\n")?;
         }
         GalleryKind::Defaults => {
-            out.put(b"\nWrite these defaults in `.temper/ways.toml` in the project's home and land them with the two way files above.\n")?;
+            out.put(b"\nWrite these defaults in `.temper/ways.toml` in the project's home and land them with the way files above.\n")?;
             for file in entry.files {
                 if file.path == b".temper/landing.toml" {
                     out.put(b"Land `.temper/landing.toml` beside `.temper/ways.toml`.\n")?;

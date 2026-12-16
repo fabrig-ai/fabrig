@@ -51,7 +51,7 @@ moves running work to its way's newest revision. What a start does is
   gathering task, never the branch to land into. Source refusals are
   `../../domain/forge/change/opened.md`, 2's. A start without code where
   it is required is refused, ``way `land` lands code you hand in: give
-  --from BRANCH``; code where the way takes none, ``way `milestone` takes
+  --from BRANCH``; code where the way takes none, ``way `change` takes
   no code: leave out --from``.
 - **`--repository`** is needed where the project has more than one
   writable repository and the way's start holds a branch or makes a
@@ -133,6 +133,20 @@ moves running work to its way's newest revision. What a start does is
   `offer = ["NAME"]` where there is none, else NAME appended to the
   array, every other byte kept. It prints each path written and its
   bytes.
+- **With Land where it hands in code:** a delegate exit taking `diff`,
+  the stock's `goal` and `milestone` among them
+  (`../../protocol/way-file.md`, 8), lands its code through a landing
+  exit `ways.toml` offers, and a tree offering none is refused
+  (`../../protocol/way-file.md`, 4.4). So where NAME is such a way and
+  `offer`, NAME named, would name no landing exit, `way copy` also
+  writes the gallery's `land` into `.temper/ways/land.toml`, kept where
+  the file is already there, and names `land` in `offer` before NAME:
+  a new `ways.toml` holds `offer = ["land", "NAME"]`. The copy then
+  judges with no fault. A batch on How work runs is not helped: one
+  adding Goal without Land, or removing Land while Goal is offered,
+  shows the check's fault under its row, as any fault shows. Free
+  Ekanayaka decided it, 2026-12-16, over relaxing the check or refusing
+  the copy until Land is offered.
 - **Refused, writing nothing,** in this order: a name the gallery lacks,
   naming the ways this build holds, ``temper ctl: the gallery has no way
   named fast; its ways: land, change, goal,
@@ -216,7 +230,10 @@ temper's world.
   `ways.toml`, over an existing way's file, and a charter file already
   there kept; each built way of the gallery copied into an empty
   directory and judged with no fault, an entry's own charter written
-  from the gallery; a name the gallery lacks, an entry that is no way
+  from the gallery; `goal` into an empty directory writing `land.toml`
+  and `offer = ["land", "goal"]`, `milestone` beside a `ways.toml`
+  offering `change` alone appending `land` then `milestone`, and beside
+  one already offering `land` writing no `land.toml`; a name the gallery lacks, an entry that is no way
   and a held way, each refused in its words, writing nothing.
 - **`way update`,** moved and refused.
 - **`task show`,** text and `--json`: a root of a way's work, with a

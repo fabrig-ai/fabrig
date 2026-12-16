@@ -122,7 +122,7 @@ are `../../client/ctl/ways.md`.
   offers change, goal, milestone``, no default (above), or a landing
   exit with no `from`, ``way `land` lands code you hand in: give --from BRANCH``;
   code on a
-  way taking neither `branch` nor `diff`, ``way `milestone` takes no code:
+  way taking neither `branch` nor `diff`, ``way `change` takes no code:
   leave out --from``; the source refusals of `../forge/change/opened.md`, 2; a way that doesn't resolve (4); an input its start can't
   take: `repository` where the start recipe holds no branch and is no
   change, ``--repository: way `milestone` starts with a gathering, which

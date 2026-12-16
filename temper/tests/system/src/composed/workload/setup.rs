@@ -217,14 +217,15 @@ pub(super) fn landing_files(world: &mut World, silent: bool) {
 
 pub(super) fn ways(world: &mut World) {
     use super::super::work_start as ways;
-    let milestone = ways::stock_way_text(b"milestone");
-    let train = ways::stock_way_text(b"goal")
+    use temper_engine_domain_world::starting::words_documents_way;
+    let milestone = words_documents_way(b"milestone");
+    let train = words_documents_way(b"goal")
         .replace("into = \"parent\"", "into = \"base\"")
         .replace("producer = \"build\"", "producer = \"build\"\ngates = []");
     ways::project_ways(
         world,
         b"offer = ['train', 'milestone']\n[defaults]\ncombine = { other = 'merge' }\n",
-        &[("train", &train), ("milestone", milestone)],
+        &[("train", &train), ("milestone", &milestone)],
     );
 }
 

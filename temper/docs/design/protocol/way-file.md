@@ -424,11 +424,23 @@ Moved to [`way-reader.md`](way-reader.md), section 1.
   `start = "land"` and `takes = ["diff"]`; its one recipe, `land`, a
   change `into = "base"`, `producer = "handed"`, `gates = []` and
   `landing = { ci = true, up_to_date = true }`; its `[reaches]` present
-  and empty, so that every decision asks, whatever the dial. `change`,
-  `goal` and `milestone` take `["words", "documents"]`
-  (`../draft/one-door.md`, 4.2), so all three are a chat's delegate
-  exits, offered in that order after `land`, and started directly too;
-  the stock's default is `change` (`temper-dir.md`, 3.1).
+  and empty, so that every decision asks, whatever the dial. `change`
+  takes `["words", "documents"]` (`../draft/one-door.md`, 4.2), and
+  `goal` and `milestone` take `["diff", "words", "documents"]`, so all
+  three are a chat's delegate exits, offered in that order after `land`,
+  and started directly too; the stock's default is `change`
+  (`temper-dir.md`, 3.1).
+- **The stock Goal and Milestone take the chat's code** (4.4): an offer
+  of either made past the copy's base lands its commit through `land`
+  first, then starts the work on the base's tip, the commit on it; one
+  made at the copy's base, a chat with no code, lands nothing and starts
+  the work at once, as before (`../domain/copies/offers.md`, 3.4). So a
+  chat whose draft is a file of the project's (`../draft/one-door.md`,
+  3.3) lands it and starts the work it leads to in one accept, as
+  `../draft/land-first.md` made a project's own ways do. Started
+  directly, `goal` with `--from` lands the branch's head first, and
+  `milestone` with it is refused (`../domain/forge/change/opened.md`,
+  3).
 - **The stock `[chat]`:** `executor = { agent = "chat" }`, `contract =
   "report"`, `holds = ["copy"]` and `conversation = true`, with no model.
 - **Their charters are the deployment's,** by name (3.1): `implementer`,
@@ -493,8 +505,8 @@ Focused, with fuzzy where it says, in the reader's crate.
   and read back to the same values, and a text written without them
   read as blocking, `"exact"`, no lens and not `unless_only`.
 - **The stock ways** read and judge with no fault against the stock's
-  charters, in 8's order, and their recipes and the stock `[chat]`'s are
-  8's.
+  charters, in 8's order, and their recipes, their `takes` and exits'
+  kinds, and the stock `[chat]`'s are 8's.
 - **`takes` and the exits** (4.4): each value read where it may stand,
   `documents` on an agent's, a gathering's and an agent-produced
   change's start; each combination and placement fault with its line;
@@ -617,6 +629,14 @@ Focused, with fuzzy where it says, in the reader's crate.
   Milestone take them from this build, in temper's own files, which no
   project's revision holds. fabrig's `.temper/` ways take `diff` alone.
   `diff` beside them comes with `../draft/land-first.md`, 7's build.
+- **The stock Goal and Milestone taking `diff`** (8), in temper's own
+  files, which no project's revision holds: a project that copied either
+  keeps its file and what it takes. A standing offer of either made past
+  the copy's base by the build before holds no landing, so its accept
+  finds its landing changed, is refused, and the same commit is offered
+  again with its landing (`../domain/copies/offers.md`, 3.4, step 1); one
+  made at the base is accepted as before. dev.fabrig.ai needs no step:
+  fabrig's `.temper/` offers its own `goal` and `milestone`.
 - **`line` at most 160 bytes,** from 480, format 1's still: a file a
   project landed with a longer line keeps reading. A landing branch's
   tree is judged laid on itself (`temper-dir.md`, 8), so its revision

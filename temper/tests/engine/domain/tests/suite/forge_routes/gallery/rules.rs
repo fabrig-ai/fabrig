@@ -156,7 +156,7 @@ fn gallery_file(entry: &[u8], path: &[u8]) -> &'static [u8] {
 
 #[test]
 fn path_gallery_copies_differ_from_stock_only_as_documented() {
-    for name in [HAND_IT_OVER, b"milestone"] {
+    for name in [b"land".as_slice(), HAND_IT_OVER, b"milestone"] {
         let stock = stock_ways().iter().find(|way| way.name == name).expect("stock way");
         let path = [b".temper/ways/", name, b".toml"].concat();
         let copy = read_way(name, gallery_file(DOCS_FAST_LANE, &path)).expect("gallery way");
@@ -203,6 +203,7 @@ fn path_gallery_copies_differ_from_stock_only_as_documented() {
 
     let mut fast_lane = gallery_world(DOCS_FAST_LANE);
     let mut gallery_rule = rule;
+    gallery_rule.pattern.last = forge_top::GateLast::Open(Box::default());
     gallery_rule.ci = false;
     gallery_rule.gates = Box::new([forge_top::settings::RuleGate {
         number: 1,
