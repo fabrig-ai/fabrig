@@ -317,6 +317,8 @@ If omitted: No recipe limit on starts.
 
 ## An agent's `executor`
 
+An effort or speed without a model names the first model of the phase's order.
+
 ### `agent`
 
 Name the agent's words; a project's way uses charter files in its repository.
@@ -330,6 +332,45 @@ Choose whose settings the agent runs by.
 
 Form: A charter name offered by the deployment.
 If omitted: The named charter's settings, or the composition's first file's settings.
+
+### `model`
+
+Name a catalogue model for the run.
+
+Form: 1 to 128 bytes of text with no control character.
+If omitted: The settings charter's order at each run.
+
+### `effort`
+
+Choose how much effort the model uses.
+
+Form: 1 to 32 bytes of text with no control character.
+If omitted: The charter's effort for the model, then the model's default.
+
+### `speed`
+
+Choose a model speed or `standard`.
+
+Form: 1 to 32 bytes of text with no colon or control character.
+If omitted: The charter's speed for the model, then the model's default, then `standard`.
+
+### `sub_agents`
+
+Name models the run's sub-agents may use.
+
+Form: Up to 8 model tables, no model twice.
+If omitted: The settings charter's sub-agents at each run; `[]` names none.
+
+### `later`
+
+Choose models for runs after the first activation.
+
+Form: A model choice table; not for a producer or gate.
+If omitted: Each member the recipe's first, else the charter's later phase.
+
+## A producer's or gate's model keys
+
+The role's choice is completed at change start if the recipe names any model member.
 
 ### `model`
 
@@ -357,14 +398,7 @@ If omitted: The charter's speed for the model, then the model's default, then `s
 Name models the run's sub-agents may use.
 
 Form: Up to 8 model tables, no model twice.
-If omitted: No sub-agent models set by the recipe.
-
-### `later`
-
-Choose models for runs after the first activation.
-
-Form: A model choice table; not for a producer or gate.
-If omitted: Use the same choice at every run.
+If omitted: No sub-agents.
 
 ## An `executor.agent` table
 
@@ -407,7 +441,7 @@ If omitted: Required.
 Name a catalogue model for the run.
 
 Form: 1 to 128 bytes of text with no control character.
-If omitted: The settings charter's first model.
+If omitted: The settings charter's order at each run.
 
 ### `effort`
 
@@ -428,7 +462,7 @@ If omitted: The charter's speed for the model, then the model's default, then `s
 Name models the run's sub-agents may use.
 
 Form: Up to 8 model tables, no model twice.
-If omitted: No sub-agent models set by the recipe.
+If omitted: The settings charter's sub-agents at each run; `[]` names none.
 
 ## A `sub_agents` entry
 

@@ -18,8 +18,15 @@ struct Entry {
     name: Option<Box<[u8]>>,
     resume: bool,
     wake: jig_domain_core_vocabulary::tasks::WakePolicy,
+    first: Phase,
+    later: Option<Phase>,
+}
+
+#[derive(Debug, Hash)]
+struct Phase {
     model: u32,
     alternatives: Box<[u32]>,
+    subagents: Box<[u32]>,
 }
 
 impl Offers {
@@ -29,19 +36,21 @@ impl Offers {
     }
 
     pub fn push(&mut self, charter: &Charter) {
-        let model = self.intern(&charter.policy.model);
-        let mut alternatives = List::uncapped();
-        for model in &charter.policy.alternatives {
-            alternatives.push(self.intern(model)).expect("bounded charter alternatives");
-        }
+        let policy = &charter.policy;
+        let first = self.phase(&policy.model, &policy.alternatives, policy.subagents.as_deref());
+        #[expect(clippy::manual_map, reason = "step code interns the optional phase without a closure")]
+        let later = match &policy.later {
+            Some(phase) => Some(self.phase(&phase.model, &phase.alternatives, phase.subagents.as_deref())),
+            None => None,
+        };
         self.charters
             .push(Entry {
                 number: charter.number,
                 name: charter.name.clone(),
                 resume: charter.policy.resume,
                 wake: charter.wake,
-                model,
-                alternatives: alternatives.into_boxed(),
+                first,
+                later,
             })
             .expect("bounded deployment charters");
     }
@@ -54,6 +63,22 @@ impl Offers {
         charters.raise(u32::MAX);
         models.raise(u32::MAX);
         Self { charters, models }
+    }
+
+    fn phase(&mut self, model: &Model, alternatives: &[Model], subagents: Option<&[Model]>) -> Phase {
+        Phase {
+            model: self.intern(model),
+            alternatives: self.intern_list(alternatives),
+            subagents: self.intern_list(subagents.unwrap_or_default()),
+        }
+    }
+
+    fn intern_list(&mut self, models: &[Model]) -> Box<[u32]> {
+        let mut out = List::with_capacity(u32::try_from(models.len()).expect("bounded charter models"));
+        for model in models {
+            out.push(self.intern(model)).expect("one index per model");
+        }
+        out.into_boxed()
     }
 
     fn intern(&mut self, model: &Model) -> u32 {
@@ -165,22 +190,29 @@ impl<'a> Offer<'a> {
     }
 
     pub(super) fn model(self) -> &'a Model {
-        at(self.models, self.entry.model)
+        at(self.models, self.entry.first.model)
+    }
+
+    pub(super) fn later_model(self) -> &'a Model {
+        let phase = self.entry.later.as_ref().unwrap_or(&self.entry.first);
+        at(self.models, phase.model)
     }
 
     pub(super) fn alternative(self, index: usize) -> Option<&'a Model> {
-        Some(at(self.models, *self.entry.alternatives.get(index)?))
+        Some(at(self.models, *self.entry.first.alternatives.get(index)?))
     }
 
     pub(super) fn model_named(self, name: &[u8]) -> Option<&'a Model> {
-        let main = self.model();
-        if main.name.as_ref() == name {
-            return Some(main);
-        }
-        for &index in &self.entry.alternatives {
-            let model = at(self.models, index);
-            if model.name.as_ref() == name {
-                return Some(model);
+        for phase in [Some(&self.entry.first), self.entry.later.as_ref()].into_iter().flatten() {
+            let main = at(self.models, phase.model);
+            if main.name.as_ref() == name {
+                return Some(main);
+            }
+            for &index in phase.alternatives.iter().chain(&phase.subagents) {
+                let model = at(self.models, index);
+                if model.name.as_ref() == name {
+                    return Some(model);
+                }
             }
         }
         None

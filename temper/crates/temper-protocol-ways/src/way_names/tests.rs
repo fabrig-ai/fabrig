@@ -225,6 +225,22 @@ fn samples(place: Place) -> &'static [Sample] {
                 )]
             }
         }
+        Place::ChangeRole => {
+            const {
+                &[
+                    sample(
+                        "headline = 'Example'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'change'\nproducer = 'build'\n[tasks.build]\ncontract = 'change'\n[tasks.build.executor]\nagent = 'implementer'\n",
+                        &["model = 'catalogue-model'\neffort = 'high'\nspeed = 'standard'\nsub_agents = []\n"],
+                        "",
+                    ),
+                    sample(
+                        "headline = 'Example'\nstart = 'fix'\n[tasks.fix]\nexecutor = 'change'\nproducer = 'build'\ngates = ['first']\n[tasks.first]\ncontract = 'verdict'\n[tasks.first.executor]\nagent = 'reviewer'\n",
+                        &["model = 'catalogue-model'\neffort = 'high'\nspeed = 'standard'\nsub_agents = []\n"],
+                        PRODUCER,
+                    ),
+                ]
+            }
+        }
         Place::Composition => {
             const {
                 &[sample(
@@ -402,6 +418,7 @@ fn toml(place: Place, body: &str) -> Result<(), Box<[Fault]>> {
         | Place::Share
         | Place::Delegation
         | Place::Agent
+        | Place::ChangeRole
         | Place::Composition
         | Place::Part
         | Place::Later

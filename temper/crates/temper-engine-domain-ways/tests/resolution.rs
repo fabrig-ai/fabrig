@@ -209,7 +209,7 @@ executor = {{ agent = "draft" }}
     assert_eq!(named.model.as_deref(), Some(b"model-m".as_slice()));
     assert_eq!(named.effort.as_deref(), Some(b"high".as_slice()));
     assert_eq!(named.speed.as_deref(), Some(b"fast".as_slice()));
-    assert_eq!(named.sub_agents.len(), 3);
+    assert_eq!(named.sub_agents.as_ref().unwrap().len(), 3);
     assert_eq!(models, write_llm(&named).as_ref());
 
     let bound = u32::try_from(models.len()).unwrap();

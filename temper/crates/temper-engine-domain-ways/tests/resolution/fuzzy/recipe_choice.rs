@@ -19,16 +19,22 @@ fn choice(rng: &mut Rng) -> WayLlm {
         model: option(rng, NAMES),
         effort: option(rng, EFFORTS),
         speed: option(rng, SPEEDS),
-        sub_agents: NAMES
-            .iter()
-            .filter_map(|name| {
-                if rng.chance(500) {
-                    Some(WayModel { model: (*name).into(), effort: option(rng, EFFORTS), speed: option(rng, SPEEDS) })
-                } else {
-                    None
-                }
-            })
-            .collect(),
+        sub_agents: rng.chance(750).then(|| {
+            NAMES
+                .iter()
+                .filter_map(|name| {
+                    if rng.chance(500) {
+                        Some(WayModel {
+                            model: (*name).into(),
+                            effort: option(rng, EFFORTS),
+                            speed: option(rng, SPEEDS),
+                        })
+                    } else {
+                        None
+                    }
+                })
+                .collect()
+        }),
         later: None,
     }
 }
@@ -55,7 +61,18 @@ fn kept_parts_pass_the_tasks_check_for_every_seed() {
         let (kept, _) =
             recipe_choice(&fixture.catalogue, fixture.charters.view().get(CHARTER).unwrap(), models, &named);
         if let Some(kept) = &kept {
-            assert_eq!(fixture.tasks.check_llm(CHARTER, models, kept), Ok(()), "seed {seed}");
+            assert_eq!(fixture.tasks.check_llm(CHARTER, Models::All, kept), Ok(()), "seed {seed}");
+            for group in kept.groups().into_iter().flatten() {
+                for named in group.selections() {
+                    assert_ne!(models.bits() & (1_u64 << named.model), 0, "seed {seed}: {named:?}");
+                }
+            }
+            // Jig can still refuse a choice whose left main has no model in its phase within authority.
+            assert_eq!(
+                fixture.tasks.check_llm(CHARTER, models, kept),
+                fixture.tasks.check_left_main(CHARTER, 2, models, Some(kept)),
+                "seed {seed}",
+            );
             some = true;
         } else {
             none = true;

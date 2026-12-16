@@ -13,6 +13,7 @@ pub(crate) enum Place {
     Branch,
     Delegation,
     Agent,
+    ChangeRole,
     Composition,
     Part,
     Later,
@@ -161,6 +162,7 @@ impl Place {
         Self::Branch,
         Self::Delegation,
         Self::Agent,
+        Self::ChangeRole,
         Self::Composition,
         Self::Part,
         Self::Later,
@@ -192,6 +194,7 @@ impl Place {
             Self::Branch => (b"An agent or gathering recipe holding a branch", BRANCH),
             Self::Delegation => (b"A `delegates` entry", DELEGATION),
             Self::Agent => (b"An agent's `executor`", AGENT),
+            Self::ChangeRole => (b"A producer's or gate's model keys", CHANGE_ROLE),
             Self::Composition => (b"An `executor.agent` table", COMPOSITION),
             Self::Part => (b"A charter `parts` entry", PART),
             Self::Later => (b"A `later` choice", LATER),
@@ -495,7 +498,7 @@ const DELEGATION: &[Row] = &[row(
 const MODEL: Row = row(
     b"model",
     b"1 to 128 bytes of text with no control character",
-    b"The settings charter's first model",
+    b"The settings charter's order at each run",
     b"Name a catalogue model for the run.",
 );
 const EFFORT: Row = row(
@@ -513,7 +516,7 @@ const SPEED: Row = row(
 const SUB_AGENTS: Row = row(
     b"sub_agents",
     b"Up to 8 model tables, no model twice",
-    b"No sub-agent models set by the recipe",
+    b"The settings charter's sub-agents at each run; `[]` names none",
     b"Name models the run's sub-agents may use.",
 );
 const AGENT: &[Row] = &[
@@ -536,9 +539,15 @@ const AGENT: &[Row] = &[
     row(
         b"later",
         b"A model choice table; not for a producer or gate",
-        b"Use the same choice at every run",
+        b"Each member the recipe's first, else the charter's later phase",
         b"Choose models for runs after the first activation.",
     ),
+];
+const CHANGE_ROLE: &[Row] = &[
+    Row { absent: b"The settings charter's first model", ..MODEL },
+    EFFORT,
+    SPEED,
+    Row { absent: b"No sub-agents", ..SUB_AGENTS },
 ];
 const COMPOSITION: &[Row] = &[
     row(
@@ -827,10 +836,12 @@ pub fn way_file_reference(out: &mut Writer) -> Result<(), Overflow> {
         out.put(b"\n")?;
         match place {
             Place::Part => activation_reasons(out)?,
+            Place::Agent => out.put(b"\nAn effort or speed without a model names the first model of the phase's order.\n")?,
+            Place::ChangeRole => out.put(b"\nThe role's choice is completed at change start if the recipe names any model member.\n")?,
             Place::Share => out.put(b"\nFor landings by turn. A landing into a held branch takes one change, so only `combine` applies there.\n")?,
             Place::Rule => out.put(b"\nA default path rule needs at least one of `ci`, `up_to_date`, `approvals` and `gates`.\n")?,
             Place::GrantLine => out.put(b"\nWrite grant lines once each, from the first byte of a line. A value may appear only once across both `May` lines.\n")?,
-            Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation | Place::Agent
+            Place::Way | Place::Takes | Place::Recipe | Place::Change | Place::Branch | Place::Delegation
             | Place::Composition | Place::Later | Place::SubAgent | Place::Landing | Place::Approval
             | Place::Reaches | Place::Narrow | Place::Offer | Place::Defaults | Place::Combine
             | Place::LandingTarget | Place::GateTarget | Place::Set | Place::DefaultGate | Place::Chat | Place::GrantValue => {}

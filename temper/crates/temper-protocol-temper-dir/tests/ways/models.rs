@@ -4,7 +4,7 @@ use temper_protocol_temper_dir::{WayLlm, WayModel, read_way};
 const EXECUTOR: &str = "headline = 'Fast'\nstart = 'build'\n[tasks.build.executor]\nagent = 'implementer'\n";
 
 fn empty() -> WayLlm {
-    WayLlm { model: None, effort: None, speed: None, sub_agents: Box::new([]), later: None }
+    WayLlm { model: None, effort: None, speed: None, sub_agents: None, later: None }
 }
 
 #[test]
@@ -37,16 +37,20 @@ fn executors_read_each_model_key_or_keep_it_absent() {
         (String::new(), None),
         (keys.to_owned(), Some(main.clone())),
         ("effort = 'high'\n".to_owned(), Some(WayLlm { effort: Some(b"high".as_slice().into()), ..empty() })),
-        ("sub_agents = []\n".to_owned(), Some(empty())),
-        (sub_keys.to_owned(), Some(WayLlm { sub_agents: subs.as_slice().into(), ..empty() })),
+        ("sub_agents = []\n".to_owned(), Some(WayLlm { sub_agents: Some(Box::new([])), ..empty() })),
+        (sub_keys.to_owned(), Some(WayLlm { sub_agents: Some(subs.as_slice().into()), ..empty() })),
         (
             format!("[tasks.build.executor.later]\n{keys}{sub_keys}"),
             Some(WayLlm {
-                later: Some(Box::new(WayLlm { sub_agents: subs.as_slice().into(), ..main.clone() })),
+                later: Some(Box::new(WayLlm { sub_agents: Some(subs.as_slice().into()), ..main.clone() })),
                 ..empty()
             }),
         ),
         ("later = {}\n".to_owned(), Some(WayLlm { later: Some(Box::new(empty())), ..empty() })),
+        (
+            "later = { sub_agents = [] }\n".to_owned(),
+            Some(WayLlm { later: Some(Box::new(WayLlm { sub_agents: Some(Box::new([])), ..empty() })), ..empty() }),
+        ),
     ] {
         let way = read_way(b"fast", format!("{EXECUTOR}{fields}").as_bytes()).unwrap();
         assert_eq!(

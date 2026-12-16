@@ -190,12 +190,18 @@ pub fn fill_with_parameters(
     let catalogue = inputs.models;
     let (llm, ignored) = if let Some(whole) = &call.values.llm {
         (Some(whole.clone()), Box::default())
-    } else if let Some(charter) = charter_settings
-        && let Some(named) = models::recorded_models(recipe)
-    {
-        models::start_recipe_choice(catalogue, charter, authority.models, named, call.llm.as_ref())
+    } else if let Some(charter) = charter_settings {
+        models::start_recipe_choice(
+            catalogue,
+            charter,
+            authority.models,
+            models::recorded_models(recipe),
+            call.llm.as_ref(),
+        )
+    } else if let tasks::Executor::Agent { .. } = executor {
+        (None, Box::default())
     } else {
-        models::choice(charter_settings, catalogue, executor, call.llm.as_ref(), None)
+        (None, models::non_agent_flags(call.llm.as_ref()))
     };
     let (llm, ignored) = if let Some(flags) = &call.llm
         && let Some(account) = flags.account
