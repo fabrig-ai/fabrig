@@ -10,9 +10,6 @@
 
 
 - **Not yet:** 6: the *dated* form, `TimeForm::Dated` [in flight: change 784].
-- **Not yet:** 1: the TUI shell loads the English words twice at start, once for its stock
-  limits' tree and again when `Host::new` checks its limits, and
-  `temper_client_shell_terminal::limits::view_for` loads them itself [in flight: change 41563].
 - **Departs:** 1: at 760 px and under, `temper.css` hides the accounts'
   banner on every chat's page and `NewChat`
   (`#app:has(> .temper-session) > .temper-accounts`), where the section draws

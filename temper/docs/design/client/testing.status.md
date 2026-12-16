@@ -35,8 +35,10 @@
   vary only the shell's state, such as the welcome table's rows of an empty root, read one
   root no row changes, while each row builds its own view and copy of the words, because
   rebuilding a root no row changes checks nothing more.
-- **Not yet:** 1, *What the step fixtures build*: the shell TUI's fixtures load the English
-  words for each host they build [in flight: change 41563].
+- **Not yet:** 1, *What the step fixtures build*: the shell TUI's lib tests load the words
+  once per process, but their median is past the 40 ms guide (214 M instructions, about
+  49 ms), nearly half of it the first loading of the view's and the TUI's English words in
+  each process [in flight: change 41596].
 - **Design departs:** `pages/README.md` and `pages/settings.md`, section 2 and `testing.md`, from the request `ui-walk-large` of 2026-11-06:
   -  a proposal of settings shows in the Needs you of a project's owner who also
     owns the deployment, those who can decide it, by that plan's cut: a project's owner
