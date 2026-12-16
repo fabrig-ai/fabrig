@@ -1,6 +1,6 @@
 # gallery: status
 
-2026-11-19. Where the tree's code lags or departs from [gallery.md](gallery.md).
+2026-12-16. Where the tree's code lags or departs from [gallery.md](gallery.md).
 
 
 
@@ -35,6 +35,7 @@
 Section 2 holds the three states that reach a person, by plan `ui-reaches`,
 each with its row of `each_state_holds_what_its_name_says`.
 
+- **Not yet:** 1: the web shell exports its stylesheets' and files' paths compiled in from `CARGO_MANIFEST_DIR`, and the gallery finds no checkout of its own. [in flight: change 41365]
 - **Not yet:** 2: `accounts-try-stopped` and the trial's own `welcome-ready-*`
   samples (starting, answering, answered, stopped-starting, stopped-answering,
   waiting, waited, plan and key) are not in the gallery. Its Ready samples
