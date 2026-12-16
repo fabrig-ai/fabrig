@@ -1,5 +1,5 @@
 //! Change tool creations take their recipe and branch destination from the work's record
-//! (temper/docs/design/domain/ways/README.md, 3 and 6).
+//! (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 6).
 use super::{Budgets, ChangePlan, ChangeRefused, Domain, Env, Limits, forge, tasks};
 use crate::route::{Decision, Delegate, work};
 use crate::{ChangeCall, ChangeLlm};

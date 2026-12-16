@@ -222,7 +222,7 @@ its holder*).
 - `finding P/N is STATE, not new`;
 - `findings P/N and P/M are in two repositories`;
 - the way's (4.3), in the words a standing role's start meets them
-  (`ways/README.md`, 2 and 10), in their order: for a task, a grant
+  (`ways/README.md`, 2, and `ways/roles.md`, 1), in their order: for a task, a grant
   that doesn't read, `way` named where the triager has no grant, and a
   way its grant doesn't name; then `project P's ways are not read yet;
   repair again once they are`; then a way not offered, no default, a
@@ -255,7 +255,7 @@ its holder*).
 - **Its way** (`../draft/ways-only.md`, 5.5): the act's `way`, else the
   triager's default, the first way its grant names that the project
   offers and that isn't a landing exit, or with no grant the project's
-  default (`ways/README.md`, 2 and 10). The ways offered are the
+  default (`ways/README.md`, 2, and `ways/roles.md`, 1). The ways offered are the
   project's, or the stock's where its revision holds no `ways.toml` or
   it has no home, so a repair always starts a way, in any project. The
   triager's grant bounds a task's act alone: a party's act may name any
@@ -269,7 +269,7 @@ its holder*).
   agent holding a branch, as `ways/README.md`, 2 refuses it elsewhere);
   4.4's words; no values of its own, so its charter, models, priority,
   tracking, closer, branch and gates are the way's through the layers
-  (`ways/README.md`, 3). The stock `goal` makes an agent holding its own
+  (`ways/values.md`, 1). The stock `goal` makes an agent holding its own
   branch that lands whole (`forge/branches-closer.md`, section 1); the
   stock `change`, one change into the repository's landing branch.
 - **Its budget:** the way's where the layers give one, refused where

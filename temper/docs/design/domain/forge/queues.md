@@ -18,7 +18,7 @@ are comparable.
   first became ready while it stays live, so leaving and coming back
   does not send it to the back.
 - **Ordered by priority,** the change's own where its way gives it one
-  (`../ways/README.md`, 3), else its goal's (jig's `domain/model.md`,
+  (`../ways/values.md`, 1), else its goal's (jig's `domain/model.md`,
   6.2), a change outside any goal taking its project's default, **then
   by that time.** Priorities move with the goals', but for a change's
   own, fixed when it starts. **Aging bounds starvation:**

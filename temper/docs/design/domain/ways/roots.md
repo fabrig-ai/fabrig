@@ -61,16 +61,16 @@ place, from 1:
   member that is work: ``delegate: task 1 would be work, which starts
   in a way; acme offers change, goal, milestone``. A chat starts work
   through its offers (`../copies/offers.md`, 3), a role through
-  `start` (`README.md`, 10), whose refusal also names `start` and the
+  `start` (`roles.md`, 1), whose refusal also names `start` and the
   ways its grant names.
 - **A run's `goal` or `change`, outside a way's work:** a chat's of the
   build before, which no build declares them now
   (`../agent/tools-start.md`, 1), refused in the same words, the tool's
   name first: ``change: task 1 would be work, …``. A standing role's,
-  and a run's in a way's work, are answered as `README.md`, 6 and 10
+  and a run's in a way's work, are answered as `README.md`, 6, and `roles.md`, 1
   say.
 - **A gathering a role's way starts with** is proposed to its person
-  as `README.md`, 10 says, its recipes with it: a proposal of a start in
+  as `roles.md`, 1 says, its recipes with it: a proposal of a start in
   a way, which none of these refuses.
 
 ## 4. Ended work of no way

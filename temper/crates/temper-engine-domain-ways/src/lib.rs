@@ -1,4 +1,4 @@
-//! Work recipes (temper/docs/design/domain/ways/README.md, 3–6), and a branch's path and stock ways
+//! Work recipes (temper/docs/design/domain/ways/values.md, 1, and temper/docs/design/domain/ways/README.md, 4–6), and a branch's path and stock ways
 //! (temper/docs/design/domain/forge/change/branch-path.md; temper/docs/design/protocol/configuration/settings.md, 8).
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]

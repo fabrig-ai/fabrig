@@ -102,7 +102,7 @@ hold:
 | `conversation` | an agent | a boolean | `false` |
 | `delegates` | an agent | a table: each key a recipe of the way, its value `{ at_most = N }` or `{}`, N a whole number to 4,294,967,295 | none |
 | `wakes` | an agent | an array of `results`, `questions`, `news`, `words` and `timers`, none twice | the charter's wake policy |
-| `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/README.md`, 3) |
+| `budget` | every recipe | an amount in the deployment's unit, as a start's `--budget` takes it (`../client/ctl/areas-goals.md`) | the layers' (`../domain/ways/values.md`, 1) |
 | `deadline` | every recipe | whole seconds from its start, 60 to 31,536,000 | the layers' |
 | `priority` | a tracked agent or person, a gathering (3.2); a change, its own place in its queue (4.1) | a whole number, 0 to 4,294,967,295 | the layers' |
 | `tracked` | an agent, a person | a boolean | derived (3.2) |
@@ -125,11 +125,11 @@ gathers; `build` is an agent``.
 |---|---|---|
 | `agent` | a charter's name; or a table `{ instructions = [FILE, ...], parts = [{ on = [REASON, ...], file = FILE }, ...] }` composing one charter in place | a fault |
 | `settings` | the name of the deployment's charter whose settings it runs by | the named charter's own `settings`; for a composed one, its first file's |
-| `model` | a model by its name in the deployment's catalogue: UTF-8, 1 to 128 bytes, no control character | the settings charter's order at each run, through usable accounts (`../domain/ways/README.md`, 3); with `effort` or `speed` given, the charter's first model of that phase's order |
+| `model` | a model by its name in the deployment's catalogue: UTF-8, 1 to 128 bytes, no control character | the settings charter's order at each run, through usable accounts (`../domain/ways/values.md`, 1); with `effort` or `speed` given, the charter's first model of that phase's order |
 | `effort` | one of that model's efforts by its name: UTF-8, 1 to 32 bytes, no control character | the charter's effort for the model, else the model's default |
 | `speed` | one of that model's speeds by its name, or `standard`: UTF-8, 1 to 32 bytes, no colon and no control character (`../draft/archive/model-speeds.md`, 4) | the charter's speed for the model, else the model's default, else standard |
 | `sub_agents` | an array of at most 8 tables `{ model, effort, speed }`, each member as above and `model` required, no model twice: the models its runs' sub-agents may use; `[]` names none | the settings charter's, at each run |
-| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/models.md`, 1) | each member the recipe's first where it names it, else the settings charter's later phase's (`../domain/ways/README.md`, 3) |
+| `later` | a table of `model`, `effort`, `speed` and `sub_agents`, each as above, for every run after its first activation's (jig's `domain/tasks/models.md`, 1) | each member the recipe's first where it names it, else the settings charter's later phase's (`../domain/ways/values.md`, 1) |
 
 - **A charter's name** is a project's charter file `.temper/charters/NAME.md`
   in a project's way, or the deployment's charter of that name in a
@@ -155,7 +155,7 @@ gathers; `build` is an agent``.
   speed the model doesn't declare are no fault. Each is dropped where a
   task is made, and left to the charter: a list whose every model is
   dropped is left, not empty. `way list` says so
-  (`../domain/ways/README.md`, 3).
+  (`../domain/ways/values.md`, 1).
   The judgement runs on the deployment that reads the home, while a
   repository's ways run on any deployment that adopts it: a model one
   deployment lacks would refuse a file another runs whole.
@@ -205,7 +205,7 @@ gathers; `build` is an agent``.
   names as its producer or among its gates, whose agents take one choice
   at every run (`../domain/agent/tools-change.md`, 1); `priority` on an agent or a
   person that isn't tracked, as written or derived, since only tracked
-  work has a priority (`../domain/ways/README.md`, 3):
+  work has a priority (`../domain/ways/values.md`, 1):
   ``.temper/ways/fast.toml:12: `priority`: only tracked work has a
   priority; `review` isn't tracked``.
 - **Every value of `takes` is read** (4.4), each by its placement rule;
@@ -242,7 +242,7 @@ gathers; `build` is an agent``.
 | `producer` | an agent recipe with `contract = "change"`; or `"handed"`, code handed in at the start of a way that takes `diff` (4.4) | a fault |
 | `gates` | an array of agent recipes with `contract = "verdict"`, none twice; `[]` none | the defaults' for its `into` (`ways-toml.md`, 1) |
 | `landing` | 4.3 | the defaults' for its `into` |
-| `priority` | its own place in its queue, as 3's (`../domain/forge/queues.md`) | the layers' (`../domain/ways/README.md`, 3), else its goal's, as a change of no way |
+| `priority` | its own place in its queue, as 3's (`../domain/forge/queues.md`) | the layers' (`../domain/ways/values.md`, 1), else its goal's, as a change of no way |
 | `share` | 4.5 | none: it packs as today |
 
 ### 4.2 A branch
@@ -280,8 +280,8 @@ of at most 4 tables `{ role, people, freshness }`:
   No role twice.
 - `people`: 1 to 16. `freshness`: `"exact"` or `"clean"`, left out
   `"clean"`, as a landing rule's approval's.
-- A member left out takes the layer below (`../domain/ways/README.md`,
-  3); a `landing` table written whole still leaves the members it omits
+- A member left out takes the layer below (`../domain/ways/values.md`,
+  1); a `landing` table written whole still leaves the members it omits
   to the layer below.
 
 ### 4.4 What a way takes

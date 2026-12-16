@@ -1,4 +1,4 @@
-//! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/README.md, 3).
+//! A requested model, effort or speed outside the recipe's settings is ignored (domain/ways/values.md, 1).
 use super::WorkLlm;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary as core;

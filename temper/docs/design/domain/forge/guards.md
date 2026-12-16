@@ -17,7 +17,7 @@ who may answer it, `temper-dir.md`, 5.
   (`temper-dir.md`, 5).
 - **The classes and path sets:** `.temper/ways.toml`'s (`attention.md`,
   6).
-- **The rules by path:** `[[defaults.rules]]` (`../ways/README.md`, 3).
+- **The rules by path:** `[[defaults.rules]]` (`../ways/values.md`, 1).
 - **From the home's last good revision** (`temper-dir.md`, 3), each of
   them; the stock's rules and sign-off, on, where it holds no
   `landing.toml` (`../landing-settings.md`, 1.5). The deployment's

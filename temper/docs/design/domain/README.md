@@ -136,6 +136,8 @@ all. Then temper's:
     - `README.md`: its start, values in four layers, its resolution to
       the work's recipes, the work's own rule and classes, and running
       work keeping its way;
+    - `values.md`: the four layers of a way's values and how they resolve;
+    - `roles.md`: the ways a standing role may start and the values it may set;
     - `roots.md`: a root of work made by a start in a way alone, what
       counts as work, and the refusals of every other path to one.
 12. **copies/:** an agent's copy of a repository, held between its

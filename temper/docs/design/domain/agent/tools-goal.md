@@ -15,7 +15,7 @@ root builds the one delegate, then decides it as any `delegate`:
 
 - **the delegate:** in a way's work, the agent recipe the caller's
   recipe `delegates` (`tools-start.md`, 4); for a standing role, its
-  way's start (`../ways/README.md`, 10). No goal is made under the
+  way's start (`../ways/roles.md`, 1). No goal is made under the
   run's own charter from the goal template any more
   (`../ways/roots.md`, 1). For an agreed goal (`agents.md`, 2), the
   root's lines are followed by its person's last words to the caller,
@@ -78,7 +78,7 @@ the task from it, an advisor being no way's and made as here
 `up_to_date` and `approvals`, as its `change` does (`tools-change.md`,
 1), within its grant, and starts the way's work, the role its
 requester, a way whose `start` is a gathering proposed to its person
-(`../ways/README.md`, 10).
+(`../ways/roles.md`, 1).
 
 ## 2. Open questions
 

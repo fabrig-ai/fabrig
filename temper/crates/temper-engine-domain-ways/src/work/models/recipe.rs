@@ -1,4 +1,4 @@
-//! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/README.md, 3).
+//! Resolve a recipe's names one part at a time (temper/docs/design/domain/ways/values.md, 1).
 use super::{Ignored, Offer, WorkLlm, effort_index, ignore, model_index, speed_offered};
 use crate::RECIPE_LLM;
 use alloc::boxed::Box;

@@ -20,7 +20,7 @@ true (section 6). It revises:
 - `../domain/forge/attention.md`, sections 1 and 4 to 6;
 - `../protocol/way-file.md`, section 5, and `../protocol/ways-toml.md`, section 1;
 - `../protocol/configuration/settings-kinds.md`, section 1;
-- `../domain/ways/README.md`, sections 3 and 8;
+- `../domain/ways/values.md`, section 1, and `../domain/ways/README.md`, section 8;
 - `../domain/copies/following.md`, sections 4 and 5;
 - `../domain/agent/agents.md`, section 2.
 
@@ -146,7 +146,7 @@ kind's class to differ from the stock's:
 - **`reaches` on a set** takes `"decide"`, `"ask"` or `"must-ask"`. Left
   out, the set serves the rules by path alone, as today. A way's
   `[reaches]` can't lower a set's class: sets stay the floor
-  (`../domain/ways/README.md`, 3).
+  (`../domain/ways/values.md`, 1).
 - **`must-ask`** is today's `"ask-away"` renamed. The reader takes
   `"ask-away"` as `"must-ask"`, silently, until dev.fabrig.ai has run one
   build that reads `must-ask`; the next change drops the old word. Its
@@ -328,7 +328,7 @@ Each walk starts from a chat holding a copy, under section 3's file.
 - **A dial per piece of work,** set at its start and moved live, as one
   more layer above the project's. It is one more input to the judgement,
   stored on the work's record like a way's values
-  (`../domain/ways/README.md`, 3). `Asks: always` would become its
+  (`../domain/ways/values.md`, 1). `Asks: always` would become its
   `hands-on`.
 - **A dial with an end time,** if needed: "hands-off until 08:00".
 - **What reaches you beyond questions:** results, landings, reds, each to

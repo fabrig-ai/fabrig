@@ -10,7 +10,7 @@ work's record, and the lines of a standing role's grant.
   member as written or left out, and its `takes`; and `ways.toml` as its
   offer, its defaults per command, its `[defaults]` and `[tasks]`, and
   its `[chat]`, the stock's where left out. Leaving out
-  stays leaving out: the layers fill it (`../domain/ways/README.md`, 3).
+  stays leaving out: the layers fill it (`../domain/ways/values.md`, 1).
 - **An exit's kind,** landing or delegate (`way-file.md`, 4.4), is the reader's to say,
   from a way's values, so that the judgement, the resolution, a chat's
   delivery and its reads tell them apart by one function.
@@ -44,7 +44,7 @@ back by the same reader to the same values:
   `sub_agents` naming none as `sub_agents = []` (`way-file.md`, 3.1 and
   11). Names stay
   names: the text is resolved against the catalogue at each creation,
-  never when it is written (`../domain/ways/README.md`, 3).
+  never when it is written (`../domain/ways/values.md`, 1).
 - **A recipe's word,** for an agent's or a person's recipe that
   declares `doing`, and for no other: TOML holding `doing` as the
   recipe writes it (`../domain/ways/doing.md`, 4).
@@ -88,7 +88,7 @@ back by the same reader to the same values:
     left out;
   - `priority`, a change's alone, its own place in its queue: the
     start's `--priority` where the change is the work's start recipe,
-    else its recipe's (`../domain/ways/README.md`, 3); written only
+    else its recipe's (`../domain/ways/values.md`, 1); written only
     where one is set, and read as none where left out;
   - `[share]`, as `way-file.md`, 4.5, written only where the recipe has one, each
     member only where the recipe writes it, `alone` only where true;
@@ -101,7 +101,7 @@ back by the same reader to the same values:
 
 ### 1.2 A role's grant
 
-A standing role's grant (`../domain/ways/README.md`, 10) is lines of
+A standing role's grant (`../domain/ways/roles.md`, 1) is lines of
 its spec's words, read by the same reader wherever they stand there,
 each a whole line from its first byte:
 
@@ -137,7 +137,7 @@ each a whole line from its first byte:
   rule, `[tasks]` and `[chat]`, and a role's grant's lines and values (1.2), a row
   a name: the executors it is for, its values and bound, what leaving it
   out means, a line on what it does, and who else sets the value, by the
-  layers (`../domain/ways/README.md`, 3), its text documentation
+  layers (`../domain/ways/values.md`, 1), its text documentation
   (`documentation.md`, 2.3).
 - **The reader takes a name only through it:** wherever it refuses an
   unknown key or value, it refuses one the table lacks for that place, in
