@@ -27,8 +27,14 @@
   the welcome role-scope gap remains `pages/welcome.status.md`, 1.
   the unfinished-forge name remains `forge/records.status.md` (Not yet). the restarted GitHub setup continuation remains `forge/records.status.md` (Not yet).
    the App-not-installed reason remains `forge/family.status.md`, 6.
-- **Not yet:** 1, *What the step fixtures build*: the TUI's fixtures load the English words
-  at each call, about twice a test, and its tables load them for each row [in flight: change 41562].
+- **Not yet:** 1, *What the step fixtures build*: the TUI's lib tests keep the 40 ms guide at
+  the median (136 M instructions, about 31 ms), but 98 of its 446 count past it alone, the
+  foot's state table about 383 ms, in building, driving and drawing the real domain roots
+  they check.
+- **Departs:** 1, *What the step fixtures build*: the TUI's presentation tables whose rows
+  vary only the shell's state, such as the welcome table's rows of an empty root, read one
+  root no row changes, while each row builds its own view and copy of the words, because
+  rebuilding a root no row changes checks nothing more.
 - **Not yet:** 1, *What the step fixtures build*: the shell TUI's fixtures load the English
   words for each host they build [in flight: change 41563].
 - **Design departs:** `pages/README.md` and `pages/settings.md`, section 2 and `testing.md`, from the request `ui-walk-large` of 2026-11-06:
