@@ -143,7 +143,8 @@ pub(crate) fn request(engine: &mut Engine, request: root::Request) {
             drain.unsettled.push(write).expect("at most one unfinished write per forge entry");
         }
         root::Request::Restarting { wait } => engine.workers.restarting(wait, &mut engine.worker_inputs),
-        root::Request::Start { .. } | root::Request::StartRefused { .. } => {}
+        root::Request::Start { phase: None } => engine.store.routes.restored(),
+        root::Request::Start { phase: Some(_) } | root::Request::StartRefused { .. } => {}
         root::Request::LayPlayground(site) => crate::lay_stop::request(engine, site),
         root::Request::Drained => stop::drained(engine),
         root::Request::Stop => stop::root(engine),

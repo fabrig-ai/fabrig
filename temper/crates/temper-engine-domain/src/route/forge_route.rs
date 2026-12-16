@@ -1134,24 +1134,7 @@ fn review_roster(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<ji
     project_roster(&mut domain.engine, env, Connector(domain.config.forge_connector), project)
 }
 
-pub(super) fn project_roster(
-    engine: &mut jig_domain_core::Engine,
-    env: &Env<Limits>,
-    connector: Connector,
-    project: u32,
-) -> Option<jig_domain_contract::settings::Roster> {
-    const REQUEST: Token = Token::new(0);
-    let up = Up::Effects(effects::Up::ProjectRoster { request: REQUEST, project });
-    let mut output = crate::engine::step(engine, env, engine::Event::Connector(connector, up));
-    let Some(engine::Request::Ask(source, Ask::Effects(effects::Ask::ProjectRoster { request: REQUEST, facts }))) =
-        output.pop()
-    else {
-        unreachable!("a roster answers its own request");
-    };
-    assert_eq!(source, connector, "roster request's connector");
-    assert!(output.is_empty(), "the roster exchange advances no work");
-    facts
-}
+pub(super) use temper_engine_domain_procedures::approval_tasks::project_roster;
 
 // A branch write has no merge effect for jig to judge (forge/change/direct.md, 3).
 fn land_judgement(

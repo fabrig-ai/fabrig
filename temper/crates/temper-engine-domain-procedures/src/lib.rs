@@ -4,6 +4,7 @@
 
 extern crate alloc;
 
+pub mod approval_tasks;
 pub mod catch_up;
 pub mod change;
 pub mod change_holds;
