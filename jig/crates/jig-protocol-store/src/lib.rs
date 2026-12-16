@@ -54,7 +54,7 @@ pub use upgrade::sets::{
 };
 mod reads;
 mod registry;
-pub use registry::{HeldLayout, judge_held_layout};
+pub use registry::{HeldLayout, HeldLayouts};
 pub mod restore;
 mod restoring;
 pub mod retained;

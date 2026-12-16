@@ -9,7 +9,7 @@ use skein_codec::{
 };
 use skein_lib::{List, Map, Queue};
 mod check;
-pub use check::{HeldLayout, judge_held_layout};
+pub use check::{HeldLayout, HeldLayouts};
 #[cfg(test)]
 mod counting;
 mod depth;
