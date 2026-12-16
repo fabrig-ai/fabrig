@@ -51,6 +51,7 @@ pub fn pre_settings_refusals_leave_the_whole_directory_unchanged() {
     let refusal = EngineEnd::Stopped(EngineStop::StoreOpen { why: OpenRefusal::OlderBuild { why: Older::Directory } });
     for attempt in ["first", "second"] {
         let mut service = configured(&document);
+        service.prepared_schemas(crate::schemas::binary_schemas());
         service.adopt_store(disk.root(0), USER).expect("startup adopts the directory");
         for _ in 0..10_000 {
             let now = disk.sim.now();

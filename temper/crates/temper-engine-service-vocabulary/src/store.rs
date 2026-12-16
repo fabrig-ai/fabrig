@@ -5,6 +5,7 @@ pub mod route;
 mod task;
 mod unreadable;
 mod window;
+use alloc::boxed::Box;
 use jig_protocol_store as protocol;
 use protocol::host::{check_read_page, max_whole};
 use skein_lib::{List, Token};
@@ -58,6 +59,13 @@ pub fn wires() -> List<Wire> {
 pub const OWNER_SETS: protocol::OwnerSets = protocol::OwnerSets {
     sets: &[protocol::SKEIN_SET, protocol::SMITH_SET, jig_protocol_accounts::JIG_SET, temper_protocol_store::OWNER_SET],
 };
+
+/// Prepare the binary's owner texts in first-seen order (protocol/floor.md, 3).
+#[must_use]
+pub fn prepare_schemas() -> Box<[skein_codec::schema::Schema]> {
+    OWNER_SETS.prepare()
+}
+
 // Widen each version while the static wire row is evaluated.
 const fn wire_version(version: u16) -> u32 {
     let [low, high] = version.to_le_bytes();

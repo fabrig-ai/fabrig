@@ -14,6 +14,13 @@ use std::fmt;
 use temper_engine_domain::{self as engine, Deployment, JournalLimits, Key, Range, Record, Write};
 use temper_engine_service_vocabulary::store::route::{self, Up};
 
+/// The kit's binary texts, warmed outside heap measurements of a world.
+#[must_use]
+pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(temper_engine_service_vocabulary::store::prepare_schemas)
+}
+
 pub const LIMITS: JournalLimits = JournalLimits {
     commits: 3,
     held: 12,
@@ -945,6 +952,7 @@ impl Store {
 
     fn adopt(&mut self, mut component: protocol::Store) {
         assert!(component.wires(&temper_engine_service_vocabulary::store::WIRES));
+        component.prepared_schemas(prepared_schemas());
         if let Some(names) = &self.catalogue {
             component.catalogue(names.clone());
         }

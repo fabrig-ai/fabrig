@@ -40,6 +40,7 @@ fn a_fresh_store_registers_and_round_trips_the_job_spec() {
     let mut disk = Directory::new(&limits);
     let mut store = protocol::Store::on_directory(&checked, application, &[], disk.seeded());
     store.owner_sets(OWNER_SETS);
+    store.prepared_schemas(fixtures::prepared_schemas());
     let env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits };
     let mut events = Queue::uncapped();
     let owner = fixtures::OWNER;

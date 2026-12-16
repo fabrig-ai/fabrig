@@ -1116,6 +1116,7 @@ fn checked_start_over(
     };
     let mut engine = settings::Engine {
         build: "",
+        schemas: &[],
         landing_held: false,
         setups: Box::new([]),
         owned_forgejo: None,
@@ -1269,6 +1270,7 @@ pub fn restoring_with_opening_limits(
 }
 
 /// Check the standalone document for an upgrade, returning only the engine adapter.
+#[expect(clippy::too_many_arguments, reason = "the upgrade entry carries its runtime facts beside the document")]
 pub fn restoring_engine_with(
     document: &[u8],
     directories: &config::Directories,
@@ -1277,9 +1279,11 @@ pub fn restoring_engine_with(
     seeds: &settings::Seeds,
     accounts: Option<AccountsRuntime>,
     given: &crate::stock::Given,
+    schemas: &'static [skein_codec::schema::Schema],
 ) -> Result<temper_engine_service::Service, Problems> {
-    let CheckedStart { engine, io, forges, .. } =
+    let CheckedStart { mut engine, io, forges, .. } =
         checked_start_with(document, directories, files, agent, seeds, List::with_capacity(0), None, given, None)?;
+    engine.schemas = schemas;
     temper_engine_service::startup::restoring_prepared(engine, seeds, accounts, forges, io)
 }
 

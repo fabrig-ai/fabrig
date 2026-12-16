@@ -175,6 +175,7 @@ fn service(inherited: &skein_world::Inherited) -> Proc {
     temper_playground::documents::settings::seed_projects(&mut checked.engine_mut().jig, inputs.projects.clone());
     checked.engine_mut().jig.acts =
         Box::new([jig_domain_people::ActGrant { connector: 1, may: Box::new([jig_domain_people::ActKind::Adopt]) }]);
+    checked.engine_mut().schemas = crate::schemas::binary_schemas();
     let mut service = temper_service::startup::from_checked(
         checked,
         &files,

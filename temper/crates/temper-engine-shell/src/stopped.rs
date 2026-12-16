@@ -162,7 +162,8 @@ fn build(
         &given,
         resolved,
     )
-    .and_then(|service::startup::CheckedStart { engine, io, forges, .. }| {
+    .and_then(|service::startup::CheckedStart { mut engine, io, forges, .. }| {
+        engine.schemas = serve::prepared_schemas();
         service::startup::restoring_prepared(engine, &seeds, Some(accounts), forges, io)
     });
     let mut service = match built {

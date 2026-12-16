@@ -14,7 +14,7 @@ use std::{
     rc::Rc,
     sync::OnceLock,
 };
-use temper_engine_service_vocabulary::store::OWNER_SETS;
+use temper_engine_service_vocabulary::store::prepare_schemas;
 mod issuer;
 mod shell;
 pub use issuer::Issuer;
@@ -336,7 +336,7 @@ pub fn service_roots() -> Vec<StartupRoot> {
 #[must_use]
 pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
     static SCHEMAS: OnceLock<Box<[skein_codec::schema::Schema]>> = OnceLock::new();
-    SCHEMAS.get_or_init(|| OWNER_SETS.prepare())
+    SCHEMAS.get_or_init(prepare_schemas)
 }
 /// Start the same service from deployment bytes as `temper serve`.
 #[must_use]
@@ -398,6 +398,7 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     .unwrap_or_else(|problems| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems))));
     checked.engine_mut().demo = documents::playground(&typed_document);
     checked.engine_mut().welcome_without_box = typed_document["world_settings"]["playground"] == true;
+    checked.engine_mut().schemas = H::prepared_schemas().unwrap_or_else(prepared_schemas);
     H::configure_engine(&mut checked.engine_mut().jig, &typed_document);
     checked.engine_mut().directories =
         jig_protocol_config::Directories::given(b"/config", b"/setup", b"/cache").expect("world directories");
@@ -432,7 +433,6 @@ pub fn service<H: Harness>(inherited: &Inherited) -> Process<H> {
     if let Some(sets) = H::owner_sets() {
         service.owner_sets(sets);
     }
-    service.prepared_schemas(H::prepared_schemas().unwrap_or_else(prepared_schemas));
     if let Some(limits) = service.checked_opening_limits() {
         H::checked_opening_limits(limits);
     }

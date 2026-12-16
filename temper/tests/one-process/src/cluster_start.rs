@@ -288,6 +288,7 @@ fn engine(disk: &mut Disk, seed: u64) -> temper_service::Service {
         &document.limits,
     )
     .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))));
+    checked.engine_mut().schemas = crate::schemas::binary_schemas();
     seed_workers(disk, checked.engine_mut(), &seeds, &WORKERS);
     temper_service::startup::from_checked(checked, &files, None, &seeds, None, None, None, None, Box::new([]))
         .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&why))))

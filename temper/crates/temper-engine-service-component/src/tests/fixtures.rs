@@ -22,6 +22,11 @@ pub const ENGINE: &[u8] = br#"{
 
 // Jig's inline input is retained only to exercise policy decoding and typed guards.
 
+pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(crate::store::prepare_schemas)
+}
+
 pub fn engine() -> settings::Engine {
     static ENGINE_SETTINGS: std::sync::OnceLock<jig_protocol_config::Engine> = std::sync::OnceLock::new();
     engine_for(ENGINE_SETTINGS.get_or_init(|| fixture_jig(&jig_limits())).clone())
@@ -62,6 +67,7 @@ fn engine_for(jig: jig_protocol_config::Engine) -> settings::Engine {
     let connector = *jig.connectors.first().unwrap();
     settings::Engine {
         build: "",
+        schemas: prepared_schemas(),
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,
@@ -494,6 +500,7 @@ pub(crate) fn records_store_from(mut maps: jig_protocol_store::Stores) -> crate:
         maps,
     );
     assert!(store.host.component.wires(&crate::store::WIRES));
+    store.prepared_schemas(prepared_schemas());
     store.host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,
@@ -567,6 +574,7 @@ fn opening_memory_store_checked(
         },
     );
     assert!(store.host.component.wires(&crate::store::WIRES));
+    store.prepared_schemas(prepared_schemas());
     store.host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,
@@ -1526,6 +1534,7 @@ pub fn reopened_store(mut store: crate::store::Store, root: &temper_engine_domai
         maps,
     );
     assert!(store.host.component.wires(&crate::store::WIRES));
+    store.prepared_schemas(prepared_schemas());
     store.host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,
@@ -1950,6 +1959,7 @@ fn exchange_secrets(store: &mut crate::store::Store, secrets: &mut skein_kv::Sto
 }
 fn open_seeded(store: &mut crate::store::Store) {
     assert!(store.host.component.wires(&crate::store::WIRES));
+    store.prepared_schemas(prepared_schemas());
     store.host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,

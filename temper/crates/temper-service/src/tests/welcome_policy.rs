@@ -51,6 +51,7 @@ fn generated_with_test(test: Option<&[u8]>) -> (engine::Config, engine::Limits) 
     assert!(problems.is_empty());
     let mut settings = settings::Engine {
         build: "",
+        schemas: fixtures::link_setup::prepared_schemas(),
         store_limits: None,
         host_reply_bytes: None,
         agent_charter_bytes: None,
