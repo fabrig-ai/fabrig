@@ -7,8 +7,6 @@ const NAME_BYTES: usize = 1_024;
 const REMOTE_BYTES: usize = 1_024;
 const BASES: u32 = 256;
 const HEAD: [u8; 32] = [7; 32];
-// The ceiling of the hello's application part (jig/docs/design/protocol/channel/records.md, 1).
-const HELLO_BYTES: u64 = 1_048_576;
 
 fn repeated(byte: u8, len: usize) -> Box<[u8]> {
     let mut bytes = zeroed(len);
@@ -87,7 +85,7 @@ fn the_largest_bases_list_round_trips_in_hello_order() {
     let bound = 4 + u64::from(BASES) * (4 + u64::try_from(REMOTE_BYTES + HEAD.len()).unwrap());
     assert_eq!(u64::try_from(bytes.len()).unwrap(), bound);
     assert_eq!(v1::Bases::encoded_bound(&limits), Some(bound));
-    assert!(bound <= HELLO_BYTES);
+    assert!(bound <= u64::from(jig_protocol_worker_wire::CEILINGS.hello_application));
     let mut reader = Reader::new(&bytes);
     assert_eq!(v1::Bases::decode(&limits, &mut reader).unwrap(), bases);
     assert!(reader.is_empty());
