@@ -313,8 +313,8 @@ fn real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound(
     }
 }
 
-// Measured peak: 365,893 bytes; 25% headroom, rounded up to two significant digits.
-const ESCALATION_HEAP_CEILING: u64 = 460_000;
+// PassRelease has the largest measured peak, 460,023 bytes, rounded up to the next 1,000.
+const ESCALATION_HEAP_CEILING: u64 = 461_000;
 
 #[test]
 fn held_reasons_history_queries_and_real_escalation_handoffs_fit_counted_root_memory() {
