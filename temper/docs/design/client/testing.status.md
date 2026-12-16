@@ -36,9 +36,10 @@
   root no row changes, while each row builds its own view and copy of the words, because
   rebuilding a root no row changes checks nothing more.
 - **Not yet:** 1, *What the step fixtures build*: the shell TUI's lib tests load the words
-  once per process, but their median is past the 40 ms guide (214 M instructions, about
-  49 ms), nearly half of it the first loading of the view's and the TUI's English words in
-  each process [in flight: change 41596].
+  once per process and keep the 40 ms guide at the median (169 M instructions, about
+  38 ms), but 229 of its 489 count past it alone. A third of a test's count is still the
+  first preparation of the stock limits in each process (56 M), most of it packing the
+  phrasebooks and assembling the view's English words.
 - **Design departs:** `pages/README.md` and `pages/settings.md`, section 2 and `testing.md`, from the request `ui-walk-large` of 2026-11-06:
   -  a proposal of settings shows in the Needs you of a project's owner who also
     owns the deployment, those who can decide it, by that plan's cut: a project's owner
