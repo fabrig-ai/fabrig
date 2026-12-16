@@ -438,7 +438,7 @@ Moved to [`roles.md`](roles.md), section 1.
   `sub_agents = []` was told from absent reads as
   `../../protocol/way-file.md`, 11 says; a task a recipe made before
   holds its choice whole and runs as before, since a stored choice that
-  names every member means what it did (`../../draft/charter-models.md`,
+  names every member means what it did (`../../draft/archive/charter-models.md`,
   4).
 - **Each build talks to the one before:** a client of the build before
   sends no start of a way and reads no ways; a worker sees assembled

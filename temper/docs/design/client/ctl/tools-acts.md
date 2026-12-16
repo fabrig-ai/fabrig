@@ -200,7 +200,7 @@ agent must name.
   instructions' bytes, `parts[0]: on first; 4210 bytes`,
   and `settings show template N` a line for a later choice, `later:
   claude-opus-5-5 high`.
-- **A charter's sub-agents and later** (`../../draft/charter-models.md`,
+- **A charter's sub-agents and later** (`../../draft/archive/charter-models.md`,
   2 and 6; jig's `domain/tasks/models.md`, 6). A charter's VALUE may add
   `"subagents": [MODEL, ...]`, the models its runs' sub-agents may use,
   and `"later": {"model": MODEL, "alternatives": [MODEL, ...],
@@ -220,7 +220,7 @@ agent must name.
   the words its other refusals use. In text, `settings show charter N`
   adds, for a charter that has a `later` and whose runs resume, the line
   `later: not taken: its runs resume` after the value
-  (`../../draft/charter-models.md`, 5). The `alternatives` row reads:
+  (`../../draft/archive/charter-models.md`, 5). The `alternatives` row reads:
   after `model`, each once, the order a run's main falls back through,
   and its sub-agents' where `subagents` is absent.
 - **The form's fields are one table,** `FIELDS`, beside the form's

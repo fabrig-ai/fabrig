@@ -27,14 +27,15 @@ its narrow items, the stock's must-ask ones among them, never apply.
   repairs after landing", at `Decide`; 9, `implementation`, "a product
   choice: what a person sees, reads or can do", and 10, `departure`, "a
   departure that changes what a person sees, reads or can do", both at
-  `MustAsk` (`attention.md`, 6, *The stock table*). The stock ways write
+  `MustAsk` (`../../domain/forge/attention.md`, 6, *The stock table*). The stock ways write
   the same items out (`temper/docs/design/protocol/way-file.md`, 8).
 - **Agents read them from the repository alone:** the stock chat's
   charter says to give "`under` where an item with words of
   `[defaults.reaches]` in `.temper/ways.toml` covers it", and the goal's
   agent's says "(a way's `[[reaches.narrow]]` or `[defaults.reaches]` in
   `.temper/ways.toml`)"
-  (`temper/crates/temper-engine-service-stock/charters/chat.md`, `goal.md`).
+  (`temper/crates/temper-engine-service-stock/charters/chat.md`,
+  `temper/crates/temper-engine-service-stock/charters/goal.md`).
   No brief section, tool description or `read_ways` answer shows a run its
   classes.
 - **So the stock's items go unnamed:** in a project whose `ways.toml`
@@ -51,7 +52,7 @@ its narrow items, the stock's must-ask ones among them, never apply.
 
 - **A brief section, "What may be decided for your person",** optional,
   in the brief of every run `decided` is declared to, by the same offer
-  rule that declares the tool (`tools.md`, 7;
+  rule that declares the tool (`../../domain/agent/tools.md`, 7;
   `temper/crates/temper-engine-smith/src/calls.rs`): a goal's agent's and
   a standing role's where their charter and authority hold the control
   family, a stock copy chat's through its message family, and no coder's,
@@ -82,7 +83,7 @@ its narrow items, the stock's must-ask ones among them, never apply.
   are left out of the list. The project's path sets, which `judge_work`
   appends after a work's items, move no number. The class shown is the
   item's own; a call's `paths`, `Asks: always` and the dial can still make
-  it ask (`attention.md`, 6, *The judgement*).
+  it ask (`../../domain/forge/attention.md`, 6, *The judgement*).
 - **One source with the judgement:** the section reads the classes as the
   call's judgement does, through one function both use. The work's
   classes are its recipes' classes text (`WORK_CLASSES`), read from the
@@ -95,11 +96,11 @@ its narrow items, the stock's must-ask ones among them, never apply.
   an unread project table lists nothing. No checkout is read and no way is
   resolved anew.
 - **A snapshot:** the list is the brief's, as it is gathered. A call later
-  in the run is judged by the newest table (`attention.md`, 5), so a
+  in the run is judged by the newest table (`../../domain/forge/attention.md`, 5), so a
   number changed since then means what the newest table says. A copy chat
   woken by a new question gathers a new brief, listing it.
 - **Its room:** about 300 bytes for the stock table; a table holds at most
-  20 items of at most 120 bytes of words (`attention.md`, 6). It is one of
+  20 items of at most 120 bytes of words (`../../domain/forge/attention.md`, 6). It is one of
   the forge's brief sections (`temper/docs/design/domain/root-translation.md`,
   2.2), optional, taking no slot from a required section: where the
   brief's room or slots leave no place for it, it is left out, and where
@@ -118,8 +119,8 @@ its narrow items, the stock's must-ask ones among them, never apply.
 Once dev.fabrig.ai runs a build with the section:
 
 - **fabrig's charter copies take the stock's new words:** its
-  `.temper/charters/chat.md` and `goal.md` are copies of the stock's, and
-  a project's file is its charter whole
+  `.temper/charters/chat.md` and `.temper/charters/goal.md` are copies of
+  the stock's, and a project's file is its charter whole
   (`temper/docs/design/domain/agent/project-charters.md`, 3), so they take
   the new words first.
 - **Then `[defaults.reaches]` goes** from `.temper/ways.toml`, which keeps
@@ -163,9 +164,9 @@ Focused and fuzzy suites only.
 
 ## 6. In steps
 
-1. The design: `attention.md`, 5 (the section, its source and numbering),
-   `root-translation.md`, 2.2 (the section among the forge's), `tools.md`,
-   7 (`under` names the section), `following.md`, 4 (a chat's groups), and
+1. The design: `../../domain/forge/attention.md`, 5 (the section, its source and numbering),
+   `../../domain/root-translation.md`, 2.2 (the section among the forge's), `../../domain/agent/tools.md`,
+   7 (`under` names the section), `../../domain/copies/following.md`, 4 (a chat's groups), and
    the stock charters' words
    (`temper/docs/design/protocol/configuration/stock.md`).
 2. The section, the shared reading of the classes, the stock charters'

@@ -497,7 +497,7 @@ Moved to [`stock-settings.md`](stock-settings.md), section 1.
   the goal agent, Ask temper and chats, and Sonnet 5.5 for
   implementers and reviewers. A catalogue holding none of a charter's first
   choices starts with its lowest-numbered active model.
-- **Charter 5's later phase** (`../../draft/charter-models.md`, 12; jig's
+- **Charter 5's later phase** (`../../draft/archive/charter-models.md`, 12; jig's
   `domain/tasks/models.md`, 6), the *Later* column, is the order of every
   run of a goal after its first activation's, its coordinator's: Opus
   5.5 and GPT-6.2 Astra at `high` where the catalogue's model takes it,

@@ -142,7 +142,7 @@ fn offered_choice(
     (tasks::LlmChoice::normalized(Some(choice)), ignored.into_boxed())
 }
 
-/// The producer and gates of a change keep whole choices (temper/docs/design/draft/charter-models.md, 4).
+/// The producer and gates of a change keep whole choices (temper/docs/design/draft/archive/charter-models.md, 4).
 pub(in crate::work) fn change_role_choice(
     catalogue: &[core::Model],
     charter: Offer<'_>,
