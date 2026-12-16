@@ -52,6 +52,7 @@ deployment's lines, which no record shows.
   `result missing or past its bound`, where `jobs.md` has the why say which: the
   job capability's `Read` answers no bytes for both
   (`temper-worker-domain-tooling/src/boundary.rs`, `Event::Read`).
+- **Not yet:** 2, kind 4: a close job's checkout is made from nothing, never copied from its repository's base. [in flight: change 41717]
 - **Not yet:** the whole document: the key kind, and the prepare kind's
   project command: the worker's hello declares the prepare, merge and
   close kinds (`temper-worker-service/src/worker_settings.rs`,

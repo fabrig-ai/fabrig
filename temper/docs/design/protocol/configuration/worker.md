@@ -215,7 +215,13 @@ bytes in full, so a worker whose root can't clone offers fewer places. XFS
 project quotas charge a clone at its logical size, as a byte copy is
 charged: a deployment that bounds the worker's root by project quota counts
 each workspace copied from a base at its whole size, though the filesystem
-holds little of it. The variable's own notes say so too.
+holds little of it. A quota sized for physical use so refuses copies long
+before the disk fills: a fabrig checkout with its build is about 110 GB
+logical, so a 400 GB quota holds the base and about two copies, and the
+next copy fails with `ENOSPC`, as XFS reports a full project quota. The
+budget, sampling free bytes, is the guard that works with clones; a quota
+on the root is sized for logical use, or left off. The variable's own
+notes say so too.
 
 ## 3. Open questions
 

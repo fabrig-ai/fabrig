@@ -115,7 +115,7 @@ git diff-index -z --name-only --no-renames <head> --
 
 ### 2.9 CopyBase
 
-`CopyBase { at, remote, store, head, by }`: a run's repository copied from its base, in `Clone`'s place (`git-operations.md`, 1.2; `../domain/worker/checkouts-prepare.md`, 1.1): its work tree, and its worker's git directory's index and objects, copied from `bases/<store>`, by clone or by bytes as `by` names (section 4); its worker's git directory otherwise `Clone`'s; its HEAD detached at `head`, the base's head, which the store holds under the base's reference (2.1). `<token>` and `<dir>` are `git-operations.md`, section 1's. It names no identity: nothing reaches the forge.
+`CopyBase { at, remote, store, head, by }`: a run's or a close job's repository copied from its base, in `Clone`'s place (`git-operations.md`, 1.2; `../domain/worker/checkouts-prepare.md`, 1.1): its work tree, and its worker's git directory's index and objects, copied from `bases/<store>`, by clone or by bytes as `by` names (section 4); its worker's git directory otherwise `Clone`'s; its HEAD detached at `head`, the base's head, which the store holds under the base's reference (2.1). `<token>` and `<dir>` are `git-operations.md`, section 1's. It names no identity: nothing reaches the forge.
 
 1. `Rename` `workspaces/<token>/<dir>`, then `gitdirs/<token>/<dir>`, to `trash/<n>`; none is nothing to move. So a workstream's later hold copies afresh over its cached repository.
 2. At the worker's root, the tree, as `Copy` copies (2.2):
