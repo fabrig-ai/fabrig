@@ -54,8 +54,8 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
                 [out] => out,
                 _ => return refuse(command, "expected one OUT"),
             };
-            if let Err(why) = crate::print(Path::new(OsStr::from_bytes(out))) {
-                eprintln!("temper-client-gallery: {why:?}");
+            if let Err(why) = run(Path::new(OsStr::from_bytes(out))) {
+                eprintln!("temper-client-gallery: {why}");
                 return ExitCode::FAILURE;
             }
             for sample in crate::samples::samples() {
@@ -64,6 +64,12 @@ pub fn main(version: &'static str, commit: &'static str) -> ExitCode {
             ExitCode::SUCCESS
         }
     }
+}
+
+fn run(out: &Path) -> Result<(), String> {
+    let working = std::env::current_dir().map_err(|why| format!("cannot determine working directory: {why}"))?;
+    let root = crate::checkout(&working).map_err(|why| why.to_string())?;
+    crate::print(&root, out).map_err(|why| why.to_string())
 }
 
 fn refuse(command: &Command, why: &str) -> ExitCode {

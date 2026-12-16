@@ -2,12 +2,13 @@
 use skein_lib::Queue;
 use skein_ui::{DrawingKind, Role, scene::Scene};
 use skein_ui_web::{Look, mapping::Primary, page::Page};
-use std::fmt::Write;
+use std::fmt::{self, Write};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
-use temper_client_shell_web::{FILES_DIR, MAIN_CSS, TASK_PAGES_CSS};
+use temper_client_shell_web::FILES;
+pub use temper_client_shell_web::STYLESHEETS;
 
 mod cli;
 pub use cli::{TABLE, main};
@@ -22,28 +23,61 @@ pub use samples::Sample;
 // The box at 420 pixels, with a phone's 16 pixels each side (client/pages/README.md).
 const NARROW: u16 = 388;
 
-pub const STYLESHEETS: [&str; 2] = [MAIN_CSS, TASK_PAGES_CSS];
 #[derive(Debug)]
 pub enum Refusal {
+    NoCheckout { start: PathBuf },
+    MissingAsset { path: PathBuf },
     NotGallery { out: PathBuf },
     Bundle(skein_ui_bundle::Refusal),
     Io { path: PathBuf },
 }
-/// Prints every state's page, the bundle and the index into out (client/web/gallery.md, 1).
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoCheckout { start } => write!(
+                f,
+                "no {} in {} or above it: run it inside the repository's checkout",
+                STYLESHEETS[0],
+                start.display()
+            ),
+            Self::MissingAsset { path } => write!(f, "missing bundle asset: {}", path.display()),
+            Self::NotGallery { .. } | Self::Bundle(_) | Self::Io { .. } => write!(f, "{self:?}"),
+        }
+    }
+}
+
+/// Finds the nearest checkout at or above `start` (client/web/gallery.md, 1).
 /// # Errors
-/// Refuses an existing directory without index.html, or a bundle or filesystem failure.
-pub fn print(out: &Path) -> Result<(), Refusal> {
-    print_with(out, |_, _| {})
+/// Refuses when no ancestor, including `start`, holds the first stylesheet.
+pub fn checkout(start: &Path) -> Result<PathBuf, Refusal> {
+    start
+        .ancestors()
+        .find(|dir| dir.join(STYLESHEETS[0]).is_file())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| Refusal::NoCheckout { start: start.to_owned() })
+}
+
+/// Prints every state's page, the bundle and the index into `out`, using assets from `root`.
+/// # Errors
+/// Refuses missing assets, an existing directory without index.html, or a bundle or filesystem failure.
+pub fn print(root: &Path, out: &Path) -> Result<(), Refusal> {
+    print_with(root, out, |_, _| {})
 }
 /// Prints the gallery, visiting each written page's semantic tree without rebuilding it.
 /// # Errors
-/// Refuses the same directory, bundle and filesystem failures as [`print`].
-pub fn print_with(out: &Path, mut visit: impl FnMut(&Sample, &skein_ui::Tree)) -> Result<(), Refusal> {
-    replace_gallery(out)?;
-    let mut stylesheets = Vec::new();
-    for path in STYLESHEETS {
-        stylesheets.push(PathBuf::from(path));
+/// Refuses the same failures as [`print`].
+pub fn print_with(root: &Path, out: &Path, mut visit: impl FnMut(&Sample, &skein_ui::Tree)) -> Result<(), Refusal> {
+    let stylesheets = STYLESHEETS.map(|path| root.join(path));
+    for path in &stylesheets {
+        if !path.is_file() {
+            return Err(Refusal::MissingAsset { path: path.clone() });
+        }
     }
+    let files = root.join(FILES);
+    if !files.is_dir() {
+        return Err(Refusal::MissingAsset { path: files });
+    }
+    replace_gallery(out)?;
     let inputs = skein_ui_bundle::Inputs {
         // Prints are opened as files, so no compressed form is read.
         gzip: false,
@@ -51,10 +85,10 @@ pub fn print_with(out: &Path, mut visit: impl FnMut(&Sample, &skein_ui::Tree)) -
         placeholder: None,
         name: "temper_client_shell_web".to_owned(),
         prefix: "/bundle/".to_owned(),
-        stylesheets,
+        stylesheets: Vec::from(stylesheets),
         pictures: vec![],
         page: None,
-        files: Some(PathBuf::from(FILES_DIR)),
+        files: Some(files),
         noscript: "temper needs WebAssembly and scripts.".to_owned(),
     };
     let digest = match skein_ui_bundle::bundle(

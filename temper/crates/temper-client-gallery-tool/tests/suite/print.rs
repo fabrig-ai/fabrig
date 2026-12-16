@@ -1,4 +1,4 @@
-use skein_scratch::Scratch;
+use skein_scratch::{Scratch, paths};
 use std::{collections::BTreeMap, fs};
 use temper_client_gallery_tool::{print_with, samples};
 
@@ -13,7 +13,7 @@ fn print_writes_every_page_and_the_bundle() {
     let stale = out.join("stale.html");
     fs::write(&stale, b"obsolete").expect("stale page");
     let mut paths = BTreeMap::new();
-    print_with(&out, |sample, tree| {
+    print_with(&paths::workspace(), &out, |sample, tree| {
         let count = tree
             .nodes()
             .iter()
