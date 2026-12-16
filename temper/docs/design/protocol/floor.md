@@ -265,14 +265,18 @@ start afresh. Staging is made again at dev's build for each drill
 - **The deployed layouts are guarded.** A focused test holds every
   family the production owner sets declare (2), and the client's kept
   records (jig's `client/domain/view-state.md`), against the texts of
-  each build whose layouts dev.fabrig.ai's store holds:
+  each build whose layouts dev.fabrig.ai's store holds. The test and the
+  builds' texts sit in the codecs' sweeps' package, whose dependencies
+  are their inputs alone (`../testing/README.md`, 5; skein's
+  `data/codec/golden.md`, 1, *memory*), so the gate runs the guard
+  when a family's text, a set, the registry or a kept build changes:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
     F0 settled every value (`../draft/archive/store-floor.md`, 2);
     `13efa77461`, a build dev.fabrig.ai ran, whose layouts its store may
     still hold; and `050b8fe3d20e`, the build dev.fabrig.ai runs since
     2026-12-07. Each build's texts are
     kept verbatim, as `git show` gives them at that commit, under
-    `temper/tests/codecs/deployed/<build>/`, one file per family named
+    `temper/tests/codec-sweeps/deployed/<build>/`, one file per family named
     `<family>-v<version>.schema` from its `family` line. The current texts
     for jig's and temper's secrets are both named `secrets-v1.schema`:
     `jig/crates/jig-protocol-store-families/schema/secrets-v1.schema` and
@@ -294,8 +298,8 @@ start afresh. Staging is made again at dev's build for each drill
     comments may change and a declaration no row is read by may go; a
     family whose version moved passes where the guard names that move
     with the section designing how dev.fabrig.ai's store gets there: the
-    openings' family, 1 to 2, whose rows of 1 are read by their head
-    alone and cleared at the next start (jig's
+    openings' family, 1 or 2 to 3, whose rows of 1 and 2 are read by their
+    head alone and cleared at the next start (jig's
     `protocol/store/records.md`, 3, *The workers' openings*).
   - **Inventory:** each family the sets declare is kept at each build,
     or is new since it; a family that was stored at a build and is

@@ -61,7 +61,7 @@ The step reads the repository once per process, through `fabrig_boundary::snapsh
   - from temper-box-shell: QA's walk, `temper/docs/development/qa.md`, sets the forge up before it funds the project, and never says the first start makes project 1;
   - from temper-engine-service-vocabulary: the comments of the `limits.rs` of temper-service-core, temper-engine-service-vocabulary, temper-forge-setup and temper-box-machine name no world, fixture, story or test;
   - from temper-forge-setup-shell: temper's crates' sources use no process or lock form but through the setup shell's process module, with its named exceptions. The rule and its fixture cases are fabrig-boundary's library and tests, as hearth's inventory's are;
-  - from temper-protocol-store: its dev store schema fixture is, byte for byte, the one temper-codecs-world keeps for the dev build;
+  - from temper-protocol-store: each dev store schema fixture is, byte for byte, the copy temper-codec-sweeps-world keeps for that build;
   - from temper-client-shell-web: no source of the web shell, the browser's page, the playground's page, the component's server-rendered pages or its playground headers names the retired mark; the web shell's scan of its own sources stays its own test.
 - **Paths compiled in** (`CODING.md`, 1): fabrig-boundary's `fixture_paths` rule, tested on fixture texts in `tests/boundary/tests/fixture_paths.rs` and run over the tracked tree by the step's `fixture_paths` family.
   - **What it refuses:** each invocation of `env!` or `option_env!` whose first argument names `CARGO_MANIFEST_DIR`, `CARGO_MANIFEST_PATH` or `CARGO_TARGET_TMPDIR`, or a name beginning `CARGO_BIN_EXE_`, in any tracked Rust source, one line `FILE:LINE` for each.
