@@ -502,8 +502,8 @@ checks this document's contract:
   times. No credential is ever written. The recorder takes
   `--out temper/tests/worker/protocol-git`, where the machine world keeps
   the four files of each case under `transcripts/<case>/`. The facts this
-  document relies on, named in `git.md`, section 3, and `git-operations.md`,
-  section 1.8, are in `temper/tests/worker/protocol-git/facts.txt` with git's
+  document relies on, named in `git.md`, section 3, `git-operations.md`,
+  section 1.8, and `git-bases.md`, 2.9, are in `temper/tests/worker/protocol-git/facts.txt` with git's
   and Forgejo's versions. The transcripts are captured again when an
   invocation changes, or to move to another git.
 - **The git component's machine world,** `tests/worker/protocol-git`:

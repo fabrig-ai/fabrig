@@ -1,6 +1,6 @@
 # checkouts: status
 
-2026-11-24. Where the tree's code lags or departs from [checkouts.md](checkouts.md).
+2026-12-16. Where the tree's code lags or departs from [checkouts.md](checkouts.md).
 
 
 
@@ -30,53 +30,11 @@ saved start overtaken by a repair remains deferred (`../forge/README.md`, sectio
 
 - **Not yet:** the whole document and `README.md`, 8: git's invocations in contained process trees;
   `temper-worker-protocol-git` runs them as plain child processes.
-- **Departs:** the whole document and `README.md`, 8: with `TEMPER_INTERNAL_WORKSPACE_REUSE` in the worker's
-  environment at its start, a workspace stays as it is between workstreams and
-  across a restart; unset, which is the default and the only shipped form,
-  `checkouts.md` and `README.md`, section 8 hold exactly. Any value counts as set, and it is read once.
-  Set:
-  - where `checkouts.md` has a new workstream take the least recently used
-    workspace, made again, that workspace keeps its clone when it holds exactly
-    the repositories the spec names, by directory and remote, and none starts
-    saved. It is fetched and checked out afresh, so an unchanged file keeps its
-    mtime. Anything else is made again, as `checkouts.md` has it, a workspace whose
-    disk is not known included;
-  - where `../../protocol/git.md`, section 2 has a start set `workspaces` and
-    `gitdirs` aside, they stay, and a workspace's first hold looks at each
-    repository the spec names: one whose worker's git directory holds
-    `remote.origin.url` exactly its remote, as `git clone` wrote it
-    (`../../protocol/git.status.md`), is treated as cloned; one with a work tree
-    and no worker's directory, a checkout made with one git directory
-    (*Two git directories*), is given a worker's directory made afresh from its
-    store, its `.git` left as the run's, and is treated as cloned. A
-    look that finds otherwise makes the workspace again; one that breaks fails
-    the prepare as transient, and the next prepare makes it. A look names only
-    the spec's repositories, so a directory beside them stays until a make. A
-    saved start makes its empty directory as `checkouts.md` has it;
-  - where `checkouts.md` does not trust a clone a killed git may have damaged, and
-    `README.md`, section 8 has what a worker left behind fail no prepare, a look cannot tell
-    a damaged clone from a whole one. The operation that breaks on it fails that
-    prepare as transient and spoils it, and the next prepare makes it again, as
-    `temper/tests/worker/checkout/tests/fakes/reuse.rs` shows with a stale
-    `index.lock`. Damage no operation breaks on stays in use;
-  - a kept worker's directory's alternates name the store it was cloned with, by
-    token, which is its remote's (`checkouts.md`), so after a restart they
-    name the store `stores` kept;
-  - a workspace's path stays `<root>/workspaces/<token>/<repository>`, its
-    token its place in the order workspaces are made, since none is retired: the
-    first `0`, the second `4294967296`. A restart does not bring back which
-    workstream held which workspace, so after one a path holds whichever
-    workstream's first hold came in that place.
-
-  Because a deployment that runs one trusted person's work on a machine it
-  builds on needs a workspace to act as a long-lived build directory, so that
-  new work rebuilds only what changed (the user, 2026-11-05). It is off by
-  default because a run's command, as the worker's user, can still write the
-  worker's git directory or a store itself (*Two git directories*), and a kept
-  workspace carries what it wrote to another workstream, whose identity the
-  worker's next fetch or push names. The user's request and
-  `../../draft/dogfood-hacks.md`, 2.1 name its hooks, which `../../protocol/git.md`,
-  section 3's settings hold off, as they hold off whatever the run's own `.git`
-  says; what a command writes in the worker's directory, a filter driver or a URL
-  rewrite, they do not (`../../protocol/git-later.md`, 1). That is acceptable only for one
-  trusted person.
+- **Not yet:** 1, 3 and 30: `TEMPER_INTERNAL_WORKSPACE_REUSE`, set in the
+  worker's environment at its start, still keeps a workspace's clone for a new
+  workstream and `workspaces` and `gitdirs` across a restart, a first hold
+  looking at each repository it names; it goes for good
+  (`../../draft/warm-bases.md`, section 7). [in flight: change 41710]
+- **Not yet:** 1 and 4: a run's repository whose remote has a base is reset
+  or made from nothing at each hold, never copied from its base, and its count
+  starts at 0 (`checkouts-prepare.md`, 1.1). [in flight: change 41717]

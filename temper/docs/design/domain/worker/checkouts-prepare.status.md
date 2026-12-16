@@ -1,7 +1,8 @@
 # checkouts-prepare: status
 
-2026-11-24. Where the tree's code lags or departs from [checkouts-prepare.md](checkouts-prepare.md).
+2026-12-16. Where the tree's code lags or departs from [checkouts-prepare.md](checkouts-prepare.md).
 
+- **Not yet:** 1.1 and 12.1: no run's repository is copied from its base: each prepare clones or resets it as before, and no detail says `copy`. [in flight: change 41717]
 - **Not yet:** 1: a missing base branch fails the
   preparation; the checkout creates it from the default branch for a
   repository that may be written
