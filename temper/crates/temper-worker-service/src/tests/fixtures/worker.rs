@@ -126,6 +126,13 @@ pub use crate::testing::fixtures::{
 pub fn worker_settings() -> crate::settings::Worker {
     crate::testing::fixtures::worker_settings(jig_protocol_config_fixtures::small())
 }
+/// A stand that fits the largest framed Hello, including its application bytes.
+pub(crate) fn hello_settings() -> crate::settings::Worker {
+    let mut settings = worker_settings();
+    settings.jig.limits.as_mut().expect("worker limits").io.output = 2 * 1_048_576;
+    settings
+}
+
 pub fn worker_agent() -> crate::settings::Agent {
     crate::testing::fixtures::worker_agent(smith_agent_world::LIMITS.run)
 }

@@ -1461,7 +1461,7 @@ fn checked_worker(
             return Err(problems);
         }
         let prepared = match crate::worker_settings::prepare(&worker, agent, limits) {
-            Ok(prepared) => prepared,
+            Ok(prepared) => prepared.with_agents_environment(&own.environment),
             Err(found) => return Err(Problems::jig(found, &Path::root())),
         };
         Ok(Some((worker, prepared)))

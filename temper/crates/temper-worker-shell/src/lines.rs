@@ -25,6 +25,7 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
     match note {
         service::Note::CopiesByClone => format!("{binary} worker: copies by clone\n"),
         service::Note::CopiesByBytes { why } => copies_by_bytes_line(binary, &why),
+        service::Note::Warm(note) => warm_line(binary, &note),
         service::Note::Git { run, attempt, job, repository, what } => {
             use temper_worker_domain::{
                 Git,
@@ -200,6 +201,46 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         }
     }
 }
+/// One escaped update line, with the timings in update order (temper/docs/design/domain/worker/bases.md, 6).
+fn warm_line(binary: &str, note: &temper_worker_domain::warm::Note) -> String {
+    use std::fmt::Write as _;
+    use temper_worker_domain::warm::{self, Outcome};
+
+    let mut line = format!("{binary} worker: base {} ", note.base.raw());
+    escape_detail(&mut line, &note.remote);
+    line.push_str(": ");
+    if let Some(from) = note.from {
+        line.push_str(&commit_id(from));
+    } else {
+        line.push_str("none");
+    }
+    write!(line, " -> {}", commit_id(note.to)).expect("format head");
+    for (steps, hook) in [(&note.before, note.hook), (&note.after, None)] {
+        for took in steps {
+            line.push_str("; ");
+            escape_detail(&mut line, warm::step_name(took.step));
+            write!(line, " {} ms", took.time.as_millis()).expect("format step time");
+        }
+        if let Some(time) = hook {
+            write!(line, "; hook {} ms", time.as_millis()).expect("format hook time");
+        }
+    }
+    if let Some(cut) = note.cut {
+        write!(line, "; hook asks {} s, past the project's ceiling: runs at {} s", cut.asked, cut.ceiling)
+            .expect("format hook ceiling");
+    }
+    match &note.outcome {
+        Outcome::Warmed => line.push_str("; warmed\n"),
+        Outcome::NoHook => line.push_str("; no hook\n"),
+        Outcome::Failed { detail } => {
+            line.push_str("; failed: ");
+            escape_detail(&mut line, detail.get(..detail.len().min(4096)).expect("bounded update detail"));
+            line.push('\n');
+        }
+    }
+    line
+}
+
 fn copies_by_bytes_line(binary: &str, why: &[u8]) -> String {
     let mut line = format!("{binary} worker: copies by bytes: ");
     for character in String::from_utf8_lossy(why).chars() {

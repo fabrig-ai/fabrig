@@ -45,20 +45,26 @@ pub const WRITE_SPEC_BYTES: u32 = 131_072;
 /// The trial job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, 2).
 pub const TRIAL_SPEC_BYTES: u32 = 65_536;
 pub const TRIAL_RESULT_BYTES: u32 = 4_096;
+/// The warm job's whole spec and typed result (temper/docs/design/domain/worker/jobs.md, kind 11).
+pub const WARM_SPEC_BYTES: u32 = 4_096;
+pub const WARM_RESULT_BYTES: u32 = 512;
 
 /// The commandless envelope of a trial job; its pinned checkout travels in Items.
 #[must_use]
 pub fn trial_spec(request: &v1::TrialRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
-    let bytes = v1::JobSpec {
-        command: Box::new([]),
-        request: request.encode(limits).ok()?,
-        refusal: false,
-        result: TRIAL_RESULT_BYTES,
-        outdated: false,
-    }
-    .encode(limits)
-    .ok()?;
-    if skein_lib::len_u64(bytes.len()) > u64::from(TRIAL_SPEC_BYTES) {
+    commandless_spec(request.encode(limits).ok()?, limits, TRIAL_SPEC_BYTES, TRIAL_RESULT_BYTES)
+}
+
+/// The commandless envelope of a warm job; the base's repository travels in Items.
+#[must_use]
+pub fn warm_spec(request: &v1::WarmRequest, limits: &v1::Limits) -> Option<Box<[u8]>> {
+    commandless_spec(request.encode(limits).ok()?, limits, WARM_SPEC_BYTES, WARM_RESULT_BYTES)
+}
+
+fn commandless_spec(request: Box<[u8]>, limits: &v1::Limits, spec: u32, result: u32) -> Option<Box<[u8]>> {
+    let bytes =
+        v1::JobSpec { command: Box::new([]), request, refusal: false, result, outdated: false }.encode(limits).ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(spec) {
         return None;
     }
     Some(bytes)

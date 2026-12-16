@@ -161,6 +161,23 @@ pub struct JobSpec {
     pub trial: Option<Box<TrialRequest>>,
     /// Decoded only for kind 10; replaces the opaque request bytes there.
     pub land: Option<Box<LandRequest>>,
+    /// Decoded only for kind 11; replaces the opaque request bytes there.
+    pub warm: Option<Box<WarmRequest>>,
+}
+
+/// The immutable warm request (temper/docs/design/domain/worker/jobs.md, 2, kind 11).
+#[derive(PartialEq, Eq, Debug)]
+pub struct WarmRequest {
+    pub repository: Box<[u8]>,
+    pub branch: Box<[u8]>,
+    pub head: [u8; 32],
+}
+
+/// The answer encoded by the service at the worker wire.
+#[derive(PartialEq, Eq, Debug)]
+pub enum WarmEnd {
+    Warmed { head: [u8; 32] },
+    NoHook,
 }
 
 /// The finish job asks for a check, a push, or both (temper/docs/design/domain/worker/jobs.md, 1).

@@ -314,6 +314,11 @@ impl Domain {
         self.checkout.restore_workspaces(marks);
     }
 
+    /// Restore the bases and copy strategy the git component found at startup.
+    pub fn restore_bases(&mut self, bases: Box<[checkout::bases::Kept]>, copies: checkout::bases::Copies) {
+        self.checkout.restore_bases(bases, copies);
+    }
+
     /// Keep matching clones when an idle checkout workspace is evicted.
     pub fn reuse_workspaces(&mut self) {
         self.checkout.reuse_workspaces();
@@ -358,6 +363,7 @@ impl Domain {
             self.agent.next_deadline(),
             self.host.next_deadline(),
             crate::jobs::output::deadline(self),
+            crate::jobs::warm::next(self),
             crate::stopping::next(self),
             crate::reds::next(self),
             self.push_admits.next(),
@@ -373,6 +379,7 @@ impl Domain {
         self.agent.is_due(now)
             || host::sources_due(&self.host, now)
             || crate::jobs::output::due(self, now)
+            || crate::jobs::warm::due(self, now)
             || crate::stopping::due(self, now)
             || crate::reds::due(self, now)
             || crate::push_admission::is_due(self, now)
@@ -493,6 +500,7 @@ pub fn fire(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     }
     crate::reds::fire(domain, env);
     crate::jobs::output::fire(domain, env);
+    crate::jobs::warm::fire(domain, env, out);
     crate::push_admission::fire(domain, env, out);
     host::fire_sources(&mut domain.host, &route::host_env(env), &mut domain.host_out);
     settle(domain, env, out);

@@ -300,7 +300,7 @@ impl World {
     fn take(&mut self, request: Request) {
         match request {
             Request::Trial { owner, op } => self.trials.push_back((owner, op)),
-            Request::Hello(hello) => self.report.kinds = hello.jobs,
+            Request::Hello { hello, .. } => self.report.kinds = hello.jobs,
             Request::Link(host::LinkUp::Output { run, attempt, output }) => {
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
                 assert!(self.report.answer.is_none(), "output must go before the answer");
@@ -462,7 +462,9 @@ impl World {
             | Request::Link(host::LinkUp::Paused { .. } | host::LinkUp::Draining) => {}
             Request::Abandon => panic!("unexpected stop bound"),
             Request::Stop => self.stops += 1,
-            Request::ReadUsage { .. }
+            Request::Warm { .. }
+            | Request::WarmNote(_)
+            | Request::ReadUsage { .. }
             | Request::ReadList { .. }
             | Request::CancelRead { .. }
             | Request::Source { .. }
@@ -521,6 +523,7 @@ impl World {
                 finish: None,
                 write: None,
                 land: None,
+                warm: None,
                 trial: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),

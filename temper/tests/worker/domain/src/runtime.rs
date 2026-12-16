@@ -299,7 +299,7 @@ impl World {
             | Request::SourceFault => {
                 panic!("this fixture declares no program sources")
             }
-            Request::Hello(hello) => {
+            Request::Hello { hello, .. } => {
                 assert_eq!(hello.stop_bound, crate::STOP_BOUND);
                 assert!(hello.hosting.len() <= 1);
             }
@@ -339,6 +339,8 @@ impl World {
                 self.owed.push_back(Event::Done { owner, done });
             }
             Request::Trial { .. }
+            | Request::Warm { .. }
+            | Request::WarmNote(_)
             | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }

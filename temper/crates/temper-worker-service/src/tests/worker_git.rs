@@ -499,3 +499,90 @@ fn assert_header(spawn: &kernel::Spawn, token: &[u8]) {
         assert_eq!(skein_lib::bytes::find(argument, token), None, "no token in an argument");
     }
 }
+
+#[test]
+fn the_first_hello_names_bases_the_git_start_kept_newest_first() {
+    use fixtures::worker_peers::LinkPeer;
+    use temper_protocol_worker_wire::v1::{Base, Bases, CEILINGS, Record};
+    use temper_worker_protocol_git_world::io::Node;
+
+    let settings = fixtures::hello_settings();
+    for populated in [false, true] {
+        let mut stand = fixtures::WorkerStand::with_worker(fixtures::worker_with(&settings));
+        let newer = Base { remote: b"https://forge.example/org/newer".as_slice().into(), head: [0x22; 32] };
+        let older = Base { remote: b"https://forge.example/org/older".as_slice().into(), head: [0x11; 32] };
+        if populated {
+            stand.below.tree.insert(b"stores".as_slice().into(), Node::Directory);
+            stand.below.tree.insert(b"bases".as_slice().into(), Node::Directory);
+            write_base(&mut stand, &older, 20);
+            write_base(&mut stand, &newer, 21);
+        }
+        fixtures::read_unavailable_fence(&mut stand.worker);
+        for _ in 0_u16..1000 {
+            if !stand.turn() {
+                break;
+            }
+        }
+        assert!(stand.worker.git_ready());
+        let mut link = LinkPeer::with_settings(&settings, &fixtures::worker_agent());
+        let hello = link.first_hello(&mut stand.worker);
+        let mut reader = skein_lib::Reader::new(&hello.application);
+        let listed = Bases::decode(&CEILINGS, &mut reader).expect("first framed hello contains a Bases record");
+        assert!(reader.is_empty());
+        let kept = [newer, older];
+        let expected = if populated { kept.as_slice() } else { &[] };
+        assert_eq!(listed.bases.into_boxed().as_ref(), expected);
+    }
+}
+
+fn write_base(stand: &mut fixtures::WorkerStand, base: &temper_protocol_worker_wire::v1::Base, when: u64) {
+    use skein_lib::{Decimal, Writer, bytes};
+    use temper_worker_protocol_git_world::io::Node;
+    let digest = skein_lib::sha256::digest(&base.remote);
+    let token = Decimal::of(u64::from_be_bytes(*digest.first_chunk::<8>().expect("SHA-256 prefix")));
+    let token = token.as_bytes();
+    let root = bytes::concat(&[b"bases/", token]);
+    for dir in [
+        bytes::concat(&[b"stores/", token]),
+        root.clone(),
+        bytes::concat(&[&root, b"/tree"]),
+        bytes::concat(&[&root, b"/git"]),
+    ] {
+        stand.below.tree.insert(dir.into(), Node::Directory);
+    }
+    let mut hex = Writer::new(64);
+    for byte in base.head {
+        hex.put(&[bytes::hex_digit(byte >> 4), bytes::hex_digit(byte & 0x0f)]).expect("head as hex");
+    }
+    let hex = hex.finish();
+    let when = Decimal::of(when);
+    let record = bytes::concat(&[b"temper-base 1\n", &base.remote, b"\n", &hex, b"\n", when.as_bytes(), b"\n"]);
+    for (name, body) in [(b"/head".as_slice(), record), (b"/git/HEAD", bytes::concat(&[&hex, b"\n"]))] {
+        stand.below.tree.insert(bytes::concat(&[&root, name]).into(), Node::File(body));
+    }
+}
+
+#[test]
+fn the_hello_limits_its_bases_to_the_first_256() {
+    use skein_lib::{Decimal, List, bytes};
+    use temper_protocol_worker_wire::v1::{Bases, CEILINGS, Record};
+    let mut kept = List::with_capacity(257);
+    for when in (0_u64..257).rev() {
+        kept.push(root::checkout::bases::Kept {
+            remote: bytes::concat(&[b"forge.example/org/", Decimal::of(when).as_bytes()]),
+            head: git::Commit::new([2; 32]),
+            when,
+        })
+        .expect("one row per retained base");
+    }
+    let kept = kept.into_boxed();
+    let application = crate::worker_route::hello_bases(kept.clone());
+    let mut reader = skein_lib::Reader::new(&application);
+    let listed = Bases::decode(&CEILINGS, &mut reader).expect("bounded bases in hello");
+    assert!(reader.is_empty());
+    assert_eq!(listed.bases.len(), 256);
+    for (listed, kept) in listed.bases.iter().zip(&kept) {
+        assert_eq!(listed.remote, kept.remote);
+        assert_eq!(listed.head, kept.head.raw());
+    }
+}

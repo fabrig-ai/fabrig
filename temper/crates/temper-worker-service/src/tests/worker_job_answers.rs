@@ -41,6 +41,7 @@ fn merge_assignment() -> root::Event {
             write: None,
             land: None,
             trial: None,
+            warm: None,
             command: b"app/.temper/hooks/merge".as_slice().into(),
             request: b"{}".as_slice().into(),
             refusal: false,

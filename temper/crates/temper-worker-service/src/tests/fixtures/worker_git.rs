@@ -98,7 +98,14 @@ pub(crate) fn read_no_cp(worker: &mut Worker) {
 }
 
 pub fn started_worker() -> WorkerStand {
-    let mut stand = WorkerStand::new();
+    finish_start(WorkerStand::new())
+}
+
+pub(crate) fn warm_worker() -> WorkerStand {
+    finish_start(WorkerStand::with_worker(super::worker_with(&super::hello_settings())))
+}
+
+fn finish_start(mut stand: WorkerStand) -> WorkerStand {
     super::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {

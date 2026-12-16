@@ -103,6 +103,7 @@ fn assign(request: &str, expected: u64) -> Event {
             finish: None,
             write: None,
             land: None,
+            warm: None,
             trial: None,
         }),
     }

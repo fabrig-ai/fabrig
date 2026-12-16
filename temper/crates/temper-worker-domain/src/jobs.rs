@@ -8,6 +8,7 @@ pub(crate) mod output;
 mod pre_merge;
 mod prepare;
 pub mod trial;
+pub mod warm;
 mod write;
 
 use alloc::boxed::Box;
@@ -29,6 +30,7 @@ pub(crate) struct Spec {
     finish: Option<finish::Finish>,
     land: Option<Box<land::Job>>,
     trial: Option<trial::Trial>,
+    warm: Option<Box<warm::Job>>,
     deadline: Duration,
     attempt_deadline: Time,
     pre_merge: Option<Box<[u8]>>,
@@ -61,6 +63,7 @@ pub(crate) struct Evidence {
     pub(crate) publication: Option<wire::Publication>,
 }
 
+#[expect(clippy::too_many_lines, reason = "admit all job kinds before staging the hub's assignment")]
 pub(crate) fn assign(
     domain: &mut Domain,
     env: &Env<Limits>,
@@ -100,10 +103,19 @@ pub(crate) fn assign(
             tooling::FINISH_KIND => b"finish job spec",
             tooling::LAND_KIND => b"land job spec",
             tooling::TRIAL_KIND => b"trial job spec",
+            JobKind(tooling::WARM_KIND) => b"warm job spec or request",
             tooling::WRITE_KIND | tooling::PUBLISH_WAYS_KIND => b"write request",
             JobKind(_) => b"job spec",
         };
         return refuse(domain, run, attempt, why, env, out);
+    };
+    let warm = if job.kind == JobKind(tooling::WARM_KIND) {
+        match warm::stage(&mut spec, &items) {
+            Ok(warm) => Some(warm),
+            Err(why) => return refuse(domain, run, attempt, why, env, out),
+        }
+    } else {
+        None
     };
     let own = match own_job(job.kind, &mut spec, &items, &env.limits) {
         Ok(own) => own,
@@ -138,8 +150,15 @@ pub(crate) fn assign(
         Ok(trial) => trial,
         Err(why) => return refuse(domain, run, attempt, why, env, out),
     };
-    if domain.job_specs.len() == domain.job_specs.capacity() || workspace::stage_job(domain, &mut job, items).is_none()
-    {
+    if domain.job_specs.len() == domain.job_specs.capacity() {
+        refused(domain, run, attempt, host::JobRefusal::Busy, out);
+        return;
+    }
+    if warm.is_some() {
+        // Jig reports update failures as Unprepared. Its Prepare will drive the
+        // base update directly; none of the repository items go to the cache.
+        job.workspace = Some(host::Workspace { workstream: 0, items: Token::new(0) });
+    } else if workspace::stage_job(domain, &mut job, items).is_none() {
         refused(domain, run, attempt, host::JobRefusal::Busy, out);
         return;
     }
@@ -161,6 +180,7 @@ pub(crate) fn assign(
                 finish,
                 land,
                 trial,
+                warm,
                 pre_merge: None,
                 output: Box::new(output::Job::new(env.limits.tooling.output)),
                 value: Some(spec),
@@ -177,9 +197,12 @@ fn check_items(kind: JobKind, workspace: bool, items: &wire::Workspace, limits: 
         Err(b"documents require a hosted run")
     } else if items.files.is_some() {
         Err(b"chat files require a hosted run")
-    } else if kind != tooling::PUBLISH_WAYS_KIND && crate::assignment::has_publication(items) {
+    } else if kind != tooling::PUBLISH_WAYS_KIND
+        && kind != JobKind(tooling::WARM_KIND)
+        && crate::assignment::has_publication(items)
+    {
         Err(b"create-only access requires publish ways")
-    } else if !items.repositories.is_empty() && !workspace {
+    } else if kind != JobKind(tooling::WARM_KIND) && !items.repositories.is_empty() && !workspace {
         Err(b"workstream")
     } else {
         crate::assignment::check(items, limits)
@@ -263,6 +286,9 @@ pub(crate) fn run(
     workspace: Option<Token>,
     out: &mut Queue<Request>,
 ) {
+    if kind == JobKind(tooling::WARM_KIND) {
+        return warm::run(domain, env, owner, workspace.expect("the update just settled"));
+    }
     let hosting = domain.host.hosting(owner).expect("the hub starts an admitted job");
     let spec = domain.job_specs.get_mut(&(hosting.run, hosting.attempt)).expect("an admitted job has a staged spec");
     let own = spec.own.is_some();

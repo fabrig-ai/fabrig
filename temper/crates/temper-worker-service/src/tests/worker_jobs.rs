@@ -336,6 +336,7 @@ fn a_job_spec_that_does_not_decode_reaches_the_root_undecodable() {
                     write: None,
                     land: None,
                     trial: None,
+                    warm: None,
                     command: b"app/.temper/hooks/close".as_slice().into(),
                     request: b"{}".as_slice().into(),
                     refusal: true,
@@ -760,4 +761,98 @@ fn land_translates_the_typed_request_and_keeps_whole_conflict_paths() {
     assert_eq!(paths.files.len(), 2);
     assert_eq!(paths.files.get(0).expect("first path").as_ref(), &[b'a'; 4096]);
     assert_eq!(paths.files.get(1).expect("second path").as_ref(), &[b'b'; 4083]);
+}
+
+#[test]
+fn a_warm_spec_decodes_one_bounded_envelope_and_one_typed_request() {
+    use root::{tooling::WARM_KIND, wire};
+    use temper_protocol_worker_wire::{
+        WARM_RESULT_BYTES, WARM_SPEC_BYTES,
+        v1::{self, Record},
+        warm_spec,
+    };
+    let limits = &v1::CEILINGS;
+    let kind = JobKind(WARM_KIND);
+    let ask =
+        v1::WarmRequest { repository: b"app".as_slice().into(), branch: b"main".as_slice().into(), head: [23; 32] };
+    let bytes = warm_spec(&ask, limits).expect("warm spec");
+    let decode = |bytes| crate::worker_route::job_spec(kind, bytes, limits);
+    let spec = decode(&bytes).expect("warm assignment");
+    assert!(spec.command.is_empty() && spec.request.is_empty());
+    assert_eq!(spec.result, WARM_RESULT_BYTES);
+    assert_eq!(
+        *spec.warm.expect("typed warm request"),
+        wire::WarmRequest { repository: ask.repository.clone(), branch: ask.branch.clone(), head: ask.head }
+    );
+
+    let trailing = skein_lib::bytes::concat(&[&bytes, b"!"]);
+    assert_eq!(decode(&trailing), Err(wire::Undecodable));
+    let mut envelope = v1::JobSpec::decode(limits, &mut skein_lib::Reader::new(&bytes)).expect("wire envelope");
+    envelope.request = skein_lib::bytes::concat(&[&envelope.request, b"!"]);
+    let trailing_request = envelope.encode(limits).expect("envelope with a request suffix");
+    assert_eq!(decode(&trailing_request), Err(wire::Undecodable));
+
+    envelope.request = ask.encode(limits).expect("valid request");
+    let bound = usize::try_from(WARM_SPEC_BYTES).expect("spec bound");
+    let framing = envelope.encode(limits).expect("empty command").len();
+    // The domain validates the empty command; the protocol rejects an oversized envelope independently.
+    let padding = [b'x'; 4096];
+    envelope.command = padding.get(..bound - framing).expect("padding up to the bound").into();
+    let at = envelope.encode(limits).expect("exact bound");
+    assert_eq!(at.len(), bound);
+    assert_eq!(decode(&at).expect("envelope at the wire bound").command, envelope.command);
+    envelope.command = padding.get(..bound - framing + 1).expect("padding one byte past the bound").into();
+    let past = envelope.encode(limits).expect("one byte past kind bound");
+    assert_eq!(past.len(), bound + 1);
+    assert_eq!(decode(&past), Err(wire::Undecodable));
+}
+
+#[test]
+fn a_warm_result_is_returned_to_the_root_under_its_owner() {
+    use root::{warm, wire::WarmEnd};
+    use temper_protocol_worker_wire::{
+        WARM_RESULT_BYTES,
+        v1::{self, Record},
+    };
+    let mut stand = fixtures::warm_worker();
+    let worker = &mut stand.worker;
+    for (end, expected) in [
+        (WarmEnd::Warmed { head: [23; 32] }, v1::WarmEnd::Warmed(v1::WarmedHead { head: [23; 32] })),
+        (WarmEnd::NoHook, v1::WarmEnd::NoHook),
+    ] {
+        worker.route(root::Request::Warm { owner: JOB, op: warm::Request::Encode(end) });
+        let Some(root::Event::Warm { owner, event: warm::Event::Encoded(bytes) }) = worker.events.pop() else {
+            panic!("a warm result")
+        };
+        assert_eq!(owner, JOB);
+        assert!(bytes.len() <= usize::try_from(WARM_RESULT_BYTES).expect("result bound"));
+        let mut reader = skein_lib::Reader::new(&bytes);
+        assert_eq!(v1::WarmResult::decode(&v1::CEILINGS, &mut reader).expect("warm result").end, expected);
+        assert!(reader.is_empty());
+        assert!(worker.events.is_empty());
+    }
+}
+
+#[test]
+fn a_warm_note_reaches_the_workers_operator_queue() {
+    use root::{checkout::git::Commit, warm};
+    let mut stand = fixtures::warm_worker();
+    let worker = &mut stand.worker;
+    while worker.notes().pop().is_some() {}
+    let make_note = || {
+        Box::new(warm::Note {
+            base: Token::new(7),
+            remote: b"forge/team/app.git".as_slice().into(),
+            from: Some(Commit::new([2; 32])),
+            to: Commit::new([3; 32]),
+            before: Box::new([]),
+            hook: Some(skein_lib::Duration::from_secs(3)),
+            after: Box::new([]),
+            cut: None,
+            outcome: warm::Outcome::Warmed,
+        })
+    };
+    worker.route(root::Request::WarmNote(make_note()));
+    assert_eq!(worker.notes().pop(), Some(crate::worker_alone::Note::Warm(make_note())));
+    assert!(worker.notes().is_empty());
 }

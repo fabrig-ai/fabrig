@@ -1,6 +1,6 @@
 //! Complete worker stories with real child domains and outside observations.
 use temper_worker_domain::{host, wire};
-use temper_worker_domain_world::whole::{Case, run, saved, unprepared, workstreams};
+use temper_worker_domain_world::whole::{Case, hello_checkout, run, saved, unprepared};
 #[test]
 fn a_prepared_run_delivers_the_complete_tree_and_answers() {
     assert_eq!(run(1, Case::Delivered).expect("world checks").cancellations, 0);
@@ -37,8 +37,14 @@ fn a_branch_the_forge_lacks_fails_the_prepare_naming_the_repository() {
     assert_eq!(preparation, Some(wire::Preparation::Missing { tag: 1, missing: wire::Missing::Branch }));
 }
 #[test]
-fn the_hello_names_the_workstreams_the_checkout_holds() {
-    assert_eq!(&*workstreams(6).expect("world checks"), [81]);
+fn the_hello_names_the_workstreams_and_bases_the_checkout_holds() {
+    use temper_worker_domain::checkout::{bases, git::Commit};
+    let (workstreams, kept) = hello_checkout(6).expect("world checks");
+    assert_eq!(workstreams.as_ref(), [81]);
+    assert_eq!(
+        kept.as_ref(),
+        [bases::Kept { remote: b"org/build".as_slice().into(), head: Commit::new([12; 32]), when: 7 }]
+    );
 }
 
 #[test]

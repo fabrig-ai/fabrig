@@ -212,6 +212,7 @@ impl crate::Worker {
                 component::Event::Started => {
                     self.note_copies();
                     self.root.restore_workspaces(self.git.component.take_kept());
+                    self.root.restore_bases(self.git.component.take_bases(), self.git.component.copies());
                     self.start_run_files();
                 }
                 component::Event::Unusable { .. } => self.git.refused = Some(problem(b"git", What::Form)),

@@ -35,6 +35,7 @@ pub(crate) fn agent_env(env: &Env<Limits>) -> Env<agent::Limits> {
 }
 
 /// Hands one of the protocol's events to the child domain it is for.
+#[expect(clippy::too_many_lines, reason = "route each service event at the worker entrance")]
 pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Request>) {
     match event {
         Event::RedsAsk { owner, check, bytes } => crate::reds::encoded(domain, env, owner, check, bytes, out),
@@ -121,6 +122,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         ),
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
         Event::Trial { owner, event } => jobs::trial::event(domain, env, owner, event, out),
+        Event::Warm { owner, event } => jobs::warm::event(domain, env, owner, event, out),
         Event::LandEncoded { owner, result } => jobs::land::encoded(domain, env, owner, result),
         Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
@@ -370,7 +372,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
         }
         host::Request::Up(up) => out.push(Request::Link(up)),
         host::Request::Hello { hello } => {
-            out.push(Request::Hello(hello));
+            out.push(Request::Hello { hello, bases: domain.checkout.bases() });
             // Bounded: the hub keeps no more turns and answers than its slots.
             for index in 0..domain.host.retained_turns() {
                 if let Some(turn) = domain.host.turn_at(index) {
@@ -418,8 +420,16 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             }
         }
         host::Request::CancelRelay { run, attempt, call } => out.push(Request::CancelRelay { run, attempt, call }),
-        host::Request::Prepare { owner, workspace } => workspace::prepare(domain, env, owner, workspace),
-        host::Request::Abort { owner } => workspace::abort(domain, env, owner),
+        host::Request::Prepare { owner, workspace } => {
+            if !jobs::warm::prepare(domain, env, owner) {
+                workspace::prepare(domain, env, owner, workspace);
+            }
+        }
+        host::Request::Abort { owner } => {
+            if !jobs::warm::cancel(domain, env, owner, out) {
+                workspace::abort(domain, env, owner);
+            }
+        }
         host::Request::DeliverUnchecked { owner, workspace, deadline } => {
             workspace::write(
                 domain,
@@ -443,6 +453,7 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             if !jobs::finish::stop(domain, env, owner, out)
                 && !jobs::land::stop(domain, env, owner, out)
                 && !jobs::trial::stop(domain, owner, out)
+                && !jobs::warm::cancel(domain, env, owner, out)
             {
                 jobs::step(domain, env, tooling::Event::Stop { owner });
             }
@@ -563,13 +574,17 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
             crate::reds::read(domain, client, check, repository, bytes, out);
         }
         checkout::Request::ResultsEnd { client, check } => crate::reds::read_end(domain, env, client, check, out),
-        checkout::Request::Held { client, hold } => workspace::held(domain, env, client, hold),
+        checkout::Request::Held { client, hold } => {
+            if !jobs::warm::held(domain, env, client, hold) {
+                workspace::held(domain, env, client, hold);
+            }
+        }
         checkout::Request::Prepared { client, prepared } => workspace::prepared(domain, env, client, prepared),
         checkout::Request::Pushed { client, outcome } => workspace::wrote(domain, env, client, outcome, true),
         checkout::Request::Saved { client, outcome } => workspace::wrote(domain, env, client, outcome, false),
         checkout::Request::Released { client } => workspace::released(domain, env, client),
-        // No warm job consumes base update answers yet.
-        checkout::Request::Warmed { .. } | checkout::Request::Placed { .. } => {}
+        checkout::Request::Warmed { client, warmed } => jobs::warm::warmed(domain, env, client, warmed, out),
+        checkout::Request::Placed { client, placed } => jobs::warm::placed(domain, env, client, placed, out),
         checkout::Request::Io { owner, op, deadline } => {
             note_git(domain, owner, &op, out);
             out.push(Request::Io { owner, op, deadline });

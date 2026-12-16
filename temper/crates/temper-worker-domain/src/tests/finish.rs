@@ -47,6 +47,7 @@ fn assignment(hook: bool, push: bool) -> Event {
             write: None,
             land: None,
             trial: None,
+            warm: None,
         }),
     }
 }

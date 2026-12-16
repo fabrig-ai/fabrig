@@ -29,9 +29,10 @@ impl Service {
         files: &settings::Files,
         runtime: WorkerRuntime,
         seed: u64,
+        environment: &[crate::startup::worker::application::EnvironmentEntry],
     ) -> Result<Self, Problems> {
         let io_limits = settings.jig.limits.as_ref().expect("checked worker limits").io;
-        let prepared = worker_settings::prepare(settings, agent, limits)?;
+        let prepared = worker_settings::prepare(settings, agent, limits)?.with_agents_environment(environment);
         let worker = Worker::prepared(settings, agent, limits, files, runtime, seed, prepared)?;
         let operations = Process::operations_for(&io_limits, worker.operations())
             .ok_or(worker_settings::problem(b"limits", What::Bound))?;

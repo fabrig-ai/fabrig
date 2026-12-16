@@ -103,7 +103,7 @@ impl Stand {
             Request::Encode { owner, value } => {
                 Event::Encoded { owner, encoded: worker_route::encode(value, &self.settings) }
             }
-            Request::Hello(_) => return, // Channel opened for this worker before its assignment.
+            Request::Hello { .. } => return, // Channel opened for this worker before its assignment.
             Request::Link(up @ (hub::LinkUp::Activity { .. } | hub::LinkUp::Background { .. })) => return self.up(up),
             Request::Answer { run, attempt, answer, .. } => {
                 return self.up(hub::LinkUp::Answer { run, attempt, answer });

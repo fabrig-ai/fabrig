@@ -2114,7 +2114,7 @@ impl World {
                 }
             },
             worker::Request::Job { owner, op } => self.job_operation(owner, op),
-            worker::Request::Hello(hello) => {
+            worker::Request::Hello { hello, .. } => {
                 if self.absence.enabled {
                     self.absence.hello_pending = true;
                     self.absence.hellos.push(hello.hosting.to_vec());
@@ -2167,6 +2167,9 @@ impl World {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
             worker::Request::Trial { .. } => panic!("the composed story scripts no trial job"),
+            worker::Request::Warm { .. } | worker::Request::WarmNote(_) => {
+                panic!("the composed story scripts no warm job")
+            }
             worker::Request::EncodeLand { .. } => panic!("the composed story scripts no land job"),
             worker::Request::EncodeFinish { owner, answer } => {
                 let own = temper_service_core::limits::stock();

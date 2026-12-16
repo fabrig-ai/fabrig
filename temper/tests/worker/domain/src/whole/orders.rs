@@ -95,7 +95,7 @@ fn collect(
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
             | Request::FenceRefused { .. }
-            | Request::Hello(_)
+            | Request::Hello { .. }
             | Request::Link(_) => {}
             other @ (Request::ReadUsage { .. }
             | Request::ReadList { .. }
@@ -118,6 +118,8 @@ fn collect(
             | Request::PreMergeNote { .. }
             | Request::Job { .. }
             | Request::Trial { .. }
+            | Request::Warm { .. }
+            | Request::WarmNote(_)
             | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
