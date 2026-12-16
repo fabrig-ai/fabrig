@@ -230,7 +230,8 @@ bounds.
   application's own within the kind's declared spec bound (../hosts/hub.md,
   9), never words or parameters, which are UTF-8; its items, prepared
   by its procedure's connector as a run's are (../connectors.md, section
-  10); and its deadline.
+  10); its deadline; and the worker it is for, where it names one, which
+  alone may run it (../engine/fleet.md, 2).
 - **Its result:** a contract of its own, `Job`, the application's bytes
   within the kind's declared result bound, never decoded as an agent's;
   its requester hears it as any delegate's result (7), and its own

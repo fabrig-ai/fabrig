@@ -38,7 +38,10 @@ channel's (`../channel/layouts.md`, 2.1; temper's `protocol/wires.md`,
 ## 2. What is kept
 
 - **The part:** a job task's spec (`tasks-v13.schema`, `record JobSpec {
-  bytes: bytes 262144 deadline: duration layout: option u16 = none }`),
+  bytes: bytes 262144 deadline: duration layout: option u16 = none
+  worker: option u32 = none }`, `worker` the worker the job is for,
+  jig's own, `../../domain/engine/fleet.md`, 2, a field added with its
+  default, `layouts.md`, 5.6),
   wherever the tasks family keeps one: a task's `Spec.job`, and each
   record that holds a `Spec` (an amendment, a proposal, a phase's
   member, an ended task). Its `bytes` are a value of the application's

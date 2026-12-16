@@ -182,8 +182,9 @@ The fleet child domain knows the hosts and the runs they host:
   // jig-domain-fleet
   pub struct JobRefusal { pub worker: Option<u32>, pub short: Option<JobShortfall> } // short: none where the host keeps the task off as untranslated
   impl Domain {
-      /// The first host's refusal, where every host taking work falls short of the job.
-      pub fn job_refusal(&self, run: Token, job: JobBound) -> Option<JobRefusal>;
+      /// The first host's refusal, where every host taking work falls short of the job;
+      /// `worker`, a named job's worker's position, judges that worker's channel alone (below).
+      pub fn job_refusal(&self, run: Token, job: JobBound, worker: Option<u32>) -> Option<JobRefusal>;
   }
   ```
 
@@ -194,6 +195,64 @@ The fleet child domain knows the hosts and the runs they host:
   K for up to OFFERED; this job's kind needs REQUIRED`, durations as the
   client writes them; `worker W's layouts cannot keep this job`; `the
   engine` in place of `worker W` for the engine's host.
+- **A job may name the worker it is for,** and goes to that worker
+  alone: a base's update is one worker's (temper's
+  `draft/warm-bases.md`, 5.1). Its spec names the worker by its
+  setting's number (`workers.md`, 2), fixed for the task's life, as a
+  job takes no amendment (`../tasks/lifecycle.md`, 3.1). A job that
+  names none is placed as above, on any host that may take it. The name
+  is the job's own detail, as its deadline is, not its executor's: a
+  delegation allows a job by its kind alone (`../authority.md`, section 3).
+
+  ```rust
+  // jig-domain-contract
+  pub struct JobSpec { pub bytes: Box<[u8]>, pub deadline: Duration, pub worker: Option<u32> } // worker: its setting's number; none: any host
+  ```
+
+  - **Named at its making.** A batch whose job names no current worker,
+    a number no worker setting holds or one withdrawn, is refused
+    `Spec`, as a spec past its kind's bound is (`executors.md`, 5).
+  - **Its worker's channel alone.** Every judgement of its placement
+    reads that worker's channel and no other host's: the check before
+    its claim, the choice its claim's dispatch makes and any placing
+    again (a busy answer, a drain), whatever slots other hosts have
+    free, and with no window, unlike a suspended task's return
+    (`executors.md`, 6.4). That channel takes it as it takes any job
+    (above). The fleet's checks and its job start take the worker's
+    position, none for every host, as `job_refusal` does; the
+    assignment does not carry it (`../hosts/hub.md`, 9).
+  - **It waits while its worker is away:** not linked, or linked and
+    paused, draining, shutting down, mismatched or full. The task stays
+    due, with no attempt and no try spent, in a `host` wait (`waits.md`,
+    5) said `TaskRunWait::Host`, bounded as every host wait is and held
+    `Waited` past it (`../tasks/lifecycle-holds.md`, 1). A lost link is
+    as for any job: a claim there keeps its grace (*Losing contact*),
+    and one lost past it is tried again and waits for its worker, so
+    the job is placed once its worker dials again with a hello that
+    covers it.
+  - **It fails where its worker can never take it:** its worker
+    withdrawn (`workers.md`, 2), which only a worker not linked can be
+    (`workers.md`, 5); or its worker's admitted channel, taking work,
+    falling short of the job by `job_short` or keeping it off as
+    *untranslated*, as that channel does for its life. The core judges
+    it as it judges the due task, so a withdrawal or such a hello fails
+    it at the next judgement: before any claim, a counted failure of
+    the permanent class (`../tasks/lifecycle-holds.md`, 1) that commits
+    no attempt. Tried again within that class's tries, as such a
+    failure is, it is then held for `Failures`, its hold's words the
+    failure's reason, and its procedure, hearing it, decides: it
+    cancels the job, or releases it once its worker is back. A worker
+    paused, draining, mismatched, or away and not withdrawn is no such
+    case: its next channel may take the job, so the job waits.
+  - **Its reason** names the worker and why, cut as every reason is:
+    `worker W was removed`, or the job wait's words above for that
+    worker's shortfall (`worker box-2 runs no job of kind 3`). Its wait
+    judges that worker alone meanwhile, so it never names another host.
+  - **Why a failure, not a wait:** neither case passes with time alone,
+    and the procedure that made the job is the one to say what that
+    means for its work. A permanent failure is retried briefly and then
+    held, so a worker set again, or dialling again, within those tries
+    takes the job, and the hold reaches the procedure as any delegate's.
 - **A program that starts without its tools leaves that place to its
   task.** A run whose program started without smith's tools ends
   `RunFailure::Untooled` (`../hosts/hub.md`, 3): a fault of its place,

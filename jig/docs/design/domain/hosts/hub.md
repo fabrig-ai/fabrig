@@ -745,7 +745,9 @@ with no agent:
 - **The job capability is the application's,** a capability of the
   worker's root beside the agent capability: it knows the kinds it
   runs and declares them in the host's hello, and the fleet places a
-  job only on a host that declared its kind (../engine/fleet.md). It
+  job only on a host that declared its kind, and a job that names its
+  worker on that worker alone, whose assignment does not say so
+  (../engine/fleet.md, 2). It
   runs nothing the assignment did not name, and gives the job no
   credential: what reaches a system is the workspace's, by identity.
 - **No turns, no relay, no calls:** a job reports nothing until its
