@@ -45,7 +45,9 @@
     (`../../tui/pages/copy.md`, 1), and that chat starts on exactly this
     default, which the engine takes for a start naming none
     (`../../../domain/copies/README.md`, 6). Which source wins: the person's
-    choice; else the chat template's configured choice; else the first model,
+    choice; else the chat template's configured choice, the members it
+    leaves taken from its charter as a task's would be (jig's
+    `domain/tasks/models.md`, 7), which `resolved_default` gives; else the first model,
     in the order of the chat template's charter, that an account usable now
     serves, at its default effort, that charter being the project's own of its
     name where the project's charters hold one (jig's
@@ -71,7 +73,12 @@
     (`../../../domain/copies/README.md`, 6), so the chat's LLM choice names its
     account from the start (jig's `domain/tasks/README.md`, section 3). A
     model with no accounts, the playground's, sends none; with no model
-    shown, Create sends no choice.
+    shown, Create sends no choice. Of the choice's other members, its
+    sub-agents and its `later`, Create sends only what the person's
+    choice or the template's configured choice names: a member the
+    preview took from the charter stays the charter's at each run (jig's
+    `domain/tasks/models.md`, 7), so the preview never becomes the
+    task's own.
   - *With no composer,* a closed chat, one with a result or ended, says it in its
     bar instead, in the bar's muted form where the number was: "T2 · GPT-6 Astra ·
     high", in the closed line's shown names, in the browser and the terminal

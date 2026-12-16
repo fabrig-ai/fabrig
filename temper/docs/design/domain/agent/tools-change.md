@@ -226,7 +226,9 @@ delegate from what it knows:
   speeds in the model's order. A role left out names none, and each of its agents takes
   its models at each run's check (jig's `domain/tasks/README.md`, section 3);
   in a way's change, a role left out takes its recipe's models instead,
-  and a role given replaces them whole (`../ways/README.md`, 3).
+  completed whole from the role's charter where the recipe leaves a
+  member (`../ways/README.md`, 6), and a role given replaces them whole
+  (`../ways/README.md`, 3).
   A role's choice carries no `later` (`../../draft/per-wake.md`, section
   5): a change's producers resume or finish in one activation, so each
   of its agents takes the one choice at every run, and the root makes

@@ -112,6 +112,8 @@ moves running work to its way's newest revision. What a start does is
   such speed`; or `later: charter C resumes, so its runs take one
   choice`. C is the recipe's settings charter by name; an authority's
   refusal, a creation's alone, is `the authority allows no such model`.
+  What is dropped is left to the charter, as a member the recipe leaves
+  out is, and that needs no PART (`../../domain/ways/README.md`, 3).
   The engine computes them for the newest revision, without the
   reading party's authority:
   ``  ignored: build: speed ultrafast: model gpt-6.2-sol declares no

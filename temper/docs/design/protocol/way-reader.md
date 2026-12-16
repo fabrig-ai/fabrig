@@ -40,7 +40,9 @@ back by the same reader to the same values:
 - **A recipe's models,** for an agent recipe whose executor names any of
   `way-file.md`, 3.1's model keys, and for no other: TOML holding `model`, `effort` and
   `speed`, each `[[sub_agents]]` in order, then `[later]` with its own,
-  each as the executor writes it and left out where it does. Names stay
+  each as the executor writes it and left out where it does, a
+  `sub_agents` naming none as `sub_agents = []` (`way-file.md`, 3.1 and
+  11). Names stay
   names: the text is resolved against the catalogue at each creation,
   never when it is written (`../domain/ways/README.md`, 3).
 - **A recipe's word,** for an agent's or a person's recipe that
