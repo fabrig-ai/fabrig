@@ -79,9 +79,9 @@ A task is one numbered piece of work in a project, done by an agent, a procedure
 - **Ended:** Completed, Failed, Cancelled, or Ended (`ended` to a wait).
   `task show` prints the result; verdicts name `verdict CODE` with their
   reason, also in requester wakes and `task activity`.
-- **Invalid result:** `task activity` shows `run 3 ended: its result broke
-  its contract (verdict)`. The cause is `form` (wrong result form), `verdict`
-  (unoffered code), `words` (too many bytes), `change` (wrong kind or
+- **Invalid result:** `task activity` shows `run 3 ended: its result
+  broke its contract (verdict)`. The cause is `form` (wrong result form),
+  `verdict` (unoffered code), `words` (too many bytes), `change` (wrong kind or
   connector) or `followups` (too many follow-up tasks). `run 3 ended: its
   result couldn't be read` means the adapter could not decode or translate
   it and recorded no contract kind. `--json` gives the failed end's cause
@@ -135,9 +135,9 @@ A task is one numbered piece of work in a project, done by an agent, a procedure
   words cut short on read are replaced whole at that revision. With
   `--model MODEL`, `--speed SPEED` sets the new main's reply speed. Use
   `--sub-agent-speed MODEL:SPEED` once per kept model whose speed changes;
-  the rest keep theirs. Faster costs more. Pick a speed from `model list`
-  or `standard`. A new main without a named speed takes the charter's
-  speed or the model's default, not the old main's speed.
+  the rest keep theirs. A faster speed costs more. Pick a speed from
+  `model list` or `standard`. A new main without a named speed takes the
+  charter's speed or the model's default, not the old main's speed.
 
 ## What temper guarantees
 
