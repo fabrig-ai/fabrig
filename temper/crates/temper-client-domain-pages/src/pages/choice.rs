@@ -263,7 +263,7 @@ impl Draft {
     pub fn chosen<'a>(&'a self, me: &'a c::Me) -> Option<&'a c::LlmChoice> {
         self.requested.as_ref().or(self.resolved(me))
     }
-    /// Pin the preview on creation, including the account and effort it would take.
+    /// Pin the shown main and account on creation. Keep only named sub-agents and later runs.
     pub(crate) fn start_choice(
         &self,
         me: &c::Me,
@@ -280,7 +280,9 @@ impl Draft {
         // Home previews a copy chat; Ask uses its own template unless a person picked a row there.
         let from_draft = same_template || (self.project() == Some(project) && self.picked);
         let shown = if from_draft { self.chosen(me) } else { template_preview(me, project, template) }?;
-        let mut choice = shown.clone();
+        let drafted = if from_draft && self.requested != self.original { self.requested.as_ref() } else { None };
+        let named = drafted.or(configured_choice(me, project, template));
+        let mut choice = choice_for_main(shown.account, shown.main.clone(), named);
         let main = choice.main.as_mut()?;
         if let Some(models) = offer(me, project) {
             let index = if from_draft { self.selected(me) } else { model_index(models, &main.model) };
@@ -406,11 +408,16 @@ impl Draft {
                     choice.account = account;
                     choice.main = Some(main);
                 } else {
-                    self.requested = Some(c::LlmChoice {
-                        later: None,
-                        account,
-                        main: Some(main),
-                        subagents: Some(List::with_capacity(0)),
+                    self.requested = Some(match *context {
+                        Context::Template { project, template, .. } => {
+                            choice_for_main(account, Some(main), configured_choice(me, project, template))
+                        }
+                        Context::Task { .. } => c::LlmChoice {
+                            later: None,
+                            account,
+                            main: Some(main),
+                            subagents: Some(List::with_capacity(0)),
+                        },
                     });
                 }
             }
@@ -430,11 +437,7 @@ impl Draft {
                         standard
                     }
                 };
-                if self.requested.is_none() {
-                    self.requested = self.chosen(me).cloned();
-                }
-                let Some(choice) = &mut self.requested else { return false };
-                let Some(main) = &mut choice.main else { return false };
+                let Some(main) = self.main_for_edit(me) else { return false };
                 main.speed = Some(speed);
                 self.picked = true;
             }
@@ -442,11 +445,7 @@ impl Draft {
                 let Some(selected) = self.selected(me) else { return false };
                 let Some(model) = models.get(selected) else { return false };
                 let Some(effort) = model.efforts.get(index) else { return false };
-                if self.requested.is_none() {
-                    self.requested = self.chosen(me).cloned();
-                }
-                let Some(choice) = &mut self.requested else { return false };
-                let Some(main) = &mut choice.main else { return false };
+                let Some(main) = self.main_for_edit(me) else { return false };
                 main.effort = Some(effort.clone());
                 self.picked = true;
             }
@@ -459,6 +458,18 @@ impl Draft {
             }
         }
         true
+    }
+    fn main_for_edit(&mut self, me: &c::Me) -> Option<&mut c::ModelEffort> {
+        if self.requested.is_none() {
+            let shown = self.chosen(me)?;
+            // Editing a shown main does not name the charter's other members.
+            let named = match self.context {
+                Some(Context::Template { project, template, .. }) => configured_choice(me, project, template),
+                Some(Context::Task { .. }) | None => Some(shown),
+            };
+            self.requested = Some(choice_for_main(shown.account, shown.main.clone(), named));
+        }
+        self.requested.as_mut()?.main.as_mut()
     }
     fn pick_terminal_model(
         &mut self,
@@ -557,6 +568,18 @@ fn model_index(models: &List<c::MeModel>, name: &c::Text) -> Option<u32> {
         }
     }
     None
+}
+
+fn configured_choice(me: &c::Me, project: u32, template: u32) -> Option<&c::LlmChoice> {
+    jig_client::shapes::template(me, project, template)?.llm.as_ref()
+}
+
+fn choice_for_main(account: Option<u32>, main: Option<c::ModelEffort>, named: Option<&c::LlmChoice>) -> c::LlmChoice {
+    let (subagents, later) = match named {
+        Some(choice) => (choice.subagents.clone(), choice.later.clone()),
+        None => (None, None),
+    };
+    c::LlmChoice { account, main, subagents, later }
 }
 
 fn whole_choice(choice: Option<&c::LlmChoice>) -> Option<&c::LlmChoice> {
