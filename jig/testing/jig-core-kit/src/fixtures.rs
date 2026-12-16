@@ -243,7 +243,7 @@ pub fn member(world: &crate::world::World, executor: tasks::Executor, words: &[u
 #[must_use]
 pub fn job(world: &crate::world::World, kind: u32, bytes: Box<[u8]>, deadline: skein_lib::Duration) -> core::Delegate {
     let mut child = member(world, tasks::Executor::Job { kind }, b"");
-    child.spec.job = Some(Box::new(tasks::JobSpec { bytes, deadline }));
+    child.spec.job = Some(Box::new(tasks::JobSpec { bytes, deadline, worker: None }));
     // An undeclared kind still reaches core admission for the refusal stories.
     let result = world.restart_config.0.core.jobs.iter().find(|bound| bound.kind == JobKind(kind));
     child.contract = tasks::Contract::Job { bytes: result.map_or(0, |bound| bound.result) };

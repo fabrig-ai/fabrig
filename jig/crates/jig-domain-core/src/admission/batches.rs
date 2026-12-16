@@ -261,7 +261,21 @@ impl Core {
             return Err(tasks::Problem::new(task, tasks::Refusal::Unknown));
         }
         self.batch_people(batch)?;
+        self.check_job_workers(batch)?;
         self.resolve_llm(limits, batch, bindings)
+    }
+
+    /// Check the named workers when a prepared batch is admitted (jig/docs/design/domain/engine/fleet.md, 2).
+    pub(crate) fn check_job_workers(&self, batch: &[tasks::New]) -> Result<(), tasks::Problem> {
+        for member in batch {
+            if let tasks::Executor::Job { .. } = member.executor
+                && let Some(spec) = &member.spec.job
+                && let Err(why) = crate::runs::delegation::check_job_worker(self.settings.current(), spec.worker)
+            {
+                return Err(tasks::Problem::new(Some(member.number), why));
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn batch_people(&self, batch: &[tasks::New]) -> Result<(), tasks::Problem> {

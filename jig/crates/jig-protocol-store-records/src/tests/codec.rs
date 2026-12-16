@@ -1928,7 +1928,7 @@ fn job_values_round_trip_with_opaque_bytes_and_deadlines() {
     }
     for deadline in [skein_lib::Duration::ZERO, skein_lib::Duration::from_nanos(u64::MAX)] {
         let spec = t::Spec {
-            job: Some(Box::new(t::JobSpec { bytes: Box::new([0xff; 32]), deadline })),
+            job: Some(Box::new(t::JobSpec { bytes: Box::new([0xff; 32]), deadline, worker: None })),
             words: Box::new([]),
             parameters: Box::new([]),
             inputs: Box::new([]),
@@ -1954,6 +1954,61 @@ fn job_values_round_trip_with_opaque_bytes_and_deadlines() {
     assert_eq!(activity::read_message_kind(encoded, &limits), Ok(job));
 }
 
+/// The worker setting number is part of the stored job spec (jig/docs/design/protocol/store/job-specs.md, 2).
+#[test]
+fn job_specs_round_trip_with_and_without_a_worker() {
+    use crate::codec::tasks::value as translate;
+    use jig_domain_tasks as t;
+
+    let limits = tasks_limits();
+    for worker in [Some(3), None] {
+        let mut spec = spec_with_bytes(0);
+        spec.job = Some(Box::new(t::JobSpec {
+            bytes: Box::new([0xff; 7]),
+            deadline: skein_lib::Duration::from_secs(60),
+            worker,
+        }));
+        let stored = saved_wire(translate::spec(&spec, &limits).unwrap());
+        assert_eq!(stored.job.as_ref().unwrap().worker, worker);
+        assert_eq!(translate::read_spec(stored, &limits), Ok(spec));
+    }
+}
+
+/// The preceding layout supplies no worker (jig/docs/design/protocol/store/job-specs.md, 2).
+#[test]
+fn a_job_spec_at_the_previous_layout_defaults_to_any_host() {
+    use crate::{codec::tasks::value as translate, tasks_v13 as wire};
+    use skein_codec::{layout, schema};
+    use skein_lib::{Buffer, Duration, Reader};
+
+    let text = jig_protocol_store_tasks::SCHEMA;
+    let previous = text.replace(" worker: option u32 = none", "");
+    let old = schema::parse(previous.as_bytes()).unwrap();
+    let new = schema::parse(text.as_bytes()).unwrap();
+    let root = b"Spec";
+    let plan = layout::Plan::derive(&old, old.root(root, None).unwrap(), &[], &new, new.root(root, None).unwrap(), &[])
+        .expect("the added field takes its default");
+    let limits = tasks_limits();
+    let mut spec = spec_with_bytes(0);
+    spec.job = Some(Box::new(jig_domain_tasks::JobSpec {
+        bytes: Box::new([0xff; 7]),
+        deadline: Duration::from_secs(60),
+        worker: None,
+    }));
+    let mut wire = translate::spec(&spec, &limits).unwrap();
+    wire.job.as_mut().unwrap().layout = Some(7);
+    let bytes = wire.encode(&limits).unwrap();
+    // The old layout ended just before the new worker option tag.
+    let [prior @ .., 0] = bytes.as_ref() else { panic!("the trailing worker tag is absent") };
+    let mut current = Buffer::with_capacity(u32::try_from(bytes.len()).unwrap());
+    let mut work = layout::Workspace::new();
+    assert!(work.fit(&plan));
+    plan.convert(prior, &mut current, &mut work).expect("the old job spec converts");
+    let restored = wire::Spec::decode(&limits, &mut Reader::new(current.as_slice())).unwrap();
+    assert_eq!(restored, wire);
+    assert_eq!(translate::read_spec(restored, &limits), Ok(spec));
+}
+
 /// The spec's application bytes obey their own bound (jig/docs/design/protocol/store/records.md, 1).
 #[test]
 fn job_spec_bytes_one_past_the_bound_are_refused() {
@@ -1963,6 +2018,7 @@ fn job_spec_bytes_one_past_the_bound_are_refused() {
     spec.job = Some(Box::new(jig_domain_tasks::JobSpec {
         bytes: Box::new([0xff; 33]),
         deadline: skein_lib::Duration::from_secs(7),
+        worker: None,
     }));
     assert_eq!(translate::spec(&spec, &limits).unwrap().encode(&limits), Err(bound_problem(w::paths::JOB_SPEC_BYTES)));
     let wider = w::Limits { job_spec_bytes: 33, ..limits };

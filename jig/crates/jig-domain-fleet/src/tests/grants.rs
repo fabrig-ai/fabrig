@@ -36,6 +36,7 @@ impl Harness {
                 attempt,
                 kept: 0,
                 kept_part: 0,
+                job: None,
                 kept_output: 0,
                 kind: HostKind::Worker,
                 worked: false,

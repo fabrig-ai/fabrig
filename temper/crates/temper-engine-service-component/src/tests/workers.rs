@@ -1189,8 +1189,11 @@ fn claimed_job() -> (crate::Service, host::JobAssignment) {
     header.tasks = 2;
     header.commits = header.commits.checked_add(1).unwrap();
     task.contract = tasks::Contract::Job { bytes: 32 };
-    task.spec.job =
-        Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: skein_lib::Duration::from_secs(10) }));
+    task.spec.job = Some(Box::new(tasks::JobSpec {
+        bytes: Box::new([]),
+        deadline: skein_lib::Duration::from_secs(10),
+        worker: None,
+    }));
     fixtures::commit(
         &mut store,
         header.commits,

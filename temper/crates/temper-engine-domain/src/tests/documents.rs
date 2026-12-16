@@ -282,6 +282,7 @@ fn releasing_a_restored_close_change_cancels_its_held_job() {
     child.spec.job = Some(Box::new(tasks::JobSpec {
         bytes: b"close".as_slice().into(),
         deadline: skein_lib::Duration::from_secs(600),
+        worker: None,
     }));
     child.phase = tasks::Phase::Held {
         was: tasks::Was::Active(tasks::Active::Preparing),

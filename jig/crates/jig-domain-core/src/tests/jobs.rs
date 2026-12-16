@@ -2,7 +2,6 @@
 use crate::documents::{TaskRunWait, TaskWaitRefused, run_wait};
 use crate::engine::host::Assemble;
 use crate::engine::{Peer, Request};
-use crate::runs::delegation::job_member;
 use crate::tests::new_core;
 use crate::tests::*;
 use jig_domain_contract::parts;
@@ -30,7 +29,11 @@ fn member() -> Delegate {
             parameters: Box::new([]),
             inputs: Box::new([]),
             asks: false,
-            job: Some(Box::new(tasks::JobSpec { bytes: Box::new([0; 64]), deadline: Duration::from_secs(60) })),
+            job: Some(Box::new(tasks::JobSpec {
+                bytes: Box::new([0; 64]),
+                deadline: Duration::from_secs(60),
+                worker: None,
+            })),
         },
         contract: tasks::Contract::Report { words: 100 },
         authority: task_authority(&authority_value(0, Box::new([]))),
@@ -44,6 +47,11 @@ fn member() -> Delegate {
         flags: tasks::Flags::PLAIN,
         budget: people::Budget::Named,
     }
+}
+
+fn job_member(jobs: &[JobBound], member: &mut Delegate) -> Result<(), tasks::Refusal> {
+    let (core, _) = core();
+    crate::runs::delegation::job_member(jobs, core.settings.current(), member)
 }
 
 /// The application declares job kinds and their bounds (jig/docs/design/domain/engine/executors.md, 5).
@@ -139,6 +147,15 @@ fn make_due_job(holds: Box<[tasks::Name]>, limits: &Limits) -> (Core, Limits) {
 }
 
 fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16]) -> (Core, Limits) {
+    let mut core = job_parent_with_planners(holds, limits, planners);
+    let row = new_job(&core);
+    fixtures::make_batch(&mut core, limits, tasks::Party::Task(2), Box::new([row]));
+    assert!(core.tasks.task(1).is_some(), "job fixture");
+    core.lifecycle.set_opened_for_test(true);
+    (core, *limits)
+}
+
+fn job_parent_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16]) -> Core {
     let mut config = config(41);
     config.jobs = Box::new([bound()]);
     let mut declarations = empty_declarations(&config);
@@ -188,7 +205,11 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
     parent.holdings = holdings.into_boxed();
     fixtures::make_batch(&mut core, limits, tasks::Party::Person(1), Box::new([parent]));
     assert!(core.tasks.task(2).is_some(), "procedure fixture");
-    let mut row = new_row(&core, 1, tasks::Funder::Task(2), None);
+    core
+}
+
+fn new_job(core: &Core) -> tasks::New {
+    let mut row = new_row(core, 1, tasks::Funder::Task(2), None);
     let job = member();
     row.executor = job.executor;
     row.spec = job.spec;
@@ -198,10 +219,42 @@ fn job_with_planners(holds: Box<[tasks::Name]>, limits: &Limits, planners: &[u16
     row.llm = None;
     row.numbers.budget = 0;
     row.authority.budget.spend = 0;
-    fixtures::make_batch(&mut core, limits, tasks::Party::Task(2), Box::new([row]));
-    assert!(core.tasks.task(1).is_some(), "job fixture");
+    row
+}
+
+/// A prepared connector batch checks the worker at admission too (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_prepared_job_batch_may_only_name_a_current_worker() {
+    let limits = limits();
+    let mut core = job_parent_with_planners(Box::new([]), &limits, &[1]);
     core.lifecycle.set_opened_for_test(true);
-    (core, *limits)
+    let env = Env { limits, now: Time::ZERO, wall: Wall::EPOCH };
+    let parent = 2;
+    let mut row = new_job(&core);
+    let child = row.number;
+    row.spec.job.as_mut().expect("job spec").worker = Some(3);
+    let make = |row| jig_domain_contract::procedures::Up::Make {
+        reply: None,
+        creator: tasks::Party::Task(parent),
+        maker: None,
+        reads_project: false,
+        batch: Box::new([row]),
+        places: Box::new([]),
+    };
+    assert_eq!(core.check_make(&limits, &make(row.clone())), Err(tasks::Refusal::Spec));
+    let out = connector_step(&mut core, &env, 1, jig_domain_contract::Up::Procedures(make(row.clone())));
+    let mut refusal = None;
+    for output in &out {
+        if let Output::Port(Request::Now(Peer::Application(application::Out::RequestRefused { problem, .. }))) = output
+        {
+            assert!(refusal.replace(problem).is_none(), "one terminal reply");
+        }
+    }
+    assert_eq!(refusal, Some(&tasks::Problem::new(Some(child), tasks::Refusal::Spec)));
+    assert!(core.tasks.task(child).is_none());
+
+    row.spec.job.as_mut().expect("job spec").worker = Some(2);
+    assert_eq!(core.check_make(&limits, &make(row)), Ok(()));
 }
 
 /// A job's preparation and claim need no agent, account, brief or transcript
@@ -702,6 +755,7 @@ fn start_job(core: &mut Core, limits: &Limits, attempt: u64) {
             attempt: Token::new(attempt),
             workstream: 1,
             job: payload,
+            worker: None,
             adopt: false,
         },
     ));
@@ -823,6 +877,7 @@ fn a_job_waits_for_the_only_covering_hosts_room_and_resume() {
             attempt: busy,
             workstream: 9,
             job: bound(),
+            worker: None,
             adopt: false,
         },
         &mut out,

@@ -1,27 +1,103 @@
 //! Job preparation and claims, without agent state
-//! (jig/docs/design/domain/engine/executors.md, 5).
+//! (jig/docs/design/domain/engine/executors.md, 5; jig/docs/design/domain/engine/fleet.md, 2).
 
 use alloc::boxed::Box;
 use jig_domain_authority as authority;
+use jig_domain_fleet as fleet;
+use jig_domain_link::{JobBound, JobKind};
 use jig_domain_tasks as tasks;
 use skein_lib::{Env, List, Queue, Time, Token, Wall};
 
 use crate::{Core, Limits, Output, routing::Work};
 
 impl Core {
+    fn job_worker(&self, task: u64) -> Option<u32> {
+        self.tasks.task(task)?.spec.job.as_ref()?.worker
+    }
+
+    pub(crate) fn job_worker_position(&self, task: u64) -> Option<u32> {
+        let number = self.job_worker(task)?;
+        Some(number.checked_sub(1).expect("an admitted job names a worker by its setting's number"))
+    }
+
     pub(crate) fn job_available(&self, task: u64, kind: u32) -> bool {
         let Some(job) = self.config.job_declaration(kind) else { return false };
-        self.fleet.job_available(Token::new(task), job)
+        self.fleet.job_available(Token::new(task), job, self.job_worker_position(task))
+    }
+
+    pub(crate) fn job_refusal(&self, task: u64, kind: u32) -> Option<fleet::JobRefusal> {
+        let job = self.config.job_declaration(kind)?;
+        self.fleet.job_refusal(Token::new(task), job, self.job_worker_position(task))
+    }
+
+    pub(crate) fn restored_named_job(&self, task: u64) -> Option<fleet::NamedJob> {
+        let worker = self.job_worker_position(task)?;
+        let row = self.tasks.task(task).expect("restored job task");
+        let spec = row.spec.job.as_ref().expect("restored job spec");
+        let tasks::Executor::Job { kind } = row.executor() else { unreachable!("restored job executor") };
+        let bound = JobBound {
+            kind: JobKind(kind),
+            spec: u32::try_from(spec.bytes.len()).expect("stored job spec bound"),
+            result: result_bound(row),
+            deadline: spec.deadline,
+        };
+        Some(fleet::NamedJob { bound, worker })
     }
 }
 
-pub(crate) fn activate(core: &mut Core, work: &mut Queue<Work>, task: u64) {
+pub(super) fn activate(
+    core: &mut Core,
+    env: &Env<Limits>,
+    work: &mut Queue<Work>,
+    context: &tasks::RunContext,
+    kind: u32,
+) {
+    let task = context.task;
+    let admitted = admission_at(core, context, (env.now, env.wall), Box::new([]));
+    if let Err(crate::RunAdmission::Hold(why)) = admitted {
+        work.push(Work::Tasks(tasks::Event::HoldTask { task, why }));
+        return;
+    }
+    if let Some(failure) = failure(core, task, kind) {
+        // Counting requires Preparing, but does not reserve or commit an attempt.
+        super::preparation::mark_preparing(core, work, task);
+        work.push(Work::Tasks(tasks::Event::PreparationCounted {
+            task,
+            class: tasks::Class::Permanent,
+            reason: failure.reason(kind),
+        }));
+        return;
+    }
+    assert!(admitted.is_ok() && core.job_available(task, kind), "a due job can prepare");
     if super::preparation::begin(core, task).is_some() {
         super::preparation::mark_preparing(core, work, task);
         work.push(Work::PlanPreparation { task, moved: false });
     } else {
         work.push(Work::Tasks(tasks::Event::HoldTask { task, why: tasks::Hold::Effects }));
     }
+}
+
+enum WorkerFailure {
+    Removed(u32),
+    Refused(fleet::JobRefusal),
+}
+
+impl WorkerFailure {
+    fn reason(self, kind: u32) -> Box<[u8]> {
+        use crate::runs::waits::alarm::{job_refusal_reason, removed_worker_reason};
+        match self {
+            Self::Removed(worker) => removed_worker_reason(worker),
+            Self::Refused(refusal) => job_refusal_reason(kind, refusal),
+        }
+    }
+}
+
+fn failure(core: &Core, task: u64, kind: u32) -> Option<WorkerFailure> {
+    let worker = core.job_worker(task)?;
+    if crate::runs::delegation::check_job_worker(core.settings.current(), Some(worker)).is_err() {
+        return Some(WorkerFailure::Removed(worker));
+    }
+    Some(WorkerFailure::Refused(core.job_refusal(task, kind)?))
 }
 
 /// Jobs wait for readiness findings, but deadlines hold even when their check
@@ -47,9 +123,9 @@ pub(crate) fn admission_at(
 /// The timer needs only the job's admission facts, not a copy of its run context.
 pub(crate) fn ready(core: &Core, task: u64, row: &tasks::TaskRecord, kind: u32, clock: (Time, Wall)) -> bool {
     match check_admission(core, (task, row.project, &row.authority), clock, Box::new([])) {
-        Ok(()) => core.job_available(task, kind),
+        Ok(()) => core.job_available(task, kind) || failure(core, task, kind).is_some(),
         Err(crate::RunAdmission::Hold(_)) => true,
-        Err(crate::RunAdmission::Wait(_)) => false,
+        Err(crate::RunAdmission::Wait(_)) => failure(core, task, kind).is_some(),
         Err(crate::RunAdmission::Allow(_)) => unreachable!("job admission has no run allowance"),
     }
 }
@@ -144,13 +220,6 @@ pub(crate) fn prepared(
 fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
     let row = core.tasks.task(task).expect("claimed job task");
     let spec = row.spec.job.as_ref().expect("job spec admitted with executor");
-    let result = match row.contract {
-        tasks::Contract::Job { bytes } => bytes,
-        tasks::Contract::Report { .. }
-        | tasks::Contract::Verdict { .. }
-        | tasks::Contract::Change { .. }
-        | tasks::Contract::Approval { .. } => unreachable!("job result contract"),
-    };
     let mut grants = List::with_capacity(core.accounts.credential_limit());
     for number in &core.runs.proof(task).expect("prepared job proof").credentials {
         let grant =
@@ -160,10 +229,20 @@ fn job(core: &Core, task: u64, kind: u32) -> crate::ClaimedRun {
         }
     }
     crate::ClaimedRun::Job {
-        kind: jig_domain_link::JobKind(kind),
+        kind: JobKind(kind),
         spec: spec.bytes.clone(),
         deadline: spec.deadline,
-        result,
+        result: result_bound(row),
         grants: grants.into_boxed(),
+    }
+}
+
+fn result_bound(row: &tasks::TaskRecord) -> u32 {
+    match row.contract {
+        tasks::Contract::Job { bytes } => bytes,
+        tasks::Contract::Report { .. }
+        | tasks::Contract::Verdict { .. }
+        | tasks::Contract::Change { .. }
+        | tasks::Contract::Approval { .. } => unreachable!("job result contract"),
     }
 }

@@ -526,11 +526,13 @@ pub struct Spec {
     pub asks: bool,
 }
 
-/// A job task's application bytes and per-attempt deadline (jig/docs/design/domain/tasks/lifecycle.md, 3.1).
+/// A job task's specification (jig/docs/design/domain/tasks/lifecycle.md, 3.1; domain/engine/fleet.md, 2).
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct JobSpec {
     pub bytes: Box<[u8]>,
     pub deadline: Duration,
+    /// The worker's setting number (1-based), or `None` for any host.
+    pub worker: Option<u32>,
 }
 
 /// One required named machine field and its value byte cap.

@@ -39,13 +39,29 @@ fn pause_asks_keep_runs_and_jobs_off_freed_slots() {
         assert_eq!(h.domain.worker_pause(WORKER), PauseState::Paused);
         assert!(!h.domain.host_views().get(0).expect("host").draining, "pause is not shutdown or busy");
         h.start(R2, A2, 2);
-        h.step(Event::StartJob { reply_to: to(A3), run: R3, attempt: A3, workstream: 3, job: JOB, adopt: false });
+        h.step(Event::StartJob {
+            reply_to: to(A3),
+            run: R3,
+            attempt: A3,
+            workstream: 3,
+            job: JOB,
+            worker: None,
+            adopt: false,
+        });
         assert_eq!(h.answer(C1, R1, A1, Answer::Ended, 1).as_ref(), &[answered(C1, A1, R1, Answer::Ended, 1)]);
         h.acknowledge(R1, A1);
         assert_eq!(&*h.settle(), &[Request::Refused { to: to(A3), run: R3, attempt: A3, refusal: Refusal::Recheck }]);
         worker(&mut h, C2, 38);
         let retry = Token::new(4);
-        h.step(Event::StartJob { reply_to: to(retry), run: R3, attempt: retry, workstream: 3, job: JOB, adopt: false });
+        h.step(Event::StartJob {
+            reply_to: to(retry),
+            run: R3,
+            attempt: retry,
+            workstream: 3,
+            job: JOB,
+            worker: None,
+            adopt: false,
+        });
         assert_eq!(
             h.settle().as_ref(),
             &[

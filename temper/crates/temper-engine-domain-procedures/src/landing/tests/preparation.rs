@@ -198,8 +198,11 @@ fn prepare_child(forge: &mut forge::Domain, jig: &mut Tasks, env: &Env<Limits>, 
     child.spec.parameters = Box::new([]);
     child.spec.inputs = Box::new([]);
     child.spec.asks = false;
-    child.spec.job =
-        Some(Box::new(tasks::JobSpec { bytes: Box::new([]), deadline: skein_lib::Duration::from_secs(10) }));
+    child.spec.job = Some(Box::new(tasks::JobSpec {
+        bytes: Box::new([]),
+        deadline: skein_lib::Duration::from_secs(10),
+        worker: None,
+    }));
     child.contract = tasks::Contract::Job { bytes: env.limits.tasks.result_bytes };
     child.phase = phase.clone();
     *jig = task_rows::empty(&env.limits, 101);

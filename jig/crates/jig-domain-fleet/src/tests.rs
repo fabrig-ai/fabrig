@@ -632,13 +632,21 @@ fn a_draining_worker_takes_nothing_even_once_it_frees_a_slot() {
     assert_eq!(h.place(R1, A1, 1), C1);
     h.step(Event::Draining { channel: C1 });
     h.start(R2, A2, 2);
-    h.step(Event::StartJob { reply_to: to(A3), run: R3, attempt: A3, workstream: 3, job, adopt: false });
+    h.step(Event::StartJob { reply_to: to(A3), run: R3, attempt: A3, workstream: 3, job, worker: None, adopt: false });
     h.answer(C1, R1, A1, Answer::Ended, 1);
     h.acknowledge(R1, A1);
     assert_eq!(&*h.settle(), &[Request::Refused { to: to(A3), run: R3, attempt: A3, refusal: Refusal::Recheck }]);
     worker(&mut h, C2, job);
     let retry = Token::new(4);
-    h.step(Event::StartJob { reply_to: to(retry), run: R3, attempt: retry, workstream: 3, job, adopt: false });
+    h.step(Event::StartJob {
+        reply_to: to(retry),
+        run: R3,
+        attempt: retry,
+        workstream: 3,
+        job,
+        worker: None,
+        adopt: false,
+    });
     assert_eq!(
         &*h.settle(),
         &[
@@ -1248,6 +1256,7 @@ fn a_fresh_process_suspends_restored_claims_even_under_a_restart_hold() {
                 result: 8,
                 deadline: Duration::from_secs(1),
             },
+            worker: None,
             adopt: true,
         });
         h.step(Event::Loaded);
@@ -1736,6 +1745,7 @@ fn a_version_refusal_excludes_runs_and_jobs_until_the_next_channel() {
         attempt: job_attempt,
         workstream: 4,
         job,
+        worker: None,
         adopt: false,
     });
     assert_eq!(
@@ -1755,6 +1765,7 @@ fn a_version_refusal_excludes_runs_and_jobs_until_the_next_channel() {
         attempt: job_attempt,
         workstream: 4,
         job,
+        worker: None,
         adopt: false,
     });
     assert_eq!(
@@ -1792,7 +1803,15 @@ fn an_untranslated_task_avoids_only_its_channel_until_loss_for_runs_and_jobs() {
         h.step(Event::Hello { worker: 1, channel: C1, hello: hello() });
         let start = |attempt| {
             if job {
-                Event::StartJob { reply_to: to(attempt), run: R1, attempt, workstream: 1, job: bound, adopt: false }
+                Event::StartJob {
+                    reply_to: to(attempt),
+                    run: R1,
+                    attempt,
+                    workstream: 1,
+                    job: bound,
+                    worker: None,
+                    adopt: false,
+                }
             } else {
                 Event::Start {
                     placement: None,
@@ -1924,7 +1943,7 @@ fn resume_without_placement_keeps_waiting_runs_and_jobs_for_a_later_start() {
     });
     assert_eq!(h.place(R1, A1, 1), C1);
     h.start(R2, A2, 2);
-    h.step(Event::StartJob { reply_to: to(A3), run: R3, attempt: A3, workstream: 3, job, adopt: false });
+    h.step(Event::StartJob { reply_to: to(A3), run: R3, attempt: A3, workstream: 3, job, worker: None, adopt: false });
     h.answer(C1, R1, A1, Answer::Ended, 1);
     h.acknowledge(R1, A1);
     assert!(h.domain.ready_to_resume(true));
@@ -1943,7 +1962,15 @@ fn resume_without_placement_keeps_waiting_runs_and_jobs_for_a_later_start() {
     h.answer(C1, R2, A2, Answer::Ended, 1);
     h.acknowledge(R2, A2);
     let retry = Token::new(4);
-    h.step(Event::StartJob { reply_to: to(retry), run: R3, attempt: retry, workstream: 3, job, adopt: false });
+    h.step(Event::StartJob {
+        reply_to: to(retry),
+        run: R3,
+        attempt: retry,
+        workstream: 3,
+        job,
+        worker: None,
+        adopt: false,
+    });
     assert_eq!(&*h.settle(), &[Request::AssignJob { channel: C1, run: R3, attempt: retry }, placed(R3, retry)]);
 }
 

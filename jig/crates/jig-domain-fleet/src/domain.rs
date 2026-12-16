@@ -267,16 +267,22 @@ impl Domain {
         channel::probe(self, workstream, kinds, version, models, excluded, worker)
     }
 
-    /// Whether this task has a covering host with a free slot, without preferring a workstream.
+    /// Whether a covering host has a free slot. `worker` limits the check to that position.
     #[must_use]
-    pub fn job_available(&self, run: Token, job: jig_domain_link::JobBound) -> bool {
-        channel::choose_job(self, run, 0, job).is_some()
+    pub fn job_available(&self, run: Token, job: jig_domain_link::JobBound, worker: Option<u32>) -> bool {
+        channel::choose_job(self, run, 0, job, worker).is_some()
     }
 
-    /// The first host's refusal when no host taking work covers the task.
+    /// The first host's refusal when no eligible host taking work covers the task.
+    /// `worker` limits the check to that position (jig/docs/design/domain/engine/fleet.md, 2).
     #[must_use]
-    pub fn job_refusal(&self, run: Token, job: jig_domain_link::JobBound) -> Option<crate::JobRefusal> {
-        channel::job_refusal(self, run, job)
+    pub fn job_refusal(
+        &self,
+        run: Token,
+        job: jig_domain_link::JobBound,
+        worker: Option<u32>,
+    ) -> Option<crate::JobRefusal> {
+        channel::job_refusal(self, run, job, worker)
     }
 
     /// Latest observed refusal of an allowed kind, while no admitted, connected,
@@ -620,27 +626,53 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
                 crate::grants::keep(domain, env, run, attempt, &[], &grants, out);
             }
         }
-        Event::StartJob { reply_to, run, attempt, workstream, job, adopt } => {
-            attempt::start_job(domain, env, reply_to, attempt::Names { run, attempt }, workstream, (job, adopt), out);
+        Event::StartJob { reply_to, run, attempt, workstream, job, worker, adopt } => {
+            attempt::start_job(
+                domain,
+                env,
+                reply_to,
+                attempt::Names { run, attempt },
+                workstream,
+                (attempt::JobClaim { bound: job, worker }, adopt),
+                out,
+            );
         }
         Event::Inbound { run, attempt, message } => call::inbound(domain, run, attempt, message, out),
-        Event::Adopt { reply_to, run, attempt, kept, kept_part, kept_output, kind, worked, holds, grants, worker } => {
-            match kind {
-                HostKind::Engine => {
-                    if worked {
-                        out.push(Request::Lost { to: reply_to, run, attempt });
-                    } else {
-                        out.push(Request::NotStarted { to: reply_to, run, attempt });
-                    }
-                }
-                HostKind::Worker => {
-                    if attempt::adopt(domain, env, reply_to, run, attempt, (kept, kept_part, kept_output, worker), out)
-                    {
-                        crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
-                    }
+        Event::Adopt {
+            reply_to,
+            run,
+            attempt,
+            kept,
+            kept_part,
+            kept_output,
+            kind,
+            worked,
+            holds,
+            grants,
+            worker,
+            job,
+        } => match kind {
+            HostKind::Engine => {
+                if worked {
+                    out.push(Request::Lost { to: reply_to, run, attempt });
+                } else {
+                    out.push(Request::NotStarted { to: reply_to, run, attempt });
                 }
             }
-        }
+            HostKind::Worker => {
+                let job = attempt::JobClaim::named(job);
+                if attempt::adopt(
+                    domain,
+                    env,
+                    reply_to,
+                    attempt::Names { run, attempt },
+                    attempt::Adoption { kept, kept_part, kept_output, worker, job },
+                    out,
+                ) {
+                    crate::grants::keep(domain, env, run, attempt, &holds, &grants, out);
+                }
+            }
+        },
         Event::Cross { reply_to, run, attempt, worked, worker } => {
             attempt::cross(domain, env, reply_to, run, attempt, (worked, worker), out);
         }

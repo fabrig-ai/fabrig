@@ -83,6 +83,57 @@ fn a_procedures_job_of_an_undeclared_kind_is_refused_and_its_procedure_told() {
     refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Executor);
 }
 
+fn named_job(world: &World, worker: u32) -> core::Delegate {
+    let mut child = job(world, 7, 64, 60);
+    child.spec.job.as_mut().expect("job spec").worker = Some(worker);
+    child
+}
+
+/// The job's worker must have a current setting (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_naming_an_unconfigured_worker_is_refused() {
+    use jig_core_world::fixtures::{job_procedure, job_setup};
+
+    let mut setup = job_setup(914, true, jig_protocol_store::OwnerSets::NONE, None);
+    let config = setup.configuration.as_mut().expect("job configuration");
+    config.core.defaults.workers = Box::new([config.core.defaults.workers[0].clone()]);
+    let mut world = World::new(setup);
+    let procedure = job_procedure(&mut world, true);
+    let child = named_job(&world, 2);
+    refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
+}
+
+/// Withdrawal keeps the worker's number but makes it unavailable to a new job
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_naming_a_withdrawn_worker_is_refused() {
+    use crate::settings_support::{change, changed};
+    use core::settings::{Edit, Item, Setting};
+    use jig_core_world::client_peer::ClientPeer;
+
+    let (mut world, procedure) = job_world(915, true);
+    world.client_peer = Some(ClientPeer::default());
+    let signed = world.sign_in.expect("owner signed in");
+    let against = world.domain.settings().newest();
+    let setting = Setting::Worker(2);
+    let reply = change(&mut world, signed, 92, against, Box::new([Item { setting, edit: Edit::Removed }]));
+    changed(&reply, against + 1);
+    assert!(world.domain.settings().value(setting).unwrap().as_worker().unwrap().withdrawn);
+    let child = named_job(&world, 2);
+    refused(&decide(&mut world, procedure, child), procedure, tasks::Refusal::Spec);
+}
+
+/// A current worker's setting number is kept as part of the task spec
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_procedures_job_keeps_its_current_workers_number() {
+    let (mut world, procedure) = job_world(916, true);
+    let event = delegate_step(&world, procedure, named_job(&world, 1));
+    world.send(root::Event::Engine(event));
+    let [task] = live_row(&world, procedure).delegates.as_ref() else { panic!("a job was made") };
+    assert_eq!(live_row(&world, *task).spec.job.as_ref().unwrap().worker, Some(1));
+}
+
 /// Each kind's spec and deadline are bounded (jig/docs/design/domain/engine/executors.md, 5).
 #[test]
 fn a_procedures_job_past_its_kinds_bounds_is_refused() {
@@ -355,6 +406,174 @@ fn a_procedures_job_waits_for_a_worker_declaring_its_kind_and_its_result_reaches
     finish_procedure(&mut world, procedure);
 }
 
+fn lost_job_link(channel: Token) -> root::Event {
+    root::Event::Link { channel, link: root::link::Event::Lost }
+}
+
+fn list_for_job_worker(world: &mut World, channel: Token, position: u32, (task, attempt): (u64, u64)) {
+    world.send(root::Event::Link {
+        channel,
+        link: root::link::Event::Hello {
+            worker: position,
+            hello: jig_domain_link::Hello {
+                fresh: false,
+                reads_usage: true,
+                models: false,
+                jobs: Box::new([bound(7)]),
+                bounds: jig_test_profile::fixtures::bounds(),
+                stop_bound: Duration::from_millis(100),
+                slots: 2,
+                workstreams: Box::new([]),
+                hosting: Box::new([jig_domain_link::Hosting {
+                    run: Token::new(task),
+                    attempt: Token::new(attempt),
+                    phase: jig_domain_link::Phase::Active,
+                }]),
+            },
+        },
+    });
+}
+
+fn let_worker_one_take_jobs(world: &mut World) {
+    let caller = world.assignments[0];
+    world.send(lost_job_link(Token::new(7)));
+    // Worker 1 keeps the caller and has a free slot for jobs on its new channel.
+    list_for_job_worker(world, Token::new(8), 0, caller);
+}
+
+fn start_named_job(world: &mut World, procedure: u64) -> u64 {
+    let event = delegate_step(world, procedure, named_job(world, 2));
+    world.send(root::Event::Engine(event));
+    live_row(world, procedure).delegates[0]
+}
+
+fn assert_host_wait(world: &mut World, task: u64) {
+    world.reads = Some(reads::Parties::new(world.store.applied));
+    reads::ask(world, 1, core::reads::Read::Task { task });
+    let core::reads::Answer::Document(document) = reads::latest(world) else { panic!("task read") };
+    let documents::Document::Task(document) = document.as_ref() else { panic!("task document") };
+    assert_eq!(document.run_wait, Some(documents::TaskRunWait::Host));
+}
+
+/// The job waits across loss before its first claim and retries only on its worker after grace
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_named_job_waits_for_its_worker_across_a_lost_link_and_runs_there() {
+    let (mut world, procedure) = job_world(917, true);
+    let_worker_one_take_jobs(&mut world);
+    let first = Token::new(9);
+    world.job_hello(first, 1, Box::new([bound(7)]));
+    world.send(lost_job_link(first));
+    let task = start_named_job(&mut world, procedure);
+    world.advance(Duration::from_secs(1));
+    assert_due(&world, task);
+    assert_eq!(live_row(&world, task).attempt, 0);
+    assert_host_wait(&mut world, task);
+    assert!(world.jobs.is_empty(), "worker 1 must not take it");
+
+    let second = Token::new(10);
+    world.job_hello(second, 1, Box::new([bound(7)]));
+    let [(channel, job)] = world.jobs.as_slice() else { panic!("one job assignment after redial") };
+    assert_eq!((*channel, job.run), (second, Token::new(task)));
+    let attempt = job.attempt;
+    world.send(lost_job_link(second));
+    world.advance(world.env().limits.engine.fleet.grace);
+    world.advance(world.env().limits.engine.tasks.retries.lost.max);
+    let row = live_row(&world, task);
+    assert_eq!(row.phase, tasks::Phase::Active(tasks::Active::Due));
+    assert_eq!(row.tries(), tasks::Tries { lost: 1, ..tasks::Tries::NONE });
+    assert_eq!(row.attempt, attempt.raw());
+    assert_host_wait(&mut world, task);
+    assert_eq!(world.jobs.len(), 1, "worker 1 must not take the retry");
+
+    let third = Token::new(11);
+    world.job_hello(third, 1, Box::new([bound(7)]));
+    let [_, (channel, job)] = world.jobs.as_slice() else { panic!("one new job assignment") };
+    assert_eq!((*channel, job.run), (third, Token::new(task)));
+    assert!(job.attempt > attempt);
+    answer(&mut world, finished());
+    assert!(matches!(ended(&world, task).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
+    let context = &world.procedure_inputs.last().expect("procedure woken").3;
+    assert_eq!(context.task, procedure);
+    assert!(context.inbox.iter().any(|word| {
+        word.from == tasks::Party::Task(task)
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job)
+            && word.words.as_ref() == b"result"
+    }));
+    finish_procedure(&mut world, procedure);
+}
+
+fn assert_permanent_worker_hold(world: &mut World, procedure: u64, task: u64, words: &[u8]) {
+    let retries = world.env().limits.engine.tasks.retries.permanent;
+    for count in 1..=retries.retries + 1 {
+        let row = live_row(world, task);
+        assert_eq!(row.tries(), tasks::Tries { permanent: count, ..tasks::Tries::NONE });
+        assert_eq!(row.attempt, 0, "preparation failure commits no attempt");
+        assert_eq!(world.jobs.as_slice(), &[]);
+        assert!(!world.store.rows.contains_key(&root::Key::Core(core::Key::Core(core::CoreKey::RunProof(task)))));
+        assert_eq!(
+            row.retry_notice(),
+            Some(&tasks::RetryNotice::Failed {
+                class: tasks::Class::Permanent,
+                count,
+                allowance: retries.retries,
+                reason: Some(words.into()),
+            })
+        );
+        if count <= retries.retries {
+            assert!(matches!(row.phase, tasks::Phase::Active(tasks::Active::BackingOff { .. })));
+            world.advance(retries.max);
+        }
+    }
+    let tasks::Phase::Held { why: tasks::Hold::Failures(tasks::Class::Permanent), source: Some(source), .. } =
+        &live_row(world, task).phase
+    else {
+        panic!("permanent job hold")
+    };
+    assert_eq!(source.as_ref(), &tasks::HoldSource::Preparation { words: words.into() });
+    let context = &world.procedure_inputs.last().expect("procedure hears escalation").3;
+    assert_eq!(context.task, procedure);
+    assert!(
+        context
+            .inbox
+            .iter()
+            .any(|word| matches!(word.kind, tasks::MessageKind::Escalation { task: held, .. } if held == task))
+    );
+}
+
+/// The settings decision wakes a due named job even when its worker was already unlinked
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_named_job_whose_worker_is_removed_is_held_saying_so() {
+    use crate::settings_support::{change, changed};
+    use core::settings::{Edit, Item, Setting};
+    use jig_core_world::client_peer::ClientPeer;
+
+    let (mut world, procedure) = job_world(918, true);
+    let_worker_one_take_jobs(&mut world);
+    let task = start_named_job(&mut world, procedure);
+    assert_due(&world, task);
+    world.client_peer = Some(ClientPeer::default());
+    let signed = world.sign_in.expect("owner signed in");
+    let against = world.domain.settings().newest();
+    let reply =
+        change(&mut world, signed, 92, against, Box::new([Item { setting: Setting::Worker(2), edit: Edit::Removed }]));
+    changed(&reply, against + 1);
+    assert_permanent_worker_hold(&mut world, procedure, task, b"worker 2 was removed");
+}
+
+/// The intended worker's short hello fails a named job even when another worker covers it
+/// (jig/docs/design/domain/engine/fleet.md, 2).
+#[test]
+fn a_named_job_its_worker_cannot_take_is_held_saying_why() {
+    let (mut world, procedure) = job_world(919, true);
+    let_worker_one_take_jobs(&mut world);
+    let task = start_named_job(&mut world, procedure);
+    assert_due(&world, task);
+    world.job_hello(Token::new(9), 1, Box::new([bound(9)]));
+    assert_permanent_worker_hold(&mut world, procedure, task, b"worker 2 runs no job of kind 7");
+}
+
 /// Job deadlines retry by the run class, then escalate to the procedure
 /// (jig/docs/design/domain/engine/executors.md, 5).
 #[test]
@@ -446,6 +665,32 @@ fn a_restart_adopts_a_claimed_job_its_worker_still_lists() {
     assert_eq!(world.cancellations.len(), 0);
     assert_eq!(proof(&world, task).attempt, attempt);
     world.answer_job(Token::new(9), Token::new(task), Token::new(attempt), finished());
+    assert!(matches!(ended(&world, task).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
+    finish_procedure(&mut world, procedure);
+}
+
+/// A cold restart keeps a named claim on its worker but makes no new offer to refuse
+/// (jig/docs/design/domain/engine/fleet.md, 2; jig/docs/design/domain/engine/restart.md, 1).
+#[test]
+fn a_restart_adopts_a_named_job_only_on_its_worker_and_ignores_an_unoffered_busy() {
+    let (mut world, procedure) = job_world(920, true);
+    world.job_hello(Token::new(9), 1, Box::new([bound(7)]));
+    let task = start_named_job(&mut world, procedure);
+    let attempt = world.jobs[0].1.attempt;
+    restart(&mut world);
+    let assignments = world.jobs.len();
+    let wrong = Token::new(10);
+    list_for_job_worker(&mut world, wrong, 0, (task, attempt.raw()));
+    assert!(world.cancellations.contains(&(task, attempt.raw())), "the wrong worker's listing is rejected");
+    assert_eq!(live_row(&world, task).attempt, attempt.raw());
+
+    let right = Token::new(11);
+    list_for_job_worker(&mut world, right, 1, (task, attempt.raw()));
+    world.answer_job(right, Token::new(task), attempt, host::JobEnding::Refused(host::JobRefusal::Busy));
+    assert_eq!(world.jobs.len(), assignments, "adoption didn't offer a new assignment");
+    assert_eq!(proof(&world, task).attempt, attempt.raw());
+    assert_eq!(live_row(&world, task).tries(), tasks::Tries::NONE);
+    world.answer_job(right, Token::new(task), attempt, finished());
     assert!(matches!(ended(&world, task).phase, tasks::Phase::Ended(tasks::Ending::Done(_))));
     finish_procedure(&mut world, procedure);
 }
