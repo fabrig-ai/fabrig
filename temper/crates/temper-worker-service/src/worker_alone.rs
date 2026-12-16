@@ -23,6 +23,10 @@ pub struct Service {
 // bound of 5,099, independent of the watermark.
 const WORKER_ALONE_QUEUE: u32 = 10_198;
 impl Service {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the worker's service takes its settings, limits, runtime, schemas and environment together"
+    )]
     pub(crate) fn new(
         settings: &settings::Worker,
         limits: &worker_settings::Limits,
