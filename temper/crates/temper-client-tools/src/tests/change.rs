@@ -13,6 +13,9 @@ const CHANGE_TASK: u64 = 2;
 pub(super) fn panel(step: w::Step) -> w::ChangePanel {
     let used = w::Used { used: 0, limit: 3 };
     w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,
@@ -264,17 +267,111 @@ fn change_calls_round_trip_and_reject_other_conditions() {
     }
 }
 #[test]
+fn change_show_json_carries_direct_checks_and_comparison() {
+    let mut root = f::signed_in(f::PARTY);
+    let mut parts = panel(w::Step::Gating);
+    let head = [0x11; 32];
+    let base = [0x22; 32];
+    parts.head = Some(head);
+    parts.pull = None;
+    parts.direct = true;
+    parts.checks = Some(w::HeadChecks { head, finish: w::FinishCheck::NoHook, base: Some(base) });
+    let mut files = List::with_capacity(2);
+    for path in [b"src/main.rs".as_slice(), b"README.md"] {
+        files.push(path.into()).unwrap();
+    }
+    let address = b"https://forge.example/compare".as_slice().into();
+    parts.compare = Some(w::Compare { base, address, files, changed: 4 });
+    let json = read_panel(&mut root, parts, true);
+    assert_eq!(json.status, 0);
+    contains(&json.stdout, br#""pull":null,"direct":true,"checks":{"head":"1111111111111111111111111111111111111111111111111111111111111111","finish":"no_hook","base":"2222222222222222222222222222222222222222222222222222222222222222"}"#);
+    contains(&json.stdout, br#""compare":{"base":"2222222222222222222222222222222222222222222222222222222222222222","address":"https://forge.example/compare","files":["src/main.rs","README.md"],"changed":4}"#);
+}
+
+#[test]
+fn direct_change_text_names_the_comparison_files_and_landing() {
+    let mut parts = approval_parts();
+    parts.direct = true;
+    parts.pull = None;
+    parts.checks = Some(w::HeadChecks { head: [17; 32], finish: w::FinishCheck::NotRun, base: None });
+    parts.compare = Some(w::Compare {
+        base: [0; 32],
+        address: Box::from(*b"https://forge.example/acme/kit/compare/abc...def"),
+        files: List::from_boxed(Box::new([b"src/main.rs".as_slice().into(), b"README.md".as_slice().into()])),
+        changed: 4,
+    });
+    let text = print_panel(&parts, false);
+    assert_eq!(text.status, 0);
+    contains(&text.stdout, b"no pull request\n4 files changed \xc2\xb7 https://forge.example/acme/kit/compare/abc...def\n  src/main.rs\n  README.md\n");
+    contains(&text.stdout, b"no finish ran at 1111111\n");
+    contains(&text.stdout, b"next: temper ctl DIR change show 2 --until landed\n");
+    assert!(skein_lib::bytes::find(&text.stdout, b"review the pull request").is_none());
+
+    parts.step = landed();
+    let text = print_panel(&parts, false);
+    contains(&text.stdout, b"temper/2-readme into main\n");
+    contains(&text.stdout, b"step: landed \xc2\xb7 merge commit 2222222222222222222222222222222222222222\n");
+}
+
+#[test]
+fn change_text_names_each_finish_result_at_its_seven_digit_head() {
+    const CHECKED_HEAD: [u8; 32] =
+        [0x89, 0xab, 0xcd, 0xef, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let mut parts = panel(w::Step::Gating);
+    let unread = print_panel(&parts, false);
+    for phrase in [b"finish hook passed at".as_slice(), b"no finish hook at", b"no finish ran at"] {
+        assert!(skein_lib::bytes::find(&unread.stdout, phrase).is_none());
+    }
+    for (finish, expected) in [
+        (w::FinishCheck::Passed, b"finish hook passed at 89abcde\n".as_slice()),
+        (w::FinishCheck::NoHook, b"no finish hook at 89abcde\n"),
+        (w::FinishCheck::NotRun, b"no finish ran at 89abcde\n"),
+    ] {
+        parts.checks = Some(w::HeadChecks { head: CHECKED_HEAD, finish, base: None });
+        contains(&print_panel(&parts, false).stdout, expected);
+    }
+}
+
+#[test]
+fn until_pull_refuses_a_direct_change_on_its_first_panel() {
+    for json in [false, true] {
+        let mut root = f::signed_in(f::PARTY);
+        let argv = ["change", "show", "2", "--project", "1", "--until", "pull", "--json"];
+        let call = root.submit(if json { &argv } else { &argv[..7] });
+        let task_watch = root.watch_token(&client::Watchable::Jig(c::Subject::Task { task: CHANGE_TASK }));
+        root.client(client::Event::Up { up: client::Up::Watched { watch: task_watch, event: c::WatchEvent::Opened } });
+        let mut parts = panel(w::Step::Gating);
+        parts.direct = true;
+        parts.pull = None;
+        parts.runs = Some(7);
+        deliver_panel(&mut root, parts);
+        let answer = root.answer(call).expect("first panel refuses without reading the task or its gate");
+        assert_eq!(answer.status, 2);
+        assert!(answer.stdout.is_empty());
+        let expected = if json {
+            br#"{"error":"change 2 has no pull request: it lands straight into its branch"}"#.as_slice()
+        } else {
+            b"change 2 has no pull request: it lands straight into its branch\n"
+        };
+        assert_eq!(answer.stderr.as_ref(), expected);
+        assert!(root.watches.is_empty(), "refusal closes the watches");
+    }
+}
+
+#[test]
 fn checking_text_and_json_name_pull_head_gates_bounds_and_same_digest() {
     let mut root = f::signed_in(f::PARTY);
-    let text = read_panel(&mut root, panel(w::Step::Checking), false);
+    let mut parts = panel(w::Step::Checking);
+    parts.checks = Some(w::HeadChecks { head: [17; 32], finish: w::FinishCheck::Passed, base: None });
+    let text = read_panel(&mut root, parts.clone(), false);
     assert_eq!(text.status, 0);
     contains(&text.stdout, b"change 2 \xc2\xb7 qa/pilot-20261026 on forge 3 \xc2\xb7 temper/2-readme into main\n");
-    contains(&text.stdout, b"pull request #1 \xc2\xb7 http://127.0.0.1:3000/qa/pilot-20261026/pulls/1\nstep: checking\nhead 1111111111111111111111111111111111111111 \xc2\xb7 CI pending\ngates: none\n");
+    contains(&text.stdout, b"pull request #1 \xc2\xb7 http://127.0.0.1:3000/qa/pilot-20261026/pulls/1\nstep: checking\nhead 1111111111111111111111111111111111111111 \xc2\xb7 CI pending\nfinish hook passed at 1111111\ngates: none\n");
     contains(&text.stdout, b"repairs 0 of 3 \xc2\xb7 resolutions 0 of 3 \xc2\xb7 updates 0 of 5\n");
     contains(&text.stdout, b"next: temper ctl DIR change show 2 --until landed\n");
     assert!(skein_lib::bytes::find(&text.stdout, b"signed:").is_none());
-    let json = read_panel(&mut root, panel(w::Step::Checking), true);
-    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
+    let json = read_panel(&mut root, parts, true);
+    let expected = br#"{"task":2,"forge":3,"owner":"qa","name":"pilot-20261026","branch":"temper/2-readme","landing":"main","head":"1111111111111111111111111111111111111111","source":null,"pull":{"number":1,"address":"http://127.0.0.1:3000/qa/pilot-20261026/pulls/1"},"direct":false,"checks":{"head":"1111111111111111111111111111111111111111111111111111111111111111","finish":"passed","base":null},"compare":null,"step":"checking","merge":null,"queue":null,"repair":null,"hold":null,"runs":null,"ci_required":true,"ci":"pending","gates":[],"approvals":[],"unmapped_reviews":[],"signed":[],"repairs":{"used":0,"limit":3},"resolutions":{"used":0,"limit":3},"updates":{"used":0,"limit":5},"questions":{"route":"none","taken":0,"limit":4,"open":[]}"#;
     assert!(json.stdout.starts_with(expected));
     let mut document = skein_lib::Writer::new(expected.len() + 1);
     document.put(expected).unwrap();

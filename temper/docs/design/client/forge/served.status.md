@@ -1,6 +1,6 @@
 # served: status
 
-2026-11-30. Where the tree's code lags or departs from [served.md](served.md).
+2026-12-15. Where the tree's code lags or departs from [served.md](served.md).
 
 
 - **Not yet:**  the native-queue position remains `README.status.md`, 2.1.

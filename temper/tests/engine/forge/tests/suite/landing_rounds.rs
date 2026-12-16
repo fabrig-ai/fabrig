@@ -93,7 +93,7 @@ fn a_goal_train_is_recorded_without_a_test_dispatch() {
     assert!(
         matches!(world.change(CHANGE).change.state, change::State::Landed { merge, .. } if Some(merge) == member.landed)
     );
-    let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull }) else {
+    let raw::Answer::Pull(pull) = world.inspect(&raw::Read::Pull { number: member.pull.expect("member pull") }) else {
         panic!("member pull")
     };
     assert_eq!(pull.merged.map(translate::commit), member.landed);
@@ -158,6 +158,7 @@ fn a_refused_record_holds_with_the_member_landed_and_release_records_it_again() 
         task: LANDING,
         entry: 202,
         heard: top::LandingHeard {
+            push: temper_engine_domain_forge::PushHearing::Absent,
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),
@@ -214,6 +215,7 @@ fn an_exhausted_prepare_job_holds_its_landing_not_its_member() {
         task: LANDING,
         entry: 102,
         heard: top::LandingHeard {
+            push: temper_engine_domain_forge::PushHearing::Absent,
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),
@@ -344,6 +346,7 @@ fn a_conflict_closes_the_round_and_resolves_then_lands_in_a_later_landing() {
         task: LANDING,
         entry: 102,
         heard: top::LandingHeard {
+            push: temper_engine_domain_forge::PushHearing::Absent,
             job: None,
             outcomes: Box::new([]),
             dependencies: Box::new([]),
@@ -396,7 +399,7 @@ fn cancelling_after_the_prefix_is_recorded_tells_the_change_landed_as_its_pull_s
     until_merge(&mut world);
     assert!(matches!(landings::step_landing_raw(&mut world, LANDING, 200), landing::Decision::Record { .. }));
     let prefix = world.landing(LANDING).landing.members[0].landed.expect("recorded prefix");
-    let pull = world.landing(LANDING).landing.members[0].pull;
+    let pull = world.landing(LANDING).landing.members[0].pull.expect("member pull");
     let before = world.inspect(&raw::Read::Pull { number: pull });
     world.take_calls();
     world.event(top::Event::SettleEffects { task: LANDING, root: LANDING, ending: top::ReleaseEnding::Cancelled });
@@ -427,6 +430,7 @@ fn a_successful_prepare_report_takes_its_branch_without_repeating_the_round() {
             LANDING,
             102,
             top::LandingHeard {
+                push: temper_engine_domain_forge::PushHearing::Absent,
                 job: None,
                 outcomes: top::preparation::outcomes(report, 1).expect("successful report"),
                 dependencies: Box::new([]),
@@ -464,6 +468,7 @@ fn a_successful_prepare_report_is_forgotten_when_the_round_changes() {
             LANDING,
             102,
             top::LandingHeard {
+                push: temper_engine_domain_forge::PushHearing::Absent,
                 job: None,
                 outcomes: top::preparation::outcomes(report, 1).expect("successful report"),
                 dependencies: Box::new([]),
@@ -524,6 +529,7 @@ fn a_prepare_ending_after_its_base_moves_starts_one_fresh_round() {
 fn successful_prepare(released: bool) -> top::LandingHeard {
     let report = br#"{"combined":[{"member":1,"by":"merge"}]}"#.as_slice();
     top::LandingHeard {
+        push: temper_engine_domain_forge::PushHearing::Absent,
         job: None,
         outcomes: top::preparation::outcomes(report, 1).expect("successful report"),
         dependencies: Box::new([]),

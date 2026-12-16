@@ -22,7 +22,7 @@ mod verdict;
 pub use boundary::{
     Awaited, CHECK_NAME_BYTES, Combine, Commit, Decision, Facts, Flight, Gate, GateFacts, GateProof, GateReport, Hold,
     HooksLeft, Key, Landing, LastPrepare, Leave, Limits, Member, MemberFacts, Outcome, Phase, Posted, Posting,
-    Preparation, Probed, Project, Proof, Repository, Round, RoundEnd, RoundPull, Search, SearchTests, Searched,
+    Preparation, Probed, Project, Proof, Push, Repository, Round, RoundEnd, RoundPull, Search, SearchTests, Searched,
     Settlement, Status, Stepped, Stuck, TestId, WORKFLOW_BYTES,
 };
 pub use domain::{candidate_fault, claim, cleanup_hold, held, leave, probe, step, top};

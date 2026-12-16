@@ -128,10 +128,10 @@ pub fn settings(
             Some((setting @ Setting::Application { kind: 2, scope, number }, 0))
                 if see.is_some() && scope != 0 && project == Some(scope) && scope_exists =>
             {
-                if number == 1 {
+                if let Some(held) = file_rule(&forge::settings::Held::stock_project(scope), number) {
                     application = Some(forge::settings::SizedValue {
                         size: 0,
-                        value: forge::settings::Value::Rule(forge::settings::stock_project_rule()),
+                        value: forge::settings::Value::Rule(held.rule.clone()),
                     });
                     Some(setting)
                 } else {
@@ -168,7 +168,7 @@ pub fn settings(
         && let Some(project) = project
         && match forge.file_landing_rules(project) {
             Some((rules, _)) => file_rule(rules, number).is_some(),
-            None => number == 1,
+            None => file_rule(&forge::settings::Held::stock_project(project), number).is_some(),
         } {
         Some(number)
     } else {

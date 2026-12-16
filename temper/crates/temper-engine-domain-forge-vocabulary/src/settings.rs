@@ -101,6 +101,7 @@ impl Kind {
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
+#[expect(clippy::struct_excessive_bools, reason = "the rule keeps each boolean from the settings record")]
 pub struct LandingRule {
     pub pattern: GatePattern,
     pub enforce: bool,
@@ -109,23 +110,40 @@ pub struct LandingRule {
     pub gates: Box<[RuleGate]>,
     pub approvals: Box<[RuleApproval]>,
     pub sets: Box<[u8]>,
+    pub pull_request: bool,
 }
 
-/// The stock's project rule 1 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
+/// The stock's project rules 1 and 2 (temper/docs/design/protocol/configuration/stock-settings.md, 1).
 #[must_use]
-pub fn stock_project_rule() -> LandingRule {
-    LandingRule {
-        sets: Box::default(),
-        pattern: GatePattern {
-            segments: Box::new([b"branch".as_slice().into()]),
-            last: crate::GateLast::Open(Box::default()),
+pub fn stock_project_rule() -> [LandingRule; 2] {
+    [
+        LandingRule {
+            sets: Box::default(),
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: crate::GateLast::Exact(b"main".as_slice().into()),
+            },
+            enforce: true,
+            ci: true,
+            up_to_date: true,
+            pull_request: true,
+            gates: Box::default(),
+            approvals: Box::default(),
         },
-        enforce: true,
-        ci: true,
-        up_to_date: true,
-        gates: Box::default(),
-        approvals: Box::default(),
-    }
+        LandingRule {
+            sets: Box::default(),
+            pattern: GatePattern {
+                segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
+                last: crate::GateLast::Open(Box::default()),
+            },
+            enforce: true,
+            ci: false,
+            up_to_date: false,
+            pull_request: false,
+            gates: Box::default(),
+            approvals: Box::default(),
+        },
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -1033,6 +1051,12 @@ pub fn judge(item: &Item, bounds: &Bounds) -> Result<(), Refusal> {
     if rule_checks::approvals(&rule.approvals, bounds).is_some() {
         return Err(Refusal::Approvals);
     }
+    if !rule.pull_request && rule.ci {
+        return Err(Refusal::Landing { field: b"`ci`", rule: rule_checks::CI_WITHOUT_PULL_REQUEST });
+    }
+    if !rule.pull_request && rule.up_to_date {
+        return Err(Refusal::Landing { field: b"`up_to_date`", rule: rule_checks::UPDATE_WITHOUT_PULL_REQUEST });
+    }
     if !rule.sets.is_empty() {
         return Err(Refusal::RuleSets);
     }
@@ -1048,8 +1072,9 @@ pub struct Held {
 
 impl Held {
     #[must_use]
-    pub fn stock_project(scope: u32) -> Self {
-        Self { scope, number: 1, rule: stock_project_rule() }
+    pub fn stock_project(scope: u32) -> [Self; 2] {
+        let [main, goal] = stock_project_rule();
+        [Self { scope, number: 1, rule: main }, Self { scope, number: 2, rule: goal }]
     }
 }
 
@@ -1059,7 +1084,7 @@ pub struct HeldRules {
     pub deployment: Box<[Held]>,
     pub every_project: Box<[Held]>,
     pub projects: skein_lib::Map<u32, Box<[Held]>>,
-    /// A home's rules replace the whole project scope, including the stock's rule 1.
+    /// A home's rules replace the whole project scope, including the stock's rules.
     pub file_projects: skein_lib::Map<u32, Box<[Held]>>,
 }
 
@@ -1067,16 +1092,17 @@ pub struct HeldRules {
 /// (temper/docs/design/domain/forge/change/gates.md, 2).
 #[must_use]
 pub fn requires(held: &[Held], repository: &Repository, branch: &[u8], touched: Touched) -> Requires {
-    let mut result = Requires { ci: false, up_to_date: false };
+    let mut result = Requires { ci: false, up_to_date: false, pull_request: false };
     let mut covered = false;
     for held in held {
         if covers(&held.rule, repository, branch, touched) {
             covered = true;
             result.ci |= held.rule.ci;
             result.up_to_date |= held.rule.up_to_date;
+            result.pull_request |= held.rule.pull_request;
         }
     }
-    if covered { result } else { Requires { ci: true, up_to_date: true } }
+    if covered { result } else { Requires { ci: true, up_to_date: true, pull_request: true } }
 }
 
 /// Defaults, changes, proposals and replaced values (jig/docs/design/domain/connectors.md, 17).

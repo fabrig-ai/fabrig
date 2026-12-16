@@ -622,11 +622,12 @@ impl Domain {
         *cap = batch;
         true
     }
-    /// Main takes the project's batch; another train takes one whole unit (domain/landing-turn.md, 2).
+    /// Main and direct trains take the project's batch; other trains take one whole unit
+    /// (domain/landing-turn.md, 2; domain/forge/change/direct.md, 4).
     #[must_use]
     pub fn train_batch(&self, repository: api::Repository, branch: &[u8]) -> u16 {
         let Some(repo) = self.repository(repository) else { return 1 };
-        if repo.landing.as_ref() != branch {
+        if repo.landing.as_ref() != branch && self.held_requires(repo, branch, crate::Touched::UNKNOWN).pull_request {
             return 1;
         }
         match self.landing.projects.get(&repo.project) {
@@ -1359,7 +1360,11 @@ pub(crate) fn register(d: &mut Domain, env: &Env<Limits>, mut row: LandingRow, o
         };
         assert_eq!(saved.repository, repository(member), "change {change} joins landing {task} in its repository");
         assert_eq!(row.landing.branch, saved.base, "change {change} joins landing {task} on its train's branch");
-        assert_eq!(saved.pull.unwrap_or(0), member.pull, "change {change} joins landing {task} with its pull");
+        assert_eq!(
+            if saved.direct { None } else { saved.pull },
+            member.pull,
+            "change {change} joins landing {task} with its pull"
+        );
         assert_eq!(
             member.gates.len(),
             d.train_gate_count(&row, repository(member)),
@@ -1459,6 +1464,62 @@ fn remember_preparation(d: &mut Domain, env: &Env<Limits>, task: u64, heard: &La
         row.landing.round.failure = failure;
         save(d, env, row, out);
     }
+}
+
+// A procedure may have to wait for forge room after it consumes the job's answer.
+fn remember_push(d: &mut Domain, env: &Env<Limits>, task: u64, hearing: &crate::PushHearing, out: &mut Queue<Request>) {
+    let crate::PushHearing::Answer(answer) = hearing else { return };
+    let Some(row) = d.landing.rows.get(&task) else { return };
+    if row.direct && row.landing.round.merges != 0 && row.push.as_ref() != Some(answer) {
+        let mut row = row.clone();
+        row.push = Some(answer.clone());
+        save(d, env, row, out);
+    }
+}
+
+impl Domain {
+    /// Keep a child's structured retry cause before the parent sees its human escalation.
+    pub fn landing_push_failed(
+        &mut self,
+        env: &Env<Limits>,
+        task: u64,
+        request: &crate::jobs::LandRequest,
+        lost: bool,
+        why: &[u8],
+        out: &mut Queue<Request>,
+    ) {
+        let crate::jobs::Land::Commit(commit) = &request.land else { return };
+        let Some(row) = self.landing(task) else { return };
+        let Some(top) = policy::top(&row.landing) else { return };
+        let member = row.landing.members.get(usize::from(top)).expect("turn's top");
+        if !row.direct
+            || row.landing.round.ending.is_some()
+            || row.landing.branch != request.branch
+            || member.base != Some(request.tip)
+            || member.candidate != Some(commit.commit)
+        {
+            return;
+        }
+        let words = crate::text::fit(why, crate::LANDING_PUSH_WORDS, b"...");
+        let answer = if lost { crate::LandingPush::Lost(words) } else { crate::LandingPush::Failed(words) };
+        remember_push(self, env, task, &crate::PushHearing::Answer(answer), out);
+    }
+}
+
+fn push_state(row: &LandingRow, hearing: &crate::PushHearing) -> Option<policy::Push> {
+    if !row.direct {
+        return None;
+    }
+    if *hearing == crate::PushHearing::Running {
+        return Some(policy::Push::Running);
+    }
+    Some(match &row.push {
+        Some(crate::LandingPush::Landed) => policy::Push::Landed,
+        Some(crate::LandingPush::Stale) => policy::Push::Stale,
+        Some(crate::LandingPush::Lost(_)) => policy::Push::Lost,
+        Some(crate::LandingPush::Failed(_)) => policy::Push::Failed,
+        None => policy::Push::Ready,
+    })
 }
 
 pub(crate) fn job_woken(d: &mut Domain, task: u64) {
@@ -1593,6 +1654,7 @@ pub(crate) fn step(
     }
     retire_preparation(d, env, task, &mut heard, out);
     remember_preparation(d, env, task, &heard, out);
+    remember_push(d, env, task, &heard.push, out);
     if let Some(row) = d.landing.rows.get(&task)
         && row.landing.phase == policy::Phase::Cancelled
     {
@@ -1639,12 +1701,15 @@ pub(crate) fn step(
     };
     for member in &mut row.landing.members {
         let Some(change) = d.changes.get(&member.change) else { return };
-        let Some(pull) = change.pull else {
+        if change.direct {
+            member.pull = None;
+        } else if let Some(pull) = change.pull {
+            member.pull = Some(pull);
+        } else {
             let failure = read_wait::Failure::missing_pull(change.repository, member.change);
             wait(d, task, entry, failure, out);
             return;
-        };
-        member.pull = pull;
+        }
     }
     if d.landing.rows.get(&task) != Some(&row) {
         save(d, env, row.clone(), out);
@@ -2200,7 +2265,6 @@ fn advance(
                     };
                     let candidate = member.candidate;
                     let base = member.base;
-                    let pull = member.pull;
                     let has_round = !row.landing.round.branch.is_empty();
                     let in_turn = if let policy::Phase::Turn { .. } = row.landing.phase { true } else { false };
                     if turn_top(row) == Some(index) {
@@ -2223,8 +2287,8 @@ fn advance(
                             p.stage = Stage::ContainsCandidate(index);
                             api::Read::Commits { before: main, after: candidate, page: 1 }
                         } else {
-                            p.stage = Stage::Pull(index);
-                            api::Read::Pull { number: pull, ci: false }
+                            member_pull(d, env, owner, p, index, out);
+                            return;
                         }
                     } else {
                         p.stage = Stage::Ancestry(index);
@@ -2237,8 +2301,8 @@ fn advance(
                         change::Status::Failed => policy::Status::Failed,
                         change::Status::Unknown | change::Status::Pending => policy::Status::Unknown,
                     };
-                    p.stage = Stage::Pull(index);
-                    api::Read::Pull { number: member.pull, ci: false }
+                    member_pull(d, env, owner, p, index, out);
+                    return;
                 }
                 Stage::ContainsCandidate(_) => {
                     fact.contains_candidate = match crate::domain::ancestry_status(answer) {
@@ -2249,13 +2313,12 @@ fn advance(
                             return;
                         }
                     };
-                    let pull = member.pull;
                     if fact.contains_candidate == policy::Status::Passed && turn_top(row) == Some(index) {
                         let row = row.clone();
                         settle_turn_merge(d, &env.limits, &row, index, true, out);
                     }
-                    p.stage = Stage::Pull(index);
-                    api::Read::Pull { number: pull, ci: false }
+                    member_pull(d, env, owner, p, index, out);
+                    return;
                 }
                 Stage::Pull(_) => {
                     let Ok(api::Answer::Pull(pull)) = answer else {
@@ -2268,26 +2331,8 @@ fn advance(
                     evidence.head = Some(pull.commit);
                     evidence.size = pull.size;
                     fact.merged = pull.merged;
-                    fact.ready =
-                        if let change::State::Ready { .. } | change::State::Judging { .. } = change.change.state {
-                            true
-                        } else {
-                            false
-                        };
-                    fact.held = if let change::State::Held { .. } = change.change.state { true } else { false };
-                    fact.held_by = None;
-                    for held in &p.heard.held {
-                        if held.change == member.change {
-                            fact.held = true;
-                            fact.held_by = held.party;
-                            break;
-                        }
-                    }
-                    fact.cancelled = change.change.state == change::State::Ended
-                        || p.heard.ended.contains(&member.change)
-                        || p.heard.cancelled;
                     p.stage = Stage::Reviews(index, 1);
-                    api::Read::Reviews { number: member.pull, page: 1, skip: 0 }
+                    api::Read::Reviews { number: member.pull.expect("member with reviews"), page: 1, skip: 0 }
                 }
                 Stage::Reviews(_, _)
                 | Stage::Paths(_)
@@ -2333,7 +2378,7 @@ fn advance(
                         owner,
                         p,
                         repository(member),
-                        api::Read::Reviews { number: member.pull, page, skip: 0 },
+                        api::Read::Reviews { number: member.pull.expect("member with reviews"), page, skip: 0 },
                         out,
                     );
                     return;
@@ -2708,6 +2753,38 @@ fn advance(
         Stage::Collect => unreachable!("collect emits the next read itself"),
     }
 }
+#[expect(clippy::match_like_matches_macro, reason = "step code uses explicit state patterns")]
+fn member_pull(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, index: u16, out: &mut Queue<Request>) {
+    let row = d.landing.rows.get(&p.task).expect("member gather's landing");
+    let member = row.landing.members.get(usize::from(index)).expect("member");
+    let change = d.changes.get(&member.change).expect("member change");
+    let fact = p.facts.get_mut(usize::from(index)).expect("member fact");
+    fact.ready = if let change::State::Ready { .. } | change::State::Judging { .. } = change.change.state {
+        true
+    } else {
+        false
+    };
+    fact.held = crate::domain::matches_held(&change.change.state);
+    fact.held_by = None;
+    for held in &p.heard.held {
+        if held.change == member.change {
+            fact.held = true;
+            fact.held_by = held.party;
+            break;
+        }
+    }
+    fact.cancelled =
+        change.change.state == change::State::Ended || p.heard.ended.contains(&member.change) || p.heard.cancelled;
+    if let Some(number) = member.pull {
+        p.stage = Stage::Pull(index);
+        ask(d, env, owner, p, repository(member), api::Read::Pull { number, ci: false }, out);
+    } else {
+        let evidence = &mut p.evidence.get_mut(usize::from(index)).expect("member evidence").facts;
+        evidence.head = Some(fact.head);
+        evidence.reviews_complete = true;
+        next_member(d, env, owner, p, index, out);
+    }
+}
 fn next_member(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, index: u16, out: &mut Queue<Request>) {
     let row = d.landing.rows.get(&p.task).expect("member gather's landing");
     let next = index.checked_add(1).expect("member index");
@@ -2950,7 +3027,7 @@ fn round_pull(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pending, o
         collect(d, env, owner, p, out);
         return;
     };
-    if row.landing.round.pull.is_some() {
+    if row.direct || row.landing.round.pull.is_some() {
         collect(d, env, owner, p, out);
         return;
     }
@@ -3249,34 +3326,28 @@ fn round_words(d: &Domain, row: &LandingRow) -> (Box<[u8]>, Box<[u8]>) {
         if member.left.is_some() || member.landed.is_some() || member.candidate.is_none() {
             continue;
         }
-        let pull = skein_lib::Decimal::of(member.pull);
+        let change_number = skein_lib::Decimal::of(member.change);
+        let pull = if let Some(number) = member.pull { Some(skein_lib::Decimal::of(number)) } else { None };
+        let source = if let Some(number) = &pull {
+            concat(&[b"#", number.as_bytes()])
+        } else {
+            concat(&[b"change ", change_number.as_bytes()])
+        };
         if count == 1 {
-            append_words(&mut title, b"Land #");
-            append_words(&mut title, pull.as_bytes());
+            append_words(&mut title, b"Land ");
+            append_words(&mut title, &source);
             append_words(&mut title, b": ");
             let change = d.change(member.change).expect("member change");
             let room = skein_lib::usize_of(title.capacity().saturating_sub(title.len()));
             append_words(&mut title, &crate::text::fit(&change.title, room, b"..."));
         } else {
-            let number = concat(&[if first { b"#" } else { b", #" }, pull.as_bytes()]);
+            let number = concat(&[if first { b"" } else { b", " }, &source]);
             if number.len() <= skein_lib::usize_of(title.capacity().saturating_sub(title.len())) {
                 append_words(&mut title, &number);
             }
         }
         first = false;
-        for part in [
-            b"Change ".as_slice(),
-            skein_lib::Decimal::of(member.change).as_bytes(),
-            b", pull request #",
-            pull.as_bytes(),
-            b", head ",
-            &commit_hex(member.head.expect("head")),
-            b", prefix ",
-            &commit_hex(member.candidate.expect("prefix")),
-            b".\n",
-        ] {
-            append_words(&mut body, part);
-        }
+        round_member_words(&mut body, member);
     }
     if let Some(search) = &row.landing.round.search {
         let red = row.landing.members.get(usize::from(search.red.checked_sub(1).expect("red"))).expect("red member");
@@ -3316,6 +3387,24 @@ fn round_words(d: &Domain, row: &LandingRow) -> (Box<[u8]>, Box<[u8]>) {
     }
     (title.into_boxed(), body.into_boxed())
 }
+fn round_member_words(body: &mut List<u8>, member: &policy::Member) {
+    append_words(body, b"Change ");
+    append_words(body, skein_lib::Decimal::of(member.change).as_bytes());
+    if let Some(pull) = member.pull {
+        append_words(body, b", pull request #");
+        append_words(body, skein_lib::Decimal::of(pull).as_bytes());
+    }
+    for part in [
+        b", head ".as_slice(),
+        &commit_hex(member.head.expect("head")),
+        b", prefix ",
+        &commit_hex(member.candidate.expect("prefix")),
+        b".\n",
+    ] {
+        append_words(body, part);
+    }
+}
+
 fn upstream_branch(d: &Domain, row: &LandingRow) -> Option<Box<[u8]>> {
     if row.landing.members.first()?.base.is_some() {
         return None;
@@ -4046,6 +4135,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         opened: p.opened,
         opening: result(d, p.task, top, 0, 6),
         round_pull: p.round_pull,
+        push: push_state(&row, &p.heard.push),
         merge_refused: match d.landing.results.get(&(p.task, top, 0, 5)) {
             Some((_, refused)) => *refused,
             None => false,
@@ -4072,7 +4162,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
     );
     single_copy_departure(d, &facts, &mut stepped);
     let mut candidate_fault = None;
-    if let policy::Decision::Merge { member, candidate } = stepped.decision {
+    if let policy::Decision::Merge { member, candidate } | policy::Decision::Push { member, candidate, .. } =
+        stepped.decision
+    {
         let target = temper_dir::Target::new(&row, &p, member, candidate);
         let sign_off = d.temper_dir_sign_off_in_force(row.landing.project);
         if let Some(check) = temper_dir::checked(&p, target, sign_off) {
@@ -4174,6 +4266,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         row.landing.round.failure =
             crate::preparation::remember(&row.landing.round.failure, &words, env.limits.landing_members);
     }
+    if prior.landing.round.merges != 0 && row.landing.round.merges == 0 {
+        row.push = None;
+    }
     if prior.landing.round.ending.is_some() && row.landing.round.ending.is_none() {
         row.landing.round.failure =
             crate::preparation::next_round(&row.landing.round.failure, env.limits.landing_members);
@@ -4226,7 +4321,9 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         remap_members(d, &mut row, &prior);
     }
     let merge = match decision {
-        policy::Decision::Merge { member, candidate } => Some((member, candidate, false)),
+        policy::Decision::Merge { member, candidate } | policy::Decision::Push { member, candidate, .. } => {
+            Some((member, candidate, false))
+        }
         policy::Decision::Record { member, prefix } => Some((member, prefix, true)),
         policy::Decision::None
         | policy::Decision::Wait { .. }
@@ -4324,6 +4421,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Decision::Repair { .. }
                 | policy::Decision::Proved
                 | policy::Decision::Merge { .. }
+                | policy::Decision::Push { .. }
                 | policy::Decision::Stale
                 | policy::Decision::Finish
                 | policy::Decision::Cancel
@@ -4361,7 +4459,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 policy::Decision::Record { prefix, .. } => (
                     Operation::Record,
                     api::Write::Merge {
-                        number: member.pull,
+                        number: member.pull.expect("recording a member pull"),
                         head: member.head.expect("member head"),
                         how: api::MergeHow::Recorded { commit: prefix },
                     },
@@ -4377,6 +4475,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
                 | policy::Decision::Repair { .. }
                 | policy::Decision::Proved
                 | policy::Decision::Merge { .. }
+                | policy::Decision::Push { .. }
                 | policy::Decision::Stale
                 | policy::Decision::Finish
                 | policy::Decision::Cancel
@@ -4437,7 +4536,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let ask = change::Ask::Judge(change::Judgement {
                 landing: p.task,
                 round: row.landing.preparation,
-                pull: row.landing.round.pull.expect("round pull"),
+                pull: row.landing.round.pull.unwrap_or(0),
                 branch: m.branch.clone(),
                 base: row.landing.branch.clone(),
                 prefix: m.candidate.expect("prefix"),
@@ -4583,7 +4682,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             let condition = skein_forge_client::Condition::Merge { base: change.base.clone() };
             let write = api::Write::Merge {
                 number: if row.landing.round.branch.is_empty() {
-                    m.pull
+                    m.pull.expect("a single merge has a pull")
                 } else {
                     row.landing.round.pull.expect("round pull")
                 },
@@ -4643,6 +4742,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
             }
         }
         policy::Decision::None
+        | policy::Decision::Push { .. }
         | policy::Decision::Stale
         | policy::Decision::Cancel
         | policy::Decision::End(_)
@@ -4688,6 +4788,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         | policy::Decision::Repair { .. }
         | policy::Decision::Proved
         | policy::Decision::Merge { .. }
+        | policy::Decision::Push { .. }
         | policy::Decision::Stale
         | policy::Decision::Finish
         | policy::Decision::Cancel
@@ -4729,6 +4830,7 @@ fn commit_decision(d: &mut Domain, env: &Env<Limits>, owner: Token, mut p: Pendi
         | policy::Decision::Repair { .. }
         | policy::Decision::Proved
         | policy::Decision::Merge { .. }
+        | policy::Decision::Push { .. }
         | policy::Decision::Stale
         | policy::Decision::Finish
         | policy::Decision::Cancel
@@ -5058,6 +5160,12 @@ pub(crate) fn inputs(
     }
     inputs.into_boxed()
 }
+/// The account of a direct turn that could not push (domain/forge/change/direct.md, 4).
+#[must_use]
+pub fn push_words(candidate: api::Commit, branch: &[u8], why: &[u8]) -> Box<[u8]> {
+    concat(&[b"turn: push of ", &commit_hex(candidate), b" to ", branch, b": ", why])
+}
+
 fn commit_hex(commit: api::Commit) -> Box<[u8]> {
     let mut length = 32;
     if commit[20..] == [0; 12] {
@@ -5495,7 +5603,7 @@ pub(crate) fn forget_entry(d: &mut Domain, env: &Env<Limits>, task: u64, entry: 
 fn awaits_pull(row: &LandingRow, member: &policy::Member, provider: api::Repository, number: u64) -> bool {
     let policy::Phase::Turn { .. } = row.landing.phase else { return false };
     repository(member) == provider
-        && member.pull == number
+        && member.pull == Some(number)
         && member.combined == Some(policy::Combine::Merge)
         && member.candidate.is_some()
         && !member.told
@@ -5588,7 +5696,7 @@ fn repair_below(row: &LandingRow, green: api::Commit) -> change::Below {
     for member in row.landing.members.iter().take(usize::from(end)) {
         if member.candidate.is_some() {
             *slots.next().expect("at most four members below the blamed unit") =
-                Some(change::Landed { change: member.change, pull: member.pull });
+                Some(change::Landed { change: member.change, pull: member.pull.unwrap_or(0) });
         }
     }
     below
@@ -6117,6 +6225,7 @@ pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request
             task,
             0,
             LandingHeard {
+                push: crate::PushHearing::Absent,
                 job: None,
                 outcomes: Box::new([]),
                 dependencies: Box::new([]),
@@ -6244,6 +6353,9 @@ pub(crate) fn judge(
             return Some(crate::JudgeVerdict::Met);
         }
         let change = d.changes.get(&member.change)?;
+        if let Some(verdict) = crate::standing::direct_approval_verdict(change, criterion, member.head, reviews.1) {
+            return Some(verdict);
+        }
         if let Some(verdict) = crate::standing::capped_verdict(change, criterion, evidence, head, member.head) {
             return Some(verdict);
         }
@@ -6423,10 +6535,18 @@ impl Domain {
             policy::Hold::Prepare => Some(concat(&[b"prepare job: ", &failure])),
             policy::Hold::Record { member } => Some(concat(&[
                 b"turn: record of #",
-                skein_lib::Decimal::of(row.landing.members.get(usize::from(member))?.pull).as_bytes(),
+                skein_lib::Decimal::of(row.landing.members.get(usize::from(member))?.pull?).as_bytes(),
                 b": ",
                 &failure,
             ])),
+            policy::Hold::Turn if row.direct => {
+                let member = row.landing.members.get(usize::from(policy::top(&row.landing)?))?;
+                let why = match &row.push {
+                    Some(crate::LandingPush::Failed(words) | crate::LandingPush::Lost(words)) => words,
+                    Some(crate::LandingPush::Landed | crate::LandingPush::Stale) | None => return None,
+                };
+                Some(push_words(member.candidate?, &row.landing.branch, why))
+            }
             policy::Hold::Turn => Some(concat(&[b"turn: ", &failure])),
             policy::Hold::Faults { member, gate } | policy::Hold::Timeout { member, gate, .. } => {
                 let number = gate;
@@ -6702,7 +6822,8 @@ impl Domain {
             | change::Repair::Gate(_)
             | change::Repair::Review { .. }
             | change::Repair::TemperDir { .. }
-            | change::Repair::Owner { .. } => {
+            | change::Repair::Owner { .. }
+            | change::Repair::Approval { .. } => {
                 return None;
             }
         };
@@ -7102,6 +7223,16 @@ pub(crate) fn hand_landed(
     let placed = row.landing.members.get(usize::from(member)).expect("member");
     let change = placed.change;
     let checks = d.train_checks(row, repository(placed));
+    if let Some(row) = d.changes.get_mut(&change)
+        && row.direct
+    {
+        let merged = match placed.combined {
+            Some(policy::Combine::Merge) => Some(true),
+            Some(policy::Combine::Squash) => Some(false),
+            None => None,
+        };
+        row.land = Some(change::DirectLand::Landed { commit: prefix, tip: placed.base.unwrap_or(prefix), merged });
+    }
     let signed = match d.changes.get(&change).cloned() {
         Some(row) => {
             crate::goal_plan::landed(d, &row);
@@ -7236,7 +7367,8 @@ fn write_member(decision: policy::Decision) -> Option<(u16, policy::Awaited)> {
         }
         policy::Decision::Post { member, gate, .. } => Some((member, policy::Awaited::Post { member, gate })),
         policy::Decision::Merge { member, .. } => Some((member, policy::Awaited::Merge)),
-        policy::Decision::None
+        policy::Decision::Push { .. }
+        | policy::Decision::None
         | policy::Decision::Wait { .. }
         | policy::Decision::Prepare { .. }
         | policy::Decision::Landed { .. }
@@ -7964,7 +8096,13 @@ fn emit_decision(out: &mut Queue<Request>, request: Request, d: &mut Domain, env
             read_wait::policy_wait(d, &row, *on, false);
         }
         read_wait::decided(d, env, *task, *decision, out);
-        let waiting = if let policy::Decision::Wait { on, .. } = decision { Some(*on) } else { None };
+        let waiting = if let policy::Decision::Wait { on, .. } = decision {
+            Some(*on)
+        } else if let policy::Decision::Push { .. } = decision {
+            Some(policy::Awaited::Merge)
+        } else {
+            None
+        };
         if let Some(mut row) = d.landing.rows.get(task).cloned()
             && row.waiting != waiting
         {

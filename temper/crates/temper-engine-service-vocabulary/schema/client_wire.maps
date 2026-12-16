@@ -472,6 +472,8 @@ record CountedReview by hand
 record UnmappedReview by hand
 record Approval = f::PanelApproval { number = rule, counted slice }
 record PanelSource = f::PanelSource
+enum FinishCheck = f::FinishCheck
+record HeadChecks = f::HeadChecks
 record ChangePanel by hand
 record Kinds = f::Kinds
 record Rule by hand

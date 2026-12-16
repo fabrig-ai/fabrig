@@ -80,9 +80,10 @@ pub(super) struct World {
     pub(super) write_link: Option<Box<[u8]>>,
     pub(super) written_links: std::collections::BTreeSet<Vec<u8>>,
     held_push: Option<(Token, git::Op)>,
-    pub(super) publication_ask: Option<wire::Ask>,
-    pub(super) publication_answer: Option<wire::Answer>,
+    pub(super) admission_ask: Option<wire::Ask>,
+    pub(super) admission_answer: Option<wire::Answer>,
     pub(super) publication: Option<wire::Publication>,
+    pub(super) land_answer: Option<wire::LandAnswer>,
     pub(super) report: Report,
     pub(super) stops: u32,
 }
@@ -134,9 +135,10 @@ impl World {
             write_link: None,
             written_links: std::collections::BTreeSet::new(),
             held_push: None,
-            publication_ask: None,
-            publication_answer: None,
+            admission_ask: None,
+            admission_answer: None,
             publication: None,
+            land_answer: None,
             stops: 0,
             report: Report {
                 kinds: Box::new([]),
@@ -321,7 +323,7 @@ impl World {
                     git::Op::Make { workspace, .. } => self.workspace = Some(*workspace),
                     git::Op::Commit { at, title, body, .. } => {
                         assert_eq!(at.repository, self.repository);
-                        if self.kind.bound.kind != JobKind(1) {
+                        if self.kind.bound.kind != JobKind(1) && self.kind.bound.kind != tooling::LAND_KIND {
                             assert_eq!(title, &self.title);
                         }
                         assert!(body.is_empty());
@@ -330,7 +332,7 @@ impl World {
                         assert_eq!(at.repository, self.repository);
                         self.report.pushes += 1;
                     }
-                    git::Op::Push { at, .. } | git::Op::Create { at, .. } => {
+                    git::Op::PushLeased { at, .. } | git::Op::Push { at, .. } | git::Op::Create { at, .. } => {
                         assert_eq!(at.repository, self.repository);
                         self.report.pushes += 1;
                         assert!(self.held_push.replace((owner, op)).is_none());
@@ -370,7 +372,7 @@ impl World {
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }
                     | git::Op::Tracked { .. }
-                    | git::Op::Documents { .. } | git::Op::ChatFiles { .. } | git::Op::PushLeased { .. }
+                    | git::Op::Documents { .. } | git::Op::ChatFiles { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Contents { .. }
@@ -401,14 +403,16 @@ impl World {
                 };
                 self.owed.push_back(Event::Done { owner, done });
             }
-            Request::AdmitAsk { client, cookie, ask: ask @ wire::Ask::AdmitPublication { .. } } => {
-                assert!(self.publication_ask.replace(ask).is_none());
-                assert!(self.held_push.is_none(), "admission precedes the Create");
-                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: b"publication".as_slice().into() });
+            Request::AdmitAsk {
+                client, cookie, ask: ask @ (wire::Ask::AdmitPublication { .. } | wire::Ask::Admit { .. }),
+            } => {
+                assert!(self.admission_ask.replace(ask).is_none());
+                assert!(self.held_push.is_none(), "admission precedes delivery");
+                self.owed.push_back(Event::AdmitAsk { client, cookie, bytes: b"admit push".as_slice().into() });
             }
-            Request::Link(host::LinkUp::Ask { run, attempt, number, bytes }) if bytes.as_ref() == b"publication" => {
+            Request::Link(host::LinkUp::Ask { run, attempt, number, bytes }) if bytes.as_ref() == b"admit push" => {
                 assert_eq!((run, attempt), (RUN, ATTEMPT));
-                let answer = if self.publication_answer.is_some() {
+                let answer = if self.admission_answer.is_some() {
                     host::AskAnswer::Bytes(b"admission".as_slice().into())
                 } else {
                     host::AskAnswer::Refused
@@ -416,9 +420,14 @@ impl World {
                 self.owed.push_back(Event::Link(host::LinkDown::Asked { run, attempt, number, answer }));
             }
             Request::AdmitAnswer { client, cookie, bytes } if bytes.as_ref() == b"admission" => {
-                self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: self.publication_answer.take() });
+                self.owed.push_back(Event::AdmitAnswer { client, cookie, answer: self.admission_answer.take() });
+            }
+            Request::EncodeLand { owner, answer } => {
+                assert!(self.land_answer.replace(answer).is_none(), "one typed land answer");
+                self.owed.push_back(Event::LandEncoded { owner, result: Some(b"land answer".as_slice().into()) });
             }
             Request::PreMerge { job, op } => {
+                assert_ne!(self.kind.bound.kind, tooling::LAND_KIND, "landing never checks or runs a hook");
                 if let temper_worker_domain::checkout::PreMerge::Run { kind, member, .. } = &op {
                     let label = if let Some(member) = member {
                         format!("hook `{}`, member {member}", std::str::from_utf8(kind.path()).expect("hook path"))
@@ -511,6 +520,7 @@ impl World {
             Ok(wire::JobSpec {
                 finish: None,
                 write: None,
+                land: None,
                 trial: None,
                 command: b"home/tools/check".as_slice().into(),
                 request: b"request".as_slice().into(),

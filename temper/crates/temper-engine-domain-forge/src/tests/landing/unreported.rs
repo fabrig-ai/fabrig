@@ -30,7 +30,7 @@ fn prepared_gate(members: u16, format: Option<Format>, blocking: bool, retries: 
         let mut earlier = row.landing.members[0].clone();
         earlier.change = 52;
         earlier.unit = 1;
-        earlier.pull = 3;
+        earlier.pull = Some(3);
         earlier.candidate = Some([6; 32]);
         earlier.gates[0].proof = policy::Proof::Keyed { key: [6; 32] };
         row.landing.members = Box::new([earlier, row.landing.members[0].clone()]);

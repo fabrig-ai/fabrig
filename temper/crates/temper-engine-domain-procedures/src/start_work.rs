@@ -66,7 +66,9 @@ pub fn change_member(
         None // Keep the recipe parameter byte for byte.
     };
     let base = crate::catch_up::destination(inputs.forge, env, Some(task), &repository, recipe.into)?;
-    let setup = Setup { task, context, change, repository: &repository, base, text, llm };
+    let direct =
+        if let Some(name) = &member.recipe { work.named(name).ok_or(BAD_SPEC)?.kinds.contains(&2) } else { true };
+    let setup = Setup { task, context, change, repository: &repository, base, text, llm, direct };
     recipe_terms::prepare(inputs.forge, inputs.connector, env, &mut member, setup)?;
     Ok(member)
 }

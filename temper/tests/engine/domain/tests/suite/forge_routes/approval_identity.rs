@@ -140,6 +140,7 @@ pub(super) fn approval_rule(role: u32, people: u32) -> settings::Value {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([settings::RuleGate {
             number: 1,
             blocking: true,
@@ -1330,7 +1331,7 @@ fn waiting_approval_with_client(concurrent: bool, project_approval: bool) -> (Wo
     }
     forge_with_only_temper(&mut world);
     if project_approval {
-        let mut rule = settings::stock_project_rule();
+        let [mut rule, _goal] = settings::stock_project_rule();
         rule.approvals =
             Box::new([settings::RuleApproval { role: 0, people: 1, freshness: forge_top::JudgeFreshness::Clean }]);
         let file = temper_landing_fixtures::rule_text(&[rule]);

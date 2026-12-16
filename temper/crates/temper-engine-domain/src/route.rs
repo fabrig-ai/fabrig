@@ -374,6 +374,10 @@ pub(crate) fn step_routed(domain: &mut Domain, env: &Env<Limits>, event: Event, 
                 };
                 domain.work.push(Work::EngineStore(store::In::Census(census)));
             }
+            // Live store answers need no capacity reserved by pre-open census reports.
+            if domain.store_answers.is_empty() {
+                domain.store_answers = Queue::with_capacity(domain.store_answers.capacity());
+            }
         }
         Event::Worker(crate::WorkerInput::Ask { asking, decoded }) => {
             domain.work.push(Work::WorkerAsk { asking, decoded });

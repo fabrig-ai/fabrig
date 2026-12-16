@@ -4,7 +4,7 @@
 use alloc::boxed::Box;
 use jig_domain_core::reads::ProjectFacts;
 use jig_domain_core_vocabulary::ProjectCharter;
-use skein_lib::{Decimal, List, Map, bytes};
+use skein_lib::{List, Map, bytes};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_ways::{self as ways, work::offers};
 use temper_protocol_temper_dir::{AgentCharter, Executor, FloorReviewer, Recipe, Way, WaysToml};
@@ -58,7 +58,7 @@ pub fn inputs(
                 role.number,
                 ways::Role {
                     number: role.number,
-                    name: role_name(role.number),
+                    name: forge::role_name(role.number),
                     holders: holders(facts, role.number),
                     yours: facts.role.number() == role.number
                         && kind == jig_domain_core_vocabulary::people::Kind::Person,
@@ -202,22 +202,6 @@ fn repository_inputs(
         workflows: workflows.into_boxed(),
         gates: gates.into_boxed(),
         tiers: tiers.into_boxed(),
-    }
-}
-
-fn role_name(number: u32) -> Box<[u8]> {
-    match number {
-        0 => b"owner".as_slice().into(),
-        1 => b"maintainer".as_slice().into(),
-        2 => b"member".as_slice().into(),
-        3 => b"observer".as_slice().into(),
-        4.. => {
-            let mut name = List::uncapped();
-            for &byte in b"role ".iter().chain(Decimal::of(u64::from(number)).as_bytes()) {
-                name.push(byte).expect("role number");
-            }
-            name.into_boxed()
-        }
     }
 }
 

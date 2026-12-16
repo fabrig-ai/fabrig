@@ -204,6 +204,9 @@ fn valid_recipes_at(limits: &Limits, recipes: &Recipes, report_floor: u32) -> Re
         {
             return Err(invalid(name, Fault::Gathers));
         }
+        if !valid_kinds(&recipe.template.contract, &recipe.kinds) {
+            return Err(invalid(name, Fault::Kinds));
+        }
         if !template(limits, &recipe.template, report_floor) {
             return Err(invalid(name, Fault::Template));
         }
@@ -221,6 +224,32 @@ fn delegates(recipes: &Recipes, recipe: &Recipe) -> bool {
         }
         for earlier in recipe.delegates.iter().take(at) {
             if earlier.recipe == edge.recipe {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn valid_kinds(contract: &Contract, kinds: &[u16]) -> bool {
+    if kinds.is_empty() {
+        return true;
+    }
+    let kind = match contract {
+        Contract::Change { kind, .. } => kind,
+        Contract::Approval { .. } | Contract::Job { .. } | Contract::Report { .. } | Contract::Verdict { .. } => {
+            return false;
+        }
+    };
+    if kinds.len() > 4 {
+        return false;
+    }
+    for (at, alternate) in kinds.iter().enumerate() {
+        if alternate == kind {
+            return false;
+        }
+        for earlier in kinds.iter().take(at) {
+            if earlier == alternate {
                 return false;
             }
         }
@@ -525,7 +554,7 @@ fn differs(
     if !executor_matches || new.charter.is_some() && new.charter != recipe.charter_ref(way) {
         return Some(b"not made from recipe: executor");
     }
-    if new.contract != template.contract || new.flags != template.flags || new.label != template.label {
+    if !contract_matches(recipe, &new.contract) || new.flags != template.flags || new.label != template.label {
         return Some(b"not made from recipe: contract, flags or label");
     }
     if new.symbols != template.resources {
@@ -563,6 +592,25 @@ fn differs(
             Some(b"not made from recipe: budget")
         }
         TemplateBudget::Amount(_) | TemplateBudget::AsAllowed { .. } | TemplateBudget::Given => None,
+    }
+}
+
+fn contract_matches(recipe: &Recipe, contract: &Contract) -> bool {
+    let template = &recipe.template.contract;
+    if contract == template {
+        return true;
+    }
+    let (connector, kind, words, choices) = match contract {
+        Contract::Change { connector, kind, words, choices } => (connector, kind, words, choices),
+        Contract::Approval { .. } | Contract::Job { .. } | Contract::Report { .. } | Contract::Verdict { .. } => {
+            return false;
+        }
+    };
+    match template {
+        Contract::Change { connector: expected, kind: _, words: bound, choices: offered } => {
+            connector == expected && words == bound && choices == offered && recipe.kinds.contains(kind)
+        }
+        Contract::Approval { .. } | Contract::Job { .. } | Contract::Report { .. } | Contract::Verdict { .. } => false,
     }
 }
 

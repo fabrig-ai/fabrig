@@ -46,6 +46,8 @@ impl Copy {
             documents: None,
             documents_parent: None,
             claims: None,
+            merge_base: None,
+            finish_hook: false,
         } = ask
         else {
             panic!("a checked copy admits only code pushes: {ask:?}");
@@ -86,7 +88,7 @@ impl Copy {
         // These repos have no hooks, including at the committed tree under inspection.
         assert!(tree.keys().all(|path| !path.starts_with(b".temper/hooks")));
         assert!(self.read.replace(commit).is_none());
-        Done::FinishHook { finish: temper_worker_domain::checkout::FinishHook::None, hook: None }
+        Done::FinishHook { present: false, finish: temper_worker_domain::checkout::FinishHook::None, hook: None }
     }
 }
 

@@ -144,6 +144,7 @@ fn a_record_judged_hold_names_the_deciding_read_and_its_nearest_write() {
                 head: Some(expected),
                 next: 4,
                 entries: Box::new([forge::Written {
+                    delivery: None,
                     copy: None,
                     order: 3,
                     operation: forge::writes::Operation::Push { before: Some(found), after: expected },

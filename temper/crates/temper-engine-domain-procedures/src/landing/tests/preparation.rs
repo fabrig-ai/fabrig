@@ -30,11 +30,16 @@ fn turn_landing() -> (forge::Domain, Env<Limits>, forge::LandingRow, Tasks) {
         &forge,
         CONNECTOR,
         &env,
-        7,
-        List::from_boxed(Box::new([member])),
-        List::from_boxed(b"Land Change".as_slice().into()),
-        b"main".as_slice().into(),
+        forming::Form {
+            task: 7,
+            project: seed.project,
+            members: List::from_boxed(Box::new([member])),
+            words: List::from_boxed(b"Land Change".as_slice().into()),
+            branch: b"main".as_slice().into(),
+            mode: forming::Mode::Pull,
+        },
         seed,
+        None,
     )
     .expect("a seeded landing row");
     (forge, env, formed.row, jig)

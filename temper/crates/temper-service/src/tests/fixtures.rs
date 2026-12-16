@@ -24,7 +24,7 @@ pub fn guard_engine() -> settings::Engine {
 }
 
 /// Measured encoding of stock policy 1 (temper/docs/design/protocol/configuration/stock.md, 7).
-pub(crate) const STOCK_POLICY_BYTES: u64 = 6_647;
+pub(crate) const STOCK_POLICY_BYTES: u64 = 6_679;
 
 /// The API token held by fixture records (temper/docs/design/protocol/credentials.md, 5).
 pub(crate) const FORGE_TOKEN: &[u8] = b"api-token";

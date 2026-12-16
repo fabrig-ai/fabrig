@@ -170,7 +170,7 @@ with the part that makes it true of `main`.
   - `review-before-landing`: a person's review on the forge added to a
     project's landing rule, as one approval of a project role, beside
     whatever gates the rule asks and the reviews its ways name (the
-    stock's rule 1 asks none: `configuration/stock-settings.md`, 1).
+    stock's rules ask none: `configuration/stock-settings.md`, 1).
     The forge merges nothing the rule covers until the approval is met.
   - `tester-that-cannot-land`: a charter whose tools lack the delegate
     family and a template of that charter with a report contract and no

@@ -218,6 +218,8 @@ fn note(task: u64, round: u16, reading: Box<[u8]>, kind: Note, out: &mut Queue<R
 // is a wait; the timestamps and hold text only describe it to a person.
 pub(super) fn changed(old: &LandingRow, row: &LandingRow) -> bool {
     let LandingRow {
+        direct: _,
+        push: _,
         formed: _,
         landing,
         previous_asks: _,

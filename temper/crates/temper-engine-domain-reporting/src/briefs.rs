@@ -81,9 +81,14 @@ pub fn forge_brief_kind(source: &forge::BriefSource) -> ForgeBriefKind {
         forge::BriefSource::Findings { .. } => ForgeBriefKind::Findings,
         forge::BriefSource::DecidedItems { .. } => ForgeBriefKind::DecidedItems,
         forge::BriefSource::Documents { .. } | forge::BriefSource::ChatFiles { .. } => ForgeBriefKind::Documents,
-        forge::BriefSource::Ci { .. } | forge::BriefSource::CopyLandingRepair { .. } => ForgeBriefKind::Ci,
-        forge::BriefSource::Reviews { .. } | forge::BriefSource::Request { .. } => ForgeBriefKind::Reviews,
+        forge::BriefSource::Ci { .. }
+        | forge::BriefSource::CopyLandingRepair { .. }
+        | forge::BriefSource::ChangeLandingFailure { .. } => ForgeBriefKind::Ci,
+        forge::BriefSource::Reviews { .. }
+        | forge::BriefSource::Request { .. }
+        | forge::BriefSource::ChangeReviews { .. } => ForgeBriefKind::Reviews,
         forge::BriefSource::Pull { .. } => ForgeBriefKind::Pull,
+        forge::BriefSource::Change { .. } => ForgeBriefKind::Change,
     }
 }
 
@@ -100,6 +105,7 @@ pub fn forge_brief_name(kind: u16) -> &'static [u8] {
         8 => b"recipes",
         9 => b"findings",
         10 => b"decided items",
+        11 => b"change",
         _ => {
             assert!(kind >= DOCUMENT_KINDS, "forge brief kind");
             b"document"
@@ -121,6 +127,7 @@ pub fn forge_kind_number(kind: &ForgeBriefKind) -> u16 {
         ForgeBriefKind::Ci => 1,
         ForgeBriefKind::Reviews => 2,
         ForgeBriefKind::Pull => 3,
+        ForgeBriefKind::Change => 11,
     }
 }
 
@@ -137,7 +144,7 @@ pub fn forge_brief_budget(kind: &ForgeBriefKind, brief: &BriefLimits) -> u32 {
         ForgeBriefKind::Documents => forge::DOCUMENTS_SECTION_BYTES,
         ForgeBriefKind::Ci => brief.budgets.ci,
         ForgeBriefKind::Reviews => brief.budgets.reviews,
-        ForgeBriefKind::Pull => brief.budgets.pull,
+        ForgeBriefKind::Pull | ForgeBriefKind::Change => brief.budgets.pull,
     }
 }
 

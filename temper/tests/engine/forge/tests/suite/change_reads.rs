@@ -72,6 +72,7 @@ fn pushed_row(seed: u64, pull_base: &[u8], up_to_date: bool) -> (World, top::Cha
             head: Some(head),
             next: 2,
             entries: Box::new([top::Written {
+                delivery: None,
                 copy: None,
                 order: 1,
                 operation: top::writes::Operation::Push {
@@ -222,6 +223,7 @@ fn sibling_landed(seed: u64) -> MovedBase {
             head: Some(after),
             next: 2,
             entries: Box::new([top::Written {
+                delivery: None,
                 copy: None,
                 order: 1,
                 operation: top::writes::Operation::MergedInto {

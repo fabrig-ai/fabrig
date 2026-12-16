@@ -2135,7 +2135,7 @@ impl World {
                             &mut skein_lib::Reader::new(bytes),
                         )
                 {
-                    self.observed.push_asks.push((*run, *attempt, *number, ask));
+                    self.observed.push_asks.push((*run, *attempt, *number, *ask));
                 }
                 match &up {
                     host::LinkUp::Turn { .. } => self.observed.turns += 1,
@@ -2167,6 +2167,7 @@ impl World {
                 self.worker_answer(at, run, attempt, answer, &work, preparation);
             }
             worker::Request::Trial { .. } => panic!("the composed story scripts no trial job"),
+            worker::Request::EncodeLand { .. } => panic!("the composed story scripts no land job"),
             worker::Request::EncodeFinish { owner, answer } => {
                 let own = temper_service_core::limits::stock();
                 let limits = temper_worker_service::worker_settings::payload_limits(
@@ -2228,6 +2229,7 @@ impl World {
                         self.lanes[at].worker_events.push_back(worker::Event::Done {
                             owner,
                             done: worker::checkout::git::Done::FinishHook {
+                                present: false,
                                 finish: worker::checkout::FinishHook::None,
                                 hook: None,
                             },
@@ -2616,6 +2618,7 @@ fn questioning_config(seed: u64) -> engine::Config {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         pattern: authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: authority::Last::Open(Box::default()),

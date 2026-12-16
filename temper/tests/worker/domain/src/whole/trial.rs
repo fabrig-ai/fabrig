@@ -136,6 +136,7 @@ fn assign(world: &mut World, pinned: u64, ceiling: u32) -> Result<(), String> {
             refusal: false,
             result: 4_096,
             outdated: false,
+            land: None,
             trial: Some(Box::new(wire::TrialRequest {
                 project: 7,
                 number: 8,

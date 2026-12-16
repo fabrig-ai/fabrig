@@ -80,6 +80,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             spec: Ok(wire::JobSpec {
                 finish: None,
                 write: None,
+                land: None,
                 trial: None,
                 command: b"app/check".as_slice().into(),
                 request: Box::new([]),
@@ -130,6 +131,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::Hello(_)
             | Request::Answer { .. }
             | Request::Trial { .. }
+            | Request::EncodeLand { .. }
             | Request::EncodeFinish { .. }
             | Request::JobAnswer { .. }
             | Request::CancelRelay { .. }

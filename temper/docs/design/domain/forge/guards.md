@@ -19,7 +19,7 @@ who may answer it, `temper-dir.md`, 5.
   6).
 - **The rules by path:** `[[defaults.rules]]` (`../ways/README.md`, 3).
 - **From the home's last good revision** (`temper-dir.md`, 3), each of
-  them; the stock's rule 1 and sign-off, on, where it holds no
+  them; the stock's rules and sign-off, on, where it holds no
   `landing.toml` (`../landing-settings.md`, 1.5). The deployment's
   rules, kind 1, hold over the project's (`change/gates.md`, 2).
 

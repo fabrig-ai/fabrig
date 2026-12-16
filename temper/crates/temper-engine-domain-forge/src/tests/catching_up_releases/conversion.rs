@@ -71,6 +71,7 @@ fn link_converts_expected_heads_and_preserves_holds_once() {
         head: Some(PUSHED),
         next: 2,
         entries: Box::new([Written {
+            delivery: None,
             copy: None,
             order: 1,
             operation: Operation::Writer { before: Some(PUSHED) },

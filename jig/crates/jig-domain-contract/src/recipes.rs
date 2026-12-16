@@ -54,6 +54,7 @@ pub struct Recipe {
     pub template: RecipeTemplate,
     pub delegates: Box<[Edge]>,
     pub gathers: Option<Name>,
+    pub kinds: Box<[u16]>,
     pub parameters: Parameters,
 }
 
@@ -170,6 +171,7 @@ pub enum InvalidRecipe {
     Parameters,
     Delegates,
     Gathers,
+    Kinds,
     Template,
 }
 
@@ -237,6 +239,7 @@ impl InvalidRecipe {
             Self::Parameters => b"invalid parameters",
             Self::Delegates => b"invalid delegation edges",
             Self::Gathers => b"invalid gathering edge",
+            Self::Kinds => b"invalid alternate result kinds",
             Self::Template => b"invalid template",
         }
     }

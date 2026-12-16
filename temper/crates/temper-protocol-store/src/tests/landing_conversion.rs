@@ -163,7 +163,7 @@ fn row(task: u64, change: u64, phase: landing::Phase, ask: Option<Ask>) -> forge
         round: Some(ROUND),
         change,
         repository: landing::Repository { forge: fixtures::REPO.forge, repository: fixtures::REPO.repository },
-        pull: 16,
+        pull: Some(16),
         head: Some(HEAD),
         base: Some(BASE),
         candidate: None,

@@ -26,7 +26,8 @@ up_to_date = true
 
     let run = world.chat(ASK_TEMPLATE, world.owner, 20);
     // A surviving rule 2 cannot fill a hole in the home's rule list.
-    let value = settings::Value::Rule(settings::stock_project_rule());
+    let [_main, goal] = settings::stock_project_rule();
+    let value = settings::Value::Rule(goal);
     world.driver.store.seed(
         Box::new([engine::Record::Forge {
             row: Box::new(Stored::Setting(settings::SettingRow {

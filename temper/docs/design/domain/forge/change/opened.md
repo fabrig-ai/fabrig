@@ -238,7 +238,7 @@ section 10, whose items are the stories):
   made as the root makes it, parameter 19 given: taking, its failures,
   its restarts, its hold and its cancel, the pushed branch never
   written, and the change landing under `turn` and under `queue`, under
-  the stock's rule 1, through a resolution and a repair; its fuzzy
+  the stock's rules, through a resolution and a repair; its fuzzy
   sequences under `turn` with the trains' combine as `merge` and as
   `squash`.
 - **The engine's world** (`temper/tests/engine/domain`) and the root's

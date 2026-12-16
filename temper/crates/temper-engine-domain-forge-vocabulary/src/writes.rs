@@ -21,6 +21,14 @@ pub struct Written {
     pub sender: Sender,
     pub state: WriteState,
     pub copy: Option<Box<crate::CopyWrite>>,
+    pub delivery: Option<DeliveryFacts>,
+}
+
+/// Evidence proposed at admission, bound to this write's resulting commit.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct DeliveryFacts {
+    pub merge_base: Commit,
+    pub finish_hook: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

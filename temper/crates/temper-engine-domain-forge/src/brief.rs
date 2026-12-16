@@ -10,6 +10,7 @@ use skein_lib::{List, Queue, Token};
 use temper_engine_domain_forge_change as change;
 pub use temper_engine_domain_forge_vocabulary::brief::*;
 
+mod direct;
 mod exits;
 mod start;
 
@@ -18,7 +19,7 @@ pub(crate) struct BriefFetch {
     owner: Token,
     task: Option<u64>,
     identity: u32,
-    item: BriefItem,
+    subject: Subject,
     head: BriefCommit,
     repository: skein_forge::api::Repository,
     parts: u32,
@@ -33,6 +34,7 @@ pub(crate) struct BriefFetch {
     file_count: Option<u64>,
     mode: PullMode,
     base: Option<skein_forge::api::Commit>,
+    pull_base: Option<skein_forge::api::Commit>,
     comparison: Option<(skein_forge::api::Commit, skein_forge::api::Commit)>,
     changed: Box<[Box<[u8]>]>,
     file_page: u32,
@@ -45,7 +47,34 @@ pub(crate) struct BriefFetch {
     max_job_bytes: u32,
     words: BriefWords,
     ci: Option<crate::brief_ci::Section>,
+    direct: Option<Box<direct::Diff>>,
 }
+
+#[derive(Clone, Copy, Hash, Debug)]
+enum Subject {
+    Pull(BriefItem),
+    Change(u64),
+}
+
+impl Subject {
+    fn row(self, domain: &Domain) -> Option<&crate::ChangeRow> {
+        match self {
+            Self::Pull(item) => domain.change_for_brief(item.repository, item.number),
+            Self::Change(task) => domain.change(task),
+        }
+    }
+
+    fn checks(self, domain: &Domain) -> Option<crate::HeadChecks> {
+        self.row(domain)?.checks
+    }
+
+    fn number(self) -> u64 {
+        let Self::Pull(item) = self else { unreachable!("only a pull read needs its number") };
+        item.number
+    }
+}
+
+pub(crate) use direct::prefix_base;
 
 impl Domain {
     /// For its worlds' inspection adapter (skein/docs/design/testing/inspection.md, 2).
@@ -84,6 +113,12 @@ enum BriefStage {
     Pull,
     Files,
     Compare,
+    ChangeHead,
+    ChangeBase,
+    ChangeMergeBase,
+    ChangeCompare,
+    ChangeBefore,
+    ChangeAfter,
     Reviews,
     Remarks,
     Checks,
@@ -166,7 +201,7 @@ pub(super) fn brief_pull(
         owner,
         task: None,
         identity: words.bytes.len(),
-        item,
+        subject: Subject::Pull(item),
         head,
         repository,
         parts,
@@ -181,6 +216,7 @@ pub(super) fn brief_pull(
         file_count: None,
         mode,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -193,6 +229,7 @@ pub(super) fn brief_pull(
         max_job_bytes: 0,
         words,
         ci: None,
+        direct: None,
     };
     domain.brief_fetches.insert(call, fetch).expect("brief read room checked");
     out.push(Request::BriefClient {
@@ -219,7 +256,7 @@ pub(crate) fn brief_answer(
         return crate::brief_document::answer(domain, owner, result, now, out);
     }
     let Some(mut fetch) = domain.brief_fetches.remove(&owner) else { return false };
-    if completed_item(domain, fetch.item) {
+    if completed(domain, fetch.subject) {
         drop_section(domain, fetch.owner);
         return true;
     }
@@ -233,6 +270,10 @@ pub(crate) fn brief_answer(
         read_line::join(domain, Waiter::Brief(owner), now, out);
         return true;
     }
+    if let Some(diff) = fetch.direct.take() {
+        direct::answered(domain, owner, fetch, diff, result, rows, now, out);
+        return true;
+    }
     let unread = brief_words::unread_of(&result);
     let reason = brief_words::reason_of(&result);
     let error = match &result {
@@ -241,7 +282,7 @@ pub(crate) fn brief_answer(
     };
     let next = match result {
         Ok(skein_forge::api::Answer::Item { item, .. })
-            if fetch.stage == BriefStage::Item && item.number == fetch.item.number =>
+            if fetch.stage == BriefStage::Item && item.number == fetch.subject.number() =>
         {
             match fetch.mode {
                 PullMode::Review | PullMode::Other => append(&mut fetch.words, b"Pull request at head "),
@@ -259,14 +300,14 @@ pub(crate) fn brief_answer(
             append(&mut fetch.words, &item.body);
             append(&mut fetch.words, b"\n");
             fetch.stage = BriefStage::Pull;
-            Some(skein_forge::api::Read::Pull { number: fetch.item.number, ci: false })
+            Some(skein_forge::api::Read::Pull { number: fetch.subject.number(), ci: false })
         }
         Ok(skein_forge::api::Answer::Pull(pull)) if fetch.stage == BriefStage::Pull => {
             // temper/docs/design/domain/forge/change/repairs.md,
             // "A pull section is pinned at the change's head": any attempt of
             // this brief's task may have pushed beyond the recorded pin.
             if pull.commit != fetch.head.0 {
-                if !own_writer(domain, &fetch) {
+                if !own_writer(domain, &fetch, None) {
                     refused(
                         fetch.owner,
                         fetch.stage,
@@ -275,7 +316,7 @@ pub(crate) fn brief_answer(
                         None,
                         out,
                     );
-                    wake_change(domain, fetch.item);
+                    wake_change(domain, fetch.subject);
                     let unread = match fetch.mode {
                         PullMode::Conflict(_) => moved_transient(),
                         PullMode::Review | PullMode::Semantic(_) | PullMode::Other => moved(),
@@ -286,13 +327,14 @@ pub(crate) fn brief_answer(
                 own_head(&mut fetch, pull.commit);
             }
             fetch.base = pull.base_commit;
+            fetch.pull_base = crate::tree_reads::pull_base(Some(&pull), fetch.head.0);
             fetch.file_count = match pull.size {
                 Some(size) => Some(size.files),
                 None => None,
             };
             fetch.stage = BriefStage::Files;
             Some(skein_forge::api::Read::PullFiles {
-                number: fetch.item.number,
+                number: fetch.subject.number(),
                 head: fetch.head.0,
                 page: 1,
                 skip: 0,
@@ -308,7 +350,7 @@ pub(crate) fn brief_answer(
                 Some(skein_forge::api::Error::Stale),
                 out,
             );
-            wake_change(domain, fetch.item);
+            wake_change(domain, fetch.subject);
             crate::held::ready(domain, fetch.owner, BriefRead::Failed(moved()), out);
             return true;
         }
@@ -344,17 +386,7 @@ pub(crate) fn brief_answer(
                     }
                     PullMode::Review | PullMode::Semantic(_) | PullMode::Other => {}
                 }
-                append(&mut fetch.words, b"File: ");
-                append(&mut fetch.words, &file.path);
-                append(&mut fetch.words, b"\nBefore:\n");
-                if let Some(before) = file.before {
-                    append(&mut fetch.words, &before);
-                }
-                append(&mut fetch.words, b"\nAfter:\n");
-                if let Some(after) = file.after {
-                    append(&mut fetch.words, &after);
-                }
-                append(&mut fetch.words, b"\n");
+                file_words(&mut fetch.words, &file);
             }
             fetch.changed = changed.into_boxed();
             // A review needs each page's contents. Every nonempty page consumes
@@ -372,7 +404,7 @@ pub(crate) fn brief_answer(
                         fetch.file_skip = 0;
                     }
                     let read = skein_forge::api::Read::PullFiles {
-                        number: fetch.item.number,
+                        number: fetch.subject.number(),
                         head: fetch.head.0,
                         page: fetch.file_page,
                         skip: fetch.file_skip,
@@ -393,18 +425,29 @@ pub(crate) fn brief_answer(
             files_omitted(&mut fetch, b"past ", &crate::bound_words(excess), next_page);
             comparison(&mut fetch)
         }
-        Ok(skein_forge::api::Answer::Compare { before, after, files, ahead, changed, .. })
+        Ok(answer @ skein_forge::api::Answer::Compare { before, after, .. })
             if fetch.stage == BriefStage::Compare && Some((before, after)) == fetch.comparison =>
         {
-            comparison_words(&mut fetch, files, ahead, changed, rows);
-            None
+            if let Some(read) = own_comparison(domain, &mut fetch, Some(&answer)) {
+                Some(read)
+            } else {
+                let skein_forge::api::Answer::Compare { files, ahead, changed, .. } = answer else {
+                    unreachable!("comparison answer")
+                };
+                comparison_words(&mut fetch, files, ahead, changed, rows);
+                None
+            }
         }
         Err(skein_forge::api::Error::TooLarge(excess)) if fetch.stage == BriefStage::Compare => {
-            refused(fetch.owner, fetch.stage, reason, None, error, out);
-            append(&mut fetch.words, b"[comparison omitted: past ");
-            append(&mut fetch.words, &crate::bound_words(excess));
-            append(&mut fetch.words, b"]\n");
-            None
+            if let Some(read) = own_comparison(domain, &mut fetch, None) {
+                Some(read)
+            } else {
+                refused(fetch.owner, fetch.stage, reason, None, error, out);
+                append(&mut fetch.words, b"[comparison omitted: past ");
+                append(&mut fetch.words, &crate::bound_words(excess));
+                append(&mut fetch.words, b"]\n");
+                None
+            }
         }
         Ok(skein_forge::api::Answer::Reviews { reviews, .. }) if fetch.stage == BriefStage::Reviews => {
             let mut ids = List::with_capacity(u32::try_from(reviews.len()).expect("bounded review list"));
@@ -503,10 +546,22 @@ pub(crate) fn brief_answer(
             None
         }
     };
+    advance(domain, owner, fetch, next, now, out);
+    true
+}
+
+fn advance(
+    domain: &mut Domain,
+    owner: Token,
+    mut fetch: BriefFetch,
+    next: Option<skein_forge::api::Read>,
+    now: skein_lib::Time,
+    out: &mut Queue<Request>,
+) {
     if let Some(read) = next {
         if past_cutoff(&fetch, now) && !identity_stage(fetch.stage) {
             finish_at_cutoff(domain, owner, fetch, out);
-            return true;
+            return;
         }
         fetch.read = read.clone();
         let repository = fetch.repository;
@@ -515,7 +570,33 @@ pub(crate) fn brief_answer(
     } else {
         finish(domain, fetch, false, out);
     }
-    true
+}
+
+fn gate_remarks(domain: &Domain, row: &crate::ChangeRow, head: BriefCommit, words: &mut BriefWords) {
+    let final_review = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state
+        && let Some(head) = row.final_review_head(gate)
+    {
+        Some((gate, head))
+    } else {
+        None
+    };
+    for remark in &row.gate_remarks {
+        let prefix = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state {
+            domain.landing_refused_at(row.task, gate)
+        } else {
+            None
+        };
+        let applies = if let Some((gate, reviewed)) = final_review {
+            remark.number == gate && remark.head == reviewed
+        } else {
+            remark.head == head.0 || prefix == Some(remark.head)
+        };
+        if applies {
+            append(words, b"Gate remarks: ");
+            append(words, &remark.words);
+            append(words, b"\n");
+        }
+    }
 }
 
 /// A brief section's read that fails (temper/docs/design/domain/forge/change/repairs.md).
@@ -533,6 +614,12 @@ fn unread_section(
         BriefStage::Item | BriefStage::Pull | BriefStage::Files | BriefStage::Compare => {
             b"[the pull request could not be read: ".as_slice()
         }
+        BriefStage::ChangeHead
+        | BriefStage::ChangeBase
+        | BriefStage::ChangeMergeBase
+        | BriefStage::ChangeCompare
+        | BriefStage::ChangeBefore
+        | BriefStage::ChangeAfter => b"[the change could not be read: ",
         BriefStage::Reviews | BriefStage::Remarks => b"[the reviews could not be read: ",
         BriefStage::Checks => b"[the failed checks could not be read: ",
         BriefStage::Job | BriefStage::Run => unreachable!("job failures keep their check's marker"),
@@ -579,8 +666,21 @@ fn files_omitted(fetch: &mut BriefFetch, prefix: &[u8], reason: &[u8], next_page
 
 fn identity_stage(stage: BriefStage) -> bool {
     match stage {
-        BriefStage::Item | BriefStage::Pull | BriefStage::Reviews | BriefStage::Checks => true,
-        BriefStage::Files | BriefStage::Compare | BriefStage::Remarks | BriefStage::Run | BriefStage::Job => false,
+        BriefStage::Item
+        | BriefStage::Pull
+        | BriefStage::Reviews
+        | BriefStage::Checks
+        | BriefStage::ChangeHead
+        | BriefStage::ChangeBase
+        | BriefStage::ChangeMergeBase => true,
+        BriefStage::Files
+        | BriefStage::Compare
+        | BriefStage::Remarks
+        | BriefStage::Run
+        | BriefStage::Job
+        | BriefStage::ChangeCompare
+        | BriefStage::ChangeBefore
+        | BriefStage::ChangeAfter => false,
     }
 }
 
@@ -643,6 +743,10 @@ fn finish_at_cutoff(domain: &mut Domain, owner: Token, mut fetch: BriefFetch, ou
             comparison_cut(&mut fetch);
         }
         BriefStage::Compare => comparison_cut(&mut fetch),
+        BriefStage::ChangeHead | BriefStage::ChangeBase | BriefStage::ChangeMergeBase => {
+            append(&mut fetch.words, b"[the change could not be read: not read by the brief's deadline]\n");
+        }
+        BriefStage::ChangeCompare | BriefStage::ChangeBefore | BriefStage::ChangeAfter => direct::cut(&mut fetch),
         BriefStage::Remarks => {
             append(&mut fetch.words, b"[remarks cut at the brief's deadline: ");
             append(&mut fetch.words, &decimal(u64::from(fetch.next_review.saturating_sub(1))));
@@ -660,8 +764,18 @@ fn finish_at_cutoff(domain: &mut Domain, owner: Token, mut fetch: BriefFetch, ou
                 BriefStage::Item | BriefStage::Pull => b"[the pull request could not be read: ".as_slice(),
                 BriefStage::Reviews => b"[the reviews could not be read: ",
                 BriefStage::Checks => b"[the failed checks could not be read: ",
-                BriefStage::Files | BriefStage::Compare | BriefStage::Remarks | BriefStage::Run | BriefStage::Job => {
-                    unreachable!("identity stage")
+                BriefStage::Files
+                | BriefStage::Compare
+                | BriefStage::Remarks
+                | BriefStage::Run
+                | BriefStage::Job
+                | BriefStage::ChangeHead
+                | BriefStage::ChangeBase
+                | BriefStage::ChangeMergeBase
+                | BriefStage::ChangeCompare
+                | BriefStage::ChangeBefore
+                | BriefStage::ChangeAfter => {
+                    unreachable!("pull, checks or reviews identity stage")
                 }
             };
             append(&mut fetch.words, marker);
@@ -673,13 +787,13 @@ fn finish_at_cutoff(domain: &mut Domain, owner: Token, mut fetch: BriefFetch, ou
 
 /// The writer slot, not the change's current delegate, identifies this brief's
 /// own push (temper/docs/design/domain/forge/change/repairs.md, pinned pull sections).
-fn own_writer(domain: &Domain, fetch: &BriefFetch) -> bool {
+fn own_writer(domain: &Domain, fetch: &BriefFetch, direct_branch: Option<&[u8]>) -> bool {
     let Some(task) = fetch.task else { return false };
-    let Some(row) = domain.change_for_brief(fetch.item.repository, fetch.item.number) else { return false };
+    let Some(row) = fetch.subject.row(domain) else { return false };
     for (name, hold) in &domain.holds {
         if name.forge == row.repository.forge
             && name.repository == row.repository.repository
-            && crate::items::branch_matches(name, &row.branch)
+            && crate::items::branch_matches(name, direct_branch.unwrap_or(&row.branch))
         {
             return match hold.writer {
                 Some(crate::Writer::Run { task: writer, .. } | crate::Writer::Lost { task: writer, .. }) => {
@@ -713,8 +827,8 @@ fn own_head(fetch: &mut BriefFetch, head: skein_forge::api::Commit) {
     fetch.head = BriefCommit(head);
 }
 
-fn wake_change(domain: &mut Domain, item: BriefItem) {
-    if let Some(row) = domain.change_for_brief(item.repository, item.number) {
+fn wake_change(domain: &mut Domain, subject: Subject) {
+    if let Some(row) = subject.row(domain) {
         let task = row.task;
         domain.procedure_wakes.insert(task, true).expect("one pending wake per change");
     }
@@ -738,8 +852,26 @@ fn moved_change(
         None => None,
     };
     refused(section, stage, "the change's head moved", heads, None, out);
-    wake_change(domain, item);
+    wake_change(domain, Subject::Pull(item));
     BriefRead::Failed(moved())
+}
+
+const FILE: &[u8] = b"File: ";
+const BEFORE: &[u8] = b"\nBefore:\n";
+const AFTER: &[u8] = b"\nAfter:\n";
+
+fn file_words(words: &mut BriefWords, file: &skein_forge::api::File) {
+    for part in [
+        FILE,
+        &file.path,
+        BEFORE,
+        file.before.as_deref().unwrap_or(b""),
+        AFTER,
+        file.after.as_deref().unwrap_or(b""),
+        b"\n",
+    ] {
+        append(words, part);
+    }
 }
 
 /// Non-text files are named whole in every pull section, before checking room
@@ -865,6 +997,33 @@ fn comparison(fetch: &mut BriefFetch) -> Option<skein_forge::api::Read> {
         }
         None => None,
     }
+}
+
+/// A review comparison names the change's edits, not changes made only on the base.
+fn own_comparison(
+    domain: &Domain,
+    fetch: &mut BriefFetch,
+    answer: Option<&skein_forge::api::Answer>,
+) -> Option<skein_forge::api::Read> {
+    match fetch.mode {
+        PullMode::Review | PullMode::Other => {}
+        PullMode::Conflict(_) | PullMode::Semantic(_) => return None,
+    }
+    let (before, after) = fetch.comparison?;
+    if fetch.base != Some(before) {
+        return None;
+    }
+    let checks = fetch.subject.checks(domain);
+    let pair = crate::tree_reads::Pair { repository: fetch.repository, before, after }.with_merge_base(
+        checks,
+        answer,
+        fetch.pull_base,
+    );
+    if pair.before == before {
+        return None;
+    }
+    fetch.comparison = Some((pair.before, pair.after));
+    Some(pair.comparison())
 }
 
 /// Comparison names follow the pinned pull identity and gathered diff (domain/forge/change/repairs.md).
@@ -1055,7 +1214,10 @@ pub(crate) fn gather(
         BriefSource::Ci { item, .. }
         | BriefSource::Reviews { item, .. }
         | BriefSource::Request { item, .. }
-        | BriefSource::Pull { item, .. } => completed_item(domain, item),
+        | BriefSource::Pull { item, .. } => completed(domain, Subject::Pull(item)),
+        BriefSource::Change { task, .. }
+        | BriefSource::ChangeReviews { task, .. }
+        | BriefSource::ChangeLandingFailure { task, .. } => completed(domain, Subject::Change(task)),
         BriefSource::Document
         | BriefSource::Home { .. }
         | BriefSource::Documents { .. }
@@ -1123,6 +1285,15 @@ pub(crate) fn gather(
             brief_reviews(domain, owner, item, head, Some(reviewed), parts, bytes, out)
         }
         BriefSource::Pull { item, head } => brief_pull(domain, owner, item, head, parts, bytes, out),
+        BriefSource::Change { task, head, base } => {
+            direct::gather(domain, owner, task, head, base, parts, bytes, max_job_bytes, out)
+        }
+        BriefSource::ChangeReviews { task, head } => {
+            Some(direct::reviews(domain, owner, task, head, parts, bytes, out))
+        }
+        BriefSource::ChangeLandingFailure { task, head } => {
+            Some(direct::landing_failure(domain, owner, task, head, parts, bytes, out))
+        }
     };
     if let Some(read) = read {
         crate::held::ready(domain, owner, read, out);
@@ -1140,10 +1311,10 @@ pub(super) fn require_read(domain: &mut Domain, section: Token, source: &BriefSo
         return;
     }
     let stage = match source {
-        BriefSource::Ci { .. } => "checks",
-        BriefSource::Reviews { .. } | BriefSource::Request { .. } => "reviews",
+        BriefSource::Ci { .. } | BriefSource::ChangeLandingFailure { .. } => "checks",
+        BriefSource::Reviews { .. } | BriefSource::ChangeReviews { .. } | BriefSource::Request { .. } => "reviews",
         BriefSource::Pull { .. } | BriefSource::Home { .. } => "item",
-        BriefSource::Document => "branch",
+        BriefSource::Document | BriefSource::Change { .. } => "branch",
         BriefSource::Documents { .. }
         | BriefSource::CopyLandingRepair { .. }
         | BriefSource::ChatFiles { .. }
@@ -1170,7 +1341,7 @@ fn next_remarks(fetch: &mut BriefFetch) -> Option<skein_forge::api::Read> {
     let review = *fetch.review_ids.get(index)?;
     fetch.next_review = fetch.next_review.checked_add(1).expect("bounded review count");
     fetch.stage = BriefStage::Remarks;
-    Some(skein_forge::api::Read::Remarks { number: fetch.item.number, review, page: 1, skip: 0 })
+    Some(skein_forge::api::Read::Remarks { number: fetch.subject.number(), review, page: 1, skip: 0 })
 }
 
 /// Append each failed status before asking for its pinned attempt's log.
@@ -1259,36 +1430,15 @@ pub(super) fn brief_reviews(
     }
     let repository = row.repository;
     let mut words = BriefWords::with_capacity(bytes, false);
-    let final_review = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state
-        && let Some(head) = row.final_review_head(gate)
-    {
-        Some((gate, head))
-    } else {
-        None
-    };
-    for remark in &row.gate_remarks {
-        let prefix = if let change::State::Repairing { why: change::Repair::Gate(gate), .. } = row.change.state {
-            domain.landing_refused_at(row.task, gate)
-        } else {
-            None
-        };
-        let applies = if let Some((gate, reviewed)) = final_review {
-            remark.number == gate && remark.head == reviewed
-        } else {
-            remark.head == head.0 || prefix == Some(remark.head)
-        };
-        if reviewed.is_none() && applies {
-            append(&mut words, b"Gate remarks: ");
-            append(&mut words, &remark.words);
-            append(&mut words, b"\n");
-        }
+    if reviewed.is_none() {
+        gate_remarks(domain, row, head, &mut words);
     }
     let call = Token::new(owner.raw() | (1_u64 << 61_u32) | (1_u64 << 59_u32));
     let fetch = BriefFetch {
         owner,
         task: None,
         identity: words.bytes.len(),
-        item,
+        subject: Subject::Pull(item),
         head,
         repository,
         parts,
@@ -1303,6 +1453,7 @@ pub(super) fn brief_reviews(
         file_count: None,
         mode: PullMode::Other,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -1318,6 +1469,7 @@ pub(super) fn brief_reviews(
         max_job_bytes: 0,
         words,
         ci: None,
+        direct: None,
     };
     domain.brief_fetches.insert(call, fetch).expect("brief read room checked");
     out.push(Request::BriefClient {
@@ -1349,11 +1501,8 @@ pub(super) fn brief_ci(
         ..
     } = &row.change.state
     {
-        let Some(words) = domain.landing_repair_ci(row.task, why) else {
-            return Some(landing_gone(domain, owner, parts, bytes, out));
-        };
-        let kept = crate::text::fit(&words, skein_lib::usize_of(bytes), b"...");
-        return Some(BriefRead::Got { left: skein_lib::len_u64(words.len().saturating_sub(kept.len())), bytes: kept });
+        let words = domain.landing_repair_ci(row.task, why);
+        return Some(landing_failure(domain, owner, words, parts, bytes, out));
     }
     let change::State::Repairing { .. } = row.change.state else {
         return Some(moved_change(domain, owner, item, head, BriefStage::Checks, out));
@@ -1374,7 +1523,7 @@ pub(super) fn brief_ci(
         owner,
         task: None,
         identity: words.bytes.len(),
-        item,
+        subject: Subject::Pull(item),
         head,
         repository,
         parts,
@@ -1389,6 +1538,7 @@ pub(super) fn brief_ci(
         file_count: None,
         mode: PullMode::Other,
         base: None,
+        pull_base: None,
         comparison: None,
         changed: Box::new([]),
         file_page: 1,
@@ -1401,6 +1551,7 @@ pub(super) fn brief_ci(
         max_job_bytes,
         words,
         ci: None,
+        direct: None,
     };
     domain.brief_fetches.insert(call, fetch).expect("brief read room checked");
     out.push(Request::BriefClient {
@@ -1411,6 +1562,21 @@ pub(super) fn brief_ci(
         },
     });
     None
+}
+
+fn landing_failure(
+    domain: &mut Domain,
+    owner: Token,
+    words: Option<Box<[u8]>>,
+    parts: u32,
+    bytes: u32,
+    out: &mut Queue<Request>,
+) -> BriefRead {
+    let Some(words) = words else {
+        return landing_gone(domain, owner, parts, bytes, out);
+    };
+    let kept = crate::text::fit(&words, skein_lib::usize_of(bytes), b"...");
+    BriefRead::Got { left: skein_lib::len_u64(words.len().saturating_sub(kept.len())), bytes: kept }
 }
 
 fn landing_gone(domain: &mut Domain, owner: Token, parts: u32, bytes: u32, out: &mut Queue<Request>) -> BriefRead {
@@ -1441,8 +1607,8 @@ fn decimal(number: u64) -> Box<[u8]> {
     forward.into_boxed()
 }
 
-fn completed_item(domain: &Domain, item: BriefItem) -> bool {
-    match domain.change_for_brief(item.repository, item.number) {
+fn completed(domain: &Domain, subject: Subject) -> bool {
+    match subject.row(domain) {
         Some(row) => row.frozen(),
         None => false,
     }
@@ -1450,7 +1616,7 @@ fn completed_item(domain: &Domain, item: BriefItem) -> bool {
 
 pub(crate) fn ask(domain: &mut Domain, owner: Token) -> Option<skein_forge_client::Event> {
     let mut fetch = domain.brief_fetches.remove(&owner)?;
-    if completed_item(domain, fetch.item) {
+    if completed(domain, fetch.subject) {
         drop_section(domain, fetch.owner);
         return None;
     }
@@ -1615,8 +1781,10 @@ fn refused(
     let stage = match stage {
         BriefStage::Item => "item",
         BriefStage::Pull => "pull",
-        BriefStage::Files => "files",
-        BriefStage::Compare => "compare",
+        BriefStage::Files | BriefStage::ChangeBefore | BriefStage::ChangeAfter => "files",
+        BriefStage::Compare | BriefStage::ChangeCompare | BriefStage::ChangeMergeBase => "compare",
+        BriefStage::ChangeHead => "branch",
+        BriefStage::ChangeBase => "base",
         BriefStage::Reviews => "reviews",
         BriefStage::Remarks => "remarks",
         BriefStage::Checks => "checks",

@@ -354,7 +354,8 @@ fn amend_delegate(
         | change::Delegate::Merge { .. }
         | change::Delegate::Close
         | change::Delegate::Head { .. }
-        | change::Delegate::Finish => return,
+        | change::Delegate::Finish
+        | change::Delegate::Land { .. } => return,
     };
     let mut spec = record.spec.clone();
     spec.words = words;
@@ -651,6 +652,7 @@ pub struct ChangeStep {
 #[derive(Hash, Debug)]
 pub struct AdmittingDelegate {
     pub kind: change::Delegate,
+    pub signed: Option<Box<[forge::SignOff]>>,
     pub close_at: Option<change::CloseAt>,
     pub recipe: Option<forge::change_way::DelegateRecipe>,
 }

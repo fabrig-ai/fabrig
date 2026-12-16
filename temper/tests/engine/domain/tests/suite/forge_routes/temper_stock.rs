@@ -38,6 +38,7 @@ fn a_start_with_less_charter_room_uses_stock_until_an_owner_signs_the_fix() {
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
         approvals: Box::new([]),
     }]));

@@ -772,6 +772,7 @@ fn seed_with_landing() -> engine::Config {
                 enforce: true,
                 ci: false,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([]),
                 approvals: Box::new([]),
             }]),

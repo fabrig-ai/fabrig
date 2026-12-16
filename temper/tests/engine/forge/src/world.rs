@@ -1841,6 +1841,7 @@ impl World {
                 translate::commit(commit),
                 top::Sender::Attempt { task: attempt.0, attempt: attempt.1 },
                 facts,
+                None,
                 &mut self.top_out,
             )
             .expect("copy push admitted");
@@ -2666,6 +2667,7 @@ impl World {
                 }
                 other @ (top::Request::ChangeDecision { task, .. }
                 | top::Request::OwnerApproval { task, .. }
+                | top::Request::RuleApproval { task, .. }
                 | top::Request::ReplayJudgement { task, .. }) => {
                     self.owed.insert(task);
                     self.seen.push(other).expect("world output capacity");

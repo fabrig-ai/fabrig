@@ -100,7 +100,7 @@ fn green_one_records_the_run_proof_and_turn_in_order() {
     assert_eq!(events[2].what, What::Proved { proofs: Box::new([history::Proof { gate, run: Some(run.id) }]) });
     assert_eq!(events[3].what, What::Turn { members: 1 });
     assert_eq!(events[4].what, What::Recorded { state: history::RecordedState::Merged });
-    assert_eq!((events[4].operation, events[4].attempt), (member.pull, 0));
+    assert_eq!((events[4].operation, events[4].attempt), (member.pull.expect("member pull"), 0));
     assert_eq!(events[0].source_at.map(skein_lib::Wall::as_nanos), Some(run.created.as_nanos()));
     for event in &events[..2] {
         assert_eq!((event.operation, event.attempt), (run.id, 1));
@@ -284,7 +284,7 @@ fn a_batch_gets_one_proof_interval_and_turn_per_member() {
         assert_eq!(events[3].what, What::Turn { members: 3 });
         assert_eq!(events[4].what, What::Recorded { state: history::RecordedState::Merged });
         let member = world.landing(LANDING).landing.members.iter().find(|m| m.change == task).expect("member");
-        assert_eq!((events[4].operation, events[4].attempt), (member.pull, 0));
+        assert_eq!((events[4].operation, events[4].attempt), (member.pull.expect("member pull"), 0));
         assert!(events[..4].iter().all(|e| e.head == candidate));
         assert!(events.iter().all(|e| e.landing.expect("fixture").unit == u16::try_from(task - 51).expect("fixture")));
     }
@@ -387,7 +387,10 @@ fn a_squashed_member_is_recorded_at_its_prefix_once() {
     let records: Vec<_> =
         events.iter().filter(|e| matches!(e.what, What::Recorded { state: history::RecordedState::Merged })).collect();
     assert_eq!(records.len(), 1);
-    assert_eq!((records[0].head, records[0].operation, records[0].attempt), (member.candidate, member.pull, 0));
+    assert_eq!(
+        (records[0].head, records[0].operation, records[0].attempt),
+        (member.candidate, member.pull.expect("member pull"), 0)
+    );
     world.restart();
     landings::drive_landing(&mut world, LANDING);
     assert_eq!(events_for(&world, CHANGE), events);

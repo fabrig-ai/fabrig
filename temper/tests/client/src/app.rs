@@ -345,6 +345,8 @@ impl App for Temper {
             Some(
                 domain::Event::Went { .. }
                 | domain::Event::Returned { .. }
+                | domain::Event::OpenTerminalChange { .. }
+                | domain::Event::CloseTerminalChange
                 | domain::Event::Act { action: Action::Forge(_) },
             ) => true,
             Some(domain::Event::Act { action: Action::Playground(act) }) => match act {
@@ -371,6 +373,7 @@ impl App for Temper {
                 | domain::Event::Files { .. }
                 | domain::Event::Saved { .. }
                 | domain::Event::Launchpad
+                | domain::Event::TerminalChangeRefusalSeen
                 | domain::Event::Projects { .. }
                 | domain::Event::StatusTab { .. }
                 | domain::Event::Config
@@ -552,6 +555,9 @@ impl App for Temper {
             | domain::Event::Start { .. }
             | domain::Event::Went { .. }
             | domain::Event::Returned { .. }
+            | domain::Event::OpenTerminalChange { .. }
+            | domain::Event::CloseTerminalChange
+            | domain::Event::TerminalChangeRefusalSeen
             | domain::Event::Visibility { .. }
             | domain::Event::Act { .. }
             | domain::Event::Forge(_)

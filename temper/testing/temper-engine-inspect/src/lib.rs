@@ -133,18 +133,24 @@ impl<'a> View<'a> {
         if self.ended(task) { Wake::Ended(task_name(task)) } else { Wake::Waiter(task_name(task)) }
     }
 
-    fn prepare(&self, row: &forge::LandingRow) -> Vec<Wake> {
-        if let Some(root) = self.root
-            && let Some(task) = test_access::core(root.test_engine()).tasks.task(row.landing.task)
-        {
-            for child in task.delegates.iter().rev() {
-                if let Some(child) = test_access::core(root.test_engine()).tasks.task(*child)
-                    && child.executor() == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
-                    && !matches!(child.phase, tasks::Phase::Ended(_))
-                {
-                    return vec![Wake::Waiter(task_name(child.number))];
-                }
+    fn landing_job(&self, task: u64, kind: u32) -> Option<Wake> {
+        let root = self.root?;
+        let core = test_access::core(root.test_engine());
+        let owner = core.tasks.task(task)?;
+        for child in owner.delegates.iter().rev() {
+            if let Some(child) = core.tasks.task(*child)
+                && child.executor() == (tasks::Executor::Job { kind })
+                && !matches!(child.phase, tasks::Phase::Ended(_))
+            {
+                return Some(Wake::Waiter(task_name(child.number)));
             }
+        }
+        None
+    }
+
+    fn prepare(&self, row: &forge::LandingRow) -> Vec<Wake> {
+        if let Some(wake) = self.landing_job(row.landing.task, forge::PREPARE_KIND) {
+            return vec![wake];
         }
         // Preparing persists while the answered round opens its pull or retires
         // a stale prefix. The outstanding write, not the ended job, wakes it.

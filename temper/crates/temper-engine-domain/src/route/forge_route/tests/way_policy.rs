@@ -173,6 +173,7 @@ fn model_fixture() -> (super::super::Domain, skein_lib::Env<super::super::Limits
             enforce: true,
             ci: false,
             up_to_date: false,
+            pull_request: true,
             gates: Box::new([crate::Gate { number: FLOOR, blocking: true, freshness: crate::Freshness::Exact }]),
             approvals: Box::new([]),
             sets: Box::new([]),

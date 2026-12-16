@@ -108,25 +108,7 @@ fn path(
         if file.path == LANDING_TOML {
             let landing = read_landing_file(file.text).ok()?;
             drawing.by = landing.landing.by;
-            let mut rules = List::uncapped();
-            let mut project = None;
-            for held in &inputs.rules {
-                if held.scope == 0 {
-                    rules.push(held.clone()).expect("bounded deployment rules");
-                } else {
-                    project = Some(held.scope);
-                }
-            }
-            if landing.rules.is_empty()
-                && let Some(project) = project
-            {
-                rules.push(forge::settings::Held::stock_project(project)).expect("stock rule 1");
-            }
-            for (file, number) in landing.rules.into_iter().zip(1_u32..) {
-                // The example does not install these rules. Its stops only read them.
-                rules.push(forge::settings::Held { scope: 0, number, rule: file.rule }).expect("bounded example rules");
-            }
-            drawing.rules = rules.into_boxed();
+            drawing.rules = file_rules(&inputs.rules, landing.rules);
         }
     }
     let way = way?;
@@ -137,6 +119,33 @@ fn path(
     }
     let charters = forge::project_charters(files.as_slice());
     way_row(&way, override_defaults.as_ref().unwrap_or(defaults), reviewer, &charters, &drawing, preview).path
+}
+
+pub(super) fn file_rules(
+    current: &[forge::settings::Held],
+    file_rules: Box<[temper_protocol_temper_dir::FileRule]>,
+) -> Box<[forge::settings::Held]> {
+    let mut rules = List::uncapped();
+    let mut project = None;
+    for held in current {
+        if held.scope == 0 {
+            rules.push(held.clone()).expect("bounded deployment rules");
+        } else {
+            project = Some(held.scope);
+        }
+    }
+    if file_rules.is_empty()
+        && let Some(project) = project
+    {
+        for rule in forge::settings::Held::stock_project(project) {
+            rules.push(rule).expect("stock project rules");
+        }
+    }
+    for (file, number) in file_rules.into_iter().zip(1_u32..) {
+        // The example does not install these rules. Its stops only read them.
+        rules.push(forge::settings::Held { scope: 0, number, rule: file.rule }).expect("bounded example rules");
+    }
+    rules.into_boxed()
 }
 
 fn sets_file(entry: &GalleryEntry, path: &[u8]) -> bool {

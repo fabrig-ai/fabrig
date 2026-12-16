@@ -436,6 +436,11 @@ fn bound(view: &View<'_>, row: &temper_engine_domain_forge::ChangeRow) -> Option
     if let Some(at) = view.forge.inspection_change_read_bound(row.task) {
         return Some(Time::from_nanos(at.as_nanos()));
     }
+    // A direct first awaits landing support, not mergeability. Its fallback
+    // poll still checks the branch, with a bound for the gather alone.
+    if row.direct && matches!(row.change.state, State::First { .. }) {
+        return None;
+    }
     if matches!(row.change.state, State::WaitingProducer { .. } | State::WaitingCopy { .. }) {
         return None;
     }
@@ -604,6 +609,10 @@ fn landing(view: &View<'_>, row: &LandingRow, awaited: Awaited) -> (String, Vec<
         Awaited::Post { member, gate } => {
             write(view, row, "post", Operation::Pending, Some(member), Some(gate), &mut wakes);
             "post"
+        }
+        Awaited::Merge if row.direct => {
+            wakes.extend(view.landing_job(row.landing.task, temper_engine_domain_forge::LAND_KIND));
+            "merge"
         }
         Awaited::Merge => {
             write(view, row, "merge", Operation::Merge, None, None, &mut wakes);

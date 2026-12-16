@@ -311,16 +311,9 @@ fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
     use forge_top::settings::{self as s, Value};
 
     let mut world = landing_world(&temper_dir::METHOD[1..], true, false);
+    let [main, _goal] = s::stock_project_rule();
     let values = [
-        (
-            2,
-            Value::Rule(s::LandingRule {
-                ci: false,
-                up_to_date: false,
-                gates: Box::default(),
-                ..s::stock_project_rule()
-            }),
-        ),
+        (2, Value::Rule(s::LandingRule { ci: false, up_to_date: false, gates: Box::default(), ..main })),
         (4, Value::Landing),
         (5, Value::Gates),
     ];
@@ -339,8 +332,8 @@ fn retired_landing_rows_leave_stock_in_force_until_the_home_lands_a_file() {
     assert_eq!(world.root.forge().train_batch(forge_world::REPO, b"main"), 1);
     assert!(world.root.forge().temper_dir_sign_off_in_force(PROJECT));
     assert_eq!(
-        world.root.forge().landing_rules(PROJECT).iter().find(|r| r.scope == PROJECT).map(|r| &r.rule),
-        Some(&s::stock_project_rule())
+        world.root.forge().landing_rules(PROJECT).iter().filter(|r| r.scope == PROJECT).cloned().collect::<Vec<_>>(),
+        s::Held::stock_project(PROJECT)
     );
     assert_eq!(world.root.forge().repository_gates(PROJECT, forge_world::REPO), None);
 

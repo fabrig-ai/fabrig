@@ -74,17 +74,20 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
         v1::Ask::Hand(v1::HandPiece { name, size, sha256, offset, bytes }) => {
             engine::wire::Ask::Hand { name, size, sha256, offset, bytes }
         }
-        v1::Ask::Admit(v1::Admit {
-            tag,
-            branch,
-            expected,
-            commit,
-            offer,
-            rewind,
-            documents,
-            documents_parent,
-            claims,
-        }) => {
+        v1::Ask::Admit(admit) => {
+            let v1::Admit {
+                tag,
+                branch,
+                expected,
+                commit,
+                offer,
+                rewind,
+                documents,
+                documents_parent,
+                claims,
+                merge_base,
+                finish_hook,
+            } = *admit;
             let (offer, goals) = match offer {
                 Some(facts) => (
                     Some(forge::OfferFacts {
@@ -109,8 +112,10 @@ pub fn ask(bytes: &[u8], limits: &v1::Limits) -> Option<engine::wire::Ask> {
                 branch,
                 expected,
                 commit,
-                copy: forge::CopyPush { offer, rewind, exit: None },
+                copy: Box::new(forge::CopyPush { offer, rewind, exit: None }),
                 documents_parent,
+                merge_base,
+                finish_hook,
                 claims: match claims {
                     Some(claims) => Some(Box::new(worker_wire::admit_claims_to_domain(claims))),
                     None => None,
@@ -609,8 +614,10 @@ mod tests {
     fn offer_ask_decodes_the_delivery_way_and_hook_into_admission_facts() {
         let way = Some(b"land".as_slice().into());
         let hook = Some(Box::<[u8]>::from([b'd'; 40]));
-        let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(v1::Admit {
+        let bytes = temper_protocol_worker_wire::ask(&v1::Ask::Admit(Box::new(v1::Admit {
             documents_parent: None,
+            merge_base: None,
+            finish_hook: false,
             claims: None,
             documents: None,
             tag: 4,
@@ -627,7 +634,7 @@ mod tests {
                 hook: hook.clone(),
             }),
             rewind: false,
-        }));
+        })));
         let Some(engine::wire::Ask::Admit { copy, .. }) = ask(&bytes, &v1::CEILINGS) else { panic!("admit ask") };
         assert_eq!(
             copy.offer,

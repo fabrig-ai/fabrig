@@ -410,12 +410,16 @@ pub(super) fn read_failed(
         | StepStage::Reviews(_)
         | StepStage::FollowCheck(_)
         | StepStage::TemperProbe
+        | StepStage::LandUpstream
+        | StepStage::LandParents
         | StepStage::TemperDir
         | StepStage::PreparedSource
         | StepStage::PreparedPaths
         | StepStage::PreparedParents(_)
         | StepStage::PreparedContains
+        | StepStage::ReviewBase
         | StepStage::WalkBase
+        | StepStage::PanelCompare(_)
         | StepStage::Paths => {
             return false;
         }

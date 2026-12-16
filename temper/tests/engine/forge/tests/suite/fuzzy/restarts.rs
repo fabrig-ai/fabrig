@@ -17,6 +17,7 @@ use temper_faults::restarts::FORGE;
 
 fn heard() -> top::LandingHeard {
     top::LandingHeard {
+        push: temper_engine_domain_forge::PushHearing::Absent,
         job: None,
         outcomes: Box::new([]),
         dependencies: Box::new([]),

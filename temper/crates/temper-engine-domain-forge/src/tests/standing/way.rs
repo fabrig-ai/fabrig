@@ -108,7 +108,10 @@ fn a_ways_up_to_date_wait_adds_to_a_floor_that_does_not_update() {
     way.landing.up_to_date = true;
     d.changes.get_mut(&CHANGE).unwrap().way_policy = Some(Box::new(way));
     let change = d.change(CHANGE).unwrap();
-    assert_eq!(d.change_requires(change, &adopted(), Touched::UNKNOWN), Requires { ci: false, up_to_date: true });
+    assert_eq!(
+        d.change_requires(change, &adopted(), Touched::UNKNOWN),
+        Requires { ci: false, up_to_date: true, pull_request: true }
+    );
     for (contains, expected) in [
         (change::Status::Unknown, JudgeVerdict::Wait),
         (change::Status::Failed, JudgeVerdict::Refuse),

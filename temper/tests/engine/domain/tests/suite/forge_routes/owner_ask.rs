@@ -52,7 +52,7 @@ fn sign_in(world: &World) -> u64 {
     world.signed_in.expect("signed-in person")
 }
 
-fn person(world: &World, session: u64) -> u64 {
+pub(super) fn person(world: &World, session: u64) -> u64 {
     let key = Key::Core(jig_domain_core::Key::People(people::Key::SignIn(session)));
     let Some(Record::Core(jig_domain_core::Record::People(people::Stored::SignIn { person, .. }))) =
         world.store.rows.get(&key)
@@ -62,7 +62,7 @@ fn person(world: &World, session: u64) -> u64 {
     *person
 }
 
-fn act(world: &mut World, sign_in: u64, key: u8, op: Op) -> people::Outcome {
+pub(super) fn act(world: &mut World, sign_in: u64, key: u8, op: Op) -> people::Outcome {
     let replies = world.web_replies.len();
     world.send(engine::Event::Party(engine::PartyInput::Act {
         act: Box::new(Act::one(
@@ -87,7 +87,7 @@ fn act(world: &mut World, sign_in: u64, key: u8, op: Op) -> people::Outcome {
     panic!("keyed act {key} did not answer")
 }
 
-fn approval(form: &documents::PersonTask) -> Op {
+pub(super) fn approval(form: &documents::PersonTask) -> Op {
     let documents::ContractLine::Approval { state, .. } = &form.contract else { panic!("approval contract") };
     Op::AnswerPerson {
         task: form.task.number,
@@ -159,7 +159,7 @@ fn needs(world: &mut World, change: u64, head: Commit) -> Box<documents::PersonT
     form
 }
 
-fn person_form(world: &mut World, task: u64) -> Box<documents::PersonTask> {
+pub(super) fn person_form(world: &mut World, task: u64) -> Box<documents::PersonTask> {
     let read = world.party_read(reads::Read::PersonTask { task });
     let reads::Answer::Document(document) = read else { panic!("the ask's form: {read:?}") };
     let documents::Document::PersonTask(form) = *document else { panic!("person task: {document:?}") };
@@ -216,7 +216,7 @@ fn assert_landed_by(world: &World, change: u64, owner: u64, head: Commit) {
     assert_eq!(row.signed.iter().map(|signed| (signed.person, signed.head)).collect::<Vec<_>>(), [(owner, head)]);
 }
 
-fn assert_withdrawn(world: &mut World, change: u64, form: &documents::PersonTask, why: &str) {
+pub(super) fn assert_withdrawn(world: &mut World, change: u64, form: &documents::PersonTask, why: &str) {
     let task = form.task.number;
     let ended = goal_landing::ended(world, task).expect("ask ended");
     let tasks::Phase::Ended(tasks::Ending::Cancelled { reason, .. }) = &ended.phase else {
@@ -566,7 +566,7 @@ fn sam_sign_in(world: &mut World) -> u64 {
     world.signed_in.replace(owner).expect("Sam's session")
 }
 
-fn set_roles(world: &mut World, session: u64, key: u8, holdings: Box<[people::Holding]>) {
+pub(super) fn set_roles(world: &mut World, session: u64, key: u8, holdings: Box<[people::Holding]>) {
     assert_eq!(act(world, session, key, Op::SetRoles { holdings }), people::Outcome::RolesSet { project: PROJECT });
 }
 

@@ -86,6 +86,7 @@ pub enum ForgeBriefKind {
     Ci,
     Reviews,
     Pull,
+    Change,
     Home,
     Exits,
     Documents,

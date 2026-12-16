@@ -1134,23 +1134,37 @@ fn review_roster(domain: &mut Domain, env: &Env<Limits>, task: u64) -> Option<ji
     project_roster(&mut domain.engine, env, Connector(domain.config.forge_connector), project)
 }
 
-pub(super) fn project_roster(
-    engine: &mut jig_domain_core::Engine,
+pub(super) use temper_engine_domain_procedures::approval_tasks::project_roster;
+
+// A branch write has no merge effect for jig to judge (forge/change/direct.md, 3).
+fn land_judgement(
+    domain: &mut Domain,
     env: &Env<Limits>,
-    connector: Connector,
-    project: u32,
-) -> Option<jig_domain_contract::settings::Roster> {
-    const REQUEST: Token = Token::new(0);
-    let up = Up::Effects(effects::Up::ProjectRoster { request: REQUEST, project });
-    let mut output = crate::engine::step(engine, env, engine::Event::Connector(connector, up));
-    let Some(engine::Request::Ask(source, Ask::Effects(effects::Ask::ProjectRoster { request: REQUEST, facts }))) =
-        output.pop()
-    else {
-        unreachable!("a roster answers its own request");
-    };
-    assert_eq!(source, connector, "roster request's connector");
-    assert!(output.is_empty(), "the roster exchange advances no work");
-    facts
+    task: u64,
+    evidence: Option<&forge::ChangeEvidence>,
+) -> (forge::JudgeVerdict, Box<[forge::SignOff]>) {
+    use forge::JudgeVerdict::{Met, Refuse, Wait};
+    let Some(evidence) = evidence else { return (Wait, Box::new([])) };
+    let Some(head) = evidence.head else { return (Wait, Box::new([])) };
+    if waiting_effect_problem(domain, task).is_some() {
+        return (Wait, Box::new([]));
+    }
+    let Some(roster) = review_roster(domain, env, task) else { return (Wait, Box::new([])) };
+    let row = domain.forge.change(task).expect("landing change");
+    let project = domain.forge.repository(row.repository).expect("adopted landing").project;
+    let Some(reviewers) = landing_reviewers(domain, env, row, evidence, &roster) else { return (Wait, Box::new([])) };
+    let reviews = (reviewers.reviewers.as_ref(), effect_routes::owner_sign_off(row, &roster));
+    for requirement in [5, 6] {
+        match domain.forge.judge_landing(project, requirement, 0, task, head, evidence, reviews) {
+            Some(Met) => {}
+            Some(Wait) | None => {
+                retain_review_wait(domain, env, task, evidence, &roster);
+                return (Wait, Box::new([]));
+            }
+            Some(Refuse) => return (Refuse, Box::new([])),
+        }
+    }
+    (Met, domain.forge.landing_sign_offs(task, head, evidence, reviews))
 }
 
 fn refused_review_request(
@@ -1280,7 +1294,7 @@ pub(crate) fn revision_saved(
     };
     let mut out = Queue::uncapped();
     landing_route::cohort_saved(domain, env, task, &mut out);
-    landing_route::lifecycle_saved(domain, task);
+    landing_route::lifecycle_saved(domain, env, task, &mut out);
     outputs(domain, env, decision, &mut out);
 }
 
@@ -1719,6 +1733,11 @@ fn wait_change_decision(
         // The closer wakes it when its work ends without landing.
         return ProcedureStep::new(StepEnd::Wait);
     }
+    let retrying_land = if let forge_change::State::First { .. } = row.change.state {
+        row.direct && until == Some(env.wall)
+    } else {
+        false
+    };
     if row.change.way == forge_change::Way::Turn
         && let forge_change::State::Ready { .. } = row.change.state
     {
@@ -1726,7 +1745,14 @@ fn wait_change_decision(
     } else {
         domain.forge.wait_change(&super::environment_forge(env), task, until);
     }
-    ProcedureStep::new(StepEnd::Wait)
+    let mut decision = ProcedureStep::new(StepEnd::Wait);
+    if retrying_land
+        && let Some(context) = domain.forge.procedure_context(task)
+        && let Some(cancel) = close::retire_lost_land(context)
+    {
+        append_ops(&mut decision, Box::new([cancel]));
+    }
+    decision
 }
 
 // A completed change cancels its live delegates, then waits for their terminals
@@ -1778,14 +1804,14 @@ fn delegate_change_step(
     env: &Env<Limits>,
     task: u64,
     step: u64,
-    connector: u16,
-    code: u32,
     offer: &(forge_change::Delegate, Option<forge_change::CloseAt>, Option<skein_forge::api::Commit>),
+    signed: Option<Box<[forge::SignOff]>>,
 ) {
+    let connector = domain.config.forge_connector;
     let (kind, close_at, catch_up_head) = offer;
     if temper_engine_domain_procedures::relay::continuing_asker(&domain.forge, task, kind.clone()) {
         let decision = append_change_replies(domain, env, task, ProcedureStep::new(StepEnd::Wait));
-        domain.work.push(super::procedure_step(connector, task, step, code, decision));
+        domain.work.push(super::procedure_step(connector, task, step, CHANGE_CODE, decision));
         return;
     }
     let mut decision = temper_engine_domain_procedures::relay::apply(
@@ -1797,7 +1823,7 @@ fn delegate_change_step(
         ProcedureStep::new(StepEnd::Wait),
     );
     if let StepEnd::Hold(_) | StepEnd::HoldFrom { .. } = &decision.end {
-        domain.work.push(super::procedure_step(connector, task, step, code, decision));
+        domain.work.push(super::procedure_step(connector, task, step, CHANGE_CODE, decision));
         return;
     }
     let Some(delegate) = procedure_delegates::change_delegate(
@@ -1809,13 +1835,13 @@ fn delegate_change_step(
         kind.clone(),
         *catch_up_head,
     ) else {
-        domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind: kind.clone() }));
-        let held = holds::decision(
-            domain,
-            env,
-            task,
-            Box::from(&b"change delegate cannot be described within its authority"[..]),
-        );
+        let words: Box<[u8]> = Box::from(b"change delegate cannot be described within its authority".as_slice());
+        if let forge_change::Delegate::Land { .. } = kind {
+            domain.work.push(Work::Forge(forge::Event::LandVeto { task, refusal: Some(words.clone()) }));
+        } else {
+            domain.work.push(Work::Forge(forge::Event::DelegateAdmissionRefused { task, kind: kind.clone() }));
+        }
+        let held = holds::decision(domain, env, task, words);
         // The hold's account takes message room first, as for any held step.
         // Replan the uncommitted relay with that account rather than dropping it.
         if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
@@ -1823,15 +1849,19 @@ fn delegate_change_step(
             pending.passing = None;
         }
         let decision = append_change_replies(domain, env, task, held);
-        domain.work.push(super::procedure_step(connector, task, step, code, decision));
+        domain.work.push(super::procedure_step(connector, task, step, CHANGE_CODE, decision));
         return;
     };
     let recipe = match domain.forge.change(task) {
         Some(row) => forge::change_way::delegate_recipe(row, kind, domain.forge.review_touched(row)),
         None => None,
     };
-    let kept =
-        temper_engine_domain_procedures::relay::AdmittingDelegate { kind: kind.clone(), close_at: *close_at, recipe };
+    let kept = temper_engine_domain_procedures::relay::AdmittingDelegate {
+        kind: kind.clone(),
+        close_at: *close_at,
+        recipe,
+        signed,
+    };
     if let Some(pending) = domain.forge_delegating.get_mut(&(task, step)) {
         pending.delegate = Some(kept);
     } else {
@@ -1845,7 +1875,7 @@ fn delegate_change_step(
     }
     append_ops(&mut decision, Box::new([create(delegate)]));
     decision.started_from = producer_started_from(domain, env, task, kind);
-    domain.work.push(super::procedure_step(connector, task, step, code, decision));
+    domain.work.push(super::procedure_step(connector, task, step, CHANGE_CODE, decision));
 }
 
 fn producer_started_from(domain: &Domain, env: &Env<Limits>, task: u64, kind: &forge_change::Delegate) -> Box<[u64]> {
@@ -2028,8 +2058,29 @@ fn change_decision_from_read(
         forge_change::Decision::CancelProducer => procedure_delegates::cancel_change_producer(&domain.forge, task),
         forge_change::Decision::None | forge_change::Decision::Effect(_) => ProcedureStep::new(StepEnd::Wait),
         forge_change::Decision::Delegate(kind) => {
+            let signed = if let forge_change::Delegate::Land { .. } = kind {
+                let (verdict, signed) = land_judgement(domain, env, task, evidence);
+                match verdict {
+                    forge::JudgeVerdict::Met => Some(signed),
+                    forge::JudgeVerdict::Wait | forge::JudgeVerdict::Refuse => {
+                        let refused = verdict == forge::JudgeVerdict::Refuse;
+                        let refusal = refused.then_some(Box::from(b"its landing requirements were refused".as_slice()));
+                        domain.work.push(Work::Forge(forge::Event::LandVeto { task, refusal: refusal.clone() }));
+                        let decision = if let Some(words) = refusal {
+                            holds::decision(domain, env, task, words)
+                        } else {
+                            wait_change_decision(domain, env, task, None)
+                        };
+                        let decision = append_change_replies(domain, env, task, decision);
+                        domain.work.push(super::procedure_step(connector, task, step, code, decision));
+                        return;
+                    }
+                }
+            } else {
+                None
+            };
             let catch_up_head = if let Some(read) = evidence { Some(read.base_tip) } else { None };
-            delegate_change_step(domain, env, task, step, connector, code, &(kind, close_at, catch_up_head));
+            delegate_change_step(domain, env, task, step, &(kind, close_at, catch_up_head), signed);
             return;
         }
     };
@@ -2126,6 +2177,7 @@ fn outputs_judging(
     while let Some(request) = out.pop() {
         if let forge::Request::ChangeDecision { task, .. }
         | forge::Request::OwnerApproval { task, .. }
+        | forge::Request::RuleApproval { task, .. }
         | forge::Request::ReplayJudgement { task, .. }
         | forge::Request::ChangeRelayStalled { task } = &request
         {
@@ -3039,6 +3091,15 @@ fn outputs_judging(
                         domain.work.push(Work::Forge(forge::Event::VetoLanding { task, entry }));
                         holds::effect(domain, task, None);
                     }
+                } else if let landing::Decision::Push { candidate, .. } = choice {
+                    landing_route::push(
+                        domain,
+                        env,
+                        task,
+                        choice,
+                        candidate,
+                        evidence.as_deref().expect("turn evidence"),
+                    );
                 } else {
                     landing_decision(domain, env, task, choice, &head_trailers);
                 }
@@ -3046,8 +3107,11 @@ fn outputs_judging(
             forge::Request::OwnerApproval { task, head, what, until } => {
                 owner_ask::step(domain, env, decision, task, head, &what, until, out);
             }
+            forge::Request::RuleApproval { task, head, key, people } => {
+                owner_ask::rule(domain, env, decision, task, (head, key, people), out);
+            }
             forge::Request::WithdrawOwnerAsk { change, task, reason } => {
-                owner_ask::cancel(domain, env, change, task, reason);
+                owner_ask::cancel(domain, env, change, task, &reason);
             }
             forge::Request::Reviewed { task, evidence, temper_dir: Some(owner) } => {
                 let roster = review_roster(domain, env, task);
@@ -3707,6 +3771,7 @@ fn delegate_config(domain: &Domain) -> procedure_delegates::DelegateConfig {
     procedure_delegates::DelegateConfig {
         budgets: domain.deployment().budgets,
         finish_kind: domain.config.finish_kind,
+        land_kind: domain.config.land_kind,
         merge_kind: domain.config.merge_kind,
         close_kind: domain.config.close_kind,
         head_kind: domain.config.head_kind,

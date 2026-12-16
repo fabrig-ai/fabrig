@@ -319,6 +319,7 @@ fn way_started_gathering() -> (jig_domain_tasks::TaskRecord, jig_domain_core_voc
                 },
                 delegates: Box::new([]),
                 gathers: None,
+                kinds: Box::new([]),
                 parameters: Box::new([]),
             }]),
         }),

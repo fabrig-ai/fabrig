@@ -546,6 +546,12 @@ pub fn command_for_input(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) 
     if !value.starts_with(b"/") {
         return None;
     }
+    if let Some(rest) = value.strip_prefix(b"/change ")
+        && root.pages().project().is_some()
+        && let Some(task) = skein_lib::bytes::decimal(rest.trim_ascii())
+    {
+        return Some(Event::OpenChange { task, known: false });
+    }
     let prefix = command_prefix(value);
     for item in command_items(root, tui, words) {
         if prefix && item.name.starts_with(value) {
@@ -573,7 +579,7 @@ fn white_space(value: &[u8]) -> bool {
     true
 }
 
-fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
+pub(super) fn commands(root: &Domain, tui: &Tui, words: &Words, value: &[u8]) -> Option<Options> {
     if !command_prefix(value) {
         return None;
     }
@@ -656,13 +662,14 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
     for command in &own {
         match command {
             Own::Talk | Own::Ask => {
-                items.push(own_item(*command, words)).expect("own commands counted");
+                items.push(offered_item(*command, root, words)).expect("own commands counted");
             }
             Own::Project
             | Own::Waiting
             | Own::Send
             | Own::Files
             | Own::Web
+            | Own::Change
             | Own::Rename
             | Own::Close
             | Own::SignIn
@@ -678,11 +685,12 @@ pub(super) fn command_items(root: &Domain, tui: &Tui, words: &Words) -> Box<[Opt
                     | Own::Send
                     | Own::Files
                     | Own::Web
+                    | Own::Change
                     | Own::Rename
                     | Own::Close
                     | Own::SignIn
                     | Own::Theme => {
-                        items.push(own_item(*command, words)).expect("own commands counted");
+                        items.push(offered_item(*command, root, words)).expect("own commands counted");
                     }
                     Own::Talk | Own::Ask => {}
                 }
@@ -723,6 +731,7 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         Own::Send => words.say(Word::FileSendCommand, &[]),
         Own::Files => words.say(Word::FilesFromChat, &[]),
         Own::Web => words.say(Word::WebCommand, &[]),
+        Own::Change => words.say(Word::ChangeCommand, &[]),
         Own::Rename => words.say(Word::RenameCommand, &[]),
         Own::SignIn => words.say(Word::SignInCommand, &[]),
         Own::Theme => words.say(Word::ThemeCommand, &[]),
@@ -735,6 +744,14 @@ fn own_item(command: Own, words: &Words) -> OptionItem {
         disabled: false,
         event: Event::Own { command },
     }
+}
+fn offered_item(command: Own, root: &Domain, words: &Words) -> OptionItem {
+    let mut item = own_item(command, words);
+    if command == Own::Change {
+        let task = crate::view::change::own(root).expect("the chat's change is offered here");
+        item.event = Event::OpenChange { task, known: true };
+    }
+    item
 }
 pub(super) enum WalkPrompt {
     Waiting,
@@ -763,7 +780,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
     }
     let (name, address) = match prompt.act {
         shared::NeedAct::Answer(question) => {
-            let mut list = question_options(question, words, true);
+            let mut list = question_options(question, words, Some((prompt.target, prompt.change)));
             list.path = prompt.path;
             list.why = prompt.why;
             return WalkPrompt::Ready(Box::new(list));
@@ -774,7 +791,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
             (words.say(Word::OpenOnWeb, &[]), page_address(root, tui.address(), &page))
         }
     };
-    let mut items = List::with_capacity(2);
+    let mut items = List::with_capacity(3);
     items
         .push(OptionItem {
             name: numbered(&name, 1, words),
@@ -785,6 +802,7 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
             event: Event::Walk { target: prompt.target, step: WalkStep::Open { address } },
         })
         .expect("open counted");
+    change_option(&mut items, prompt.change, words);
     next(&mut items, prompt.target, words);
     WalkPrompt::Ready(Box::new(Options {
         style: look::OPTION,
@@ -799,6 +817,19 @@ pub(super) fn walk(root: &Domain, tui: &Tui, words: &Words) -> WalkPrompt {
 }
 pub(crate) fn numbered(name: &[u8], number: u64, words: &Words) -> Box<[u8]> {
     super::notes::join(&[&words.say(Word::Numbered, &[Hole::Number(number)]), name])
+}
+fn change_option(items: &mut List<OptionItem>, task: Option<u64>, words: &Words) {
+    let Some(task) = task else { return };
+    items
+        .push(OptionItem {
+            name: numbered(&words.say(Word::ChangeCommand, &[]), u64::from(items.len()).saturating_add(1), words),
+            words: Box::default(),
+            side: Box::default(),
+            selected: false,
+            disabled: false,
+            event: Event::OpenChange { task, known: true },
+        })
+        .expect("open the change counted");
 }
 fn next(items: &mut List<OptionItem>, target: shared::NeedTarget, words: &Words) {
     items
@@ -831,11 +862,18 @@ pub(crate) fn question_list(
     if Some(question.object) == aside {
         return None;
     }
-    Some(question_options(question, words, false))
+    Some(question_options(question, words, None))
 }
-fn question_options(question: shared::Question, words: &Words, walking: bool) -> Options {
+fn question_options(
+    question: shared::Question,
+    words: &Words,
+    walk: Option<(shared::NeedTarget, Option<u64>)>,
+) -> Options {
     let mut items = List::with_capacity(
-        u32::try_from(question.choices.len()).expect("parsed choices fit").checked_add(2).expect("else and next fit"),
+        u32::try_from(question.choices.len())
+            .expect("parsed choices fit")
+            .checked_add(3)
+            .expect("else, change and next fit"),
     );
     for primary in [true, false] {
         for (index, choice) in question.choices.iter().enumerate() {
@@ -854,11 +892,8 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
                     side: Box::default(),
                     selected,
                     disabled: false,
-                    event: if walking {
-                        Event::Walk {
-                            target: shared::NeedTarget::Object(question.object),
-                            step: WalkStep::Choose { words: choice.words.clone() },
-                        }
+                    event: if let Some((target, _)) = walk {
+                        Event::Walk { target, step: WalkStep::Choose { words: choice.words.clone() } }
                     } else {
                         Event::Act {
                             act: Act::Needs(needs::Act::Choose {
@@ -883,8 +918,9 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
             event: Event::Aside { object: question.object },
         })
         .expect("else fits");
-    if walking {
-        next(&mut items, shared::NeedTarget::Object(question.object), words);
+    if let Some((target, change)) = walk {
+        change_option(&mut items, change, words);
+        next(&mut items, target, words);
     }
     Options {
         style: look::OPTION,
@@ -894,7 +930,7 @@ fn question_options(question: shared::Question, words: &Words, walking: bool) ->
         name: question.head.clone(),
         head: Some(question.head),
         items: items.into_boxed(),
-        escape: if walking { Event::EndWalk } else { Event::Aside { object: question.object } },
+        escape: if walk.is_some() { Event::EndWalk } else { Event::Aside { object: question.object } },
     }
 }
 pub(super) fn draw(

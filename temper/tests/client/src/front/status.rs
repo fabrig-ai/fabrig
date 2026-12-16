@@ -356,6 +356,7 @@ impl Joint {
                 },
                 ci: true,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([temper_engine_domain::Gate {
                     number: 1,
                     blocking: true,

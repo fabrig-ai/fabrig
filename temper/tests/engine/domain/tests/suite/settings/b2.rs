@@ -67,6 +67,7 @@ fn configuration() -> engine::Config {
         },
         ci: true,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([engine::Gate { number: 1, blocking: true, freshness: engine::Freshness::Exact }]),
         approvals: Box::new([]),
     }]);
@@ -418,6 +419,8 @@ fn push_checked(driver: &mut Driver, worker: &engine::Assignment, branch: &[u8],
     let (ask, event) = driver.protocol.admit(
         (CHANNEL, worker.task, worker.attempt),
         Admit {
+            merge_base: None,
+            finish_hook: false,
             documents: None,
             documents_parent: None,
             claims: None,

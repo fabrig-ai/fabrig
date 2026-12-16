@@ -290,27 +290,31 @@ pub fn prepare_delegate(
     let context = forge.procedure_context(task).ok_or(b"landing task has no delegation context".as_slice())?;
     let spec = prepare::spec(&request, bound.spec)
         .ok_or(b"prepare specification exceeds its declared spec bytes".as_slice())?;
+    Ok(job_delegate(context, forge::PREPARE_KIND, bound.result, prepare_job_spec(spec, &env.limits.forge)))
+}
+
+fn job_delegate(context: &tasks::RunContext, kind: u32, result: u32, job: tasks::JobSpec) -> Delegate {
     let mut authority = context.authority.clone();
     authority.tools.0 = 0;
     authority.budget.spend = 0;
     authority.delegation.kinds = Box::new([]);
     authority.delegation.tasks = 0;
     authority.delegation.depth = 0;
-    Ok(Delegate {
+    Delegate {
         wake_mark: false,
         recipe: None,
         recipes: None,
         charter: None,
         charter_scope: tasks::CharterScope::Project,
-        executor: tasks::Executor::Job { kind: forge::PREPARE_KIND },
+        executor: tasks::Executor::Job { kind },
         spec: tasks::Spec {
-            job: Some(Box::new(prepare_job_spec(spec, &env.limits.forge))),
+            job: Some(Box::new(job)),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),
             inputs: Box::new([]),
         },
-        contract: tasks::Contract::Job { bytes: bound.result },
+        contract: tasks::Contract::Job { bytes: result },
         authority,
         deadline: tasks::Deadline::Named,
         tracked: None,
@@ -321,7 +325,92 @@ pub fn prepare_delegate(
         dependencies: Box::new([]),
         wake: Some(tasks::WakePolicy::DEFAULT),
         llm: None,
-    })
+    }
+}
+
+fn push_delegate(
+    forge: &forge::Domain,
+    kind: Option<JobBound>,
+    task: u64,
+    candidate: skein_forge::api::Commit,
+    base: skein_forge::api::Commit,
+) -> Result<Delegate, &'static [u8]> {
+    use forge::jobs::{self, Land, LandRequest};
+    let bound = kind.ok_or(b"land job kind 10 is not declared".as_slice())?;
+    let row = forge.landing(task).ok_or(b"the landing is absent".as_slice())?;
+    let context = forge.procedure_context(task).ok_or(b"the landing has no delegation context".as_slice())?;
+    let request = LandRequest {
+        branch: row.landing.branch.clone(),
+        tip: base,
+        land: Land::Commit(temper_protocol_worker_wire::v1::Commit { commit: candidate }),
+    };
+    let bytes =
+        jobs::land(bound.spec, &request).ok_or(b"land specification exceeds its declared spec bytes".as_slice())?;
+    let job = tasks::JobSpec { bytes, deadline: bound.deadline };
+    Ok(job_delegate(context, forge::LAND_KIND, bound.result, job))
+}
+
+#[expect(clippy::manual_find, reason = "step code scans live delegates without a closure")]
+fn land_child(context: &tasks::RunContext) -> Option<&jig_domain_contract::ops::DelegateState> {
+    for child in &context.delegates {
+        if child.executor == (tasks::Executor::Job { kind: forge::LAND_KIND }) {
+            return Some(child);
+        }
+    }
+    None
+}
+
+fn heard_push(row: &forge::LandingRow, context: &tasks::RunContext) -> forge::PushHearing {
+    use forge::{LandingPush, PushHearing, jobs::LandAnswer};
+    if !row.direct || row.landing.round.merges == 0 || row.landing.round.ending.is_some() {
+        return PushHearing::Absent;
+    }
+    let Some(prefix) = proved_prefix(row) else { return PushHearing::Absent };
+    if row.push.is_some() {
+        return PushHearing::Absent;
+    }
+    if let Some(child) = land_child(context) {
+        if let tasks::Phase::Held { why, .. } = child.phase {
+            let mut reason = b"land job held".as_slice();
+            for word in &context.inbox {
+                if word.from == tasks::Party::Task(child.task)
+                    && word.kind
+                        == (tasks::MessageKind::Escalation { task: child.task, revision: child.revisions.hold })
+                    && !word.words.is_empty()
+                {
+                    reason = &word.words;
+                    break;
+                }
+            }
+            let words = forge::text::fit(reason, forge::LANDING_PUSH_WORDS, b"...");
+            let answer = if why == tasks::Hold::Failures(tasks::Class::Lost) {
+                LandingPush::Lost(words)
+            } else {
+                LandingPush::Failed(words)
+            };
+            return PushHearing::Answer(answer);
+        }
+        return PushHearing::Running;
+    }
+    for word in &context.inbox {
+        if let tasks::Party::Task(_) = word.from
+            && word.kind == tasks::MessageKind::Result(tasks::ResultKind::Job)
+        {
+            let answer = match forge::jobs::landed(&word.words) {
+                LandAnswer::Landed { commit } if prefix == commit => LandingPush::Landed,
+                LandAnswer::Stale { .. } => LandingPush::Stale,
+                LandAnswer::Landed { .. } | LandAnswer::Conflict { .. } | LandAnswer::Invalid => {
+                    LandingPush::Failed(Box::from(b"invalid land job result".as_slice()))
+                }
+            };
+            return PushHearing::Answer(answer);
+        }
+    }
+    PushHearing::Absent
+}
+
+fn proved_prefix(row: &forge::LandingRow) -> Option<skein_forge::api::Commit> {
+    row.landing.members.get(usize::from(landing::top(&row.landing)?))?.candidate
 }
 
 fn prepare_job_spec(bytes: Box<[u8]>, limits: &forge::Limits) -> tasks::JobSpec {
@@ -555,6 +644,12 @@ pub fn lifecycle_saved(
         return;
     }
     wake_member(forge, connector_number, work, task.number);
+    if task.executor() == (tasks::Executor::Job { kind: forge::LAND_KIND })
+        && let tasks::Party::Task(owner) = task.requester
+        && forge.landing(owner).is_some()
+    {
+        route_procedure(work, connector_number, procedures::Up::Wake { task: owner });
+    }
     if task.executor() == (tasks::Executor::Job { kind: forge::PREPARE_KIND })
         && let tasks::Party::Task(owner) = task.requester
         && forge.landing(owner).is_some()
@@ -579,14 +674,11 @@ pub fn refusal_deadline(flights: &Flights, forge: &forge::Domain) -> Option<Wall
     forge.forming_retry_after(flights.judged)
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the landing step carries the preparation job declaration and head trailers"
-)]
+#[expect(clippy::too_many_arguments, reason = "the landing step carries the job declaration and head trailers")]
 pub fn landing_decision(
     forge: &mut forge::Domain,
     connector_number: u16,
-    prepare_kind: Option<JobBound>,
+    job_kind: Option<JobBound>,
     work: &mut Queue<Work>,
     env: &Env<Limits>,
     task: u64,
@@ -602,7 +694,7 @@ pub fn landing_decision(
     }
     forge.offered_landing(task);
     let waiting = ProcedureStep::new(StepEnd::Wait);
-    let (decision, wake) = match choice {
+    let (mut decision, wake) = match choice {
         landing::Decision::Wait { until, on: _ } => {
             forge.wait_landing(&env.with(forge::Limits { waits: env.limits.waits, ..env.limits.forge }), task, until);
             (waiting, false)
@@ -629,20 +721,31 @@ pub fn landing_decision(
             (waiting, false)
         }
         landing::Decision::Prepare { .. } => {
-            let decision = match prepare_delegate(forge, prepare_kind, env, task, head_trailers) {
-                Ok(delegate) => ProcedureStep {
-                    card: None,
-                    ops: Box::new([jig_domain_contract::ops::Op::Create {
-                        batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
-                    }]),
-                    ..waiting
-                },
+            let decision = match prepare_delegate(forge, job_kind, env, task, head_trailers) {
+                Ok(delegate) => delegate_job(delegate),
                 Err(reason) => {
                     let mut words = List::with_capacity(tasks::HOLD_ACCOUNT_BYTES);
                     append(&mut words, b"prepare job: ");
                     append(&mut words, reason);
                     crate::hold_words::recovery(forge, task, &mut words);
                     hold(forge, connector_number, env, task, words.into_boxed())
+                }
+            };
+            (decision, false)
+        }
+        landing::Decision::Push { candidate, base, .. } => {
+            let decision = match push_delegate(forge, job_kind, task, candidate, base) {
+                Ok(delegate) => {
+                    forge.wait_landing(
+                        &env.with(forge::Limits { waits: env.limits.waits, ..env.limits.forge }),
+                        task,
+                        None,
+                    );
+                    delegate_job(delegate)
+                }
+                Err(reason) => {
+                    let branch = &forge.landing(task).expect("landing with a turn").landing.branch;
+                    hold(forge, connector_number, env, task, forge::push_words(candidate, branch, reason))
                 }
             };
             (decision, false)
@@ -669,11 +772,49 @@ pub fn landing_decision(
         | landing::Decision::Merge { .. }
         | landing::Decision::Stale => (waiting, true),
     };
+    retire_land_job(forge, task, choice, &mut decision);
     work.push(procedure_step(connector, task, step, code, decision));
     if let landing::Decision::Finish | landing::Decision::Cancel | landing::Decision::End(_) = choice {
         wake_train_ready(forge, connector_number, work, env, task);
     } else if wake {
         route_procedure(work, connector_number, procedures::Up::Wake { task });
+    }
+}
+
+fn delegate_job(delegate: Delegate) -> ProcedureStep {
+    ProcedureStep {
+        card: None,
+        ops: Box::new([jig_domain_contract::ops::Op::Create {
+            batch: jig_domain_contract::ops::Batch::Tasks(Box::new([delegate])),
+        }]),
+        ..ProcedureStep::new(StepEnd::Wait)
+    }
+}
+
+fn retire_land_job(forge: &forge::Domain, task: u64, choice: landing::Decision, decision: &mut ProcedureStep) {
+    if let Some(row) = forge.landing(task)
+        && row.direct
+        && (row.landing.round.ending.is_some()
+            || choice == landing::Decision::Hold(landing::Hold::Turn)
+            || choice == landing::Decision::Finish)
+        && let Some(context) = forge.procedure_context(task)
+        && let Some(child) = land_child(context)
+    {
+        if choice == landing::Decision::Finish {
+            decision.end = StepEnd::Wait;
+        }
+        let count = u32::try_from(decision.ops.len()).expect("bounded procedure ops");
+        let mut ops = List::with_capacity(count.saturating_add(1));
+        for op in core::mem::replace(&mut decision.ops, Box::new([])) {
+            ops.push(op).expect("landing step ops");
+        }
+        ops.push(jig_domain_contract::ops::Op::Cancel {
+            task: child.task,
+            reason: Box::from(b"the turn no longer waits for this push".as_slice()),
+            grace: None,
+        })
+        .expect("one cancelled land job");
+        decision.ops = ops.into_boxed();
     }
 }
 
@@ -778,14 +919,21 @@ pub fn start_landing_step(
         }
     }
     let graph = dependencies(forge, env, row.landing.project);
+    let push = heard_push(row, context);
+    let prepare_inbox = if row.direct && row.landing.round.merges != 0 { [].as_slice() } else { &context.inbox };
     let heard = forge::LandingHeard {
+        push,
         job: None,
-        outcomes: prepare::outcomes(&context.inbox, env.limits.forge.landing_members),
+        outcomes: prepare::outcomes(prepare_inbox, env.limits.forge.landing_members),
         dependencies: graph,
         held: held.into_boxed(),
         ended: ended.into_boxed(),
-        failure: prepare::failure(&context.inbox),
-        preparation: Some(preparation(forge, context)),
+        failure: prepare::failure(prepare_inbox),
+        preparation: Some(if row.direct && row.landing.round.merges != 0 {
+            landing::Preparation::Idle
+        } else {
+            preparation(forge, context)
+        }),
         released,
         cancelled: false,
         kept: Box::new([]),

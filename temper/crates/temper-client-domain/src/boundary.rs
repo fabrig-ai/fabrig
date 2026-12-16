@@ -52,6 +52,13 @@ pub enum Event {
     },
     /// The TUI's launchpad reads (client/tui/pages/launchpad.md, 2).
     Launchpad,
+    /// A change opened above the terminal’s current screen (client/tui/pages/change.md, 1).
+    OpenTerminalChange {
+        task: u64,
+        known: bool,
+    },
+    CloseTerminalChange,
+    TerminalChangeRefusalSeen,
     /// Whether the TUI's project list stands (client/tui/pages/launchpad.md, 7).
     Projects {
         open: bool,

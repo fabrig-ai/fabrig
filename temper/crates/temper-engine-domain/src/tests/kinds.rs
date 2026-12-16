@@ -871,6 +871,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         enforce: true,
         ci: false,
         up_to_date: true,
+        pull_request: true,
         gates: Box::new([crate::Gate { number: 1, blocking: true, freshness: crate::Freshness::Clean }]),
         approvals: Box::new([crate::Approval { role: 0, people: 1, freshness: crate::Freshness::Exact }]),
     }]);
@@ -899,6 +900,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
             enforce: true,
             ci: false,
             up_to_date: true,
+            pull_request: true,
             gates: Box::new([settings::RuleGate {
                 number: 1,
                 blocking: true,
@@ -912,7 +914,7 @@ fn a_worlds_rule_reaches_the_forge_as_a_default() {
         }),
     };
     assert_eq!(domain.forge.setting(1, 0, 1), Some(&expected));
-    assert_eq!(domain.forge.landing_rules(PROJECT).last().unwrap().rule, settings::stock_project_rule());
+    assert!(domain.forge.landing_rules(PROJECT).ends_with(&settings::Held::stock_project(PROJECT)));
     assert_eq!(
         domain.forge.setting(3, 0, 1),
         Some(&settings::SizedValue { size: CHARTER_BYTES, value: settings::Value::Charter(1) })

@@ -1657,6 +1657,9 @@ fn change_panel(w: World, task: u64) -> Option<temper_client_protocol_wire::v1::
     let mut head = [0; 32];
     head[..4].copy_from_slice(&head_prefix);
     Some(w::ChangePanel {
+        direct: false,
+        checks: None,
+        compare: None,
         wait: None,
         source: None,
         way: w::Way::Queue,

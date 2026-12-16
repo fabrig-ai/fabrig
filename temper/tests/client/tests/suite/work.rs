@@ -124,6 +124,7 @@ fn configuration(limits: &mut engine::Limits) -> engine::Config {
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([engine::Approval { role: 0, people: 1, freshness: engine::Freshness::Clean }]),
     };

@@ -53,6 +53,7 @@ pub struct NeedPrompt {
     /// As `need_line` says it.
     pub line: NeedLine,
     pub act: NeedAct,
+    pub change: Option<u64>,
     pub since: Option<Wall>,
     pub overdue: Option<Wall>,
     pub path: Option<Box<[u8]>>,
@@ -145,6 +146,7 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
                 mark,
                 line: need_line(root, need, w, budgets),
                 act,
+                change: change(root, *need),
                 since,
                 overdue,
                 path,
@@ -154,6 +156,53 @@ pub fn need_prompts(root: &Domain, w: &Words) -> Box<[NeedPrompt]> {
             .expect("needs fit");
     }
     prompts.into_boxed()
+}
+
+fn change(root: &Domain, need: Need<'_>) -> Option<u64> {
+    let project = root.pages().project()?;
+    if need.project() != Some(project) {
+        return None;
+    }
+    let forge = root.forge_number();
+    let card = match need {
+        Need::Approval(row) => return Some(row.task),
+        Need::Card(card) => card,
+        Need::Follow { .. } | Need::Stock(_) | Need::RoleFile(_) => return None,
+    };
+    if let Some(task) = card.document()
+        && task.project == project
+        && temper_client_domain::forge::change::is_task(task, forge)
+    {
+        return Some(task.chip.task);
+    }
+    if let Some(path) = needs::path(root, need) {
+        for node in &path.nodes {
+            if node.kind == temper_client_protocol_wire::v1::NeedNodeKind::Change {
+                return Some(node.task);
+            }
+        }
+    }
+    if let Some(c::ReadValue::Question(question)) = &card.page {
+        if temper_client_domain::forge::change::procedure(&question.task, forge) {
+            return Some(question.task.task);
+        }
+        if let Some(c::Requester::Task(asker)) = question.from
+            && let Some(task) = root.pages().inbox()?.card_asker(asker, Some(project))
+            && temper_client_domain::forge::change::is_task(task, forge)
+        {
+            return Some(asker);
+        }
+    }
+    if let Some(c::ReadValue::PersonTask(task)) = &card.page
+        && let c::TaskContractDocument::Approval { part, .. } = &task.contract
+        && part.connector == forge
+        && part.kind == c::PartKind::Procedure
+        && let c::PartKey::Number(change) = part.key
+        && task.requester == c::Requester::Task(change)
+    {
+        return Some(change);
+    }
+    None
 }
 
 fn role_file_target(row: &temper_client_domain::forge::approvals::RoleFileNeed) -> NeedTarget {

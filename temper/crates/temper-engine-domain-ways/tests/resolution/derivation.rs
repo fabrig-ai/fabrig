@@ -45,6 +45,7 @@ pub(super) fn floor() -> Inputs {
                 enforce: true,
                 ci: true,
                 up_to_date: true,
+                pull_request: true,
                 gates: Box::new([RuleGate { number: FLOOR_GATE, blocking: true, freshness: JudgeFreshness::Clean }]),
                 approvals: Box::default(),
             },
@@ -111,7 +112,7 @@ fn recorded_stock_ways_follow_the_same_stops_as_templates() {
         let stock = stock(way);
         let work = resolve(&room.input(&stock.name, &WorkValues::EMPTY), &stock).expect("stock way resolves");
         let mut inputs = floor();
-        inputs.rules = Box::new([Held::stock_project(PROJECT_NUMBER)]);
+        inputs.rules = Box::new(Held::stock_project(PROJECT_NUMBER));
         let path = drawn(&work, inputs.clone());
         let template = derive(&Inputs { start, ..inputs });
         let ordinary = path.stops.iter().filter(|stop| stop.step != Step::Review);
@@ -143,11 +144,11 @@ fn the_preview_shows_the_named_review_and_any_explicit_floor_review() {
         (false, false, true, &[opens(b"review")][..]),
     ] {
         let mut inputs = floor();
-        let home = Held::stock_project(PROJECT_NUMBER);
+        let [main, goal] = Held::stock_project(PROJECT_NUMBER);
         if deployment {
-            inputs.rules = Box::new([Held { scope: 0, ..inputs.rules[0].clone() }, home]);
+            inputs.rules = Box::new([Held { scope: 0, ..inputs.rules[0].clone() }, main, goal]);
         } else if !home_review {
-            inputs.rules = Box::new([home]);
+            inputs.rules = Box::new([main, goal]);
         }
         if check {
             let repository = inputs.repository.as_mut().unwrap();

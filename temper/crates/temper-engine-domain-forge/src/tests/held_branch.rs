@@ -983,6 +983,7 @@ fn a_landing_changes_repair_writes_the_goal_branch_under_its_goals_hold() {
                 change::Delegate::Produce
                 | change::Delegate::Close
                 | change::Delegate::Head { .. }
+                | change::Delegate::Land { .. }
                 | change::Delegate::Finish
                 | change::Delegate::Gate { .. } => {
                     unreachable!("repair or resolution")

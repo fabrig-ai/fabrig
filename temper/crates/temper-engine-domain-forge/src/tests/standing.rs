@@ -25,6 +25,7 @@ pub(crate) fn rule() -> LandingRule {
         enforce: true,
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }
@@ -188,7 +189,7 @@ fn landing(d: &mut Domain) {
         left: None,
         change: CHANGE,
         repository: policy::Repository { forge: REPO.forge, repository: REPO.repository },
-        pull: 1,
+        pull: Some(1),
         head: Some(HEAD),
         base: Some(fixtures::BASE),
         candidate: Some(HEAD),
@@ -197,6 +198,8 @@ fn landing(d: &mut Domain) {
         landed: None,
     };
     let row = LandingRow {
+        direct: false,
+        push: None,
         formed: None,
         read_hold: None,
         gate_hold: None,
@@ -476,7 +479,10 @@ fn a_project_branch_rule_covers_repositories_adopted_after_it() {
             assert_eq!(gate.number, 2);
             assert!(gate.blocking);
         }
-        assert_eq!(d.held_requires(repository, branch, Touched::UNKNOWN), Requires { ci: true, up_to_date: !covered });
+        assert_eq!(
+            d.held_requires(repository, branch, Touched::UNKNOWN),
+            Requires { ci: true, up_to_date: !covered, pull_request: true }
+        );
     }
 }
 
@@ -584,14 +590,14 @@ fn held_requires_reads_the_held_rules() {
     let mut d = domain();
     keep_home(&mut d, 5, UNMATCHED_RULE);
     let repository = adopted();
-    let both = Requires { ci: true, up_to_date: true };
+    let both = Requires { ci: true, up_to_date: true, pull_request: true };
     assert_eq!(d.held_requires(&repository, b"main", Touched::UNKNOWN), both);
     let mut required = rule();
     required.pattern.last = GateLast::Open(Box::from(b"temper".as_slice()));
     keep(&mut d, 0, 1, required.clone());
     assert_eq!(
         d.held_requires(&repository, b"temper/1/g1", Touched::UNKNOWN),
-        Requires { ci: false, up_to_date: false }
+        Requires { ci: false, up_to_date: false, pull_request: true }
     );
     assert_eq!(d.held_requires(&repository, b"main", Touched::UNKNOWN), both);
     required.enforce = false;
@@ -603,7 +609,7 @@ fn held_requires_reads_the_held_rules() {
     keep(&mut d, 6, 1, project.clone());
     assert_eq!(
         d.held_requires(&repository, b"temper/1/g1", Touched::UNKNOWN),
-        Requires { ci: true, up_to_date: false }
+        Requires { ci: true, up_to_date: false, pull_request: true }
     );
     keep(&mut d, 5, 1, project);
     assert_eq!(d.held_requires(&repository, b"temper/1/g1", Touched::UNKNOWN), both);
@@ -1095,14 +1101,17 @@ fn stored_sets_cover_every_change_of_the_branch() {
             );
         }
         assert_eq!(d.held_gates(&LIMITS, &adopted(), b"main", touched).unwrap().len(), 1);
-        assert_eq!(d.requires(&adopted(), b"main", touched), Requires { ci: false, up_to_date: true });
+        assert_eq!(
+            d.requires(&adopted(), b"main", touched),
+            Requires { ci: false, up_to_date: true, pull_request: true }
+        );
         let mut rules = d.landing_rules(5);
         for held in &mut rules {
             held.rule.up_to_date = false;
         }
         assert_eq!(
             crate::settings::requires(&rules, &adopted(), b"main", touched),
-            Requires { ci: false, up_to_date: false },
+            Requires { ci: false, up_to_date: false, pull_request: true },
             "the stored rule covers, whatever the paths"
         );
         let row = d.changes.get_mut(&CHANGE).expect("change");

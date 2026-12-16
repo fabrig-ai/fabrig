@@ -364,6 +364,7 @@ fn outputs(
             | Request::ProjectAfter { .. }
             | Request::ProjectionFailed { .. }
             | Request::OwnerApproval { .. }
+            | Request::RuleApproval { .. }
             | Request::WithdrawOwnerAsk { .. }
             | Request::Reviewed { .. }
             | Request::ReplayJudgement { .. }

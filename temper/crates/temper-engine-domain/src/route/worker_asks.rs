@@ -89,7 +89,19 @@ pub(super) fn take_up(
     let attempt = asking.attempt.raw();
     let turn = Attempt { task: asking.run.raw(), attempt };
     let answer = match *ask {
-        Ask::Admit { tag, branch, expected, commit, copy, goals, documents, documents_parent, claims } => {
+        Ask::Admit {
+            tag,
+            branch,
+            expected,
+            commit,
+            copy,
+            goals,
+            documents,
+            documents_parent,
+            claims,
+            merge_base,
+            finish_hook,
+        } => {
             forge_route::push_admission::ask(
                 domain,
                 env,
@@ -100,11 +112,12 @@ pub(super) fn take_up(
                 &branch,
                 expected,
                 commit,
-                copy,
+                *copy,
                 goals,
                 documents,
                 documents_parent,
                 claims,
+                (merge_base, finish_hook),
                 workspace,
             );
             return;

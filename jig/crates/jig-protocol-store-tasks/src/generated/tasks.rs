@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x09, 0x74, 0x46, 0x77, 0x4f, 0x53, 0x2b, 0x21, 0xf5, 0x61, 0x23, 0x9f, 0x04, 0xe9, 0x24, 0x6e, 0x9d, 0x8b, 0xb0,
-    0xcf, 0x8b, 0x19, 0x1e, 0x09, 0xc7, 0x40, 0x17, 0x32, 0xa1, 0x42, 0x0d, 0xb3,
+    0x45, 0x0e, 0xcc, 0xb4, 0x79, 0x38, 0x75, 0x1a, 0x4b, 0x91, 0x93, 0xf1, 0x3d, 0x85, 0x26, 0x4a, 0x0d, 0x22, 0xca,
+    0x22, 0xd1, 0xc9, 0x4e, 0x5c, 0x3b, 0xb0, 0xe8, 0x84, 0x83, 0x58, 0xdb, 0x81,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -52,6 +52,7 @@ pub struct Limits {
     pub recipe_delegates: u32,
     pub recipe_gathers_some: u32,
     pub recipe_parameters: u32,
+    pub recipe_kinds: u32,
     pub work_origin_title: u32,
     pub recipes_name: u32,
     pub recipes_shown: u32,
@@ -233,6 +234,7 @@ pub const CEILINGS: Limits = Limits {
     recipe_delegates: 8,
     recipe_gathers_some: 32,
     recipe_parameters: 64,
+    recipe_kinds: 4,
     work_origin_title: 256,
     recipes_name: 32,
     recipes_shown: 120,
@@ -414,6 +416,7 @@ pub const LIMIT_NAMES: &[&str] = &[
     "recipe_delegates",
     "recipe_gathers_some",
     "recipe_parameters",
+    "recipe_kinds",
     "work_origin_title",
     "recipes_name",
     "recipes_shown",
@@ -599,6 +602,7 @@ impl Limits {
             self.recipe_delegates,
             self.recipe_gathers_some,
             self.recipe_parameters,
+            self.recipe_kinds,
             self.work_origin_title,
             self.recipes_name,
             self.recipes_shown,
@@ -785,6 +789,7 @@ impl Limits {
             recipe_delegates: self.recipe_delegates.min(most),
             recipe_gathers_some: self.recipe_gathers_some.min(most),
             recipe_parameters: self.recipe_parameters.min(most),
+            recipe_kinds: self.recipe_kinds.min(most),
             work_origin_title: self.work_origin_title.min(most),
             recipes_name: self.recipes_name.min(most),
             recipes_shown: self.recipes_shown.min(most),
@@ -979,6 +984,7 @@ const LIMIT_PATHS: &[Path] = &[
     paths::RECIPE_DELEGATES,
     paths::RECIPE_GATHERS,
     paths::RECIPE_PARAMETERS,
+    paths::RECIPE_KINDS,
     paths::WORK_ORIGIN_TITLE,
     paths::RECIPES_NAME,
     paths::RECIPES_SHOWN,
@@ -1415,6 +1421,7 @@ pub mod paths {
     pub const RECIPE_DELEGATES: Path = Path::new("Recipe.delegates");
     pub const RECIPE_GATHERS: Path = Path::new("Recipe.gathers");
     pub const RECIPE_PARAMETERS: Path = Path::new("Recipe.parameters");
+    pub const RECIPE_KINDS: Path = Path::new("Recipe.kinds");
     pub const RECIPE_TAIL: Path = Path::new("Recipe (tail)");
     pub const WORK_ORIGIN_TASK: Path = Path::new("WorkOrigin.task");
     pub const WORK_ORIGIN_PARTY: Path = Path::new("WorkOrigin.party");
@@ -8373,6 +8380,7 @@ pub struct Recipe {
     pub delegates: List<RecipeEdge>,
     pub gathers: Option<Box<[u8]>>,
     pub parameters: List<Parameter>,
+    pub kinds: List<u16>,
 }
 
 // Record: Recipe.
@@ -8386,11 +8394,13 @@ impl Recipe {
         skein_codec::bounds::Node::Option { item: 4 },
         skein_codec::bounds::Node::Named("Parameter"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipe_parameters), item: 6, size: size_of::<Parameter>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7] },
+        skein_codec::bounds::Node::Scalar(2),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, recipe_kinds), item: 8, size: size_of::<u16>() },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5, 7, 9] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 174;
+    pub const ENCODED_AT_ZERO: u64 = 178;
 }
 
 impl Record for Recipe {
@@ -8420,6 +8430,7 @@ impl Record for Recipe {
         field::write(field::Sequence { limit: limits.recipe_delegates.min(CEILINGS.recipe_delegates), minimum: 5, item: field::Nested }, &self.delegates, limits, out, paths::RECIPE_DELEGATES)?;
         field::write(field::Optional { item: field::Bytes { limit: limits.recipe_gathers_some.min(CEILINGS.recipe_gathers_some) } }, &self.gathers, limits, out, paths::RECIPE_GATHERS)?;
         field::write(field::Sequence { limit: limits.recipe_parameters.min(CEILINGS.recipe_parameters), minimum: 9, item: field::Nested }, &self.parameters, limits, out, paths::RECIPE_PARAMETERS)?;
+        field::write(field::Sequence { limit: limits.recipe_kinds.min(CEILINGS.recipe_kinds), minimum: 2, item: field::U16 }, &self.kinds, limits, out, paths::RECIPE_KINDS)?;
         Ok(())
     }
 
@@ -8430,6 +8441,7 @@ impl Record for Recipe {
             delegates: field::read(field::Sequence { limit: limits.recipe_delegates.min(CEILINGS.recipe_delegates), minimum: 5, item: field::Nested }, limits, reader, paths::RECIPE_DELEGATES)?,
             gathers: field::read(field::Optional { item: field::Bytes { limit: limits.recipe_gathers_some.min(CEILINGS.recipe_gathers_some) } }, limits, reader, paths::RECIPE_GATHERS)?,
             parameters: field::read(field::Sequence { limit: limits.recipe_parameters.min(CEILINGS.recipe_parameters), minimum: 9, item: field::Nested }, limits, reader, paths::RECIPE_PARAMETERS)?,
+            kinds: field::read(field::Sequence { limit: limits.recipe_kinds.min(CEILINGS.recipe_kinds), minimum: 2, item: field::U16 }, limits, reader, paths::RECIPE_KINDS)?,
         })
     }
 }
@@ -8551,7 +8563,7 @@ impl Record for Recipes {
         field::write(field::Bytes { limit: limits.recipes_source.min(CEILINGS.recipes_source) }, &self.source, limits, out, paths::RECIPES_SOURCE)?;
         field::write(field::U64, &self.revision, limits, out, paths::RECIPES_REVISION)?;
         field::write(field::Sequence { limit: limits.recipes_parameters.min(CEILINGS.recipes_parameters), minimum: 9, item: field::Nested }, &self.parameters, limits, out, paths::RECIPES_PARAMETERS)?;
-        field::write(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 42, item: field::Nested }, &self.recipes, limits, out, paths::RECIPES_RECIPES)?;
+        field::write(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 46, item: field::Nested }, &self.recipes, limits, out, paths::RECIPES_RECIPES)?;
         field::write(field::Optional { item: field::Nested }, &self.origin, limits, out, paths::RECIPES_ORIGIN)?;
         Ok(())
     }
@@ -8563,7 +8575,7 @@ impl Record for Recipes {
             source: field::read(field::Bytes { limit: limits.recipes_source.min(CEILINGS.recipes_source) }, limits, reader, paths::RECIPES_SOURCE)?,
             revision: field::read(field::U64, limits, reader, paths::RECIPES_REVISION)?,
             parameters: field::read(field::Sequence { limit: limits.recipes_parameters.min(CEILINGS.recipes_parameters), minimum: 9, item: field::Nested }, limits, reader, paths::RECIPES_PARAMETERS)?,
-            recipes: field::read(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 42, item: field::Nested }, limits, reader, paths::RECIPES_RECIPES)?,
+            recipes: field::read(field::Sequence { limit: limits.recipes_recipes.min(CEILINGS.recipes_recipes), minimum: 46, item: field::Nested }, limits, reader, paths::RECIPES_RECIPES)?,
             origin: field::read(field::Optional { item: field::Nested }, limits, reader, paths::RECIPES_ORIGIN)?,
         })
     }
@@ -29378,6 +29390,7 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.recipe_delegates,
     CEILINGS.recipe_gathers_some,
     CEILINGS.recipe_parameters,
+    CEILINGS.recipe_kinds,
     CEILINGS.work_origin_title,
     CEILINGS.recipes_name,
     CEILINGS.recipes_shown,

@@ -377,9 +377,9 @@ impl World {
         if let Some(scenario) = f.other_merge_exclusion {
             use temper_engine_domain_forge_change::State;
             let mut members = forge.inspection_landings().iter().flat_map(|(_, row)| row.landing.members.iter());
-            if members.clone().any(|member| member.pull == number && !member.recorded)
+            if members.clone().any(|member| member.pull == Some(number) && !member.recorded)
                 || (matches!(row.change.state, State::Ready { .. } | State::Queued { .. })
-                    && !members.any(|member| member.pull == number && member.recorded))
+                    && !members.any(|member| member.pull == Some(number) && member.recorded))
             {
                 f.ledger.leave_out(scenario, kind, self.env.now);
                 return;
@@ -814,7 +814,7 @@ impl World {
                         || matches!(self.store.rows.get(&Key::Forge(ForgeKey::Landing(row.number))),
                             Some(engine::Record::Forge { row: forge })
                                 if matches!(forge.as_ref(), Stored::Landing(landing)
-                                    if landing.landing.members.iter().any(|m| m.pull == number)));
+                                    if landing.landing.members.iter().any(|m| m.pull == Some(number))));
                     affected.then_some((row.number, row.revisions.hold))
                 });
             if let Some((task, revision)) = held {

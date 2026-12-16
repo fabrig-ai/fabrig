@@ -33,6 +33,8 @@ comparison's paths, which the forge lists only up to a bound.
   - the base's tip, where the head contains it: the step's comparison
     says `behind` 0 (`skein/docs/design/forge/vocabulary.md`, 1.3), or the change
     is up to date;
+  - the merge base the head's delivery read, where the change keeps one
+    at that head (`change/direct.md`, 7);
   - the comparison's `base`, where the forge's comparison names it
     (GitHub's);
   - the pull request's `merge_base` at that head, where the forge's pull

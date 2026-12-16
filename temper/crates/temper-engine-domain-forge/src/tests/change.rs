@@ -3900,6 +3900,55 @@ fn capacity_retries_spend_the_gathers_original_stall_deadline() {
 }
 
 #[test]
+fn a_producer_keeps_the_finish_check_and_base_of_its_admitted_head() {
+    use temper_engine_domain_forge_change as c;
+    for (finish_hook, finish) in [(true, FinishCheck::Passed), (false, FinishCheck::NoHook)] {
+        let mut d = delegate_waiting(c::State::Producing { requested: true }, c::Delegate::Produce);
+        let name = run_branch(b"51");
+        let child = 52;
+        let attempt = 1;
+        outputs(&mut d, Event::Hold { entry: 0, task: fixtures::CHANGE, resource: name.clone(), from: None });
+        outputs(
+            &mut d,
+            Event::Claim {
+                task: child,
+                attempt,
+                writes: Box::new([name.clone()]),
+                designs: Box::new([]),
+                holders: Box::new([fixtures::CHANGE]),
+            },
+        );
+        let head = [9; 32];
+        let merge_base = [8; 32];
+        d.admit_worker_push(
+            &env(),
+            &name,
+            Some(fixtures::HEAD),
+            head,
+            Sender::Attempt { task: child, attempt },
+            CopyPush::default(),
+            Some(writes::DeliveryFacts { merge_base, finish_hook }),
+            &mut Queue::uncapped(),
+        )
+        .expect("admitted proposed head");
+        assert_eq!(d.change(fixtures::CHANGE).unwrap().checks, None, "admission alone has not delivered");
+        let requests =
+            outputs(&mut d, Event::Answered { task: child, attempt, pushed: Box::new([(name, head, true)]) });
+        let expected = Some(HeadChecks { head, finish, base: Some(merge_base) });
+        let row = d.change(fixtures::CHANGE).unwrap();
+        assert_eq!(row.change.last_head, Some(head));
+        assert_eq!(row.checks, expected);
+        let mut saved = false;
+        for request in &requests {
+            if let Request::Save { record: Stored::ChangeHot(hot), .. } = request {
+                saved |= hot.checks == expected;
+            }
+        }
+        assert!(saved, "the decision saves the new evidence");
+    }
+}
+
+#[test]
 fn a_repair_claiming_during_a_change_read_keeps_its_own_delivery() {
     use skein_forge::api::{Answer, Op, Read};
     use temper_engine_domain_forge_change as c;
@@ -4084,7 +4133,12 @@ fn a_changes_raised_lines_survive_restoring_its_saved_parts() {
 #[test]
 fn change_parts_restore_in_either_order_without_saves_and_orphans_name_the_present_part() {
     for cold_first in [true, false] {
-        let row = fixtures::opening_row();
+        let mut row = fixtures::opening_row();
+        row.checks = Some(HeadChecks {
+            head: row.change.last_head.expect("opening head"),
+            finish: FinishCheck::Passed,
+            base: Some(fixtures::BASE),
+        });
         let (cold, hot) = row.clone().split();
         let parts = [Stored::ChangeCold(Box::new(cold)), Stored::ChangeHot(Box::new(hot))];
         let mut d = domain();

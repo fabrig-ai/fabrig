@@ -75,6 +75,8 @@ fn render_rule(value: &w::LandingRule, out: &mut Encoder) {
     out.boolean(value.ci);
     out.key(b"up_to_date");
     out.boolean(value.up_to_date);
+    out.key(b"pull_request");
+    out.boolean(value.pull_request);
     out.key(b"gates");
     out.array_start();
     for gate in &value.gates {

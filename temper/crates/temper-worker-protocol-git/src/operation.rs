@@ -689,6 +689,7 @@ impl Operation {
             Command::Copy(crate::copies::Command::HookLink { hook, .. }) => {
                 if child.dropped > 0 && child.exited == Some(kernel::Exit::Code(0)) {
                     return Next::End(git::Done::FinishHook {
+                        present: true,
                         finish: checkout::FinishHook::Other,
                         hook: Some(hook.clone()),
                     });
@@ -940,8 +941,8 @@ impl Operation {
                     },
                     listing: if let Command::Contents(Contents::Missing { previous, .. }) = self.command {
                         Some(Box::new(Listing::Missing(contents::Listing::new(previous))))
-                    } else if let Command::History(History::Batch { count, .. }) = &self.command {
-                        Some(Box::new(Listing::Messages(history::Stream::new(*count))))
+                    } else if let Command::History(History::Batch { base, count, .. }) = &self.command {
+                        Some(Box::new(Listing::Messages(history::Stream::new(*base, *count))))
                     } else {
                         None
                     },

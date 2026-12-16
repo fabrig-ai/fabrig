@@ -42,6 +42,7 @@ fn work(world: &mut World) -> u64 {
             },
             delegates: Box::new([]),
             gathers: None,
+            kinds: Box::new([]),
             parameters: Box::new([]),
         }]),
     };
@@ -237,6 +238,7 @@ pub(super) fn party_recipe(name: &[u8], member: &jig::ops::party::Member) -> tas
         },
         delegates: Box::new([]),
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

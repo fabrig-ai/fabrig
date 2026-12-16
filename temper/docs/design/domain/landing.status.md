@@ -1,6 +1,6 @@
 # landing: status
 
-2026-12-08. Where temper's code lags or departs from [landing.md](landing.md).
+2026-12-15. Where temper's code lags or departs from [landing.md](landing.md).
 
 
 
@@ -21,5 +21,3 @@ each follows, as the forge holds them (`forge/change/branch-path.md`).
   11, 16: GitHub's turn, its
   ref fast-forwarded (kind 19), a squashed member's pull request closed
   there, and its stories on the fake GitHub. 14: `repository receipts`.
-
-

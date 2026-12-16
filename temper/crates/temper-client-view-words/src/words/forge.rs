@@ -32,6 +32,7 @@ pub fn capacity(words: &Words) -> Option<u32> {
         .book()
         .capacity(id(words::ChangeWord::Pull, words.connector))?
         .max(words.book().capacity(id(words::ChangeWord::NoPull, words.connector))?)
+        .max(words.book().capacity(id(words::ChangeWord::DirectNoPull, words.connector))?)
         .checked_add(words.book().capacity(id(words::ChangeWord::Repository, words.connector))?)?;
     let bounds = words
         .book()
@@ -40,7 +41,10 @@ pub fn capacity(words: &Words) -> Option<u32> {
         .checked_add(words.book().capacity(id(words::ChangeWord::Updates, words.connector))?)?
         .checked_add(words.book().capacity(id(words::ChangeWord::Separator, words.connector))?.checked_mul(2)?)?;
     // A full supplied external address and its label must fit every view preset.
-    let external = temper_client_domain::forge::change::ADDRESS_BYTES
-        .checked_add(words.book().capacity(id(words::ChangeWord::View, words.connector))?)?;
+    let link = words
+        .book()
+        .capacity(id(words::ChangeWord::View, words.connector))?
+        .max(words.book().capacity(id(words::ChangeWord::ViewChanges, words.connector))?);
+    let external = temper_client_domain::forge::change::ADDRESS_BYTES.checked_add(link)?;
     Some(most.max(pull).max(bounds).max(external))
 }

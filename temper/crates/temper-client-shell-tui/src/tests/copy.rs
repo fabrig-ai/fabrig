@@ -14,6 +14,30 @@ fn copy_host() -> (Host, u64) {
     (host, copy)
 }
 
+#[test]
+fn escape_from_a_change_restores_the_copy_composer_caret() {
+    let (mut host, watch) = copy_host();
+    let mut answer = copy(&[]);
+    answer.change = Some(f::CopyChange { task: 15, state: b"landing".as_slice().into(), applying_repair: None });
+    let duties = copy_delivery(&mut host, watch, &answer);
+    admit(&mut host, duties);
+    typed(&mut host, b"draft in the chat");
+    host.frame();
+    host.focus.caret = 5;
+    let open = temper_client_tui::command_for_input(&host.root, host.state(), host.view.words(), b"/change")
+        .expect("copy change");
+    give(&mut host, open);
+    assert!(text(&mut host).contains("Reading the change…"));
+    assert_eq!(host.root.terminal_change(), Some(15));
+    assert_eq!(host.event_of(&Key::Escape), Some(Event::CloseChange));
+    host.report(Report::Key(Key::Escape));
+    assert_eq!(host.root.terminal_change(), None);
+    host.frame();
+    assert_eq!(host.words(), b"draft in the chat");
+    assert_eq!(host.focus.caret, 5);
+    assert_eq!(host.focus.node, host.view.box_node());
+}
+
 pub(super) fn composing_copy_host() -> Host {
     composing_copy_with_files(&[])
 }

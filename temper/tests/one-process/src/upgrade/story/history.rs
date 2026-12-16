@@ -320,6 +320,7 @@ fn stock_release(
         [
             Executor::Charter(17),
             Executor::Job(5),
+            Executor::Job(temper_engine_domain_forge::LAND_KIND),
             Executor::Job(6),
             Executor::Job(7),
             Executor::Procedure(8),
@@ -652,22 +653,20 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
     }
     let job = |kind| wire::Executor::Job(wire::ExecutorJob { kind });
     let mut next = kinds.to_vec();
-    for (index, executor) in [
-        wire::Executor::Charter(wire::ExecutorCharter { value: 17 }),
-        job(5),
-        job(6),
-        job(7),
-        wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }),
-        job(8),
-        wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }),
-        job(9),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+    for (executor, kept) in [
+        (wire::Executor::Charter(wire::ExecutorCharter { value: 17 }), true),
+        (job(5), true),
+        (job(temper_engine_domain_forge::LAND_KIND), false),
+        (job(6), true),
+        (job(7), true),
+        (wire::Executor::Procedure(wire::ExecutorProcedure { value: 8 }), false),
+        (job(8), false),
+        (wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }), false),
+        (job(9), false),
+    ] {
         let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
         let present = held.contains(&piece.as_ref());
-        assert_eq!(present, index < 4, "the kept project holds the earlier executors but not Save or trials");
+        assert_eq!(present, kept, "the kept project does not have land, Save or trials");
         if !present {
             let len = u32::try_from(piece.len()).expect("executor length");
             next.extend_from_slice(&len.to_be_bytes());
@@ -696,8 +695,14 @@ fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
                 missing.extend([procedure, job]);
             }
         }
-        let next = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
-        *kinds = skein_lib::List::from_boxed(next);
+        let mut next: Vec<_> = old[..at].iter().cloned().chain(missing).chain(old[at..].iter().cloned()).collect();
+        let job = |kind| wire::Executor::Job(wire::ExecutorJob { kind });
+        let land = job(temper_engine_domain_forge::LAND_KIND);
+        if !next.contains(&land) {
+            let finish = next.iter().position(|kind| *kind == job(5)).expect("the kept default holds finish");
+            next.insert(finish + 1, land);
+        }
+        *kinds = skein_lib::List::from_boxed(next.into_boxed_slice());
     }
     let subscribe = jig_domain_core::ToolFamilies::JIG.subscribe.0;
     match value {

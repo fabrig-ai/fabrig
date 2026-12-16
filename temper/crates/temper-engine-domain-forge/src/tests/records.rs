@@ -242,6 +242,7 @@ pub(super) fn setting_rule() -> setting::LandingRule {
         enforce: true,
         ci: true,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([setting::RuleGate { number: 2, blocking: true, freshness: JudgeFreshness::Exact }]),
         approvals: Box::new([setting::RuleApproval { role: 1, people: 2, freshness: JudgeFreshness::Clean }]),
     }

@@ -180,7 +180,7 @@ pub(super) fn world_with_forge(forge: ForgeStand, seed: &Seed) -> World {
 }
 
 pub(super) fn world_with_adoption(
-    mut forge: ForgeStand,
+    forge: ForgeStand,
     seed: &Seed,
     adoption: forge::Adoption,
     restore_page_rows: Option<u32>,
@@ -200,6 +200,16 @@ pub(super) fn world_with_adoption(
     } else {
         starting::unadopted()
     };
+    world_with_source(forge, seed, adoption, restore_page_rows, source)
+}
+
+fn world_with_source(
+    mut forge: ForgeStand,
+    seed: &Seed,
+    adoption: forge::Adoption,
+    restore_page_rows: Option<u32>,
+    source: temper_engine_domain_world::forge_routes::World,
+) -> World {
     let mut config = source.restart_configuration();
     let mut limits = source.env.limits;
     drop(source);
@@ -1129,15 +1139,62 @@ fn give_inner_change_a_review(world: &mut World) {
     *text = write_change(&inner);
 }
 
+fn land_reviewed_patch(driver: &mut Driver, task: u64, branch: &[u8], tip: api::Commit) {
+    use skein_fake_forge_domain as fake;
+    use temper_protocol_worker_wire::v1::{self as wire, Record as _};
+
+    let (channel, job, repository) = driver
+        .delivered
+        .iter()
+        .find_map(|delivery| match delivery {
+            Delivery::AssignedJob { channel, job, workspace: Some(workspace) } if job.kind.0 == forge::LAND_KIND => {
+                let [repository] = workspace.repositories.as_ref() else { panic!("one land checkout") };
+                Some((*channel, job, repository.clone()))
+            }
+            _ => None,
+        })
+        .expect("the reviewed direct change requests the land job");
+    let request = forge::jobs::land_request(&job.spec).expect("land request");
+    assert_eq!((request.branch.as_ref(), request.tip), (branch, tip));
+    let wire::Land::Member(member) = request.land else { panic!("the land job takes the member") };
+    assert_eq!((member.change, member.combine), (task, wire::LandCombine::Squash));
+    let (peer, env) = driver.forge.as_mut().expect("playground forge").laying();
+    let tip = fake::commit_count(&tip).expect("fake goal tip");
+    let head = fake::commit_count(&member.head).expect("fake reviewed head");
+    let files = temper_engine_forge_world::landings::stack_files(peer, tip, head, env.limits.limits.commits);
+    let commit = fake::commit_tree(peer, &env.limits, Some(tip), None, files, &member.squash).expect("landed tree");
+    let attempt = (channel, job.run.raw(), job.attempt.raw());
+    super::tours::push(driver, attempt, &repository, Some(tip), commit);
+    let answer = wire::LandAnswer::Landed(wire::Commit { commit: fake::commit_bytes(commit) });
+    let event = driver.protocol.answer_job(
+        attempt.0,
+        attempt.1,
+        attempt.2,
+        jig_domain_host::JobEnding::Finished {
+            result: answer.encode(&wire::CEILINGS).expect("land result"),
+            work: jig_domain_host::Work { left: None, saved: None },
+        },
+    );
+    driver.send(event);
+    driver.settle();
+}
+
 #[test]
 fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     use super::{arrival, history};
+    use temper_engine_domain_world::forge_routes::{StoryLimits, World, box_limits};
 
     const PATCH: &[u8] = b"Keep both offline edits and flag conflicts";
     const PATCH_FILE: &[u8] = b"offline-merges"; // Disjoint from cursor's pending edit to board.
     const WORKER_SLOTS: u32 = 4; // Goal, chat, implementer and reviewer.
     let seed = small_seed();
-    let mut world = ordinary_world(&seed);
+    let source = World::configured_stock_limits_with(
+        &starting::stock_defaults(),
+        &stock::box_model(),
+        &box_limits(),
+        StoryLimits { land_job: true, ..StoryLimits::default() },
+    );
+    let mut world = world_with_source(ordinary_peer(), &seed, fixtures::adoption(1), None, source);
     use_stock_landing_rules(&mut world);
     give_inner_change_a_review(&mut world);
     let (mut driver, numbers) = open(lay(world, &seed));
@@ -1146,7 +1203,12 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     let presence = task(&numbers, PRESENCE);
     driver.sign_in();
     driver.settle();
-    history::connect_worker(&mut driver, WORKER_SLOTS);
+    history::connect_worker_with_jobs(
+        &mut driver,
+        WORKER_SLOTS,
+        Duration::from_secs(60),
+        Box::new([temper_engine_service_vocabulary::limits::land_bound()]),
+    );
     assert!(!driver.delivered.iter().any(|out| matches!(out, Delivery::Assigned { .. })));
 
     let [credit] = driver.task(merge).expect("asking goal").questions.as_ref() else {
@@ -1174,11 +1236,13 @@ fn answering_the_laid_question_lands_its_goal_and_runs_its_dependent() {
     let repository = row.repository;
     let branch = row.base.clone();
     assert_ne!(branch.as_ref(), MAIN);
+    assert!(row.direct);
     let main = main_tip(&mut driver, repository);
     let before = branch_tip(&mut driver, repository, &branch);
     arrival::produce_file(&mut driver, inner, PATCH, PATCH_FILE, api::Check::Passed);
     assert_eq!(branch_tip(&mut driver, repository, &branch), before, "the patch waits for review");
     arrival::approve(&mut driver, inner);
+    land_reviewed_patch(&mut driver, inner, &branch, before);
     let tip = branch_tip(&mut driver, repository, &branch);
     assert_landing(&driver, repository, &branch, tip, inner);
     assert_eq!(main_tip(&mut driver, repository), main);

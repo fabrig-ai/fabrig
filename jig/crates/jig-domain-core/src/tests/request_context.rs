@@ -40,6 +40,7 @@ pub(super) fn recipe(
         },
         delegates,
         gathers: None,
+        kinds: Box::new([]),
         parameters: Box::new([]),
     }
 }

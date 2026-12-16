@@ -34,6 +34,7 @@ fn pushed_change_with_resolutions(conflict: bool, resolutions: Option<u32>) -> (
         },
         ci: false,
         up_to_date: false,
+        pull_request: true,
         gates: Box::new([]),
         approvals: Box::new([]),
     }]));

@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0x5d, 0xe0, 0xa9, 0xaf, 0x51, 0xcf, 0x51, 0xaa, 0x1c, 0x3e, 0x02, 0xda, 0x36, 0x3e, 0x94, 0x6b, 0xd9, 0x43, 0xc8,
-    0x36, 0x5c, 0x38, 0x7c, 0x5e, 0x80, 0x72, 0x36, 0x61, 0x17, 0x30, 0xb0, 0x6d,
+    0xea, 0x4a, 0xba, 0xee, 0x98, 0x5c, 0x06, 0xd9, 0x42, 0x4f, 0xc8, 0x0f, 0xd8, 0xc5, 0x1b, 0xd3, 0x6d, 0x5a, 0x17,
+    0x05, 0x38, 0x0f, 0xbb, 0x8f, 0xd7, 0x23, 0x06, 0xcd, 0x0d, 0x6f, 0xd1, 0x75,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -464,6 +464,9 @@ pub struct Limits {
     pub questions_open: u32,
     pub approval_counted: u32,
     pub panel_source_branch: u32,
+    pub compare_address: u32,
+    pub compare_files: u32,
+    pub compare_files_item: u32,
     pub change_panel_owner: u32,
     pub change_panel_name: u32,
     pub change_panel_branch: u32,
@@ -1005,6 +1008,9 @@ pub const CEILINGS: Limits = Limits {
     questions_open: 8,
     approval_counted: 256,
     panel_source_branch: 1_024,
+    compare_address: 2_048,
+    compare_files: 1_024,
+    compare_files_item: 1_048_576,
     change_panel_owner: 1_024,
     change_panel_name: 1_024,
     change_panel_branch: 1_024,
@@ -1546,6 +1552,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "questions_open",
     "approval_counted",
     "panel_source_branch",
+    "compare_address",
+    "compare_files",
+    "compare_files_item",
     "change_panel_owner",
     "change_panel_name",
     "change_panel_branch",
@@ -2091,6 +2100,9 @@ impl Limits {
             self.questions_open,
             self.approval_counted,
             self.panel_source_branch,
+            self.compare_address,
+            self.compare_files,
+            self.compare_files_item,
             self.change_panel_owner,
             self.change_panel_name,
             self.change_panel_branch,
@@ -2637,6 +2649,9 @@ impl Limits {
             questions_open: self.questions_open.min(most),
             approval_counted: self.approval_counted.min(most),
             panel_source_branch: self.panel_source_branch.min(most),
+            compare_address: self.compare_address.min(most),
+            compare_files: self.compare_files.min(most),
+            compare_files_item: self.compare_files_item.min(most),
             change_panel_owner: self.change_panel_owner.min(most),
             change_panel_name: self.change_panel_name.min(most),
             change_panel_branch: self.change_panel_branch.min(most),
@@ -3191,6 +3206,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::QUESTIONS_OPEN,
     paths::APPROVAL_COUNTED,
     paths::PANEL_SOURCE_BRANCH,
+    paths::COMPARE_ADDRESS,
+    paths::COMPARE_FILES,
+    paths::COMPARE_FILES,
     paths::CHANGE_PANEL_OWNER,
     paths::CHANGE_PANEL_NAME,
     paths::CHANGE_PANEL_BRANCH,
@@ -5329,6 +5347,16 @@ pub mod paths {
     pub const PANEL_SOURCE_AT: Path = Path::new("PanelSource.at");
     pub const PANEL_SOURCE_KEPT: Path = Path::new("PanelSource.kept");
     pub const PANEL_SOURCE_TAIL: Path = Path::new("PanelSource (tail)");
+    pub const COMPARE_BASE: Path = Path::new("Compare.base");
+    pub const COMPARE_ADDRESS: Path = Path::new("Compare.address");
+    pub const COMPARE_FILES: Path = Path::new("Compare.files");
+    pub const COMPARE_CHANGED: Path = Path::new("Compare.changed");
+    pub const COMPARE_TAIL: Path = Path::new("Compare (tail)");
+    pub const FINISH_CHECK_TAG: Path = Path::new("FinishCheck (tag)");
+    pub const HEAD_CHECKS_HEAD: Path = Path::new("HeadChecks.head");
+    pub const HEAD_CHECKS_FINISH: Path = Path::new("HeadChecks.finish");
+    pub const HEAD_CHECKS_BASE: Path = Path::new("HeadChecks.base");
+    pub const HEAD_CHECKS_TAIL: Path = Path::new("HeadChecks (tail)");
     pub const CHANGE_PANEL_TASK: Path = Path::new("ChangePanel.task");
     pub const CHANGE_PANEL_FORGE: Path = Path::new("ChangePanel.forge");
     pub const CHANGE_PANEL_OWNER: Path = Path::new("ChangePanel.owner");
@@ -5354,6 +5382,9 @@ pub mod paths {
     pub const CHANGE_PANEL_CI_REQUIRED: Path = Path::new("ChangePanel.ci_required");
     pub const CHANGE_PANEL_SOURCE: Path = Path::new("ChangePanel.source");
     pub const CHANGE_PANEL_SIGNED: Path = Path::new("ChangePanel.signed");
+    pub const CHANGE_PANEL_DIRECT: Path = Path::new("ChangePanel.direct");
+    pub const CHANGE_PANEL_CHECKS: Path = Path::new("ChangePanel.checks");
+    pub const CHANGE_PANEL_COMPARE: Path = Path::new("ChangePanel.compare");
     pub const CHANGE_PANEL_VERSION: Path = Path::new("ChangePanel (version)");
     pub const CHANGE_PANEL_TAIL: Path = Path::new("ChangePanel (tail)");
     pub const KINDS_READ: Path = Path::new("Kinds.read");
@@ -5484,6 +5515,7 @@ pub mod paths {
     pub const LANDING_RULE_GATES: Path = Path::new("LandingRule.gates");
     pub const LANDING_RULE_APPROVALS: Path = Path::new("LandingRule.approvals");
     pub const LANDING_RULE_SETS: Path = Path::new("LandingRule.sets");
+    pub const LANDING_RULE_PULL_REQUEST: Path = Path::new("LandingRule.pull_request");
     pub const LANDING_RULE_TAIL: Path = Path::new("LandingRule (tail)");
     pub const FORGE_CHARTER_CHARTER: Path = Path::new("ForgeCharter.charter");
     pub const FORGE_CHARTER_TAIL: Path = Path::new("ForgeCharter (tail)");
@@ -43333,6 +43365,189 @@ impl Record for PanelSource {
     }
 }
 
+// Type: Compare.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Compare {
+    pub base: [u8; 32],
+    pub address: Box<[u8]>,
+    pub files: List<Box<[u8]>>,
+    pub changed: u32,
+}
+
+// Record: Compare.
+impl Compare {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, compare_address) },
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, compare_files_item) },
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, compare_files), item: 2, size: size_of::<Box<[u8]>>() },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 4] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 44;
+}
+
+impl Record for Compare {
+    type Limits = Limits;
+    const TAIL: Path = paths::COMPARE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Compare")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Compare")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.base, limits, out, paths::COMPARE_BASE)?;
+        field::write(field::Bytes { limit: limits.compare_address.min(CEILINGS.compare_address) }, &self.address, limits, out, paths::COMPARE_ADDRESS)?;
+        field::write(field::Sequence { limit: limits.compare_files.min(CEILINGS.compare_files), minimum: 4, item: field::Bytes { limit: limits.compare_files_item.min(CEILINGS.compare_files_item) } }, &self.files, limits, out, paths::COMPARE_FILES)?;
+        field::write(field::U32, &self.changed, limits, out, paths::COMPARE_CHANGED)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            base: field::read(field::Fixed::<32>, limits, reader, paths::COMPARE_BASE)?,
+            address: field::read(field::Bytes { limit: limits.compare_address.min(CEILINGS.compare_address) }, limits, reader, paths::COMPARE_ADDRESS)?,
+            files: field::read(field::Sequence { limit: limits.compare_files.min(CEILINGS.compare_files), minimum: 4, item: field::Bytes { limit: limits.compare_files_item.min(CEILINGS.compare_files_item) } }, limits, reader, paths::COMPARE_FILES)?,
+            changed: field::read(field::U32, limits, reader, paths::COMPARE_CHANGED)?,
+        })
+    }
+}
+
+// Type: FinishCheck.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum FinishCheck {
+    Passed,
+    NoHook,
+    NotRun,
+}
+
+// Record: FinishCheck.
+impl FinishCheck {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 1;
+}
+
+impl Record for FinishCheck {
+    type Limits = Limits;
+    const TAIL: Path = paths::FINISH_CHECK_TAG;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishCheck")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "FinishCheck")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, _limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        match self {
+            Self::Passed => field::put(out, &[0], paths::FINISH_CHECK_TAG),
+            Self::NoHook => field::put(out, &[1], paths::FINISH_CHECK_TAG),
+            Self::NotRun => field::put(out, &[2], paths::FINISH_CHECK_TAG),
+        }
+    }
+
+    fn read(_limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let tag = reader.u8().ok_or(Problem { path: paths::FINISH_CHECK_TAG, reason: skein_codec::Reason::Short })?;
+        match tag {
+            0 => Ok(Self::Passed),
+            1 => Ok(Self::NoHook),
+            2 => Ok(Self::NotRun),
+            3..=u8::MAX => Err(Problem { path: paths::FINISH_CHECK_TAG, reason: skein_codec::Reason::Tag }),
+        }
+    }
+}
+
+// Type: HeadChecks.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct HeadChecks {
+    pub head: [u8; 32],
+    pub finish: FinishCheck,
+    pub base: Option<[u8; 32]>,
+}
+
+// Record: HeadChecks.
+impl HeadChecks {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Named("FinishCheck"),
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 66;
+}
+
+impl Record for HeadChecks {
+    type Limits = Limits;
+    const TAIL: Path = paths::HEAD_CHECKS_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeadChecks")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "HeadChecks")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::HEAD_CHECKS_HEAD)?;
+        field::write(field::Nested, &self.finish, limits, out, paths::HEAD_CHECKS_FINISH)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.base, limits, out, paths::HEAD_CHECKS_BASE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            head: field::read(field::Fixed::<32>, limits, reader, paths::HEAD_CHECKS_HEAD)?,
+            finish: field::read(field::Nested, limits, reader, paths::HEAD_CHECKS_FINISH)?,
+            base: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::HEAD_CHECKS_BASE)?,
+        })
+    }
+}
+
 // Type: ChangePanel.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ChangePanel {
@@ -43361,6 +43576,9 @@ pub struct ChangePanel {
     pub ci_required: bool,
     pub source: Option<PanelSource>,
     pub signed: List<ChangesSigned>,
+    pub direct: bool,
+    pub checks: Option<HeadChecks>,
+    pub compare: Option<Compare>,
 }
 
 // Record: ChangePanel.
@@ -43402,11 +43620,16 @@ impl ChangePanel {
         skein_codec::bounds::Node::Option { item: 32 },
         skein_codec::bounds::Node::Named("ChangesSigned"),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, change_panel_signed), item: 34, size: size_of::<ChangesSigned>() },
-        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 16, 17, 19, 21, 23, 24, 25, 26, 27, 29, 30, 31, 33, 35] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Named("HeadChecks"),
+        skein_codec::bounds::Node::Option { item: 37 },
+        skein_codec::bounds::Node::Named("Compare"),
+        skein_codec::bounds::Node::Option { item: 39 },
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[0, 1, 2, 3, 4, 5, 7, 9, 10, 12, 14, 16, 17, 19, 21, 23, 24, 25, 26, 27, 29, 30, 31, 33, 35, 36, 38, 40] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 265;
+    pub const ENCODED_AT_ZERO: u64 = 378;
 }
 
 impl Record for ChangePanel {
@@ -43457,6 +43680,9 @@ impl Record for ChangePanel {
         field::write(field::Boolean, &self.ci_required, limits, out, paths::CHANGE_PANEL_CI_REQUIRED)?;
         field::write(field::Optional { item: field::Nested }, &self.source, limits, out, paths::CHANGE_PANEL_SOURCE)?;
         field::write(field::Sequence { limit: limits.change_panel_signed.min(CEILINGS.change_panel_signed), minimum: 49, item: field::Nested }, &self.signed, limits, out, paths::CHANGE_PANEL_SIGNED)?;
+        field::write(field::Boolean, &self.direct, limits, out, paths::CHANGE_PANEL_DIRECT)?;
+        field::write(field::Optional { item: field::Nested }, &self.checks, limits, out, paths::CHANGE_PANEL_CHECKS)?;
+        field::write(field::Optional { item: field::Nested }, &self.compare, limits, out, paths::CHANGE_PANEL_COMPARE)?;
         Ok(())
     }
 
@@ -43488,6 +43714,9 @@ impl Record for ChangePanel {
             ci_required: field::read(field::Boolean, limits, reader, paths::CHANGE_PANEL_CI_REQUIRED)?,
             source: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PANEL_SOURCE)?,
             signed: field::read(field::Sequence { limit: limits.change_panel_signed.min(CEILINGS.change_panel_signed), minimum: 49, item: field::Nested }, limits, reader, paths::CHANGE_PANEL_SIGNED)?,
+            direct: field::read(field::Boolean, limits, reader, paths::CHANGE_PANEL_DIRECT)?,
+            checks: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PANEL_CHECKS)?,
+            compare: field::read(field::Optional { item: field::Nested }, limits, reader, paths::CHANGE_PANEL_COMPARE)?,
         })
     }
 }
@@ -46077,6 +46306,7 @@ impl Record for RuleApproval {
 
 // Type: LandingRule.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[expect(clippy::struct_excessive_bools, reason = "the schema names each boolean independently")]
 pub struct LandingRule {
     pub pattern: LandingPattern,
     pub enforce: bool,
@@ -46085,6 +46315,7 @@ pub struct LandingRule {
     pub gates: List<RuleGate>,
     pub approvals: List<RuleApproval>,
     pub sets: List<u8>,
+    pub pull_request: bool,
 }
 
 // Record: LandingRule.
@@ -46100,11 +46331,12 @@ impl LandingRule {
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_rule_approvals), item: 6, size: size_of::<RuleApproval>() },
         skein_codec::bounds::Node::Scalar(1),
         skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, landing_rule_sets), item: 8, size: size_of::<u8>() },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9] },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2, 3, 5, 7, 9, 10] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 24;
+    pub const ENCODED_AT_ZERO: u64 = 25;
 }
 
 impl Record for LandingRule {
@@ -46136,6 +46368,7 @@ impl Record for LandingRule {
         field::write(field::Sequence { limit: limits.landing_rule_gates.min(CEILINGS.landing_rule_gates), minimum: 6, item: field::Nested }, &self.gates, limits, out, paths::LANDING_RULE_GATES)?;
         field::write(field::Sequence { limit: limits.landing_rule_approvals.min(CEILINGS.landing_rule_approvals), minimum: 9, item: field::Nested }, &self.approvals, limits, out, paths::LANDING_RULE_APPROVALS)?;
         field::write(field::Sequence { limit: limits.landing_rule_sets.min(CEILINGS.landing_rule_sets), minimum: 1, item: field::U8 }, &self.sets, limits, out, paths::LANDING_RULE_SETS)?;
+        field::write(field::Boolean, &self.pull_request, limits, out, paths::LANDING_RULE_PULL_REQUEST)?;
         Ok(())
     }
 
@@ -46148,6 +46381,7 @@ impl Record for LandingRule {
             gates: field::read(field::Sequence { limit: limits.landing_rule_gates.min(CEILINGS.landing_rule_gates), minimum: 6, item: field::Nested }, limits, reader, paths::LANDING_RULE_GATES)?,
             approvals: field::read(field::Sequence { limit: limits.landing_rule_approvals.min(CEILINGS.landing_rule_approvals), minimum: 9, item: field::Nested }, limits, reader, paths::LANDING_RULE_APPROVALS)?,
             sets: field::read(field::Sequence { limit: limits.landing_rule_sets.min(CEILINGS.landing_rule_sets), minimum: 1, item: field::U8 }, limits, reader, paths::LANDING_RULE_SETS)?,
+            pull_request: field::read(field::Boolean, limits, reader, paths::LANDING_RULE_PULL_REQUEST)?,
         })
     }
 }
@@ -49916,6 +50150,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "Cleared", nodes: Cleared::SHAPE },
     skein_codec::bounds::Declaration { name: "CloseFailures", nodes: CloseFailures::SHAPE },
     skein_codec::bounds::Declaration { name: "Combined", nodes: Combined::SHAPE },
+    skein_codec::bounds::Declaration { name: "Compare", nodes: Compare::SHAPE },
     skein_codec::bounds::Declaration { name: "Connect", nodes: Connect::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectRefused", nodes: ConnectRefused::SHAPE },
     skein_codec::bounds::Declaration { name: "ConnectStopped", nodes: ConnectStopped::SHAPE },
@@ -50042,6 +50277,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "FindingsPiece", nodes: FindingsPiece::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingsSubject", nodes: FindingsSubject::SHAPE },
     skein_codec::bounds::Declaration { name: "FindingsTriage", nodes: FindingsTriage::SHAPE },
+    skein_codec::bounds::Declaration { name: "FinishCheck", nodes: FinishCheck::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstAsk", nodes: FirstAsk::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstEmpty", nodes: FirstEmpty::SHAPE },
     skein_codec::bounds::Declaration { name: "FirstRepository", nodes: FirstRepository::SHAPE },
@@ -50111,6 +50347,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "HandedFilePiece", nodes: HandedFilePiece::SHAPE },
     skein_codec::bounds::Declaration { name: "HandedFileRead", nodes: HandedFileRead::SHAPE },
     skein_codec::bounds::Declaration { name: "HandedFileResult", nodes: HandedFileResult::SHAPE },
+    skein_codec::bounds::Declaration { name: "HeadChecks", nodes: HeadChecks::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldAreas", nodes: HeldAreas::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldCombine", nodes: HeldCombine::SHAPE },
     skein_codec::bounds::Declaration { name: "HeldFaults", nodes: HeldFaults::SHAPE },
@@ -50991,6 +51228,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.questions_open,
     CEILINGS.approval_counted,
     CEILINGS.panel_source_branch,
+    CEILINGS.compare_address,
+    CEILINGS.compare_files,
+    CEILINGS.compare_files_item,
     CEILINGS.change_panel_owner,
     CEILINGS.change_panel_name,
     CEILINGS.change_panel_branch,

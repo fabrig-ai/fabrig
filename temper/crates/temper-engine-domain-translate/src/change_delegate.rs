@@ -2,7 +2,8 @@
 use crate::{CHANGE_CODE, change_plan::Inputs};
 use alloc::boxed::Box;
 use forge::change_words::{
-    CONTEXT_OPENING, change_context, delegate_words, parameter_word_room, repair_flake, repair_no_test,
+    CONTEXT_OPENING, REVIEW_BASE_PARAMETER, change_context, delegate_words, parameter_word_room, repair_flake,
+    repair_no_test,
 };
 use forge::routing::{child_authority, gate_executor};
 use jig_domain_contract::settings::Budgets;
@@ -123,6 +124,7 @@ impl Inputs<'_> {
             | forge_change::Delegate::Merge { .. }
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish => false,
         };
         if !asking {
@@ -181,6 +183,7 @@ impl Inputs<'_> {
                 | forge_change::Delegate::Merge { .. }
                 | forge_change::Delegate::Close
                 | forge_change::Delegate::Head { .. }
+                | forge_change::Delegate::Land { .. }
                 | forge_change::Delegate::Finish => &row.branch,
             };
             (row.base.clone(), branch.into())
@@ -192,6 +195,7 @@ impl Inputs<'_> {
             forge_change::Delegate::Produce
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish
             | forge_change::Delegate::Gate { .. }
             | forge_change::Delegate::Resolve { .. }
@@ -228,6 +232,7 @@ impl Inputs<'_> {
             forge_change::Delegate::Merge { .. }
             | forge_change::Delegate::Close
             | forge_change::Delegate::Head { .. }
+            | forge_change::Delegate::Land { .. }
             | forge_change::Delegate::Finish => {
                 return None;
             }
@@ -249,6 +254,11 @@ impl Inputs<'_> {
             forge_change::Delegate::Gate { number, head } => {
                 parameters.push(tasks::Parameter::Number { name: 7, value: number }).ok()?;
                 parameters.push(tasks::Parameter::Bytes { name: 8, value: commit_text(&head) }).ok()?;
+                if let Some(base) = self.forge.review_base(row, head) {
+                    parameters
+                        .push(tasks::Parameter::Bytes { name: REVIEW_BASE_PARAMETER, value: commit_text(&base) })
+                        .ok()?;
+                }
                 let mut found = None;
                 for gate in &row.change.gates {
                     if gate.number == number {

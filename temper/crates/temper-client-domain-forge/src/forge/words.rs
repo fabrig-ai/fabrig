@@ -876,9 +876,17 @@ pub enum ChangeWord {
     CloseRefusedHold,
     CopyHold,
     GoalBaseHold,
+    DirectNoPull,
+    ViewChanges,
+    FilesUnread,
+    FilesMore,
+    DirectLanded,
+    FinishPassed,
+    FinishNoHook,
+    FinishNotRun,
 }
 pub type ChangeRow = (ChangeWord, &'static [&'static [u8]], &'static [HoleKind]);
-pub const CHANGES: [ChangeRow; 146] = [
+pub const CHANGES: [ChangeRow; 154] = [
     (ChangeWord::Tag, &[b"Change \xc2\xb7 Task ", b""], &[Number]),
     (ChangeWord::Pull, &[b"PR #", b" \xc2\xb7 "], &[Number]),
     (ChangeWord::NoPull, &[b"No pull request yet \xc2\xb7 "], &[]),
@@ -1025,6 +1033,14 @@ pub const CHANGES: [ChangeRow; 146] = [
     (ChangeWord::CloseRefusedHold, &[b"the close check refused the branch"], &[]),
     (ChangeWord::CopyHold, &[b"its copy is responsible for the repair"], &[]),
     (ChangeWord::GoalBaseHold, &[b"the landing base gained .goal/"], &[]),
+    (ChangeWord::DirectNoPull, &[b"No pull request \xc2\xb7 "], &[]),
+    (ChangeWord::ViewChanges, &[b"View its changes \xe2\x86\x97"], &[]),
+    (ChangeWord::FilesUnread, &[b"Files not read yet."], &[]),
+    (ChangeWord::FilesMore, &[b"and ", b" more"], &[Number]),
+    (ChangeWord::DirectLanded, &[b"Landed into ", b" as ", b"."], &[Name, Name]),
+    (ChangeWord::FinishPassed, &[b"Finish hook passed at ", b"."], &[Name]),
+    (ChangeWord::FinishNoHook, &[b"No finish hook at ", b"."], &[Name]),
+    (ChangeWord::FinishNotRun, &[b"No finish ran at ", b"."], &[Name]),
 ];
 impl ChangeWord {
     #[must_use]
@@ -1074,7 +1090,12 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
         ChangeWord::Held if index == 0 => 18,
         ChangeWord::PrepareLine | ChangeWord::FirstLine | ChangeWord::UpdateLine | ChangeWord::ResolveLine => 256,
         ChangeWord::AuthorityHold | ChangeWord::Held => 512,
-        ChangeWord::LandedLine
+        ChangeWord::DirectLanded if index == 0 => 256,
+        ChangeWord::DirectLanded
+        | ChangeWord::FinishPassed
+        | ChangeWord::FinishNoHook
+        | ChangeWord::FinishNotRun
+        | ChangeWord::LandedLine
         | ChangeWord::VerifyingLine
         | ChangeWord::RedLine
         | ChangeWord::ClearedLine
@@ -1111,7 +1132,11 @@ pub fn change_name_bytes(word: ChangeWord, index: usize) -> u32 {
         | ChangeWord::Tag
         | ChangeWord::Pull
         | ChangeWord::NoPull
+        | ChangeWord::DirectNoPull
         | ChangeWord::View
+        | ChangeWord::ViewChanges
+        | ChangeWord::FilesUnread
+        | ChangeWord::FilesMore
         | ChangeWord::Loading
         | ChangeWord::Unknown
         | ChangeWord::Ended

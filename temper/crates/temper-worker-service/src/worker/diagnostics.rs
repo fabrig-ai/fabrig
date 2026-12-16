@@ -94,6 +94,7 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
         | root::Event::ModelDecoded { .. }
         | root::Event::Trial { .. }
         | root::Event::FinishEncoded { .. }
+        | root::Event::LandEncoded { .. }
         | root::Event::Encoded { .. }
         | root::Event::Activity { .. }
         | root::Event::Done { .. }
@@ -140,9 +141,10 @@ fn event_tag(event: &root::Event) -> Option<WorkerEvent> {
         root::Event::JobOutput { .. } => return None,
         root::Event::Live { .. } => WorkerEvent::Live,
         root::Event::Decoded { .. } | root::Event::ModelDecoded { .. } => WorkerEvent::Decoded,
-        root::Event::Encoded { .. } | root::Event::EncodedGuides { .. } | root::Event::FinishEncoded { .. } => {
-            WorkerEvent::Encoded
-        }
+        root::Event::Encoded { .. }
+        | root::Event::EncodedGuides { .. }
+        | root::Event::FinishEncoded { .. }
+        | root::Event::LandEncoded { .. } => WorkerEvent::Encoded,
         root::Event::Activity { .. } => WorkerEvent::Activity,
         root::Event::Done { .. } | root::Event::PreMerge { .. } => WorkerEvent::Done,
         root::Event::Shutdown { .. } => WorkerEvent::Shutdown,

@@ -153,7 +153,12 @@ admitted (`../pages/task.md`, 3). A held change shows its hold instead.
 - **Its pull request:** number, title, head and base, state,
   mergeability, or that it is not known yet while the forge settles it
   (`../../domain/forge/keeping-up.md`, 2); links to it, its diff and its files on
-  the forge.
+  the forge. A change with no pull request says so, links to none, and
+  shows its changed files and a link to the forge's comparison of its
+  base and head in their place (`../../domain/forge/change/direct.md`, 7).
+- **Its head's checks:** its finish hook's result at its head, or that no
+  hook ran, as its record keeps them
+  (`../../domain/forge/change/direct.md`, 7).
 - **CI on its head:** the combined state and each context's, with a link
   to a failing job, and the failed step and the end of its log a repair
   was given, cut as the repair got it (`../../domain/forge/change/repairs.md`).

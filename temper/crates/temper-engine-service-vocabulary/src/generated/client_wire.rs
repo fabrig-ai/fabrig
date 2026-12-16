@@ -4860,6 +4860,31 @@ pub fn panel_source_to_record(value: &temper_engine_domain_forge::PanelSource) -
 }
 
 #[must_use]
+pub fn finish_check_to_record(value: &temper_engine_domain_forge::FinishCheck) -> temper_client_protocol_wire::v1::FinishCheck {
+    match value {
+        temper_engine_domain_forge::FinishCheck::Passed => temper_client_protocol_wire::v1::FinishCheck::Passed,
+        temper_engine_domain_forge::FinishCheck::NoHook => temper_client_protocol_wire::v1::FinishCheck::NoHook,
+        temper_engine_domain_forge::FinishCheck::NotRun => temper_client_protocol_wire::v1::FinishCheck::NotRun,
+    }
+}
+
+#[must_use]
+pub fn head_checks_to_record(value: &temper_engine_domain_forge::HeadChecks) -> temper_client_protocol_wire::v1::HeadChecks {
+    let temper_engine_domain_forge::HeadChecks { head: field_000000, finish: field_000001, base: field_000002 } = value;
+    temper_client_protocol_wire::v1::HeadChecks {
+        head: *field_000000,
+        finish: finish_check_to_record(field_000001),
+        base: match field_000002 {
+            Some(item) => {
+                let converted = *item;
+                Some(converted)
+            }
+            None => None,
+        }
+    }
+}
+
+#[must_use]
 pub fn kinds_to_record(value: &temper_engine_domain_forge::Kinds) -> temper_client_protocol_wire::v1::Kinds {
     let temper_engine_domain_forge::Kinds { read: field_000000, push: field_000001, open: field_000002, land: field_000003, review: field_000004, status: field_000005, comment: field_000006, issue: field_000007, branch: field_000008 } = value;
     temper_client_protocol_wire::v1::Kinds {

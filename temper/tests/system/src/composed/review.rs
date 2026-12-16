@@ -21,6 +21,7 @@ pub fn rule() -> engine::LandingRule {
         enforce: true,
         ci: true,
         up_to_date: true,
+        pull_request: true,
         pattern: jig_domain_authority::Pattern {
             segments: Box::new([b"forge".as_slice().into()]),
             last: jig_domain_authority::Last::Open(Box::default()),

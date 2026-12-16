@@ -42,6 +42,20 @@ pub(crate) fn contains(tasks: &[u64], task: u64) -> bool {
     false
 }
 
+/// A held goal branch's owned-head observation does not publish shared-branch news.
+pub(crate) fn direct_landed(
+    d: &mut Domain,
+    env: &Env<Limits>,
+    row: &crate::ChangeRow,
+    commit: skein_forge::api::Commit,
+    out: &mut Queue<Request>,
+) {
+    if let Some(change::DirectLand::Landed { tip, .. }) = row.land {
+        crate::tiers::observed(d, env, row.repository, &row.base, Some(tip), commit, out);
+        domain::compare_landing(d, env, row.repository, row.base.clone(), tip, commit, out);
+    }
+}
+
 pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, task: u64, out: &mut Queue<Request>) {
     let Some(row) = d.changes.get(&task) else { return };
     if d.forge_ended(row.repository.forge) {
@@ -205,6 +219,14 @@ pub(crate) fn classify(d: &Domain, subscriber: &Subscriber, news: &News) -> Clas
         && contains(tasks, *owner)
     {
         return Class::Kept;
+    }
+    if let Topic::Landings { repository, branch } = &subscriber.topic {
+        let name = crate::branch_name(*repository, branch);
+        for task in tasks {
+            if d.direct_landing_news(*task, &name, *after) {
+                return Class::Kept;
+            }
+        }
     }
     let Some(files) = files else { return Class::Wakes };
     if domain::overlap(files, &subscriber.paths) {

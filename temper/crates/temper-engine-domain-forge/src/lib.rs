@@ -35,6 +35,7 @@ pub use adoption::{
 };
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod approvals;
+pub use approvals::role_name;
 mod change_history;
 pub(crate) mod dot_goal;
 pub mod goal_plan;
@@ -157,6 +158,7 @@ pub mod change_claims;
 mod job_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing;
+pub use landing::push_words;
 mod landing_history;
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 mod landing_log;

@@ -667,6 +667,7 @@ fn recipes_bytes(recipes: Option<&crate::Recipes>) -> Option<u64> {
             .checked_add(bytes(recipe.name.len())?)?
             .checked_add(bytes(size_of_val(recipe.delegates.as_ref()))?)?
             .checked_add(bytes(recipe.gathers.as_deref().unwrap_or_default().len())?)?
+            .checked_add(bytes(size_of_val(recipe.kinds.as_ref()))?)?
             .checked_add(recipe_parameters(&recipe.parameters)?)?
             .checked_add(contract_bytes(&recipe.template.contract)?)?
             .checked_add(llm_bytes(recipe.template.llm.as_ref())?)?

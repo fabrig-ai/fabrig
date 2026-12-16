@@ -1,7 +1,7 @@
 //! Admit a fenced attempt's pushes from its assigned workspace, and return
 //! the answer after the record commits (temper/docs/design/domain/forge/writes.md, 2).
 use super::super::work;
-use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, Queue, emit, forge};
+use super::{Decision, Delivery, Domain, Env, ForgeWorkspace, Limits, Queue, emit, forge, forge_change};
 use crate::wire::{AdmitClaims, Answer, Asking, goals};
 use alloc::boxed::Box;
 use skein_forge::api::Commit;
@@ -36,8 +36,18 @@ pub(crate) fn ask(
     change: Option<forge::DocumentsChange>,
     documents_parent: Option<Commit>,
     claims: Option<Box<AdmitClaims>>,
+    (merge_base, finish_hook): (Option<Commit>, bool),
     workspace: Option<&jig_domain_contract::parts::Preparation>,
 ) {
+    if context.executor == (jig_domain_contract::ops::Executor::Job { kind: forge::LAND_KIND })
+        && let Some(spec) = &context.spec.job
+        && let Some(request) = forge::jobs::land_request(&spec.bytes)
+        && let forge::jobs::Land::Commit(target) = request.land
+        && (branch != request.branch.as_ref() || expected != Some(request.tip) || commit != target.commit)
+    {
+        answer_ask(decision, env, asking, pushes::unadmitted(b"this is not the turn's proved push and lease"));
+        return;
+    }
     let task = asking.run.raw();
     let attempt = asking.attempt.raw();
     let sender = forge::Sender::Attempt { task, attempt };
@@ -69,8 +79,16 @@ pub(crate) fn ask(
         return;
     }
     let answer = if let Some(name) = named(domain, &env.limits, task, attempt, tag, branch, expected.is_none()) {
+        let row = temper_engine_domain_reporting::reds::change_for_run(&domain.forge, context);
+        let delivery = if claims.is_some()
+            && let Some(base) = merge_base
+        {
+            delivered(row, task, &name, branch, &copy, forge::writes::DeliveryFacts { merge_base: base, finish_hook })
+        } else {
+            None
+        };
         let checked = if let Some(claims) = claims
-            && let Some(row) = temper_engine_domain_reporting::reds::change_for_run(&domain.forge, context)
+            && let Some(row) = row
             && let Some(repository) = domain.forge.repository_tag(context.project, tag)
         {
             match domain.forge.check_change_claims(context.project, row, repository.provider, *claims) {
@@ -103,6 +121,7 @@ pub(crate) fn ask(
             expected,
             commit,
             copy,
+            delivery,
             &mut out,
         );
         if answer == Answer::Admitted
@@ -118,6 +137,34 @@ pub(crate) fn ask(
         Answer::Unadmitted { words }
     };
     answer_ask(decision, env, asking, answer);
+}
+
+fn delivered(
+    row: Option<&forge::ChangeRow>,
+    task: u64,
+    name: &forge::Name,
+    branch: &[u8],
+    copy: &forge::CopyPush,
+    facts: forge::writes::DeliveryFacts,
+) -> Option<forge::writes::DeliveryFacts> {
+    let row = row?;
+    if !copy.rewind
+        && copy.offer.is_none()
+        && let Some((
+            child,
+            forge_change::Delegate::Produce
+            | forge_change::Delegate::Repair(_)
+            | forge_change::Delegate::Resolve { .. },
+        )) = &row.delegate
+        && *child == task
+        && row.repository.forge == name.forge
+        && row.repository.repository == name.repository
+        && row.writing_branch() == branch
+    {
+        Some(facts)
+    } else {
+        None
+    }
 }
 
 fn admit_documents(
@@ -380,13 +427,15 @@ mod tests {
                 decoded: Some(Box::new(crate::wire::Ask::Admit {
                     goals: goals::Delivery::NotRead,
                     documents_parent: None,
+                    merge_base: None,
+                    finish_hook: false,
                     claims: None,
                     documents: None,
                     tag,
                     branch: branch.as_slice().into(),
                     expected,
                     commit,
-                    copy: forge::CopyPush::default(),
+                    copy: Box::default(),
                 })),
             }),
         );
@@ -409,6 +458,7 @@ mod tests {
                 assert_eq!(
                     row.entries.as_ref(),
                     &[forge::Written {
+                        delivery: None,
                         copy: None,
                         order: 1,
                         sender: forge::Sender::Attempt { task, attempt: ATTEMPT },

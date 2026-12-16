@@ -215,6 +215,11 @@ pub(crate) fn method(world: World) -> World {
     method_with_files(world, &[])
 }
 
+pub(super) fn method_with_check(mut world: World) -> World {
+    method_room(&mut world);
+    starting::method_world_without_ci(world, SCRIPTED_FILES)
+}
+
 pub(super) fn method_with_files(mut world: World, extra: &[(&[u8], &[u8])]) -> World {
     method_room(&mut world);
     let mut files = SCRIPTED_FILES.to_vec();

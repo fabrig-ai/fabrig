@@ -150,7 +150,7 @@ pub(in crate::route) fn prepare(
         Err(why) => return Err(refusal(why, start.by_task)),
     };
     if executor == StartExecutor::Change
-        && let Err(why) = narrow_change(domain, env, &start, &mut member.delegate)
+        && let Err(why) = narrow_change(domain, env, &start, &mut member.delegate, recipe.kinds.contains(&2))
     {
         return Err(role_words(why));
     }
@@ -163,6 +163,7 @@ fn narrow_change(
     env: &Env<Limits>,
     start: &Start<'_>,
     delegate: &mut jig_domain_core::Delegate,
+    direct: bool,
 ) -> Result<(), ChangeRefused> {
     use temper_engine_domain_procedures::catch_up;
     use temper_engine_domain_ways::work::change::change_text;
@@ -183,6 +184,7 @@ fn narrow_change(
             base,
             text: None,
             llm: crate::ChangeLlm::default(),
+            direct,
         },
     )
 }

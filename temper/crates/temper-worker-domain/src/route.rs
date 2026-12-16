@@ -41,7 +41,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::RedsAnswer { owner, check, answer } => crate::reds::decoded(domain, env, owner, check, answer, out),
         Event::AdmitAsk { client, cookie, bytes } => crate::push_admission::encoded(domain, env, client, cookie, bytes),
         Event::AdmitAnswer { client, cookie, answer } => {
-            crate::push_admission::decoded(domain, env, client, cookie, answer);
+            crate::push_admission::decoded(domain, env, client, cookie, answer, out);
         }
         Event::UsageRead { read, outcome } => host_step(domain, env, host::Event::UsageRead { read, outcome }),
         Event::ListRead { read, outcome } => host_step(domain, env, host::Event::ListRead { read, outcome }),
@@ -120,6 +120,7 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         ),
         Event::Encoded { owner, encoded } => agents::encoded(domain, env, owner, encoded, out),
         Event::Trial { owner, event } => jobs::trial::event(domain, env, owner, event, out),
+        Event::LandEncoded { owner, result } => jobs::land::encoded(domain, env, owner, result),
         Event::FinishEncoded { owner, result } => jobs::finish::encoded(domain, env, owner, result),
         Event::EncodedGuides { owner, bytes } => host_step(domain, env, host::Event::Guides { owner, bytes }),
         Event::Activity { owner, activity } => reported(domain, env, owner, activity),
@@ -127,6 +128,8 @@ pub(crate) fn event(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &
         Event::Done { owner, done } => {
             if let Some(job) = jobs::finish::git_owner(domain, owner) {
                 jobs::finish::git_done(domain, env, job, done, out);
+            } else if let Some(job) = jobs::land::git_owner(domain, owner) {
+                jobs::land::git_done(domain, env, job, done, out);
             } else {
                 checkout_step(domain, env, checkout::Event::Done { owner, done });
             }
@@ -436,7 +439,10 @@ fn from_host(domain: &mut Domain, env: &Env<Limits>, request: host::Request, out
             jobs::run(domain, env, owner, kind, deadline, workspace, out);
         }
         host::Request::Job(host::ToJob::Stop { owner }) => {
-            if !jobs::finish::stop(domain, env, owner, out) && !jobs::trial::stop(domain, owner, out) {
+            if !jobs::finish::stop(domain, env, owner, out)
+                && !jobs::land::stop(domain, env, owner, out)
+                && !jobs::trial::stop(domain, owner, out)
+            {
                 jobs::step(domain, env, tooling::Event::Stop { owner });
             }
         }

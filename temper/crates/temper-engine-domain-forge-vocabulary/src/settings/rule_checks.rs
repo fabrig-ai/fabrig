@@ -4,6 +4,10 @@
 use super::{Bounds, RuleApproval, RuleGate, within};
 use crate::{GateLast, GatePattern};
 
+pub const CI_WITHOUT_PULL_REQUEST: &[u8] = b"a rule with pull_request = false asks no CI; CI runs on pull requests";
+pub const UPDATE_WITHOUT_PULL_REQUEST: &[u8] =
+    b"a rule with pull_request = false asks no update; an update is a pull request's";
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PatternFault {
     Start,
