@@ -3827,8 +3827,9 @@ fn a_damaged_fetch_rebuilds_its_workspace_but_never_its_store() {
 }
 #[test]
 fn store_capacity_must_fit_even_when_hold_capacity_fits() {
-    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 1, ..LIMITS }));
-    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX - 1, ..LIMITS }));
+    assert!(valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 2, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: 1, preparations: 1, repositories: u32::MAX - 1, ..LIMITS }));
+    assert!(!valid(&Limits { workspaces: 2, preparations: 2, repositories: u32::MAX - 2, ..LIMITS }));
 }
 
 #[test]

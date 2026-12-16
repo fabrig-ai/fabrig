@@ -47,6 +47,7 @@ mod hold;
 mod limits;
 #[cfg(test)]
 mod tests;
+mod update;
 pub mod write;
 
 pub use bases::{Copies, Done, Kept, Operation, Place, Placed, Step, Took, WarmHook, WarmSpec, Warmed};

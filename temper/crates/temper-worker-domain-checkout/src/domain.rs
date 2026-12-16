@@ -3,12 +3,13 @@
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue, Slab, Token};
 
-use crate::bases::{self, Warmed};
-use crate::boundary::{Event, Refusal, Request};
+use crate::bases;
+use crate::boundary::{Event, Request};
 use crate::cache::Cache;
 use crate::facts::{Fact, Facts};
 use crate::hold::{self, Hold};
 use crate::limits::{self, Limits};
+use crate::update;
 
 /// The checkout child domain's state.
 #[derive(Debug)]
@@ -20,24 +21,26 @@ pub struct Domain {
     /// Holds waiting for a preparation permit, oldest first.
     pub(crate) queued: Queue<Id<Hold>>,
     pub(crate) facts: Facts,
+    pub(crate) copies: bases::Copies,
 }
 
 impl Domain {
     /// The HEAD of a prepared repository by hold and workspace directory index.
     #[must_use]
     pub fn prepared_head(&self, hold: Token, repository: u32) -> Option<crate::git::Commit> {
-        hold::prepared_head(self.holds.get(Id::from_token(hold))?, repository)
+        hold::prepared_head(self.holds.get(Id::from_token(hold))?.checkout()?, repository)
     }
 
     /// The store a held checkout's repository borrows, by position in the prepared workspace.
     #[must_use]
     pub fn prepared_store(&self, hold: Token, repository: u32) -> Option<Token> {
-        hold::prepared_store(self.holds.get(Id::from_token(hold))?, repository)
+        hold::prepared_store(self.holds.get(Id::from_token(hold))?.checkout()?, repository)
     }
 
     /// Charge a built-in job's git operation to the clone and stores it borrows.
     pub fn job_git(&mut self, hold: Token, op: &crate::git::Op) {
-        let hold = self.holds.get(Id::from_token(hold)).expect("the job borrows a held workspace");
+        let hold = self.holds.get(Id::from_token(hold)).expect("the job has a hold");
+        let hold = hold.checkout().expect("the job borrows a held workspace");
         hold::job_git(hold, &mut self.cache, op);
     }
 
@@ -82,6 +85,7 @@ impl Domain {
             active: 0,
             queued: Queue::with_capacity(limits.workspaces),
             facts: Facts::with_capacity(limits.facts),
+            copies: bases::Copies::Bytes,
         }
     }
 
@@ -91,16 +95,16 @@ impl Domain {
     }
 
     /// At the start, before any event: the bases the git component kept, and how copies go.
-    #[expect(clippy::boxed_local, reason = "the startup boundary transfers ownership of the kept bases")]
-    pub fn restore_bases(&mut self, _bases: Box<[bases::Kept]>, _copies: bases::Copies) {
-        // The cache does not yet retain bases.
+    pub fn restore_bases(&mut self, bases: Box<[bases::Kept]>, copies: bases::Copies) {
+        assert!(self.holds.is_empty(), "base restore precedes checkout events");
+        self.cache.restore_bases(bases);
+        self.copies = copies;
     }
 
     /// The bases the cache holds, the most recently warmed first.
     #[must_use]
     pub fn bases(&self) -> Box<[bases::Kept]> {
-        // The cache does not yet retain bases.
-        Box::new([])
+        self.cache.bases()
     }
 
     /// Keep matching clones when an idle workspace is evicted.
@@ -169,22 +173,36 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::HandFiles { hold } => hold::hand_files(domain, env, hold, out),
         Event::Reds { hold, action } => hold::reds(domain, env, hold, action, out),
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, false, out),
-        // Base updates are not yet admitted.
-        Event::Warm { client, .. } => {
-            out.push(Request::Warmed { client, warmed: Warmed::Refused { refusal: Refusal::Invalid } });
-        }
-        // No base update can have reached its hook.
-        Event::Place { .. } => {}
+        Event::Warm { client, spec } => update::warm(domain, env, client, spec, out),
+        Event::Place { hold, hook } => update::place(domain, env, hold, hook, out),
         Event::PrepareMergeJob { client, spec } => hold::prepare(domain, env, client, spec, true, out),
         Event::PreMerge { hold, answer } => hold::pre_merge::answer(domain, env, hold, answer, out),
         Event::PushUnchecked { hold, deadline } => hold::unchecked(domain, env, hold, deadline, out),
         Event::Push { hold, message, way } => hold::push(domain, env, hold, message, way, true, out),
         Event::PushJob { hold, message } => hold::push(domain, env, hold, message, None, false, out),
         Event::Save { hold, message } => hold::save(domain, env, hold, message, out),
-        Event::Abort { hold } => hold::abort(domain, env, hold, out),
+        Event::Abort { hold } => {
+            if let Some(entry) = domain.holds.get(Id::from_token(hold))
+                && is_update(entry)
+            {
+                update::abort(domain, env, hold, out);
+            } else {
+                hold::abort(domain, env, hold, out);
+            }
+        }
         Event::Cut { hold } => hold::cut(domain, env, hold, out),
         Event::Keep { hold } => hold::keep(domain, env, hold, out),
         Event::Release { hold } => hold::release(domain, env, hold, out),
-        Event::Done { owner, done } => hold::done(domain, env, owner, done, out),
+        Event::Done { owner, done } => {
+            if is_update(domain.holds.get(Id::from_token(owner)).expect("the owner lives until its operation ends")) {
+                update::done(domain, env, owner, done, out);
+            } else {
+                hold::done(domain, env, owner, done, out);
+            }
+        }
     }
+}
+
+fn is_update(hold: &Hold) -> bool {
+    hold.checkout().is_none()
 }

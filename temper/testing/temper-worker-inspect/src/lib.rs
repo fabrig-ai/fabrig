@@ -56,7 +56,7 @@ pub fn inspect_root(
 pub fn inspect_checkout(checkout: &Domain, limits: &Limits, into: &mut Inspection) {
     let mut workspaces = table("workspaces", u64::from(limits.workspaces));
     for (id, workspace) in checkout.cached_workspaces() {
-        let owner = checkout.held().iter().find(|(_, hold)| hold.workspace() == id.token() && !hold.is_ended());
+        let owner = checkout.held().iter().find(|(_, hold)| hold.workspace() == Some(id.token()) && !hold.is_ended());
         // A just-ended hold is released at this iteration's reclaim point.
         let release = if workspace.is_held() && owner.is_some() { Release::Pending } else { Release::Kept };
         workspaces.entries.push(entry(workspace_name(id.token()), "its hold's release", release));
@@ -124,7 +124,7 @@ pub fn inspect_disk(checkout: &Domain, limits: &Limits, disk: &Checkout, into: &
         .held()
         .iter()
         .filter(|(_, hold)| hold.is_preparing() || hold.queued_since().is_some() || hold.operation_deadline().is_some())
-        .map(|(_, hold)| hold.workspace())
+        .filter_map(|(_, hold)| hold.workspace())
         .collect();
     let cached: BTreeMap<_, _> = checkout
         .cached_workspaces()

@@ -185,7 +185,7 @@ pub(crate) fn answer(
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, owner) else { return };
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let State::Preparing { step: PrepareStep::PreMerge { repository, phase }, asked, .. } = hold.state else { return };
     if !phase.external() {
         return;

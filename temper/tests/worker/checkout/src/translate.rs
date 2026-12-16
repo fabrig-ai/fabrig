@@ -15,8 +15,12 @@ use temper_worker_domain_checkout::{
     goal_plan::{Compare, Compared, Entry, Scan},
 };
 
+mod bases;
 mod chat;
 mod machine;
+pub(crate) use bases::{
+    HOOK as WARM_HOOK, path as base_path, place_base, restore as restore_bases, token as base_token,
+};
 pub use machine::{cut, perform_with_capacity, used, writes};
 
 /// The domain's name for the fake's commit `fake`.
@@ -193,8 +197,7 @@ pub fn perform(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Chec
 #[expect(clippy::too_many_lines, reason = "the world translates every checkout operation in one table")]
 fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mut Checkout, op: Op) -> Done {
     match op {
-        // The checkout world does not yet run base operations.
-        Op::Base { .. } => Done::Failed { fault: Fault::Broken },
+        Op::Base { at, operation } => bases::perform(forge, disk, at.base, *operation),
         Op::ChatFiles { at, operation } => chat::perform(disk, &at, *operation),
         Op::Documents { at, operation } => {
             temper_fake_git::documents::perform(forge, disk, &dir(at.workspace), &at, *operation)
@@ -298,6 +301,8 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
         Op::Store { store, aside, remote, .. } => {
             if let Some(aside) = aside {
                 disk.remove(&store_path(aside));
+                bases::aside(disk, &bases::path(aside, false));
+                bases::aside(disk, &bases::path(aside, true));
             }
             if !disk.exists(&store_path(store))
                 && let Err(fault) = git::clone_bare(forge, disk, &remote, &store_path(store))
