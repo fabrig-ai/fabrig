@@ -38,7 +38,6 @@ pub(super) fn preparation_detail(
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -79,7 +78,6 @@ pub(super) fn preparation_detail(
         PrepareStep::Files => (b"prepare chat files", None),
         PrepareStep::Documents => (b"prepare documents", Some(super::count(holding.repositories.len()))),
         PrepareStep::Store { repository, .. } => (b"store", Some(repository)),
-        PrepareStep::Look { repository, .. } => (b"look", Some(repository)),
         PrepareStep::Make => (b"make", None),
         PrepareStep::Clone { repository, .. } => (b"clone", Some(repository)),
         PrepareStep::Fetch { repository, .. } => (b"fetch", Some(repository)),

@@ -13,7 +13,6 @@ pub(crate) fn enabled(op: &git::Op) -> bool {
         git::Op::Store { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
-        | git::Op::Look { .. }
         | git::Op::Clone { .. }
         | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
@@ -124,7 +123,6 @@ pub(crate) fn after(op: &git::Op, command: &Command, code: u8, stdout: &[u8]) ->
         | Command::SnapshotReset { .. }
         | Command::Documents(_)
         | Command::Version
-        | Command::Origin { .. }
         | Command::CountObjects { .. }
         | Command::Repack { .. }
         | Command::Format
@@ -172,7 +170,6 @@ fn parameters(op: &git::Op) -> (&git::Commit, &Option<git::Commit>, &git::Snapsh
         | git::Op::Store { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
-        | git::Op::Look { .. }
         | git::Op::Clone { .. }
         | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }

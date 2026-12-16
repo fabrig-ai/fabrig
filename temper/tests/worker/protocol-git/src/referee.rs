@@ -80,7 +80,6 @@ impl Referee {
                     assert_eq!(got, fault);
                 }
                 other @ (git::Done::ParentUnreachable { .. }
-                | git::Done::Looked { .. }
                 | git::Done::DocumentFiles { .. }
                 | git::Done::ChatFiles(_)
                 | git::Done::Base(_)

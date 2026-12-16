@@ -118,7 +118,6 @@ pub(super) fn read_done(
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }

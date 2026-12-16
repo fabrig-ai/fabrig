@@ -5,19 +5,17 @@
 //! held by one hold at a time, or idle. A prepare finds its workstream's
 //! workspace, if the cache has one that no hold holds; otherwise it takes a
 //! new one while there is room, and then evicts the least recently used idle
-//! workspace, made again, empty, unless workspace reuse is enabled and it can
-//! keep its clone. With reuse enabled and no saved start, a new workspace
-//! first looks at each repository on disk, which may survive a restart.
-//! A workspace is never removed from the cache once made:
-//! eviction gives it to another workstream,
+//! workspace, made again, empty. A workspace is never removed from the cache
+//! once made: eviction gives its slot to another workstream,
 //! so the cache holds at most `Limits::workspaces`, and a prepare that finds
 //! them all held is refused.
 //!
-//! Nothing local is authoritative: a workspace is reused for its own
-//! workstream, or kept across eviction with reuse enabled, only when it holds
-//! exactly the repositories the spec names (each by its directory and remote),
-//! all cloned; a prepare then fetches
-//! and checks each out afresh. Otherwise what it holds is not known (it is
+//! An ordinary cached workspace can be reused only by its own workstream,
+//! and only if it holds exactly the repositories the spec names (each by
+//! its directory and remote), all cloned. A prepare then fetches and
+//! checks each out afresh. Kept or held marks allow a cut run to take up
+//! its own workspace (domain/worker/checkouts.md, 26).
+//! When what the workspace holds is not known (it is
 //! being built, or an operation on it broke, ran out of time or was cancelled,
 //! so git may have left it damaged), and the next prepare makes it again,
 //! empty. A failure that leaves the disk as it was (the forge unreachable, or
@@ -149,7 +147,6 @@ pub(crate) struct Cache {
     /// Releases so far, which order the idle workspaces.
     releases: u64,
     next_token: u64,
-    reuse: bool,
     stores: Slab<Store>,
     updates: u32,
 }
@@ -247,18 +244,9 @@ impl Cache {
             idle: Map::with_capacity(workspaces),
             releases: 0,
             next_token: 0,
-            reuse: false,
             stores: Slab::with_capacity(stores),
             updates: 0,
         }
-    }
-
-    pub(crate) fn reuse_workspaces(&mut self) {
-        self.reuse = true;
-    }
-
-    pub(crate) const fn reuses_workspaces(&self) -> bool {
-        self.reuse
     }
 
     pub(crate) fn keep(&mut self, id: Id<Workspace>, mark: crate::git::Kept) {
@@ -700,19 +688,7 @@ impl Cache {
             let id = self.workspaces.insert(workspace).expect("checked for room above");
             let made = self.keys.insert(key, id).expect("a key for each workspace");
             assert!(made.is_none(), "a workstream has one workspace");
-            return Ok((
-                id,
-                if self.reuse
-                    && !files
-                    && !repositories.is_empty()
-                    && !has_copy(repositories)
-                    && !starts_saved(repositories)
-                {
-                    Cached::Looking
-                } else {
-                    Cached::New
-                },
-            ));
+            return Ok((id, Cached::New));
         }
         let Some((since, evicted)) = self.idle.first() else {
             return Err(Refusal::Full);
@@ -723,21 +699,12 @@ impl Cache {
         let workspace = self.workspaces.get_mut(id).expect("an idle workspace is of the cache");
         let gone = self.keys.remove(&*workspace.key);
         assert!(gone == Some(id), "a workspace is keyed by its workstream");
-        let kept = workspace.kept.is_none()
-            && workspace.documents.is_none()
-            && !workspace.files
-            && !files
-            && !repositories.is_empty()
-            && self.reuse
-            && !has_copy(repositories)
-            && !starts_saved(repositories)
-            && holds_exactly(&workspace.disk, repositories);
-        let disk = if kept { mem::replace(&mut workspace.disk, Disk::Unknown) } else { Disk::Unknown };
         *workspace = Workspace {
             key: copy_of(&key),
             token: workspace.token,
+            // Consume an evicted workspace's mark before making it again.
             kept: workspace.kept.take(),
-            disk,
+            disk: Disk::Unknown,
             used: Use::Held,
             borrowing: Box::new([]),
             documents: None,
@@ -745,7 +712,7 @@ impl Cache {
         };
         let made = self.keys.insert(key, id).expect("room for the key of the workspace evicted");
         assert!(made.is_none(), "a workstream has one workspace");
-        Ok((id, if kept { Cached::Kept } else { Cached::Evicted }))
+        Ok((id, Cached::Evicted))
     }
 
     /// The workspace `id` holds `repositories`, each cloned.
@@ -820,7 +787,6 @@ impl Cache {
             | Op::Reds { .. }
             | Op::Make { .. }
             | Op::Store { .. }
-            | Op::Look { .. }
             | Op::Clone { .. }
             | Op::CopyBase { .. }
             | Op::Point { .. }

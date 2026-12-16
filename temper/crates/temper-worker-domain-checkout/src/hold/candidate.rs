@@ -246,7 +246,6 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -417,7 +416,6 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::CommitMessages { .. }
         | Done::Unchanged
@@ -603,7 +601,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -661,7 +658,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }

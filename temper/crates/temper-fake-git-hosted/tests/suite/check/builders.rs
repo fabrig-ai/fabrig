@@ -95,7 +95,6 @@ fn classification(op: &Op, command: &Command, spawn: &Spawn) -> Result<(), Refus
         | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
-        | Command::Origin { .. }
         | Command::Clone { .. }
         | Command::Remote { .. }
         | Command::Store { .. }
@@ -192,10 +191,6 @@ impl Examples {
         Self::check(
             &store,
             [Command::Version, Command::Store { directory: b"stores/9.new".as_slice().into(), remote: REMOTE.into() }],
-        );
-        Self::check(
-            &Op::Look { at: at.clone(), remote: REMOTE.into(), store: STORE },
-            [Command::Origin { directory: invocation::git_dir(&at) }],
         );
         let clone = Op::Clone { at: at.clone(), store: STORE, remote: REMOTE.into() };
         Self::check(&clone, [Command::Format]);
@@ -503,8 +498,11 @@ fn check_one(op: &Op, command: &Command, spawn: &Spawn) {
                 assert_eq!(&checked.command, command, "decoded invocation");
             }
             let tree = spawn.args.iter().find_map(|word| word.strip_prefix(b"--work-tree="));
-            let dir = if matches!(command, Command::Origin { .. }) { None } else { checked.git_dir.as_deref() };
-            assert_eq!(invocation::arguments_at(&checked.command, dir, tree), spawn.args, "{command:?}");
+            assert_eq!(
+                invocation::arguments_at(&checked.command, checked.git_dir.as_deref(), tree),
+                spawn.args,
+                "{command:?}"
+            );
         }
         (Err(expected), Err(given)) => assert_eq!(given, expected, "{command:?}"),
         (expected, given) => panic!("{command:?}: expected {expected:?}, got {given:?}"),

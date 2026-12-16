@@ -44,7 +44,6 @@ fn prepare_marker(rerun: Option<u32>, expected: u32) {
             | Op::CheckOut { .. }
             | Op::Counts { .. } => Done::Succeeded,
             other @ (Op::Reds { .. }
-            | Op::Look { .. }
             | Op::Reset { .. }
             | Op::Pack { .. }
             | Op::Point { .. }

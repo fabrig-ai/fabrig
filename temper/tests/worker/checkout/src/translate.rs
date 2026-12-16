@@ -86,7 +86,6 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::CheckOut { at, .. }
         | Op::Replay { at, .. }
         | Op::FinishHook { at, .. }
-        | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Tracked { at, .. }
         | Op::Message { at, .. }
@@ -134,7 +133,6 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::CopyBase { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
@@ -180,7 +178,6 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Contents { .. }
         | Op::Replay { .. }
         | Op::Merge { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
@@ -294,12 +291,6 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 );
             }
             Done::Succeeded
-        }
-        Op::Look { at, remote, store: _ } => {
-            let directory = path(&at);
-            Done::Looked {
-                holds: disk.content(&[directory.as_slice(), b"/.git/temper-remote"].concat()) == Some(remote.as_ref()),
-            }
         }
         Op::Store { store, aside, remote, .. } => {
             if let Some(aside) = aside {

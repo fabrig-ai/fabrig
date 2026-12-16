@@ -21,7 +21,6 @@ fn note(job: Option<JobKind>, repository: &[u8], what: Git) -> Request {
 fn prepare_done(op: &Op) -> Done {
     match op {
         Op::Fetch { .. } => Done::Fetched { commit: COMMIT },
-        Op::Look { .. } => Done::Looked { holds: false },
         Op::Pack { .. }
         | Op::Reds { .. }
         | Op::Reset { .. }

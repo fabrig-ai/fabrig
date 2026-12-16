@@ -37,7 +37,6 @@ impl Access {
                 | git::Op::Keep { .. }
                 | git::Op::Make { .. }
                 | git::Op::Store { .. }
-                | git::Op::Look { .. }
                 | git::Op::Clone { .. }
                 | git::Op::CopyBase { .. }
                 | git::Op::Point { .. }
@@ -81,7 +80,6 @@ impl Access {
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
-            | Command::Origin { .. }
             | Command::Clone { .. }
             | Command::Remote { .. }
             | Command::Store { .. }

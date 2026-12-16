@@ -167,7 +167,6 @@ pub(super) fn git_done(holding: &Holding, repository: u32, phase: Phase, done: D
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Brings { .. }

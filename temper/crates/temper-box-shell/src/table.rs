@@ -20,7 +20,6 @@ pub const TABLE: Table = Table {
         &temper_shell::environment::INTERNAL_COMMIT,
         &temper_client_bundle::INTERNAL_BUNDLE,
         &environment::INTERNAL_DUMP_LLM,
-        &temper_worker_shell::INTERNAL_WORKSPACE_REUSE,
         &super::scripted::LISTENER,
     ],
     more: "temper-box COMMAND --help prints one command; temper-box help pages lists the pages.",

@@ -288,7 +288,6 @@ fn capacity_counts_regular_bytes_and_exempts_reads_make_and_pack() {
     disk.write(b"extra", b"123");
     assert_eq!(used(&disk), bytes + 3);
     let reads = [
-        Op::Look { at: place(), remote: Box::from(b"forge/r".as_slice()), store: STORE },
         Op::DiffPaths { at: place(), before: commit(head), after: commit(head), markdown: true },
         Op::Brings { at: place(), head: commit(head), base: commit(head), upstream: commit(head) },
         Op::IsAncestor { at: place(), ancestor: commit(head), commit: commit(head) },

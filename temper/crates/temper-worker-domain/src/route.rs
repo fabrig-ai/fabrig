@@ -516,7 +516,6 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::Store { .. }
-        | Op::Look { .. }
         | Op::Clone { .. }
         | Op::CopyBase { .. }
         | Op::Point { .. }

@@ -206,7 +206,6 @@ fn perform(root: &Path, at: &git::Place, action: git::Reds, fail: bool) -> git::
             | Next::BaseDiscard
             | Next::BaseRetire
             | Next::Probed { .. }
-            | Next::Look { .. }
             | Next::ChatFiles
             | Next::Keep
             | Next::Make

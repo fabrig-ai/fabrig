@@ -15,13 +15,12 @@ mod results;
 mod sweep;
 mod view;
 mod workspace_copy;
-use objects::{Look, Make, Store, WriteFile};
+use objects::{Make, Store, WriteFile};
 pub(crate) use sweep::SetAside;
 use sweep::Sweep;
 
 #[derive(Debug)]
 pub(crate) struct Directories {
-    pub keep: bool,
     pub kept: Option<Fd>,
     pub scanning: Option<Fd>,
     pub mark_file: Option<Fd>,
@@ -38,7 +37,6 @@ pub(crate) struct Directories {
 impl Directories {
     pub fn new(serial: u64) -> Directories {
         Directories {
-            keep: false,
             kept: None,
             scanning: None,
             mark_file: None,
@@ -86,7 +84,6 @@ pub(crate) enum Phase {
     CopyAside(workspace_copy::Aside),
     Keep(kept::File),
     Make(Make),
-    Look(Look),
     Store(Store),
     WriteFile(WriteFile),
     View(view::View),
@@ -200,7 +197,6 @@ impl Task {
             | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
-            | Phase::Look(_)
             | Phase::Store(_)
             | Phase::WriteFile(_)
             | Phase::View(_)
@@ -284,7 +280,6 @@ impl Task {
             | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
-            | Phase::Look(_)
             | Phase::Store(_)
             | Phase::WriteFile(_)
             | Phase::View(_)
@@ -299,9 +294,6 @@ impl Task {
     }
     pub fn make(workspace: Token, stores: Box<[Token]>) -> Task {
         Task::new(None, Phase::Make(Make::new(workspace, stores)))
-    }
-    pub fn look(directory: Box<[u8]>) -> Task {
-        Task::new(Some(b"look"), Phase::Look(Look::new(directory)))
     }
     pub fn store(store: Token, aside: Option<Token>, remote: Box<[u8]>) -> Task {
         Task::new(Some(b"store"), Phase::Store(Store::new(store, aside, remote)))
@@ -385,7 +377,6 @@ impl Task {
             | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
-            | Phase::Look(_)
             | Phase::Store(_)
             | Phase::WriteFile(_)
             | Phase::View(_)
@@ -412,7 +403,6 @@ impl Task {
             Phase::CopyAside(aside) => aside.first(dirs, settings),
             Phase::Keep(file) => file.first(dirs),
             Phase::Make(make) => make.first(dirs),
-            Phase::Look(look) => look.first(settings),
             Phase::Store(store) => store.first(dirs),
             Phase::WriteFile(file) => file.first(settings),
             Phase::View(view) => view.first(dirs, settings, limits),
@@ -482,7 +472,6 @@ impl Task {
             Phase::CopyAside(aside) => aside.complete(complete.result, dirs, settings, stop),
             Phase::Keep(file) => file.complete(complete.result, dirs, stop),
             Phase::Make(make) => make.complete(complete.result, dirs, settings, stop),
-            Phase::Look(look) => look.complete(complete.result, stop),
             Phase::Store(store) => store.complete(complete.result, dirs, stop),
             Phase::WriteFile(file) => file.complete(complete.result, settings.root, stop),
             Phase::View(view) => view.complete(complete, dirs, settings, limits, stop),
@@ -555,7 +544,6 @@ impl Task {
             | Phase::CopyAside(_)
             | Phase::Keep(_)
             | Phase::Make(_)
-            | Phase::Look(_)
             | Phase::WriteFile(_)
             | Phase::View(_)
             | Phase::Scan(_)

@@ -87,7 +87,6 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
             }
             other @ (Op::Reset { .. }
             | Op::Reds { .. }
-            | Op::Look { .. }
             | Op::Pack { .. }
             | Op::Create { .. }
             | Op::IsAncestor { .. }

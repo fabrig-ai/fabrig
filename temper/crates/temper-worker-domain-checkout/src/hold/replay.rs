@@ -114,7 +114,6 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Brings { .. }

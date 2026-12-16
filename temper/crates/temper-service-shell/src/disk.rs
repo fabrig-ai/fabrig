@@ -9,7 +9,7 @@ pub const DISK_BUDGET: skein_shell::Variable = skein_shell::Variable {
     form: "RESERVE_BYTES,BYTES_PER_PLACE",
     line: "Keep filesystem space for active work before admitting another checkout.",
     absent: "Use the configured places.",
-    notes: "A standalone worker samples available bytes on its data filesystem. Each occupied place reserves a full allowance.",
+    notes: "This budget samples free space on the worker's data filesystem and reserves a full allowance per occupied place. Each repository base takes about one full build's space; a byte copy takes its full size. XFS project quotas charge clones at their logical size, so a quota sized for physical use can refuse copies with ENOSPC long before the disk fills; the free-space budget works with clones.",
 };
 
 #[derive(Debug)]

@@ -293,7 +293,6 @@ impl Operation {
             | git::Done::Results { .. }
             | git::Done::Paths { .. }
             | git::Done::ParentUnreachable { .. }
-            | git::Done::Looked { .. }
             | git::Done::IsAncestor { .. }
             | git::Done::Message { .. }
             | git::Done::CommitMessages { .. }
@@ -358,7 +357,6 @@ impl Operation {
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
-            | Command::Origin { .. }
             | Command::CountObjects { .. }
             | Command::Repack { .. }
             | Command::Format
@@ -427,7 +425,6 @@ impl Operation {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Version
             | Command::CountObjects { .. }
             | Command::Repack { .. }
@@ -495,7 +492,6 @@ impl Operation {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Version
             | Command::CountObjects { .. }
             | Command::Repack { .. }
@@ -559,7 +555,6 @@ impl Operation {
                 | git::Op::CheckOut { .. }
                 | git::Op::Replay { .. }
                 | git::Op::FinishHook { .. }
-                | git::Op::Look { .. }
                 | git::Op::DiffPaths { .. }
                 | git::Op::Tracked { .. }
                 | git::Op::Message { .. }
@@ -618,7 +613,6 @@ impl Operation {
                 | Next::Reds { .. }
                 | Next::Run(_)
                 | Next::Snapshot { .. }
-                | Next::Look { .. }
                 | Next::ChatFiles
                 | Next::Keep
                 | Next::Make
@@ -706,7 +700,6 @@ impl Operation {
                         git::Op::Store { .. }
                         | git::Op::Keep { .. }
                         | git::Op::Make { .. }
-                        | git::Op::Look { .. }
                         | git::Op::Clone { .. }
                         | git::Op::CopyBase { .. }
                         | git::Op::Reds { .. }
@@ -790,7 +783,6 @@ impl Operation {
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
-            | Command::Origin { .. }
             | Command::CountObjects { .. }
             | Command::Repack { .. }
             | Command::Format
@@ -939,7 +931,6 @@ impl Operation {
                 | invocation::SnapshotCheck::Changed { .. },
             )
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Documents(_)
             | Command::Version
             | Command::CountObjects { .. }

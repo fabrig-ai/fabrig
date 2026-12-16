@@ -295,7 +295,7 @@ fn pack_counts_pass_at_seventy_five_and_find_seventy_six() {
 }
 
 #[test]
-fn scratch_keeps_leftovers_and_restart_directories_until_the_slot_is_taken() {
+fn scratch_keeps_leftovers_in_unclaimed_slots_until_they_are_taken() {
     let mut f = Fixture::new(1);
     let directory = layout::path(Token::new(0), b"app");
     f.disk.write(&[directory.as_slice(), b"/.git/HEAD"].concat(), b"leftover");
@@ -305,10 +305,12 @@ fn scratch_keeps_leftovers_and_restart_directories_until_the_slot_is_taken() {
     let hold = f.prepare(b"first");
     f.settle();
     f.step(Event::Release { hold });
+    // Reset only the domain to present an unclaimed slot to the adapter.
+    // A worker restart also clears unmarked workspaces from disk.
     f.domain = Domain::new(&f.env.limits);
-    let restarted = f.inspect();
-    assert_eq!(table(&restarted, "per-run scratch").entries[0].release, Release::Kept);
-    assert_eq!(check_tables(&[&restarted], f.moment()), Ok(()));
+    let unclaimed = f.inspect();
+    assert_eq!(table(&unclaimed, "per-run scratch").entries[0].release, Release::Kept);
+    assert_eq!(check_tables(&[&unclaimed], f.moment()), Ok(()));
     f.prepare(b"second");
     f.settle();
     let taken = f.inspect();

@@ -368,7 +368,6 @@ impl World {
                     | git::Op::Fetch { .. }
                     | git::Op::Counts { .. }
                     | git::Op::CheckOut { .. }
-                    | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }

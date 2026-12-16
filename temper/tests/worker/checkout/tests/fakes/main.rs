@@ -16,9 +16,9 @@ mod machine;
 mod memory;
 mod merges;
 mod retries;
-mod reuse;
 mod simulation;
 mod stores;
+mod workspaces;
 
 mod fuzzy {
     mod chat;

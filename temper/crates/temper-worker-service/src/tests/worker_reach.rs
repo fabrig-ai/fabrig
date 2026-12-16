@@ -149,7 +149,6 @@ fn finish_checkout(stand: &mut WorkerStand, mut out: Queue<root::Request>) -> (T
         let event = match request {
             root::Request::Io { owner, op, .. } => {
                 let done = match op {
-                    Op::Look { .. } => Done::Looked { holds: false },
                     Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
                     Op::Clone { at, store, .. } => {
                         clones.push((at, store));

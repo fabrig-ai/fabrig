@@ -127,20 +127,6 @@ pub fn answer(checked: &Checked, checkout: &mut Checkout, transport: &mut impl T
         // The fake has no missing blobs to fetch during the history comparison.
         Command::Repack { .. } | Command::MergeHistory { .. } => Answer::success(Vec::new()),
         Command::Version => Answer::success(b"git version 2.47.3\n".to_vec()),
-        Command::Origin { directory } => {
-            let directory = explicit_path(&checked.root, directory);
-            if let Some(remote) = checkout.content(&path(&directory, b"temper-remote")) {
-                Answer::success([remote, b"\n"].concat())
-            } else if checkout.exists(&path(&directory, b"HEAD")) {
-                Answer { exit: 1, stdout: Vec::new(), stderr: Vec::new() }
-            } else {
-                Answer {
-                    exit: 128,
-                    stdout: Vec::new(),
-                    stderr: b"fatal: --local can only be used inside a git repository\n".to_vec(),
-                }
-            }
-        }
         Command::Format => {
             if !checkout.exists(&meta(checkout, at, b"HEAD")) && !checkout.exists(&meta(checkout, at, b"temper-head")) {
                 return Answer::local_failure();

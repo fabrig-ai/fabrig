@@ -111,7 +111,6 @@ pub(super) fn prepared(holding: &mut Holding, done: Done) -> Next {
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }

@@ -165,7 +165,7 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     push(c, &f, "create-protected", &f.remote("guarded"), &f.topic, "blocked", Some(""))?;
     let commit = locals(&f, c)?;
     pushes(&f, c, &commit)?;
-    looks(&f, c)?;
+    checkout_index_locked(&f, c)?;
     api(&f.instance, "PATCH", "/api/v1/repos/fixture/specimen", &json!({"name":"renamed"}))?;
     fetch(c, Some("fetch-renamed"), &f.store, &url, "refs/heads/main", identity)?;
     success(&local(c, &f, Some("read-message"), &["cat-file", "commit", &commit])?)?;
@@ -178,7 +178,7 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     let declined =
         protected.lines().any(|s| s.starts_with('!') && s.contains("[remote rejected]") && s.ends_with("declined)"));
     let facts = format!(
-        "# forgejo {} sha256 {}\n# {}\n{} git-follows-a-renamed-repository-redirect{}\n{} protected-push-is-remote-rejected-declined{}\nholds clone-writes-the-url-as-given\n",
+        "# forgejo {} sha256 {}\n# {}\n{} git-follows-a-renamed-repository-redirect{}\n{} protected-push-is-remote-rejected-declined{}\n",
         forgejo.version(),
         forgejo.sha256(),
         printed.trim(),
@@ -323,14 +323,12 @@ fn clones(f: &Fixture, c: &mut Capture) -> Result<()> {
         b"",
     )?)?;
     fs::write(f.repo.join(".git/objects/info/alternates"), b"../../../../../stores/1/objects\n")?;
-    success(&c.execute(
-        Some("remote-add"),
-        &f.repo,
-        &["remote", "add", "origin", "--", &f.remote("specimen")],
-        None,
-        false,
-        b"",
-    )?)?;
+    let url = f.remote("specimen");
+    success(&c.execute(Some("remote-add"), &f.repo, &["remote", "add", "origin", "--", &url], None, false, b"")?)?;
+    let origin = local(c, f, None, &["config", "--local", "--get", "remote.origin.url"])?;
+    if !origin.status.success() || origin.stdout != format!("{url}\n").as_bytes() {
+        return Err("clone did not write its given URL".into());
+    }
     store_clone(c, f, Some("clone-missing-repository"), &f.remote("missing"), "3", Some(f.identity()))?;
     store_clone(c, f, Some("clone-wrong-token"), &f.remote("specimen"), "4", Some(("writer", "wrong-token")))?;
     store_clone(
@@ -571,36 +569,7 @@ pub(crate) fn followed(exit: &[u8], stderr: &[u8]) -> bool {
         })
 }
 
-fn looks(f: &Fixture, c: &mut Capture) -> Result<()> {
-    let worker = f.workspace.parent().and_then(Path::parent).ok_or("worker directory missing")?;
-    let output = c.execute(
-        Some("origin-matches"),
-        worker,
-        &["--git-dir=workspaces/1/specimen/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
-    if output.stdout != format!("{}\n", f.remote("specimen")).as_bytes() || !output.status.success() {
-        return Err("clone did not write its given URL".into());
-    }
-    c.execute(
-        Some("origin-no-repository"),
-        worker,
-        &["--git-dir=workspaces/1/absent/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
-    success(&c.execute(None, &f.workspace, &["init", "bare"], None, false, b"")?)?;
-    c.execute(
-        Some("origin-no-remote"),
-        worker,
-        &["--git-dir=workspaces/1/bare/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
+fn checkout_index_locked(f: &Fixture, c: &mut Capture) -> Result<()> {
     let lock = f.repo.join(".git/index.lock");
     fs::write(&lock, b"")?;
     let result = c.execute(
@@ -612,6 +581,8 @@ fn looks(f: &Fixture, c: &mut Capture) -> Result<()> {
         b"",
     );
     fs::remove_file(lock)?;
-    result?;
+    if result?.status.code() != Some(128) {
+        return Err("checkout with a locked index must refuse with exit 128".into());
+    }
     Ok(())
 }

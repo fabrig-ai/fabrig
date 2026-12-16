@@ -138,9 +138,6 @@ fn from_figures_with_programs(
     let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
         .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
     service.start_memlock(prepared.memlock(service.operations()));
-    if sources.reuse {
-        service.reuse_workspaces();
-    }
     if let Some(directory) = sources.dump {
         service.dump_llm(&directory);
     }
@@ -317,10 +314,9 @@ fn pin_configuration(copy: &Path, configuration: &[u8]) -> Result<(), String> {
     file.set_permissions(fs::Permissions::from_mode(0o600)).map_err(|why| format!("{}: {why}", copy.display()))
 }
 
-/// Resources and switches the caller installs on its own service.
+/// Resources and the model request dump directory the caller installs on its service.
 pub struct Sources {
     pub resources: Option<service::program_sources::Resources>,
-    pub reuse: bool,
     pub dump: Option<Box<[u8]>>,
 }
 pub fn sources(
@@ -366,7 +362,6 @@ fn source_inputs_with(
     open_parent: bool,
     place: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<Sources, String> {
-    let reuse = crate::workspace_reuse(environment);
     let dump = crate::dump_llm(environment).map(|directory| directory.as_os_str().as_bytes().into());
     let resources = if let Some(program) = agent.programs.first() {
         if agent::launcher(path(&program.directory)).as_deref() == Some(path(&program.path)) {
@@ -386,7 +381,7 @@ fn source_inputs_with(
     } else {
         None
     };
-    Ok(Sources { resources, reuse, dump })
+    Ok(Sources { resources, dump })
 }
 
 /// Machine-only checks before the opening. No agent document is read.

@@ -63,12 +63,6 @@ impl Harness {
         }
     }
 
-    fn reusing(limits: Limits) -> Harness {
-        let mut harness = Self::new(limits);
-        harness.domain.reuse_workspaces();
-        harness
-    }
-
     /// Steps the domain with `event`, takes what it emitted, then reclaims,
     /// as the loop would at the end of the iteration.
     fn step(&mut self, event: Event) -> List<Request> {
@@ -157,7 +151,6 @@ impl Harness {
                 | Op::ChatFiles { .. } => {
                     panic!("unexpected operation in this workspace fixture")
                 }
-                Op::Look { .. } => Done::Looked { holds: false },
                 Op::Fetch { want: Want::Commit { commit }, .. } => Done::Fetched { commit: *commit },
                 Op::Fetch { at, .. } => Done::Fetched { commit: start_of(at) },
                 Op::Merge { .. } => Done::Merged,
@@ -448,7 +441,6 @@ fn workspace_of(op: &Op) -> Token {
         | Op::CheckOut { at, .. }
         | Op::Replay { at, .. }
         | Op::FinishHook { at, .. }
-        | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Message { at, .. }
         | Op::CommitMessages { at, .. }
@@ -614,8 +606,8 @@ fn a_cached_workspace_is_reused_for_its_workstream_and_fetched_afresh() {
 }
 
 #[test]
-fn a_reused_clone_fetches_without_cache_preparation_even_after_eviction() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+fn a_cached_clone_skips_workspace_creation_for_its_own_workstream() {
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
     let first = h.ready(1, one(b"old"));
     h.one(Event::Release { hold: first });
     h.facts();
@@ -648,9 +640,6 @@ fn a_reused_clone_fetches_without_cache_preparation_even_after_eviction() {
     assert_eq!(*workspace, Token::new(0));
     assert_eq!(h.facts().get(0), Some(&Fact::Held { client, cached: Cached::Reused }));
     h.one(Event::Release { hold: *hold });
-    let (_, op) = h.prepare(4, one(b"new"));
-    let Op::Fetch { at, .. } = op else { panic!("a reused clone fetches directly: {op:?}") };
-    assert_eq!(at.workspace, Token::new(0), "still reuse the matching clone");
 }
 
 #[test]
@@ -690,66 +679,117 @@ fn the_least_recently_used_idle_workspace_is_evicted_when_the_cache_is_full() {
 }
 
 /// A full cache reassigns its sole workspace without changing its token.
-fn evict(h: &mut Harness, old: Spec, new: Spec, cached: Cached, kind: Kind) {
+fn evict(h: &mut Harness, old: Spec, new: Spec) -> (Token, Token) {
     let first = h.ready(1, old);
     h.one(Event::Release { hold: first });
     h.facts();
-    let (_, op) = h.prepare(2, new);
-    assert_eq!(workspace_of(&op), Token::new(0), "eviction retains the workspace's token");
-    assert_eq!(op.kind(), kind);
-    assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(2), cached }));
+    let (hold, op) = h.prepare(2, new);
+    let Op::Make { workspace, .. } = op else { panic!("eviction makes an empty workspace: {op:?}") };
+    assert_eq!(workspace, Token::new(0), "eviction retains the workspace's token");
+    assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(2), cached: Cached::Evicted }));
+    (hold, workspace)
 }
 
 #[test]
-fn an_evicted_matching_clone_is_kept_when_reuse_is_enabled() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
-    evict(&mut h, one(b"old"), one(b"new"), Cached::Kept, Kind::Fetch);
-    assert_eq!(h.domain.workstream(0), Some(&b"new"[..]), "the kept clone belongs to the new workstream at once");
+fn an_evicted_matching_clone_is_made_again() {
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    let (hold, workspace) = evict(&mut h, one(b"old"), one(b"new"));
+    assert_eq!(h.domain.workstream(0), None, "the evicted clone is no longer cached");
+    assert_eq!(
+        h.next(hold, Done::Succeeded),
+        Op::Clone { at: place(workspace, b"a"), remote: remote(b"a"), store: store_token(b"a") }
+    );
+    assert_eq!(h.next(hold, Done::Succeeded).kind(), Kind::Fetch, "fetch follows the new clone");
+    assert_eq!(h.domain.workstream(0), Some(&b"new"[..]));
     assert_eq!(h.domain.workstream(1), None);
 }
 
 #[test]
-fn an_evicted_matching_clone_is_made_again_by_default() {
-    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
-    evict(&mut h, one(b"old"), one(b"new"), Cached::Evicted, Kind::Make);
+fn a_kept_workspace_is_taken_up_only_by_its_own_workstream() {
+    use crate::git::{Kept, KeptRepository, KeptState};
+
+    let workspace = Token::new(0);
+    let saved = commit(4);
+    for key in [b"run", b"new"] {
+        let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+        h.domain.restore_workspaces(Box::new([Kept {
+            workspace,
+            key: bytes(b"run"),
+            state: KeptState::Kept,
+            repositories: Box::new([KeptRepository {
+                name: bytes(b"a"),
+                remote: remote(b"a"),
+                commit: saved,
+                merging: None,
+                unchecked: false,
+            }]),
+            when: 0,
+        }]));
+        let branch = bytes(b"saved/1");
+        let repo = Repository { start: Start::Saved { branch: branch.clone() }, save: None, ..repository(b"a", false) };
+        let (hold, op) = h.begin(1, spec(key, Box::new([repo])));
+        assert_eq!(op, Op::Keep { workspace, mark: None }, "consume the mark either way");
+        let op = h.next(hold, Done::Succeeded);
+        if key == b"run" {
+            let Op::Fetch { want: Want::Branch { branch: actual }, .. } = op else {
+                panic!("compare the saved start with the kept head: {op:?}");
+            };
+            assert_eq!(actual, branch);
+            assert_eq!(
+                h.one(Event::Done { owner: hold, done: Done::Fetched { commit: saved } }),
+                Request::Prepared {
+                    client: Token::new(1),
+                    prepared: Prepared::Ready { workspace, conflicts: Box::new([]), replayed: Box::new([]) }
+                },
+                "a matching saved start takes up the kept tree without making or checking it out"
+            );
+        } else {
+            assert_eq!(op.kind(), Kind::Store, "another workstream does not compare saved work");
+            assert_eq!(
+                h.next(hold, Done::Succeeded),
+                Op::Make { workspace, stores: Box::new([store_token(b"a")]) },
+                "a different workstream starts empty even with a mark on disk"
+            );
+        }
+    }
 }
 
 #[test]
 fn an_evicted_clone_from_another_remote_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
     let repo = Repository { remote: remote(b"b"), ..repository(b"a", true) };
-    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])), Cached::Evicted, Kind::Make);
+    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])));
 }
 
 #[test]
 fn an_evicted_clone_in_another_directory_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
     let repo = Repository { remote: remote(b"a"), ..repository(b"b", true) };
-    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])), Cached::Evicted, Kind::Make);
+    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])));
 }
 
 #[test]
 fn an_evicted_workspace_needing_one_more_repository_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
-    evict(&mut h, one(b"old"), two(b"new"), Cached::Evicted, Kind::Make);
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    evict(&mut h, one(b"old"), two(b"new"));
 }
 
 #[test]
 fn an_evicted_workspace_needing_one_fewer_repository_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
-    evict(&mut h, two(b"old"), one(b"new"), Cached::Evicted, Kind::Make);
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    evict(&mut h, two(b"old"), one(b"new"));
 }
 
 #[test]
 fn an_evicted_clone_starting_saved_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
     let repo = Repository { start: Start::Saved { branch: bytes(b"saved/1") }, ..repository(b"a", true) };
-    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])), Cached::Evicted, Kind::Make);
+    evict(&mut h, one(b"old"), spec(b"new", Box::new([repo])));
 }
 
 #[test]
 fn an_evicted_workspace_spoiled_by_a_broken_operation_is_made_again() {
-    let mut h = Harness::reusing(Limits { workspaces: 1, preparations: 1, ..LIMITS });
+    let mut h = Harness::new(Limits { workspaces: 1, preparations: 1, ..LIMITS });
     let first = h.ready(1, one(b"old"));
     h.one(Event::Release { hold: first });
     let (hold, op) = h.prepare(2, one(b"old"));
@@ -763,8 +803,8 @@ fn an_evicted_workspace_spoiled_by_a_broken_operation_is_made_again() {
 }
 
 #[test]
-fn reuse_considers_only_the_least_recently_used_idle_workspace() {
-    let mut h = Harness::reusing(LIMITS);
+fn an_eviction_does_not_take_a_newer_matching_workspace() {
+    let mut h = Harness::new(LIMITS);
     let oldest = h.ready(1, two(b"oldest"));
     let matching = h.ready(2, one(b"matching"));
     h.one(Event::Release { hold: oldest });
@@ -1427,7 +1467,6 @@ fn pin_trace(h: &mut Harness, client: u64, repo: Repository, tip: Commit, counts
             | Op::Store { .. }
             | Op::Keep { .. }
             | Op::Make { .. }
-            | Op::Look { .. }
             | Op::Clone { .. }
             | Op::CopyBase { .. }
             | Op::CheckOut { .. }
@@ -1584,7 +1623,6 @@ fn a_named_pin_reuses_a_fetched_start_or_push_commit() {
                 | Op::Keep { .. }
                 | Op::Make { .. }
                 | Op::Store { .. }
-                | Op::Look { .. }
                 | Op::Clone { .. }
                 | Op::CopyBase { .. }
                 | Op::Point { .. }
@@ -1642,7 +1680,6 @@ fn saved_and_resolution_starts_fetch_the_named_pin_before_checkout() {
                 | Op::Keep { .. }
                 | Op::Make { .. }
                 | Op::Store { .. }
-                | Op::Look { .. }
                 | Op::Clone { .. }
                 | Op::CopyBase { .. }
                 | Op::Fetch { .. }
@@ -1816,7 +1853,6 @@ fn pin_count(ops: &List<Op>) -> usize {
             | Op::Keep { .. }
             | Op::Make { .. }
             | Op::Store { .. }
-            | Op::Look { .. }
             | Op::Clone { .. }
             | Op::CopyBase { .. }
             | Op::Reset { .. }
@@ -1949,7 +1985,6 @@ fn landing_fetch_failures_fail_preparation_and_never_fall_back() {
                     | Op::Store { .. }
                     | Op::Keep { .. }
             | Op::Make { .. }
-                    | Op::Look { .. }
                     | Op::Clone { .. }
                     | Op::CopyBase { .. }
                     | Op::Fetch { .. }
@@ -2798,7 +2833,6 @@ fn assert_account(op: Op, expected: Option<u64>, kind: Kind) {
         | Op::Store { .. }
         | Op::Clone { .. }
         | Op::CopyBase { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Message { .. }
         | Op::CommitMessages { .. }
@@ -3245,102 +3279,12 @@ fn merged_heads_empty_or_too_many_are_invalid() {
 }
 
 #[test]
-fn a_first_hold_looks_in_spec_order_then_fetches_and_caches_the_clones() {
-    let mut h = Harness::reusing(LIMITS);
-    let (hold, op) = h.prepare(1, two(b"work"));
-    assert_eq!(op, Op::Look { at: place(Token::new(0), b"a"), remote: remote(b"a"), store: store_token(b"a") });
-    assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(1), cached: Cached::Looking }));
-    assert_eq!(
-        h.next(hold, Done::Looked { holds: true }),
-        Op::Look { at: place(Token::new(0), b"b"), remote: remote(b"b"), store: store_token(b"b") }
-    );
-    assert_eq!(h.next(hold, Done::Looked { holds: true }).kind(), Kind::Fetch);
-    assert_eq!(h.domain.workstream(0), Some(&b"work"[..]));
-    assert_eq!(h.replaced(hold, commit(1)).kind(), Kind::CheckOut);
-    assert_eq!(h.next(hold, Done::Succeeded).kind(), Kind::Fetch);
-    assert_eq!(h.next(hold, Done::Fetched { commit: commit(2) }).kind(), Kind::CheckOut);
-    h.one(Event::Done { owner: hold, done: Done::Succeeded });
-    h.one(Event::Release { hold });
-    let (_, op) = h.prepare(2, two(b"work"));
-    assert_eq!(op.kind(), Kind::Fetch);
-}
-
-#[test]
-fn a_look_that_does_not_hold_makes_then_clones() {
-    for holds_first in [false, true] {
-        let mut h = Harness::reusing(LIMITS);
-        let (hold, _) = h.prepare(1, two(b"work"));
-        if holds_first {
-            h.next(hold, Done::Looked { holds: true });
-        }
-        assert_eq!(
-            h.next(hold, Done::Looked { holds: false }),
-            Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a"), store_token(b"b")]) }
-        );
-        assert_eq!(h.next(hold, Done::Succeeded).kind(), Kind::Clone);
-    }
-}
-
-#[test]
-fn a_first_saved_start_makes_without_looking() {
-    for reuse in [true, false] {
-        let mut h = if reuse { Harness::reusing(LIMITS) } else { Harness::new(LIMITS) };
-        let repo = Repository { start: Start::Saved { branch: bytes(b"saved") }, ..repository(b"b", false) };
-        let (_, op) = h.prepare(1, spec(b"work", Box::new([repository(b"a", true), repo])));
-        assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a"), store_token(b"b")]) });
-        assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(1), cached: Cached::New }));
-    }
-}
-
-#[test]
-fn a_failed_look_spoils_the_workspace_and_fails_transient() {
-    for (fault, detail) in [
-        (Fault::Broken, b"look: Broken (workspace 0, repository 0 a, command none, operation 0 ms of 10000 ms, prepare 0 ms, queued 0 ms)".as_slice()),
-        (Fault::TimedOut, b"look: TimedOut (workspace 0, repository 0 a, command none, operation 0 ms of 10000 ms, prepare 0 ms, queued 0 ms)".as_slice()),
-        (Fault::Cancelled, b"look: Cancelled (workspace 0, repository 0 a, command none, operation 0 ms of 10000 ms, prepare 0 ms, queued 0 ms)".as_slice()),
-    ] {
-        let mut h = Harness::reusing(LIMITS);
-        let (hold, _) = h.prepare(1, one(b"work"));
-        assert_eq!(
-            h.one(Event::Done { owner: hold, done: failed(fault) }),
-            Request::Prepared {
-                client: Token::new(1),
-                prepared: Prepared::Failed { failure: Failure::Transient, detail: bytes(detail) }
-            }
-        );
-        h.one(Event::Release { hold });
-        h.facts();
-        let (_, op) = h.prepare(2, one(b"work"));
-        assert_eq!(op.kind(), Kind::Make);
-        assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(2), cached: Cached::Rebuilt }));
-    }
-}
-
-#[test]
-fn aborting_or_releasing_a_look_waits_for_its_terminal() {
-    for release in [false, true] {
-        let mut h = Harness::reusing(LIMITS);
-        let (hold, _) = h.prepare(1, one(b"work"));
-        let event = if release { Event::Release { hold } } else { Event::Abort { hold } };
-        assert_eq!(h.one(event), Request::Cancel { owner: hold });
-        let requests = h.step(Event::Done { owner: hold, done: Done::Looked { holds: true } });
-        assert_eq!(requests.get(0), Some(&Request::Prepared { client: Token::new(1), prepared: Prepared::Aborted }));
-        assert_eq!(requests.len(), if release { 2 } else { 1 });
-        if release {
-            assert_eq!(requests.get(1), Some(&Request::Released { client: Token::new(1) }));
-        }
-    }
-}
-
-#[test]
-fn a_look_uses_the_local_deadline() {
-    let mut h = Harness::reusing(LIMITS);
-    let (hold, _) = h.begin(1, one(b"work"));
-    let Request::Io { op, deadline, .. } = h.one(Event::Done { owner: hold, done: Done::Succeeded }) else {
-        panic!("look after Store")
-    };
-    assert_eq!(op.kind(), Kind::Look);
-    assert_eq!(deadline, h.env.now.saturating_add(LIMITS.local_timeout));
+fn a_first_saved_start_makes_an_empty_workspace() {
+    let mut h = Harness::new(LIMITS);
+    let repo = Repository { start: Start::Saved { branch: bytes(b"saved") }, ..repository(b"b", false) };
+    let (_, op) = h.prepare(1, spec(b"work", Box::new([repository(b"a", true), repo])));
+    assert_eq!(op, Op::Make { workspace: Token::new(0), stores: Box::new([store_token(b"a"), store_token(b"b")]) });
+    assert_eq!(h.facts().get(0), Some(&Fact::Held { client: Token::new(1), cached: Cached::New }));
 }
 
 #[test]
@@ -3742,8 +3686,7 @@ fn opposite_repository_orders_finish_with_one_store_per_remote() {
                 | Op::Clone { .. }
                 | Op::CopyBase { .. }
                 | Op::CheckOut { .. } => Done::Succeeded,
-                Op::Look { .. }
-                | Op::Create { .. }
+                Op::Create { .. }
                 | Op::IsAncestor { .. }
                 | Op::DiffPaths { .. }
                 | Op::Contents { .. }

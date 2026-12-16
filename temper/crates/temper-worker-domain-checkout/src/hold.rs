@@ -4,10 +4,8 @@
 //! (domain/worker/checkouts.md, Preparations a few at a time).
 //!
 //! A prepare that passes the entrance holds a workspace ([`crate::cache`]) and
-//! readies it, one operation at a time. An evicted workspace may keep its
-//! matching clones when reuse is enabled. A first hold looks at each repository
-//! on disk when reuse is enabled and none starts saved. A workspace made again
-//! is made empty, and each repository cloned into it. Then each is fetched at its
+//! readies it, one operation at a time. A new or evicted workspace is made
+//! empty, and each repository cloned into it. Then each is fetched at its
 //! starting point and checked out. A base with heads merged in fetches every
 //! head and commits each new merge in order before it is ready. Its last
 //! commit is the save baseline; its merges are delivered by the first push.
@@ -55,10 +53,10 @@
 //! ```text
 //! state       event                     next        requests
 //! (none)      prepare, refused          (none)      prepared: refused
-//!             prepare, admitted         Preparing   held, io: store, look, make or fetch
+//!             prepare, admitted         Preparing   held, io: store, make or fetch
 //!             ... another makes store   Waiting     held
 //!             ... every permit taken    Queued      held
-//! Queued      permit returned           Preparing   io: store, look, make or fetch
+//! Queued      permit returned           Preparing   io: store, make or fetch
 //!             ... another makes store   Waiting     (nothing)
 //!             abort                     Unprepared  prepared: aborted
 //!             release                   Closed      prepared: aborted, released
@@ -76,7 +74,7 @@
 //!             done, aborting            Unprepared  prepared: aborted
 //!             done, releasing           Closed      prepared: aborted, released
 //!             abort, release            Preparing   cancel, the first time asked
-//! Waiting     store made                Preparing   io: next store, look or make
+//! Waiting     store made                Preparing   io: next store or make
 //!             store failed, oldest      Preparing   io: store
 //!             store failed, later       Waiting     (nothing)
 //!             abort                     Unprepared  prepared: aborted
@@ -317,7 +315,10 @@ impl Checkout {
 
 /// What a hold holds in every state.
 #[derive(Debug)]
-#[expect(clippy::struct_excessive_bools, reason = "workspace reuse, recovery and kept-file decisions are independent")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "same-workstream reuse, recovery and kept-file decisions are independent"
+)]
 struct Holding {
     /// The client's token, echoed on every record back to it.
     client: Token,
@@ -410,7 +411,6 @@ enum State {
     /// Waiting for another hold's store, with no operation in flight.
     Waiting {
         repository: u32,
-        look: bool,
     },
     /// Prepared, with nothing under way.
     Ready,
@@ -461,11 +461,7 @@ enum PrepareStep {
     },
     Store {
         repository: u32,
-        look: bool,
         aside: Option<Token>,
-    },
-    Look {
-        repository: u32,
     },
     Make,
     Clone {
@@ -732,7 +728,7 @@ enum Asked {
 enum Next {
     Step(PrepareStep),
     Recover,
-    Stores { from: u32, look: bool },
+    Stores { from: u32 },
     Ready { pack_from: u32 },
     Failed(Failure),
 }
@@ -835,16 +831,16 @@ fn admit(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, cached: Cached, o
         prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Unkeep, env, out)
     } else {
         match cached {
-            Cached::Reused | Cached::Kept => {
+            Cached::Reused => {
                 hold.holding.reuse = true;
                 if hold.holding.documents.is_some() || land_start(&hold.holding) {
-                    stores_step(&mut hold.holding, &mut domain.cache, id, 0, false, env, out)
+                    stores_step(&mut hold.holding, &mut domain.cache, id, 0, env, out)
                 } else {
                     prepare_step(&hold.holding, &domain.cache, id, PrepareStep::Fetch { repository: 0 }, env, out)
                 }
             }
-            Cached::Looking | Cached::Rebuilt | Cached::Evicted | Cached::New => {
-                stores_step(&mut hold.holding, &mut domain.cache, id, 0, cached == Cached::Looking, env, out)
+            Cached::Rebuilt | Cached::Evicted | Cached::New => {
+                stores_step(&mut hold.holding, &mut domain.cache, id, 0, env, out)
             }
         }
     };
@@ -1405,7 +1401,7 @@ fn ask(domain: &mut Domain, env: &Env<Limits>, hold: Token, now: Asked, out: &mu
                 Asked::Nothing => unreachable!("a client asks to abort or to release"),
             }
         }
-        State::Waiting { repository, look: _ } => {
+        State::Waiting { repository } => {
             domain.cache.unwait(borrowed(&hold.holding, repository).store, id);
             out.push(Request::Prepared { client: hold.holding.client, prepared: Prepared::Aborted });
             match now {
@@ -1530,7 +1526,6 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 | PrepareStep::Reds { .. }
                 | PrepareStep::Candidate { .. }
                 | PrepareStep::Head { .. }
-                | PrepareStep::Look { .. }
                 | PrepareStep::Documents
                 | PrepareStep::Files
                 | PrepareStep::Make
@@ -1622,9 +1617,9 @@ fn resume_waiter(
     let hold =
         domain.holds.get_mut(waiter).expect("a queued waiter lives until it is resumed or removed").checkout_mut();
     hold.state = match hold.state {
-        State::Waiting { repository, look } => {
+        State::Waiting { repository } => {
             let from = if store_succeeded { after(repository) } else { repository };
-            stores_step(&mut hold.holding, &mut domain.cache, waiter, from, look, env, out)
+            stores_step(&mut hold.holding, &mut domain.cache, waiter, from, env, out)
         }
         State::Queued { .. }
         | State::Preparing { .. }
@@ -1789,7 +1784,6 @@ fn ending(done: &Done) -> Ending {
     match done {
         Done::ParentUnreachable { .. } => Ending::Failed { fault: Fault::Refused },
         Done::Paths { files, .. } => Ending::Paths { files: count(files.len()) },
-        Done::Looked { holds } => Ending::Looked { holds: *holds },
         Done::IsAncestor { contains } => Ending::IsAncestor { contains: *contains },
         Done::Brings { brings } => Ending::Brings { brings: *brings },
         Done::DocumentFiles { .. }
@@ -1898,7 +1892,6 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
         | Done::Exists
         | Done::Rejected
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -1978,7 +1971,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -2005,7 +1997,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 }
             } else {
                 holding.kept = None;
-                Next::Stores { from: 0, look: false }
+                Next::Stores { from: 0 }
             }
         }
         PrepareStep::CompareKept { repository } => {
@@ -2015,7 +2007,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                     if holding.recovered {
                         restore_assignment(holding);
                         holding.kept = None;
-                        return Next::Stores { from: 0, look: false };
+                        return Next::Stores { from: 0 };
                     }
                     return Next::Failed(failure(repository, fault));
                 }
@@ -2031,7 +2023,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
-                | Done::Looked { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
@@ -2054,7 +2045,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             if commit != wanted {
                 restore_assignment(holding);
                 holding.kept = None;
-                Next::Stores { from: 0, look: false }
+                Next::Stores { from: 0 }
             } else if repository < last {
                 Next::Step(PrepareStep::CompareKept { repository: after(repository) })
             } else {
@@ -2072,8 +2063,8 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         PrepareStep::Candidate { .. } | PrepareStep::Head { .. } | PrepareStep::Replay { .. } => {
             unreachable!("special preparation was dispatched before the fetch memo")
         }
-        PrepareStep::Store { repository, look, .. } => match done {
-            Done::Succeeded => Next::Stores { from: after(repository), look },
+        PrepareStep::Store { repository, .. } => match done {
+            Done::Succeeded => Next::Stores { from: after(repository) },
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
@@ -2082,7 +2073,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2096,40 +2086,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Unchanged
             | Done::Exists
             | Done::Rejected => unreachable!("store terminals"),
-        },
-        PrepareStep::Look { repository } => match done {
-            Done::ParentUnreachable { .. } => unreachable!("a look has no snapshot"),
-            Done::ChatFiles(_)
-            | Done::DocumentFiles { .. }
-            | Done::Base(_)
-            | Done::InvalidDocuments(_)
-            | Done::Results { .. }
-            | Done::Paths { .. } => {
-                unreachable!("a look has its own terminals")
-            }
-            Done::Looked { holds: true } if repository < last => {
-                Next::Step(PrepareStep::Look { repository: after(repository) })
-            }
-            Done::Looked { holds: true } => {
-                cache.cloned(holding.workspace, &holding.repositories, &holding.stores);
-                cloned(holding)
-            }
-            Done::Looked { holds: false } => Next::Step(PrepareStep::Make),
-            Done::Failed { fault: _ } | Done::FailedWithOutput { .. } => Next::Failed(Failure::Transient),
-            Done::Succeeded
-            | Done::Fetched { .. }
-            | Done::Committed { .. }
-            | Done::Unchanged
-            | Done::Exists
-            | Done::Rejected
-            | Done::Message { .. }
-            | Done::CommitMessages { .. }
-            | Done::Replayed { .. }
-            | Done::FinishHook { .. }
-            | Done::Brings { .. }
-            | Done::IsAncestor { .. }
-            | Done::Merged
-            | Done::Conflicted { .. } => unreachable!("io ends a look with its own terminals"),
         },
         PrepareStep::Make => match done {
             Done::Succeeded if holding.repositories.is_empty() => {
@@ -2150,7 +2106,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2181,7 +2136,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2214,7 +2168,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2247,7 +2200,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2278,7 +2230,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2306,7 +2257,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2336,7 +2286,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2363,7 +2312,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2392,7 +2340,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2419,7 +2366,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2452,7 +2398,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2483,7 +2428,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2536,7 +2480,6 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2584,7 +2527,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2605,7 +2547,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2634,7 +2575,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2681,7 +2621,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2714,7 +2653,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2745,7 +2683,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2774,7 +2711,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2805,7 +2741,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2829,7 +2764,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2854,7 +2788,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -2873,7 +2806,6 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
         | PrepareStep::Candidate { .. }
         | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
-        | PrepareStep::Look { .. }
         | PrepareStep::Documents
         | PrepareStep::Files
         | PrepareStep::Make
@@ -2967,7 +2899,6 @@ fn remember_fetch(holding: &mut Holding, step: PrepareStep, commit: Commit) {
         | PrepareStep::Candidate { .. }
         | PrepareStep::Head { .. }
         | PrepareStep::Store { .. }
-        | PrepareStep::Look { .. }
         | PrepareStep::Documents
         | PrepareStep::Files
         | PrepareStep::Make
@@ -3304,7 +3235,7 @@ fn prepare_next(
                 holding.recovering = true;
                 begin(holding, id, To::Saved, Message { title: copy_of(crate::SAVED), body: Box::new([]) }, env, out)
             }
-            Next::Stores { from, look } => stores_step(holding, cache, id, from, look, env, out),
+            Next::Stores { from } => stores_step(holding, cache, id, from, env, out),
             Next::Ready { pack_from } => {
                 if let Some(documents) = &holding.documents
                     && !documents.prepared
@@ -3402,11 +3333,6 @@ fn prepare_step(
             return State::Preparing { step, asked: Asked::Nothing, timing };
         }
         PrepareStep::Replay { repository, step } => replay::op(holding, repository, step),
-        PrepareStep::Look { repository } => {
-            let store = borrowed(holding, repository).token;
-            let repository = nth(holding, repository);
-            Op::Look { at: place(workspace, repository), remote: copy_of(&repository.remote), store }
-        }
         PrepareStep::Store { repository, aside, .. } => {
             let store = borrowed(holding, repository);
             let (remote, identity, account, git) =
@@ -3810,7 +3736,6 @@ fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
                 | Done::Brings { .. }
@@ -3967,7 +3892,6 @@ fn pushed(
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
-                | Done::Looked { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
@@ -4049,7 +3973,6 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -4177,7 +4100,6 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -4245,7 +4167,6 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -4393,7 +4314,6 @@ const fn damages(done: &Done) -> bool {
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -4434,7 +4354,6 @@ fn failed_landing(done: Done) -> Landing {
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -4776,7 +4695,6 @@ fn stores_step(
     cache: &mut Cache,
     id: Id<Hold>,
     from: u32,
-    look: bool,
     env: &Env<Limits>,
     out: &mut Queue<Request>,
 ) -> State {
@@ -4784,9 +4702,9 @@ fn stores_step(
         match cache.claim(borrowed(holding, repository).store, id) {
             Claim::Made => {}
             Claim::Make { aside } => {
-                return prepare_step(holding, cache, id, PrepareStep::Store { repository, look, aside }, env, out);
+                return prepare_step(holding, cache, id, PrepareStep::Store { repository, aside }, env, out);
             }
-            Claim::Waiting => return State::Waiting { repository, look },
+            Claim::Waiting => return State::Waiting { repository },
         }
     }
     if holding.reuse && land_start(holding) {
@@ -4798,8 +4716,6 @@ fn stores_step(
         } else {
             PrepareStep::Fetch { repository: 0 }
         }
-    } else if look && !holding.repositories.is_empty() {
-        PrepareStep::Look { repository: 0 }
     } else {
         PrepareStep::Make
     };
@@ -5204,7 +5120,7 @@ fn recovered(holding: &mut Holding) -> Next {
     holding.pins = Map::with_capacity(count(holding.repositories.len()));
     let Some(repositories) = holding.saved.clone() else {
         holding.kept = None;
-        return Next::Stores { from: 0, look: false };
+        return Next::Stores { from: 0 };
     };
     let mut original_starts = List::uncapped();
     let mut replay_due = false;

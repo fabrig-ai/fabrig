@@ -119,7 +119,6 @@ fn render(world: &World, op: &Op) -> Option<Box<[u8]>> {
             | Next::BaseDiscard
             | Next::BaseRetire
             | Next::Probed { .. }
-            | Next::Look { .. }
             | Next::ChatFiles
             | Next::Keep
             | Next::Make

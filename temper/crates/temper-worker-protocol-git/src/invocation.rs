@@ -69,9 +69,6 @@ pub enum Command {
         commit: git::Commit,
     },
     Version,
-    Origin {
-        directory: Box<[u8]>,
-    },
     Clone {
         directory: Box<[u8]>,
         format: Format,
@@ -201,7 +198,6 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
         | git::Op::CheckOut { at, .. }
         | git::Op::Replay { at, .. }
         | git::Op::FinishHook { at, .. }
-        | git::Op::Look { at, .. }
         | git::Op::DiffPaths { at, .. }
         | git::Op::Tracked { at, .. }
         | git::Op::Message { at, .. }
@@ -273,7 +269,6 @@ fn command_remote(command: &Command) -> Option<&[u8]> {
         | Command::SnapshotReachable { .. }
         | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
-        | Command::Origin { .. }
         | Command::CountObjects { .. }
         | Command::Repack { .. }
         | Command::Format
@@ -310,7 +305,7 @@ fn command_remote(command: &Command) -> Option<&[u8]> {
 fn ancestry_remote(op: &git::Op) -> Option<&[u8]> {
     match op {
         git::Op::Push { remote, .. } => Some(remote.as_ref()),
-        git::Op::Look { .. } | git::Op::DiffPaths { .. } | git::Op::Brings { .. } | git::Op::IsAncestor { .. } => None,
+        git::Op::DiffPaths { .. } | git::Op::Brings { .. } | git::Op::IsAncestor { .. } => None,
         git::Op::Store { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
@@ -422,7 +417,6 @@ pub(crate) const fn word(command: &Command) -> &'static [u8] {
         Command::CountObjects { .. } => b"count-objects",
         Command::Repack { .. } => b"repack",
         Command::Version => b"version",
-        Command::Origin { .. } => b"config",
         Command::Clone { .. } => b"init",
         Command::Remote { .. } => b"remote",
         Command::Store { .. } => b"clone",
@@ -461,7 +455,11 @@ pub fn arguments(command: &Command) -> Box<[Box<[u8]>]> {
 /// The complete vector for a command in its operation (protocol/git.md, 3).
 #[must_use]
 pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
-    if let Command::Store { .. } | Command::Version | Command::Clone { .. } | Command::Origin { .. } = command {
+    if let Command::Store { .. }
+    | Command::Version
+    | Command::Clone { .. }
+    | Command::Base(BaseCommand::Copy { .. } | BaseCommand::Probe) = command
+    {
         return arguments(command);
     }
     if let Command::CountObjects { store: Some(store) } | Command::Repack { store: Some(store) } = command {
@@ -473,7 +471,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
             let store = store_dir(at.store);
             return arguments_at(command, Some(&store), None);
         }
-        git::Op::Clone { at, store, .. } | git::Op::CopyBase { at, store, .. } | git::Op::Look { at, store, .. } => {
+        git::Op::Clone { at, store, .. } | git::Op::CopyBase { at, store, .. } => {
             if let Command::Format = command {
                 let store = store_dir(*store);
                 return arguments_at(command, Some(&store), None);
@@ -570,7 +568,6 @@ fn arguments_with_settings(
         | Command::SnapshotCheck(_)
         | Command::SnapshotReset { .. }
         | Command::Version
-        | Command::Origin { .. }
         | Command::Clone { .. }
         | Command::Remote { .. }
         | Command::Store { .. }
@@ -688,10 +685,6 @@ fn arguments_with_settings(
         ),
         Command::SnapshotReset { commit } => words(&mut out, &[b"reset", b"--mixed", b"-q", &hex(*commit)]),
         Command::Version => push(&mut out, b"version"),
-        Command::Origin { directory } => {
-            let git_dir = joined(&[b"--git-dir=", directory]);
-            words(&mut out, &[&git_dir, b"config", b"--local", b"--get", b"remote.origin.url"]);
-        }
         Command::CountObjects { .. } => words(&mut out, &[b"count-objects", b"-v"]),
         Command::Repack { .. } => words(&mut out, &[b"repack", b"-A", b"-d", b"-l", b"-q", b"--no-write-bitmap-index"]),
         Command::Format => words(&mut out, &[b"rev-parse", b"--show-object-format"]),
@@ -1022,7 +1015,6 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::CopyBase
-            | git::Kind::Look
             | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message
@@ -1093,7 +1085,6 @@ pub(crate) fn environment_for(
             | git::Kind::Point
             | git::Kind::Clone
             | git::Kind::CopyBase
-            | git::Kind::Look
             | git::Kind::FinishHook
             | git::Kind::DiffPaths
             | git::Kind::Message

@@ -51,8 +51,6 @@ pub struct Settings {
     /// Seeds the world.
     pub seed: u64,
     pub checkout: Limits,
-    /// Keep matching clones when another workstream evicts a workspace.
-    pub reuse: bool,
     /// Repositories on the forge.
     pub repositories: u32,
     /// Workstreams, each with repositories of its own among the forge's.
@@ -109,7 +107,6 @@ impl Settings {
         Settings {
             seed,
             checkout: LIMITS,
-            reuse: false,
             repositories: 4,
             workstreams: 4,
             local: Span::millis(1, 50),
@@ -206,9 +203,7 @@ pub struct Told {
     pub reused: u32,
     pub rebuilt: u32,
     pub new: u32,
-    pub looking: u32,
     pub evicted: u32,
-    pub kept: u32,
     pub queued: u32,
     pub makes: u32,
     pub clones: u32,
@@ -328,7 +323,6 @@ pub struct World {
     /// The commit each hold checked each repository out at.
     checked_out: BTreeMap<(Token, Vec<u8>), u64>,
     checkouts: BTreeMap<u64, Vec<(Vec<u8>, bool)>>,
-    touched: BTreeMap<(u64, Vec<u8>), BTreeSet<Vec<u8>>>,
     transfers: BTreeMap<(u64, Vec<u8>), Vec<Transfer>>,
     /// The pushes of each hold's push or save under way, by remote.
     attempts: BTreeMap<(Token, Vec<u8>), Attempt>,
@@ -377,9 +371,6 @@ impl World {
         }
         let mut domain = Domain::new(&settings.checkout);
         domain.restore_bases(Box::new([]), Copies::Bytes);
-        if settings.reuse {
-            domain.reuse_workspaces();
-        }
         World {
             now: Time::ZERO,
             iteration: 0,
@@ -402,7 +393,6 @@ impl World {
             workspaces: BTreeSet::new(),
             checked_out: BTreeMap::new(),
             checkouts: BTreeMap::new(),
-            touched: BTreeMap::new(),
             transfers: BTreeMap::new(),
             attempts: BTreeMap::new(),
             ops: Ledger::new("operation"),
@@ -424,16 +414,16 @@ impl World {
         assert!(self.clients.values().all(|client| client.release == Release::Done), "no client holds anything");
         self.lost = self.lost.saturating_add(self.domain.facts_lost());
         self.domain = Domain::new(&self.settings.checkout);
-        if self.settings.reuse {
-            self.domain.reuse_workspaces();
-        }
         let marks: Vec<_> =
             self.kept.values().filter(|mark| self.disk.exists(&translate::dir(mark.workspace))).cloned().collect();
-        if !self.settings.reuse {
-            for workspace in &self.workspaces {
-                if !marks.iter().any(|mark| mark.workspace == *workspace) {
-                    self.disk.remove(&translate::dir(*workspace));
-                }
+        // The fake's .git represents both git directories. Only marks preserve a tree at startup.
+        let mut directories = self.workspaces.clone();
+        directories.extend(self.disk.regular_files().filter_map(|(path, _)| {
+            temper_fake_checkout::layout::workspace_file(path).map(|(workspace, _)| workspace)
+        }));
+        for workspace in directories {
+            if !marks.iter().any(|mark| mark.workspace == workspace) {
+                self.disk.remove(&translate::dir(workspace));
             }
         }
         self.domain.restore_workspaces(marks.into_boxed_slice());
@@ -563,12 +553,6 @@ impl World {
     pub fn advance_at(&mut self, at: Time, place: usize, branch: &[u8]) {
         let repository = self.repositories[place].remote.clone();
         self.schedule(at, Delivery::Advance { repository, branch: branch.to_vec() });
-    }
-
-    /// Paths outside git directories whose content this client's check-outs changed.
-    #[must_use]
-    pub fn touched(&self, client: u64, repository: &[u8]) -> BTreeSet<Vec<u8>> {
-        self.touched.get(&(client, repository.to_vec())).cloned().unwrap_or_default()
     }
 
     /// Every store, clone and fetch performed for this client and repository, in order.
@@ -1363,7 +1347,6 @@ impl World {
             | Op::CopyBase { .. }
             | Op::Create { .. }
             | Op::CheckOut { .. }
-            | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
             | Op::ChatFiles { .. }
@@ -1460,7 +1443,6 @@ impl World {
                 | Done::Results { .. }
                 | Done::Paths { .. }
                 | Done::ParentUnreachable { .. }
-                | Done::Looked { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
                 | Done::Replayed { .. }
@@ -1509,47 +1491,11 @@ impl World {
             self.forge.set_reachable(name, reachable);
             self.forge.set_refusing(name, refusing);
         }
-        let before = match &op {
-            Op::CheckOut { at, commit, clean, .. } => {
-                let client = *self.holds.get(&owner).expect("a hold's client");
-                self.checkouts.entry(client).or_default().push((at.repository.to_vec(), *clean));
-                self.checked_out.insert((owner, at.repository.to_vec()), translate::fake(*commit));
-                let path = translate::path(at);
-                let tree = self.disk.tree(&path);
-                Some((at.repository.to_vec(), path, tree))
-            }
-            Op::Store { .. }
-            | Op::Keep { .. }
-            | Op::Make { .. }
-            | Op::Clone { .. }
-            | Op::CopyBase { .. }
-            | Op::Reds { .. }
-            | Op::Reset { .. }
-            | Op::Pack { .. }
-            | Op::Point { .. }
-            | Op::Fetch { .. }
-            | Op::Counts { .. }
-            | Op::Create { .. }
-            | Op::Commit { .. }
-            | Op::ProjectHead { .. }
-            | Op::WriteFiles { .. }
-            | Op::Push { .. }
-            | Op::ChatFiles { .. }
-            | Op::Base { .. }
-            | Op::Documents { .. }
-            | Op::PushLeased { .. }
-            | Op::Look { .. }
-            | Op::DiffPaths { .. }
-            | Op::Tracked { .. }
-            | Op::Message { .. }
-            | Op::CommitMessages { .. }
-            | Op::Replay { .. }
-            | Op::FinishHook { .. }
-            | Op::Brings { .. }
-            | Op::IsAncestor { .. }
-            | Op::Contents { .. }
-            | Op::Merge { .. } => None,
-        };
+        if let Op::CheckOut { at, commit, clean, .. } = &op {
+            let client = *self.holds.get(&owner).expect("a hold's client");
+            self.checkouts.entry(client).or_default().push((at.repository.to_vec(), *clean));
+            self.checked_out.insert((owner, at.repository.to_vec()), translate::fake(*commit));
+        }
         let transfer = match &op {
             Op::Store { store, remote, .. } => {
                 let name = client
@@ -1605,16 +1551,6 @@ impl World {
             let client = *self.holds.get(&owner).expect("a hold's client");
             self.transfers.entry((client, repository)).or_default().push(Transfer { kind, commits });
         }
-        if let Some((repository, path, before)) = before {
-            let after = self.disk.tree(&path);
-            let client = *self.holds.get(&owner).expect("a hold's client");
-            let touched = self.touched.entry((client, repository)).or_default();
-            for path in before.keys().chain(after.keys()) {
-                if !in_git(path) && before.get(path) != after.get(path) {
-                    touched.insert(path.clone());
-                }
-            }
-        }
         if let Some(name) = &on_forge {
             self.forge.set_reachable(name, true);
             self.forge.set_refusing(name, false);
@@ -1649,7 +1585,6 @@ impl World {
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -1688,9 +1623,7 @@ impl World {
             Fact::Held { cached: Cached::Reused, .. } => &mut told.reused,
             Fact::Held { cached: Cached::Rebuilt, .. } => &mut told.rebuilt,
             Fact::Held { cached: Cached::New, .. } => &mut told.new,
-            Fact::Held { cached: Cached::Looking, .. } => &mut told.looking,
             Fact::Held { cached: Cached::Evicted, .. } => &mut told.evicted,
-            Fact::Held { cached: Cached::Kept, .. } => &mut told.kept,
             Fact::Queued { .. } => &mut told.queued,
             Fact::Started { op, .. } => {
                 match op {
@@ -1713,7 +1646,6 @@ impl World {
                     | Kind::FinishHook
                     | Kind::Commit
                     | Kind::Push
-                    | Kind::Look
                     | Kind::DiffPaths
                     | Kind::Message
                     | Kind::Brings
@@ -1740,7 +1672,7 @@ impl World {
         let admitted = stats.prepares - refused;
         assert_eq!(told.refused, refused + stats.busy_pushes, "a fact for every refusal");
         assert_eq!(told.queued, stats.queued, "a fact for every queued prepare");
-        let held = told.reused + told.rebuilt + told.new + told.looking + told.evicted + told.kept;
+        let held = told.reused + told.rebuilt + told.new + told.evicted;
         assert_eq!((held, told.prepared), (admitted, admitted), "a fact for every hold and its prepare's end");
         assert_eq!((told.started, told.ended), (stats.ops, stats.ops), "a fact for every operation and its end");
         assert_eq!(told.aborting, stats.cancels, "a fact for every cancel");

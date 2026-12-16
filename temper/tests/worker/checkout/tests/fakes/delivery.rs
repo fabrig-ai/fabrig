@@ -69,7 +69,6 @@ fn deliver(scenario: &mut Scenario, unchecked: bool, saved: Option<u64>) -> git:
             | Next::WriteDocuments { .. }
             | Next::Results { .. }
             | Next::Reds { .. }
-            | Next::Look { .. }
             | Next::ChatFiles
             | Next::Keep
             | Next::Make

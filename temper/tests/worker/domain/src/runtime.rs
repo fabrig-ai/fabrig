@@ -489,7 +489,6 @@ impl World {
             Op::ProjectHead { .. }
             | Op::WriteFiles { .. }
             | Op::Brings { .. }
-            | Op::Look { .. }
             | Op::DiffPaths { .. }
             | Op::IsAncestor { .. }
             | Op::Message { .. }

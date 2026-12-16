@@ -105,7 +105,6 @@ pub(crate) fn identity(op: &git::Op) -> Option<u32> {
         | git::Op::CopyBase { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
-        | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
@@ -177,7 +176,6 @@ pub(crate) fn pick(
         | git::Op::CopyBase { .. }
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
-        | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }

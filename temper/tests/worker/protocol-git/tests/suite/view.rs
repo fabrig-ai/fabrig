@@ -128,12 +128,6 @@ fn the_view_replaces_target_and_temporary_links_without_following_them() {
 #[test]
 fn nonwriting_operations_and_failed_writers_start_no_view() {
     for (name, mut scenario) in fixtures::operations() {
-        if let git::Op::Look { at, .. } = &scenario.op {
-            scenario.files.insert(
-                [temper_worker_protocol_git::invocation::place(at).as_ref(), b"/.git"].concat(),
-                Node::Directory,
-            );
-        }
         if matches!(
             scenario.op,
             git::Op::Clone { .. }
@@ -155,7 +149,6 @@ fn nonwriting_operations_and_failed_writers_start_no_view() {
                 | git::Op::Store { .. }
                 | git::Op::Create { .. }
                 | git::Op::Push { .. }
-                | git::Op::Look { .. }
                 | git::Op::IsAncestor { .. }
                 | git::Op::Message { .. }
                 | git::Op::CommitMessages { .. }

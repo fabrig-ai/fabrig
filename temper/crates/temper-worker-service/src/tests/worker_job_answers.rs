@@ -57,7 +57,6 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
         Op::Base { .. } => unreachable!("merge jobs do not update a base"),
         Op::Documents { .. } => unreachable!("merge job has no documents"),
-        Op::Look { .. } => Done::Looked { holds: false },
         Op::Fetch { want, .. } => Done::Fetched {
             commit: match want {
                 Want::Commit { commit } => commit,

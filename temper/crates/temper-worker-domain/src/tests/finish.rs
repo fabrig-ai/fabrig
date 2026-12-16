@@ -108,7 +108,6 @@ fn offer(h: &mut Harness, event: Event) -> Request {
             other @ (Op::Fetch { want: Want::Default, .. }
             | Op::Keep { .. }
             | Op::Reset { .. }
-            | Op::Look { .. }
             | Op::Point { .. }
             | Op::Create { .. }
             | Op::IsAncestor { .. }

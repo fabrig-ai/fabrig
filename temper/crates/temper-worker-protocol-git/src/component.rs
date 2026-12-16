@@ -121,7 +121,6 @@ impl Component {
                 | crate::files::Phase::CopyAside(_)
                 | crate::files::Phase::Keep(_)
                 | crate::files::Phase::Make(_)
-                | crate::files::Phase::Look(_)
                 | crate::files::Phase::Store(_)
                 | crate::files::Phase::WriteFile(_)
                 | crate::files::Phase::View(_)
@@ -166,17 +165,6 @@ impl Component {
         assert!(self.index.insert(key, id).expect("admitted index fits").is_none(), "unique invocation token");
         id
     }
-    /// Keep workspace and worker git directories across this worker's start.
-    pub fn keep_workspaces(&mut self) {
-        assert_eq!(self.start, Start::Idle, "set workspace reuse before start");
-        self.directories.keep = true;
-    }
-
-    #[must_use]
-    pub const fn keeps_workspaces(&self) -> bool {
-        self.directories.keep
-    }
-
     /// Start once with git's version check followed by the private layout.
     pub fn start(&mut self, _now: Time, out: &mut Outputs) {
         assert_eq!(self.start, Start::Idle, "start once");
@@ -321,7 +309,6 @@ impl Component {
             | git::Op::Make { .. }
             | git::Op::Clone { .. }
             | git::Op::CopyBase { .. }
-            | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::FinishHook { .. }
             | git::Op::Tracked { .. }
@@ -533,7 +520,6 @@ impl Component {
             | Next::ChatFiles
             | Next::Keep
             | Next::Make
-            | Next::Look { .. }
             | Next::Store
             | Next::InstallStore { .. }
             | Next::View { .. }
@@ -644,7 +630,6 @@ impl Component {
             }
             Next::ReadDocuments => self.documents_files(id, None, out),
             Next::WriteDocuments { files } => self.documents_files(id, Some(files), out),
-            Next::Look { directory } => self.file_start(id, Task::look(directory), out),
             Next::Store => {
                 let Some(git::Op::Store { store, aside, remote, .. }) = &self.slots.get(id).expect("live index").op
                 else {
@@ -672,7 +657,7 @@ impl Component {
                 let (at, store, remote, copied) = if let Some(git::Op::CopyBase { at, store, remote, .. }) = op {
                     (at, store, remote, true)
                 } else {
-                    let Some(git::Op::Clone { at, store, remote } | git::Op::Look { at, store, remote }) = op else {
+                    let Some(git::Op::Clone { at, store, remote }) = op else {
                         unreachable!("Clone sequence");
                     };
                     (at, store, remote, false)
@@ -707,7 +692,6 @@ impl Component {
                     | git::Op::CheckOut { .. }
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }
-                    | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
                     | git::Op::Tracked { .. }
                     | git::Op::Message { .. }
@@ -779,7 +763,6 @@ impl Component {
             | Next::Snapshot { .. }
             | Next::Keep
             | Next::Make
-            | Next::Look { .. }
             | Next::Store
             | Next::InstallStore { .. }
             | Next::Alternates { .. }

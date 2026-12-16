@@ -167,9 +167,6 @@ impl Service {
     pub fn set_local_places(&mut self, places: u32) {
         self.worker.set_local_places(places);
     }
-    pub fn reuse_workspaces(&mut self) {
-        self.worker.reuse_workspaces();
-    }
     pub fn dump_llm(&mut self, directory: &[u8]) {
         self.worker.dump_llm(directory);
     }

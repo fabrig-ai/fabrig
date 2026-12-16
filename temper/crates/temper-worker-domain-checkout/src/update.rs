@@ -493,7 +493,6 @@ fn failed(step: Step, done: Done) -> Failed {
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
