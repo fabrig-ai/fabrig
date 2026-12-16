@@ -97,12 +97,14 @@ user's (section 3) carried out in nine parts (section 4). The figures are in
 
 ### 4.1 The counting allocator
 
-- **The override,** with the user's sign-off cited beside it: `[profile.dev.package.skein-heap] opt-level = 3`.
-  Measured on today's selection: −180 G (−5.5%), the codecs world −25.7%, the engine domain world −7.6%.
+- **The override,** `[profile.dev.package.skein-heap] opt-level = 3`, signed off by the user on 12-16 and
+  landed with this draft, its comment citing the measurement and the sign-off. Measured on today's selection:
+  −180 G (−5.5%), the codecs world −25.7%, the engine domain world −7.6%.
 - **The highs' merge:** `skein_heap::Highs` merges a full table of 256 on nearly every allocation while a
-  large value decodes, still 62% of `largest_memory`'s first 29.5 G with the override. A pass that frees a
-  fixed share of the table, smallest spans first, makes a push amortized. It widens the overcount that `Highs`'
-  doc in `skein/testing/skein-heap/src/lib.rs` bounds, so its policy is skein's design.
+  large value decodes, still 62% of `largest_memory`'s first 29.5 G with the override. A pass frees a quarter
+  of the table, smallest spans first, which makes a push amortized; it widens the overcount that `Highs`' doc in
+  `skein/testing/skein-heap/src/lib.rs` bounds, so the bound is restated there and in skein's testing design
+  (`skein/docs/design/testing/README.md`, 9) before it is built.
 - **Checked by:** `largest_memory` from 149.6 G to under 30 G; a meter's peak exact as today, and its own
   bytes held within the documented overcount against an exact oracle over drawn allocation sequences.
 
@@ -129,8 +131,9 @@ user's (section 3) carried out in nine parts (section 4). The figures are in
 - **What:** the TUI and shell TUI fixtures load the English words once per process, as the view kit does;
   `the_foot_says_each_state` and the other tables build each row's root, not its words; the shell's
   `temper_client_shell_terminal::limits::view_for` uses the words its host loaded. A view owns its phrasebook
-  (`temper/docs/design/client/view.md`, 1), so each still gets a copy: the copy is made cheaper (a phrasebook
-  laid out in few blocks), or views share immutable words, a change to the view's design its owner decides.
+  (`temper/docs/design/client/view.md`, 1), so each still gets a copy, made cheaper first: a phrasebook laid out
+  in few blocks. Views share immutable words only if the copy stays past the guide, a change to the view's design
+  its owner decides.
 - **Checked by:** the three binaries' medians under 40 ms and their sum, 555 G today, at least halved.
 
 ### 4.5 Held layouts judged in a batch
@@ -169,11 +172,13 @@ user's (section 3) carried out in nine parts (section 4). The figures are in
   marked held nowhere.
 - **Then:** a behaviour held nowhere below gets its scenario; the granular scenarios return to the gate within
   the layers' budgets; each long story keeps its wiring path and the assertions only it shows, starting from
-  4.7's state. The native arrival walk stays at the gate (`temper/docs/design/playground.md`, 9). The new filter
-  is the user's to sign, as the 12-01 one was.
-- **The user's calls:** the walk tool's five prints twice kept at one per client; the second milestone tour
-  stopped past its own branch; the long chat's three modes run at tiny limits, which drops its witness of the
-  observed 1 MiB size, or kept at scale with its prefix shared between modes 1 and 2.
+  4.7's state, and stays at the gate. The native arrival walk stays at the gate
+  (`temper/docs/design/playground.md`, 9). No story moves after landing unless the figures leave no other way,
+  and then the figures go to the user.
+- **Fewer repeats,** the user's defaults of 12-16: the walk tool's five prints twice kept at one per client,
+  the journeys' design said again to match (`temper/docs/design/client/journey-walks.md`, 7); the second
+  milestone tour stopped past its own branch; the long chat kept at scale, its witness of the observed 1 MiB
+  size, with its prefix shared between modes 1 and 2.
 - **Checked by:** the inventory; the gate's figures by layer, with the cost of whatever runs after landing
   reported beside them.
 
@@ -204,16 +209,8 @@ user's (section 3) carried out in nine parts (section 4). The figures are in
 
 ## 7. Open questions
 
-- **The override's sign-off (4.1).** Recommendation: sign it. `skein-heap` is a test-only leaf crate, the cost
-  it removes is one no test can avoid, and the saving is measured; the highs' merge still follows.
-- **The highs' merge policy (4.1).** Recommendation: a pass frees a quarter of the table, smallest spans
-  first, the overcount bound restated in `Highs`' doc; skein's owner decides.
-- **The view's words (4.4).** Recommendation: a cheaper copy first, keeping the view's ownership; shared
-  immutable words only if the copy stays past the guide.
-- **The gate's selection (4.8).** Recommendation: once measured, the granular scenarios return within the
-  layers' budgets and the long stories stay at the gate, made cheap; none moves after landing unless the
-  figures leave no other way.
-- **The user's calls (4.8).** Recommendation: one print-twice test per client; the second tour stopped past its
-  branch; the long chat kept at scale with its prefix shared.
-- **The aim.** Recommendation: temper's share at the gate at most 1.6 T instructions by the end of this work,
-  with the 100 s ideal as the direction after; where the measured route falls short, the figures go to the user.
+- **The aim,** the user's default of 12-16: temper's share at the gate at most 1.6 T instructions by the end of
+  this work, with the 100 s ideal as the direction after. Open: what follows if the measured route falls short.
+  Recommendation: the figures go to the user, part by part, with what each further cut would check less.
+- **A story that can't be made cheap at the gate (4.8).** Recommendation: the user decides whether it runs
+  after landing, from its figures and the scenarios that hold its behaviours.
