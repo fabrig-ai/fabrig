@@ -246,7 +246,8 @@ The fleet child domain knows the hosts and the runs they host:
     case: its next channel may take the job, so the job waits.
   - **Its reason** names the worker and why, cut as every reason is:
     `worker W was removed`, or the job wait's words above for that
-    worker's shortfall (`worker box-2 runs no job of kind 3`). Its wait
+    worker's shortfall (`worker 2 runs no job of kind 3`), W its
+    setting's number as a wait's words have it. Its wait
     judges that worker alone meanwhile, so it never names another host.
   - **Why a failure, not a wait:** neither case passes with time alone,
     and the procedure that made the job is the one to say what that
