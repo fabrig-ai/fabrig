@@ -208,6 +208,7 @@ impl World {
                     | Request::Released { .. }) => {
                         assert!(terminal.replace(answer).is_none(), "one terminal per caller operation");
                     }
+                    Request::Warmed { .. } | Request::Placed { .. } => panic!("merge stories run no base updates"),
                     Request::PreMerge { .. } | Request::PreMergeNote { .. } => {
                         panic!("ordinary prepares never probe a hook")
                     }
@@ -313,6 +314,8 @@ impl World {
             | Request::Released { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::Io { .. }
             | Request::Cancel { .. }) => panic!("push/save terminal: {other:?}"),
         }

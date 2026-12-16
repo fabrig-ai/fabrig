@@ -4,7 +4,7 @@ use temper_worker_domain_checkout::git;
 use temper_worker_protocol_git::invocation::{self, Command};
 use temper_worker_protocol_git_world::{
     fixtures,
-    io::{Fault, IndexOverride, Invocation, Node, is_command},
+    io::{Fault, IndexOverride, Invocation, Node, git_command},
     referee::{Expected, Verdict},
     world::{self, Stop},
 };
@@ -392,7 +392,7 @@ fn outputs_cut_at_random_and_past_each_cap_end_as_git_md_says() {
 
 fn reply(op: &git::Op, command: &Command, stdout: &[u8]) -> Invocation {
     let args = invocation::arguments_for(op, command);
-    let word = args.iter().skip(26).map(AsRef::as_ref).find(|word| is_command(word)).expect("scripted command");
+    let word = git_command(args.iter().map(AsRef::as_ref)).expect("scripted command");
     Invocation::scripted(word, 0, stdout, b"")
 }
 
@@ -524,7 +524,8 @@ fn a_store_already_there_is_kept_without_a_clone_after_setting_aside() {
         assert_eq!(outcome.spawns, 0, "existing store needs no clone");
         assert!(!outcome.tree.keys().any(|path| path.starts_with(b"making/")));
         if aside.is_some() {
-            assert!(outcome.tree.contains_key(b"trash/1002/old".as_slice()));
+            assert!(!outcome.tree.contains_key(b"stores/8".as_slice()));
+            assert!(!outcome.tree.keys().any(|path| path.starts_with(b"trash/")), "evicted store is swept");
         }
     }
 }

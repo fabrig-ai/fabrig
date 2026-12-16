@@ -248,7 +248,7 @@ impl World {
             files: note_root,
             depth: Depth::Indexed,
             size: SIZE,
-            limits: limits::tui(),
+            limits: limits::Checked::stock(),
             opener: opener.then(|| Opener { program: Box::from(b"/bin/browser".as_slice()), env: Box::new([]) }),
         };
         let run = Run::new(settings, root, USER, SEED, input, output, signals).expect("adopt descriptors");

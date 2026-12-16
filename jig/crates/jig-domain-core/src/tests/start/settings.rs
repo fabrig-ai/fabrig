@@ -522,6 +522,7 @@ fn stored_agent_needs_refuse_before_the_fleet_and_fit_at_the_bound() {
                 channel: skein_lib::Token::new(77),
                 hello: jig_domain_link::Hello {
                     fresh: false,
+                    application: Box::new([]),
                     reads_usage: true,
                     models: false,
                     jobs: Box::default(),

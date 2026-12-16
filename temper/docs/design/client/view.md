@@ -18,6 +18,10 @@
   literals and hole kinds are fixed. At start the shell gives the
   connector and text bounds to the phrasebook's construction; the
   phrasebook still checks the assembled language and its limits.
+  The shell loads its words once: the checks of its limits read the
+  words it loaded, and each view it builds owns a copy of them, cheap
+  since a loaded phrasebook is a few blocks (skein's `ui/README.md`,
+  section 9). Views share no words.
 - **`build`:** at the shell's time, when the domain's shown count moved
   or that time has reached the instant its words next change (6),
   it builds the page in one outline (skein's `ui/README.md`, section 12), in

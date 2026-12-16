@@ -90,6 +90,35 @@ fn toml_worker_git_wins_over_path_and_absent_key_uses_path() {
 }
 
 #[test]
+fn worker_cp_comes_only_from_the_machine_path() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    let scratch = skein_scratch::Scratch::new("worker-cp-path");
+    let root = scratch.path();
+    let directories = super::configuration::directories(root);
+    let blocked = root.join("blocked");
+    let first = root.join("first");
+    let agents = root.join("agents");
+    for (directory, mode) in [(&blocked, 0o600), (&first, 0o700), (&agents, 0o700)] {
+        fs::create_dir(directory).expect("scratch PATH directory");
+        let cp = directory.join("cp");
+        fs::write(&cp, b"").expect("scratch cp file");
+        fs::set_permissions(cp, fs::Permissions::from_mode(mode)).expect("scratch cp mode");
+    }
+    let text = format!("engine = \"127.0.0.1:7200\"\n[environment]\nPATH = {agents:?}\n");
+    let read = super::configuration::parse(text.as_bytes(), temper_config_shell::Shape::WorkerAlone);
+    let search = std::env::join_paths([&blocked, &first, &agents]).expect("scratch PATH");
+    let path = [(Box::from(b"PATH".as_slice()), Box::from(search.as_bytes()))];
+    let expected = first.join("cp");
+    for (environment, cp) in [(&[][..], None), (path.as_slice(), Some(expected.as_os_str().as_bytes()))] {
+        let part = worker::part_with(&directories, &read.document, environment, &read.file.programs, || None)
+            .expect("worker part");
+        assert_eq!(temper_shell::environment::PATH.value(&part.environment), Some(agents.as_os_str().as_bytes()));
+        assert_eq!(part.worker.cp.as_deref(), cp);
+    }
+}
+
+#[test]
 fn toml_worker_claude_wins_then_path_then_fetched_in_written_configuration() {
     let root = Path::new(ROOT);
     let directories = super::configuration::directories(root);

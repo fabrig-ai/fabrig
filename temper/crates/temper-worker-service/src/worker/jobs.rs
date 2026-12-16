@@ -6,6 +6,7 @@ mod files;
 mod hooks;
 mod pre_merge;
 mod trial;
+mod warm;
 use super::Worker;
 use alloc::boxed::Box;
 use jig_domain_link::{OutputEnding, OutputPipe};
@@ -50,6 +51,16 @@ enum Mode {
     Command,
     Check,
     Trial,
+    Warm,
+}
+
+impl Mode {
+    const fn waits_for_reap(self) -> bool {
+        match self {
+            Self::Command | Self::Check => false,
+            Self::Trial | Self::Warm => true,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -250,15 +261,15 @@ impl Worker {
         let token = self.next_owner();
         let tail = self.env.limits.tooling.tail_bytes;
         let tail = match mode {
-            Mode::Command => tail,
+            Mode::Command | Mode::Warm => tail,
             Mode::Check => tail.min(self.payload.diagnostic_output),
             Mode::Trial => root::trial::LOG_BYTES,
         };
         let (output_owner, member) = self.pre_merge_output(owner).unwrap_or((owner, None));
-        let label = if mode == Mode::Trial {
-            root::tooling::hook_label(root::trial::HOOK)
-        } else {
-            process_label(&self.path, &spawn, mode == Mode::Check, member)
+        let label = match mode {
+            Mode::Command | Mode::Check => process_label(&self.path, &spawn, mode == Mode::Check, member),
+            Mode::Trial => root::tooling::hook_label(root::trial::HOOK),
+            Mode::Warm => root::tooling::hook_label(root::warm::HOOK),
         };
         let mut process = Process::new(owner, deadline, tail, &self.path, &spawn);
         process.output_owner = output_owner;
@@ -312,11 +323,18 @@ impl Worker {
         }
         if check.ended() {
             let check = self.jobs.checks.remove(&owner).expect("drained hook check");
-            let trial = check.trial;
+            let discovery = check.discovery;
             let end = check.end();
-            if trial {
-                self.trial_checked(owner, end);
-                return Ok(());
+            match discovery {
+                hooks::Discovery::Command => {}
+                hooks::Discovery::Trial => {
+                    self.trial_checked(owner, end);
+                    return Ok(());
+                }
+                hooks::Discovery::Warm => {
+                    self.warm_checked(owner, end);
+                    return Ok(());
+                }
             }
             if self.jobs.pre_merges.contains_key(&owner) {
                 self.pre_merge_checked(owner, end);
@@ -631,6 +649,11 @@ impl Process {
             }
             io::Event::Exited { exit, .. } => {
                 self.observed = Some(Observed::Exit(exit));
+                if self.mode == Mode::Warm
+                    && let io::kernel::Exit::Signal(signal) = exit
+                {
+                    self.signal = Some(signal);
+                }
                 if self.exit.is_none() {
                     self.exit = Some(match exit {
                         io::kernel::Exit::Code(code) => Exit::Code(code),
@@ -663,10 +686,10 @@ impl Process {
             }
             io::Event::Closed { owner } if owner == token || self.child == Some(owner) => {
                 self.tell(most, events);
-                if self.mode == Mode::Trial {
-                    self.trial_exited(events);
-                } else {
-                    above(events, self.owner, Event::Gone { owner: self.owner });
+                match self.mode {
+                    Mode::Trial => self.trial_exited(events),
+                    Mode::Warm => self.warm_exited(events),
+                    Mode::Command | Mode::Check => above(events, self.owner, Event::Gone { owner: self.owner }),
                 }
                 return true;
             }
@@ -686,7 +709,7 @@ impl Process {
                     io::Error::Other => b"Other",
                 });
                 if self.exit.is_none() {
-                    self.exit = Some(if self.mode == Mode::Trial && self.child.is_none() {
+                    self.exit = Some(if self.mode.waits_for_reap() && self.child.is_none() {
                         Exit::NotRun
                     } else {
                         Exit::Signal
@@ -734,7 +757,7 @@ impl Process {
             let label = core::mem::replace(&mut self.label, Box::new([]));
             self.output(events, ProcessOutput::Began { label, wall });
         }
-        if self.mode != Mode::Trial {
+        if !self.mode.waits_for_reap() {
             above(events, self.owner, Event::Spawned { owner: self.owner });
         }
         if let Some(reason) = self.killed {
@@ -793,8 +816,8 @@ impl Process {
         }
         self.told = true;
         self.deadline = None;
-        if self.mode == Mode::Trial {
-            // Accounting only arrives at reap, after the streams have ended.
+        if self.mode.waits_for_reap() {
+            // These hooks report one terminal after the streams close and the child is reaped.
             return;
         }
         let exit = self.exit.take().unwrap_or(Exit::Signal);

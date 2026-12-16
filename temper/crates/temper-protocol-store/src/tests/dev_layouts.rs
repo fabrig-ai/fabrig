@@ -274,7 +274,7 @@ fn dev_dismissals_read_unchanged_by_the_derived_plan() {
     };
     let sets = jig_protocol_store::OwnerSets { sets: &[crate::OWNER_SET] };
     assert_eq!(
-        jig_protocol_store::judge_held_layout(&sets, "temper-store", 29, &kept),
+        jig_protocol_store::HeldLayouts::new(&sets).judge("temper-store", 29, &kept),
         Ok(jig_protocol_store::HeldLayout::Planned)
     );
     for what in [

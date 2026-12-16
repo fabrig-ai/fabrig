@@ -1206,6 +1206,55 @@ Plan.row_text = corrupt_literal
         (self.root / ".git/index.lock").unlink()
         self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no"), "")
 
+    def test_untouched_files_go_unread_with_the_same_result(self):
+        # Files naming no changed document are left unread (Plan.touched); reading every
+        # file instead, as before, must give the same exit, report, files and index.
+        self.write(f"{DESIGN}/a.status.md", "# status\n\n**Not yet:** 2.1: waiting.\n")
+        self.write(f"{DESIGN}/README.md", "# readme\n\n## 1. One\n\nSee section 2.\n\n## 2. Two\n\nText.\n")
+        self.write("jig/docs/design/README.md",
+                   "# jig\n\n## 1. One\n\nSee `README.md`, 1, and [a](../../../skein/docs/design/a.md#2-two).\n")
+        self.write("temper/docs/design/c.md",
+                   "# c\n\n## 1. One\n\nSee `jig/docs/design/README.md`, 1, and section 1.\n\n[up](#1-one)\n")
+        self.write("temper/docs/design/new.md", "# new\n\n## 1. One\n")
+        self.write(f"{DESIGN}/d.md", "# d\n\nSee `new.md`, 1.\n")
+        self.write("skein/crates/k/src/lib.rs",
+                   '//! See docs/design/a.md, 2.1 and docs/design/d.md.\nconst X: &str = "skein/docs/design/README.md";\n')
+        self.write("tools/notes.md", "# notes\n\nSee `skein/docs/design/d.md`.\n")
+        self.commit("readers")
+        every = "Plan.touched = lambda self: set(self.tracked) | self.final_tracked"
+        shown = ("_rewrite = Plan.rewrite\n"
+                 "def rewrite(self):\n"
+                 "    contents = _rewrite(self)\n"
+                 "    print('untouched:', ' '.join(sorted(self.untouched)))\n"
+                 "    return contents\n"
+                 "Plan.rewrite = rewrite")
+        # Each map's files left unread, and files read for naming a changed document alone:
+        # the d document names a bare name the section's created document shadows.
+        maps = {
+            "section": (f"{A} 2 -> {DESIGN}/sub/new.md\ntitle {DESIGN}/sub/new.md: New\n",
+                        {"tools/notes.md", "temper/docs/design/c.md"}, {f"{DESIGN}/d.md", B}),
+            "readme": (f"{DESIGN}/README.md 2 -> {DESIGN}/two.md\ntitle {DESIGN}/two.md: Two\n",
+                       {"tools/notes.md", f"{DESIGN}/d.md"}, {"jig/docs/design/README.md", "temper/docs/design/c.md"}),
+            "document": (f"{A} -> {DESIGN}/moved/a.md\n",
+                         {"tools/notes.md", "temper/docs/design/c.md"}, {B, "jig/docs/design/README.md"}),
+        }
+        for name, (mapping, unread, read) in maps.items():
+            with self.subTest(name):
+                outcomes = []
+                for override in (every, shown):
+                    self.git("reset", "-q", "--hard", "HEAD")
+                    self.git("clean", "-fdq")
+                    result = self.injected_move(mapping, override)
+                    lines = result.stdout.splitlines(True)
+                    shown_lines = [line for line in lines if line.startswith("untouched:")]
+                    untouched = shown_lines[0][len("untouched:"):] if shown_lines else ""
+                    report = "".join(line for line in lines if line not in shown_lines)
+                    outcomes.append((result.returncode, report, result.stderr,
+                                     self.git("write-tree"), self.snapshot()))
+                self.assertEqual(outcomes[0], outcomes[1])
+                self.assertTrue(unread <= set(untouched.split()), untouched)
+                self.assertFalse(read & set(untouched.split()), untouched)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -7,7 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_lib::bytes;
-use temper_worker_domain_checkout::{self as checkout, git};
+use temper_worker_domain_checkout::{self as checkout, bases, git};
 
 /// Pack bound (temper/docs/design/protocol/git-operations.md, 1.14).
 const PACKS: u32 = 50;
@@ -17,6 +17,21 @@ const PACKS: u32 = 50;
 #[expect(clippy::large_enum_variant, reason = "bounded diagnostics stay inline as in git::Done")]
 pub enum Next {
     Run(Command),
+    BaseMake,
+    BaseCopy {
+        by: bases::Copies,
+    },
+    BaseAlternates {
+        format: invocation::Format,
+    },
+    BasePlace,
+    BaseDiscard,
+    BaseRetire,
+    /// A settled startup copy probe; `Bytes` says why cloning did not work.
+    Probed {
+        copies: bases::Copies,
+        why: Option<Box<[u8]>>,
+    },
     ChatFiles,
     ReadDocuments,
     WriteDocuments {
@@ -77,6 +92,7 @@ pub enum Next {
 #[must_use]
 pub fn first(op: &git::Op) -> Next {
     Next::Run(match op {
+        git::Op::Base { at, operation } => return crate::base::first(at, operation),
         git::Op::ChatFiles { .. } => return Next::ChatFiles,
         git::Op::Documents { at, operation } => return crate::documents::first(at, operation),
         git::Op::Reds { .. } => return crate::reds::first(op),
@@ -174,6 +190,7 @@ pub fn after(
         return next;
     }
     match ran {
+        Command::Base(command) => return crate::base::after(command, code, stdout, tail, cut, checkout),
         Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
         Command::History(step) => return crate::history::after(step, code, stdout, tail, cut),
         Command::Project(step) => return crate::projection::after(op, step, code, stdout, tail, cut),
@@ -244,12 +261,20 @@ pub fn after(
             | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
         },
         Command::Format if code == 0 => {
             let format = format(stdout);
             if let Some(format) = format {
+                if let git::Op::Base { at, .. } = op {
+                    return Next::Run(Command::Clone {
+                        directory: crate::files::bases::git_dir(at.base),
+                        format,
+                        bare: true,
+                    });
+                }
                 let (git::Op::Clone { at, .. } | git::Op::Look { at, .. }) = op else {
                     unreachable!("format belongs to a worker's directory being made")
                 };
@@ -267,7 +292,13 @@ pub fn after(
             };
             return Next::InstallStore { directory: directory.clone(), done: Box::new(done) };
         }
-        Command::Clone { format, .. } if code == 0 => return Next::Alternates { format: *format },
+        Command::Clone { format, .. } if code == 0 => {
+            return if let git::Op::Base { .. } = op {
+                Next::BaseAlternates { format: *format }
+            } else {
+                Next::Alternates { format: *format }
+            };
+        }
         Command::Remote { format, .. } if code == 0 => {
             if let git::Op::Look { .. } = op {
                 return Next::End(git::Done::Looked { holds: true });
@@ -295,6 +326,9 @@ pub fn after(
         }
         Command::UpdateCounts { commit } if code == 0 => return Next::End(git::Done::Fetched { commit: *commit }),
         Command::UpdateRef { commit, .. } if code == 0 => {
+            if let git::Op::Base { .. } = op {
+                return Next::Run(Command::Base(invocation::BaseCommand::CheckOut { head: *commit }));
+            }
             return Next::End(if op.kind() == git::Kind::Point {
                 git::Done::Succeeded
             } else {
@@ -386,6 +420,7 @@ pub fn after(
             | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
@@ -465,6 +500,7 @@ pub fn after(
             | git::Op::ProjectHead { .. }
             | git::Op::WriteFiles { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
@@ -679,6 +715,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
@@ -716,6 +753,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
@@ -744,7 +782,8 @@ fn remote(command: &Command) -> bool {
         | Command::Merge { .. }
         | Command::MergeHistory { .. } => true,
         Command::Copy(command) => command.may_fetch(),
-        Command::Reds(_)
+        Command::Base(_)
+        | Command::Reds(_)
         | Command::Contents(_)
         | Command::TreeMerge(_)
         | Command::CountObjects { .. }
@@ -832,6 +871,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Create { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
@@ -851,6 +891,7 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         git::Done::Failed { .. } | git::Done::FailedWithOutput { .. } => false,
         git::Done::DocumentFiles { .. }
         | git::Done::ChatFiles(_)
+        | git::Done::Base(_)
         | git::Done::InvalidDocuments(_)
         | git::Done::Results { .. }
         | git::Done::Paths { .. }
@@ -869,13 +910,28 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         | git::Done::Committed { .. }
         | git::Done::Unchanged
         | git::Done::Exists
-        | git::Done::Rejected => view_place(op).is_some(),
+        | git::Done::Rejected => {
+            if let git::Op::Base { operation, .. } = op {
+                crate::base::writes_view(operation)
+            } else {
+                view_place(op).is_some()
+            }
+        }
     }
 }
 /// Append the view once, only to a nonfailed terminal (protocol/git-operations.md, 1.13).
 #[must_use]
 pub(crate) fn ending(op: &git::Op, done: git::Done) -> Next {
     if views(op, &done) { Next::View { done: Box::new(done), retry: false } } else { Next::End(done) }
+}
+
+/// The tree named by the view's non-bare init invocation (protocol/git-bases.md, 1).
+pub(crate) fn view_tree(op: &git::Op) -> Box<[u8]> {
+    if let git::Op::Base { at, .. } = op {
+        crate::files::bases::tree(at.base)
+    } else {
+        invocation::place(view_place(op).expect("view place"))
+    }
 }
 
 /// Reuse git's format and init commands while retaining the operation's terminal.
@@ -891,15 +947,12 @@ pub(crate) fn after_view(
     match command {
         Command::Format if code == 0 => {
             if let Some(format) = format(stdout) {
-                return Next::Run(Command::Clone {
-                    directory: invocation::place(view_place(op).expect("view place")),
-                    format,
-                    bare: false,
-                });
+                return Next::Run(Command::Clone { directory: view_tree(op), format, bare: false });
             }
         }
         Command::Clone { .. } if code == 0 => return Next::View { done: Box::new(done.clone()), retry: true },
-        Command::Reds(_)
+        Command::Base(_)
+        | Command::Reds(_)
         | Command::Contents(_)
         | Command::TreeMerge(_)
         | Command::CountObjects { .. }

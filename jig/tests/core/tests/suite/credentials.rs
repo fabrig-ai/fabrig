@@ -44,6 +44,7 @@ fn hello(world: &mut World) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

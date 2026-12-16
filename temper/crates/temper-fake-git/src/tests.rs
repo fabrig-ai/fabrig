@@ -76,6 +76,7 @@ fn spawn(command: &Command) -> k::Spawn {
             Some(temper_worker_domain_checkout::git::Kind::Push)
         }
         Command::Documents(_) => panic!("no fixture for this documents invocation"),
+        Command::Base(_) => panic!("base invocations are not admitted by fake git"),
         Command::CountObjects { .. } | Command::Repack { .. } => Some(temper_worker_domain_checkout::git::Kind::Pack),
         Command::ReadMessage { .. } | Command::History(_) => Some(temper_worker_domain_checkout::git::Kind::Message),
         Command::MergeBases { .. } | Command::BringsList { .. } => {

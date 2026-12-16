@@ -363,6 +363,8 @@ enum State {
     /// Prepared in the directory io names `directory`. `asked` is the host's
     /// owner of the push or the save in flight, if there is one.
     Ready { hold: Token, directory: Token, asked: Option<Writing> },
+    /// Names a warm update's client but holds no cache workspace.
+    Warm,
     /// Released, until the checkout says nothing touches it.
     Releasing,
     /// Terminal: holds nothing.
@@ -387,6 +389,36 @@ struct Then {
 
 impl Then {
     const NOTHING: Then = Then { checkout: None, host: None };
+}
+
+/// Reserve a client token in the same namespace as the cache prepares.
+pub(crate) fn reserve_warm(domain: &mut Domain, owner: Token) -> Token {
+    let record = Workspace {
+        run: owner,
+        state: State::Warm,
+        items: Token::new(0),
+        repositories: 0,
+        roots: Box::new([]),
+        documents: None,
+        files: None,
+        conflicts: Box::new([]),
+        report_write: None,
+    };
+    let id = domain.workspaces.insert(record).expect("one preparation per hosted slot");
+    domain.preparing.insert(owner, id).expect("one preparation per hosted slot");
+    id.token()
+}
+
+pub(crate) fn warm_owner(domain: &Domain, client: Token) -> Option<Token> {
+    let record = domain.workspaces.get(Id::from_token(client))?;
+    if let State::Warm = record.state { Some(record.run) } else { None }
+}
+
+pub(crate) fn retire_warm(domain: &mut Domain, client: Token) {
+    let owner = warm_owner(domain, client).expect("a live warm client");
+    let id = domain.preparing.remove(&owner).expect("a warm job has one client");
+    assert_eq!(id.token(), client, "the client belongs to this warm job");
+    domain.workspaces.retire(id);
 }
 
 // Entry points, one per record: look the workspace up, take its state out,
@@ -463,7 +495,7 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, owner: Token) {
         State::Preparing { hold: Some(hold), abandoned: false } => abandon(hold, &mut then),
         State::Preparing { hold: None, .. } => unreachable!("an admitted prepare is held at once"),
         State::Preparing { hold: Some(_), abandoned: true } => unreachable!("a run is cancelled once"),
-        State::Ready { .. } | State::Releasing | State::Closed => {
+        State::Ready { .. } | State::Warm | State::Releasing | State::Closed => {
             unreachable!("the host abandons only a prepare in flight")
         }
     };
@@ -480,7 +512,7 @@ pub(crate) fn cut(domain: &mut Domain, env: &Env<Limits>, owner: Token) {
                 State::Preparing { hold: Some(hold), .. } | State::Ready { hold, .. } => {
                     holds.push(hold).expect("one hold per workspace");
                 }
-                State::Preparing { hold: None, .. } | State::Releasing | State::Closed => {}
+                State::Preparing { hold: None, .. } | State::Warm | State::Releasing | State::Closed => {}
             }
         }
     }
@@ -505,7 +537,7 @@ pub(crate) fn write(domain: &mut Domain, env: &Env<Limits>, owner: Token, worksp
     record.state = match state {
         State::Ready { hold, directory, asked: None } => asked(hold, directory, owner, write, &mut then),
         State::Ready { asked: Some(_), .. } => unreachable!("one push or save at a time"),
-        State::Preparing { .. } | State::Releasing | State::Closed => {
+        State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
             unreachable!("only a prepared workspace pushes or saves")
         }
     };
@@ -534,6 +566,9 @@ pub(crate) enum Write {
 
 /// The host is done with `workspace`.
 pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, workspace: Token) {
+    if warm_owner(domain, workspace).is_some() {
+        return retire_warm(domain, workspace);
+    }
     let id = Id::<Workspace>::from_token(workspace);
     let record = domain.workspaces.get_mut(id).expect("a workspace lives until it is released");
     let keep = cut_saved(&domain.host, record.items);
@@ -549,7 +584,7 @@ pub(crate) fn release(domain: &mut Domain, env: &Env<Limits>, workspace: Token) 
             }
         }
         State::Ready { asked: Some(_), .. } => unreachable!("the host releases a workspace with nothing in flight"),
-        State::Preparing { .. } | State::Releasing | State::Closed => {
+        State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
             unreachable!("the host releases a workspace it was given, once")
         }
     };
@@ -563,7 +598,11 @@ pub(crate) fn held(domain: &mut Domain, env: &Env<Limits>, client: Token, hold: 
     let state = mem::replace(&mut record.state, State::Closed);
     record.state = match state {
         State::Preparing { hold: None, abandoned } => State::Preparing { hold: Some(hold), abandoned },
-        State::Preparing { hold: Some(_), .. } | State::Ready { .. } | State::Releasing | State::Closed => {
+        State::Preparing { hold: Some(_), .. }
+        | State::Ready { .. }
+        | State::Warm
+        | State::Releasing
+        | State::Closed => {
             unreachable!("a prepare is held once, as it is admitted")
         }
     };
@@ -664,7 +703,7 @@ pub(crate) fn prepared(domain: &mut Domain, env: &Env<Limits>, client: Token, pr
                 ended(owner, client, items, hold, abandoned, prepared, &mut then)
             }
         },
-        State::Ready { .. } | State::Releasing | State::Closed => unreachable!("a prepare ends once"),
+        State::Ready { .. } | State::Warm | State::Releasing | State::Closed => unreachable!("a prepare ends once"),
     };
     domain.preparing.remove(&owner);
     follow(domain, env, id, then);
@@ -741,7 +780,7 @@ pub(crate) fn wrote(domain: &mut Domain, env: &Env<Limits>, client: Token, mut o
                 written(hold, directory, writing.owner, done, &mut then)
             }
         }
-        State::Ready { asked: None, .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
+        State::Ready { asked: None, .. } | State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
             unreachable!("a push or a save ends once, as the workspace stays held")
         }
     };
@@ -830,7 +869,9 @@ fn record_landings(next: &mut Items, landings: &[checkout::Landing], unchecked: 
 fn record_unchecked(state: &State) -> bool {
     match state {
         State::Ready { asked: Some(writing), .. } => writing.unchecked,
-        State::Ready { asked: None, .. } | State::Preparing { .. } | State::Releasing | State::Closed => false,
+        State::Ready { asked: None, .. } | State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
+            false
+        }
     }
 }
 
@@ -888,7 +929,7 @@ pub(crate) fn released(domain: &mut Domain, env: &Env<Limits>, client: Token) {
     let state = mem::replace(&mut record.state, State::Closed);
     record.state = match state {
         State::Releasing => State::Closed,
-        State::Preparing { .. } | State::Ready { .. } | State::Closed => {
+        State::Preparing { .. } | State::Ready { .. } | State::Warm | State::Closed => {
             unreachable!("a workspace is released once, after its release")
         }
     };
@@ -902,7 +943,7 @@ fn follow(domain: &mut Domain, env: &Env<Limits>, id: Id<Workspace>, then: Then)
     let record = domain.workspaces.get(id).expect("a workspace lives until it is retired");
     let closed = match record.state {
         State::Closed => true,
-        State::Preparing { .. } | State::Ready { .. } | State::Releasing => false,
+        State::Preparing { .. } | State::Ready { .. } | State::Warm | State::Releasing => false,
     };
     if closed {
         domain.workspaces.retire(id);
@@ -1081,7 +1122,9 @@ pub(crate) fn directories(domain: &mut Domain, workspace: Token) -> (Token, Box<
     let record = domain.workspaces.get_mut(Id::from_token(workspace)).expect("a workspace lives until released");
     let directory = match record.state {
         State::Ready { directory, .. } => directory,
-        State::Preparing { .. } | State::Releasing | State::Closed => unreachable!("only a prepared workspace starts"),
+        State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
+            unreachable!("only a prepared workspace starts")
+        }
     };
     let mut roots = List::with_capacity(
         record
@@ -1146,7 +1189,7 @@ pub(crate) fn prepared_store(domain: &Domain, directory: Token, repository: u32)
             State::Ready { directory: held, hold, .. } if held == directory => {
                 return domain.checkout.prepared_store(hold, repository);
             }
-            State::Ready { .. } | State::Preparing { .. } | State::Releasing | State::Closed => {}
+            State::Ready { .. } | State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {}
         }
     }
     None
@@ -1157,7 +1200,7 @@ pub(crate) fn hook_timeout_ceiling(domain: &Domain, run: Token, directory: Token
     for (_, workspace) in &domain.workspaces {
         let held = match workspace.state {
             State::Ready { directory, .. } => directory,
-            State::Preparing { .. } | State::Releasing | State::Closed => continue,
+            State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => continue,
         };
         if held == directory
             && let Some(hosting) = domain.host.hosting(workspace.run)
@@ -1174,7 +1217,9 @@ pub(crate) fn job_directory(domain: &Domain, workspace: Token) -> (Token, Option
     let record = domain.workspaces.get(Id::from_token(workspace)).expect("a prepared job workspace");
     let directory = match record.state {
         State::Ready { directory, .. } => directory,
-        State::Preparing { .. } | State::Releasing | State::Closed => unreachable!("a job starts after prepare"),
+        State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => {
+            unreachable!("a job starts after prepare")
+        }
     };
     let mut writable = None;
     for root in &record.roots {
@@ -1193,7 +1238,11 @@ pub(crate) fn job_hold(domain: &Domain, workspace: Token) -> Token {
     let record = domain.workspaces.get(Id::from_token(workspace)).expect("a prepared job workspace");
     match record.state {
         State::Ready { hold, asked: None, .. } => hold,
-        State::Ready { asked: Some(_), .. } | State::Preparing { .. } | State::Releasing | State::Closed => {
+        State::Ready { asked: Some(_), .. }
+        | State::Preparing { .. }
+        | State::Warm
+        | State::Releasing
+        | State::Closed => {
             unreachable!("a finish job owns an idle checkout")
         }
     }
@@ -1302,7 +1351,7 @@ pub(crate) fn dependency_landed(
     let Some(record) = domain.workspaces.get(Id::from_token(client)) else { return };
     let hold = match record.state {
         State::Ready { hold, .. } => hold,
-        State::Preparing { .. } | State::Releasing | State::Closed => return,
+        State::Preparing { .. } | State::Warm | State::Releasing | State::Closed => return,
     };
     crate::reds::landed(domain, env, record.run, hold, head, out);
 }
@@ -1318,7 +1367,7 @@ pub(crate) fn hold_owner(domain: &Domain, hold: Token) -> Option<Token> {
         let checkout_hold = match workspace.state {
             State::Preparing { hold, .. } => hold,
             State::Ready { hold, .. } => Some(hold),
-            State::Releasing | State::Closed => None,
+            State::Warm | State::Releasing | State::Closed => None,
         };
         if checkout_hold == Some(hold) {
             return Some(workspace.run);

@@ -11,6 +11,7 @@ fn worker(h: &mut Harness, channel: Token, position: u32) {
         channel,
         hello: Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             slots: 2,

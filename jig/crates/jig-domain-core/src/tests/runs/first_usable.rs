@@ -456,6 +456,7 @@ fn a_busy_login_host_is_a_host_wait() {
             channel: HOST,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

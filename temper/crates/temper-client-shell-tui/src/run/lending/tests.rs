@@ -1,6 +1,6 @@
 use super::*;
 use crate::{
-    journey, limits,
+    journey,
     run::{Front, Settings},
 };
 use skein_lib::stream;
@@ -26,7 +26,7 @@ fn ready(found: bool) -> Run {
         files: None,
         depth: Depth::Indexed,
         size: Size { rows: 24, columns: 80 },
-        limits: limits::tui(),
+        limits: crate::testing::stock(),
         opener: None,
         record: Some(Fd::new(8)),
         front: Some(Front {

@@ -21,6 +21,7 @@ fn hello_endpoints(channel: Token, slots: u32, endpoints: &[u32]) -> Event {
         worker: if channel == ENGINE { 2 } else { u32::from(channel == SECOND) },
         hello: Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             slots,

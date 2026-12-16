@@ -22,8 +22,16 @@ fn answer(record: jig_protocol_worker_wire::Answer) -> (jig_domain_host::RunAnsw
     (answer, parts)
 }
 #[test]
-fn a_hello_record_becomes_the_hubs_hello_with_its_bounds() {
-    let hello = translate::hello(fixtures::hello_record()).expect("valid hello");
+fn a_hello_record_becomes_the_hubs_hello_with_its_bounds_and_application_bytes() {
+    let application = b"bases\x00\xff";
+    let mut record = fixtures::hello_record();
+    record.application = application.as_slice().into();
+    let codec = codec();
+    let bytes = record.encode(&codec).expect("hello bytes");
+    let record =
+        jig_protocol_worker_wire::Hello::decode(&codec, &mut skein_lib::Reader::new(&bytes)).expect("decodable hello");
+    let hello = translate::hello(record).expect("valid hello");
+    assert_eq!(hello.application.as_ref(), application);
     assert_eq!(hello.slots, 1);
     assert_eq!(hello.stop_bound, Duration::from_secs(20));
     assert_eq!(hello.workstreams.as_ref(), &[9]);

@@ -93,6 +93,7 @@ pub(super) fn cancelling(event: &root::Event) -> Option<crate::worker_alone::Not
         | root::Event::Decoded { .. }
         | root::Event::ModelDecoded { .. }
         | root::Event::Trial { .. }
+        | root::Event::Warm { .. }
         | root::Event::FinishEncoded { .. }
         | root::Event::LandEncoded { .. }
         | root::Event::Encoded { .. }
@@ -137,7 +138,9 @@ fn event_tag(event: &root::Event) -> Option<WorkerEvent> {
             WorkerEvent::Resend
         }
         root::Event::RelayCancelled { .. } => WorkerEvent::RelayCancelled,
-        root::Event::Process(_) | root::Event::Job { .. } | root::Event::Trial { .. } => WorkerEvent::Process,
+        root::Event::Process(_) | root::Event::Job { .. } | root::Event::Trial { .. } | root::Event::Warm { .. } => {
+            WorkerEvent::Process
+        }
         root::Event::JobOutput { .. } => return None,
         root::Event::Live { .. } => WorkerEvent::Live,
         root::Event::Decoded { .. } | root::Event::ModelDecoded { .. } => WorkerEvent::Decoded,

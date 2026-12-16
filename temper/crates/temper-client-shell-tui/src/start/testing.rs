@@ -26,7 +26,7 @@ pub(crate) fn run_settings(engine: jig_client_shell_native::Engine, address: Ori
         files: None,
         depth: skein_ui_screen_terminal::Depth::Indexed,
         size: skein_ui_screen::Size { rows: 24, columns: 80 },
-        limits: crate::limits::tui(),
+        limits: crate::testing::stock(),
         opener: None,
         record: None,
         front: None,

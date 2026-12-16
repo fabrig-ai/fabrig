@@ -55,6 +55,7 @@ pub(crate) fn opened(
     stop_bound: Duration,
     workstreams: Box<[u64]>,
     bounds: Bounds,
+    application: Box<[u8]>,
     out: &mut Queue<Request>,
 ) {
     let mut hosting = List::with_capacity(domain.hosted.len());
@@ -82,6 +83,7 @@ pub(crate) fn opened(
             hosting: hosting.into_boxed(),
             bounds,
             jobs: domain.job_kinds.clone(),
+            application,
         },
     });
 }

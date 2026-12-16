@@ -160,6 +160,7 @@ pub(super) fn git_done(holding: &Holding, repository: u32, phase: Phase, done: D
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -184,7 +185,7 @@ pub(crate) fn answer(
     out: &mut Queue<Request>,
 ) {
     let Some(id) = addressed(&domain.holds, owner) else { return };
-    let hold = domain.holds.get_mut(id).expect("addressed hold");
+    let hold = domain.holds.get_mut(id).expect("addressed hold").checkout_mut();
     let State::Preparing { step: PrepareStep::PreMerge { repository, phase }, asked, .. } = hold.state else { return };
     if !phase.external() {
         return;

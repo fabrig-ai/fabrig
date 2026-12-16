@@ -72,8 +72,8 @@ fn measure(typed: bool, hundred: bool) -> Measured {
 #[test]
 #[expect(clippy::print_stderr, reason = "the at-rest test reports each case's held heap and startup peak")]
 fn the_engine_at_rest_keeps_the_store_bounds_off_the_heap() {
-    // Held / startup peak, in bytes: store for 40 = 956,047 / 2,174,901;
-    // stock = 956,047 / 2,174,901; live_goals 100 = 956,670 / 2,222,887.
+    // Held / startup peak, in bytes: store for 40 = 968,958 / 2,324,043;
+    // stock = 968,958 / 2,324,043; live_goals 100 = 969,727 / 2,371,820.
     // The unchanged base's store for 40 held 770,860, peaking at 1,839,612.
     // A quarter above the largest baseline held figure (771,230), rounded up to two
     // significant digits (testing-strategy.md, 6). Peaks include the fake directory/kernel

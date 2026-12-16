@@ -114,6 +114,20 @@ fn assignment(run: u64) -> RunAssignment {
 }
 
 #[test]
+fn the_hello_carries_the_roots_application_bytes() {
+    let at_bound = skein_lib::bytes::zeroed(skein_lib::usize_of(jig_domain_link::HELLO_APPLICATION_BYTES));
+    for bytes in [b"".as_slice(), b"bases\x00\xff".as_slice(), at_bound.as_ref()] {
+        let mut h = Harness::new();
+        let mut opened = jobs::opened();
+        let Event::Opened { application, .. } = &mut opened else { panic!("opened fixture") };
+        *application = bytes.into();
+        let requests = h.step(opened);
+        let [Request::Hello { hello }] = requests.as_ref() else { panic!("hello: {requests:?}") };
+        assert_eq!(hello.application.as_ref(), bytes);
+    }
+}
+
+#[test]
 fn a_hosted_run_keeps_its_decoded_contract_across_hellos() {
     let mut h = Harness::new();
     let (owner, workspace) = h.assign(1);

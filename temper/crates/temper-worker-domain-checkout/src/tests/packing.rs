@@ -48,7 +48,11 @@ fn prepare_and_release(h: &mut Harness, fetches: &mut u32, pin: bool, pack_end: 
     let mut checkout = None;
     for _ in 0..PREPARE_OPERATIONS {
         let done = match op {
-            Op::Documents { .. } | Op::ChatFiles { .. } | Op::Tracked { .. } | Op::PushLeased { .. } => {
+            Op::Base { .. }
+            | Op::Documents { .. }
+            | Op::ChatFiles { .. }
+            | Op::Tracked { .. }
+            | Op::PushLeased { .. } => {
                 panic!("not a checkout-owned operation")
             }
             Op::Store { store, .. } => {

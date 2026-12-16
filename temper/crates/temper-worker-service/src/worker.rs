@@ -137,6 +137,7 @@ pub struct Worker {
     configuration: Box<[u8]>,
     arguments: Box<[Box<[u8]>]>,
     environment: Box<[Box<[u8]>]>,
+    agents_environment: Box<[Box<[u8]>]>,
     directory: Option<Fd>,
     path: Box<[u8]>,
     root_close: Option<Token>,
@@ -189,6 +190,7 @@ impl Worker {
     }
 
     /// Constructs the worker from its checked bounds and channel table (protocol/wires.md, 4).
+    #[expect(clippy::too_many_lines, reason = "assemble the worker from one checked startup handover")]
     pub fn prepared(
         settings: &crate::settings::Worker,
         agent: &Agent,
@@ -289,6 +291,7 @@ impl Worker {
             configuration: runtime.agent.configuration,
             arguments: runtime.agent.arguments,
             environment: Box::default(),
+            agents_environment: prepared.agents_environment,
             directory: Some(runtime.root),
             path: runtime.path,
             root_close: None,
@@ -1104,7 +1107,8 @@ impl Worker {
                 self.start_source(owner, name, operation, deadline);
             }
             root::Request::SourceFault => self.link_down(self.env.now, link::Event::SourceFault),
-            root::Request::Hello(hello) => {
+            root::Request::Hello { mut hello, bases } => {
+                hello.application = worker_route::hello_bases(bases);
                 self.link_down(self.env.now, link::Event::Hello { hello });
                 if let Connection::Socket(remote) = &mut self.connection
                     && remote.hello_pending
@@ -1131,6 +1135,8 @@ impl Worker {
                 self.run_answer(run, attempt, answer, &work, preparation.as_ref());
             }
             root::Request::Trial { owner, op } => self.trial_request(owner, op),
+            root::Request::Warm { owner, op } => self.warm_request(owner, op),
+            root::Request::WarmNote(note) => self.notes.push(crate::worker_alone::Note::Warm(note)),
             root::Request::EncodeLand { owner, answer } => {
                 let result = worker_route::land_answer(answer, &self.payload);
                 self.events.push(root::Event::LandEncoded { owner, result });
@@ -2146,7 +2152,7 @@ mod merge_tests {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
-        let temper_worker_domain::Request::Hello(hello) = out.pop().expect("worker hello") else {
+        let temper_worker_domain::Request::Hello { hello, .. } = out.pop().expect("worker hello") else {
             panic!("ready declares capabilities");
         };
         assert!(hello.jobs.contains(&JobBound {
@@ -2160,10 +2166,11 @@ mod merge_tests {
     /// temper/docs/design/domain/worker/jobs.md.
     #[test]
     fn the_production_workers_hello_declares_its_job_kinds() {
-        let mut worker = crate::tests::fixtures::worker();
+        use crate::tests::fixtures;
+        let mut worker = fixtures::worker_with(&fixtures::hello_settings());
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
-        let temper_worker_domain::Request::Hello(hello) = out.pop().expect("worker hello") else {
+        let temper_worker_domain::Request::Hello { hello, .. } = out.pop().expect("worker hello") else {
             panic!("ready declares capabilities");
         };
         let day = skein_lib::Duration::from_secs(86_400);
@@ -2178,6 +2185,16 @@ mod merge_tests {
             (JobBound { kind: JobKind(8), spec: 131_072, result: 512, deadline: short }, b"publish ways", true),
             (JobBound { kind: JobKind(9), spec: 65_536, result: 4_096, deadline: day }, b"trial", false),
             (JobBound { kind: JobKind(10), spec: 16_384, result: 8_192, deadline: short }, b"land", true),
+            (
+                JobBound {
+                    kind: JobKind(11),
+                    spec: 4096,
+                    result: 512,
+                    deadline: skein_lib::Duration::from_secs(90_000),
+                },
+                b"warm",
+                false,
+            ),
         ];
         assert_eq!(hello.jobs.as_ref(), expected.map(|(bound, _, _)| bound));
         let kinds = crate::worker_settings::job_kinds();
@@ -2199,7 +2216,7 @@ mod merge_tests {
         let mut worker = crate::tests::fixtures::worker();
         let mut out = skein_lib::Queue::uncapped();
         temper_worker_domain::step(&mut worker.root, &worker.env, temper_worker_domain::Event::Ready, &mut out);
-        let temper_worker_domain::Request::Hello(hello) = out.pop().expect("worker hello") else {
+        let temper_worker_domain::Request::Hello { hello, .. } = out.pop().expect("worker hello") else {
             panic!("hello");
         };
         assert_eq!(hello.jobs.first(), Some(&bound));

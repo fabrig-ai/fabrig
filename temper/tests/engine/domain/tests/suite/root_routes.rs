@@ -85,6 +85,7 @@ fn until_pending(driver: &mut Driver) {
 fn hello_with(channel: Token, slots: u32, stop_bound: Duration, hosting: Box<[Hosting]>) -> engine::Event {
     let hello = jig_domain_link::Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         jobs: Box::default(),

@@ -150,6 +150,7 @@ fn toml_box_git_wins_over_path_and_absent_key_uses_path() {
             &checkout,
             Settings {
                 git: fixed.git,
+                cp: None,
                 home: [fixed.root.as_ref(), b"/home"].concat().into_boxed_slice(),
                 root: Fd::new(2),
                 prefix: 0,

@@ -1054,12 +1054,12 @@ fn checked_start_over(
     if let Some(agent) = &declaration {
         parsed.compose(agent)?;
     }
-    let applied_limits = match part {
+    let (applied_limits, cp) = match part {
         Some(part) => {
             parsed.workers = Box::new([part.worker.jig]);
-            Some(part.limits)
+            (Some(part.limits), part.worker.cp)
         }
-        None => None,
+        None => (None, None),
     };
     check_files(&parsed, files)?;
     let mut problems = Problems::empty();
@@ -1135,7 +1135,8 @@ fn checked_start_over(
     }
     let not_set_up = List::with_capacity(0);
 
-    let worker = checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, schemas)?;
+    let worker =
+        checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, cp, schemas)?;
 
     let store_limits = match envelope {
         Some(store) => *store,
@@ -1509,13 +1510,14 @@ fn checked_worker(
     engine: &config::Engine,
     limits: &crate::worker_settings::Limits,
     agent: Option<&settings::Agent>,
+    cp: Option<Box<[u8]>>,
     schemas: &[Schema],
 ) -> Result<Option<(settings::Worker, crate::worker_settings::Prepared)>, Problems> {
     let mut problems = Problems::empty();
     if let Some(agent) = agent {
         let worker = workers.into_iter().next().expect("one worker checked");
         let own = own.into_iter().next().expect("one application worker checked");
-        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git };
+        let mut worker = settings::Worker { jig: worker, root: own.root, git: own.git, cp };
         worker.jig.limits.as_mut().expect("checked worker limits").hub.source_interval = worker.jig.check_interval;
         checks::worker(&crate::worker_settings::root_limits(&worker, agent, limits), &mut problems);
         checks::grants(engine, worker.jig.limits.as_ref().expect("checked worker limits"), agent, &mut problems);
@@ -1523,7 +1525,7 @@ fn checked_worker(
             return Err(problems);
         }
         let prepared = match crate::worker_settings::prepare(&worker, agent, limits, schemas) {
-            Ok(prepared) => prepared,
+            Ok(prepared) => prepared.with_agents_environment(&own.environment),
             Err(found) => return Err(Problems::jig(found, &Path::root())),
         };
         Ok(Some((worker, prepared)))

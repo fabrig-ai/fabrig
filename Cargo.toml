@@ -995,14 +995,13 @@ priority = -1
 
 [profile.dev]
 overflow-checks = true
-# Line tables alone for the workspace's own crates: panics and backtraces keep file and line, and each
-# test executable, linked anew in every target directory, sheds most of its size.
-debug = "line-tables-only"
+# No debug information and no symbols in dev and test builds (skein/docs/foundation/testing-strategy.md, 8):
+# each test executable, linked anew in every target directory, keeps its code and data alone. A panic still
+# names its file, line and column; a backtrace shows addresses. A profile is taken on a build made for it.
+debug = false
+strip = "symbols"
 
 [profile.dev.package]
-
-[profile.dev.package."*"]
-debug = false
 
 [profile.dev.package.skein-ui-bundle]
 opt-level = 3

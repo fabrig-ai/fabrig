@@ -39,6 +39,7 @@ impl Peers {
                         worker: spec.position,
                         hello: link::Hello {
                             fresh: false,
+                            application: Box::new([]),
                             reads_usage: true,
                             models: false,
                             jobs: Box::default(),

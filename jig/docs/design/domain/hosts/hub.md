@@ -32,8 +32,9 @@ One hub, rather than one per shape, buys:
   it.
 - **One vocabulary toward the link,** `README.md`, section 2's whole, on
   every worker: the hello as one value, which a worker's root assembles
-  from the hub, its workspace, its agent capability's bounds and its
-  link's graces; notices relayed from the agent; facts as outputs, best
+  from the hub, its workspace, its agent capability's bounds, its
+  link's graces and the application's own bytes, which jig carries to
+  the engine's application unread (`../../protocol/channel/records.md`, 1); notices relayed from the agent; facts as outputs, best
   effort, as well as by query. The values are one crate's, `jig-domain-link`,
   which the hub re-exports along its own paths, and which the engine's
   hosts' port carries (../engine/vocabulary.md, 2.7), so the channel's

@@ -1,6 +1,6 @@
 use crate::{Service, Worker, WorkerRuntime};
 use alloc::collections::BTreeMap;
-use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Op};
+use skein_io::kernel::{Complete, Done, Error, Exit, Fd, Op, OpenHow};
 use skein_lib::{List, Queue, Time, Wall};
 
 // The scripted box story uses 128-byte lines and captures fewer bytes than one line.
@@ -72,11 +72,29 @@ pub fn until_hosting(stand: &mut SystemStand) {
         stand.service.engine_component().input(temper_engine_domain::Event::Resume);
         stand.turn();
         if hello(&stand.service).is_some() {
+            read_copy_probe(&mut stand.service);
             return;
         }
     }
     panic!("the worker's hello reaches the engine");
 }
+// The operator reads the copy mode at startup, returning credit without consuming later diagnostics.
+fn read_copy_probe(service: &mut Service) {
+    let notes = service.notes();
+    let mut read = false;
+    for _ in 0..notes.len() {
+        let note = notes.pop().expect("counted note");
+        if let crate::Note::Worker(crate::worker_alone::Note::CopiesByBytes { why }) = note {
+            assert_eq!(why.as_ref(), b"no cp on this machine");
+            assert!(!read, "one copy probe per start");
+            read = true;
+        } else {
+            notes.push(note);
+        }
+    }
+    assert!(read, "the copy probe is reported before the hello");
+}
+
 pub fn hello(service: &Service) -> Option<(skein_lib::Token, &jig_domain_link::Hello)> {
     for event in service.engine.as_ref().expect("engine").observations() {
         if let temper_engine_domain::Event::Worker(temper_engine_domain::WorkerInput::Link {
@@ -96,6 +114,7 @@ pub struct Kernel {
     pub unusable: bool,
     pub spawned: u32,
     pub files: u32,
+    pub probe: Option<Fd>,
     pub root_closed: bool,
     pub closed: List<Fd>,
     pub box_writes: u32,
@@ -111,6 +130,7 @@ impl Kernel {
             unusable: false,
             spawned: 0,
             files: 0,
+            probe: None,
             root_closed: false,
             closed: List::with_capacity(256),
             box_writes: 0,
@@ -152,10 +172,7 @@ impl Kernel {
         }
         Done::Count(u32::try_from(count).unwrap())
     }
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the service fixture routes layout for workspaces, gitdirs, stores, making and home"
-    )]
+    #[expect(clippy::too_many_lines, reason = "the scripted kernel routes worker startup and the box's pipes")]
     pub fn answer(&mut self, service: &mut Service) {
         for _ in 0..service.submissions().len() {
             let mut submit = service.submissions().pop().unwrap();
@@ -165,6 +182,9 @@ impl Kernel {
                 Op::Listen { .. } | Op::MakeDirectory { .. } => Ok(Done::Nothing),
                 Op::Close { fd } => {
                     self.root_closed |= *fd == Fd::new(9);
+                    if self.probe == Some(*fd) {
+                        self.probe = None;
+                    }
                     self.closed.push(*fd).unwrap();
                     self.pipes.remove(fd);
                     Ok(Done::Nothing)
@@ -174,6 +194,19 @@ impl Kernel {
                     continue;
                 }
                 Op::Open { path, .. } if path.as_ref() == b"caches" => Err(Error::NotFound),
+                Op::Open { root, path, how } if path.as_ref() == b"warming/probe" => {
+                    assert_eq!(*root, Fd::new(9));
+                    assert_eq!(*how, OpenHow::CreateNoFollow { mode: Some(0o600) });
+                    let fd = self.descriptor();
+                    assert!(self.probe.replace(fd).is_none(), "one probe file");
+                    self.files = self.files.checked_add(1).unwrap();
+                    Ok(Done::Fd(fd))
+                }
+                Op::Write { fd, bytes, from: 0, at: 0 } if self.probe == Some(*fd) => {
+                    assert_eq!(bytes.as_ref(), &[0]);
+                    self.files = self.files.checked_add(1).unwrap();
+                    Ok(Done::Count(1))
+                }
                 Op::Open { path, .. } => {
                     assert!(
                         path.as_ref() == b"trash"
@@ -181,22 +214,25 @@ impl Kernel {
                             || path.as_ref() == b"gitdirs"
                             || path.as_ref() == b"stores"
                             || path.as_ref() == b"making"
-                            || path.as_ref() == b"kept",
+                            || path.as_ref() == b"kept"
+                            || path.as_ref() == b"warming"
+                            || path.as_ref() == b"bases",
                         "layout opens {path:?}"
                     );
                     self.files = self.files.checked_add(1).unwrap();
                     Ok(Done::Fd(self.descriptor()))
                 }
-                Op::Rename { from, .. } => {
-                    assert!(
-                        from.as_ref() == b"workspaces"
-                            || from.as_ref() == b"gitdirs"
-                            || from.as_ref() == b"home"
-                            || from.as_ref() == b"making",
-                        "layout moves {from:?}"
-                    );
+                Op::Rename { from, no_replace, .. } => {
+                    assert!(*no_replace, "layout never replaces a trash entry");
                     self.files = self.files.checked_add(1).unwrap();
-                    Err(Error::NotFound)
+                    // The root is empty at boot. The worker creates the probe but has no cp.
+                    match from.as_ref() {
+                        b"probe" => Ok(Done::Nothing),
+                        b"workspaces" | b"gitdirs" | b"home" | b"making" | b"warming" | b"probe-clone" => {
+                            Err(Error::NotFound)
+                        }
+                        other => panic!("layout moves {other:?}"),
+                    }
                 }
                 Op::List { .. } => {
                     self.files = self.files.checked_add(1).unwrap();

@@ -116,6 +116,7 @@ fn job(run: Token, attempt: Token, bound: JobBound, adopt: bool) -> Event {
 fn worker_hello(jobs: Box<[JobBound]>) -> Hello {
     Hello {
         fresh: false,
+        application: Box::new([]),
         reads_usage: true,
         models: false,
         slots: 2,
@@ -354,6 +355,7 @@ fn a_hello_with_job_kinds_out_of_order_is_not_admitted() {
         let mut h = Harness::new(LIMITS);
         let mut hello = Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             slots: 2,
@@ -411,6 +413,7 @@ fn an_engine_restart_adopts_a_job_its_worker_still_hosts() {
         }
         let hello = Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             slots: 2,

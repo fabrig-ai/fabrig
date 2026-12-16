@@ -107,6 +107,7 @@ fn settled_delivery_evidence_survives_restart_and_resume_until_a_turn_carries_it
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -828,6 +829,7 @@ fn untooled_hello(world: &mut World, channel: Token, worker: u32) {
             worker,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

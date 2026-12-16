@@ -173,6 +173,7 @@ pub fn worker_settings(mut limits: jig_protocol_config::Limits) -> settings::Wor
         },
         root: b"worker-root".as_slice().into(),
         git: Some(b"/usr/bin/git".as_slice().into()),
+        cp: None,
     }
 }
 #[must_use]

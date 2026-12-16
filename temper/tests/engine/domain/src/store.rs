@@ -1,5 +1,6 @@
 //! Temper's worlds over jig's real store and the service's store routing.
 mod evidence;
+pub mod laid;
 pub use evidence::{key, parts, repository, value};
 
 use jig_domain_core::{self as jig, engine::store as engine_store};
@@ -142,6 +143,7 @@ pub struct Store {
     catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
     // The builder can choose a directory after the eager fixture bootstrap.
     bootstrap: Option<Vec<(u64, Box<[Write]>)>>,
+    laid_catalogues: Option<BTreeMap<u64, Box<[jig_domain_core::settings::ModelName]>>>,
     mirror: Mirror,
     job_spec_writer: Option<JobSpecWriter>,
     // The forge world submits these during a root pass and drives them on a later tick.
@@ -433,6 +435,7 @@ impl Store {
             models,
             catalogue: None,
             bootstrap: None,
+            laid_catalogues: None,
             mirror: Mirror::Idle,
             job_spec_writer: None,
             engine_loads: VecDeque::new(),
@@ -908,6 +911,9 @@ impl Store {
             .expect("durable wires decode")
     }
     pub fn catalogue(&mut self, names: Box<[jig_domain_core::settings::ModelName]>) {
+        if let Some(changes) = &mut self.laid_catalogues {
+            changes.insert(self.applied, names.clone());
+        }
         self.catalogue = Some(names.clone());
         self.component.as_mut().expect("live component").catalogue(names);
     }

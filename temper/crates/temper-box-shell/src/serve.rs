@@ -235,6 +235,7 @@ pub fn prepare_with_limits(
         };
         // Match the environment already pinned in the agent document, without looking up rg again.
         rebuilt.environment = core::mem::take(&mut part.environment);
+        rebuilt.worker.cp = worker::cp_program(environment);
         box_inputs_worker(&mut rebuilt, directories)?;
         if let Some(program) = program {
             rebuilt.named.program = program.as_os_str().as_encoded_bytes().into();

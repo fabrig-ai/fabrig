@@ -1,5 +1,5 @@
 //! The run's disposable git view (temper/docs/design/protocol/git-operations.md, 1.13).
-use super::{Action, Directories, count, fd, mkdir, open};
+use super::{Action, Directories, bases, count, fd, mkdir, open};
 use crate::{
     Limits, Settings,
     invocation::{self, Format},
@@ -7,6 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
+use skein_lib::Token;
 use temper_worker_domain_checkout::git;
 
 const NAMES: [&[u8]; 9] = [
@@ -27,7 +28,7 @@ const TEMP: &[u8] = b"temper-view.tmp";
 
 #[derive(Debug)]
 pub(crate) struct View {
-    place: git::Place,
+    paths: Paths,
     done: Box<git::Done>,
     format: Option<Format>,
     retry: bool,
@@ -42,6 +43,12 @@ pub(crate) struct View {
     content: Box<[u8]>,
     written: u32,
     ending: Ending,
+}
+#[derive(Debug)]
+struct Paths {
+    tree: Box<[u8]>,
+    git: Box<[u8]>,
+    alternates: Box<[u8]>,
 }
 #[derive(Clone, Copy, Debug)]
 enum Phase {
@@ -78,8 +85,22 @@ enum Ending {
 }
 impl View {
     pub fn new(place: &git::Place, done: Box<git::Done>, retry: bool, remake: bool, format: Option<Format>) -> Self {
+        let git = invocation::git_dir(place);
+        let alternates = invocation::joined(&[b"../../../../../", &git, b"/objects\n"]);
+        let paths = Paths { tree: invocation::place(place), git, alternates };
+        Self::at(paths, done, retry, remake, format)
+    }
+    pub fn base(base: Token, done: Box<git::Done>, retry: bool, remake: bool, format: Option<Format>) -> Self {
+        let paths = Paths {
+            tree: bases::tree(base),
+            git: bases::git_dir(base),
+            alternates: Box::from(b"../../../git/objects\n".as_slice()),
+        };
+        Self::at(paths, done, retry, remake, format)
+    }
+    fn at(paths: Paths, done: Box<git::Done>, retry: bool, remake: bool, format: Option<Format>) -> Self {
         Self {
-            place: place.clone(),
+            paths,
             done,
             format,
             retry,
@@ -119,11 +140,9 @@ impl View {
     pub fn first(&self, dirs: &mut Directories, settings: &Settings, limits: &Limits) -> Action {
         let dest = self.directory.or(self.git);
         Action::Run(match self.phase {
-            Phase::Git => open(
-                settings.root,
-                invocation::joined(&[&invocation::place(&self.place), b"/.git"]),
-                OpenHow::DirectoryNoFollow,
-            ),
+            Phase::Git => {
+                open(settings.root, invocation::joined(&[&self.paths.tree, b"/.git"]), OpenHow::DirectoryNoFollow)
+            }
             Phase::Parent => mkdir(self.git.expect("git opened"), self.parent_name()),
             Phase::OpenParent => {
                 open(self.git.expect("git opened"), Box::from(self.parent_name()), OpenHow::DirectoryNoFollow)
@@ -132,11 +151,9 @@ impl View {
             Phase::OpenDirectory => {
                 open(self.parent.expect("parent opened"), Box::from(self.directory_name()), OpenHow::DirectoryNoFollow)
             }
-            Phase::Source => open(
-                settings.root,
-                invocation::joined(&[&invocation::git_dir(&self.place), b"/", self.name()]),
-                OpenHow::ReadNoFollow,
-            ),
+            Phase::Source => {
+                open(settings.root, invocation::joined(&[&self.paths.git, b"/", self.name()]), OpenHow::ReadNoFollow)
+            }
             Phase::Remove => Op::Remove { dir: self.destination(), name: self.leaf(), directory: false },
             Phase::Discard => Op::Remove { dir: self.destination(), name: Box::from(TEMP), directory: false },
             Phase::Target => open(self.destination(), Box::from(TEMP), OpenHow::CreateNoFollow { mode: Some(0o600) }),
@@ -165,7 +182,7 @@ impl View {
             }
             Phase::CloseParent | Phase::DrainParent => Op::Close { fd: self.parent.expect("parent opened") },
             Phase::DrainGit => Op::Close { fd: dest.expect("git opened") },
-            Phase::WorkTree => open(settings.root, invocation::place(&self.place), OpenHow::DirectoryNoFollow),
+            Phase::WorkTree => open(settings.root, self.paths.tree.clone(), OpenHow::DirectoryNoFollow),
             Phase::Aside => dirs.rename(self.parent.expect("work tree opened"), Box::from(b".git".as_slice())),
             Phase::CloseWorkTree => Op::Close { fd: self.parent.expect("work tree opened") },
         })
@@ -224,8 +241,7 @@ impl View {
             Phase::OpenParent => Phase::Directory,
             Phase::Directory => Phase::OpenDirectory,
             Phase::OpenDirectory if self.index == ALTERNATES => {
-                self.content =
-                    invocation::joined(&[b"../../../../../", &invocation::git_dir(&self.place), b"/objects\n"]);
+                self.content = self.paths.alternates.clone();
                 Phase::Discard
             }
             Phase::Git | Phase::OpenDirectory => Phase::Source,

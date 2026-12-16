@@ -473,6 +473,7 @@ fn make_agent(domain: &mut Domain, env: &Env<Limits>, requester: tasks::Party) -
             channel: Token::new(7),
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

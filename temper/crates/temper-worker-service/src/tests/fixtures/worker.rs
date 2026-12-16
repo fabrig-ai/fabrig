@@ -63,8 +63,12 @@ pub fn assignment() -> jig_domain_host::Assignment {
 pub const NOW: skein_lib::Time = skein_lib::Time::ZERO;
 
 pub fn worker() -> crate::Worker {
+    worker_with(&worker_settings())
+}
+
+pub(crate) fn worker_with(settings: &crate::settings::Worker) -> crate::Worker {
     crate::Worker::new(
-        &worker_settings(),
+        settings,
         &worker_agent(),
         &worker_limits(),
         &worker_files(),
@@ -72,7 +76,7 @@ pub fn worker() -> crate::Worker {
             reach: Err(b"stock fence not prepared".as_slice().into()),
             root: skein_io::kernel::Fd::new(9),
             path: b"/worker".as_slice().into(),
-            agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),
+            agent: pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
     )
@@ -122,6 +126,13 @@ pub use crate::testing::fixtures::{
 pub fn worker_settings() -> crate::settings::Worker {
     crate::testing::fixtures::worker_settings(jig_protocol_config_fixtures::small())
 }
+/// A stand that fits the largest framed Hello, including its application bytes.
+pub(crate) fn hello_settings() -> crate::settings::Worker {
+    let mut settings = worker_settings();
+    settings.jig.limits.as_mut().expect("worker limits").io.output = 2 * 1_048_576;
+    settings
+}
+
 pub fn worker_agent() -> crate::settings::Agent {
     crate::testing::fixtures::worker_agent(smith_agent_world::LIMITS.run)
 }

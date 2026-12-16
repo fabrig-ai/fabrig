@@ -1048,6 +1048,7 @@ fn reconnect_worker(world: &mut World) {
             worker: 0,
             hello: jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

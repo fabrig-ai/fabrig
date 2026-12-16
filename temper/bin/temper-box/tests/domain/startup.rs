@@ -617,6 +617,7 @@ fn shipped_bounds_fit_the_configured_charters_and_worker() {
         jig,
         root: named.worker.expect("standalone worker").root,
         git: Some(b"/usr/bin/git".as_slice().into()),
+        cp: None,
     };
     let own = &temper_playground::documents::Configuration::stock(value.clone()).limits;
     assert!(

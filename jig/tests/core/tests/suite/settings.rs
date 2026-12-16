@@ -59,6 +59,7 @@ fn the_document_bridge_starts_once_and_preserves_templates_policies_rules_and_mo
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -722,6 +723,7 @@ fn changed_charter_instructions_and_catalogue_effort_prepare_the_next_new_task()
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -1068,6 +1070,7 @@ fn a_changed_run_cap_applies_to_the_next_run_without_capping_its_tasks_total_all
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -1253,6 +1256,7 @@ fn ready_host(world: &mut World) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -2300,6 +2304,7 @@ fn a_goal_on_an_older_revision_runs_where_its_version_allows() {
             worker: 1,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -2463,6 +2468,7 @@ fn a_restart_adopts_a_live_run_on_its_old_version() {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -2736,6 +2742,7 @@ fn a_held_versions_documents_show_its_charter_and_nothing_once_released() {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),
@@ -2984,6 +2991,7 @@ fn a_hello_before_settings_restore_uses_the_stored_reserve_and_adopts_its_run() 
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),
@@ -3030,6 +3038,7 @@ fn checks_hello(world: &mut World, channel: u64) {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::default(),

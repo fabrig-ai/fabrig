@@ -85,6 +85,7 @@ pub(super) fn place_claim(
             worker: 0,
             hello: link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

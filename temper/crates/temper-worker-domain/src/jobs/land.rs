@@ -260,6 +260,7 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
         | Done::ParentUnreachable { .. }
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }

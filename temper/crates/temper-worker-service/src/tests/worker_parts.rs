@@ -431,6 +431,35 @@ fn lazy_fetch_routing_selects_the_repository_owners_identity() {
 }
 
 #[test]
+fn base_remote_operations_select_the_repository_owners_identity() {
+    use temper_worker_domain_checkout::{bases, git};
+
+    let at = bases::Place { base: Token::new(1), git: None };
+    let head = git::Commit::new([1; 32]);
+    let identity = 3;
+    let account = Some(22);
+    let value = crate::identities::Value::GitHub {
+        login: b"x-access-token".as_slice().into(),
+        name: b"Bot".as_slice().into(),
+        email: b"bot@example.test".as_slice().into(),
+        entries: skein_lib::List::from_boxed(Box::new([
+            crate::identities::Entry { account: 10, token: Secret::new(b"other".as_slice().into()) },
+            crate::identities::Entry { account: 22, token: Secret::new(b"owner".as_slice().into()) },
+        ])),
+    };
+    for operation in [
+        bases::Operation::Look { remote: b"repo".as_slice().into(), head, identity, account },
+        bases::Operation::CheckOut { head, identity, account },
+        bases::Operation::Contents { head, identity, account },
+    ] {
+        let op = git::Op::Base { at: at.clone(), operation: Box::new(operation) };
+        assert_eq!(crate::worker_git::identity(&op), Some(identity), "{op:?}");
+        let selected = crate::worker_git::pick(Some(&value), &op).expect("owner selected").expect("identity value");
+        assert_eq!(selected.token.expose(), b"owner", "{op:?}");
+    }
+}
+
+#[test]
 fn one_forge_identity_table_refuses_a_second_forge() {
     let mut worker = IdentityTable::new(1);
     worker.granted(77, 1, None, fixtures::NOW).unwrap();

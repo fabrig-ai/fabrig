@@ -40,13 +40,13 @@ Failed: ceilings encoded=16848016 decoded=16847976; at_most(3) encoded=66 decode
 Failure: ceilings encoded=1031 decoded=1024; at_most(3) encoded=15 decoded=3
 Figures: ceilings encoded=10062736 decoded=10107904; at_most(3) encoded=544 decoded=1134
 FromEngine: ceilings encoded=2485813962 decoded=2485898240; at_most(3) encoded=545 decoded=1134
-FromWorker: ceilings encoded=288227333 decoded=290914304; at_most(3) encoded=270 decoded=429
+FromWorker: ceilings encoded=288227333 decoded=290914304; at_most(3) encoded=277 decoded=429
 Grant: ceilings encoded=8218 decoded=8192; at_most(3) encoded=29 decoded=3
 GrantValue: ceilings encoded=8198 decoded=8192; at_most(3) encoded=9 decoded=3
 Granted: ceilings encoded=8234 decoded=8192; at_most(3) encoded=45 decoded=3
 Guides: ceilings encoded=1048596 decoded=1048576; at_most(3) encoded=23 decoded=3
 Header: ceilings encoded=8200 decoded=8192; at_most(3) encoded=14 decoded=6
-Hello: ceilings encoded=1644630 decoded=2104320; at_most(3) encoded=269 decoded=216
+Hello: ceilings encoded=2037850 decoded=2497536; at_most(3) encoded=276 decoded=219
 HostAnswer: ceilings encoded=1048581 decoded=1048576; at_most(3) encoded=8 decoded=3
 Hosting: ceilings encoded=17 decoded=0; at_most(3) encoded=17 decoded=0
 Inbound: ceilings encoded=1049633 decoded=1049600; at_most(3) encoded=39 decoded=6

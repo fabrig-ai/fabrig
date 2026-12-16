@@ -170,7 +170,7 @@ fn an_idle_workers_login_is_checked_at_its_interval() {
     let mut out = Queue::uncapped();
     let name = SourceName::new(b"login").unwrap();
     step(&mut domain, &env, Event::Ready, &mut out);
-    assert!(matches!(out.pop(), Some(Request::Hello(_))));
+    assert!(matches!(out.pop(), Some(Request::Hello { .. })));
     step(&mut domain, &env, Event::Link(host::LinkDown::Sources { sources: Box::new([name]) }), &mut out);
     let Some(Request::Source { owner, name: checked, operation: host::sources::Operation::Check, .. }) = out.pop()
     else {

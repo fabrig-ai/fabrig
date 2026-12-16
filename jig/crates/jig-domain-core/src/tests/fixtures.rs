@@ -69,6 +69,7 @@ pub(crate) fn connected_own_worker(limits: &Limits) -> jig_domain_fleet::Domain 
             channel: ENGINE,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 slots: limits.fleet.engine_slots,

@@ -4,6 +4,8 @@ AdmitClaims: ceilings encoded=33864 decoded=34816; at_most(3) encoded=140 decode
 AdmitPublication: ceilings encoded=1100 decoded=1024; at_most(3) encoded=79 decoded=3
 Answer: ceilings encoded=174345 decoded=181248; at_most(3) encoded=72 decoded=171
 Ask: ceilings encoded=305383 decoded=311872; at_most(3) encoded=564 decoded=1194
+Base: ceilings encoded=1060 decoded=1024; at_most(3) encoded=39 decoded=3
+Bases: ceilings encoded=271364 decoded=274432; at_most(3) encoded=121 decoded=153
 Branch: ceilings encoded=1028 decoded=1024; at_most(3) encoded=7 decoded=3
 CheckOfferWay: ceilings encoded=1073 decoded=1056; at_most(3) encoded=23 decoded=6
 CheckResults: ceilings encoded=305382 decoded=311872; at_most(3) encoded=128 decoded=234
@@ -86,6 +88,10 @@ Unhanded: ceilings encoded=649 decoded=640; at_most(3) encoded=15 decoded=6
 Verdict: ceilings encoded=1 decoded=0; at_most(3) encoded=1 decoded=0
 WaitingFile: ceilings encoded=176 decoded=128; at_most(3) encoded=51 decoded=3
 WaitingPiece: ceilings encoded=12 decoded=0; at_most(3) encoded=12 decoded=0
+WarmEnd: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
+WarmRequest: ceilings encoded=2088 decoded=2048; at_most(3) encoded=46 decoded=6
+WarmResult: ceilings encoded=33 decoded=0; at_most(3) encoded=33 decoded=0
+WarmedHead: ceilings encoded=32 decoded=0; at_most(3) encoded=32 decoded=0
 Writable: ceilings encoded=3218 decoded=3072; at_most(3) encoded=155 decoded=9
 WriteFile: ceilings encoded=65800 decoded=65792; at_most(3) encoded=14 decoded=6
 WriteRequest: ceilings encoded=4211466 decoded=4212992; at_most(3) encoded=55 decoded=117

@@ -60,10 +60,13 @@ forge writer never counts, even with an existing role.
 Membership can change later; only known people with the role at the merge
 count.
 
-When the home file holds no rules, the project uses stock rule 1. It
-requires passing CI and an up-to-date head on every branch of each of
-its repositories, with no gates or approvals. Reviews a way names are
-separate; see temper help change.
+When the home file holds no rules, the project uses stock rules 1 and 2.
+Rule 1 covers `main` in each of its repositories: a pull request, passing
+CI and an up-to-date head. Rule 2 covers every branch whose name begins
+`temper`, a goal's branch among them: no pull request, no CI and no
+update, so a goal's changes land into its branch directly. Neither has
+gates or approvals. Reviews a way names are separate; see temper help
+change.
 The deployment has no rule of its own until its owners add one; its rules
 add to every project's.
 
@@ -83,7 +86,8 @@ up_to_date = true
 gates = [{ number = 1, blocking = true, freshness = "clean" }]
 ```
 
-A home file with rules of its own replaces the project's stock rule.
+A home file with rules of its own replaces both of the project's stock
+rules.
 To also require a person's approval, see temper help review-before-landing.
 
 The deployment's rules contain two standing requirements on the forge's

@@ -91,6 +91,7 @@ impl Channel {
             worker_read: None,
             hello: Some(jig_domain_link::Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 jobs: Box::new([]),

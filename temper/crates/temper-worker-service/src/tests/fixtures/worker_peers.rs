@@ -116,6 +116,9 @@ impl LinkPeer {
         }
     }
     pub(crate) fn open(&mut self, worker: &mut crate::Worker) {
+        drop(self.first_hello(worker));
+    }
+    pub(crate) fn first_hello(&mut self, worker: &mut crate::Worker) -> jig_domain_link::Hello {
         worker.iterate(self.now, Wall::EPOCH);
         worker.up(self.now, io::Event::Connecting { owner: self.owner, socket: Token::new(44) });
         worker.up(self.now, io::Event::Connected { owner: self.owner });
@@ -125,8 +128,8 @@ impl LinkPeer {
             &mut self.out,
         );
         for _ in 0_u16..1000 {
-            if let Some(engine_link::Request::Hello { .. }) = self.turn(worker) {
-                return;
+            if let Some(engine_link::Request::Hello { hello, .. }) = self.turn(worker) {
+                return hello;
             }
         }
         panic!("worker opens and says hello");
@@ -738,6 +741,7 @@ pub(crate) fn socket_stand_with_limits(
     fixtures::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {
+            fixtures::read_no_cp(&mut stand.worker);
             return stand;
         }
     }

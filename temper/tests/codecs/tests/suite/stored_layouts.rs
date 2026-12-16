@@ -1,5 +1,5 @@
 //! Deployed layouts, not generated-code drift (temper/docs/design/protocol/floor.md, 6).
-use jig_protocol_store::{self as store, JobLayout, KeptFamily, OwnerSets, ValueType};
+use jig_protocol_store::{self as store, HeldLayouts, JobLayout, KeptFamily, OwnerSets, ValueType};
 use sha2::{Digest, Sha256};
 use skein_codec::{
     layout::{Mode, Plan},
@@ -92,7 +92,12 @@ fn roots_at<'a>(
     })
 }
 
-fn registered(build: &str, sets: &OwnerSets, family: &KeptFamily, texts: &BTreeMap<String, Schema>) -> Vec<String> {
+fn registered(
+    build: &str,
+    judge: &mut HeldLayouts,
+    family: &KeptFamily,
+    texts: &BTreeMap<String, Schema>,
+) -> Vec<String> {
     let Some(kept) = texts.get(family.name) else { return vec![] };
     let held = registry_held(kept, texts);
     let mut failures = Vec::new();
@@ -104,7 +109,7 @@ fn registered(build: &str, sets: &OwnerSets, family: &KeptFamily, texts: &BTreeM
             held: held.iter().map(|schema| schema.text().into()).collect(),
             mode: Mode::Read,
         };
-        let judgement = store::judge_held_layout(sets, family.name, ty.number, &layout);
+        let judgement = judge.judge(family.name, ty.number, &layout);
         if family.name == "temper-store" && ty.number == 33 && variant == Some("away") {
             assert_eq!(judgement, Ok(store::HeldLayout::Converted { job: "away-dial" }), "{build}");
         }
@@ -162,7 +167,7 @@ fn deployed_root(old: &Schema, new: &Schema, binary_root: &str) -> Option<DeclIx
 
 fn unkeyed_layout(
     build: &str,
-    sets: &OwnerSets,
+    judge: &mut HeldLayouts,
     family: &str,
     old: &Schema,
     new: &Schema,
@@ -176,7 +181,7 @@ fn unkeyed_layout(
     };
     let layout =
         JobLayout { root: root.into(), variant: None, text: old.text().into(), held: Box::new([]), mode: Mode::Read };
-    match store::judge_held_layout(sets, family, number, &layout) {
+    match judge.judge(family, number, &layout) {
         Ok(store::HeldLayout::Planned) => vec![],
         result => vec![format!(
             "{build} {family}: {kind} value type {number} root {root}: {result:?}; the layout must derive"
@@ -185,6 +190,7 @@ fn unkeyed_layout(
 }
 
 fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, sources: &Sources) -> Vec<String> {
+    let mut judge = HeldLayouts::new(sets);
     let mut current = BTreeMap::new();
     let families: Vec<_> = sets.sets.iter().flat_map(|set| set.families).collect();
     for family in &families {
@@ -198,20 +204,44 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
         let Some(old) = texts.get(family.name) else { continue };
         let new = current.get(family.name).expect("binary family");
         if let Some(frames) = family.frames {
-            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "frame", (frames.root, frames.number)));
+            failures.extend(unkeyed_layout(
+                build,
+                &mut judge,
+                family.name,
+                old,
+                new,
+                "frame",
+                (frames.root, frames.number),
+            ));
         }
         // A deployed text without this root (including its former names) never held this type.
         if let Some(output) = family.output
             && deployed_root(old, new, output.root).is_some()
         {
-            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "output", (output.root, output.number)));
+            failures.extend(unkeyed_layout(
+                build,
+                &mut judge,
+                family.name,
+                old,
+                new,
+                "output",
+                (output.root, output.number),
+            ));
         }
         if let Some(spec) = family.job_spec {
-            failures.extend(unkeyed_layout(build, sets, family.name, old, new, "job spec", (spec.root, spec.number)));
+            failures.extend(unkeyed_layout(
+                build,
+                &mut judge,
+                family.name,
+                old,
+                new,
+                "job spec",
+                (spec.root, spec.number),
+            ));
         } else if family.types.is_empty() && family.frames.is_none() && family.output.is_none() {
             failures.extend(outside(build, old, &held(texts, family.name), new, &held(&current, family.name)));
         } else {
-            failures.extend(registered(build, sets, family, texts));
+            failures.extend(registered(build, &mut judge, family, texts));
         }
     }
     failures
@@ -276,8 +306,7 @@ fn held_family(schema: &Schema, mut ty: TypeIx) -> Option<&str> {
 }
 
 // Like the registry, supply only the texts reached from the whole owner
-// text, in discovery order (registry/texts.rs, Binary::held). The judge
-// otherwise reparses unrelated fixture texts for every value type.
+// text, in discovery order (registry/texts.rs, Binary::held).
 fn registry_held<'a>(schema: &'a Schema, texts: &'a BTreeMap<String, Schema>) -> Vec<&'a Schema> {
     let mut pending = vec![schema];
     for index in 0..=texts.len() {
@@ -534,22 +563,22 @@ fn written_jobs_cover_map_layouts_but_not_logs() {
     };
     let sets = job_sets(MAP, store::Layouts::One(fingerprint(b"deployment")));
     assert_eq!(
-        store::judge_held_layout(&sets, MAP.name, 0, &layout("deployment")),
+        HeldLayouts::new(&sets).judge(MAP.name, 0, &layout("deployment")),
         Ok(store::HeldLayout::Converted { job: "convert-layout" })
     );
     let wrong = job_sets(MAP, store::Layouts::One([0; 32]));
-    assert!(store::judge_held_layout(&wrong, MAP.name, 0, &layout("deployment")).is_err());
-    let unplanned = job_sets(MAP, store::Layouts::Unplanned);
+    assert!(HeldLayouts::new(&wrong).judge(MAP.name, 0, &layout("deployment")).is_err());
+    let mut unplanned = HeldLayouts::new(&job_sets(MAP, store::Layouts::Unplanned));
     assert_eq!(
-        store::judge_held_layout(&unplanned, MAP.name, 0, &layout("deployment")),
+        unplanned.judge(MAP.name, 0, &layout("deployment")),
         Ok(store::HeldLayout::Converted { job: "convert-layout" })
     );
     let logs = job_sets(LOG, store::Layouts::One(fingerprint(b"terminal")));
-    assert!(store::judge_held_layout(&logs, LOG.name, 5, &layout("terminal")).is_err());
+    assert!(HeldLayouts::new(&logs).judge(LOG.name, 5, &layout("terminal")).is_err());
     let logs = job_sets(LOG, store::Layouts::Unplanned);
-    assert!(store::judge_held_layout(&logs, LOG.name, 5, &layout("terminal")).is_err());
+    assert!(HeldLayouts::new(&logs).judge(LOG.name, 5, &layout("terminal")).is_err());
     let malformed = JobLayout { text: b"not a schema".as_slice().into(), ..layout("deployment") };
-    assert_eq!(store::judge_held_layout(&unplanned, MAP.name, 0, &malformed), Err(store::Unplanned::Text));
+    assert_eq!(unplanned.judge(MAP.name, 0, &malformed), Err(store::Unplanned::Text));
 }
 
 #[test]
@@ -568,8 +597,11 @@ fn held_layouts_use_the_builds_texts() {
         }],
     };
     let texts = BTreeMap::from([(FAMILY.name.to_owned(), parsed(HOLDER)), ("fixture-held".to_owned(), parsed(HELD))]);
-    refuses(&registered("mutation-build", &BAD, &HOLDER_FAMILY, &texts));
-    assert_eq!(registered("mutation-build", &GOOD, &HOLDER_FAMILY, &texts), Vec::<String>::new());
+    refuses(&registered("mutation-build", &mut HeldLayouts::new(&BAD), &HOLDER_FAMILY, &texts));
+    assert_eq!(
+        registered("mutation-build", &mut HeldLayouts::new(&GOOD), &HOLDER_FAMILY, &texts),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

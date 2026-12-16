@@ -45,4 +45,6 @@ pub use temper_protocol_hooks::{
 pub const FINISH_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(5);
 /// The leased direct landing job (temper/docs/design/domain/worker/jobs.md, kind 10).
 pub const LAND_KIND: jig_domain_link::JobKind = jig_domain_link::JobKind(10);
+/// The base-warming job (temper/docs/design/domain/worker/jobs.md, kind 11).
+pub const WARM_KIND: u32 = 11;
 pub const FINISH_HOOK: &[u8] = b".temper/hooks/finish";

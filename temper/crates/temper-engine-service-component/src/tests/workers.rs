@@ -1517,6 +1517,7 @@ fn hello_for_loss_notes(worker: u32) -> jig_protocol_engine_workers::host::Outpu
         channel: Token::new(7),
         hello: jig_domain_link::Hello {
             fresh: false,
+            application: Box::new([]),
             reads_usage: true,
             models: false,
             jobs: Box::new([]),

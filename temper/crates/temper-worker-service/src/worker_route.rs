@@ -154,6 +154,16 @@ pub fn items(
     let confined = items.confined;
     Ok(translate::items_to_domain(items, confined))
 }
+/// The hello names the most recent bases within the wire's list bound (protocol/channel.md, 2).
+pub(crate) fn hello_bases(kept: Box<[temper_worker_domain::checkout::bases::Kept]>) -> Box<[u8]> {
+    use temper_protocol_worker_wire::v1::{Base, Bases, CEILINGS};
+    let mut bases = List::with_capacity(CEILINGS.bases_bases);
+    for base in kept.into_iter().take(skein_lib::usize_of(CEILINGS.bases_bases)) {
+        bases.push(Base { remote: base.remote, head: base.head.raw() }).expect("one row per advertised base");
+    }
+    Bases { bases }.encode(&CEILINGS).expect("kept bases fit the worker wire")
+}
+
 /// A job's workspace uses the run's items family (temper/docs/design/domain/worker/jobs.md).
 pub fn job_items(
     job: &hub::JobAssignment,
@@ -194,14 +204,16 @@ pub fn job_spec(
     }
     let trial = kind == tooling::TRIAL_KIND;
     let land = kind == tooling::LAND_KIND;
+    let warm = kind == jig_domain_link::JobKind(tooling::WARM_KIND);
     if (trial && skein_lib::len_u64(bytes.len()) > u64::from(payload::TRIAL_SPEC_BYTES))
         || (land && skein_lib::len_u64(bytes.len()) > u64::from(payload::LAND_SPEC_BYTES))
+        || (warm && skein_lib::len_u64(bytes.len()) > u64::from(payload::WARM_SPEC_BYTES))
     {
         return Err(wire::Undecodable);
     }
     let mut reader = Reader::new(bytes);
     let spec = payload::v1::JobSpec::decode(limits, &mut reader).or(Err(wire::Undecodable))?;
-    if trial && !reader.is_empty() {
+    if (trial || warm) && !reader.is_empty() {
         return Err(wire::Undecodable);
     }
     let request = if land { Some(payload::decode_land_request(&spec, limits).ok_or(wire::Undecodable)?) } else { None };
@@ -220,6 +232,18 @@ pub fn job_spec(
             return Err(wire::Undecodable);
         }
         spec.trial = Some(Box::new(translate::trial_request_to_domain(request)));
+        spec.request = Box::new([]);
+    } else if warm {
+        let mut reader = Reader::new(&spec.request);
+        let request = payload::v1::WarmRequest::decode(limits, &mut reader).or(Err(wire::Undecodable))?;
+        if !reader.is_empty() {
+            return Err(wire::Undecodable);
+        }
+        spec.warm = Some(Box::new(wire::WarmRequest {
+            repository: request.repository,
+            branch: request.branch,
+            head: request.head,
+        }));
         spec.request = Box::new([]);
     } else if let Some(request) = request {
         spec.land = Some(Box::new(land_request(request)));
@@ -291,6 +315,25 @@ pub fn trial_result(
 ) -> Option<Box<[u8]>> {
     let bytes = translate::trial_result_to_record(result).encode(limits).ok()?;
     if skein_lib::len_u64(bytes.len()) > u64::from(temper_protocol_worker_wire::TRIAL_RESULT_BYTES) {
+        return None;
+    }
+    Some(bytes)
+}
+
+/// Encode a kind-11 result within its declaration.
+#[must_use]
+pub fn warm_result(
+    end: temper_worker_domain::wire::WarmEnd,
+    limits: &temper_protocol_worker_wire::v1::Limits,
+) -> Option<Box<[u8]>> {
+    use temper_protocol_worker_wire::{WARM_RESULT_BYTES, v1};
+    use temper_worker_domain::wire::WarmEnd;
+    let end = match end {
+        WarmEnd::Warmed { head } => v1::WarmEnd::Warmed(v1::WarmedHead { head }),
+        WarmEnd::NoHook => v1::WarmEnd::NoHook,
+    };
+    let bytes = v1::WarmResult { end }.encode(limits).ok()?;
+    if skein_lib::len_u64(bytes.len()) > u64::from(WARM_RESULT_BYTES) {
         return None;
     }
     Some(bytes)

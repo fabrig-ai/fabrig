@@ -18,6 +18,8 @@ pub struct Identity {
 #[derive(Debug)]
 pub struct Settings {
     pub git: Option<Box<[u8]>>,
+    /// Absolute path of the machine's cp (temper/docs/design/protocol/git-bases.md, 4).
+    pub cp: Option<Box<[u8]>>,
     pub home: Box<[u8]>,
     pub root: kernel::Fd,
     pub prefix: u64,

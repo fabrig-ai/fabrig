@@ -1,5 +1,8 @@
 //! Whiteboard opened by restart (temper/docs/design/protocol/setup/playground-laying.md, 3.2 and 6).
-use super::{Driver, ForgeStand, arrival, engine, fixtures, forge, laid};
+mod kept;
+pub(super) use kept::open as load_whiteboard;
+
+use super::{Driver, ForgeStand, Store, arrival, engine, fixtures, forge, laid};
 use jig_domain_core::{documents, reads, tasks};
 use laid::{PERSON, PROJECT, task};
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -25,10 +28,7 @@ const SCREENPLAY_LANDING: &[u8] = b"\
 pattern = { segments = ['branch'], last = 'exact', value = 'fixture-uncovered' }\n\
 enforce = false\nci = false\nup_to_date = false\n";
 
-fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand, Box<[u8]>) {
-    let doc =
-        screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").expect("Whiteboard forge document");
-    let [repo] = doc.repositories() else { panic!("one Whiteboard repository") };
+fn forge_setup(repo: &document::Repository, repository_id: u32) -> (raw::Setup, fake::Config) {
     let repository: Box<[u8]> = [repo.owner.as_ref(), b"/", &repo.name].concat().into();
     let mut tree = repo.tree.clone().expect("Whiteboard home tree").into_vec();
     tree.push(raw::File { path: temper_protocol_temper_dir::LANDING_TOML.into(), content: SCREENPLAY_LANDING.into() });
@@ -46,6 +46,18 @@ fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand
     // The full tree includes role and charter files and the paths the tours land.
     let mut config = document::limits();
     config.limits.files = 96;
+    (setup, config)
+}
+
+fn forge_document(screenplay: &Screenplay) -> document::Document {
+    screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").expect("Whiteboard forge document")
+}
+
+fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand, Box<[u8]>) {
+    let doc = forge_document(screenplay);
+    let [repo] = doc.repositories() else { panic!("one Whiteboard repository") };
+    let (setup, config) = forge_setup(repo, repository_id);
+    let repository = setup.name.clone();
     let mut stand = ForgeStand::with_setup_and_config(Box::new([setup]), config).with_hooks();
     let issues = repo.issues.as_ref().expect("Whiteboard issues");
     let (domain, env) = stand.laying();
@@ -53,24 +65,44 @@ fn seeded_whiteboard(screenplay: &Screenplay, repository_id: u32) -> (ForgeStand
     (stand, repository)
 }
 
-fn world(screenplay: &Screenplay, merge_job: bool) -> (laid::World, Box<[u8]>) {
+fn world(screenplay: &Screenplay, merge_job: bool, capture: bool) -> (laid::World, Box<[u8]>) {
     let (stand, repository) = seeded_whiteboard(screenplay, 2);
-    let story = screenplay.story();
+    let project = screenplay.story();
     let adoption = super::forge::Adoption {
-        owner: story.owner.clone(),
-        name: story.name.clone(),
-        landing: story.landing.clone(),
+        owner: project.owner.clone(),
+        name: project.name.clone(),
+        landing: project.landing.clone(),
         ..fixtures::adoption(1)
     };
-    let mut world =
-        laid::world_with_adoption(stand, screenplay.arrival(), adoption, Some(RESTORE_PAGE_ROWS), merge_job);
-    world.config.playground = Some(laid::playground_config(screenplay.story().clone()));
-    // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
-    world.config.core.settings.resume_bytes = world.limits.journal.transcript_bytes;
+    let seed = screenplay.arrival();
+    let mut world = if merge_job {
+        laid::world_with_adoption(stand, seed, adoption, Some(RESTORE_PAGE_ROWS), true)
+    } else {
+        let (config, limits) = configuration(screenplay);
+        let store = Store::with_limits(&limits);
+        let store = if capture { store.capture_laid() } else { store };
+        laid::seeded_world(stand, seed, adoption, config, &limits, store)
+    };
+    whiteboard_configuration(&mut world.config, &world.limits, screenplay);
     (world, repository)
 }
 
-pub(super) fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {
+fn configuration(screenplay: &Screenplay) -> (engine::Config, engine::Limits) {
+    use temper_engine_domain_world::{
+        forge_routes::{World, box_limits},
+        starting,
+    };
+    let (config, limits) = World::stock_restart_inputs(&starting::stock_defaults(), &stock::box_model(), &box_limits());
+    laid::configuration(screenplay.arrival(), Some(RESTORE_PAGE_ROWS), config, limits)
+}
+
+fn whiteboard_configuration(config: &mut engine::Config, limits: &engine::Limits, screenplay: &Screenplay) {
+    config.playground = Some(laid::playground_config(screenplay.story().clone()));
+    // Use the journal's production-shaped window, not walking's tiny transcript cut fixture.
+    config.core.settings.resume_bytes = limits.journal.transcript_bytes;
+}
+
+fn lay_whiteboard() -> (Driver, Numbers, Screenplay) {
     opened(None, false)
 }
 
@@ -165,11 +197,43 @@ fn assert_acts(driver: &Driver, project: u32, account: u32) {
     super::assert_project(driver, project, "whiteboard");
 }
 
+struct Prepared {
+    store: Store,
+    config: engine::Config,
+    limits: engine::Limits,
+    forge: ForgeStand,
+    numbers: Numbers,
+    screenplay: Screenplay,
+}
+
+impl Prepared {
+    fn open(self) -> (Driver, Numbers, Screenplay) {
+        self.open_timed(None, None)
+    }
+
+    fn open_timed(
+        self,
+        clock: Option<&skein_shell::Clock>,
+        committed: Option<skein_lib::Time>,
+    ) -> (Driver, Numbers, Screenplay) {
+        let mut driver = laid::restart(self.store, self.config, &self.limits, self.forge, START);
+        let _opened = laid::measure(clock, committed, "open");
+        driver.sign_in();
+        driver.settle();
+        (driver, self.numbers, self.screenplay)
+    }
+}
+
 fn opened(clock: Option<&skein_shell::Clock>, merge_job: bool) -> (Driver, Numbers, Screenplay) {
+    let (prepared, committed) = prepare(clock, merge_job, false);
+    prepared.open_timed(clock, committed)
+}
+
+fn prepare(clock: Option<&skein_shell::Clock>, merge_job: bool, capture: bool) -> (Prepared, Option<skein_lib::Time>) {
     let begin = clock.map(|clock| clock.now().now);
     let screenplay = whiteboard::load().expect("expand Whiteboard");
     let _expanded = laid::measure(clock, begin, "expansion");
-    let (mut world, repository) = world(&screenplay, merge_job);
+    let (mut world, repository) = world(&screenplay, merge_job, capture);
     let seed = screenplay.arrival();
     let deployment = world.store.header();
     let model = stock::box_model();
@@ -195,11 +259,8 @@ fn opened(clock: Option<&skein_shell::Clock>, merge_job: bool) -> (Driver, Numbe
     let built = laid::measure(clock, rendered, "rows");
     laid::commit(&mut world.store, &numbers, rows);
     let committed = laid::measure(clock, built, "commit");
-    let mut driver = laid::restart(world.store, world.config, &world.limits, world.forge, START);
-    let _opened = laid::measure(clock, committed, "open");
-    driver.sign_in();
-    driver.settle();
-    (driver, numbers, screenplay)
+    let laid::World { store, config, limits, forge, .. } = world;
+    (Prepared { store, config, limits, forge, numbers, screenplay }, committed)
 }
 
 #[test]

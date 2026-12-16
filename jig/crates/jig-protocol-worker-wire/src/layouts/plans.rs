@@ -98,7 +98,8 @@ impl Plans {
         written: &List<Written>,
         prepared: &'static [Schema],
     ) -> Result<Self, Box<[u8]>> {
-        let mut wires = List::uncapped();
+        let count = u32::try_from(texts.len()).expect("the engine's wire texts fit in a list");
+        let mut wires = List::with_capacity(count);
         #[cfg(test)]
         let mut engine_parses = 0_u32;
         for text in texts {

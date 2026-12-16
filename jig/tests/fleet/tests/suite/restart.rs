@@ -67,6 +67,7 @@ impl World {
             worker: 0,
             hello: Hello {
                 fresh: false,
+                application: Box::new([]),
                 reads_usage: true,
                 models: false,
                 slots: 3,
