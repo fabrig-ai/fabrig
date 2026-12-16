@@ -47,7 +47,7 @@ TOML, read by `skein-toml` (`skein/docs/design/data/toml.md`), at most
 
 - **The stock asks no review:** the stock's rule 1 asks a pull request,
   CI and up to date on `main`, and its rule 2 none of them on a goal's
-  branch, `temper/` open, each with no gate
+  branch, any branch beginning `temper`, each with no gate
   (`configuration/stock-settings.md`, 1), so a project with no rules of
   its own reviews only what its ways name: `change`'s review, and none on
   a `land`.

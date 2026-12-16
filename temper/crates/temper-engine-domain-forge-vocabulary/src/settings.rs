@@ -133,8 +133,8 @@ pub fn stock_project_rule() -> [LandingRule; 2] {
         LandingRule {
             sets: Box::default(),
             pattern: GatePattern {
-                segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
-                last: crate::GateLast::Open(Box::default()),
+                segments: Box::new([b"branch".as_slice().into()]),
+                last: crate::GateLast::Open(b"temper".as_slice().into()),
             },
             enforce: true,
             ci: false,
