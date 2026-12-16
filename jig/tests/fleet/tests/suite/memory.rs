@@ -273,6 +273,7 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.step(Event::Loaded);
     fleet.step(Event::Adopt {
         kept_part: 0,
+        job: None,
         kept_output: 0,
         worker: None,
         holds: Box::new([]),
@@ -287,6 +288,7 @@ fn every_entry_point_preserves_its_lifecycle() {
     fleet.step(Event::Acknowledge { run: r2, attempt: a2 });
     fleet.step(Event::Adopt {
         kept_part: 0,
+        job: None,
         kept_output: 0,
         worker: None,
         holds: Box::new([]),
@@ -380,6 +382,7 @@ fn held_turns_refuse_overflow_and_release_after_adoption() {
     assert!(matches!(refused[..], [Request::TurnBusy { .. }]));
     fleet.step(Event::Adopt {
         kept_part: 0,
+        job: None,
         kept_output: 0,
         worker: None,
         holds: Box::new([]),

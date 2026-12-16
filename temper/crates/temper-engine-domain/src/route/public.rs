@@ -17,7 +17,7 @@ pub(crate) fn start(
     if read.owner == forge {
         read.owner = domain.config.forge_connector.checked_add(1).expect("connector owner");
     } else if read.owner != 0 {
-        emit(decision, &env.limits, Delivery::Public { reply, answer: core::PublicAnswer::Unknown });
+        emit(decision, &env.limits, Delivery::Public { reply, answer: Box::new(core::PublicAnswer::Unknown) });
         return;
     }
     domain.work.push(Work::Engine(core::Event::Party(core::engine::party::In::PublicRead { reply, read })));
@@ -57,7 +57,7 @@ pub(crate) fn busy(domain: &mut Domain, reply: ReplyTo) {
     let mut out = skein_lib::Queue::uncapped();
     out.push(crate::Request::Party(crate::PartyRequest::Deliver(Delivery::Public {
         reply,
-        answer: core::PublicAnswer::Busy,
+        answer: Box::new(core::PublicAnswer::Busy),
     })));
     crate::domain::stage_now(domain, &mut out);
 }

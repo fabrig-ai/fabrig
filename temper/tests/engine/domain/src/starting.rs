@@ -77,6 +77,16 @@ fn wait_home(world: &mut World) {
     panic!("home wasn't read: {:?}", world.root.project_temper_revision(PROJECT));
 }
 
+/// A project delegate way with the stock recipes that accepts only words and documents.
+#[must_use]
+pub fn words_documents_way(name: &[u8]) -> String {
+    let way = temper_protocol_ways::stock_ways().iter().find(|way| way.name == name).expect("stock way");
+    let text = std::str::from_utf8(way.text).expect("stock way is UTF-8");
+    let (header, takes) = text.split_once("\ntakes = ").expect("stock way declares takes");
+    let (_, recipes) = takes.split_once('\n').expect("takes precedes the recipes");
+    format!("{header}\ntakes = [\"words\", \"documents\"]\n{recipes}")
+}
+
 pub fn put_files(world: &mut World, files: &[(&[u8], &[u8])]) -> u64 {
     let mut tip = world.fake.branch(b"org/repo", b"main").expect("home main");
     for (path, bytes) in files {

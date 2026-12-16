@@ -3882,9 +3882,9 @@ impl World {
                     }
                     Delivery::Assigned { assignment, .. } => {
                         if let Some(held) = &mut self.held_assignments {
-                            held.push(assignment);
+                            held.push(*assignment);
                         } else {
-                            self.assigned.push(assignment);
+                            self.assigned.push(*assignment);
                         }
                     }
                     Delivery::AssignedJob { job, workspace, .. } => {

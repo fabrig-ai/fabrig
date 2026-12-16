@@ -40,6 +40,21 @@ impl<T> List<T> {
         List { items: items.into_vec(), capacity }
     }
 
+    /// Move and translate a boxed sequence in order. Consuming collection can
+    /// reuse the input buffer when the layouts permit.
+    /// # Errors
+    /// Returns the first translation error, without translating later items.
+    /// # Panics
+    /// The input count must fit a `u32`, as in [`Self::from_boxed`].
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the consuming iterator collects at most one item per input slot and can reuse the buffer"
+    )]
+    pub fn try_map_boxed<U, E, F: FnMut(T) -> Result<U, E>>(items: Box<[T]>, convert: F) -> Result<Box<[U]>, E> {
+        let translated: Vec<U> = Self::from_boxed(items).items.into_iter().map(convert).collect::<Result<_, _>>()?;
+        Ok(translated.into_boxed_slice())
+    }
+
     /// For a service's own correlation and collection, never for what a peer can
     /// push. It grows as it fills, up to `u32::MAX` items.
     #[must_use]

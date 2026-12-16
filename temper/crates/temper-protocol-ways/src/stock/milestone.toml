@@ -1,7 +1,7 @@
 headline = "Milestone"
 line = "Design first. Each goal is built on its own branch and lands when done."
 start = "milestone"
-takes = ["words", "documents"]
+takes = ["diff", "words", "documents"]
 
 [tasks.milestone]
 executor = "gathering"

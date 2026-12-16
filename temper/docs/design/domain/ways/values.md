@@ -27,7 +27,7 @@ as well, every time.
 | when a task wakes | — | the charter's wake policy | `wakes` | — |
 
 - **A way's models, at each creation, member by member**
-  (`../../draft/ways-recipes.md`, 2; `../../draft/charter-models.md`,
+  (`../../draft/ways-recipes.md`, 2; `../../draft/archive/charter-models.md`,
   4): a run's models have four members, the first phase's main and
   sub-agents and the later phase's. A task made from an agent recipe
   takes the members the recipe names, the work's own over them (below),
@@ -68,7 +68,7 @@ as well, every time.
   its `--effort` and `--speed` replace the recipe's own; the recipe's
   `sub_agents` and `later` stay. A start that names an account and no
   model leaves the main as the recipe leaves it: the account is the
-  first step of each run's ladder (`../../draft/charter-models.md`, 3),
+  first step of each run's ladder (`../../draft/archive/charter-models.md`, 3),
   kept where the start's offer serves it for some model of the settings
   charter's first order, else ignored and said. A choice a start gives
   whole in jig's form, and a role the `change` tool's `llm` names,

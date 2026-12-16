@@ -118,6 +118,10 @@ pub fn to_component(request: root::PartyRequest) -> Option<kit::Event> {
         root::PartyRequest::SignInRefused { to } => Some(kit::Event::SignInRefused { to }),
         root::PartyRequest::WatchRefused { watcher, why } => Some(kit::Event::WatchRefused { watcher, why }),
         root::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing } => {
+            let call = match call {
+                Some(call) => Some(*call),
+                None => None,
+            };
             Some(kit::Event::RunText { watcher, turn, from, to, text, cut, call, writing })
         }
         root::PartyRequest::Deliver(delivery) => delivered(delivery),
@@ -125,7 +129,7 @@ pub fn to_component(request: root::PartyRequest) -> Option<kit::Event> {
 }
 fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
     match delivery {
-        root::Delivery::Public { reply, answer } => Some(kit::Event::Public { reply, answer }),
+        root::Delivery::Public { reply, answer } => Some(kit::Event::Public { reply, answer: *answer }),
         root::Delivery::WebReply { to, reply } => Some(kit::Event::Reply { to, reply }),
         root::Delivery::CarriedUnused { number } => {
             Some(kit::Event::Application(kit::FromApplication::Unused { number }))

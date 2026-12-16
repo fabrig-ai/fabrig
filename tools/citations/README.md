@@ -334,6 +334,11 @@ heading skein/docs/design/forge/markers.md 1: The markers
   text, reading and expected reading. Exit 1 leaves the changes applied and staged: repair
   them before committing. Exit 0 means the map was applied and the readings agree; 2 means
   a map error or a git failure. The mover never commits.
+- **What both passes read:** the documents the map changes (moved, created, renumbered or
+  laid out anew, with their status files), and every file naming one of their file names.
+  A file naming none reads the same before and after and takes no edit, since a path
+  resolves only to a file of its own name, so neither pass reads it. A map of a document
+  with a common name (`README.md`) reads more of the repository than one of a unique name.
 - **Dry runs** perform the same final check in a temporary copy and print the same report,
   without changing the working tree or index. Review the staged changes and By hand list,
   repair those items, commit, then run the citation gate before pushing.

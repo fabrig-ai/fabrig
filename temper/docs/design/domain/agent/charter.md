@@ -91,12 +91,9 @@ engine's routing encodes it (`../../protocol/llm.md`, section 5).
   directory, each assembled by the rule above for its charter, its text
   following the default's (`../../client/ctl/overlays.md`, 2; jig's
   `domain/engine/overlays.md`, 1).
-- **fabrig's charters** are its project files under `.temper/charters/`.
-  The development deployment's charters 5 and 2 hold the deployment's
-  own fields, not fabrig's words. A focused test judges the files as
-  `.temper/` does (`../../protocol/temper-dir.md`, 8.1), keeping the
-  brief's floor on both wakes (`room.md`, 4.6). It also checks that the
-  goal charter's design rules reach their wakes.
+- **fabrig's charters** are the deployment's stock charters: the home
+  repository has no `.temper/charters/`. Their model choices come from
+  the stock charter settings (`../../protocol/configuration/stock.md`, 8).
 - **The brief:** the sections jig's core gathers (jig's
   `domain/engine/briefs.md`, section 1) and the forge's (../forge/README.md, section 2),
   each rendered as one of smith's titled sections, titled by its kind:

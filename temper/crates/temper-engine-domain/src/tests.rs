@@ -304,7 +304,7 @@ fn held_assignment_checks_owned_bytes_and_section_backing_before_acceptance() {
     };
     let mut journal = SkeinJournal::uncapped(1, 0);
     let mut decision = Decision::decide(&mut journal, &limits);
-    let mut assignment = held_assignment();
+    let mut assignment = Box::new(held_assignment());
     assert!(
         decision
             .deliver(&limits, Delivery::Assigned { channel: Token::new(1), assignment: assignment.clone() })

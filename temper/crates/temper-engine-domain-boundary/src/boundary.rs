@@ -877,7 +877,8 @@ pub enum Request {
         act: forge::ResetAct,
     },
     /// Forge runtime routing (temper/docs/design/protocol/forge/engine.md, 2 and 3).
-    ForgeKept(forge::ForgeRecord),
+    /// An owned forge row, boxed so small requests do not reserve row space.
+    ForgeKept(Box<forge::ForgeRecord>),
     ForgeGone {
         forge: u16,
     },
@@ -1045,10 +1046,6 @@ pub enum StoreRequest {
     Engine(engine_store::Out),
 }
 #[derive(PartialEq, Eq, Hash, Debug)]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(clippy::large_enum_variant, reason = "deliveries with a workspace stay inline in the bounded route queue")
-)]
 pub enum WorkerRequest {
     Settings(Box<[core::settings::WorkerSetting]>),
     Host(Box<HostRequest>),
@@ -1078,7 +1075,8 @@ pub enum PartyRequest {
         to: u32,
         text: Box<[u8]>,
         cut: bool,
-        call: Option<views::Call>,
+        /// Text-only notices allocate no call, and other requests reserve no call space.
+        call: Option<Box<views::Call>>,
         writing: Option<views::WritingCall>,
     },
     Deliver(Delivery),

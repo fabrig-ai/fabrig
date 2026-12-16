@@ -10,6 +10,6 @@ executor = "change"
 into = "base"
 producer = "handed"
 gates = []                                      # no review: you were there
-landing = { ci = true, up_to_date = true }
+landing = { up_to_date = true }
 
 [reaches]                                       # present and empty: everything asks, as Pair's did

@@ -157,11 +157,9 @@ impl World {
         let mut world = Self::configured_with(seed, goal.clone(), true, config);
         world.work_start.entry = Some(super::work_start::work(b"goal", b"Run the goal and its changes.", 600));
         if row == Row::Clean {
-            use super::work_start as ways;
-            ways::goal_recipe(
-                &mut world,
-                &ways::stock_way_text(b"goal").replace("delegates =", "wakes = ['results']\ndelegates ="),
-            );
+            let recipe = temper_engine_domain_world::starting::words_documents_way(b"goal")
+                .replace("delegates =", "wakes = ['results']\ndelegates =");
+            super::work_start::goal_recipe(&mut world, &recipe);
         }
         world.forge.advance(REMOTE, b"main", b".temper/hooks/merge", COMMAND);
         let bound = world.lanes[0].worker_env.limits.checkout.conflicts;

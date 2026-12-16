@@ -255,7 +255,7 @@ allowance (2), in decoded ownership or in encoded bytes: the comparison
   rule (2026-11-30): a check that passes never lets a run be refused at
   its start for its fixed part. Judging each reason alone, as before,
   passed charters a run joining reasons could not carry.
-- **Each wake's models** (`../../draft/charter-models.md`, 11): a wake is
+- **Each wake's models** (`../../draft/archive/charter-models.md`, 11): a wake is
   judged on the phase a run woken so takes (jig's
   `domain/tasks/models.md`, 6), the first wake on the first phase, the
   later wake on the later phase where the charter has a `later` and its

@@ -196,7 +196,7 @@ pub(super) fn assignment(driver: &Driver, task: u64) -> engine::Assignment {
         .rev()
         .find_map(|delivery| {
             if let engine::Delivery::Assigned { assignment, .. } = delivery {
-                (assignment.task == task).then(|| assignment.clone())
+                (assignment.task == task).then(|| assignment.as_ref().clone())
             } else {
                 None
             }

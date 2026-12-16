@@ -31,7 +31,7 @@ fn party_output(request: PartyRequest) -> Played<Temper> {
         PartyRequest::Deliver(Delivery::Read { reply, answer }) => party::Out::Read { reply, answer },
         PartyRequest::Deliver(Delivery::Document { watcher, document }) => party::Out::Delivery { watcher, document },
         PartyRequest::Deliver(Delivery::WatchEnded { watcher, why }) => party::Out::WatchEnded { watcher, why },
-        PartyRequest::Deliver(Delivery::Public { reply, answer }) => party::Out::PublicRead { reply, answer },
+        PartyRequest::Deliver(Delivery::Public { reply, answer }) => party::Out::PublicRead { reply, answer: *answer },
         PartyRequest::Deliver(Delivery::CarriedUnused { number }) => party::Out::CarriedUnused { number },
         PartyRequest::Deliver(Delivery::SourceSignedOut { to, channel, name, result }) => {
             party::Out::SourceSignedOut { to, channel, name, result }
@@ -41,7 +41,17 @@ fn party_output(request: PartyRequest) -> Played<Temper> {
         PartyRequest::WatchRefused { watcher, why } => party::Out::WatchRefused { watcher, why },
         PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing } => {
             // The conformance peer observes release, not the live revision, which is internal to jig.
-            party::Out::RunText { watcher, turn, revision: 0, from, to, text, cut, call, writing }
+            party::Out::RunText {
+                watcher,
+                turn,
+                revision: 0,
+                from,
+                to,
+                text,
+                cut,
+                call: call.map(|call| *call),
+                writing,
+            }
         }
         own => return Played::Own(Output::Root(Box::new(root::Request::Party(own)))),
     };
@@ -51,7 +61,7 @@ fn party_output(request: PartyRequest) -> Played<Temper> {
 fn host_output(delivery: Delivery) -> Played<Temper> {
     let (channel, out) = match delivery {
         Delivery::Assigned { channel, assignment } => {
-            (channel, host::Down::Assign(Box::new(assignment_port(assignment))))
+            (channel, host::Down::Assign(Box::new(assignment_port(*assignment))))
         }
         Delivery::Link {
             channel,
@@ -193,7 +203,7 @@ pub(crate) fn application_evidence(
     if let root::Request::Worker(WorkerRequest::Deliver(delivery)) = request {
         match delivery {
             Delivery::Assigned { assignment, .. } => {
-                outputs.push(jig_conformance::Output::Deliver(Output::Workspace(Box::new(assignment.clone()))));
+                outputs.push(jig_conformance::Output::Deliver(Output::Workspace(assignment.clone())));
             }
             Delivery::Host(host) => {
                 if let HostDelivery::Answer { name, call, .. } = host.as_ref()

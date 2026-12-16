@@ -452,7 +452,8 @@ fn procedure_start_carries_its_tree_and_inbox_facts_as_offered() {
     let mut job = new_row(&core, JOB, tasks::Funder::Task(CHANGE), None);
     job.executor = tasks::Executor::Job { kind: 7 };
     job.spec.words = Box::new([]);
-    job.spec.job = Some(Box::new(tasks::JobSpec { bytes: Box::new([1]), deadline: Duration::from_secs(60) }));
+    job.spec.job =
+        Some(Box::new(tasks::JobSpec { bytes: Box::new([1]), deadline: Duration::from_secs(60), worker: None }));
     job.contract = tasks::Contract::Job { bytes: 32 };
     let decision = tasks::ProcedureDecision {
         card: None,

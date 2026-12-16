@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 13;
 pub const LAYOUT: [u8; 32] = [
-    0x0d, 0x96, 0xdc, 0xdc, 0xd5, 0x8a, 0x73, 0xe3, 0x90, 0x2e, 0xc8, 0x4f, 0x5f, 0x6b, 0x68, 0xa2, 0xcd, 0xc7, 0x63,
-    0x1b, 0x92, 0xee, 0x5d, 0x0f, 0x59, 0x68, 0x24, 0xa5, 0x75, 0xd8, 0xf4, 0x53,
+    0xc4, 0x44, 0x25, 0xa5, 0x51, 0xce, 0x7e, 0x80, 0x5f, 0x3c, 0x3c, 0x42, 0x47, 0xe4, 0x4b, 0xfd, 0xdf, 0x86, 0x1d,
+    0xde, 0x7e, 0x25, 0xb8, 0xb6, 0x0c, 0x6d, 0xd9, 0x16, 0xc9, 0x7f, 0xd2, 0xd9,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -1186,6 +1186,7 @@ pub mod paths {
     pub const JOB_SPEC_BYTES: Path = Path::new("JobSpec.bytes");
     pub const JOB_SPEC_DEADLINE: Path = Path::new("JobSpec.deadline");
     pub const JOB_SPEC_LAYOUT: Path = Path::new("JobSpec.layout");
+    pub const JOB_SPEC_WORKER: Path = Path::new("JobSpec.worker");
     pub const JOB_SPEC_TAIL: Path = Path::new("JobSpec (tail)");
     pub const JOB_CONTRACT_BYTES: Path = Path::new("JobContract.bytes");
     pub const JOB_CONTRACT_TAIL: Path = Path::new("JobContract (tail)");
@@ -3671,6 +3672,7 @@ pub struct JobSpec {
     pub bytes: Box<[u8]>,
     pub deadline: skein_lib::Duration,
     pub layout: Option<u16>,
+    pub worker: Option<u32>,
 }
 
 // Record: JobSpec.
@@ -3680,11 +3682,13 @@ impl JobSpec {
         skein_codec::bounds::Node::Scalar(8),
         skein_codec::bounds::Node::Scalar(2),
         skein_codec::bounds::Node::Option { item: 2 },
-        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3] },
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 15;
+    pub const ENCODED_AT_ZERO: u64 = 20;
 }
 
 impl Record for JobSpec {
@@ -3712,6 +3716,7 @@ impl Record for JobSpec {
         field::write(field::Bytes { limit: limits.job_spec_bytes.min(CEILINGS.job_spec_bytes) }, &self.bytes, limits, out, paths::JOB_SPEC_BYTES)?;
         field::write(field::Span, &self.deadline, limits, out, paths::JOB_SPEC_DEADLINE)?;
         field::write(field::Optional { item: field::U16 }, &self.layout, limits, out, paths::JOB_SPEC_LAYOUT)?;
+        field::write(field::Optional { item: field::U32 }, &self.worker, limits, out, paths::JOB_SPEC_WORKER)?;
         Ok(())
     }
 
@@ -3720,6 +3725,7 @@ impl Record for JobSpec {
             bytes: field::read(field::Bytes { limit: limits.job_spec_bytes.min(CEILINGS.job_spec_bytes) }, limits, reader, paths::JOB_SPEC_BYTES)?,
             deadline: field::read(field::Span, limits, reader, paths::JOB_SPEC_DEADLINE)?,
             layout: field::read(field::Optional { item: field::U16 }, limits, reader, paths::JOB_SPEC_LAYOUT)?,
+            worker: field::read(field::Optional { item: field::U32 }, limits, reader, paths::JOB_SPEC_WORKER)?,
         })
     }
 }
@@ -3848,7 +3854,7 @@ impl Spec {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 29;
+    pub const ENCODED_AT_ZERO: u64 = 34;
 }
 
 impl Record for Spec {
@@ -9007,7 +9013,7 @@ impl Member {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 378;
+    pub const ENCODED_AT_ZERO: u64 = 383;
 }
 
 impl Record for Member {
@@ -9162,7 +9168,7 @@ impl Creation {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 388;
+    pub const ENCODED_AT_ZERO: u64 = 393;
 }
 
 impl Record for Creation {
@@ -12039,7 +12045,7 @@ impl Amendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 231;
+    pub const ENCODED_AT_ZERO: u64 = 236;
 }
 
 impl Record for Amendment {
@@ -12297,7 +12303,7 @@ impl ProposedAmendment {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 247;
+    pub const ENCODED_AT_ZERO: u64 = 252;
 }
 
 impl Record for ProposedAmendment {
@@ -12784,7 +12790,7 @@ impl ProposalAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 248;
+    pub const ENCODED_AT_ZERO: u64 = 253;
 }
 
 impl Record for ProposalAction {
@@ -12863,7 +12869,7 @@ impl Proposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 388;
+    pub const ENCODED_AT_ZERO: u64 = 393;
 }
 
 impl Record for Proposal {
@@ -13049,7 +13055,7 @@ impl Settings {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 206;
+    pub const ENCODED_AT_ZERO: u64 = 211;
 }
 
 impl Record for Settings {
@@ -13123,7 +13129,7 @@ impl AmendmentHistory {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 412;
+    pub const ENCODED_AT_ZERO: u64 = 422;
 }
 
 impl Record for AmendmentHistory {
@@ -13191,7 +13197,7 @@ impl History {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 840;
+    pub const ENCODED_AT_ZERO: u64 = 855;
 }
 
 impl Record for History {
@@ -13545,7 +13551,7 @@ impl PersonAction {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 248;
+    pub const ENCODED_AT_ZERO: u64 = 253;
 }
 
 impl Record for PersonAction {
@@ -13612,7 +13618,7 @@ impl PersonProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 302;
+    pub const ENCODED_AT_ZERO: u64 = 307;
 }
 
 impl Record for PersonProposal {
@@ -21883,7 +21889,7 @@ impl TaskRun {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 751;
+    pub const ENCODED_AT_ZERO: u64 = 756;
 }
 
 impl Record for TaskRun {
@@ -22090,7 +22096,7 @@ impl TaskDefinition {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 382;
+    pub const ENCODED_AT_ZERO: u64 = 387;
 }
 
 impl Record for TaskDefinition {
@@ -22870,7 +22876,7 @@ impl BeforeTalk {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1725;
+    pub const ENCODED_AT_ZERO: u64 = 1735;
 }
 
 impl Record for BeforeTalk {
@@ -23075,7 +23081,7 @@ impl TaskRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1830;
+    pub const ENCODED_AT_ZERO: u64 = 1840;
 }
 
 impl Record for TaskRecord {
@@ -23476,7 +23482,7 @@ impl LiveHot {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1750;
+    pub const ENCODED_AT_ZERO: u64 = 1755;
 }
 
 impl Record for LiveHot {
@@ -23577,7 +23583,7 @@ impl LiveCold {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 106;
+    pub const ENCODED_AT_ZERO: u64 = 111;
 }
 
 impl Record for LiveCold {
@@ -24901,7 +24907,7 @@ impl Value {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1831;
+    pub const ENCODED_AT_ZERO: u64 = 1841;
 }
 
 impl Record for Value {
@@ -25061,7 +25067,7 @@ impl Row {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 1837;
+    pub const ENCODED_AT_ZERO: u64 = 1847;
 }
 
 impl Record for Row {
@@ -28273,7 +28279,7 @@ impl ResultFollowupsProposal {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 388;
+    pub const ENCODED_AT_ZERO: u64 = 393;
 }
 
 impl Record for ResultFollowupsProposal {
@@ -28326,7 +28332,7 @@ impl ResultFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 389;
+    pub const ENCODED_AT_ZERO: u64 = 394;
 }
 
 impl Record for ResultFollowups {
@@ -28437,7 +28443,7 @@ impl EndFinishedWithFollowups {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 414;
+    pub const ENCODED_AT_ZERO: u64 = 419;
 }
 
 impl Record for EndFinishedWithFollowups {
@@ -28720,7 +28726,7 @@ impl End {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 415;
+    pub const ENCODED_AT_ZERO: u64 = 420;
 }
 
 impl Record for End {
@@ -28791,7 +28797,7 @@ impl EndRecord {
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
-    pub const ENCODED_AT_ZERO: u64 = 417;
+    pub const ENCODED_AT_ZERO: u64 = 422;
 }
 
 impl Record for EndRecord {

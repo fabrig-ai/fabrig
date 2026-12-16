@@ -4,8 +4,8 @@ use jig_domain_core::test_access;
 
 const STOCK: &[u8] = b"- `land`, a landing exit: Land. The change you made together, checked by CI, lands in main. Deliver with way `land`.\n\
 - `change`, a delegate exit: Change. Describe a change. One agent writes it, another reviews it, and temper lands it. Deliver with way `change`.\n\
-- `goal`, a delegate exit: Goal. Build one goal on its own branch and land it when done. Deliver with way `goal`.\n\
-- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Write its goals in `documents/goals.md` first: a line `## name: Title` for each; straight under it, before its words, `After: name, name` where it waits for goals above it; then its words. Deliver with way `milestone`.";
+- `goal`, a delegate exit: Goal. Build one goal on its own branch and land it when done. Accepting it lands what you made through `land` first, then starts the work. Deliver with way `goal`.\n\
+- `milestone`, a delegate exit: Milestone. Design first. Each goal is built on its own branch and lands when done. Accepting it lands what you made through `land` first, then starts the work. Write its goals in `documents/goals.md` first: a line `## name: Title` for each; straight under it, before its words, `After: name, name` where it waits for goals above it; then its words. Deliver with way `milestone`.";
 const SHIP: &[u8] = b".temper/ways/ship.toml";
 const HANDOFF: &[u8] = b".temper/ways/deliver.toml";
 const CHAT_CHARTER: &[u8] = b".temper/charters/chat.md";

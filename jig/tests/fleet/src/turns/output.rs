@@ -58,6 +58,7 @@ impl World {
             worker: None,
             kept: 0,
             kept_part: 0,
+            job: None,
             kept_output,
             kind: fleet::HostKind::Worker,
             worked: kept_output != 0,
@@ -74,6 +75,7 @@ impl World {
             attempt: ATTEMPT,
             workstream: 1,
             job: JOB,
+            worker: None,
             adopt: true,
         });
         self.step(Event::Loaded);

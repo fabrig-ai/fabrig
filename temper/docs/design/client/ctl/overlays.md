@@ -26,7 +26,7 @@ setting's value kept over a charter's default, is jig's
     leaves the charter one phase and `"subagents": null` gives its runs'
     sub-agents as its order's others, so an overlay of `model` and
     `alternatives` alone keeps the default's `later`
-    (`../../draft/charter-models.md`, 6);
+    (`../../draft/archive/charter-models.md`, 6);
   - *the text it adds:* either `charters`, a nonempty list of
     directories, each a set of charter files (2), or the text itself,
     `instructions`, a string, and `parts`, a list in a charter's `parts`

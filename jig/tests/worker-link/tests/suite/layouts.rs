@@ -838,6 +838,7 @@ fn retry_on_another_channel(channel: Token, up: &host::LinkUp, hello: &link::Hel
         attempt,
         workstream: 3,
         job,
+        worker: None,
         adopt: false,
     };
     let place = |fleet: &mut fleet::Domain, attempt, out: &mut Queue<fleet::Request>| {

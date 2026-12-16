@@ -65,6 +65,7 @@ fn adopt_turn(domain: &mut Domain, env: &Env<Limits>, kept: u32) -> Queue<core::
             worker: Some(0),
             kept,
             kept_part: 0,
+            job: None,
             kept_output: 0,
             kind: jig_domain_fleet::HostKind::Worker,
             worked: false,
@@ -271,7 +272,7 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                 crate::decision::carry_delivery(
                     &mut decision,
                     &env.limits.journal,
-                    Delivery::Assigned { channel: Token::new(7), assignment },
+                    Delivery::Assigned { channel: Token::new(7), assignment: Box::new(assignment) },
                 );
                 assert_eq!(domain.held_bytes(), bytes, "a move into the decision changes nothing");
                 crate::tests::accept_test_decision(&mut domain, &env.limits.journal, decision, false);
@@ -284,7 +285,10 @@ fn dropped_and_released_assignments_release_their_turns_and_sections_once() {
                 assert!(out.is_empty());
             }
             2 => {
-                out.push(crate::boundary::delivery_output(Delivery::Assigned { channel: Token::new(7), assignment }));
+                out.push(crate::boundary::delivery_output(Delivery::Assigned {
+                    channel: Token::new(7),
+                    assignment: Box::new(assignment),
+                }));
                 crate::domain::stage_now(&mut domain, &mut out);
                 assert_eq!(domain.held_bytes(), bytes, "the journal door still owns the assignment");
                 crate::release(&mut domain, &env, &mut out);

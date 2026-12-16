@@ -381,7 +381,7 @@ fn member(
         charter_scope: tasks::CharterScope::Project,
         executor: tasks::Executor::Job { kind: forge::TRIAL_KIND },
         spec: tasks::Spec {
-            job: Some(Box::new(tasks::JobSpec { bytes, deadline })),
+            job: Some(Box::new(tasks::JobSpec { bytes, deadline, worker: None })),
             asks: false,
             words: Box::new([]),
             parameters: Box::new([]),

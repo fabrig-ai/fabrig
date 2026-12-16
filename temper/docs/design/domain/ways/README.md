@@ -71,8 +71,9 @@ are `../../client/ctl/ways.md`.
 - **The ways offered:** where the project's `.temper/` in force holds
   `ways.toml` (`../forge/temper-dir-stock.md`, 2), its `offer`, no stock
   way; else the stock ways, `land`, `change`, `goal` and `milestone`
-  (`../../protocol/way-file.md`, 8). A project with no home has nothing
-  to read and is offered the stock ways.
+  (`../../protocol/way-file.md`, 8). Fabrig has no `ways.toml` and uses
+  these stock ways. A project with no home has nothing to read and is
+  also offered the stock ways.
 - **The default** (`../../draft/ways-only.md`, 4.2), for a start naming
   no way and handing in no code: `ways.toml`'s `default`, else the first
   way `offer` names that isn't a landing exit
@@ -122,7 +123,7 @@ are `../../client/ctl/ways.md`.
   offers change, goal, milestone``, no default (above), or a landing
   exit with no `from`, ``way `land` lands code you hand in: give --from BRANCH``;
   code on a
-  way taking neither `branch` nor `diff`, ``way `milestone` takes no code:
+  way taking neither `branch` nor `diff`, ``way `change` takes no code:
   leave out --from``; the source refusals of `../forge/change/opened.md`, 2; a way that doesn't resolve (4); an input its start can't
   take: `repository` where the start recipe holds no branch and is no
   change, ``--repository: way `milestone` starts with a gathering, which
@@ -438,7 +439,7 @@ Moved to [`roles.md`](roles.md), section 1.
   `sub_agents = []` was told from absent reads as
   `../../protocol/way-file.md`, 11 says; a task a recipe made before
   holds its choice whole and runs as before, since a stored choice that
-  names every member means what it did (`../../draft/charter-models.md`,
+  names every member means what it did (`../../draft/archive/charter-models.md`,
   4).
 - **Each build talks to the one before:** a client of the build before
   sends no start of a way and reads no ways; a worker sees assembled
@@ -551,8 +552,9 @@ temper's world.
   alone; a move to the newest, and one refused for a missing recipe.
 - **A story:** `change` and `milestone` started from `temper ctl` in a
   project whose `.temper/` holds them, end to end over the fake forge;
-  and fabrig's own `.temper/` judged with no fault, its default and each
-  of its ways started.
+  and fabrig's home with its landing and CI files judged with no fault,
+  using the stock reaches with no path sets, the stock default and
+  named ways, and the stock chat exits.
 - **Roles,** in temper's engine world: granted ways started by `start`
   by name, and the grant's first way as its default; each
   refusal of `roles.md`, 1, in its order; a value set freely, one

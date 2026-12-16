@@ -704,6 +704,7 @@ fn a_lower_numbered_goals_waiting_run_starts_first() {
             &environment,
             fleet::Event::Adopt {
                 kept_part: 0,
+                job: None,
                 kept_output: 0,
                 worker: None,
                 reply_to: ReplyTo::new(Token::new(1)),
@@ -3126,6 +3127,7 @@ fn an_untooled_answer_names_the_current_claim_channel_after_adoption() {
         &env.with(limits.fleet),
         fleet::Event::Adopt {
             kept_part: 0,
+            job: None,
             kept_output: 0,
             worker: None,
             reply_to: ReplyTo::new(Token::new(OPEN_ATTEMPT)),

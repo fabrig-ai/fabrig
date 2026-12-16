@@ -723,7 +723,11 @@ Focused, with fuzzy where it says; the forge's and the engine's worlds.
   the change's budget the landing exit's start budget or none, and
   `--budget` the work's alone; an offer whose landing exit changed
   offered again; the prompt's first landing, with and without a commit
-  to land.
+  to land. The stock `goal` (`../../protocol/way-file.md`, 8), in a
+  project with no `ways.toml`: accepted at the copy's base, its goal
+  starting at once with no landing; past it, the stock `land`'s change
+  opened at the offer's commit, the goal waiting on it, then starting
+  on the base's tip with the commit on it.
 - **Headed by its way** (2): `task show` heading each offer with its
   exit's headline and its title, and by its title alone where no exit
   names its way.

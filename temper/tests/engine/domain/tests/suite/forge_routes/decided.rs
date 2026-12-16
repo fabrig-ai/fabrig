@@ -295,13 +295,12 @@ pub(super) fn write_project_reaches(world: &mut World, previous: Option<&[u8]>, 
     let (old, _) = old.split_once("\n[defaults.reaches]\n").unwrap_or((old, ""));
     let edited = [old.as_bytes(), b"\n", text].concat();
     let mut edits = vec![(WAYS.to_vec(), edited.as_slice())];
+    let goal;
     if previous.is_none() && repair_ways {
         // Turning the stock catalogue into a written one must still offer the repair ways.
-        for stock in temper_protocol_temper_dir::stock_ways() {
-            if [b"goal".as_slice(), b"change"].contains(&stock.name) {
-                edits.push(([b".temper/ways/", stock.name, b".toml"].concat(), stock.text));
-            }
-        }
+        goal = temper_engine_domain_world::starting::words_documents_way(b"goal");
+        edits.push((b".temper/ways/goal.toml".to_vec(), goal.as_bytes()));
+        edits.push((b".temper/ways/change.toml".to_vec(), ways::stock_way(b"change")));
         for (path, body) in [
             (b".temper/charters/goal.md".as_slice(), b"+++\nsettings = 'goal'\n+++\nBuild the goal.\n".as_slice()),
             (

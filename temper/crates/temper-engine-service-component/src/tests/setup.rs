@@ -2340,7 +2340,7 @@ fn a_waiting_github_setup_run_is_released_with_its_entry_on_the_records_port() {
         let mut record = tls_github_record();
         record.place.api.port = 8443;
         fixtures::restore_forge(engine, record.clone());
-        crate::route::request(engine, root::Request::ForgeKept(record));
+        crate::route::request(engine, root::Request::ForgeKept(Box::new(record)));
         if !kept_while_serving {
             assert!(engine.unresolved_github().is_none());
             assert!(engine.unresolved().is_empty());
@@ -2412,7 +2412,7 @@ fn a_new_github_manifest_connect_waits_for_names_then_answers_with_its_link() {
     engine.forge.serving = Some(());
     let record = tls_github_record();
     fixtures::restore_forge(engine, record.clone());
-    crate::route::request(engine, root::Request::ForgeKept(record));
+    crate::route::request(engine, root::Request::ForgeKept(Box::new(record)));
     crate::route::request(engine, root::Request::Manifest { forge: 2, request: Token::new(94), back: None });
     assert_eq!(engine.setup.public.len(), 1);
     assert!(engine.setup.runs.is_empty());

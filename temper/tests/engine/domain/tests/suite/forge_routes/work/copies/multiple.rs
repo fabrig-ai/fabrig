@@ -9,7 +9,7 @@ const EXITS: [&[u8]; 3] = [LAND, HAND, MILE];
 const PROMPTS: [&[u8]; 3] = [
     b"It lands after CI, once up to date.",
     b"It lands after CI, once up to date, after its review.",
-    b"Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.",
+    b"First this lands after CI, once up to date; then the work starts. Its goals: shape; reads, after shape; pages, after shape and reads. Each goal lands after CI, once up to date. It may spend up to 60.",
 ];
 
 pub(super) const GOALS: &[u8] = b"# Goals\n\n## shape: The store's new shape\nBudget: 20\n\nRewrite the store to the shape the draft names.\n\n## reads: Reads of the new shape\nAfter: shape\nBudget: 20\n\nThe reads the pages draw.\n\n## pages: Draw the pages\nAfter: shape, reads\nBudget: 20\n";
@@ -64,9 +64,21 @@ pub(super) fn deliver_exit_with_body(
 }
 
 pub(super) fn deliver_milestone(world: &mut World, run: &engine::Assignment, file: &[u8]) -> u64 {
-    let mut facts = offer_facts(wire::FinishHook::Same, Some(MILE), Some(HOOK));
-    facts.goals = goals_on_wire(file);
+    let facts =
+        wire::OfferFacts { goals: goals_on_wire(file), ..offer_facts(wire::FinishHook::Same, Some(MILE), Some(HOOK)) };
     deliver_facts(world, run, b"Milestone patch", facts)
+}
+
+pub(super) fn deliver_milestone_at_base(world: &mut World, run: &engine::Assignment, file: &[u8]) {
+    let row = copy(world, run.task);
+    assert_eq!(row.copy_head, row.base, "the chat has changed only its documents");
+    let base = row.base;
+    let number = row.next_offer;
+    let facts =
+        wire::OfferFacts { goals: goals_on_wire(file), ..offer_facts(wire::FinishHook::None, Some(MILE), None) };
+    assert_eq!(deliver_as(world, run, raw_commit(base), facts), wire::Landing::Landed(wire::Commit { commit: base }));
+    let offer = copy(world, run.task).offer(number).expect("milestone offered at the base");
+    assert_eq!((offer.commit, offer.landing.as_ref()), (base, None));
 }
 
 fn deliver_facts(world: &mut World, run: &engine::Assignment, edit: &[u8], facts: wire::OfferFacts) -> u64 {
@@ -478,7 +490,7 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
         } else if row.due.is_none() {
             match pick {
                 0..=2 => {
-                    let run = say(&mut world, task, key);
+                    let run = seeded_turn(&mut world, task, key);
                     if !covered[REFUSAL] && !delivered.is_empty() {
                         assert_unnamed_delivery_refused(&mut world, &run);
                         covered[REFUSAL] = true;
@@ -513,23 +525,21 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
                     covered[pick] = true;
                 }
                 3 => {
-                    let run = say(&mut world, task, key);
+                    let run = seeded_turn(&mut world, task, key);
                     saved(&mut world, &run, &branch, format!("seed {seed}, save {key}").as_bytes());
                     covered[pick] = true;
                 }
                 4 => {
-                    if let Some(offer) = row.offer.as_ref().filter(|offer| offer.state == State::Standing) {
-                        let request = accept_request(task, offer.number);
-                        let commit = raw_commit(offer.commit);
-                        let answer = application(&mut world, key, u64::from(key), Application::AcceptOffer(request));
-                        let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) = answer else {
-                            panic!("accept of offer {request:?}: {answer:?}");
-                        };
-                        assert_eq!(
-                            application(&mut world, key, u64::from(key) + 100, Application::AcceptOffer(request)),
-                            answer
-                        );
-                        wait_landed(&mut world, CHANNEL, task, change, commit);
+                    let latest = row
+                        .offer
+                        .iter()
+                        .chain(row.offers.iter().map(|entry| &entry.offer))
+                        .filter(|offer| offer.state == State::Standing)
+                        // The maximum-value budget draw exercises delivery, not a funded start.
+                        .filter(|offer| offer.goals.iter().all(|goal| goal.budget != u64::MAX))
+                        .max_by_key(|offer| offer.number);
+                    if let Some(offer) = latest.cloned() {
+                        accept_seeded_offer(&mut world, task, key, &offer);
                         covered[pick] = true;
                     }
                 }
@@ -552,11 +562,128 @@ pub(crate) fn seeded_multiple_exits(seed: u64) -> [bool; 7] {
         if let Some(change) = row.change {
             let (_, way, commit) =
                 delivered.iter().find(|(number, _, _)| *number == change.offer).expect("the accepted delivery");
-            assert_eq!((*way, change.commit), (LAND, Some(translate::commit(*commit))));
+            let opening = world.store.change(change.task).expect("the copy's linked change");
+            assert!([LAND, MILE].contains(way), "the change lands a landing or land-first offer");
+            assert_eq!((opening.opening_way(), change.commit), (Some(LAND), Some(translate::commit(*commit))));
         }
     }
     world.close();
     covered
+}
+
+fn active_seeded_turn(world: &World, task: u64) -> Option<engine::Assignment> {
+    let tasks::Phase::Active(tasks::Active::Claimed { attempt } | tasks::Active::Running { attempt }) =
+        live_task(world, task).phase
+    else {
+        return None;
+    };
+    world.assigned.iter().find(|run| run.task == task && run.attempt == attempt).cloned()
+}
+
+fn seeded_turn(world: &mut World, task: u64, key: u8) -> engine::Assignment {
+    // Read wakes from accepted work before asking for the drawn turn's checkout.
+    for _ in 0..BOUND {
+        if live_task(world, task).phase == tasks::Phase::Active(tasks::Active::Idle) {
+            return say(world, task, key);
+        }
+        if let Some(run) = active_seeded_turn(world, task) {
+            park_seeded_chat(world, &run);
+        } else {
+            world.tick();
+        }
+    }
+    panic!("the chat did not park before action {key}");
+}
+
+fn accept_seeded_offer(world: &mut World, task: u64, key: u8, offer: &forge_top::CopyOffer) {
+    let way = offer.way.as_deref().expect("a named exit");
+    let call = accept_request(task, offer.number);
+    let assigned = world.assigned.len();
+    let answer = application(world, key, u64::from(key), Application::AcceptOffer(call));
+    assert_eq!(application(world, key, u64::from(key) + 100, Application::AcceptOffer(call)), answer);
+    let change = match &answer {
+        ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task: change }) => {
+            assert_eq!(way, LAND);
+            Some(*change)
+        }
+        ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task: work, goals, after }) => {
+            assert_ne!(way, LAND);
+            assert_eq!(goals.len(), offer.goals.len());
+            let kept = copy(world, task).offer(offer.number).expect("the accepted offer");
+            assert_eq!(kept.state, State::Started { task: *work });
+            assert_eq!(after.is_some(), offer.landing.is_some());
+            if let Some(landing) = after {
+                for &goal in goals {
+                    assert!(live_task(world, goal).waiting_on.contains(landing));
+                }
+            } else if !goals.is_empty() {
+                // Do not race cancellation against a goal branch being made.
+                world.oracle_settle();
+                assert!(goals.iter().all(|&goal| !temper_engine_domain_world::acts::goal_branch_making(world, goal)));
+            }
+            stop_seeded_work(world, task, *work, key - 100, assigned);
+            *after
+        }
+        other => panic!("accept of offer {call:?} in {way:?}: {other:?}"),
+    };
+    if let Some(change) = change {
+        let link = copy(world, task).change.expect("accepted landing is linked");
+        assert_eq!((link.task, link.offer), (change, offer.number));
+        wait_landed(world, CHANNEL, task, change, raw_commit(offer.commit));
+    }
+}
+
+// This sweep drives the chat and its landings, not the work it starts.
+fn stop_seeded_work(world: &mut World, chat: u64, work: u64, key: u8, mut assigned: usize) {
+    super::super::super::request_cancel(world, work, key);
+    for _ in 0..BOUND {
+        world.tick();
+        while let Some(run) = world.assigned.get(assigned).cloned() {
+            assigned += 1;
+            if run.task == chat {
+                // The work's result can wake the chat before the next drawn action.
+                park_seeded_chat(world, &run);
+                continue;
+            }
+            assert_eq!(live_task(world, run.task).requester, tasks::Party::Task(work));
+            let answer = world.protocol.answer(
+                CHANNEL,
+                run.task,
+                run.attempt,
+                0,
+                tasks::End::Failed(tasks::Class::Run),
+                engine::Parts::none(),
+            );
+            world.send(answer);
+        }
+        if super::super::super::goal_landing::ended(world, work).is_some() {
+            world.drain_cut();
+            if assigned == world.assigned.len() {
+                return;
+            }
+        }
+    }
+    let phases: Vec<_> = world
+        .store
+        .rows
+        .values()
+        .filter_map(|record| {
+            let Record::Core(core::Record::Tasks(tasks::Stored::Live(row))) = record else { return None };
+            Some((row.number, &row.phase, row.requester))
+        })
+        .collect();
+    panic!("started work {work} did not close: {phases:?}; cancel reply: {:?}", world.web_replies.last());
+}
+
+fn park_seeded_chat(world: &mut World, run: &engine::Assignment) {
+    world.scripted_read_inbox(run);
+    let key = Key::Core(core::Key::Core(core::CoreKey::RunProof(run.task)));
+    let Some(Record::Core(core::Record::Core(core::CoreRecord::RunProof(proof)))) = world.store.rows.get(&key) else {
+        panic!("the chat's run proof");
+    };
+    let read = proof.turn.as_ref().and_then(|turn| turn.read);
+    super::super::super::park_after_turn(world, run, read, live_task(world, run.task).turn());
+    world.drain_cut();
 }
 
 fn replay(
@@ -567,7 +694,7 @@ fn replay(
     from: skein_forge::api::Commit,
     onto: skein_forge::api::Commit,
 ) {
-    let run = say(world, task, key);
+    let run = seeded_turn(world, task, key);
     let item = &run.workspace.repositories[0];
     assert_eq!(item.start, engine::ForgeStart::Replay { branch: branch.into(), from, onto });
     assert_eq!(

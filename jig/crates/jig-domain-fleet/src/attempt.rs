@@ -121,7 +121,7 @@ use crate::limits::Limits;
 /// An attempt the fleet tracks.
 #[derive(Hash, Debug)]
 pub(crate) struct Attempt {
-    pub(crate) job: Option<jig_domain_link::JobBound>,
+    pub(crate) job: Option<JobClaim>,
     /// Its run's name, and its own, as the parent and the workers give them.
     pub(crate) run: Token,
     pub(crate) token: Token,
@@ -331,9 +331,50 @@ pub(crate) struct Claiming {
     pub(crate) version: crate::Version,
 }
 
+/// A job claim's placement requirements (jig/docs/design/domain/engine/fleet.md, 2).
+#[derive(Clone, Copy, Hash, Debug)]
+pub(crate) struct JobClaim {
+    pub(crate) bound: jig_domain_link::JobBound,
+    pub(crate) worker: Option<u32>,
+}
+
+impl JobClaim {
+    pub(crate) fn named(job: Option<crate::NamedJob>) -> Option<Self> {
+        let job = job?;
+        Some(Self { bound: job.bound, worker: Some(job.worker) })
+    }
+}
+
+impl Attempt {
+    fn job_worker(&self) -> Option<u32> {
+        match self.job {
+            Some(job) => job.worker,
+            None => None,
+        }
+    }
+
+    fn listed_elsewhere(&self, channels: &Slab<Channel>, on: Option<Id<Channel>>) -> bool {
+        let target = self.job_worker();
+        target.is_some()
+            && target
+                != match on {
+                    Some(channel) => channels.get(channel).expect("listed channel in contact").worker,
+                    None => self.worker,
+                }
+    }
+}
+
+pub(crate) struct Adoption {
+    pub(crate) kept: u32,
+    pub(crate) kept_part: u32,
+    pub(crate) kept_output: u32,
+    pub(crate) worker: Option<u32>,
+    pub(crate) job: Option<JobClaim>,
+}
+
 struct Placing {
     assignment: Assignment,
-    job: Option<jig_domain_link::JobBound>,
+    job: bool,
     channel: Id<Channel>,
     names: Names,
 }
@@ -380,24 +421,28 @@ pub(crate) fn start_job(
     to: ReplyTo,
     names: Names,
     workstream: u64,
-    (job, restoring): (jig_domain_link::JobBound, bool),
+    (job, restoring): (JobClaim, bool),
     out: &mut Queue<Request>,
 ) {
-    let Names { run, attempt } = names;
-    let accepted = if restoring {
-        adopt(domain, env, to, run, attempt, (0, 0, 0, None), out)
-    } else {
-        start(
+    if restoring {
+        adopt(
             domain,
             env,
-            Claiming { to, workstream, kinds: Kinds::Both, version: crate::Version { charter: 0, revision: 0 } },
+            to,
             names,
-            None,
-            Assignment { turns: Token::new(0), answered: Token::new(0) },
+            Adoption { kept: 0, kept_part: 0, kept_output: 0, worker: None, job: Some(job) },
             out,
-        )
-    };
-    if accepted && let Some(&id) = domain.names.get(&(run, attempt)) {
+        );
+    } else if start(
+        domain,
+        env,
+        Claiming { to, workstream, kinds: Kinds::Both, version: crate::Version { charter: 0, revision: 0 } },
+        names,
+        None,
+        Assignment { turns: Token::new(0), answered: Token::new(0) },
+        out,
+    ) {
+        let id = *domain.names.get(&(names.run, names.attempt)).expect("accepted job claim");
         domain.attempts.get_mut(id).expect("accepted job claim").job = Some(job);
     }
 }
@@ -409,12 +454,12 @@ pub(crate) fn adopt(
     domain: &mut Domain,
     env: &Env<Limits>,
     to: ReplyTo,
-    run: Token,
-    attempt: Token,
-    (kept, kept_part, kept_output, worker): (u32, u32, u32, Option<u32>),
+    names: Names,
+    adoption: Adoption,
     out: &mut Queue<Request>,
 ) -> bool {
-    let names = Names { run, attempt };
+    let Names { run, attempt } = names;
+    let Adoption { kept, kept_part, kept_output, worker, job } = adoption;
     let Some(&id) = domain.names.get(&(run, attempt)) else {
         if !has_room(domain, env) {
             refuse(domain, to, names, Refusal::Busy, out);
@@ -436,6 +481,7 @@ pub(crate) fn adopt(
         entry.kept_part = kept_part;
         entry.kept_output = kept_output;
         entry.worker = worker;
+        entry.job = job;
         hold(domain, env, run, attempt);
         return true;
     };
@@ -465,9 +511,26 @@ pub(crate) fn adopt(
     entry.kept = kept;
     entry.kept_part = kept_part;
     entry.kept_output = kept_output;
+    entry.job = job;
     let before = implied(&entry.state);
+    let elsewhere = entry.listed_elsewhere(&domain.channels, before.on);
+    if elsewhere {
+        entry.worker = None;
+        entry.lost_host = None;
+    }
     let state = mem::replace(&mut entry.state, State::Closed);
     entry.state = match state {
+        State::Stray { at, .. } if elsewhere => {
+            again(at, false, names, &domain.channels, out);
+            State::Adopted { to, until: env.now.saturating_add(env.limits.grace) }
+        }
+        State::Kept { terminal, at, .. } if elsewhere => {
+            if let Some(channel) = on(at) {
+                acknowledged(channel, names, &domain.channels, out);
+            }
+            out.push(Request::Drop { part: terminal.part });
+            State::Adopted { to, until: env.now.saturating_add(env.limits.grace) }
+        }
         State::Stray { at, until: _ } => located(
             Claiming { to, workstream: 0, kinds: Kinds::Workers, version: crate::Version { charter: 0, revision: 0 } },
             at,
@@ -488,6 +551,9 @@ pub(crate) fn adopt(
         | State::Fenced { .. }
         | State::Closed => unreachable!("only a stray or a kept answer is adopted, as matched above"),
     };
+    if elsewhere {
+        discard_turns(domain, id);
+    }
     follow(domain, id, before);
     hold(domain, env, run, attempt);
     true
@@ -663,6 +729,11 @@ pub(crate) fn interrupt(domain: &mut Domain, run: Token, attempt: Token, out: &m
         | State::Fenced { .. } => {}
         State::Closed => unreachable!("a closed attempt is no longer named"),
     }
+    discard_turns(domain, id);
+    follow(domain, id, before);
+}
+
+fn discard_turns(domain: &mut Domain, id: Id<Attempt>) {
     let mut turns = List::with_capacity(domain.turns.len());
     for (&key, _) in &domain.turns {
         if key.0 == id {
@@ -672,7 +743,6 @@ pub(crate) fn interrupt(domain: &mut Domain, run: Token, attempt: Token, out: &m
     for key in &turns {
         drop(crate::turn::remove(domain, key));
     }
-    follow(domain, id, before);
 }
 
 /// Acknowledge, from the parent: the answer it was handed is durable, or not
@@ -721,7 +791,7 @@ pub(crate) fn place(
     entry.state = match state {
         State::Waiting { claiming, .. } => assigned(
             claiming,
-            Placing { assignment: entry.assignment, job: entry.job, channel, names },
+            Placing { assignment: entry.assignment, job: entry.job.is_some(), channel, names },
             env,
             &mut domain.channels,
             &mut domain.facts,
@@ -760,6 +830,10 @@ pub(crate) fn listed(
     };
     let on = Where::On(channel);
     let entry = domain.attempts.get_mut(id).expect("a named attempt is tracked");
+    if !domain.channels.get(channel).expect("listed channel in contact").at_worker(entry.job_worker()) {
+        again(on, answered, names, &domain.channels, out);
+        return;
+    }
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);
     entry.state = match state {
@@ -836,8 +910,15 @@ pub(crate) fn answer(
         return;
     };
     let on = Where::On(from);
-    let worker = domain.channels.get(from).expect("answering channel in contact").external_worker();
+    let host = domain.channels.get(from).expect("answering channel in contact");
+    let worker = host.external_worker();
     let entry = domain.attempts.get_mut(id).expect("a named attempt is tracked");
+    if !host.at_worker(entry.job_worker()) {
+        domain.facts.push(Fact::Duplicate);
+        out.push(Request::Acknowledge { channel, run, attempt });
+        out.push(Request::Drop { part: terminal.part });
+        return;
+    }
     let before = implied(&entry.state);
     let state = mem::replace(&mut entry.state, State::Closed);
     entry.state = match state {
@@ -1105,7 +1186,7 @@ pub(crate) fn resume(domain: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
             }
         };
         let channel = match entry.job {
-            Some(job) => channel::choose_job(domain, entry.run, workstream, job),
+            Some(JobClaim { bound, worker }) => channel::choose_job(domain, entry.run, workstream, bound, worker),
             None => match entry.placement {
                 Some(placement) => match channel::constrained(domain, placement, kinds) {
                     Some(id)
@@ -1356,16 +1437,17 @@ fn assigned(
     if entry.kind == HostKind::Worker {
         channel::cache(entry, &env.limits, claiming.workstream);
     }
-    match job {
-        Some(_) => out.push(Request::AssignJob { channel: entry.token, run: names.run, attempt: names.attempt }),
-        None => out.push(Request::Assign {
+    if job {
+        out.push(Request::AssignJob { channel: entry.token, run: names.run, attempt: names.attempt });
+    } else {
+        out.push(Request::Assign {
             channel: entry.token,
             kind: entry.kind,
             run: names.run,
             attempt: names.attempt,
             activation: names.attempt.raw(),
             assignment,
-        }),
+        });
     }
     out.push(Request::Placed { run: names.run, attempt: names.attempt });
     facts.push(Fact::Placed);

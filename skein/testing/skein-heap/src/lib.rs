@@ -98,22 +98,26 @@ struct High {
     handed: u64,
 }
 
-/// The highs of the step measured last. Beyond its room, disjoint adjacent
-/// pairs within a span become one each, counting the later's heap at
-/// the earlier's moment: each holds no less of the step's own than any
-/// moment it stands for, so a check stays sound, and errs by no more than
-/// the heap its moments span.
+/// The highs of the step measured last (testing/service-tiers.md, 1).
+/// When the table of 256 fills, a pass takes adjacent pairs in order,
+/// merging each whose span is no wider than the 128th narrowest of the
+/// 255 (their median), unless its earlier high has just merged. A pair's
+/// span is the heap from the earlier's first moment to the later's last.
+/// At least 128 pairs fit, so disjoint merges free at least 64 slots.
+///
+/// A merged high counts the later's heap at the earlier's moment. It is
+/// never less than the step held of its own at any moment it stands for,
+/// and more by at most their span. The 255 spans cover the heap's rise
+/// since the step's start at most twice, so their median is at most a
+/// 64th of that rise. Thus a check's own is exact, or more by at most a
+/// 64th (rounded down) of the heap's rise from the step's start to its
+/// peak, never less. The step's peak stays exact.
 #[derive(Debug)]
 struct Highs {
     /// The steps started on this thread, which names the last: a step that
     /// allocates nothing has the same first high as the next.
     step: u64,
     len: usize,
-    /// The least span between adjacent highs, kept as highs are appended.
-    least: i64,
-    /// The next pass's span, chosen among the highs the last pass kept.
-    /// New smaller spans fit it too, rather than narrowing the next pass.
-    merge_span: Option<i64>,
     at: [High; KEPT],
 }
 
@@ -237,13 +241,7 @@ fn broken() -> ! {
 }
 
 impl Highs {
-    const NONE: Highs = Highs {
-        step: 0,
-        len: 0,
-        least: i64::MAX,
-        merge_span: None,
-        at: [High { made: 0, low: 0, live: 0, handed: 0 }; KEPT],
-    };
+    const NONE: Highs = Highs { step: 0, len: 0, at: [High { made: 0, low: 0, live: 0, handed: 0 }; KEPT] };
 
     fn kept(&self) -> &[High] {
         let Some(kept) = self.at.get(..self.len) else { broken() };
@@ -263,27 +261,33 @@ impl Highs {
     }
 
     fn append(&mut self, high: High) {
-        if let Some(earlier) = self.kept().last() {
-            self.least = self.least.min(high.live.saturating_sub(earlier.low));
-        }
         let Some(slot) = self.at.get_mut(self.len) else { broken() };
         *slot = high;
         let Some(len) = self.len.checked_add(1) else { broken() };
         self.len = len;
     }
 
-    /// Makes room in one pass, merging disjoint pairs within the chosen span.
-    /// Appending the kept highs also finds the next least span. No heap is
-    /// allocated, and each write is at or before the high being read.
+    /// Selects the median of a full table's pair spans, without allocating.
+    fn median_span(&self) -> u64 {
+        let mut spans = [0; KEPT - 1];
+        for (span, [earlier, later]) in spans.iter_mut().zip(self.at.array_windows()) {
+            *span = later.live.abs_diff(earlier.low);
+        }
+        // The middle index is in bounds, and u64 has a total order.
+        let (_, median, _) = spans.select_nth_unstable((KEPT - 1) / 2);
+        *median
+    }
+
+    /// Merges the full table's disjoint pairs within the median span.
+    /// Each write is at or before the high being read.
     fn merge(&mut self) {
-        let (len, span) = (self.len, self.merge_span.unwrap_or(self.least));
+        let span = self.median_span();
         self.len = 0;
-        self.least = i64::MAX;
         let mut pending: Option<High> = None;
-        for at in 0..len {
+        for at in 0..KEPT {
             let Some(high) = self.at.get(at).copied() else { broken() };
             if let Some(mut earlier) = pending.take() {
-                if high.live.saturating_sub(earlier.low) <= span {
+                if high.live.abs_diff(earlier.low) <= span {
                     earlier.live = high.live;
                     self.append(earlier);
                     continue;
@@ -295,7 +299,6 @@ impl Highs {
         if let Some(high) = pending {
             self.append(high);
         }
-        self.merge_span = Some(self.least);
     }
 
     /// The block numbered `number`, of `bytes`, was handed out: by each high
@@ -437,8 +440,6 @@ impl Meter {
             let mut highs = counts.highs.borrow_mut();
             highs.step = highs.step.wrapping_add(1);
             highs.len = 0;
-            highs.least = i64::MAX;
-            highs.merge_span = None;
             highs.push(High { made, low: live, live, handed: 0 });
             counts.phase.set(Phase::Stepping);
         });

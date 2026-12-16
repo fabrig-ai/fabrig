@@ -3877,6 +3877,8 @@ name = "skein-heap-tests"
 version = "0.1.1"
 dependencies = [
  "skein-heap",
+ "skein-lib",
+ "skein-world",
 ]
 
 [[package]]

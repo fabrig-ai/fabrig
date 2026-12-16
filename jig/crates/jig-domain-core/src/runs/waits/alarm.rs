@@ -2,6 +2,7 @@
 
 mod idle;
 mod words;
+pub(crate) use words::{job_refusal_reason, removed_worker_reason};
 
 use super::{activity, own};
 use crate::engine::hosts::HostWork;

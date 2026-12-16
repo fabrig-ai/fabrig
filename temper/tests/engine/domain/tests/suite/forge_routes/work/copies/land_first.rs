@@ -1,4 +1,5 @@
-//! The checked offer pins the landing exit as well as the work that follows it.
+//! The checked offer pins the landing exit as well as the work that follows it
+//! (temper/docs/design/domain/copies/offers.md, 3.4 and 9).
 use super::super::super::{
     goal_landing,
     work_documents::{edit, record, save},
@@ -24,6 +25,60 @@ const MILESTONE_BUDGET: u64 = 6_000;
 const ACCEPT: u8 = 185;
 const WORK_PROMPT: &[u8] = b"It lands nothing by itself.";
 const FIRST_PROMPT: &[u8] = b"First this lands at once; then the work starts. It lands nothing by itself.";
+
+fn stock_goal_chat() -> (World, u64, engine::Assignment) {
+    let mut world = world();
+    let (holder, run) = chat(&mut world);
+    (world, holder, run)
+}
+
+#[test]
+fn a_stock_goal_at_the_copy_base_starts_without_landing() {
+    let (mut world, holder, run) = stock_goal_chat();
+    let base = raw_commit(copy(&world, holder).base);
+    deliver_as(&mut world, &run, base, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
+    assert!(copy(&world, holder).offer(1).expect("stock Goal offer").landing.is_none());
+
+    let before = world.root.deployment().tasks;
+    let answer = accept(&mut world, ACCEPT, accept_request(holder, 1));
+    let (goal, _) = work_started(&answer, None);
+    assert_eq!(goal, before + 1);
+    assert_eq!(world.root.deployment().tasks, goal, "only the goal was opened");
+    assert!(copy(&world, holder).change.is_none());
+    assert_eq!(first_turn(&mut world, goal).task, goal);
+    world.close();
+}
+
+#[test]
+fn a_stock_goal_starts_at_main_after_its_offered_edit_lands() {
+    const FILE: &[u8] = b"chat.txt";
+    const EDIT: &[u8] = b"Checked edit";
+    let (mut world, holder, run) = stock_goal_chat();
+    let branch = run.workspace.repositories[0].push.as_deref().expect("copy branch");
+    let head = world.run_push_edit(&run, branch, FILE, EDIT, 1);
+    deliver_as(&mut world, &run, head, offer_facts(wire::FinishHook::Same, Some(GOAL_WAY), None));
+    let offer = copy(&world, holder).offer(1).expect("stock Goal offer");
+    assert_eq!(offer.landing.as_ref().expect("preliminary landing").way.as_ref(), LAND);
+    assert_eq!(offer.commit, translate::commit(head));
+
+    let answer = accept(&mut world, ACCEPT, accept_request(holder, 1));
+    let change = copy(&world, holder).change.expect("linked landing").task;
+    let (goal, _) = work_started(&answer, Some(change));
+    let opened = world.store.change(change).expect("opened landing change");
+    assert_eq!(opened.way_policy.as_ref().and_then(|policy| policy.way.as_deref()), Some(LAND));
+    assert_eq!(opened.kept, Some(translate::commit(head)));
+    assert_eq!(live_task(&world, goal).waiting_on.as_ref(), &[change]);
+    assert!(!world.assigned.iter().any(|run| run.task == goal));
+
+    wait_landed(&mut world, CHANNEL, holder, change, head);
+    let run = first_turn(&mut world, goal);
+    let branch = run.workspace.repositories[0].push.as_deref().expect("goal branch");
+    let tip = world.main_tip();
+    assert_eq!(world.fake.branch(REPO_PATH, branch), Some(tip));
+    let landed = world.fake.object(tip).expect("landed tree");
+    assert_eq!(landed.tree.get(FILE).map(Box::as_ref), Some(EDIT));
+    world.close();
+}
 
 fn land_first_world() -> World {
     goal_world(unadopted_milestone(), LAND_AT_ONCE)

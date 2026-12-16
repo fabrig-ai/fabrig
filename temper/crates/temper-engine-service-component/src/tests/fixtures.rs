@@ -1126,7 +1126,7 @@ pub fn settle_root_with_party(
                 root::Request::Worker(root::WorkerRequest::Deliver(root::Delivery::Assigned {
                     assignment: run,
                     ..
-                })) => assignment = Some(run),
+                })) => assignment = Some(*run),
                 // A deferred ask answer is still internal here. Route it back through the
                 // domain so that the fixture observes the numbered LinkDown::Asked.
                 root::Request::Worker(root::WorkerRequest::Deliver(delivery)) => {
@@ -1567,7 +1567,7 @@ pub fn restarting_from(previous: crate::engine::Engine) -> crate::Service {
 pub fn keep_forge(service: &mut crate::Service, record: temper_engine_domain_forge::ForgeRecord) {
     let engine = service.engine.as_mut().expect("engine");
     restore_forge(engine, record.clone());
-    crate::route::request(engine, temper_engine_domain::Request::ForgeKept(record));
+    crate::route::request(engine, temper_engine_domain::Request::ForgeKept(Box::new(record)));
 }
 pub fn restore_forge(engine: &mut crate::engine::Engine, record: temper_engine_domain_forge::ForgeRecord) {
     temper_engine_domain::step(

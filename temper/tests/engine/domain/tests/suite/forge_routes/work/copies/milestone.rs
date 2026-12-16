@@ -5,11 +5,12 @@ use super::super::super::{
 };
 use super::{
     delegate::hearing::{landed, notices},
-    multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone},
+    multiple::{GOALS, UNBUDGETED_GOALS, deliver_exit, deliver_milestone, deliver_milestone_at_base},
     *,
 };
 use forge_top::{CopyOfferState as State, LandRefusal};
 use jig_domain_contract::settings::Budgets;
+use temper_engine_domain_world::starting::words_documents_way;
 
 const BUDGET: u64 = 6_000;
 pub(super) const ACCEPT: u8 = 187;
@@ -27,7 +28,24 @@ pub(super) struct Offered {
 }
 
 pub(super) fn offered(wait: bool) -> Offered {
-    offer_in(adopted(unadopted_milestone()), wait)
+    let world = if wait {
+        // The chat's own change is live. Accepting this later, dirty offer must not open another.
+        let milestone = words_documents_way(b"milestone");
+        method_world(
+            unadopted_milestone(),
+            &[
+                (WAY_FILE, b"offer = ['land', 'milestone']\n"),
+                (EXIT_FILE, method::STOCK_LAND.text),
+                (b".temper/ways/milestone.toml", milestone.as_bytes()),
+                (b".temper/charters/chat.md", b"+++\nsettings = 'chat'\n+++\nTalk through the work.\n"),
+                (b".temper/charters/goal.md", b"+++\nsettings = 'goal'\n+++\nCoordinate the goal.\n"),
+                (b".temper/charters/implementer.md", b"+++\nsettings = 'implementer'\n+++\nBuild the change.\n"),
+            ],
+        )
+    } else {
+        adopted(unadopted_milestone())
+    };
+    offer_in(world, wait)
 }
 
 pub(super) fn offered_goals(file: &[u8], slots: u32, timing: StoryLimits) -> Offered {
@@ -76,12 +94,13 @@ fn offer_goals_on_worker(mut world: World, wait: bool, file: &[u8], slots: u32) 
         run = say(&mut world, chat, 181);
     }
     let documents = save(&mut world, &run, None, b"goals.md", file, edit(b"goals.md", wire::DocumentEdit::Added));
-    deliver_milestone(&mut world, &run, file);
     let after = if wait {
+        deliver_milestone(&mut world, &run, file);
         let answer = application(&mut world, 182, 182, Application::AcceptOffer(accept_request(chat, 1)));
         let ApplicationAnswer::Adopt(ApplicationOutcome::OfferLanding { task }) = answer else { panic!("{answer:?}") };
         Some(task)
     } else {
+        deliver_milestone_at_base(&mut world, &run, file);
         None
     };
     world.drain_cut();
@@ -171,7 +190,7 @@ fn turning_budgets_on_refuses_the_first_unbudgeted_goal_and_tells_the_chat() {
     assert!(matches!(note.kind, tasks::MessageKind::News { class: tasks::NewsClass::Kept, .. }));
     save(&mut world, &run, Some(documents), b"goals.md", GOALS, edit(b"goals.md", wire::DocumentEdit::Changed));
     let next = copy(&world, call.task).next_offer;
-    deliver_milestone(&mut world, &run, GOALS);
+    deliver_milestone_at_base(&mut world, &run, GOALS);
     let (milestone, goals) = accept_milestone(&mut world, forge_top::AcceptOffer { offer: next, ..call });
     assert_eq!(milestone, before + 1);
     assert_eq!(goals.len(), GOAL_WORDS.len());
@@ -334,6 +353,9 @@ fn milestone_accept_resumes_on_its_live_session_after_the_gathering_and_after_on
 fn milestone_accept_with_a_live_change_makes_the_goals_wait_for_it() {
     let Offered { mut world, call, after, .. } = offered(true);
     let kept = after.expect("chat's live change");
+    let offer = copy(&world, call.task).offer(call.offer).expect("the milestone offer");
+    assert_ne!(offer.commit, offer.base);
+    assert!(offer.landing.is_none());
     let answer = application(&mut world, ACCEPT, 187, Application::AcceptOffer(call));
     let ApplicationAnswer::Adopt(ApplicationOutcome::OfferStarted { task, after, goals }) = answer else {
         panic!("{answer:?}")

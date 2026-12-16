@@ -301,7 +301,7 @@ no brief or wake (`../../draft/what-reaches-you.md`, sections 4 and 6).
 - **The items a run may name,** a brief section titled "What may be
   decided for your person" (`../root-translation.md`, 2.2), so that an
   agent finds the numbers `under` takes in its brief, not in `.temper/`
-  (`../../draft/decided-items.md`, 2):
+  (`../../draft/archive/decided-items.md`, 2):
   - *who has it:* a run `decided` is declared to, by the predicate that
     declares the tool (`../agent/tools.md`, 7), one for both: a goal's
     agent's and a standing role's where its charter and its authority
