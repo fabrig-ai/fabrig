@@ -2589,7 +2589,7 @@ fn questioning_way(world: &mut World) {
     let mut checks = agreement::checks();
     checks.silent = u32::MAX;
     world.forge = repository_forge_with_checks(world.seed, checks);
-    let mut recipe = work_start::stock_way_text(b"goal")
+    let mut recipe = temper_engine_domain_world::starting::words_documents_way(b"goal")
         .replace("delegates = { change = {} }", "delegates = { waiting = {}, change = {} }");
     recipe.push_str(
         r#"
