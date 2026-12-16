@@ -83,7 +83,7 @@ The engine tells each worker of each move (the user, 2026-12-16): it already fol
 - **A warm job,** a job kind of temper's beside trial's (`../domain/worker/jobs.md`), hosted as any job is (jig's `domain/hosts/hub.md`, section 9): its spec names the repository, its landing branch and the head to warm; its workspace's item names the repository's remote and its forge's identity, which the workspace keeps and the hook is never given; its result is the head warmed, or that the head holds no hook. Its prepare is 5.2's steps 1 to 4, in `warming/`, its run the hook, and steps 6 to 8 end it; it holds no workspace of the cache and delivers nothing. It takes a place as any job does, so admission and the disk budget count it.
 - **Declared only where it can run:** a worker declares the warm kind in its hello only where its root clones files (6.3), so the engine sends none to a worker that couldn't keep a base.
 - **The engine follows each repository's landing branch,** as it follows a tier's (`../domain/after-landing-runs.md`, section 2), whether or not a tier names it: at each move of its tip, by temper or by anyone, it sends each linked worker that declared the kind one warm job for that repository at the new head.
-- **The job's checkout decides,** as a merge or a close job's does (`../protocol/hooks.md`, 4.2): a head with the hook is warmed (5.2); a head without it retires the worker's base, if it has one, and the job ends at once, its cost a fetch and one read of the head's tree (13.7).
+- **The job's checkout decides,** as a merge or a close job's does (`../protocol/hooks.md`, 4.2): a head with the hook is warmed (5.2); a head without it retires the worker's base, if it has one, and the job ends at once, its cost a fetch and one read of the head's tree, holding a place meanwhile. So every repository's every move sends one to each such worker, hook or none, and no forge read of the engine's decides (the user, 2026-12-16).
 - **One at a time per worker and repository,** the next at the newest tip, as a tier's runs are: a move while a warm job is out makes one more once it ends, at the newest head then, so one update covers every landing since the last.
 - **A worker catches up:** its hello names each base it kept, by remote and head (3.2), and the engine sends a warm job to a worker whose base's head isn't its branch's newest, and to a newly linked worker for each repository whose last warm found the hook, so a new worker, or one that was away, warms without waiting for a landing.
 - **A failed warm job** is tried again within its tries, as any job is (jig's `domain/hosts/hub.md`, section 9), then waits for the next move. The base stays where it was meanwhile.
@@ -185,6 +185,7 @@ Later, and the user's choice: CI copies the worker's base in place of its own re
 - **temper's own index refresh,** each entry's stat rewritten from its copied file without reading it, saving 6.4's 7 s.
 - **Overlayfs or btrfs snapshots,** which avoid even the copy, but need mounts or a given filesystem (`warm-bases.notes.md`, section 2).
 - **macOS,** where APFS clones files (`cp -c`, `clonefile`), with `macos.md`.
+- **Fewer warm jobs where no hook is,** if a deployment shows their cost (5.1): the engine sends none for a repository whose last warm job found no hook until a landing changes `.temper/hooks/`.
 
 ## 13. Open questions
 
@@ -211,7 +212,3 @@ With the hook the only switch (3.1), every worker whose root clones keeps a base
 ### 13.6 The first warm's time
 
 Recommended: silent, the hooks' ceiling, 3,600 s unless an owner sets it (`../protocol/hooks.md`, 2.3). A first warm from nothing with a cold compile cache may need more, and a killed warm is discarded whole (5.2), so it would fail the same way at every move: its owner raises the ceiling and the hook's `timeout_seconds`. Alternative: a first warm alone keeps what a killed build left, and the next move builds on it.
-
-### 13.7 Warm jobs where no hook is
-
-Each move of each repository's landing branch sends a warm job to each worker that declared the kind (5.1), and for a repository without the hook each ends at once, after a fetch and a read of one tree, but holding a place meanwhile. Recommended: so, as a merge or a close job is made with no forge read deciding (`../protocol/hooks.md`, 4.2); if a deployment shows the cost, the engine sends none for a repository whose last warm job found no hook until a landing changes `.temper/hooks/`. Alternative: the engine reads whether the new head holds `.temper/hooks/warm`, as it reads the home repository's `.temper/` at its tip (`../domain/forge/temper-dir.md`), and sends warm jobs only where it does.

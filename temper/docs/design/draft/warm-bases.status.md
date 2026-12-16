@@ -9,4 +9,4 @@
   - 6: `../domain/worker/checkouts.md`, section 1 and `../protocol/git-operations.md`, 1.1, 1.2 and 1.5 make every workspace from an empty directory, with no copy, no seeded HEAD, no reduced check out and no refresh; `../protocol/git-operations.md`, 1.16 keeps ignored files for a chat's copy alone.
   - 7: `../domain/worker/checkouts.status.md` keeps its `TEMPER_INTERNAL_WORKSPACE_REUSE` departure, and `../domain/worker/checkouts.md`, section 30 its *A workspace kept past its workstream*.
 - **Open:**
-  - 13.1 to 13.7: the base's contents, crates for confined runs, the copy's mechanism, a failed warm told, disk, the first warm's time and warm jobs where no hook is, each with its recommendation.
+  - 13.1 to 13.6: the base's contents, crates for confined runs, the copy's mechanism, a failed warm told, disk and the first warm's time, each with its recommendation.
