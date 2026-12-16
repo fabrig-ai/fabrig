@@ -1005,7 +1005,11 @@ impl Driver {
             .iter()
             .rev()
             .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
+                if let Delivery::Assigned { assignment, .. } = delivery {
+                    Some(assignment.as_ref().clone())
+                } else {
+                    None
+                }
             })
             .expect("durable assignment")
     }

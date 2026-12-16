@@ -601,7 +601,11 @@ impl World {
             .iter()
             .rev()
             .find_map(|delivery| {
-                if let Delivery::Assigned { assignment, .. } = delivery { Some(assignment.clone()) } else { None }
+                if let Delivery::Assigned { assignment, .. } = delivery {
+                    Some(assignment.as_ref().clone())
+                } else {
+                    None
+                }
             })
             .unwrap_or_else(|| {
                 panic!("chat not assigned: {:?}; task: {:?}", self.driver.delivered, self.driver.task(1))

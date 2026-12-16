@@ -916,7 +916,7 @@ impl World {
             Delivery::Assigned { channel, assignment } => {
                 assert_eq!(channel, Token::new(7));
                 self.referee.assigned(&self.store.rows, &assignment).expect("independent fresh actual claim and brief");
-                self.assignment = Some(assignment);
+                self.assignment = Some(*assignment);
                 self.assigned += 1;
                 self.answer();
             }

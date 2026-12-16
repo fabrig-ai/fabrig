@@ -352,7 +352,7 @@ fn active_child(d: &Driver, task: u64, charter: u32) -> Option<engine::Assignmen
                         && row.open_attempt().is_some_and(|open| open.attempt == assignment.attempt)
                 }) =>
         {
-            Some(assignment.clone())
+            Some(assignment.as_ref().clone())
         }
         _ => None,
     })

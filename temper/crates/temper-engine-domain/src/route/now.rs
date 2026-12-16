@@ -150,6 +150,10 @@ pub(crate) fn party_now(domain: &mut Domain, env: &Env<Limits>, decision: &mut D
             let _sent = super::now(domain, Request::Party(crate::PartyRequest::WatchRefused { watcher, why }));
         }
         party::Out::RunText { watcher, turn, from, to, text, cut, call, writing, .. } => {
+            let call = match call {
+                Some(call) => Some(Box::new(call)),
+                None => None,
+            };
             let request =
                 Request::Party(crate::PartyRequest::RunText { watcher, turn, from, to, text, cut, call, writing });
             let _sent = super::now(domain, request);

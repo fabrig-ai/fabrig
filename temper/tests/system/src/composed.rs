@@ -1781,7 +1781,7 @@ impl World {
                     self.notes.read(reply, answer);
                 }
             }
-            Delivery::Assigned { channel, assignment } => self.assigned(channel, assignment),
+            Delivery::Assigned { channel, assignment } => self.assigned(channel, *assignment),
             Delivery::ModelGiven { channel, given } => {
                 let at = self.lane(channel);
                 if self.absence.link_joined {

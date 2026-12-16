@@ -78,7 +78,7 @@ fn assignment(driver: &Driver, task: u64) -> engine::Assignment {
             if let engine::Delivery::Assigned { assignment, .. } = delivery
                 && assignment.task == task
             {
-                Some(assignment.clone())
+                Some(assignment.as_ref().clone())
             } else {
                 None
             }

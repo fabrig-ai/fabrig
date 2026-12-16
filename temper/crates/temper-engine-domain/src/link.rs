@@ -169,7 +169,7 @@ pub(crate) fn delivery(
                 &assignment.workspace,
                 assignment.run.policy.resume,
             );
-            crate::Delivery::Assigned { channel, assignment }
+            crate::Delivery::Assigned { channel, assignment: Box::new(assignment) }
         }
         port::Down::AssignJob(job) => {
             // A busy offer leaves the workspace for the next host of the same attempt.

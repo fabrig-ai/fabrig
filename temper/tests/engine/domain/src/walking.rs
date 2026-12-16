@@ -1154,7 +1154,7 @@ impl World {
             Delivery::Assigned { channel, assignment } => {
                 self.check_assignment(channel, &assignment);
                 self.referee.assigned(&self.store.rows, &assignment).expect("committed claim and real brief");
-                self.assignment = Some(assignment);
+                self.assignment = Some(*assignment);
                 self.turn(1);
             }
             Delivery::Link { channel, down: host::LinkDown::TurnKept { run, attempt, turn } } => {

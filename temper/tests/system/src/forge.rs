@@ -530,7 +530,7 @@ impl World {
                     Delivery::WebReply { reply: people::Reply::SignedIn { sign_in, .. }, .. } => {
                         self.signed_in = Some(sign_in);
                     }
-                    Delivery::Assigned { assignment, .. } => self.assigned.push(assignment),
+                    Delivery::Assigned { assignment, .. } => self.assigned.push(*assignment),
                     Delivery::Link { down: host::LinkDown::Asked { run, attempt, number, answer }, .. } => {
                         assert!(self.push_answer.replace((run, attempt, number, answer)).is_none());
                     }

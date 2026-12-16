@@ -110,7 +110,7 @@ fn retired_and_abandoned_load_slots_and_a_partial_page_fit_without_payload_clone
     assert!(out.is_empty(), "abandoned terminal does not wake its old waiter");
 }
 
-// Measured peak: 733,184 bytes; 25% headroom, rounded up to two significant digits.
+// Measured peak: 692,224 bytes (733,184-byte reference for the ceiling).
 const PARTIAL_DELIVERY_HEAP_CEILING: u64 = 920_000;
 
 #[test]

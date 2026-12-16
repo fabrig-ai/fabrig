@@ -2257,7 +2257,7 @@ fn outputs_judging(
             }
             forge::Request::ResetAct { key, act } => super::playground::reset(domain, key, act),
             forge::Request::ForgeKept(record) => {
-                assert!(super::now(domain, Request::ForgeKept(record)), "forge runtime door");
+                assert!(super::now(domain, Request::ForgeKept(Box::new(record))), "forge runtime door");
             }
             forge::Request::ForgeGone { forge } => {
                 assert!(super::now(domain, Request::ForgeGone { forge }), "forge removal door");
