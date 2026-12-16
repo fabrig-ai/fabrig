@@ -1,0 +1,66 @@
+[package]
+name = "temper-codec-sweeps-world"
+description = "temper's largest decoded values and deployed layouts world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[test]]
+name = "suite"
+path = "tests/suite/main.rs"
+
+[dev-dependencies]
+# The inputs are named directly so an edit to any of them selects the sweeps
+# (skein/docs/design/data/codec/golden.md, 1, memory).
+
+# Generator and runtime.
+skein-codegen.workspace = true
+skein-codec.workspace = true
+
+# Memory harness and counting allocator.
+skein-codec-memory.workspace = true
+skein-heap.workspace = true
+
+# Registry, individual owner sets, and their production composition.
+jig-protocol-store.workspace = true
+jig-protocol-accounts.workspace = true
+temper-protocol-store.workspace = true
+temper-engine-service-vocabulary.workspace = true
+
+# Current texts and generated codecs.
+skein-oauth-codec.workspace = true
+smith-transcript.workspace = true
+jig-protocol-store-families.workspace = true
+jig-protocol-store-core.workspace = true
+jig-protocol-store-tasks.workspace = true
+jig-protocol-store-people.workspace = true
+jig-protocol-store-settings.workspace = true
+jig-protocol-accounts-codec.workspace = true
+temper-protocol-store-codec.workspace = true
+temper-protocol-records.workspace = true
+temper-protocol-worker-wire.workspace = true
+temper-client-protocol-wire.workspace = true
+
+# Deployed text digests.
+sha2.workspace = true
+
+[lints.rust] # harness: tools/lints/design.md, 2.2
+unsafe_code = "forbid"
+elided_lifetimes_in_paths = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+wildcard_enum_match_arm = "allow"
+match_wildcard_for_single_variants = "deny"
+unwrap_used = "deny"
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"
+disallowed_methods = "deny"

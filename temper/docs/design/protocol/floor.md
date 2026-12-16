@@ -276,7 +276,7 @@ start afresh. Staging is made again at dev's build for each drill
     still hold; and `050b8fe3d20e`, the build dev.fabrig.ai runs since
     2026-12-07. Each build's texts are
     kept verbatim, as `git show` gives them at that commit, under
-    `temper/tests/codecs/deployed/<build>/`, one file per family named
+    `temper/tests/codec-sweeps/deployed/<build>/`, one file per family named
     `<family>-v<version>.schema` from its `family` line. The current texts
     for jig's and temper's secrets are both named `secrets-v1.schema`:
     `jig/crates/jig-protocol-store-families/schema/secrets-v1.schema` and
