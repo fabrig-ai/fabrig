@@ -448,7 +448,7 @@ fn task_with_specification(
     super::task_source::summary(task, vocabulary, out);
     task_settings::text(task.settings.as_ref(), out);
     dependencies::text(task, me, book, out);
-    llm::text_choice(task.llm.as_ref(), out);
+    llm::text_choice(task, out);
     llm::text_wait(task, limits, vocabulary, out);
     out.put(b"\nwaiting on: ");
     waiting(task, me, book, vocabulary, out);

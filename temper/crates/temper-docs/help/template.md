@@ -44,11 +44,13 @@ A template holds:
   once ended, how long it is kept, and what ends it;
 - its label, a number that groups ended tasks in lists;
 - the grace a chat's close gives its runs;
-- the models the task asks for, or none for its charter's default, and
-  a later choice for every run after its first activation's.
+- its model choice: the first main (model, effort and speed) and
+  sub-agents, plus a `later` main and sub-agents for every run after the
+  task's first activation.
 
-Each member, with its type and bound, is in
-`temper help settings-fields`.
+In temper's settings file, a template that gives a choice must name its
+main. An omitted sub-agents list in a choice means no sub-agents.
+Each setting's type and bound are in `temper help settings-fields`.
 
 ## How it changes
 
@@ -66,6 +68,13 @@ policy's override naming it is refused.
   creator's authority, as any request is.
 - A template's charter is offered, and its models are ones that charter
   offers, each with an effort the model takes.
+- On a later run, take each `later` member the choice names, otherwise its
+  first member. At every run the charter fills any member still left out;
+  a template with no choice leaves them all to the charter. The run takes
+  a main left out from that phase's order, falling back through models
+  with usable accounts, and sub-agents left out from that phase's
+  sub-agents. See `temper help charter` for the order, sub-agents and later
+  phase.
 - A task that its requester alone ends is a conversation, under a
   charter the template names.
 - A template's grace is at most the deployment's limit for one.
@@ -80,7 +89,7 @@ policy's override naming it is refused.
 - `me` gives each project's templates, with its policy's overrides
   applied.
 - A run offered the settings family reads templates with the host tool
-  `settings` (`temper help charter`).
+  `settings`.
 
 ## Limits
 
