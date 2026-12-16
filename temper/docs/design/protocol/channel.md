@@ -343,7 +343,8 @@ record Entry    { account: u64  account_login: text  token: secret }
   GitHub the entry whose `account` is the repository's item's `account`
   (section 4). With no such entry the operation fails `Refused` without
   running git, named "temper's App is not installed on the account
-  owning <name>", `<name>` the item's (section 4). A
+  owning <name>", `<name>` the item's (section 4); a base's
+  operation (git-bases.md) names no item, and says "this repository". A
   value that does not decode, or breaks a field's rule, is dropped and
   counted; an operation that needs it fails `Broken`.
 - **Shown nowhere.** The record's `Debug` shows each token's length only
