@@ -6,13 +6,13 @@ use temper_worker_domain_checkout::bases::{Copies, Operation, Placed, Step, Warm
 use temper_worker_domain_checkout::git::{Commit, Op};
 use temper_worker_domain_checkout::{Event, Failure, Prepared, Refusal};
 
-const ITERATIONS: u32 = 128;
+pub(super) const ITERATIONS: u32 = 128;
 
-fn world(workspaces: u32, repositories: u32) -> World {
+pub(super) fn world(workspaces: u32, repositories: u32) -> World {
     with_permits(workspaces, repositories, 1)
 }
 
-fn with_permits(workspaces: u32, repositories: u32, preparations: u32) -> World {
+pub(super) fn with_permits(workspaces: u32, repositories: u32, preparations: u32) -> World {
     World::new(Settings {
         checkout: temper_worker_domain_checkout::Limits {
             workspaces,
@@ -27,11 +27,11 @@ fn with_permits(workspaces: u32, repositories: u32, preparations: u32) -> World 
     })
 }
 
-fn head(world: &World, place: usize) -> Commit {
+pub(super) fn head(world: &World, place: usize) -> Commit {
     translate::commit(world.forge().branch(world.repository(place), b"main").expect("main"))
 }
 
-fn spec(world: &World, place: usize, head: Commit) -> WarmSpec {
+pub(super) fn spec(world: &World, place: usize, head: Commit) -> WarmSpec {
     WarmSpec {
         remote: world.repository(place).into(),
         git: Some(b"/worker/git".as_slice().into()),
@@ -41,15 +41,15 @@ fn spec(world: &World, place: usize, head: Commit) -> WarmSpec {
     }
 }
 
-fn ask(world: &mut World, place: usize, head: Commit) -> u64 {
+pub(super) fn ask(world: &mut World, place: usize, head: Commit) -> u64 {
     world.warm(spec(world, place, head))
 }
 
-fn wait_warmed(world: &mut World, client: u64) {
+pub(super) fn wait_warmed(world: &mut World, client: u64) {
     world.run_until(ITERATIONS, |world| world.update(client).warmed.is_some());
 }
 
-fn ready(world: &mut World, place: usize, head: Commit, from: Option<Commit>) -> u64 {
+pub(super) fn ready(world: &mut World, place: usize, head: Commit, from: Option<Commit>) -> u64 {
     let client = ask(world, place, head);
     wait_warmed(world, client);
     assert!(
@@ -60,24 +60,24 @@ fn ready(world: &mut World, place: usize, head: Commit, from: Option<Commit>) ->
     client
 }
 
-fn place(world: &mut World, client: u64, head: Commit) {
+pub(super) fn place(world: &mut World, client: u64, head: Commit) {
     world.place(client, WarmHook::Passed);
     world.run(ITERATIONS);
     assert!(matches!(world.update(client).placed, Some(Placed::Warmed { head: actual, .. }) if actual == head));
 }
 
-fn warm_first(world: &mut World, place_at: usize) -> Commit {
+pub(super) fn warm_first(world: &mut World, place_at: usize) -> Commit {
     let tip = world.add_warm_hook(place_at);
     let client = ready(world, place_at, tip, None);
     place(world, client, tip);
     tip
 }
 
-fn steps(world: &World, client: u64) -> Vec<Step> {
+pub(super) fn steps(world: &World, client: u64) -> Vec<Step> {
     world.update(client).io.iter().map(|io| io.step).collect()
 }
 
-fn cached_heads(world: &World) -> Vec<Commit> {
+pub(super) fn cached_heads(world: &World) -> Vec<Commit> {
     world.bases().iter().map(|kept| kept.head).collect()
 }
 
@@ -167,7 +167,7 @@ fn a_dirty_tree_discards_the_update_and_preserves_the_old_base() {
     assert_old_base(&world, first, &old);
 }
 
-fn pause_at(world: &mut World, client: u64, step: Step) {
+pub(super) fn pause_at(world: &mut World, client: u64, step: Step) {
     world.run_until(ITERATIONS, |world| {
         world.update(client).io.last().is_some_and(|io| io.step == step && io.ended.is_none())
     });

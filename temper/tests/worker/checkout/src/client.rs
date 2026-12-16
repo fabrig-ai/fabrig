@@ -31,6 +31,10 @@ pub struct Plan {
     pub invalid: bool,
     /// Whether it sends each push or save twice, the second refused as busy.
     pub twice: bool,
+    /// Whether its spec lets its repositories be copied from their bases.
+    pub bases: bool,
+    /// Whether its writable repositories name `main` as their landing branch.
+    pub landing: bool,
 }
 
 impl Plan {
@@ -47,6 +51,8 @@ impl Plan {
             interrupt: None,
             invalid: false,
             twice: false,
+            bases: false,
+            landing: false,
         }
     }
 }
@@ -137,6 +143,8 @@ pub struct Client {
     /// What came of each push or save that was not refused: whether it was a
     /// save, and each repository's landing.
     pub landings: Vec<(bool, Box<[Landing]>)>,
+    /// Every git operation asked for its hold, in order.
+    pub asked: Vec<temper_worker_domain_checkout::git::Op>,
 }
 
 impl Client {
@@ -158,6 +166,7 @@ impl Client {
             pushed: Vec::new(),
             left: Vec::new(),
             landings: Vec::new(),
+            asked: Vec::new(),
         }
     }
 }

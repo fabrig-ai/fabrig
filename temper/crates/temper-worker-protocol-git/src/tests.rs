@@ -16,3 +16,4 @@ mod stores;
 mod pack;
 mod pack_locks;
 mod view;
+mod workspace_copy;

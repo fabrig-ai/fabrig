@@ -261,7 +261,6 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
         | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }

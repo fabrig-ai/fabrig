@@ -323,9 +323,6 @@ pub fn prepare_with_limits(
     service.configure_forge_runtime(github, roots);
     service.configure_google_endpoints(google);
     if let Some(sources) = sources {
-        if sources.reuse {
-            service.reuse_workspaces();
-        }
         if let Some(directory) = sources.dump {
             service.dump_llm(&directory);
         }

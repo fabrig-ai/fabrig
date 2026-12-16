@@ -23,6 +23,10 @@ pub fn perform_with_capacity(
     capacity: Option<u64>,
 ) -> Done {
     if capacity.is_some_and(|capacity| used(disk) >= capacity) && writes(&op) {
+        if let Op::CopyBase { at, .. } = &op {
+            // The copy's failure leaves no repository for the fallback clone to reuse.
+            super::bases::aside(disk, &path(at));
+        }
         return Done::FailedWithOutput {
             fault: Fault::Broken,
             diagnostic: PushDiagnostic::new(b"No space left on device", 0),
@@ -41,6 +45,7 @@ pub fn writes(op: &Op) -> bool {
         op,
         Op::Store { .. }
             | Op::Clone { .. }
+            | Op::CopyBase { .. }
             | Op::Fetch { .. }
             | Op::Counts { .. }
             | Op::Point { .. }

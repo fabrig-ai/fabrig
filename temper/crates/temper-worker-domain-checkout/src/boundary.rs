@@ -277,6 +277,13 @@ pub enum Request {
         client: Token,
         note: PreMergeNote,
     },
+    /// A repository's copy from its base failed or never ran, and the repository is made from
+    /// nothing instead: the worker's log line, `detail` in the form of a failed prepare's with
+    /// the stage `copy` (domain/worker/checkouts-prepare.md, 1.1 and 12.1).
+    CopyFailed {
+        client: Token,
+        detail: Box<[u8]>,
+    },
     /// Ask io for `op`, giving up at `deadline`: io runs the race (5.3).
     Io {
         owner: Token,
@@ -303,6 +310,10 @@ pub struct Spec {
     pub repositories: Box<[Repository]>,
     pub documents: Option<Box<crate::documents::Item>>,
     pub files: Option<Box<crate::files::FilesItem>>,
+    /// Whether the repositories may be copied from their remotes' bases
+    /// (domain/worker/checkouts-prepare.md, 1.1): a run's prepare and a close
+    /// job's say so, every other job's does not.
+    pub bases: bool,
 }
 
 /// A repository of a spec.

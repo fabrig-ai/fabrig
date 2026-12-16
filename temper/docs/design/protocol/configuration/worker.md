@@ -207,6 +207,22 @@ headroom shared by runs and jobs. A process already running can still use
 more than its allowance. The worker journals capacity changes. Without the
 setting, configured slots govern admission.
 
+Bases and their copies (`../../domain/worker/bases.md`, section 4): a worker
+keeps a base for each repository whose project lands the warm hook, about
+one full build's space each, physical. The budget samples free bytes, so it
+sees a base's space, barely a workspace cloned from one, and one copied by
+bytes in full, so a worker whose root can't clone offers fewer places. XFS
+project quotas charge a clone at its logical size, as a byte copy is
+charged: a deployment that bounds the worker's root by project quota counts
+each workspace copied from a base at its whole size, though the filesystem
+holds little of it. A quota sized for physical use so refuses copies long
+before the disk fills: a fabrig checkout with its build is about 110 GB
+logical, so a 400 GB quota holds the base and about two copies, and the
+next copy fails with `ENOSPC`, as XFS reports a full project quota. The
+budget, sampling free bytes, is the guard that works with clones; a quota
+on the root is sized for logical use, or left off. The variable's own
+notes say so too.
+
 ## 3. Open questions
 
 - **A terminal approved at a public name** (`worker.md`, 1, clients): Google on the

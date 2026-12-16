@@ -31,6 +31,7 @@ pub mod testing;
 mod tests;
 pub mod tree_merge;
 mod tree_paths;
+mod workspace_copy;
 
 pub use boundary::{Event, Identity, Outputs, Request, Settings, Unusable, Version};
 pub use component::Component;

@@ -72,6 +72,8 @@ pub fn submit_noisily(world: &mut World, settings: &Settings, seed: u64) {
             interrupt,
             invalid: rng.chance(30),
             twice: rng.chance(80),
+            bases: false,
+            landing: false,
         };
         world.submit(at, plan);
     }

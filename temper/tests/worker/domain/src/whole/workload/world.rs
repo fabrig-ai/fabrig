@@ -238,6 +238,7 @@ impl World {
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::CopyFailed { .. }
             | Request::FenceRefused { .. } => None,
             other => panic!("unscripted workload request: {other:?}"),
         };

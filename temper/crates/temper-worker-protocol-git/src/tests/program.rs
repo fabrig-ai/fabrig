@@ -250,6 +250,7 @@ fn request(program: Option<&[u8]>, remote: bool) -> Request {
         } else {
             git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at,
                 commit: fixtures::COMMIT,
                 clean: true,
@@ -283,32 +284,4 @@ fn invocation(world: &mut Started, program: &[u8], version: bool, stdout: &[u8],
     world.end(pipes[1]);
     world.exited(child, status);
     world.closed(child, &pipes);
-}
-
-#[test]
-fn a_look_without_a_program_ends_not_holding_the_clone() {
-    let mut started = Started::unstarted();
-    started.component = Component::new(
-        &fixtures::limits(),
-        &fixtures::checkout(),
-        crate::Settings { git: None, ..fixtures::settings() },
-    )
-    .expect("valid");
-    started.component.start(started.now, &mut started.below.out);
-    started.finish_layout();
-    assert_eq!(started.below.out.events.pop(), Some(Event::Started));
-    started.empty_sweep();
-    started.down(Request::Io {
-        owner: fixtures::OWNER,
-        op: git::Op::Look { at: fixtures::at(), remote: Box::from(fixtures::REMOTE), store: skein_lib::Token::new(9) },
-        deadline: fixtures::DEADLINE,
-        identity: None,
-    });
-    let skein_io::kernel::Op::Open { how: skein_io::kernel::OpenHow::DirectoryNoFollow, .. } = started.file_operation()
-    else {
-        panic!("look for a kept work tree")
-    };
-    started.complete_err(skein_io::kernel::Error::NotFound);
-    assert_eq!(started.done(), Some((fixtures::OWNER, git::Done::Looked { holds: false })));
-    assert!(started.below.out.io.is_empty());
 }

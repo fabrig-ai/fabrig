@@ -362,11 +362,6 @@ impl Worker {
             self.notes.push(Note::FiguresWaiting { figures: plan.waiting.into_boxed() });
         }
     }
-    pub fn reuse_workspaces(&mut self) {
-        self.root.reuse_workspaces();
-        self.git.component.keep_workspaces();
-    }
-
     /// Give each agent the dump directory (temper/docs/design/draft/dogfood-hacks.md, 2.13).
     pub fn dump_llm(&mut self, directory: &[u8]) {
         self.environment = Box::new([skein_lib::bytes::concat(&[b"TEMPER_INTERNAL_DUMP_LLM=", directory])]);
@@ -412,11 +407,6 @@ impl Worker {
     #[must_use]
     pub const fn git_ready(&self) -> bool {
         self.git.ready
-    }
-    /// Whether shutdown keeps the worker's checkouts.
-    #[must_use]
-    pub fn keeps_workspaces(&self) -> bool {
-        self.git.component.keeps_workspaces()
     }
     /// The link's ordered entrances awaiting the worker root.
     pub fn engine_events(&mut self) -> &mut Queue<root::Event> {
@@ -1072,6 +1062,13 @@ impl Worker {
             }
             root::Request::Unprepared { run, attempt, failure, detail } => {
                 self.note_unprepared(run, attempt, failure, &detail);
+            }
+            root::Request::CopyFailed { run, attempt, detail } => {
+                self.notes.push(crate::worker_alone::Note::CopyFailed {
+                    run: run.raw(),
+                    attempt: attempt.raw(),
+                    detail,
+                });
             }
             root::Request::ResultsIgnored { owner, tag, reason } => {
                 self.notes.push(crate::worker_alone::Note::ResultsIgnored { owner: owner.raw(), tag, reason });

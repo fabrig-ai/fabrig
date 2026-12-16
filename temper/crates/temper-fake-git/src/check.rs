@@ -135,7 +135,6 @@ pub fn check(spawn: &Spawn) -> Result<Checked, Refusal> {
             Command::Base(_)
             | Command::UpdateIndex { .. }
             | Command::Reds(_)
-            | Command::Origin { .. }
             | Command::Version
             | Command::Clone { .. }
             | Command::Remote { .. }
@@ -362,7 +361,6 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
         | Command::DiffIndex { .. }
         | Command::WriteTree
         | Command::CommitTree { .. }
-        | Command::Origin { .. }
         | Command::DiffPaths { .. }
         | Command::GoalTree { .. }
         | Command::Tracked { .. }
@@ -377,10 +375,6 @@ pub(crate) fn remote(command: &Command) -> Option<&[u8]> {
 }
 type Directories = (Command, Option<Box<[u8]>>, Option<Box<[u8]>>);
 fn parse_directories(mut args: &[&[u8]]) -> Option<Directories> {
-    // Look carries its sole directory in the command.
-    if let Some(command @ Command::Origin { .. }) = parse(args) {
-        return Some((command, None, None));
-    }
     let promisor = args.starts_with(&[b"-c", b"remote.origin.promisor=true"]);
     if promisor {
         args = &args[2..];
@@ -447,9 +441,6 @@ fn parse(args: &[&[u8]]) -> Option<Command> {
             Command::Repack { store: None }
         }
         [b"version"] => Command::Version,
-        [git_dir, b"config", b"--local", b"--get", b"remote.origin.url"] => {
-            Command::Origin { directory: git_dir.strip_prefix(b"--git-dir=")?.into() }
-        }
         [b"rev-parse", b"--show-object-format"] => Command::Format,
         [b"init", b"--quiet", format, b"--", dir] | [b"init", b"--quiet", b"--bare", format, b"--", dir] => {
             Command::Clone {

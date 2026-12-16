@@ -59,7 +59,6 @@ pub fn spawn_of(command: &Command) -> Spawn {
         | Command::DeleteCounts
         | Command::Project(_)
         | Command::Overlay(_) => None,
-        Command::Origin { .. } => Some(git::Kind::Look),
     };
     let mut pipes =
         vec![Pipe { child: 1, way: Way::Out, parent: None }, Pipe { child: 2, way: Way::Out, parent: None }];
@@ -81,11 +80,7 @@ pub fn spawn_of(command: &Command) -> Spawn {
         args: invocation::arguments(command),
         env: invocation::environment(b"/worker/home", kind, Some(&identity())),
         root: Fd::new(1),
-        dir: if matches!(command, Command::Origin { .. }) {
-            b"".as_slice().into()
-        } else {
-            b"workspaces/1/app".as_slice().into()
-        },
+        dir: b"workspaces/1/app".as_slice().into(),
         pipes: pipes.into_boxed_slice(),
     }
 }
@@ -246,7 +241,9 @@ pub fn apply_replay(scenario: &mut Scenario, command: &Command) -> Answer {
 }
 
 fn apply_spawn(scenario: &mut Scenario, command: &Command, mut spawn: Spawn) -> Answer {
-    if !matches!(command, Command::Origin { .. } | Command::Version | Command::Clone { .. } | Command::Store { .. }) {
+    if matches!(command, Command::Version | Command::Clone { .. } | Command::Store { .. }) {
+        spawn.dir = scenario.at.clone().into();
+    } else {
         let metadata = local::directory(&scenario.checkout, &scenario.at);
         spawn.args = invocation::arguments_at(command, Some(&metadata), Some(&scenario.at));
         spawn.dir = Box::new([]);
@@ -270,8 +267,6 @@ fn apply_spawn(scenario: &mut Scenario, command: &Command, mut spawn: Spawn) -> 
             env.push([b"GIT_INDEX_FILE=/worker/", &scratch[..]].concat().into());
             spawn.env = env.into();
         }
-    } else if !matches!(command, Command::Origin { .. }) {
-        spawn.dir = scenario.at.clone().into();
     }
     let checked = check(&spawn).expect("fixture spawn");
     answer(&checked, &mut scenario.checkout, &mut scenario.transport)
@@ -328,9 +323,7 @@ pub fn answer_case(case: &str, fault: Fault) -> Answer {
         }
     }
     let mut spawn = spawn_of(&command);
-    if !matches!(command, Command::Origin { .. }) {
-        spawn.dir = scenario.at.clone().into();
-    }
+    spawn.dir = scenario.at.clone().into();
     match fault {
         Fault::None | Fault::MissingBranch | Fault::MissingCommit | Fault::ProtectedBranch => {}
         Fault::MissingRepository => {
@@ -408,13 +401,6 @@ fn command_case(case: &str, scenario: &mut Scenario) -> Command {
             } else {
                 update
             }
-        }
-        "origin-matches" => Command::Origin { directory: [scenario.at.as_slice(), b"/.git"].concat().into() },
-        "origin-no-repository" => Command::Origin { directory: b"workspaces/1/absent".as_slice().into() },
-        "origin-no-remote" => {
-            let directory = b"workspaces/1/bare";
-            local::init(&mut scenario.checkout, directory, false);
-            Command::Origin { directory: [directory.as_slice(), b"/.git"].concat().into() }
         }
         "checkout-index-locked" => {
             scenario.checkout.write(&[scenario.at.as_slice(), b"/.git/index.lock"].concat(), b"");

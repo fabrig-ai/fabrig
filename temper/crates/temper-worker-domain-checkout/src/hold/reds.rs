@@ -75,7 +75,6 @@ pub(super) fn done(
                     | git::Done::ChatFiles(_)
                     | git::Done::Base(_)
                     | git::Done::InvalidDocuments(_)
-                    | git::Done::Looked { .. }
                     | git::Done::IsAncestor { .. }
                     | git::Done::Message { .. }
                     | git::Done::CommitMessages { .. }

@@ -145,7 +145,8 @@ smith's agent processes, and declares in its hello the kinds it runs:
   producer's is: its own branch made at the goal's branch's tip, the
   commit its change read as it made the job, fetched by that commit
   (`../forge/change/repairs-releases.md`, 1), and
-  checked out, clean (`checkouts.md`); its command is found in that
+  checked out, clean (`checkouts.md`), copied from its base where it has
+  one, as a run's is (`checkouts-prepare.md`, 1.1); its command is found in that
   checkout, as the merge kind's is: the repository's `.temper/hooks/close`,
   and one without it has none (`../../protocol/hooks.md`, 4.2, 4.3 and
   5), so the spec's command is the repository's name, `/`, then

@@ -922,6 +922,15 @@ fn record_written(
     }
 }
 
+/// A repository of the workspace of `client` was copied from its base and the copy failed: the
+/// worker's log has a line for it, as a failed prepare has (domain/worker/checkouts-prepare.md, 1.1).
+pub(crate) fn copy_failed(domain: &Domain, client: Token, detail: Box<[u8]>, out: &mut Queue<crate::Request>) {
+    let id = Id::<Workspace>::from_token(client);
+    let Some(record) = domain.workspaces.get(id) else { return };
+    let Some(hosting) = domain.host.hosting(record.run) else { return };
+    out.push(crate::Request::CopyFailed { run: hosting.run, attempt: hosting.attempt, detail });
+}
+
 /// The checkout released the workspace of `client`: nothing touches it.
 pub(crate) fn released(domain: &mut Domain, env: &Env<Limits>, client: Token) {
     let id = Id::<Workspace>::from_token(client);

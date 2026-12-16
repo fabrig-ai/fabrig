@@ -26,7 +26,15 @@ fn fetch(into: Into) -> Op {
     }
 }
 fn check_out(head: u64) -> Op {
-    Op::CheckOut { keep_ignored: false, at: place(), commit: commit(head), clean: true, identity: 1, account: None }
+    Op::CheckOut {
+        keep_ignored: false,
+        copied_index: false,
+        at: place(),
+        commit: commit(head),
+        clean: true,
+        identity: 1,
+        account: None,
+    }
 }
 fn merge(head: u64) -> Op {
     Op::Merge { at: place(), theirs: commit(head), trees: None, identity: 1, account: None }
@@ -280,7 +288,6 @@ fn capacity_counts_regular_bytes_and_exempts_reads_make_and_pack() {
     disk.write(b"extra", b"123");
     assert_eq!(used(&disk), bytes + 3);
     let reads = [
-        Op::Look { at: place(), remote: Box::from(b"forge/r".as_slice()), store: STORE },
         Op::DiffPaths { at: place(), before: commit(head), after: commit(head), markdown: true },
         Op::Brings { at: place(), head: commit(head), base: commit(head), upstream: commit(head) },
         Op::IsAncestor { at: place(), ancestor: commit(head), commit: commit(head) },

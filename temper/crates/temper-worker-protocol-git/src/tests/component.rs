@@ -268,6 +268,7 @@ fn checkout_and_clean_deadlines_name_the_invocation_in_flight() {
             owner: fixtures::OWNER,
             op: git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: fixtures::at(),
                 commit: fixtures::COMMIT,
                 clean: true,
@@ -310,6 +311,7 @@ fn a_cancel_during_a_queued_clean_spawn_names_clean() {
         owner: fixtures::OWNER,
         op: git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: fixtures::at(),
             commit: fixtures::COMMIT,
             clean: true,
@@ -410,6 +412,7 @@ fn a_cancel_between_invocations_starts_no_further_one() {
         owner: fixtures::OWNER,
         op: git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: fixtures::at(),
             commit: fixtures::COMMIT,
             clean: true,
@@ -651,26 +654,6 @@ fn standalone_ancestry_needs_no_identity_and_cancels_after_its_child_closes() {
 }
 
 #[test]
-fn a_look_spawns_at_the_worker_root_without_an_identity() {
-    let mut component = fixtures::Started::new();
-    component.down(Request::Io {
-        owner: fixtures::OWNER,
-        op: git::Op::Look { at: fixtures::at(), remote: Box::from(fixtures::REMOTE), store: skein_lib::Token::new(9) },
-        deadline: fixtures::DEADLINE,
-        identity: None,
-    });
-    let Some(skein_io::Request::Spawn { spawn, .. }) = component.below.out.io.pop() else { panic!("look spawn") };
-    assert_eq!(&*spawn.dir, b"");
-    assert_eq!(
-        spawn.args,
-        crate::invocation::arguments(&crate::invocation::Command::Origin {
-            directory: Box::from(&b"gitdirs/7/app"[..])
-        })
-    );
-    assert_eq!(component.done(), None);
-}
-
-#[test]
 fn a_point_spawns_one_local_update_ref_without_an_identity() {
     for into in [git::Into::Fetched, git::Into::Landing] {
         let mut component = fixtures::Started::new();
@@ -775,6 +758,7 @@ fn history_fetch_failure_names_log_and_keeps_the_object() {
 fn only_the_promisor_invocations_receive_lazy_fetch_credentials() {
     let checkout = git::Op::CheckOut {
         keep_ignored: false,
+        copied_index: false,
         at: fixtures::at(),
         commit: fixtures::COMMIT,
         clean: true,

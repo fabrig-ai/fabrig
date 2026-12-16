@@ -17,6 +17,8 @@ const PACKS: u32 = 50;
 #[expect(clippy::large_enum_variant, reason = "bounded diagnostics stay inline as in git::Done")]
 pub enum Next {
     Run(Command),
+    CopyBase,
+    CopyViewAside,
     BaseMake,
     BaseCopy {
         by: bases::Copies,
@@ -54,9 +56,6 @@ pub enum Next {
     },
     Keep,
     Make,
-    Look {
-        directory: Box<[u8]>,
-    },
     Store,
     InstallStore {
         directory: Box<[u8]>,
@@ -99,8 +98,8 @@ pub fn first(op: &git::Op) -> Next {
         git::Op::Keep { .. } => return Next::Keep,
         git::Op::Make { .. } => return Next::Make,
         git::Op::Store { .. } => return Next::Store,
-        git::Op::Look { at, .. } => Command::Origin { directory: invocation::git_dir(at) },
         git::Op::Clone { .. } => Command::Format,
+        git::Op::CopyBase { .. } => return Next::CopyBase,
         git::Op::Fetch { at, remote, want, into, .. } => Command::Fetch {
             workspace: at.workspace,
             into: *into,
@@ -190,6 +189,9 @@ pub fn after(
         return next;
     }
     match ran {
+        Command::Base(invocation::BaseCommand::Workspace(step)) => {
+            return crate::workspace_copy::after(step, code, tail, cut);
+        }
         Command::Base(command) => return crate::base::after(command, code, stdout, tail, cut, checkout),
         Command::Documents(step) => return crate::documents::after(op, step, code, stdout, tail, cut),
         Command::History(step) => return crate::history::after(step, code, stdout, tail, cut),
@@ -225,46 +227,6 @@ pub fn after(
             }
             return failed(git::Fault::Broken, tail, cut);
         }
-        Command::Origin { .. } => match op {
-            git::Op::Look { at, remote, .. } => match code {
-                0 => {
-                    return Next::End(git::Done::Looked { holds: stdout.strip_suffix(b"\n") == Some(remote.as_ref()) });
-                }
-                1 => return Next::End(git::Done::Looked { holds: false }),
-                128 => return Next::Look { directory: invocation::place(at) },
-                _ => {}
-            },
-            git::Op::Store { .. }
-            | git::Op::Keep { .. }
-            | git::Op::Make { .. }
-            | git::Op::Clone { .. }
-            | git::Op::Reds { .. }
-            | git::Op::Reset { .. }
-            | git::Op::Pack { .. }
-            | git::Op::Point { .. }
-            | git::Op::Fetch { .. }
-            | git::Op::Counts { .. }
-            | git::Op::Create { .. }
-            | git::Op::CheckOut { .. }
-            | git::Op::Replay { .. }
-            | git::Op::FinishHook { .. }
-            | git::Op::DiffPaths { .. }
-            | git::Op::Tracked { .. }
-            | git::Op::Message { .. }
-            | git::Op::CommitMessages { .. }
-            | git::Op::Brings { .. }
-            | git::Op::IsAncestor { .. }
-            | git::Op::Contents { .. }
-            | git::Op::Merge { .. }
-            | git::Op::Commit { .. }
-            | git::Op::ProjectHead { .. }
-            | git::Op::WriteFiles { .. }
-            | git::Op::Push { .. }
-            | git::Op::ChatFiles { .. }
-            | git::Op::Base { .. }
-            | git::Op::Documents { .. }
-            | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
-        },
         Command::Format if code == 0 => {
             let format = format(stdout);
             if let Some(format) = format {
@@ -275,7 +237,7 @@ pub fn after(
                         bare: true,
                     });
                 }
-                let (git::Op::Clone { at, .. } | git::Op::Look { at, .. }) = op else {
+                let (git::Op::Clone { at, .. } | git::Op::CopyBase { at, .. }) = op else {
                     unreachable!("format belongs to a worker's directory being made")
                 };
                 return Next::Run(Command::Clone { directory: invocation::git_dir(at), format, bare: true });
@@ -295,13 +257,20 @@ pub fn after(
         Command::Clone { format, .. } if code == 0 => {
             return if let git::Op::Base { .. } = op {
                 Next::BaseAlternates { format: *format }
+            } else if let git::Op::CopyBase { at, store, by, .. } = op {
+                crate::workspace_copy::run(invocation::WorkspaceCopy::Objects {
+                    store: *store,
+                    by: *by,
+                    directory: invocation::git_dir(at),
+                    format: *format,
+                })
             } else {
                 Next::Alternates { format: *format }
             };
         }
         Command::Remote { format, .. } if code == 0 => {
-            if let git::Op::Look { .. } = op {
-                return Next::End(git::Done::Looked { holds: true });
+            if let git::Op::CopyBase { head, .. } = op {
+                return crate::workspace_copy::run(invocation::WorkspaceCopy::Head { head: *head, format: *format });
             }
             return Next::RemakeView { done: Box::new(git::Done::Succeeded), format: Some(*format) };
         }
@@ -397,6 +366,7 @@ pub fn after(
             | git::Op::Keep { .. }
             | git::Op::Make { .. }
             | git::Op::Clone { .. }
+            | git::Op::CopyBase { .. }
             | git::Op::Reds { .. }
             | git::Op::Reset { .. }
             | git::Op::Pack { .. }
@@ -407,7 +377,6 @@ pub fn after(
             | git::Op::CheckOut { .. }
             | git::Op::Replay { .. }
             | git::Op::FinishHook { .. }
-            | git::Op::Look { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
             | git::Op::Message { .. }
@@ -479,11 +448,11 @@ pub fn after(
             | git::Op::CommitMessages { .. }
             | git::Op::DiffPaths { .. }
             | git::Op::Tracked { .. }
-            | git::Op::Look { .. }
             | git::Op::Store { .. }
             | git::Op::Keep { .. }
             | git::Op::Make { .. }
             | git::Op::Clone { .. }
+            | git::Op::CopyBase { .. }
             | git::Op::Reds { .. }
             | git::Op::Reset { .. }
             | git::Op::Pack { .. }
@@ -694,6 +663,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Clone { .. }
+        | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
@@ -704,7 +674,6 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::CheckOut { .. }
         | git::Op::Replay { .. }
         | git::Op::FinishHook { .. }
-        | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
@@ -730,6 +699,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Clone { .. }
+        | git::Op::CopyBase { .. }
         | git::Op::Reds { .. }
         | git::Op::Reset { .. }
         | git::Op::Pack { .. }
@@ -740,7 +710,6 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::CheckOut { .. }
         | git::Op::Replay { .. }
         | git::Op::FinishHook { .. }
-        | git::Op::Look { .. }
         | git::Op::DiffPaths { .. }
         | git::Op::Tracked { .. }
         | git::Op::Message { .. }
@@ -760,7 +729,8 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
 }
 
 fn checked_out(op: &git::Op) -> Next {
-    let git::Op::CheckOut { clean, keep_ignored, .. } = op else { unreachable!("checkout invocation") };
+    let git::Op::CheckOut { clean, keep_ignored, copied_index, .. } = op else { unreachable!("checkout invocation") };
+    assert!(!*copied_index || (*clean && *keep_ignored), "the copied checkout cleans and keeps ignored files");
     if !*clean {
         Next::End(git::Done::Succeeded)
     } else if *keep_ignored {
@@ -790,7 +760,6 @@ fn remote(command: &Command) -> bool {
         | Command::Repack { .. }
         | Command::Format
         | Command::Version
-        | Command::Origin { .. }
         | Command::Clone { .. }
         | Command::Remote { .. }
         | Command::UpdateRef { .. }
@@ -853,6 +822,7 @@ fn format(stdout: &[u8]) -> Option<invocation::Format> {
 pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
     match op {
         git::Op::Clone { at, .. }
+        | git::Op::CopyBase { at, .. }
         | git::Op::Fetch { at, .. }
         | git::Op::Counts { at, .. }
         | git::Op::Point { at, .. }
@@ -867,7 +837,6 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Keep { .. }
         | git::Op::Make { .. }
         | git::Op::Store { .. }
-        | git::Op::Look { .. }
         | git::Op::Create { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
@@ -896,7 +865,6 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         | git::Done::Results { .. }
         | git::Done::Paths { .. }
         | git::Done::ParentUnreachable { .. }
-        | git::Done::Looked { .. }
         | git::Done::IsAncestor { .. }
         | git::Done::Message { .. }
         | git::Done::CommitMessages { .. }
@@ -966,7 +934,6 @@ pub(crate) fn after_view(
         | Command::SnapshotReset { .. }
         | Command::Documents(_)
         | Command::Version
-        | Command::Origin { .. }
         | Command::Clone { .. }
         | Command::Remote { .. }
         | Command::Store { .. }

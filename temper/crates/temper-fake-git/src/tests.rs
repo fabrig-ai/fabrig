@@ -118,7 +118,6 @@ fn spawn(command: &Command) -> k::Spawn {
         | Command::Project(_)
         | Command::Overlay(_) => None,
         Command::Tracked { .. } => Some(temper_worker_domain_checkout::git::Kind::DiffPaths),
-        Command::Origin { .. } => Some(temper_worker_domain_checkout::git::Kind::Look),
     };
     let mut spawn = spawn_with_kind(command, kind);
     if matches!(command, Command::Documents(_)) {

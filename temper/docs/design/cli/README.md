@@ -333,7 +333,7 @@ alone, and its programs' sign-in.`; its last, `temper-worker COMMAND
   document and naming the binaries that serve the other shapes.
 - **Its variables,** as 8 says, each as its code reads it: `TEMPER_JOB`,
   which a worker sets for a job's scripts;
-  `TEMPER_INTERNAL_WORKSPACE_REUSE` and `TEMPER_INTERNAL_DUMP_LLM`, which
+  `TEMPER_INTERNAL_DUMP_LLM`, which
   a worker alone's start reads; the compile-time `TEMPER_INTERNAL_COMMIT`;
   serve's host's internal variables, as far as a worker alone's run
   reads them; and the host's, by the draft's list.
@@ -342,7 +342,6 @@ alone, and its programs' sign-in.`; its last, `temper-worker COMMAND
 // temper_worker_shell
 pub const WORKER: skein_shell::Table;
 pub const PROGRAM_LOGIN: skein_shell::Command;   // the box's table holds it too
-pub const INTERNAL_WORKSPACE_REUSE: skein_shell::Variable;
 pub const NAME: &str;
 pub fn main(line: &str) -> std::process::ExitCode;
 ```
@@ -495,7 +494,10 @@ pub const SITE: skein_shell::Variable;
   | `TEMPER_FAKE_BOX_PORTS` | `TEMPER_INTERNAL_FAKE_BOX_PORTS` | the box with fake backends |
   | `TEMPER_FORGE_NO_REGISTRATION` | `TEMPER_INTERNAL_FORGE_NO_REGISTRATION` | the forge's sign-in |
   | `TEMPER_R8_CUT_AT_LISTEN`, `TEMPER_R8_WAIT_CHECK` | `TEMPER_INTERNAL_CUT_AT_LISTEN`, `TEMPER_INTERNAL_WAIT_CHECK` | serve's host |
-  | `TEMPER_WORKSPACE_REUSE` | `TEMPER_INTERNAL_WORKSPACE_REUSE` | the worker, in the box and in `temper-worker` |
+
+  `TEMPER_WORKSPACE_REUSE`, renamed `TEMPER_INTERNAL_WORKSPACE_REUSE`
+  here, is gone for good: a repository's base does what it was for
+  (`../draft/warm-bases.md`, section 7).
 
   A compile-time name (`env!`) is declared as internal in each table
   whose binary links its crate, as is the bundle's build variable.
@@ -504,9 +506,7 @@ pub const SITE: skein_shell::Variable;
   declares it and no table's crate links `temper-version`; its words are
   as they were, so the generated documents (9) don't change.
 - **Empty is unset** for each of them (`skein/docs/foundation/cli.md`,
-  5), switches included: `TEMPER_INTERNAL_WORKSPACE_REUSE` set to any
-  nonempty value turns reuse on, and an empty one leaves it off, as
-  `Variable::value` reads it.
+  5), switches included, as `Variable::value` reads it.
 - **`TEMPER_INTERNAL_RECORD`** (`../draft/cli.md`, 4.6 and section 6):
   internal, a switch read where the TUI starts, from the binary's
   captured environment, by bare `temper` and `temper box`;
