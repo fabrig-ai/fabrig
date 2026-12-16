@@ -115,8 +115,9 @@ read by skein's fake person (`../../testing/fakes.md`, 4), as the
 gallery builds it.
 
 - **The names:** the states' names, in order, are `crates/temper-client-gallery-tool/names.txt`,
-  kept by hand, so a name gone, changed or added fails until the file
-  says so.
+  so a name gone, changed or added fails until the file says so. It is
+  kept by hand, or rewritten by the names' test when the tree's rewrite
+  switch is on (`../../cli/README.md`, 11.2's `rewrite()`).
 - **Each state holds what its name says:** a table of rows, each a
   name, its page's heading and the one part the state is about, found
   by role and name (the proposal in `chat-solo-T10`, the three
