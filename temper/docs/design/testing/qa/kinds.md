@@ -172,7 +172,11 @@ them, and no format moves.
   (`../../client/recipe.md`, 2); `setups.md` lists each with its kind.
   temper-qa-tool owns it: the tests that run a setup's files take them
   through its export, never by a path into it
-  (`../../draft/archive/own-files.md`, 2).
+  (`../../draft/archive/own-files.md`, 2). The export, `setup`, joins
+  the catalogue's path to the repository root its caller found when it
+  runs (a test's `skein_scratch::paths::workspace()`). It refuses a
+  setup missing there, naming its directory; no path is compiled in
+  (`CODING.md`, 1).
 - **Read at a commit:** wherever temper-qa reads the setups at a
   commit, through the git face, it reads that directory. A commit that
   has none, one from before the setups moved there, is read at

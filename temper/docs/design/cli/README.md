@@ -667,8 +667,11 @@ pub fn rewrite() -> bool;
 - **`rewrite()`** is the rewrite switch section 9 names. Every checked
   document and golden of temper's tests asks it, and `1` alone turns it
   on, as most of them took it already.
-- **Cargo's directory** is `env!("CARGO_MANIFEST_DIR")`, at compile
-  time, not a read of the process.
+- **Cargo's paths,** the package's directory, its binaries and the
+  target's scratch space, come from `skein_scratch::paths`, which reads
+  what Cargo and nextest set when the test runs
+  (`skein/docs/foundation/testing-strategy.md`, 8), never compiled in
+  (`CODING.md`, 1).
 - **No other test code reads the process,** so no `expect` whose reason
   starts `cli C4` is left. A tool's own reads stay its own until
   `../draft/cli.execution.md`'s C8 gives it a table: the git transcripts

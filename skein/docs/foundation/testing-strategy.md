@@ -654,16 +654,18 @@ repository rather than the code it ships (a check of the sources' names,
 a generator that a drift test runs) may be built optimized: that hides
 nothing the tests check, and it costs what it does, not ten times that.
 
-**A test reads its paths when it runs.** It finds its package, its tree,
+**A test reads its paths when it runs,** as all of the repository's code
+does (`CODING.md`, 1). It finds its package, its tree,
 its workspace, its package's binaries and the target's scratch space through
 `skein_scratch::paths`, which reads what cargo and nextest set when a test
 runs, never with `env!`: a path compiled in names the worktree and
 prevents sharing a test executable between worktrees or machines. A library that other packages' tests call
 finds its files from its tree's root, since the running package is
 theirs. A library that another repository's tests use keeps its
-compile-time path: at run time it could not find its own checkout, and
-cargo's checkout of the pinned revision has the same path in every
-worktree.
+compile-time path, named with this reason among the repository step's
+exceptions (`tools/repository-step/design.md`, 3): at run time it could
+not find its own checkout, and cargo's checkout of the pinned revision
+has the same path in every worktree.
 
 **A slow test is understood, never hidden.** Most tests do no I/O and
 are bound by the CPU, so a slow one has a cause in the code under test

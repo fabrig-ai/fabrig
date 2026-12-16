@@ -302,8 +302,16 @@ benchmarks/
   `docs/design/`; the git source an arm is built from; the base of a
   parity change's recorded inputs) it reads under one smith tree, which
   the entry point declares once: `--repository` where the command takes
-  it, by default the tree holding the crate. The library takes that tree,
-  or the design root under it, as a parameter, and names no path outside
+  it, by default the tree holding the crate. The crate's directory is
+  found when the command runs, from Cargo's `CARGO_MANIFEST_DIR`, which
+  `cargo run -p smith-bench` sets, and only by a command that reads
+  under the crate or takes that default. Run without it, such a command
+  is refused, naming the variable; no path is compiled in
+  (`CODING.md`, 1). `build` and `attempt` given `--repository` read no
+  variable, so the harness's child attempts, which it starts with
+  `--repository` and an environment of its own, need none. The library
+  takes that tree, or the design root under it, as a parameter, and
+  names no path outside
   the crate. Its tests pass their own: a reference design of the
   sections their recorded manifests guard, in `tests/recorded/`, and
   their scratch trees (13).

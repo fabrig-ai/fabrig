@@ -1,22 +1,109 @@
-//! Fixture writers find the checkout when they run (skein's testing-strategy.md, 8).
-//! The text check includes comments and strings, and ignores whitespace around
-//! the manifest macro. Its own matcher examples are excluded, as in outward.rs.
-//! Kits find binaries without the caller's Cargo variables (tools/crates/design.md, 3.2).
+//! Code finds its paths when it runs (tools/repository-step/design.md, 3).
 //! Codec golden bytes stay with every (skein's data/codec/golden.md, 1).
 
-/// Whether a fixture writer names a compile-time manifest path, even in comments and strings.
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
+
+use crate::{
+    Package, Token, Trees, located_tokens, rust_paths,
+    snapshot::{Snapshot, Stored},
+    string,
+};
+
+/// The 1-based line of each macro name that compiles in a Cargo path, in source order.
 #[must_use]
-pub fn compiled_fixture_path(source: &str) -> bool {
-    has_rewrite_switch(source) && has_compiled_manifest_path(source)
+pub fn compiled_path_lines(source: &str) -> Vec<usize> {
+    if !source.contains("env") || !source.contains('!') {
+        return Vec::new();
+    }
+    compiled_path_lines_unfiltered(source)
 }
 
-fn has_rewrite_switch(source: &str) -> bool {
-    ["SKEIN_CODEGEN_WRITE", "temper_test_env::rewrite"].iter().any(|switch| source.contains(switch))
+/// The fixture's reference scan without the byte prefilter.
+#[must_use]
+pub fn compiled_path_lines_unfiltered(source: &str) -> Vec<usize> {
+    let mut previous = 0;
+    let mut line = 1;
+    located_tokens(source)
+        .windows(5)
+        .filter_map(|window| match window {
+            [
+                (at, Token::Word("env" | "option_env")),
+                (_, Token::Symbol(b'!')),
+                (_, Token::Symbol(open)),
+                (_, name @ Token::String(_)),
+                (_, Token::Symbol(end)),
+            ] if matches!((open, end), (b'(', b')' | b',') | (b'[', b']' | b',') | (b'{', b'}' | b','))
+                && string(name).is_some_and(|name| cargo_path(&name)) =>
+            {
+                line += source[previous..*at].bytes().filter(|byte| *byte == b'\n').count();
+                previous = *at;
+                Some(line)
+            }
+            _ => None,
+        })
+        .collect()
 }
 
-fn has_compiled_manifest_path(source: &str) -> bool {
-    let compact: String = source.chars().filter(|ch| !ch.is_ascii_whitespace()).collect();
-    compact.contains("env!(\"CARGO_MANIFEST_DIR\")")
+fn cargo_path(name: &str) -> bool {
+    matches!(name, "CARGO_MANIFEST_DIR" | "CARGO_MANIFEST_PATH" | "CARGO_TARGET_TMPDIR")
+        || name.starts_with("CARGO_BIN_EXE_")
+}
+
+/// The absolute source paths reached from workspace custom-build targets.
+///
+/// # Errors
+/// Reports module-tree failures instead of silently omitting sources from the exemption.
+pub fn build_script_sources(trees: &mut Trees<'_>, packages: &[Package]) -> Result<BTreeSet<PathBuf>, String> {
+    let mut sources = BTreeSet::new();
+    let mut failures = Vec::new();
+    for package in packages {
+        for target in &package.targets {
+            if target.kinds.iter().any(|kind| kind == "custom-build") {
+                let tree = trees.tree(&package.directory, &target.root);
+                sources.extend(tree.files.into_keys());
+                failures.extend(tree.failures);
+            }
+        }
+    }
+    if failures.is_empty() { Ok(sources) } else { Err(failures.join("\n")) }
+}
+
+/// Read a tracked source as Git stores it, without following a symlink.
+///
+/// # Errors
+/// Names a path that cannot be read or decoded as UTF-8.
+pub fn tracked_source<'a>(snapshot: &'a Snapshot, name: &str) -> Result<&'a str, String> {
+    let path = Path::new(name);
+    let bytes = match snapshot.stored(path).map_err(|why| format!("{name}: {why}"))? {
+        Stored::File(bytes) | Stored::Symlink(bytes) => bytes,
+        Stored::Other => snapshot.bytes(path).map_err(|why| format!("{name}: {why}"))?,
+    };
+    std::str::from_utf8(bytes).map_err(|why| format!("{name}: {why}"))
+}
+
+/// Report `FILE:LINE` for each compiled-in path outside build scripts and the rule's own examples.
+///
+/// # Errors
+/// Names a source that cannot be read or decoded as UTF-8.
+pub fn compiled_path_findings(snapshot: &Snapshot, build_sources: &BTreeSet<PathBuf>) -> Result<Vec<String>, String> {
+    let mut findings = Vec::new();
+    for path in rust_paths(snapshot) {
+        if matches!(
+            path,
+            "tests/boundary/src/fixture_paths.rs"
+                | "tests/boundary/tests/fixture_paths.rs"
+                | "tests/boundary/tests/repository/fixture_paths.rs"
+        ) || build_sources.contains(&snapshot.root().join(path))
+        {
+            continue;
+        }
+        let source = tracked_source(snapshot, path)?;
+        findings.extend(compiled_path_lines(source).into_iter().map(|line| format!("{path}:{line}")));
+    }
+    Ok(findings)
 }
 
 /// Whether a codec golden path is outside the kept set.
@@ -32,25 +119,4 @@ pub fn codec_golden_outside_kept_places(path: &str) -> bool {
         return false;
     }
     !directories.starts_with(&["skein", "tests", "codec", "golden"])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{compiled_fixture_path, has_compiled_manifest_path, has_rewrite_switch};
-
-    #[test]
-    fn writer_prefilter_agrees_with_always_compacting_the_source() {
-        for (source, expected) in [
-            (r#"env!("CARGO_MANIFEST_DIR")"#, false),
-            ("// SKEIN_CODEGEN_WRITE", false),
-            (r#"// SKEIN_CODEGEN_WRITE env !( "CARGO_MANIFEST_DIR" )"#, true),
-            (r##"r#"temper_test_env::rewrite env!("CARGO_MANIFEST_DIR")"#"##, true),
-            (r#""temper_test_env::rewrite"; "env!(\"CARGO_MANIFEST_DIR\")""#, false),
-            (r#"if SKEIN_CODEGEN_WRITE { env!("CARGO_MANIFEST_DIR"); }"#, true),
-        ] {
-            let full_scan = has_compiled_manifest_path(source) && has_rewrite_switch(source);
-            assert_eq!(full_scan, expected, "{source:?}");
-            assert_eq!(compiled_fixture_path(source), full_scan, "{source:?}");
-        }
-    }
 }

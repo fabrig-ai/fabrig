@@ -2,7 +2,7 @@
 
 Real-provider benchmarks show whether a change has its intended effect.
 Offline checks run in the workspace's focused suite, without network
-access or credentials. The contract is `docs/design/benchmarks.md`.
+access or credentials. The contract is `smith/docs/design/benchmarks/README.md`.
 
 Run commands from a clean committed worktree. Build each named smith
 commit first. Run probes, calibrations, fixes and suites on an otherwise
@@ -63,9 +63,12 @@ cargo run -p smith-bench -- baseline benchmarks/summaries/RUN.json NAME [--group
 cargo nextest run -p smith-bench
 ```
 
-Commands use the smith tree holding this crate. `build` and `attempt` can name
-another smith tree with `--repository`; `attempt` checks the prepared task's
-guards under that tree's `docs/design/`.
+`cargo run -p smith-bench` supplies this crate's directory as
+`CARGO_MANIFEST_DIR`. If you run the binary directly, set that variable for
+commands that use the crate or its smith tree. `build` and `attempt` with
+`--repository REPOSITORY` use the named smith tree without it; `attempt`
+checks the prepared task's guards under that tree's `docs/design/`. `parity`
+uses only the supplied summary and commit.
 
 `check` validates tasks, suites, model tiers, prices, pins, summaries and
 baselines. Tasks freeze their seed digest and complete prompt. Suite

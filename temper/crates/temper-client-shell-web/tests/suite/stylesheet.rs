@@ -1,8 +1,19 @@
-use std::collections::BTreeSet;
+use skein_scratch::paths::workspace;
+use std::{collections::BTreeSet, fs, path::Path};
+use temper_client_shell_web::{FILES, MAIN_CSS_TEXT as CSS, STYLESHEETS};
 use temper_client_view_words::look::NAMES;
 
-const CSS: &str = include_str!("../../temper.css");
 const TASK_PAGES_CSS: &str = include_str!("../../task-pages.css");
+
+#[test]
+fn bundle_assets_are_exported_from_the_workspace() {
+    let root = workspace();
+    for path in STYLESHEETS {
+        assert!(Path::new(path).is_relative() && root.join(path).is_file(), "stylesheet {path}");
+    }
+    assert!(Path::new(FILES).is_relative() && root.join(FILES).is_dir(), "files directory {FILES}");
+    assert_eq!(fs::read_to_string(root.join(STYLESHEETS[0])).expect("first stylesheet"), CSS);
+}
 
 #[test]
 fn every_class_the_stylesheet_selects_is_a_look_name() {

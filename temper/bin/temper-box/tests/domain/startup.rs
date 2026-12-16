@@ -335,16 +335,13 @@ fn turn_bounds() {
         ("proc.forge.ready.address", inert),
         ("proc.engine.ready.workers", inert),
     ]);
+    let workspace = skein_scratch::paths::workspace();
+    let turn_landing = temper_qa_tool::setup(&workspace, "turn-landing").expect("turn-landing setup");
+    let stock_landing = temper_qa_tool::setup(&workspace, "stock-landing").expect("stock-landing setup");
     for (source, document) in [
         (format!("cluster-turn/engine/{}", temper_config_shell::FILE).as_str(), cluster_turn),
-        (
-            "turn-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&temper_qa_tool::setup("turn-landing"), root, inert),
-        ),
-        (
-            "stock-landing/config/engine.toml",
-            turn_landing_fixture::engine_template(&temper_qa_tool::setup("stock-landing"), root, inert),
-        ),
+        ("turn-landing/config/engine.toml", turn_landing_fixture::engine_template(&turn_landing, root, inert)),
+        ("stock-landing/config/engine.toml", turn_landing_fixture::engine_template(&stock_landing, root, inert)),
     ] {
         let mut engine = document.clone();
         // Only the LLM profile affects the turn; the worker listener is inert.
