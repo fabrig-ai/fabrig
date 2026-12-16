@@ -5,7 +5,6 @@
 Section 6.1's engine adapter is `engine-checks.md`'s; the worker's
 adapter is `worker.status.md`'s.
 
-- **Not yet:** 1: an engine start in the component's tests parses and fingerprints its worker wires' texts again, about 89 M instructions a start. [in flight: change 41574]
 
 
 - **Not yet:** 6.2: no check holds the 3.3 failure table's rows for runs

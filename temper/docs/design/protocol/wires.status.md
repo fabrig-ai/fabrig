@@ -2,7 +2,6 @@
 
 2026-12-16. Where temper's code lags or departs from [wires.md](wires.md).
 
-- **Not yet:** 4: the engine and the worker compute their wires by parsing the texts at each start, not from the schemas prepared once a process. [in flight: change 41574]
 
 
 - **Not yet:** 5: the engine fits a start to the room at its own layout before converting it, and fits nothing again after: a start that would fit at the worker's layout once cut is refused as invalid, and one that grows past the room is refused without the cuts that would fit it. A converted frame past the room takes `Bound::Room` and is answered `Invalid(Start)`, not *untranslated*.
