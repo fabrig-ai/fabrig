@@ -86,7 +86,9 @@ what they write, and how they end. temper runs them as jobs on a worker
   as fabrig's close check does without main's counts (fabrig's
   `tools/pre-pr/design.md`, 4.1). The project's delivery check is bound
   the same way to the run's checkout (`../domain/agent/charter.md`,
-  section 4; fabrig's `tools/pre-pr/design.md`, 1).
+  section 4; fabrig's `tools/pre-pr/design.md`, 1). The one hook that
+  may use the network is `warm`, which no command of this document is,
+  run in a repository's base (`hooks.md`, 2.4).
 
 ## 3. The directory
 
