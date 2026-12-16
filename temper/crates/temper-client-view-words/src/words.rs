@@ -9119,6 +9119,8 @@ pub struct Words {
     /// The checked joined bound of ordinary Name holes.
     pub name_bytes: u32,
     capacity_connector: u16,
+    capacity_shell: Shell,
+    capacity_names: u32,
     ordinary: Option<u32>,
     classes: Option<u32>,
     follows: Option<u32>,
@@ -9843,6 +9845,8 @@ impl Words {
             connector,
             name_bytes: joined,
             capacity_connector: connector,
+            capacity_shell: shell,
+            capacity_names: joined,
             ordinary: None,
             classes: None,
             follows: None,
@@ -9852,6 +9856,17 @@ impl Words {
         words.follows = words.walk_follows_capacity();
         Ok(words)
     }
+    /// Whether this vocabulary was loaded for these inputs and still names the same bounds and shell.
+    #[must_use]
+    pub fn loaded_for(&self, connector: u16, text: u32, shell: Shell) -> bool {
+        self.capacity_connector == connector
+            && self.connector == connector
+            && self.capacity_shell == shell
+            && self.shell == shell
+            && self.capacity_names.div_euclid(2) == text
+            && self.name_bytes == self.capacity_names
+    }
+
     /// The checked vocabulary; its capacities remain valid while words are reused.
     #[must_use]
     pub const fn book(&self) -> &Phrasebook {

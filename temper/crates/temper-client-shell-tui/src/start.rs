@@ -449,7 +449,7 @@ fn start(
             files: Some(files),
             depth,
             size: skein_ui_screen::Size { rows: size.rows, columns: size.columns },
-            limits: limits::tui(),
+            limits: limits::Checked::stock(),
             opener: opener(environment, cfg!(target_os = "linux"), &|path| {
                 std::fs::metadata(path)
                     .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)

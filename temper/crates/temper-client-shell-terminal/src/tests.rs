@@ -132,6 +132,25 @@ fn the_native_limits_make_the_terminal() {
 }
 
 #[test]
+fn view_limits_use_words_loaded_for_the_same_bounds_and_shell() {
+    use temper_client_protocol_wire::FORGE;
+    use temper_client_view::words::{Shell, Words};
+
+    let bounds = limits::native();
+    let (expected, _) = limits::view(&bounds).expect("stock view bounds");
+    let text = bounds.client.client.domain.text;
+    let words = Words::english(FORGE, text, Shell::Terminal).expect("stock terminal words");
+    assert_eq!(limits::view_for(&bounds, Shell::Terminal, &words), Some(expected));
+
+    for (connector, text, shell) in
+        [(FORGE, text - 1, Shell::Terminal), (u16::MAX, text, Shell::Terminal), (FORGE, text, Shell::Browser)]
+    {
+        let words = Words::english(connector, text, shell).expect("words loaded for other inputs");
+        assert_eq!(limits::view_for(&bounds, Shell::Terminal, &words), None, "{connector} {text} {shell:?}");
+    }
+}
+
+#[test]
 fn a_kept_credential_signs_in_held_with_no_exchange() {
     let mut link = link::Link::new(&fixtures::link_limits()).expect("bounded link");
     let mut out = Queue::uncapped();
