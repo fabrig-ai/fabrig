@@ -57,6 +57,7 @@ impl Outcome {
                         | git::Done::Looked { .. }
                         | git::Done::DocumentFiles { .. }
                         | git::Done::ChatFiles(_)
+                        | git::Done::Base(_)
                         | git::Done::InvalidDocuments(_)
                         | git::Done::Results { .. }
                         | git::Done::Paths { .. }

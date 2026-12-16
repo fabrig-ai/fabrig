@@ -1659,6 +1659,8 @@ fn sent(facts: &mut Facts, cache: &mut Cache, holding: &Holding, out: &Queue<Req
             | Request::Held { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. } => continue,
             Request::Prepared { client, prepared } => {
@@ -1693,6 +1695,7 @@ fn ending(done: &Done) -> Ending {
         Done::Brings { brings } => Ending::Brings { brings: *brings },
         Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Message { .. }
@@ -1786,6 +1789,7 @@ fn bounded_done(done: Done, limits: &Limits, state: &State) -> Done {
         }
         other @ (Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Succeeded
@@ -1870,6 +1874,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -1922,6 +1927,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
                 | Done::Rejected
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -1972,6 +1978,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -1995,6 +2002,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::ParentUnreachable { .. } => unreachable!("a look has no snapshot"),
             Done::ChatFiles(_)
             | Done::DocumentFiles { .. }
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. } => {
@@ -2038,6 +2046,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2068,6 +2077,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2100,6 +2110,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2132,6 +2143,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2162,6 +2174,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2189,6 +2202,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2218,6 +2232,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2244,6 +2259,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Succeeded
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2272,6 +2288,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2298,6 +2315,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2330,6 +2348,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Failed { fault } | Done::FailedWithOutput { fault, .. } => Next::Failed(failure(repository, fault)),
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2360,6 +2379,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             Done::Succeeded
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2412,6 +2432,7 @@ fn prepared(holding: &mut Holding, cache: &mut Cache, step: PrepareStep, done: D
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2459,6 +2480,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2479,6 +2501,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             Done::Fetched { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2507,6 +2530,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2553,6 +2577,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Exists
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2585,6 +2610,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Merged
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2615,6 +2641,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Merged
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2643,6 +2670,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2673,6 +2701,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2696,6 +2725,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -2720,6 +2750,7 @@ fn prepared_merge(holding: &mut Holding, step: PrepareStep, done: Done, limits: 
             | Done::Rejected
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -3680,6 +3711,7 @@ fn pushed(
                 | Done::Unchanged
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -3835,6 +3867,7 @@ fn pushed(
                 | Done::Merged
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -3917,6 +3950,7 @@ fn committed(holding: &mut Holding, repository: u32, done: Done, to: &To) -> Res
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4043,6 +4077,7 @@ fn pushed_to(holding: &mut Holding, to: &To, repository: u32, done: Done) -> Res
         | Done::Unchanged
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4110,6 +4145,7 @@ fn verified(holding: &mut Holding, to: &To, repository: u32, done: Done, failure
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4257,6 +4293,7 @@ const fn damages(done: &Done) -> bool {
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4298,6 +4335,7 @@ fn failed_landing(done: Done) -> Landing {
         | Done::Rejected
         | Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -4897,6 +4935,8 @@ fn schedule(hold: &mut Hold, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Re
             | Request::TellDocuments { .. }
             | Request::Results { .. }
             | Request::PreMerge { .. }
+            | Request::Warmed { .. }
+            | Request::Placed { .. }
             | Request::PreMergeNote { .. }
             | Request::ResultsEnd { .. }) => produced.push(other),
         }

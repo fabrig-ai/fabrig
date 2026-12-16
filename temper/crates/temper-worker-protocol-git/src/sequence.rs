@@ -77,6 +77,7 @@ pub enum Next {
 #[must_use]
 pub fn first(op: &git::Op) -> Next {
     Next::Run(match op {
+        git::Op::Base { .. } => unreachable!("the component does not schedule base operations"),
         git::Op::ChatFiles { .. } => return Next::ChatFiles,
         git::Op::Documents { at, operation } => return crate::documents::first(at, operation),
         git::Op::Reds { .. } => return crate::reds::first(op),
@@ -244,6 +245,7 @@ pub fn after(
             | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("origin is a look's invocation"),
         },
@@ -386,6 +388,7 @@ pub fn after(
             | git::Op::WriteFiles { .. }
             | git::Op::Push { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
@@ -465,6 +468,7 @@ pub fn after(
             | git::Op::ProjectHead { .. }
             | git::Op::WriteFiles { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => {}
         },
@@ -679,6 +683,7 @@ fn unmerged(op: &git::Op, stdout: &[u8], checkout: &checkout::Limits) -> Option<
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
@@ -716,6 +721,7 @@ fn commit_tree(op: &git::Op, stdout: &[u8]) -> Option<Command> {
         | git::Op::WriteFiles { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. } => None,
     }
@@ -832,6 +838,7 @@ pub(crate) fn view_place(op: &git::Op) -> Option<&git::Place> {
         | git::Op::Create { .. }
         | git::Op::Push { .. }
         | git::Op::ChatFiles { .. }
+        | git::Op::Base { .. }
         | git::Op::Documents { .. }
         | git::Op::PushLeased { .. }
         | git::Op::IsAncestor { .. }
@@ -851,6 +858,7 @@ pub(crate) fn views(op: &git::Op, done: &git::Done) -> bool {
         git::Done::Failed { .. } | git::Done::FailedWithOutput { .. } => false,
         git::Done::DocumentFiles { .. }
         | git::Done::ChatFiles(_)
+        | git::Done::Base(_)
         | git::Done::InvalidDocuments(_)
         | git::Done::Results { .. }
         | git::Done::Paths { .. }

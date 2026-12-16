@@ -68,6 +68,7 @@ fn offer(h: &mut Harness, event: Event) -> Request {
         };
         let done = match op {
             Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
+            Op::Base { .. } => unreachable!("this fixture runs no base updates"),
             Op::Documents { .. } => unreachable!("not a documents fixture"),
             Op::Fetch { want: Want::Commit { commit }, into, at, .. } => {
                 assert_eq!(at.repository.as_ref(), REPO);

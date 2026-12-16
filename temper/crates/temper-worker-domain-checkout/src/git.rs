@@ -6,9 +6,8 @@
 //! A workspace is a directory io names by the workspace's token. Its
 //! repositories sit side by side in it, each in a directory named by the
 //! repository's name ([`Place`]), so that code that refers to a sibling by
-//! path works. An operation that reaches the forge names the repository there
-//! by its `remote`, the forge's address for it, which the protocol layer maps
-//! to a URL and never interprets otherwise.
+//! path works. Where an operation supplies its `remote`, the protocol layer
+//! maps that address to a URL and never interprets it otherwise.
 //!
 //! io settles every operation before it ends it (5.3): one that runs out of
 //! time or is cancelled ends only once its process tree has exited, so that
@@ -22,6 +21,8 @@
 use alloc::boxed::Box;
 
 use skein_lib::Token;
+
+use crate::bases;
 
 /// A commit, as git names it: its object id, in a fixed-size value the
 /// protocol layer makes from git's output, the full id in 32 bytes (a SHA-256
@@ -78,6 +79,10 @@ pub enum Op {
     Documents {
         at: crate::documents::Place,
         operation: Box<crate::documents::Operation>,
+    },
+    Base {
+        at: bases::Place,
+        operation: Box<bases::Operation>,
     },
     /// Write or consume the mark for a cut run (domain/worker/checkouts.md).
     Keep {
@@ -399,6 +404,7 @@ pub enum Want {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[expect(clippy::large_enum_variant, reason = "diagnostics stay inline with a fixed byte capacity")]
 pub enum Done {
+    Base(bases::Done),
     ChatFiles(crate::files::Done),
     DocumentFiles {
         files: Box<[crate::documents::File]>,
@@ -566,6 +572,7 @@ pub enum Missing {
 /// An operation's kind, for the facts.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Kind {
+    Base,
     Files,
     Keep,
     Reset,
@@ -596,6 +603,7 @@ impl Op {
     #[must_use]
     pub fn kind(&self) -> Kind {
         match self {
+            Op::Base { .. } => Kind::Base,
             Op::ChatFiles { .. } => Kind::Files,
             Op::Documents { operation, .. } => match operation.as_ref() {
                 crate::documents::Operation::Prepare { .. } | crate::documents::Operation::Tip { .. } => Kind::Fetch,
@@ -633,6 +641,7 @@ impl Op {
     #[must_use]
     pub fn is_remote(&self) -> bool {
         match self {
+            Op::Base { operation, .. } => operation.identity_and_account().is_some(),
             Op::Documents { operation, .. } => match operation.as_ref() {
                 crate::documents::Operation::Prepare { .. }
                 | crate::documents::Operation::Tip { .. }

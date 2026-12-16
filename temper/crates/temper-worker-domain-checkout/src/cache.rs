@@ -634,6 +634,7 @@ impl Cache {
             | Op::Commit { snapshot: None, .. }
             | Op::Push { .. }
             | Op::PushLeased { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::ChatFiles { .. } => {}
         }

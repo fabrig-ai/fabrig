@@ -177,7 +177,7 @@ pub(crate) fn item_program(op: &git::Op) -> Option<&[u8]> {
             | temper_worker_domain_checkout::documents::Operation::Commit { .. }
             | temper_worker_domain_checkout::documents::Operation::Push { .. } => at.git.as_deref(),
         },
-        git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
+        git::Op::Base { .. } | git::Op::ChatFiles { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => None,
         git::Op::Store { git, .. } => git.as_deref(),
         git::Op::Clone { at, .. }
         | git::Op::Reds { at, .. }
@@ -246,6 +246,7 @@ pub(crate) fn no_program(op: &git::Op, command: &Command) -> Box<[u8]> {
             | git::Op::Commit { .. }
             | git::Op::Tracked { .. }
             | git::Op::ChatFiles { .. }
+            | git::Op::Base { .. }
             | git::Op::Documents { .. }
             | git::Op::PushLeased { .. } => unreachable!("ancestry is part of a push"),
         },
@@ -451,6 +452,7 @@ pub fn arguments_for(op: &git::Op, command: &Command) -> Box<[Box<[u8]>]> {
             at
         }
         git::Op::ChatFiles { .. } => unreachable!("chat files do not run git"),
+        git::Op::Base { .. } => unreachable!("the component does not schedule base operations"),
         git::Op::Store { .. } | git::Op::Keep { .. } | git::Op::Make { .. } => return arguments(command),
         git::Op::Reds { at, .. }
         | git::Op::Reset { at, .. }
@@ -957,6 +959,7 @@ pub(crate) fn environment_for(
             | git::Kind::Message
             | git::Kind::Brings
             | git::Kind::IsAncestor
+            | git::Kind::Base
             | git::Kind::Files
             | git::Kind::Keep
             | git::Kind::Make,
@@ -1026,6 +1029,7 @@ pub(crate) fn environment_for(
             | git::Kind::Message
             | git::Kind::Brings
             | git::Kind::IsAncestor
+            | git::Kind::Base
             | git::Kind::Files
             | git::Kind::Keep
             | git::Kind::Make,

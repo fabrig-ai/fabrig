@@ -983,6 +983,7 @@ impl World {
             Request::Io { owner, op, deadline } => self.start_op(owner, op, deadline),
             Request::Cancel { owner } => self.cancel_op(owner),
             Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("a checkout story hosts no merge job"),
+            Request::Warmed { .. } | Request::Placed { .. } => panic!("this checkout world runs no base updates"),
         }
     }
 
@@ -1314,6 +1315,7 @@ impl World {
             | Op::DiffPaths { .. }
             | Op::Tracked { .. }
             | Op::ChatFiles { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Message { .. }
@@ -1387,6 +1389,7 @@ impl World {
                 | Done::FailedWithOutput { .. }
                 | Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -1461,6 +1464,7 @@ impl World {
             | Op::WriteFiles { .. }
             | Op::Push { .. }
             | Op::ChatFiles { .. }
+            | Op::Base { .. }
             | Op::Documents { .. }
             | Op::PushLeased { .. }
             | Op::Look { .. }
@@ -1569,6 +1573,7 @@ impl World {
             | Done::FailedWithOutput { .. }
             | Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -1620,7 +1625,8 @@ impl World {
                 match op {
                     Kind::Make => told.makes += 1,
                     Kind::Clone => told.clones += 1,
-                    Kind::Files
+                    Kind::Base
+                    | Kind::Files
                     | Kind::Keep
                     | Kind::Reds
                     | Kind::Reset
@@ -1765,6 +1771,8 @@ fn describe_event(event: &Event) -> String {
         Event::Prepare { client, spec } => {
             format!("prepare {} {:?}", client.raw(), String::from_utf8_lossy(&spec.key))
         }
+        Event::Warm { client, spec } => format!("warm {} {:?}", client.raw(), spec.head),
+        Event::Place { hold, hook } => format!("place {} {hook:?}", hold.raw()),
         Event::Push { hold, .. } => format!("push {}", hold.raw()),
         Event::Save { hold, .. } => format!("save {}", hold.raw()),
         Event::Abort { hold } => format!("abort {}", hold.raw()),
@@ -1796,6 +1804,8 @@ fn describe_request(request: &Request) -> String {
         Request::ResultsEnd { client, check } => format!("results end {} {check}", client.raw()),
         Request::Held { client, hold } => format!("held {} {}", client.raw(), hold.raw()),
         Request::Prepared { client, prepared } => format!("prepared {} {prepared:?}", client.raw()),
+        Request::Warmed { client, warmed } => format!("warmed {} {warmed:?}", client.raw()),
+        Request::Placed { client, placed } => format!("placed {} {placed:?}", client.raw()),
         Request::Pushed { client, outcome } => format!("pushed {} {outcome:?}", client.raw()),
         Request::Saved { client, outcome } => format!("saved {} {outcome:?}", client.raw()),
         Request::Released { client } => format!("released {}", client.raw()),

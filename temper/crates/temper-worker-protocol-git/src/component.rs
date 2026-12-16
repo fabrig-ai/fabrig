@@ -279,6 +279,11 @@ impl Component {
         out: &mut Outputs,
     ) {
         let needs_identity = match &op {
+            git::Op::Base { .. } => {
+                // The component does not yet run base operations.
+                event(out, Event::Done { owner, done: git::Done::Failed { fault: git::Fault::Broken } });
+                return;
+            }
             git::Op::Documents { operation, .. } => operation.identity().is_some(),
             git::Op::Store { .. }
             | git::Op::CheckOut { .. }
@@ -669,6 +674,7 @@ impl Component {
                     | git::Op::Contents { .. }
                     | git::Op::Push { .. }
                     | git::Op::ChatFiles { .. }
+                    | git::Op::Base { .. }
                     | git::Op::Documents { .. }
                     | git::Op::PushLeased { .. } => unreachable!("scan sequence"),
                 };

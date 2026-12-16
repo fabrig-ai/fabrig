@@ -111,6 +111,7 @@ fn git(h: &mut Harness, initial: Box<[Request]>, stale: bool) -> Box<[Request]> 
         if let Request::Io { owner, op, .. } = &row {
             let done = match op {
                 Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
+                Op::Base { .. } => unreachable!("this fixture runs no base updates"),
                 Op::Documents { .. } => unreachable!("not a documents fixture"),
                 Op::Fetch { .. } => Done::Fetched { commit: Commit::new([1; 32]) },
                 Op::Commit { title, body, at, .. } => {

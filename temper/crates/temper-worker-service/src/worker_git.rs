@@ -77,6 +77,10 @@ fn unfit(unfit: component::Unfit) -> Problems {
 #[must_use]
 pub(crate) fn identity(op: &git::Op) -> Option<u32> {
     match op {
+        git::Op::Base { operation, .. } => {
+            let (identity, _) = operation.identity_and_account()?;
+            Some(identity)
+        }
         git::Op::Documents { operation, .. } => operation.identity(),
         git::Op::Store { identity, .. }
         | git::Op::CheckOut { identity, .. }
@@ -122,10 +126,14 @@ pub(crate) fn pick(
         Value::GitHub { login, name, email, entries } => (login, name, email, entries),
     };
     let (repository_name, account) = match op {
+        git::Op::Base { operation, .. } => {
+            let Some((_, account)) = operation.identity_and_account() else { return Ok(None) };
+            (b"this repository".as_slice(), account)
+        }
         git::Op::Documents { at, operation } => match operation.as_ref() {
             temper_worker_domain_checkout::documents::Operation::Prepare { account, .. }
             | temper_worker_domain_checkout::documents::Operation::Push { account, .. }
-            | temper_worker_domain_checkout::documents::Operation::Tip { account, .. } => (at.name.as_ref(), account),
+            | temper_worker_domain_checkout::documents::Operation::Tip { account, .. } => (at.name.as_ref(), *account),
             temper_worker_domain_checkout::documents::Operation::Commit { .. } => {
                 return Ok(Some(component::Identity {
                     token: skein_lib::Secret::new(Box::default()),
@@ -137,7 +145,7 @@ pub(crate) fn pick(
             temper_worker_domain_checkout::documents::Operation::Empty
             | temper_worker_domain_checkout::documents::Operation::Scan => return Ok(None),
         },
-        git::Op::Store { remote, account, .. } => (remote.as_ref(), account),
+        git::Op::Store { remote, account, .. } => (remote.as_ref(), *account),
         git::Op::CheckOut { at, account, .. }
         | git::Op::Contents { at, account, .. }
         | git::Op::ProjectHead { at, account, .. }
@@ -148,8 +156,8 @@ pub(crate) fn pick(
         | git::Op::Counts { at, account, .. }
         | git::Op::Create { at, account, .. }
         | git::Op::Push { at, account, .. }
-        | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), account),
-        git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), &snapshot.account),
+        | git::Op::PushLeased { at, account, .. } => (at.repository.as_ref(), *account),
+        git::Op::Commit { at, snapshot: Some(snapshot), .. } => (at.repository.as_ref(), snapshot.account),
         git::Op::Commit { snapshot: None, .. } => {
             return Ok(Some(component::Identity {
                 token: skein_lib::Secret::new(Box::default()),
@@ -178,7 +186,7 @@ pub(crate) fn pick(
         }
     };
     for entry in entries {
-        if Some(entry.account) == *account {
+        if Some(entry.account) == account {
             return Ok(Some(component::Identity {
                 token: entry.token.clone(),
                 login: login.clone(),

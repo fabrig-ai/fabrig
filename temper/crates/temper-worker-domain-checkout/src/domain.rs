@@ -3,7 +3,8 @@
 use alloc::boxed::Box;
 use skein_lib::{Env, Id, Queue, Slab, Token};
 
-use crate::boundary::{Event, Request};
+use crate::bases::{self, Warmed};
+use crate::boundary::{Event, Refusal, Request};
 use crate::cache::Cache;
 use crate::facts::{Fact, Facts};
 use crate::hold::{self, Hold};
@@ -89,6 +90,19 @@ impl Domain {
         self.cache.restore(marks);
     }
 
+    /// At the start, before any event: the bases the git component kept, and how copies go.
+    #[expect(clippy::boxed_local, reason = "the startup boundary transfers ownership of the kept bases")]
+    pub fn restore_bases(&mut self, _bases: Box<[bases::Kept]>, _copies: bases::Copies) {
+        // The cache does not yet retain bases.
+    }
+
+    /// The bases the cache holds, the most recently warmed first.
+    #[must_use]
+    pub fn bases(&self) -> Box<[bases::Kept]> {
+        // The cache does not yet retain bases.
+        Box::new([])
+    }
+
     /// Keep matching clones when an idle workspace is evicted.
     pub fn reuse_workspaces(&mut self) {
         self.cache.reuse_workspaces();
@@ -155,6 +169,12 @@ pub fn step(domain: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queu
         Event::HandFiles { hold } => hold::hand_files(domain, env, hold, out),
         Event::Reds { hold, action } => hold::reds(domain, env, hold, action, out),
         Event::Prepare { client, spec } => hold::prepare(domain, env, client, spec, false, out),
+        // Base updates are not yet admitted.
+        Event::Warm { client, .. } => {
+            out.push(Request::Warmed { client, warmed: Warmed::Refused { refusal: Refusal::Invalid } });
+        }
+        // No base update can have reached its hook.
+        Event::Place { .. } => {}
         Event::PrepareMergeJob { client, spec } => hold::prepare(domain, env, client, spec, true, out),
         Event::PreMerge { hold, answer } => hold::pre_merge::answer(domain, env, hold, answer, out),
         Event::PushUnchecked { hold, deadline } => hold::unchecked(domain, env, hold, deadline, out),

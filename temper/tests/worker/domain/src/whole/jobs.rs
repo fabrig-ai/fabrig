@@ -372,7 +372,7 @@ impl World {
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }
                     | git::Op::Tracked { .. }
-                    | git::Op::Documents { .. } | git::Op::ChatFiles { .. }
+                    | git::Op::Base { .. } | git::Op::Documents { .. } | git::Op::ChatFiles { .. }
                     | git::Op::Brings { .. }
                     | git::Op::IsAncestor { .. }
                     | git::Op::Contents { .. }

@@ -32,6 +32,7 @@
 
 extern crate alloc;
 
+pub mod bases;
 mod boundary;
 mod cache;
 pub mod documents;
@@ -48,6 +49,7 @@ mod limits;
 mod tests;
 pub mod write;
 
+pub use bases::{Copies, Done, Kept, Operation, Place, Placed, Step, Took, WarmHook, WarmSpec, Warmed};
 pub use boundary::{
     Admission, AdmitClaims, Admitted, Candidate, CandidateHooks, CandidateMember, CandidateSpec, ClaimLine,
     Combination, Conflicts, DEFAULT_HOOK_SECONDS, DocumentsSavePhase, Event, Failure, FinishHook, HeadSpec, HookBudget,

@@ -270,6 +270,7 @@ impl Operation {
             },
             other @ (git::Done::DocumentFiles { .. }
             | git::Done::ChatFiles(_)
+            | git::Done::Base(_)
             | git::Done::InvalidDocuments(_)
             | git::Done::Results { .. }
             | git::Done::Paths { .. }
@@ -543,6 +544,7 @@ impl Operation {
                 | git::Op::Commit { .. }
                 | git::Op::Push { .. }
                 | git::Op::ChatFiles { .. }
+                | git::Op::Base { .. }
                 | git::Op::Documents { .. }
                 | git::Op::PushLeased { .. },
             )
@@ -678,6 +680,7 @@ impl Operation {
                         | git::Op::IsAncestor { .. }
                         | git::Op::Push { .. }
                         | git::Op::ChatFiles { .. }
+                        | git::Op::Base { .. }
                         | git::Op::Documents { .. }
                         | git::Op::PushLeased { .. },
                     )

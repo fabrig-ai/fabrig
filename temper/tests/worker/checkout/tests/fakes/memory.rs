@@ -155,6 +155,7 @@ impl Fill {
                 Request::Pushed { outcome: Outcome::Refused { refusal }, .. }
                 | Request::Saved { outcome: Outcome::Refused { refusal }, .. } => Asked::Refused { refusal },
                 Request::Released { .. } => Asked::Released,
+                Request::Warmed { .. } | Request::Placed { .. } => panic!("this memory scenario runs no base updates"),
                 Request::Cancel { .. } => Asked::Cancel,
                 Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("ordinary prepares do not run hooks"),
             });

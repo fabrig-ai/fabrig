@@ -103,6 +103,7 @@ pub(super) fn pushed(
         Done::ParentUnreachable { .. } => unreachable!("catch-up commits have no snapshot"),
         Done::DocumentFiles { .. }
         | Done::ChatFiles(_)
+        | Done::Base(_)
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
@@ -128,6 +129,7 @@ pub(super) fn pushed(
                 Done::Unchanged => head,
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -161,6 +163,7 @@ pub(super) fn pushed(
                 Done::Committed { .. } => {}
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -202,6 +205,7 @@ pub(super) fn pushed(
                 }
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -233,6 +237,7 @@ pub(super) fn pushed(
             Done::IsAncestor { contains: false } => Step::Merge,
             Done::DocumentFiles { .. }
             | Done::ChatFiles(_)
+            | Done::Base(_)
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
@@ -262,6 +267,7 @@ pub(super) fn pushed(
                 }
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
@@ -294,6 +300,7 @@ pub(super) fn pushed(
                 }
                 Done::DocumentFiles { .. }
                 | Done::ChatFiles(_)
+                | Done::Base(_)
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }

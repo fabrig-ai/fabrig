@@ -525,7 +525,8 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Push { .. }
         | Op::PushLeased { .. }
         | Op::ChatFiles { .. }
-        | Op::Documents { .. } => return,
+        | Op::Documents { .. }
+        | Op::Base { .. } => return,
     };
     let Some(owner) = workspace::hold_owner(domain, hold) else { return };
     let Some(hosting) = domain.host.hosting(owner) else { return };
@@ -567,6 +568,8 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
         checkout::Request::Pushed { client, outcome } => workspace::wrote(domain, env, client, outcome, true),
         checkout::Request::Saved { client, outcome } => workspace::wrote(domain, env, client, outcome, false),
         checkout::Request::Released { client } => workspace::released(domain, env, client),
+        // No warm job consumes base update answers yet.
+        checkout::Request::Warmed { .. } | checkout::Request::Placed { .. } => {}
         checkout::Request::Io { owner, op, deadline } => {
             note_git(domain, owner, &op, out);
             out.push(Request::Io { owner, op, deadline });
