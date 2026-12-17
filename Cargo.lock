@@ -7871,6 +7871,7 @@ dependencies = [
  "skein-lib",
  "temper-engine-domain",
  "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-engine-domain-world",
  "temper-engine-forge-world",
  "temper-engine-service-vocabulary",

@@ -37,6 +37,8 @@ pub enum Act {
     Deliver(Vec<(&'static str, &'static str)>),
     /// Leave the run unanswered.
     Wait,
+    /// An implementer ends with its change but has pushed no head for the change to use.
+    NoPush,
 }
 
 /// A question a scripted run asked.
@@ -57,6 +59,8 @@ pub enum NeedKind {
     Question,
     /// A card: a task addressed to the person, waiting for its result.
     Card,
+    /// A hold the person is asked to release or decide on: a stalled change, say. Its words are the hold's.
+    Escalation,
 }
 
 /// One entry of what Needs you shows.
@@ -144,6 +148,7 @@ impl D {
                 self.implementer(run);
             }
             Act::Wait => {}
+            Act::NoPush => self.finish_with_change(run),
         }
         true
     }
@@ -267,6 +272,10 @@ impl D {
                     };
                     (NeedKind::Card, None, words)
                 }
+                (InboxObject::Escalation { .. }, _) => {
+                    let hold = self.task(task).hold;
+                    (NeedKind::Escalation, None, hold.unwrap_or_default())
+                }
                 (other, _) => panic!("Needs you holds a {other:?} the kit does not answer"),
             };
             needs.push(Need { kind, task, question, words: shown });
@@ -295,6 +304,7 @@ impl D {
                 Op::Message { task: need.task, words, kind: jig_domain_contract::ops::MessageKind::Answer { question } }
             }
             (NeedKind::Question, None) => panic!("a question need names its number"),
+            (NeedKind::Escalation, _) => panic!("the kit does not answer an escalation: {need:?}"),
         };
         let key = self.next_key();
         let before = self.world.web_replies.len();

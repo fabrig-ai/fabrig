@@ -3,10 +3,13 @@ use jig_domain_core::documents::PhaseLine;
 use temper_engine_kit::{Ask, GOAL, deploy};
 
 mod a_change_is_reviewed_and_lands_in_main;
+mod a_change_red_on_ci_is_repaired_and_lands;
 mod a_chat_reports;
 mod a_dependency_question_reaches_the_person_and_their_answer_lands_the_change;
 mod a_goal_answers_its_changes_question_and_the_change_lands;
 mod a_goal_lands_its_changes_in_main;
+mod a_stalled_change_holds_and_reaches_its_persons_needs;
+mod direct_funding;
 
 #[test]
 fn a_deployment_is_ready() {

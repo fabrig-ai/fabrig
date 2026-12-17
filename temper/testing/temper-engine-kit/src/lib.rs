@@ -3,12 +3,12 @@
 //! its time on the story it tells, not on inspecting every quiet point again.
 use jig_domain_contract::ops::{Act as Acting, Actor, Op};
 use jig_domain_contract::parts::{Ending, ResultValue};
-use jig_domain_contract::settings::Budgets;
-use jig_domain_core::documents::{Document, PhaseLine};
-use jig_domain_core::reads::{Answer, EndedValue, Read};
+use jig_domain_core::documents::{Document, PhaseLine, QueryOrder, TaskQuery};
+use jig_domain_core::reads::{Answer, EndedGroup, EndedValue, Read};
 use jig_domain_people as people;
 use skein_fake_forge_domain::api as raw;
-use skein_lib::{Duration, ReplyTo, Token};
+pub use skein_lib::Duration;
+use skein_lib::{List, ReplyTo, Token};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::sync::OnceLock;
@@ -23,7 +23,8 @@ mod ci;
 mod palette;
 mod script;
 
-pub use palette::{Ask, CHANGE, CHAT, GOAL, Starts, Way};
+pub use jig_domain_contract::settings::Budgets;
+pub use palette::{Ask, CHANGE, CHAT, GOAL, MILESTONE, Starts, Way};
 pub use raw::Pull;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 
@@ -49,6 +50,10 @@ pub struct D {
     script: Vec<(Who, Act)>,
     /// The questions the scripted runs asked.
     asked: Vec<Asked>,
+    /// The tasks whose next heads CI fails, and how many.
+    failing: Vec<(u64, u32)>,
+    /// The heads CI failed.
+    failed: Vec<u64>,
 }
 
 /// A task as its page shows it.
@@ -65,6 +70,8 @@ pub struct TaskView {
     pub left: u64,
     /// The words of its hold, when it is held.
     pub hold: Option<Box<[u8]>>,
+    /// The name of the recipe it was made from, as the page shows it: a landing's is not a change's.
+    pub recipe: Option<Box<[u8]>>,
 }
 
 /// What a process builds once: the ready world's snapshot and its owner's sign-in.
@@ -155,6 +162,8 @@ impl D {
             key: 100,
             script: Vec::new(),
             asked: Vec::new(),
+            failing: Vec::new(),
+            failed: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -171,27 +180,89 @@ impl D {
     /// deployment whose next timer is within fifteen fake minutes of the last move skips to it and goes on; the
     /// deployment's own recurring timers move nothing and so end the wait.
     pub fn run_until_quiet(&mut self) {
+        self.drive(&mut |_| false);
+    }
+
+    /// Like `run_until_quiet`, but checks `done` before each tick and once more when the deployment goes quiet,
+    /// and stops as soon as it holds. Panics naming `what` if the deployment goes quiet first.
+    pub fn run_until(&mut self, what: &str, mut done: impl FnMut(&mut D) -> bool) {
+        let reached = self.drive(&mut done);
+        assert!(reached, "{}", self.waiting(&format!("went quiet before {what}")));
+    }
+
+    /// Let fake time pass, acting on the runs, jobs and heads as it goes. A stretch with nothing due is skipped
+    /// to the next timer; the deployment then gets a few ticks more to settle what the time brought.
+    pub fn pass(&mut self, time: Duration) {
+        let end = self.world.env.now.saturating_add(time);
+        let interval = self.world.tick_interval.as_nanos().max(1);
+        for _ in 0..TICKS * 10 {
+            let now = self.world.env.now;
+            if now >= end {
+                break;
+            }
+            let idle = self.idle();
+            let ticks = if idle {
+                let due = self.world.next_due().map_or(end, |due| due.min(end));
+                (due.as_nanos().saturating_sub(now.as_nanos()) / interval).clamp(1, u64::from(u32::MAX))
+            } else {
+                1
+            };
+            self.world.advance_ticks(u32::try_from(ticks).expect("bounded"));
+            self.act();
+            self.pass_ci();
+        }
+        assert!(self.world.env.now >= end, "{}", self.waiting("did not pass the time asked"));
+        for _ in 0..TICKS {
+            self.world.tick();
+            let acted = self.act();
+            let judged = self.pass_ci();
+            if !acted && !judged && self.idle() {
+                return;
+            }
+        }
+        panic!("{}", self.waiting("did not settle after the time passed"));
+    }
+
+    /// Hold or release the landings, as the operator's setting does.
+    pub fn hold_landings(&mut self, held: bool) {
+        if held {
+            self.world.root.hold_landings(true);
+        } else {
+            self.world.release_landings();
+            let change = skein_forge::api::Change::Branch(b"main".as_slice().into());
+            let hint = skein_forge::api::Hint { repository: temper_engine_forge_world::REPO, change, key: None };
+            self.world.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+        }
+    }
+
+    /// Nothing is waiting to be done: the root parked, nothing queued, the store idle, no forge call out.
+    fn idle(&self) -> bool {
+        let world = &self.world;
+        world.root.quiescent()
+            && world.events.is_empty()
+            && world.immediate.is_empty()
+            && world.store.idle()
+            && world.pending.is_empty()
+    }
+
+    /// The loop of `run_until_quiet` and `run_until`: true when `done` held, false when the deployment went quiet.
+    fn drive(&mut self, done: &mut dyn FnMut(&mut D) -> bool) -> bool {
         let mut quiet = 0;
         let mut skips = 0;
         let mut skipped = false;
         let mut moved = None;
         let mut seen = self.progress();
         for _ in 0..TICKS {
+            if done(self) {
+                return true;
+            }
             self.world.tick();
             let acted = self.act();
             let judged = self.pass_ci();
             if acted || judged {
                 moved = Some(self.world.env.now);
             }
-            let world = &self.world;
-            if !acted
-                && !judged
-                && world.root.quiescent()
-                && world.events.is_empty()
-                && world.immediate.is_empty()
-                && world.store.idle()
-                && world.pending.is_empty()
-            {
+            if !acted && !judged && self.idle() {
                 quiet += 1;
                 if quiet < 2 {
                     continue;
@@ -203,12 +274,12 @@ impl D {
                     moved = Some(now);
                 } else if skipped {
                     // The skip moved nothing: a recurring timer, not work.
-                    return;
+                    return done(self);
                 }
-                let Some(moved) = moved else { return };
-                let Some(due) = self.world.next_due() else { return };
+                let Some(moved) = moved else { return done(self) };
+                let Some(due) = self.world.next_due() else { return done(self) };
                 if due.as_nanos().saturating_sub(moved.as_nanos()) > WAIT.as_nanos() {
-                    return;
+                    return done(self);
                 }
                 skips += 1;
                 skipped = true;
@@ -322,12 +393,17 @@ impl D {
                 .hold
                 .as_ref()
                 .map(|hold| hold.words.as_ref().map_or_else(Box::default, |words| words.bytes.clone())),
+            recipe: page.recipe.clone(),
         }
     }
 
     fn budgets_off(&mut self) {
-        let budgets = Budgets::Off;
-        let key = 1;
+        self.budgets(Budgets::Off);
+    }
+
+    /// Set the deployment's budgets, as its owner does, and wait for the outcome.
+    pub fn budgets(&mut self, budgets: Budgets) {
+        let key = self.next_key();
         self.world.send(engine::Event::Party(engine::PartyInput::Act {
             act: Box::new(Acting::one(
                 Actor::Party {
@@ -347,6 +423,35 @@ impl D {
             self.world.web_replies.last(),
             Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets }))
         );
+    }
+
+    /// The task's delegates, live and ended, as the task tree shows them: a read of the project's tasks whose
+    /// parent is the task, in task order.
+    pub fn children(&mut self, task: u64) -> Vec<u64> {
+        let query = TaskQuery {
+            project: Some(1),
+            requester: None,
+            root: None,
+            parent: Some(task),
+            label: None,
+            phase: None,
+            executor: None,
+            tracked: None,
+            work_roots: false,
+            order: QueryOrder::Number,
+            parts: List::from_boxed(Box::new([])),
+        };
+        let Answer::Tasks(page) = self.world.party_read(Read::Tasks { query, live: None, ended: None }) else {
+            panic!("task {task}'s tree is no task page")
+        };
+        assert!(page.live_next.is_none(), "task {task}'s live delegates fit a page");
+        let mut children: Vec<u64> = page.live.iter().map(|line| line.chip.number).collect();
+        if let EndedGroup::Rows { rows, next, cut } = &page.ended {
+            assert!(next.is_none() && !cut, "task {task}'s ended delegates fit a page");
+            children.extend(rows.iter().map(|line| line.chip.number));
+        }
+        children.sort_unstable();
+        children
     }
 }
 

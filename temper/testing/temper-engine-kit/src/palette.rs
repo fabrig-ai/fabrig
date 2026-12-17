@@ -2,6 +2,8 @@
 //! a way says how it starts, and the agents answer for the charters it runs.
 use crate::D;
 use jig_domain_tasks as tasks;
+use temper_engine_domain as engine;
+use temper_engine_domain_forge as forge;
 use temper_engine_domain_world::starting;
 
 /// How a way starts its work.
@@ -24,6 +26,8 @@ pub struct Way {
 pub const GOAL: Way = Way { name: "goal", starts: Starts::StartWork { way: "goal" } };
 /// A change: written, reviewed and landed in main.
 pub const CHANGE: Way = Way { name: "change", starts: Starts::StartWork { way: "change" } };
+/// A milestone: design first; each goal started under it is built on its own branch and lands when done.
+pub const MILESTONE: Way = Way { name: "milestone", starts: Starts::StartWork { way: "milestone" } };
 /// A chat.
 pub const CHAT: Way = Way { name: "chat", starts: Starts::StartChat };
 
@@ -58,6 +62,7 @@ impl Ask {
         self
     }
 
+    /// Where the work goes into: a goal started under a milestone, which the milestone's `gathers` names the way of.
     #[must_use]
     pub fn into(mut self, task: u64) -> Self {
         self.into = Some(task);
@@ -68,10 +73,12 @@ impl Ask {
 impl D {
     /// Start work in a way, as `starting::start` does, and keep the asked files for its producers.
     pub fn work(&mut self, way: &Way, ask: Ask) -> u64 {
+        let under = ask.into.is_some();
         let key = self.next_key();
         let answer = match way.starts {
             Starts::StartWork { way: name } => {
-                let mut call = starting::call(Some(name.as_bytes()));
+                // Under a milestone, no way is named: the milestone's `gathers` chooses.
+                let mut call = starting::call(ask.into.is_none().then_some(name.as_bytes()));
                 call.words = ask.words;
                 call.into = ask.into;
                 if let Some(budget) = ask.budget {
@@ -92,7 +99,15 @@ impl D {
                 },
             ),
         };
-        let (task, _, _) = starting::started(answer, way.name.as_bytes());
+        // A goal under a milestone starts in the milestone's way, which the milestone's `gathers` chose.
+        let task = if under {
+            let engine::ApplicationAnswer::Work(forge::WorkOutcome::Started { task, .. }) = answer else {
+                panic!("start refused: {answer:?}")
+            };
+            task
+        } else {
+            starting::started(answer, way.name.as_bytes()).0
+        };
         self.files.insert(task, ask.files);
         task
     }

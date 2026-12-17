@@ -9,6 +9,7 @@ use std::sync::OnceLock;
 use temper_engine_domain as engine;
 use temper_engine_domain::{Key, Record};
 use temper_engine_domain_forge as forge_top;
+use temper_engine_domain_forge_change::{Delegate, Repair};
 use temper_engine_forge_world::{self as forge_world, translate};
 use temper_protocol_worker_wire::v1::{self, Record as _};
 
@@ -211,16 +212,23 @@ impl D {
         self.world.send(event);
     }
 
-    /// Commit the change's files on its base tip, push them, and finish with the change.
+    /// Commit the change's files on its base tip, push them, and finish with the change. A CI repair commits
+    /// `kit/<change>.fix` on the branch tip instead.
     pub(crate) fn implementer(&mut self, run: &engine::Assignment) {
         let tasks::Party::Task(change) = run.requester else {
             panic!("the producer of task {} has no change", run.task)
         };
-        let files = self.files.get(&change).cloned().filter(|files| !files.is_empty()).unwrap_or_else(|| {
-            vec![(format!("kit/{change}.md").into_bytes().into_boxed_slice(), b"added".as_slice().into())]
-        });
+        let row = self.world.store.change(change).expect("the producer's change");
+        // A repair of the change's CI commits its fix, whatever files the change was asked for.
+        let repair = matches!(row.delegate, Some((task, Delegate::Repair(Repair::Ci))) if task == run.task);
+        let files = if repair {
+            vec![(format!("kit/{change}.fix").into_bytes().into_boxed_slice(), b"fixed".as_slice().into())]
+        } else {
+            self.files.get(&change).cloned().filter(|files| !files.is_empty()).unwrap_or_else(|| {
+                vec![(format!("kit/{change}.md").into_bytes().into_boxed_slice(), b"added".as_slice().into())]
+            })
+        };
         let world = &mut self.world;
-        let row = world.store.change(change).expect("the producer's change");
         let item = &run.workspace.repositories[0];
         let branch = item.push.clone().expect("the producer's branch");
         let mut head = world
@@ -232,7 +240,12 @@ impl D {
             head = world.worker_commit(head, path, bytes);
         }
         world.worker_push((CHANNEL, run.task, run.attempt), item, &branch, head, 2);
-        let tasks::Contract::Change { connector, .. } = live(world, run.task).contract else {
+        self.finish_with_change(run);
+    }
+
+    /// Finish with the change, whatever was pushed: the change finds its branch as it is.
+    pub(crate) fn finish_with_change(&mut self, run: &engine::Assignment) {
+        let tasks::Contract::Change { connector, .. } = live(&self.world, run.task).contract else {
             panic!("the producer's change contract")
         };
         let result = tasks::TaskResult::Change {
