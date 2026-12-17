@@ -1,6 +1,6 @@
 # fast-focused: status
 
-2026-12-16. Where the design lags or departs from [fast-focused.md](fast-focused.md).
+2026-12-17. Where the design lags or departs from [fast-focused.md](fast-focused.md).
 
 - **Design lags:** 4.1: `skein/docs/design/testing/README.md`, 9 leaves the highs' merge open, and `Highs`' doc
   in `skein/testing/skein-heap/src/lib.rs` bounds the overcount of today's merge, not of a pass that frees a
@@ -11,6 +11,20 @@
 - **Design lags:** 3.2 and 4.8: `tools/tiers/layers.md`, 9.4 and `.config/nextest.toml`'s default filter leave
   temper's engine domain, client and one-process worlds out of the gate, keeping a list of named engine domain
   tests, the long playground tours among them.
+- **Not yet:** 4.3: `temper/docs/design/testing/checks.md`, 1's guides are not shown to hold: the engine
+  component's binary within 20 CPU s and each of its tests within 40 ms. Goal 41546 closed on 12-17 without
+  measuring the binary on main at 91a8ac2a5b: its last run could run nothing, and no change was cut to measure.
+  Its check counts against the goal's start were not taken either. Goal 41552 profiles and fixes each binary
+  still past its guide, this one among them. What 4.3 reached: the component's HTTP fixture reads a reply's
+  head, not every byte received, each turn; skein's forge setup splits its plans from their transport; the
+  setup tests for tokens, replace's and create's Forgejo cases, making, adoption, the local handover, admin,
+  reachable's Forgejo cases and the bound webhook play their plans instead of scripting a forge over HTTP. In
+  the last batch, 38 comparable tests went from 3.29 s to 1.90 s in one process, and none of its 39 was
+  removed. The user named five duplicate tests to drop and four token refusals to merge into one table on
+  12-17. Left: the GitHub setup tests, the lifecycle tests and setup's takeover stories, which still script a
+  forge; the owner's sign-in over HTTP in fixtures; the shared per-test engine startup; the other areas
+  (limit settings, stop); and `temper-service`'s and `temper-worker-service`'s tests. The tests still driving
+  HTTP are counted in `temper/docs/design/testing/checks.status.md`.
 - **Design lags:** 4.4: `temper/docs/design/client/view.md`, 1 has each view own its phrasebook; a copy made
   cheaper keeps it, and sharing words between views would change it, the view's owner's call.
 - **Design lags:** 4.7: `temper/docs/design/protocol/setup/playground-laying.md`, 6 checks the laying by laying
