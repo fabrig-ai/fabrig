@@ -7857,6 +7857,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "temper-engine-kit"
+version = "0.1.1"
+dependencies = [
+ "jig-domain-contract",
+ "jig-domain-core",
+ "jig-domain-people",
+ "skein-lib",
+ "temper-engine-domain",
+ "temper-engine-domain-world",
+ "temper-engine-service-vocabulary",
+]
+
+[[package]]
+name = "temper-engine-kit-world"
+version = "0.1.1"
+dependencies = [
+ "jig-domain-core",
+ "skein-fake-forge-domain",
+ "temper-engine-domain-world",
+ "temper-engine-kit",
+]
+
+[[package]]
 name = "temper-engine-protocol-forge-world"
 version = "0.1.1"
 dependencies = [
