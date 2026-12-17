@@ -4,8 +4,8 @@ use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, FrontFault};
 use skein_fake_person::{Face, Find, Found, Step, TreeFace};
 use skein_lib::Duration;
-use std::fmt::Write as _;
 use skein_ui::{Act, NodeId, Role};
+use std::fmt::Write as _;
 use temper_client_domain::{Address, pages::builders::Read};
 use temper_client_world::fixtures as f;
 
