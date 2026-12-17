@@ -8,5 +8,6 @@
 
 extern crate alloc;
 
+pub mod github;
 pub mod links;
 pub mod runs;

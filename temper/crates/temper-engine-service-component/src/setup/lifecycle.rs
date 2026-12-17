@@ -6,13 +6,14 @@ use jig_protocol_store::{SecretOwner, Secrets};
 use skein_forge_connection as connection;
 use skein_forge_setup::{host, reconcile};
 use skein_lib::List;
-use skein_lib::{Map, Secret, Token};
+use skein_lib::{Map, Queue, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
 use temper_protocol_records::{self as records, Item};
 use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record;
 
+use temper_engine_domain_forge_setup::github;
 pub(super) use temper_engine_domain_forge_setup::runs::{Kind, kind};
 /// What a run carries beside its forge, kind and origin, which the coordinator keeps.
 #[derive(Debug)]
@@ -313,26 +314,17 @@ pub(super) enum Purpose {
     Admin(Token),
     Deleted(u16),
 }
-/// The App's kept mark and account identify the person (temper/docs/design/protocol/setup/github.md, 2).
-fn app_answer(
-    engine: &crate::engine::Engine,
-    forge: u16,
-    owner: Option<&skein_forge::github::document::AppOwner>,
-) -> domain::PersonAnswer {
-    let Some(rows) = engine.forge_records.rows.forge(forge) else { return domain::PersonAnswer::NotTheirs };
-    let Ok(id) = rows.get(Item::AppId) else { return domain::PersonAnswer::NotTheirs };
-    let Ok(made) = rows.get(Item::AppMade) else { return domain::PersonAnswer::NotTheirs };
-    if skein_forge_setup::item::app_id(id).is_none() || skein_forge_setup::item::app_made(made).is_none() || made != id
-    {
-        return domain::PersonAnswer::NotTheirs;
-    }
-    let Some(owner) = owner else { return domain::PersonAnswer::NotTheirs };
-    match owner.kind {
-        skein_forge::github::document::Account::User => domain::PersonAnswer::Is(owner.id),
-        skein_forge::github::document::Account::Organization => domain::PersonAnswer::NotTheirs,
-    }
+/// Whether the App's kept id and made mark are both valid and equal (temper/docs/design/protocol/setup/github.md, 2).
+fn app_mark(engine: &crate::engine::Engine, forge: u16) -> github::Mark {
+    let Some(rows) = engine.forge_records.rows.forge(forge) else { return github::Mark { kept: false } };
+    let (Ok(id), Ok(made)) = (rows.get(Item::AppId), rows.get(Item::AppMade)) else {
+        return github::Mark { kept: false };
+    };
+    let kept = skein_forge_setup::item::app_id(id).is_some()
+        && skein_forge_setup::item::app_made(made).is_some()
+        && made == id;
+    github::Mark { kept }
 }
-#[expect(clippy::too_many_lines, reason = "each setup plan completes through its own durable writes")]
 pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
     let Some(run) = engine.setup.runs.get(&token) else { return };
     let (forge, kind) = (run.forge, run.kind);
@@ -357,41 +349,13 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         reached(engine, token, outcome);
         return;
     }
-    let answer = match &outcome {
-        reconcile::Outcome::Person { id } => {
-            if kind == Kind::LocalReconcile {
-                Some(match id {
-                    Some(id) => domain::PersonAnswer::Is(id.get()),
-                    None => domain::PersonAnswer::Gone,
-                })
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Made { owner } => {
-            if kind == Kind::Convert {
-                Some(app_answer(engine, forge, owner.as_ref()))
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Lacking { owner, .. } => {
-            if kind == Kind::Paste || kind == Kind::Reconcile {
-                Some(app_answer(engine, forge, owner.as_ref()))
-            } else {
-                None
-            }
-        }
-        reconcile::Outcome::Nothing
-        | reconcile::Outcome::Manifest { .. }
-        | reconcile::Outcome::Install { .. }
-        | reconcile::Outcome::Identity { .. }
-        | reconcile::Outcome::WelcomeRepository(_)
-        | reconcile::Outcome::Reachable { .. }
-        | reconcile::Outcome::Copied { .. }
-        | reconcile::Outcome::Created { .. } => None,
-    };
-    if let Some(answer) = answer {
+    if kind == Kind::LocalReconcile
+        && let reconcile::Outcome::Person { id } = &outcome
+    {
+        let answer = match id {
+            Some(id) => domain::PersonAnswer::Is(id.get()),
+            None => domain::PersonAnswer::Gone,
+        };
         engine.events.push(root::Event::Forge(Box::new(domain::Event::PersonOf { forge, answer })));
     }
     if kind == Kind::LocalTakeOver {
@@ -432,28 +396,36 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
         keep_tokens(engine, token, None, login);
         return;
     }
-    if kind == Kind::Paste {
-        if let reconcile::Outcome::Lacking { lacking, .. } = &outcome
-            && !lacking.is_empty()
-        {
-            engine.notes.push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(lacking) });
+    let mut out = Queue::with_capacity(github::MOST);
+    github::done(kind, &outcome, app_mark(engine, forge), &mut out);
+    while let Some(effect) = out.pop() {
+        if !perform(engine, token, forge, effect) {
+            return;
         }
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::PasteOrigin(token));
-        return;
     }
-    if kind == Kind::Convert {
-        let Some(config) = configured(engine, forge) else { return };
-        let origin = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
-        keep(engine, forge, Item::Origin, &origin, Purpose::Origin(token));
-        return;
-    }
-    if kind == Kind::Accept || kind == Kind::Reconcile {
-        installations(engine, forge);
-    }
-    let outcome = match outcome {
-        reconcile::Outcome::Manifest { state, target, manifest } => {
+}
+/// Do one effect of what follows a GitHub run's outcome or kept origin; `false` stops the rest.
+fn perform(engine: &mut crate::engine::Engine, token: Token, forge: u16, effect: github::Effect) -> bool {
+    match effect {
+        github::Effect::Person(answer) => {
+            engine.events.push(root::Event::Forge(Box::new(domain::Event::PersonOf { forge, answer })));
+        }
+        github::Effect::Lacking(lacking) => {
+            engine
+                .notes
+                .push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(&lacking) });
+        }
+        github::Effect::KeepOrigin(origin) => {
+            let Some(config) = configured(engine, forge) else { return false };
+            let bytes = forge_records::origin(connection::settings::Kind::GitHub, &config.api).encode();
+            let purpose = match origin {
+                github::OriginFor::Convert => Purpose::Origin(token),
+                github::OriginFor::Paste => Purpose::PasteOrigin(token),
+            };
+            keep(engine, forge, Item::Origin, &bytes, purpose);
+        }
+        github::Effect::Installations => installations(engine, forge),
+        github::Effect::HoldPage { state, target, manifest } => {
             // The kit answers the form's parts; the page is temper's (skein/docs/design/forge/setup/github.md 1.1).
             let Some(page) = super::routes::form(&target, &manifest, engine.setup.env.limits.body_bytes) else {
                 let failure = reconcile::Failure {
@@ -463,32 +435,28 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
                     why: reconcile::Why::Unexpected,
                 };
                 stopped(engine, token, failure);
-                return;
+                return false;
             };
-            engine.setup.links.hold_page(engine.setup.env.now, forge, state.clone(), page);
-            root::SetupOutcome::Manifest { state }
+            engine.setup.links.hold_page(engine.setup.env.now, forge, state, page);
         }
-        reconcile::Outcome::Install { state, url } => root::SetupOutcome::Install { state, url },
-        reconcile::Outcome::Lacking { lacking, .. } => {
-            if !lacking.is_empty() {
-                engine
-                    .notes
-                    .push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(&lacking) });
-            }
-            root::SetupOutcome::Done
+        github::Effect::RunInstall => {
+            engine.setup.runs.get_mut(&token).expect("conversion waits on Origin").kind = Kind::Follow;
+            super::run_plan(engine, token, host::Plan::Install { forge });
         }
-        reconcile::Outcome::Made { .. } | reconcile::Outcome::Person { .. } | reconcile::Outcome::Nothing => {
-            root::SetupOutcome::Done
+        github::Effect::Finish(finished) => {
+            let outcome = match finished {
+                github::Finished::Done => root::SetupOutcome::Done,
+                github::Finished::Manifest { state } => root::SetupOutcome::Manifest { state },
+                github::Finished::Install { state, url } => root::SetupOutcome::Install { state, url },
+            };
+            finish(engine, token, root::SetupEnd::Done { forge, outcome });
         }
-        reconcile::Outcome::Identity { .. }
-        | reconcile::Outcome::WelcomeRepository(_)
-        | reconcile::Outcome::Reachable { .. }
-        | reconcile::Outcome::Copied { .. }
-        | reconcile::Outcome::Created { .. } => {
-            unreachable!("later plans are not staged")
-        }
-    };
-    finish(engine, token, root::SetupEnd::Done { forge, outcome });
+        github::Effect::Restore
+        | github::Effect::Ended
+        | github::Effect::AppRecorded(_)
+        | github::Effect::Connect => unreachable!("the end of a run is for `finish`"),
+    }
+    true
 }
 pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure: reconcile::Failure) {
     super::public::stopped(engine, token, &failure);
@@ -553,61 +521,38 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         Some(reason) => reason,
         None => failure_text(&failure),
     };
-    if run.kind == Kind::Convert && failure.why == reconcile::Why::Refused(404) {
-        reason = Box::from(
-            b"setup conversion refused (404): the App may exist on GitHub without temper holding its key".as_slice(),
-        );
-    }
-    if run.kind == Kind::Paste {
-        match failure.why {
-            reconcile::Why::KeyForm => {
-                reason = Box::from(b"The key isn't a GitHub App private key: paste its .pem file whole.".as_slice());
-            }
-            reconcile::Why::Refused(401) => {
-                reason =
-                    Box::from(b"GitHub refused the App's id and key (401): check both are the same App's.".as_slice());
-            }
-            reconcile::Why::Missing
-            | reconcile::Why::Refused(_)
-            | reconcile::Why::NotAdmin
-            | reconcile::Why::BotIsAdmin
-            | reconcile::Why::Unmarked
-            | reconcile::Why::OtherUser
-            | reconcile::Why::OtherApp
-            | reconcile::Why::Unknown
-            | reconcile::Why::Busy
-            | reconcile::Why::Crowded
-            | reconcile::Why::Down
-            | reconcile::Why::Unexpected
-            | reconcile::Why::Taken
-            | reconcile::Why::Empty
-            | reconcile::Why::TimedOut => {}
-        }
+    if let Some(words) = github::stop_words(run.kind, &failure) {
+        reason = Box::from(words);
     }
     finish(engine, token, root::SetupEnd::Stopped { forge: failure.forge, reason });
 }
 fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd) {
     let run = engine.setup.runs.remove(&token).expect("terminal setup run");
-    let follow = run.kind == Kind::Follow;
-    if run.kind == Kind::Convert {
-        state(engine, run.forge, run.extra.previous);
-    }
-    if run.internal {
-        match end {
-            root::SetupEnd::Stopped { forge, reason } => {
-                ended(engine, token, root::SetupEnd::Stopped { forge, reason });
+    let stopped = match end {
+        root::SetupEnd::Stopped { .. } => true,
+        root::SetupEnd::Done { .. } => false,
+    };
+    let mut out = Queue::with_capacity(github::MOST);
+    github::finished(run.kind, run.internal, stopped, &mut out);
+    let (mut end, mut previous) = (Some(end), Some(run.extra.previous));
+    while let Some(effect) = out.pop() {
+        match effect {
+            github::Effect::Restore => {
+                state(engine, run.forge, previous.take().expect("one restore per run"));
             }
-            root::SetupEnd::Done { .. } => {}
+            github::Effect::Ended => ended(engine, token, end.take().expect("one end per run")),
+            github::Effect::AppRecorded(app) => {
+                engine.events.push(root::Event::Forge(Box::new(domain::Event::AppRecorded { forge: run.forge, app })));
+            }
+            github::Effect::Connect => connect(engine, run.forge),
+            github::Effect::Person(_)
+            | github::Effect::Lacking(_)
+            | github::Effect::KeepOrigin(_)
+            | github::Effect::Installations
+            | github::Effect::HoldPage { .. }
+            | github::Effect::RunInstall
+            | github::Effect::Finish(_) => unreachable!("the end of a run is only for its caller"),
         }
-    } else {
-        ended(engine, token, end);
-    }
-    if follow {
-        engine.events.push(root::Event::Forge(Box::new(domain::Event::AppRecorded {
-            forge: run.forge,
-            app: domain::AppWay::Manifest,
-        })));
-        connect(engine, run.forge);
     }
 }
 pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
@@ -647,10 +592,7 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
             connect_local(engine, forge);
             finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
         }
-        Purpose::PasteOrigin(run) => {
-            let forge = engine.setup.runs.get(&run).expect("paste waits on Origin").forge;
-            finish(engine, run, root::SetupEnd::Done { forge, outcome: root::SetupOutcome::Done });
-        }
+        Purpose::PasteOrigin(run) => origin_kept(engine, run, github::OriginFor::Paste),
         Purpose::LocalOrigin(run) => {
             let active = engine.setup.runs.remove(&run).expect("reconcile waits for Origin Kept");
             if engine.domain.forge_ended(active.forge) {
@@ -671,15 +613,21 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
             engine.setup.down(host::Request::Answer { run, answer: host::Answer::Written });
         }
         Purpose::Host(run) => engine.setup.down(host::Request::Answer { run, answer: host::Answer::Written }),
-        Purpose::Origin(run) => {
-            let active = engine.setup.runs.get_mut(&run).expect("conversion waits on Origin");
-            active.kind = Kind::Follow;
-            let forge = active.forge;
-            super::run_plan(engine, run, host::Plan::Install { forge });
-        }
+        Purpose::Origin(run) => origin_kept(engine, run, github::OriginFor::Convert),
         Purpose::Deleted(forge) => {
             engine.setup.lifecycle.deleting.remove(&forge);
             installations(engine, forge);
+        }
+    }
+}
+fn origin_kept(engine: &mut crate::engine::Engine, run: Token, origin: github::OriginFor) {
+    let active = engine.setup.runs.get(&run).expect("a GitHub run waits on its Origin");
+    let (forge, kind) = (active.forge, active.kind);
+    let mut out = Queue::with_capacity(github::MOST);
+    github::kept(kind, origin, &mut out);
+    while let Some(effect) = out.pop() {
+        if !perform(engine, run, forge, effect) {
+            return;
         }
     }
 }
