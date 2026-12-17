@@ -1,6 +1,6 @@
 //! A stalled row holds its task and reaches its deciding holder
 //! (temper/docs/design/domain/forge/change/repairs.md; jig/docs/design/domain/tasks/proposals.md).
-use super::early_start::{active_without_producer, goal_world_with_report, make, observe_push, stop, stop_task};
+use super::early_start::{active_without_producer, goal_world_with_report, make, observe_push, stop};
 use super::questions::{next_producer, row};
 use super::*;
 use jig_domain_core::{documents, reads};
@@ -511,35 +511,6 @@ fn a_stalled_change_reaches_its_goals_live_run() {
         assert_eq!(world.assigned.len(), assigned, "running goal keeps its run");
         close(world, &goal);
     }
-}
-
-#[test]
-fn a_stalled_change_with_no_goal_reaches_its_persons_inbox() {
-    use temper_engine_domain_world::starting;
-    const WAY: &[u8] = b"headline = 'Change'\nstart = 'change'\n[tasks.change]\nexecutor = 'change'\ninto = 'base'\nproducer = 'build'\n[tasks.build]\nexecutor = { agent = 'builder' }\ncontract = 'change'\n";
-    let mut world = World::configured_limits(
-        true,
-        true,
-        true,
-        STEPS,
-        Gate::default(),
-        None,
-        goal_branch::with_goals(StoryLimits::default()),
-    );
-    goal_branch::method_room(&mut world);
-    let mut world = starting::method_world(
-        world,
-        &[(b".temper/ways.toml", b"offer = ['change']\n"), (b".temper/ways/change.toml", WAY), goal_branch::BUILDER],
-    );
-    host_change_owner(&mut world);
-    let mut call = starting::call(Some(b"change"));
-    call.words = b"Small fix".as_slice().into();
-    let task = starting::task(&mut world, 92, call, b"change");
-    let producer = next_producer(&mut world, task);
-    waiting(&mut world, task, &producer, true);
-    stall(&mut world, task);
-    person_inbox(&mut world, task);
-    stop_task(&mut world, task);
 }
 
 #[test]

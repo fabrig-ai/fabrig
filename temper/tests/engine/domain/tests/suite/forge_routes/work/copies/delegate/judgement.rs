@@ -88,6 +88,9 @@ fn dependency_question(
     (chat, question)
 }
 
+/// Kept beside the kit's `a_dependency_question_reaches_the_person_and_their_answer_lands_the_change`: this
+/// one's point is the copy chat (`decided` naming the question, the chat copy's states, the card record),
+/// where the port uses a goal.
 #[test]
 fn on_as_set_the_chat_asks_by_a_card_and_answers_its_builder() {
     let (mut world, first, change, builder) = change_walk();

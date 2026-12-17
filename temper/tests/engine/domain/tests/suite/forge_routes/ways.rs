@@ -42,21 +42,6 @@ const WAYS_PATH: &[u8] = b".temper/ways.toml";
 const WATCH: Token = Token::new(900);
 const HAND_PATH: &[u8] = b".temper/ways/change.toml";
 const SECOND_OPINION_PATH: &[u8] = b".temper/ways/second-opinion.toml";
-const SECOND_OPINION_DEFAULTS: &[u8] = br#"offer = ["second-opinion"]
-default = "second-opinion"
-[[defaults.sets]]
-name = "docs"
-patterns = ["docs/**"]
-[[defaults.rules]]
-sets = ["docs"]
-unless_only = true
-gates = ["safety"]
-[tasks.safety]
-executor = { agent = "safety" }
-contract = "verdict"
-lens = "data safety"
-advisory = true
-"#;
 // With no gate list, the change inherits the stock deployment review.
 const SECOND_OPINION: &[u8] = br#"headline = "Second opinion"
 start = "change"
@@ -70,7 +55,6 @@ contract = "change"
 const OFFER: &[u8] = b"offer = ['change', 'milestone']\ndefault = 'change'\n";
 const BUILD_WORDS: &[u8] = b"Build the examples as described in this project.";
 const REVIEW_WORDS: &[u8] = b"Review the examples against this project's requirements.";
-const SAFETY_WORDS: &[u8] = b"Review changes to how this project handles data.";
 const GOAL_WORDS: &[u8] = b"Plan the examples and delegate the updates.";
 
 #[test]
@@ -269,78 +253,6 @@ pub(super) fn watch_ways(world: &mut World) -> engine::ways::WaysDocument {
         assert_eq!(*watcher, WATCH);
         Some(document.clone())
     })
-}
-
-#[test]
-fn a_way_adds_an_advisory_second_opinion_unless_only_docs_change() {
-    let mut world = world();
-    let editor = home_editor(&mut world);
-    let build = charter(b"implementer", BUILD_WORDS);
-    let safety = charter(b"reviewer", SAFETY_WORDS);
-    land_method(
-        &mut world,
-        &editor,
-        101,
-        SECOND_OPINION_PATH,
-        &[
-            (b".temper/ways.toml", SECOND_OPINION_DEFAULTS),
-            (SECOND_OPINION_PATH, SECOND_OPINION),
-            (b".temper/charters/implementer.md", &build),
-            (b".temper/charters/safety.md", &safety),
-        ],
-    );
-    park_chat(&mut world, &editor);
-
-    let floor = floor_words(&world);
-    for (key, path, needs_safety) in [(102, b"src/example.rs".as_slice(), true), (103, b"docs/example.md", false)] {
-        let request = start_request(95_000, b"Improve the example");
-        let task = start(&mut world, key, request, b"second-opinion");
-        let producer = producer_for(&mut world, task);
-        let at = world.assigned.len();
-        let merges = world.merges;
-        produce(&mut world, task, &producer, &[(path, b"An improved example.\n")], raw::Check::Passed);
-
-        let review = reviewer(&mut world, task, at, &floor);
-        let row = change_row(&world, task);
-        let way = row.way_policy.as_ref().expect("recorded way policy");
-        let [stock, safety] = way.gates.as_ref() else { panic!("stock review and path-only safety") };
-        assert_eq!(stock.name.as_ref(), b"review");
-        assert_eq!(safety.name.as_ref(), b"safety");
-        assert_eq!(row.change.gates.len(), if needs_safety { 2 } else { 1 });
-        assert_eq!(row.change.gates[0].number, 1, "the stock review shares the floor gate");
-        assert_eq!(world.merges, merges, "the floor's approval is still required");
-        approve(&mut world, &review);
-
-        if needs_safety {
-            let gate = row.change.gates[1];
-            assert_eq!(way.gate(gate.number), Some(safety));
-            let run = reviewer(&mut world, task, at + 1, SAFETY_WORDS);
-            let words = &live_task(&world, run.task).spec.words;
-            assert!(words.split(|byte| *byte == b'\n').any(|line| line == b"Judge it by this lens: data safety"));
-            finish_run(
-                &mut world,
-                &run,
-                tasks::TaskResult::Verdict {
-                    raised: Box::new([]),
-                    code: 2,
-                    fields: Box::new([]),
-                    words: b"Please add a data retention check.".as_slice().into(),
-                },
-            );
-            until(&mut world, "the safety verdict recorded", |world| {
-                change_row(world, task)
-                    .verdicts
-                    .iter()
-                    .any(|report| report.number == gate.number && report.status == Status::Failed)
-                    .then_some(())
-            });
-        }
-        landed(&mut world, task);
-        assert_eq!(world.merges, merges + 1);
-        assert_eq!(change_row(&world, task).change.repairs, 0);
-        assert_eq!(world.assigned.len() - at, 1 + usize::from(needs_safety), "one floor review and no repairs");
-    }
-    world.close();
 }
 
 #[test]

@@ -110,6 +110,19 @@ impl Image {
     }
 }
 
+/// A quiet store's durable image and what the world keeps beside it (`Store::snapshot`).
+pub struct Snapshot {
+    stores: Stores,
+    shape: Layout,
+    models: Box<[engine::Model]>,
+    catalogue: Option<Box<[jig_domain_core::settings::ModelName]>>,
+    rows: BTreeMap<Key, Record>,
+    evidence: evidence::Evidence,
+    verify_connector_evidence: bool,
+    record_wall: Wall,
+    page_delay: u32,
+}
+
 // Only the live world's typed readback needs its writes after translation.
 // The memory component settles one synchronous commit at a time.
 enum Mirror {
@@ -596,6 +609,43 @@ impl Store {
         fresh.page_delay = self.page_delay;
         fresh
     }
+    /// The durable store as it is, kept to open any number of independent copies of it, on any thread.
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        assert!(self.directory.is_none(), "a snapshot is of memory stores");
+        let stores = self.component.as_ref().expect("live component").fork_memory().expect("world memory stores");
+        Snapshot {
+            stores,
+            shape: self.shape.clone(),
+            models: self.models.clone(),
+            catalogue: self.catalogue.clone(),
+            rows: self.rows.clone(),
+            evidence: self.evidence.borrow().clone(),
+            verify_connector_evidence: self.verify_connector_evidence,
+            record_wall: self.record_wall,
+            page_delay: self.page_delay,
+        }
+    }
+
+    /// An independent copy of the snapshot's store, as `fork` makes one.
+    #[must_use]
+    pub fn from_snapshot(snapshot: &Snapshot) -> Store {
+        let limits = snapshot.shape.checked.limits();
+        let backing = BackingImage::Memory(Stores {
+            store: snapshot.stores.store.fork_memory(&limits.store).expect("a memory store"),
+            secrets: snapshot.stores.secrets.fork_memory(&limits.secrets).expect("a memory store"),
+        });
+        let mut fresh = Self::empty(snapshot.shape.clone(), snapshot.models.clone());
+        fresh.catalogue.clone_from(&snapshot.catalogue);
+        fresh.rows.clone_from(&snapshot.rows);
+        fresh.evidence = RefCell::new(snapshot.evidence.clone());
+        fresh.verify_connector_evidence = snapshot.verify_connector_evidence;
+        fresh.record_wall = snapshot.record_wall;
+        fresh.open_image(backing);
+        fresh.page_delay = snapshot.page_delay;
+        fresh
+    }
+
     pub(crate) fn image(&self) -> Image {
         Image {
             backing: self.fork_backing(),

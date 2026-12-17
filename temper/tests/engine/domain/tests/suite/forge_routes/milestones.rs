@@ -306,6 +306,8 @@ fn a_changes_goal_words_keep_the_first_draft_trimmed_and_fit_at_utf8_boundaries(
     world.close();
 }
 
+/// Kept beside the kit's `a_milestones_dependent_goal_starts_when_the_first_ends`: this one's point is
+/// starting at the first goal's landing with the tiers silent (wait = Landed), which the port drops with its tiers.
 #[test]
 fn a_milestones_dependent_goal_starts_when_the_first_ends_at_its_landing() {
     use temper_engine_domain_world::tier_runs::{self, LANDING_TICKS, Tier, task, tier, until};

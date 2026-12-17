@@ -1,24 +1,63 @@
-//! A ready deployment, built once per thread and reopened per test, with the quiet-point checks off.
+//! A ready deployment, built once per process and reopened per test, with the quiet-point checks off.
 //! Dedicated tests turn the checks on (skein/docs/foundation/testing-strategy.md, 1): a kit test spends
 //! its time on the story it tells, not on inspecting every quiet point again.
-use jig_domain_contract::ops::{Act, Actor, Op};
+use jig_domain_contract::ops::{Act as Acting, Actor, Op};
 use jig_domain_contract::parts::{Ending, ResultValue};
-use jig_domain_contract::settings::Budgets;
-use jig_domain_core::documents::{Document, PhaseLine};
-use jig_domain_core::reads::{Answer, Read};
+use jig_domain_core::documents::{Document, PhaseLine, QueryOrder, TaskQuery};
+use jig_domain_core::reads::{Answer, EndedGroup, EndedValue, Read};
 use jig_domain_people as people;
-use skein_lib::{ReplyTo, Token};
+use skein_fake_forge_domain::api as raw;
+pub use skein_lib::Duration;
+use skein_lib::{List, ReplyTo, Token};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::sync::OnceLock;
 use temper_engine_domain as engine;
-use temper_engine_domain_world::forge_routes::{StoryLimits, World, box_limits};
+use temper_engine_domain::{Key, Record};
+use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box_limits};
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
+mod agents;
+mod ci;
+mod palette;
+mod script;
+
+pub use jig_domain_contract::settings::Budgets;
+pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
+pub use raw::Pull;
+pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
+
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
+/// Times a quiet deployment may skip to its next timer before the kit gives up.
+const SKIPS: u32 = 100;
+/// How far ahead, in fake time, a quiet deployment's next timer is still waited for.
+const WAIT: Duration = Duration::from_secs(15 * 60);
+/// The scripted worker's channel.
+pub(crate) const CHANNEL: Token = Token::new(7);
 
 /// A deployment's world, ready for a story: the owner signed in, the budgets off, the root quiet.
 pub struct D {
     world: World,
+    agents: agents::Agents,
+    /// The files asked of each task's producers.
+    files: BTreeMap<u64, Vec<palette::File>>,
+    /// The branch heads CI has looked at.
+    judged: BTreeSet<u64>,
+    key: u8,
+    /// The most a run may spend, as the worker's bounds say.
+    spend: u64,
+    /// What the next matching runs are told to do, in the order they were told.
+    script: Vec<(Who, Act)>,
+    /// The questions the scripted runs asked.
+    asked: Vec<Asked>,
+    /// The tasks whose next heads CI fails, and how many.
+    failing: Vec<(u64, u32)>,
+    /// The heads CI failed.
+    failed: Vec<u64>,
+    /// The stock role a project charter acts by, as (charter, role).
+    roles: Vec<(&'static str, &'static str)>,
 }
 
 /// A task as its page shows it.
@@ -27,55 +66,120 @@ pub struct TaskView {
     pub phase: PhaseLine,
     /// The words of its result, once it has one.
     pub result: Option<Box<[u8]>>,
+    /// Whether it ended done, as against failed or cancelled.
+    pub done: bool,
     pub spent: u64,
     pub budget: u64,
     /// The document's budget line: what is left of the budget.
     pub left: u64,
     /// The words of its hold, when it is held.
     pub hold: Option<Box<[u8]>>,
+    /// The name of the recipe it was made from, as the page shows it: a landing's is not a change's.
+    pub recipe: Option<Box<[u8]>>,
+    /// The project charter an agent task is bound to, as its page shows it.
+    pub agent: Option<Box<[u8]>>,
 }
 
-thread_local! {
-    // `Store` is not `Sync`, so the ready world is one per thread.
-    static READY: World = ready();
+/// What a process builds once: the ready world's snapshot and its owner's sign-in.
+struct Ready {
+    snapshot: Snapshot,
+    signed_in: u64,
+    /// The most a run may spend, as a worker's bounds say.
+    spend: u64,
 }
 
-fn ready() -> World {
-    let timing = StoryLimits {
+static READY: OnceLock<Ready> = OnceLock::new();
+
+/// The limits a ready deployment is built with.
+fn timing() -> StoryLimits {
+    StoryLimits {
         land_job: true,
+        omit_landing_fixture: true,
+        landing_deployment: Some(Box::new([])),
         forge_branches: Some(64),
         forge_commits: Some(512),
         forge_files: Some(128),
         forge_statuses: Some(64),
         ..StoryLimits::default()
-    };
-    let mut world =
-        World::configured_stock_limits_with(&starting::stock_defaults(), &stock::box_model(), &box_limits(), timing);
-    world.quiet_checks(false);
-    let mut ready = D { world: starting::adopted(world) };
-    ready.run_until_quiet();
-    ready.world
+    }
 }
 
-/// A deployment of its own: a fork of the ready one, with its worker connected and its owner signed in.
+fn ready() -> Ready {
+    ready_with(timing())
+}
+
+fn ready_with(timing: StoryLimits) -> Ready {
+    let defaults = starting::stock_defaults();
+    let spend = defaults.rules.maximum_run_spend;
+    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
+    world.quiet_checks(false);
+    let mut ready = D::over(starting::adopted(world));
+    ready.run_until_quiet();
+    ready.world.sign_in();
+    ready.budgets_off();
+    ready.run_until_quiet();
+    let signed_in = ready.world.signed_in.expect("deployment owner signed in");
+    Ready { snapshot: ready.world.snapshot(), signed_in, spend }
+}
+
+/// A deployment of its own, from the process's ready one: its worker connected and its owner signed in.
 #[must_use]
 pub fn deploy() -> D {
-    let mut d = D { world: READY.with(World::fork) };
-    d.world.quiet_checks(false);
-    // A fork starts with empty captures; the work calls a test makes record their answers.
-    d.world.work_answers = Some(Vec::new());
-    d.world.send(protocol::hello_with_jobs(
-        Token::new(7),
-        0,
-        2,
-        protocol::bounds(),
-        Box::new([]),
-        Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]),
-    ));
-    d.world.sign_in();
-    d.budgets_off();
+    open(READY.get_or_init(ready))
+}
+
+/// A deployment of its own from a ready world built here with the limits `limits` changes, not cached: only
+/// a test about a bound needs one.
+#[must_use]
+pub fn deploy_with(limits: impl FnOnce(&mut StoryLimits)) -> D {
+    let mut timing = timing();
+    limits(&mut timing);
+    open(&ready_with(timing))
+}
+
+/// A deployment of its own whose quiet-point checks are on, and whose `close` runs the restart oracle.
+#[must_use]
+pub fn deploy_checked() -> D {
+    let mut d = deploy();
+    d.world.quiet_checks(true);
+    d
+}
+
+fn open(ready: &Ready) -> D {
+    let mut world = World::from_snapshot(&ready.snapshot);
+    world.quiet_checks(false);
+    // A snapshot starts with empty captures; the work calls a test makes record their answers.
+    world.work_answers = Some(Vec::new());
+    // The cold root still knows the owner's session, which the store kept.
+    world.signed_in = Some(ready.signed_in);
+    hello(&mut world, ready.spend);
+    let mut d = D::over(world);
+    d.spend = ready.spend;
     d.run_until_quiet();
     d
+}
+
+/// A worker with room for eight runs, bounds as a goal's and the jobs the stock sends it.
+fn hello(world: &mut World, spend: u64) {
+    let model = stock::box_model();
+    let jobs = Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]);
+    let mut event = protocol::hello_at(CHANNEL, 0, 8, Box::new([]));
+    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
+    else {
+        panic!("hello")
+    };
+    hello.bounds.turns = 800;
+    hello.bounds.time = Duration::from_secs(28_800);
+    hello.bounds.spend = spend;
+    hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    hello.bounds.inbox = world.env.limits.tasks.run_inbox;
+    hello.bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
+        endpoint: model.endpoint,
+        window: model.window,
+        output: model.output,
+    }]);
+    hello.jobs = jobs;
+    world.send(event);
 }
 
 impl D {
@@ -84,35 +188,236 @@ impl D {
         &mut self.world
     }
 
-    /// Tick until two quiet ticks in a row: the root parked, nothing queued, the store idle, no forge call out.
+    fn over(world: World) -> D {
+        let mut d = D {
+            world,
+            agents: agents::Agents::default(),
+            files: BTreeMap::new(),
+            judged: BTreeSet::new(),
+            key: 100,
+            spend: 0,
+            script: Vec::new(),
+            asked: Vec::new(),
+            failing: Vec::new(),
+            failed: Vec::new(),
+            roles: Vec::new(),
+        };
+        d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
+        d
+    }
+
+    /// A key for the next application, unused by the others.
+    pub(crate) fn next_key(&mut self) -> u8 {
+        self.key = self.key.checked_add(1).expect("a deployment starts at most 150 works");
+        self.key
+    }
+
+    /// Tick, and act on the runs and jobs the world hands out and the heads CI has not seen, until nothing is left:
+    /// the root parked, nothing queued, the store idle, no forge call out. Once the work has moved, a quiet
+    /// deployment whose next timer is within fifteen fake minutes of the last move skips to it and goes on; the
+    /// deployment's own recurring timers move nothing and so end the wait.
     pub fn run_until_quiet(&mut self) {
-        let mut quiet = 0;
+        self.drive(&mut |_| false);
+    }
+
+    /// Like `run_until_quiet`, but checks `done` before each tick and once more when the deployment goes quiet,
+    /// and stops as soon as it holds. Panics naming `what` if the deployment goes quiet first.
+    pub fn run_until(&mut self, what: &str, mut done: impl FnMut(&mut D) -> bool) {
+        let reached = self.drive(&mut done);
+        assert!(reached, "{}", self.waiting(&format!("went quiet before {what}")));
+    }
+
+    /// Let fake time pass, acting on the runs, jobs and heads as it goes. A stretch with nothing due is skipped
+    /// to the next timer; the deployment then gets a few ticks more to settle what the time brought.
+    pub fn pass(&mut self, time: Duration) {
+        let end = self.world.env.now.saturating_add(time);
+        let interval = self.world.tick_interval.as_nanos().max(1);
+        for _ in 0..TICKS * 10 {
+            let now = self.world.env.now;
+            if now >= end {
+                break;
+            }
+            let idle = self.idle();
+            let ticks = if idle {
+                let due = self.world.next_due().map_or(end, |due| due.min(end));
+                (due.as_nanos().saturating_sub(now.as_nanos()) / interval).clamp(1, u64::from(u32::MAX))
+            } else {
+                1
+            };
+            self.world.advance_ticks(u32::try_from(ticks).expect("bounded"));
+            self.act();
+            self.pass_ci();
+        }
+        assert!(self.world.env.now >= end, "{}", self.waiting("did not pass the time asked"));
         for _ in 0..TICKS {
             self.world.tick();
-            let world = &self.world;
-            if world.root.quiescent()
-                && world.events.is_empty()
-                && world.immediate.is_empty()
-                && world.store.idle()
-                && world.pending.is_empty()
-            {
+            let acted = self.act();
+            let judged = self.pass_ci();
+            if !acted && !judged && self.idle() {
+                return;
+            }
+        }
+        panic!("{}", self.waiting("did not settle after the time passed"));
+    }
+
+    /// Hold or release the landings, as the operator's setting does.
+    pub fn hold_landings(&mut self, held: bool) {
+        if held {
+            self.world.root.hold_landings(true);
+        } else {
+            self.world.release_landings();
+            let change = skein_forge::api::Change::Branch(b"main".as_slice().into());
+            let hint = skein_forge::api::Hint { repository: temper_engine_forge_world::REPO, change, key: None };
+            self.world.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Hint { hint })));
+        }
+    }
+
+    /// Nothing is waiting to be done: the root parked, nothing queued, the store idle, no forge call out.
+    fn idle(&self) -> bool {
+        let world = &self.world;
+        world.root.quiescent()
+            && world.events.is_empty()
+            && world.immediate.is_empty()
+            && world.store.idle()
+            && world.pending.is_empty()
+    }
+
+    /// The loop of `run_until_quiet` and `run_until`: true when `done` held, false when the deployment went quiet.
+    fn drive(&mut self, done: &mut dyn FnMut(&mut D) -> bool) -> bool {
+        let mut quiet = 0;
+        let mut skips = 0;
+        let mut skipped = false;
+        let mut moved = None;
+        let mut seen = self.progress();
+        for _ in 0..TICKS {
+            if done(self) {
+                return true;
+            }
+            self.world.tick();
+            let acted = self.act();
+            let judged = self.pass_ci();
+            if acted || judged {
+                moved = Some(self.world.env.now);
+            }
+            if !acted && !judged && self.idle() {
                 quiet += 1;
-                if quiet == 2 {
-                    return;
+                if quiet < 2 {
+                    continue;
                 }
+                let now = self.world.env.now;
+                let progress = self.progress();
+                if progress != seen {
+                    seen = progress;
+                    moved = Some(now);
+                } else if skipped {
+                    // The skip moved nothing: a recurring timer, not work.
+                    return done(self);
+                }
+                let Some(moved) = moved else { return done(self) };
+                let Some(due) = self.world.next_due() else { return done(self) };
+                if due.as_nanos().saturating_sub(moved.as_nanos()) > WAIT.as_nanos() {
+                    return done(self);
+                }
+                skips += 1;
+                skipped = true;
+                assert!(skips <= SKIPS, "{}", self.waiting("skipped to the next timer too often"));
+                let interval = self.world.tick_interval.as_nanos().max(1);
+                let ticks = (due.as_nanos().saturating_sub(now.as_nanos()) / interval + 2).min(u64::from(u32::MAX));
+                self.world.advance_ticks(u32::try_from(ticks).expect("bounded"));
+                quiet = 0;
             } else {
                 quiet = 0;
             }
         }
+        panic!("{}", self.waiting(&format!("did not go quiet in {TICKS} ticks")));
+    }
+
+    /// What the work has done so far: runs handed out, forge writes made, heads judged, tasks ended.
+    fn progress(&self) -> (usize, usize, usize, usize) {
+        let ended = self
+            .world
+            .store
+            .rows
+            .keys()
+            .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Ended(_)))))
+            .count();
+        (self.world.assigned.len(), self.world.writes.len(), self.judged.len(), ended)
+    }
+
+    /// What the deployment waits for, in words: its timers and its live tasks.
+    fn waiting(&mut self, why: &str) -> String {
+        let due = self.world.next_due();
         let world = &self.world;
-        panic!(
-            "the deployment did not go quiet in {TICKS} ticks: quiescent={} events={} immediate={:?} store_idle={} forge_calls_pending={:?}",
+        let mut live = String::new();
+        for record in world.store.rows.values() {
+            if let Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(row))) = record {
+                let change = world.store.change(row.number).map(|change| format!(" {:?}", change.change.state));
+                let _ = write!(live, "\n  task {} {:?}{}", row.number, row.phase, change.unwrap_or_default());
+            }
+        }
+        format!(
+            "the deployment {why}: quiescent={} events={} immediate={:?} store_idle={} forge_calls_pending={:?} jobs={} next_due={due:?} now={:?}; live tasks:{live}",
             world.root.quiescent(),
             world.events.len(),
             world.immediate,
             world.store.idle(),
             world.pending,
-        );
+            world.jobs.len(),
+            world.env.now,
+        )
+    }
+
+    /// Close the deployment as the restart oracle does: a cold root over its store and forge must find what this
+    /// one has. Panics naming what differs.
+    pub fn close(mut self) {
+        self.world.close();
+    }
+
+    /// Commit files under `.temper/` on main, as the owner does, and wait for the project's home read of them:
+    /// a way, its charters, the offers. They are committed one after the other and read together.
+    pub fn add_way(&mut self, files: &[(&[u8], &[u8])]) {
+        // A home with no method has no watch on its main, so nothing reads the files by itself; a restart does,
+        // as it reads every home. The restarted root has lost the worker's link and the owner's session.
+        let world = &mut self.world;
+        for (_, body) in files {
+            let room = u32::try_from(body.len()).expect("a bounded file");
+            let limits = &mut world.fake_env.limits.limits;
+            limits.content_bytes = limits.content_bytes.max(room);
+        }
+        starting::publish(world, files, false);
+        hello(world, self.spend);
+        self.run_until_quiet();
+    }
+
+    /// A file of a branch of the home repository, as the tip has it.
+    #[must_use]
+    pub fn file(&self, branch: &[u8], path: &[u8]) -> Option<Box<[u8]>> {
+        let tip = self.tip(branch)?;
+        self.world.fake.object(tip)?.tree.get(path).cloned()
+    }
+
+    /// The home repository's pulls, in the order they were opened. Issues share their numbers, so the scan
+    /// goes on past a number that is no pull, and stops after a run of eight.
+    #[must_use]
+    pub fn pulls(&self) -> Vec<Pull> {
+        let mut pulls = Vec::new();
+        let mut missing = 0;
+        for number in 1.. {
+            match self.world.fake.inspect(&self.world.fake_env.limits, b"org/repo", &raw::Read::Pull { number }) {
+                Ok(raw::Answer::Pull(pull)) => {
+                    pulls.push(pull);
+                    missing = 0;
+                }
+                Err(raw::Error::Missing(_)) => {
+                    missing += 1;
+                    if missing == 8 {
+                        break;
+                    }
+                }
+                other => panic!("pull {number}: {other:?}"),
+            }
+        }
+        pulls
     }
 
     /// The commit a branch of the home repository (`org/repo`) points at.
@@ -123,13 +428,23 @@ impl D {
 
     /// A task, read through the root as its page shows it.
     pub fn task(&mut self, task: u64) -> TaskView {
-        let Answer::Document(document) = self.world.party_read(Read::Task { task }) else {
-            panic!("no page for task {task}");
+        let page = match self.world.party_read(Read::Task { task }) {
+            Answer::Document(document) => {
+                let Document::Task(page) = *document else { panic!("task {task}'s read is not a task page") };
+                page
+            }
+            Answer::Ended(ended) => {
+                let EndedValue::Task { document, .. } = ended.value else {
+                    panic!("task {task}'s ending is not a task")
+                };
+                document
+            }
+            other => panic!("no page for task {task}: {other:?}"),
         };
-        let Document::Task(page) = *document else { panic!("task {task}'s read is not a task page") };
         TaskView {
             phase: page.chip.phase.clone(),
             result: page.result.as_ref().map(ending_words),
+            done: matches!(page.result, Some(Ending::Done(_))),
             spent: page.budget.numbers.spent,
             budget: page.budget.numbers.budget,
             left: page.budget.left,
@@ -137,14 +452,20 @@ impl D {
                 .hold
                 .as_ref()
                 .map(|hold| hold.words.as_ref().map_or_else(Box::default, |words| words.bytes.clone())),
+            recipe: page.recipe.clone(),
+            agent: page.chip.details.scope.clone(),
         }
     }
 
     fn budgets_off(&mut self) {
-        let budgets = Budgets::Off;
-        let key = 1;
+        self.budgets(Budgets::Off);
+    }
+
+    /// Set the deployment's budgets, as its owner does, and wait for the outcome.
+    pub fn budgets(&mut self, budgets: Budgets) {
+        let key = self.next_key();
         self.world.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(Act::one(
+            act: Box::new(Acting::one(
                 Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(key))),
                     sign_in: self.world.signed_in.expect("deployment owner signed in"),
@@ -162,6 +483,35 @@ impl D {
             self.world.web_replies.last(),
             Some(&people::Reply::Outcome(people::Outcome::BudgetsSet { budgets }))
         );
+    }
+
+    /// The task's delegates, live and ended, as the task tree shows them: a read of the project's tasks whose
+    /// parent is the task, in task order.
+    pub fn children(&mut self, task: u64) -> Vec<u64> {
+        let query = TaskQuery {
+            project: Some(1),
+            requester: None,
+            root: None,
+            parent: Some(task),
+            label: None,
+            phase: None,
+            executor: None,
+            tracked: None,
+            work_roots: false,
+            order: QueryOrder::Number,
+            parts: List::from_boxed(Box::new([])),
+        };
+        let Answer::Tasks(page) = self.world.party_read(Read::Tasks { query, live: None, ended: None }) else {
+            panic!("task {task}'s tree is no task page")
+        };
+        assert!(page.live_next.is_none(), "task {task}'s live delegates fit a page");
+        let mut children: Vec<u64> = page.live.iter().map(|line| line.chip.number).collect();
+        if let EndedGroup::Rows { rows, next, cut } = &page.ended {
+            assert!(next.is_none() && !cut, "task {task}'s ended delegates fit a page");
+            children.extend(rows.iter().map(|line| line.chip.number));
+        }
+        children.sort_unstable();
+        children
     }
 }
 

@@ -7862,11 +7862,21 @@ version = "0.1.1"
 dependencies = [
  "jig-domain-contract",
  "jig-domain-core",
+ "jig-domain-host",
+ "jig-domain-link",
  "jig-domain-people",
+ "jig-domain-tasks",
+ "skein-fake-forge-domain",
+ "skein-forge",
  "skein-lib",
  "temper-engine-domain",
+ "temper-engine-domain-forge",
+ "temper-engine-domain-forge-change",
  "temper-engine-domain-world",
+ "temper-engine-forge-world",
  "temper-engine-service-vocabulary",
+ "temper-protocol-reaches",
+ "temper-protocol-worker-wire",
 ]
 
 [[package]]
