@@ -216,11 +216,11 @@ fn a_delegate_with_nothing_left_is_funded_only_with_budgets_off() {
         seed.budget = 50;
         let child = member(&world, PROCEDURE, b"the application's own delegate");
         let made = seed.delegate(parent, context, CONNECTOR, CODE, child.spec, child.contract, budgets);
-        let spend = made.map(|up| {
+        let funded = made.map(|up| {
             let jig::procedures::Up::MakeApplicationDelegate { batch, .. } = up else { panic!("one seeded delegate") };
             batch[0].authority.budget.spend
         });
-        assert_eq!(spend, want, "{budgets:?}");
+        assert_eq!(funded, want, "{budgets:?}");
     }
 }
 

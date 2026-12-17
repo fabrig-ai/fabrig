@@ -254,6 +254,7 @@ pub fn prepare(
     Ok(context.clone())
 }
 
+#[expect(clippy::too_many_arguments, reason = "the draft binds the target, commit, seed and current enforcement")]
 pub fn draft(
     forge: &forge::Domain,
     connector: u16,

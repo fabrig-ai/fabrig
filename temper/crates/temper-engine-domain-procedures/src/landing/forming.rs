@@ -264,6 +264,7 @@ pub fn seeded(
     Some(Seeded { row, names: names.into_boxed(), take, make })
 }
 
+#[expect(clippy::too_many_arguments, reason = "the seed binds the goal's delegate, holdings and current enforcement")]
 fn goal_delegate(
     seed: procedures::RepairSeed,
     context: &procedures::DelegationContext,
@@ -324,7 +325,7 @@ pub fn refused(
     } else {
         None
     };
-    let mut hold = None;
+    let mut members_hold = None;
     if held {
         let mut changes = List::with_capacity(env.limits.forge.landing_members);
         for member in &row.landing.members {
@@ -339,10 +340,10 @@ pub fn refused(
             b" not formed: its goal refused its make: ",
             words,
         ]);
-        hold = Some(forge::Event::HoldRefusedMembers { changes: changes.into_boxed(), words });
+        members_hold = Some(forge::Event::HoldRefusedMembers { changes: changes.into_boxed(), words });
     }
     let event = forge::Event::TrainRefusal { repository, branch, cause: Some(cause) };
-    (event, hold, fact)
+    (event, members_hold, fact)
 }
 
 /// A direct landing made below its goal that jig refused for what only the goal's widening

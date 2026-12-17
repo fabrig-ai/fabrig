@@ -172,7 +172,7 @@ fn a_landing_refused_for_its_goals_funding_holds_its_members_at_once() {
     let change = ready_change(&mut world, &goal, 94, CHANGE, b"first");
     let numbers = live_task(&world, goal.task).numbers;
     amend_authority(&mut world, 76, goal.task, |authority| {
-        authority.spend = numbers.spent + numbers.spent_below + numbers.reserved
+        authority.spend = numbers.spent + numbers.spent_below + numbers.reserved;
     });
     world.release_landings();
     world.until(Until::Ready);
