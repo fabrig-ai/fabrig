@@ -1601,6 +1601,7 @@ default-filter = """
   binary_id(=temper-engine-domain-forge-change) |
   binary_id(=temper-engine-domain-forge-closer::step) |
   binary_id(=temper-engine-domain-forge-landing) |
+  binary_id(=temper-engine-domain-forge-setup::step) |
   binary_id(=temper-engine-domain-forge-tiers) |
   binary_id(=temper-engine-domain-ways::resolution) |
   binary_id(=temper-engine-domain-ways::suite) |

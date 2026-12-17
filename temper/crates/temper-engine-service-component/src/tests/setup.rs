@@ -225,7 +225,7 @@ fn pages_expire_on_their_done_clock_and_reload_does_not_consume_them() {
     assert!(service.setup_page(1, &state, Time::ZERO.saturating_add(Duration::from_secs(3))).is_none());
     service.engine.as_mut().expect("engine").env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
     advance(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.pages.is_empty());
+    assert_eq!(service.engine.as_ref().expect("engine").setup.links.counts().pages, 0);
     assert_eq!(service.engine.as_ref().expect("engine").setup.next_deadline(), None);
 }
 #[test]
@@ -409,11 +409,11 @@ fn the_face_settles_delayed_io_and_due_pages_without_waiting_for_future_deadline
     assert!(engine.setup.io.is_empty());
     assert!(engine.setup.above.is_empty());
     assert!(!face.wire.work_pending());
-    assert!(!engine.setup.pages.is_empty(), "future deadlines do not keep the face running");
+    assert!(engine.setup.links.counts().pages != 0, "future deadlines do not keep the face running");
 
     service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
     face.settle(&mut service);
-    assert!(service.engine.as_ref().unwrap().setup.pages.is_empty(), "due pages are expired");
+    assert_eq!(service.engine.as_ref().unwrap().setup.links.counts().pages, 0, "due pages are expired");
     face.reply_status(&mut service, b"403 Forbidden", b"");
     assert!(face.owner.is_none(), "the refused request closes before settling");
     let engine = service.engine.as_ref().unwrap();
@@ -532,7 +532,7 @@ fn draining_closes_the_host_and_waits_for_closed() {
     assert!(!service.engine.as_ref().expect("engine").setup.closed, "Closed waits for the live socket");
     face.turn(&mut service);
     assert!(service.engine.as_ref().expect("engine").setup.closed);
-    assert!(service.engine.as_ref().expect("engine").setup.pages.is_empty());
+    assert_eq!(service.engine.as_ref().expect("engine").setup.links.counts().pages, 0);
     assert_eq!(service.engine.as_ref().expect("engine").setup.next_deadline(), None);
 }
 fn tls_forges() -> (fixtures::ConfiguredEngine, List<crate::ForgeRuntime>) {
@@ -2107,10 +2107,10 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
         .public
         .insert(held, public::Caller::Install { forge: 1, request: Token::new(91), back: None })
         .unwrap();
-    engine.setup.held.push(Held { run: held, forge: 1, until: Time::ZERO });
+    engine.setup.links.hold_install(Time::ZERO, held, 1).unwrap();
     forget(engine, 1);
     assert!(engine.setup.public.is_empty());
-    assert!(engine.setup.held.is_empty());
+    assert_eq!(engine.setup.links.counts().installs, 0);
     assert!(!engine.setup.served.contains_key(&1));
     assert!(!engine.setup.lifecycle.reconcile.contains_key(&1));
     assert!(!engine.setup.lifecycle.installations.contains_key(&(1, 7)));

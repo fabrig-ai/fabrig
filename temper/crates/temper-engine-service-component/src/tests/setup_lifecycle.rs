@@ -1330,7 +1330,7 @@ fn setup_request_uses_and_removes_the_back_entry_without_accepting() {
     assert!(contains(peer.received(), b"GitHub sent a request, not an installation"));
     assert!(contains(peer.received(), b"<p>You can close this tab.</p></main>"));
     assert!(service.engine.as_ref().unwrap().setup.io.is_empty());
-    assert!(service.engine.as_ref().unwrap().setup.backs.is_empty());
+    assert_eq!(service.engine.as_ref().unwrap().setup.links.counts().returns, 0);
     assert_way_end(&mut service, Some(b"GitHub sent an organization member's request, not an installation"));
     let peer = visit(&mut service, b"GET", &target);
     status(&peer, b"410");
@@ -1508,42 +1508,13 @@ fn an_unused_manifest_expires_on_its_deadline_without_a_visit() {
     host.fire(&engine.setup.env, &mut engine.setup.above, &mut engine.setup.io);
     assert_eq!(host.next_deadline(), None);
     // The manifest page has its own deadline too; only the held state's deadline remains here.
-    assert!(engine.setup.pages.pop().is_some());
+    let mut ends = Queue::with_capacity(1);
+    engine.setup.links.expire(until, 0, &mut ends);
+    assert_eq!(engine.setup.links.counts().pages, 0);
     assert_eq!(engine.setup.next_deadline(), Some(until));
     assert!(engine.setup.work_pending(until));
     advance(engine);
     assert_way_end(&mut service, Some(b"the link to GitHub expired before it was finished"));
-}
-#[test]
-fn only_the_later_ways_expiry_reaches_the_row() {
-    let mut service = service(8, Duration::from_secs(3));
-    let _earlier = manifest_link(&mut service, None);
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(1));
-    let _later = manifest_link(&mut service, None);
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
-    advance(service.engine.as_mut().unwrap());
-    assert_way_end(&mut service, None);
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(4));
-    advance(service.engine.as_mut().unwrap());
-    assert_way_end(&mut service, Some(b"the link to GitHub expired before it was finished"));
-}
-#[test]
-fn an_earlier_way_expires_silently_after_the_later_install_succeeded() {
-    for later_at in [Duration::ZERO, Duration::from_secs(1)] {
-        let mut service = service(8, Duration::from_secs(3));
-        app(&mut service);
-        let _earlier = install_link(&mut service, None);
-        service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(later_at);
-        let later = install_link(&mut service, None);
-        let mut peer = visit(&mut service, b"GET", &setup_target(&later));
-        complete_accept(&mut service, &mut peer);
-        status(&peer, b"200");
-        assert_way_end(&mut service, None);
-        service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
-        advance(service.engine.as_mut().unwrap());
-        assert_way_end(&mut service, None);
-        assert!(service.engine.as_ref().unwrap().setup.backs.is_empty());
-    }
 }
 #[test]
 fn unknown_and_used_states_leave_the_rows_end_unchanged() {
@@ -1750,24 +1721,6 @@ fn a_setup_visit_for_a_busy_forge_waits_for_its_run_then_accepts() {
     status(&peer, b"303");
     assert!(contains(peer.received(), b"Location: /forges?from=manifest"));
 }
-#[test]
-fn a_setup_visit_held_past_the_states_life_is_ended() {
-    let mut service = service(8, Duration::from_secs(3));
-    app(&mut service);
-    let state = install_link(&mut service, None);
-    // The visit starts later than its state; its life still ends at the state's deadline.
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(1));
-    service.engine.as_mut().unwrap().setup.lifecycle.deleting.insert(1, ()).unwrap();
-    let mut peer = visit(&mut service, b"GET", &setup_target(&state));
-    assert!(peer.received().is_empty(), "the visit waits for the forge's run");
-    let until = service.engine.as_ref().unwrap().setup.next_deadline().unwrap();
-    assert_eq!(until, Time::ZERO.saturating_add(Duration::from_secs(3)));
-    service.engine.as_mut().unwrap().env.now = until;
-    service.engine.as_mut().unwrap().setup.lifecycle.deleting.remove(&1).unwrap();
-    pump_visit(&mut service, &mut peer);
-    status(&peer, b"410");
-    assert_way_end(&mut service, Some(b"temper was busy, and the link to GitHub ended"));
-}
 // The forge's one run, as the engine's own reconcile (internal) or a run a person asked.
 fn running(service: &mut crate::Service, internal: bool) -> Token {
     let token = Token::new(99);
@@ -1797,24 +1750,6 @@ fn install_answer(service: &mut crate::Service) -> Option<(domain::InstallAnswer
     found
 }
 #[test]
-fn an_install_during_the_engines_own_run_answers_its_link_once_the_run_ends() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    let reconcile = running(&mut service, true);
-    public::install(service.engine.as_mut().unwrap(), 1, Token::new(91), None);
-    for _ in 0_u32..8 {
-        advance(service.engine.as_mut().unwrap());
-    }
-    assert_eq!(install_answer(&mut service), None, "the Install waits for the engine's run");
-    assert_eq!(service.engine.as_ref().unwrap().setup.held.len(), 1);
-    assert!(!service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
-    service.engine.as_mut().unwrap().setup.runs.remove(&reconcile).unwrap();
-    assert!(service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
-    finish_public(&mut service);
-    let Some((domain::InstallAnswer::Link(_), None)) = install_answer(&mut service) else { panic!("install link") };
-    assert!(service.engine.as_ref().unwrap().setup.held.is_empty());
-}
-#[test]
 fn an_install_during_a_persons_run_answers_busy() {
     let mut service = service(8, Duration::from_secs(3600));
     app(&mut service);
@@ -1825,23 +1760,8 @@ fn an_install_during_a_persons_run_answers_busy() {
         Some((domain::InstallAnswer::Refused(domain::ForgeRefusal::Busy), None)),
         "a person's run refuses an Install at once"
     );
-    assert!(service.engine.as_ref().unwrap().setup.held.is_empty());
+    assert_eq!(service.engine.as_ref().unwrap().setup.links.counts().installs, 0);
 }
-#[test]
-fn an_install_held_past_the_states_life_answers_busy() {
-    let mut service = service(8, Duration::from_secs(3));
-    app(&mut service);
-    running(&mut service, true);
-    public::install(service.engine.as_mut().unwrap(), 1, Token::new(91), None);
-    advance(service.engine.as_mut().unwrap());
-    assert_eq!(install_answer(&mut service), None, "the Install waits for the engine's run");
-    service.engine.as_mut().unwrap().env.now = Time::ZERO.saturating_add(Duration::from_secs(3));
-    advance(service.engine.as_mut().unwrap());
-    let Some((domain::InstallAnswer::Connecting, Some(why))) = install_answer(&mut service) else { panic!("busy") };
-    assert_eq!(why.as_ref(), b"setup host: busy");
-    assert!(service.engine.as_ref().unwrap().setup.held.is_empty());
-}
-
 #[test]
 fn pasted_app_key_form_and_401_failures_use_the_persons_words() {
     let mut service = service(8, Duration::from_secs(3600));

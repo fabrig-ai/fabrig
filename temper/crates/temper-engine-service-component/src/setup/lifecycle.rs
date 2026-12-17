@@ -505,7 +505,7 @@ pub(super) fn done(engine: &mut crate::engine::Engine, token: Token, outcome: re
                 stopped(engine, token, failure);
                 return;
             };
-            engine.setup.hold(forge, state.clone(), page);
+            engine.setup.links.hold_page(engine.setup.env.now, forge, state.clone(), page);
             root::SetupOutcome::Manifest { state }
         }
         reconcile::Outcome::Install { state, url } => root::SetupOutcome::Install { state, url },

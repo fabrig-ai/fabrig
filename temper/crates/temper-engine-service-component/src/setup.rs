@@ -17,6 +17,7 @@ use skein_forge_setup::{host, reconcile};
 use skein_lib::{CryptoRng, Duration, Env, Map, Queue, Secret, Time, Token, Wall};
 use temper_engine_domain as root;
 use temper_engine_domain_forge::{ForgeFull, ForgeTable};
+use temper_engine_domain_forge_setup::links::{Due, Limits as LinkLimits, Links};
 use temper_protocol_records::Item;
 
 /// Plans are staged in the protocol layer: the root names them, never their credentials.
@@ -35,19 +36,13 @@ pub(crate) struct Layer {
     pub(crate) staged: Map<Token, host::Plan>,
     runs: Map<Token, Run>,
     public: Map<Token, public::Caller>,
-    backs: Queue<public::ReturnTo>,
-    // Retain the latest state after it is consumed, so older ways stay superseded even at equal lives.
-    latest: Map<u16, Box<[u8]>>,
+    links: Links,
     pastes: Map<u64, u16>,
     erases: Map<Token, u16>,
     lifecycle: lifecycle::Lifecycle,
     writes: Map<Token, Write>,
     next_write: u64,
-    pages: Queue<Page>,
-    waiting: Queue<Waiting>,
-    held: Queue<Held>,
     listener: Box<[u8]>,
-    life: Duration,
     value_bytes: u32,
     #[cfg(test)]
     pub(crate) answers: Queue<(Token, host::Answer)>,
@@ -64,30 +59,6 @@ struct Write {
     number: u64,
     value: Secret,
 }
-struct Page {
-    forge: u16,
-    state: Box<[u8]>,
-    bytes: Box<[u8]>,
-    until: Time,
-}
-/// GitHub's setup visit for a forge busy with its one run, held until that run ends (client/forge/served.md, 1).
-struct Waiting {
-    forge: u16,
-    call: Token,
-    installation: core::num::NonZeroU64,
-    state: Box<[u8]>,
-    back: Option<Box<[u8]>>,
-    held: Option<Box<[u8]>>,
-    until: Time,
-}
-/// A person's Install that met only the engine's own run on its forge, held until that run ends
-/// (protocol/setup/reconcile.md, 1): the forge's one person's request, so at most one per forge.
-struct Held {
-    run: Token,
-    forge: u16,
-    until: Time,
-}
-
 impl Layer {
     pub(crate) fn serves(&self, forge: u16) -> bool {
         self.served.contains_key(&forge)
@@ -202,17 +173,12 @@ impl Layer {
             staged: Map::with_capacity(limits.runs),
             runs: Map::with_capacity(limits.runs),
             public: Map::with_capacity(limits.runs),
-            backs: Queue::with_capacity(limits.states),
-            latest: Map::with_capacity(limits.forges),
+            links: Links::new(&LinkLimits { forges: limits.forges, states: limits.states, life }),
             pastes: Map::with_capacity(limits.forges),
             erases: Map::with_capacity(limits.forges),
             lifecycle: lifecycle::Lifecycle::new(limits.forges, installations),
             writes: Map::with_capacity(limits.runs.checked_add(limits.forges).expect("setup writes")),
             next_write: 1,
-            pages: Queue::with_capacity(limits.states),
-            waiting: Queue::with_capacity(limits.states),
-            held: Queue::with_capacity(limits.forges),
-            life,
             value_bytes,
             #[cfg(test)]
             answers: Queue::with_capacity(64),
@@ -266,11 +232,7 @@ impl Layer {
         self.closing = true;
         self.lifecycle.adoptions = Map::with_capacity(self.env.limits.forges);
         self.lifecycle.reconcile = Map::with_capacity(self.env.limits.forges);
-        self.pages = Queue::with_capacity(self.env.limits.states);
-        self.waiting = Queue::with_capacity(self.env.limits.states);
-        self.held = Queue::with_capacity(self.env.limits.forges);
-        self.backs = Queue::with_capacity(self.env.limits.states);
-        self.latest = Map::with_capacity(self.env.limits.forges);
+        self.links.close();
         self.public = Map::with_capacity(self.env.limits.runs);
         self.staged = Map::with_capacity(self.env.limits.runs);
         if self.component.is_some() {
@@ -285,39 +247,36 @@ impl Layer {
             Some(host) => host.next_deadline(),
             None => None,
         };
-        let mut next = skein_lib::earliest(
-            host,
-            match self.pages.iter().next() {
-                Some(page) => Some(page.until),
-                None => None,
-            },
-        );
-        for back in &self.backs {
-            next = skein_lib::earliest(next, Some(back.until));
-        }
-        for waiting in &self.waiting {
-            next = skein_lib::earliest(next, Some(waiting.until));
-        }
-        for held in &self.held {
-            next = skein_lib::earliest(next, Some(held.until));
-        }
-        next
+        skein_lib::earliest(host, self.links.next_deadline())
     }
     pub(crate) fn work_pending(&self, now: Time) -> bool {
         !self.above.is_empty() || !self.io.is_empty() || due(self.next_deadline(), now) || self.waiting_ready()
     }
     fn waiting_ready(&self) -> bool {
-        for waiting in &self.waiting {
-            if !self.busy(waiting.forge) {
-                return true;
+        self.links.ready(&self.busy_forges())
+    }
+    /// The forges for which `busy` holds, for the links to read.
+    fn busy_forges(&self) -> Box<[u16]> {
+        let mut forges = skein_lib::List::with_capacity(self.runs.len().saturating_add(self.lifecycle.deleting.len()));
+        for (_, run) in &self.runs {
+            if run.kind != Kind::Reachable {
+                forges.push(run.forge).expect("one forge per run");
             }
         }
-        for held in &self.held {
-            if !self.busy(held.forge) {
-                return true;
+        for (forge, ()) in &self.lifecycle.deleting {
+            forges.push(*forge).expect("one forge per removal");
+        }
+        forges.into_boxed()
+    }
+    /// The forges for which `busy_internally` holds.
+    fn internal_forges(&self) -> Box<[u16]> {
+        let mut forges = skein_lib::List::with_capacity(self.runs.len());
+        for (_, run) in &self.runs {
+            if run.kind != Kind::Reachable && self.busy_internally(run.forge) {
+                forges.push(run.forge).expect("one forge per run");
             }
         }
-        false
+        forges.into_boxed()
     }
     fn run_full(&self) -> Option<ForgeFull> {
         let figure = self.env.limits.runs;
@@ -359,45 +318,18 @@ impl Layer {
         }
         any
     }
+    /// A served page stays available for reload, until its own clock/count evicts it.
+    pub(crate) fn page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
+        self.links.page(now, forge, state)
+    }
     pub(crate) fn lifecycle_ready(&self, engine: &crate::engine::Engine) -> bool {
         !self.closing
             && self.component.is_some()
             && (self.lifecycle.ready(&self.runs, self.env.limits.runs, &engine.domain) || making::ready(engine))
     }
-    /// A served page stays available for reload, until its own clock/count evicts it.
-    pub(crate) fn page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
-        for page in &self.pages {
-            if page.forge == forge && page.state.as_ref() == state && now < page.until {
-                return Some(&page.bytes);
-            }
-        }
-        None
-    }
-    fn take_page(&mut self, forge: u16, state: &[u8], now: Time) -> bool {
-        let mut found = false;
-        for _ in 0..self.pages.len() {
-            let page = self.pages.pop().expect("page count");
-            if page.until <= now {
-                continue;
-            }
-            if page.forge == forge && page.state.as_ref() == state {
-                found = true;
-            } else {
-                self.pages.push(page);
-            }
-        }
-        found
-    }
-    fn hold(&mut self, forge: u16, state: Box<[u8]>, bytes: Box<[u8]>) {
-        if self.pages.room() == 0 {
-            let _oldest = self.pages.pop();
-        }
-        self.pages.push(Page { forge, state, bytes, until: self.env.now.saturating_add(self.life) });
-    }
 }
 /// Stop serving a removed forge, including events already queued by its host
 /// (temper/docs/design/protocol/forge/engine.md, 3).
-#[expect(clippy::too_many_lines, reason = "forget removes every setup state, including plans waiting for GitHub's API")]
 pub(crate) fn forget(engine: &mut crate::engine::Engine, forge: u16) {
     engine.clients.link_forget(forge);
     if let Some(mut waiting) = engine.forge.github_waiting.remove(&forge) {
@@ -465,32 +397,8 @@ pub(crate) fn forget(engine: &mut crate::engine::Engine, forge: u16) {
     for token in writes.into_boxed() {
         layer.writes.remove(&token);
     }
-    for _ in 0..layer.pages.len() {
-        let page = layer.pages.pop().expect("page count");
-        if page.forge != forge {
-            layer.pages.push(page);
-        }
-    }
-    for _ in 0..layer.waiting.len() {
-        let waiting = layer.waiting.pop().expect("waiting count");
-        if waiting.forge != forge {
-            layer.waiting.push(waiting);
-        }
-    }
-    for _ in 0..layer.held.len() {
-        let held = layer.held.pop().expect("held count");
-        if held.forge == forge {
-            layer.public.remove(&held.run);
-        } else {
-            layer.held.push(held);
-        }
-    }
-    layer.latest.remove(&forge);
-    for _ in 0..layer.backs.len() {
-        let back = layer.backs.pop().expect("back count");
-        if back.forge != forge {
-            layer.backs.push(back);
-        }
+    for run in layer.links.forget(forge) {
+        layer.public.remove(&run);
     }
     if let Some((settings, _)) = &mut layer.pending {
         let mut forges = skein_lib::List::with_capacity(layer.env.limits.forges);
@@ -555,10 +463,11 @@ pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan:
                 reason: Box::from(b"forge holds App records; Forget before making a new App".as_slice()),
             },
         );
-    } else if is_install(&plan) && engine.setup.busy_internally(number) && engine.setup.held.room() > 0 {
+    } else if is_install(&plan)
+        && engine.setup.busy_internally(number)
+        && engine.setup.links.hold_install(engine.env.now, run, number).is_ok()
+    {
         // An Install's link writes nothing: it waits for the engine's own run, never a person's.
-        let until = engine.env.now.saturating_add(engine.setup.life);
-        engine.setup.held.push(Held { run, forge: number, until });
     } else if plan_busy(engine, number, &plan) {
         ended(
             engine,
@@ -596,23 +505,24 @@ pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan:
 }
 /// Run each held Install whose forge is free, or end it busy past the state's life.
 fn release(engine: &mut crate::engine::Engine) {
-    for _ in 0..engine.setup.held.len() {
-        if engine.events.room() < 4 {
-            break;
-        }
-        let held = engine.setup.held.pop().expect("held count");
-        if !engine.setup.busy(held.forge) {
-            engine
-                .setup
-                .staged
-                .insert(held.run, host::Plan::Install { forge: held.forge })
-                .expect("held run was staged");
-            request(engine, held.run);
-        } else if engine.env.now < held.until && engine.setup.busy_internally(held.forge) {
-            engine.setup.held.push(held);
-        } else {
-            let reason = Box::from(b"setup host: busy".as_slice());
-            ended(engine, held.run, root::SetupEnd::Stopped { forge: held.forge, reason });
+    let mut due = Queue::with_capacity(engine.events.room() / 4);
+    let (busy, internal) = (engine.setup.busy_forges(), engine.setup.internal_forges());
+    engine.setup.links.due_installs(engine.env.now, &busy, &internal, due.capacity(), &mut due);
+    while let Some(next) = due.pop() {
+        match next {
+            Due::Install(held) => {
+                engine
+                    .setup
+                    .staged
+                    .insert(held.run, host::Plan::Install { forge: held.forge })
+                    .expect("held run was staged");
+                request(engine, held.run);
+            }
+            Due::Busy(held) => {
+                let reason = Box::from(b"setup host: busy".as_slice());
+                ended(engine, held.run, root::SetupEnd::Stopped { forge: held.forge, reason });
+            }
+            Due::Accept(_) | Due::Expired(_) => unreachable!("held Installs settle as Install or Busy"),
         }
     }
 }
@@ -706,18 +616,6 @@ pub(crate) fn advance(engine: &mut crate::engine::Engine) {
     release(engine);
     public::expire(engine);
     routes::advance(engine);
-    for _ in 0..engine.setup.pages.len() {
-        if !due(
-            match engine.setup.pages.iter().next() {
-                Some(page) => Some(page.until),
-                None => None,
-            },
-            engine.env.now,
-        ) {
-            break;
-        }
-        let _expired = engine.setup.pages.pop();
-    }
     if let Some(host) = &mut engine.setup.component
         && due(host.next_deadline(), engine.env.now)
     {

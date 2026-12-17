@@ -5,9 +5,10 @@ use core::num::NonZeroU64;
 use jig_domain_core::Carried;
 use jig_protocol_store::{CarriedKind, Event, SecretOwner, SecretValue, Secrets};
 use skein_forge_setup::host;
-use skein_lib::{Secret, Time, Token};
+use skein_lib::{Queue, Secret, Token};
 use temper_engine_domain as root;
 use temper_engine_domain_forge as domain;
+pub(super) use temper_engine_domain_forge_setup::links::{BUSY_WHY, REQUEST_WHY, ReturnTo};
 
 #[derive(Debug)]
 pub(super) enum Caller {
@@ -26,12 +27,6 @@ pub(super) enum Pasted {
     App(Secret),
     Admin(Secret),
     Tokens(Box<[(u16, Secret)]>),
-}
-pub(super) struct ReturnTo {
-    pub(super) forge: u16,
-    pub(super) state: Box<[u8]>,
-    pub(super) back: Option<Box<[u8]>>,
-    pub(super) until: Time,
 }
 fn event(engine: &mut Engine, event: domain::Event) {
     engine.events.push(root::Event::Forge(Box::new(event)));
@@ -529,50 +524,25 @@ pub(crate) fn erase(engine: &mut Engine, number: u64) {
     }
 }
 pub(super) fn hold(engine: &mut Engine, forge: u16, state: Box<[u8]>, back: Option<Box<[u8]>>) {
-    if engine.setup.backs.room() == 0 {
-        let _oldest = engine.setup.backs.pop();
-    }
-    let until = engine.env.now.saturating_add(engine.setup.life);
-    engine.setup.latest.insert(forge, state.clone()).expect("configured forge's latest way");
-    engine.setup.backs.push(ReturnTo { forge, state, back, until });
+    engine.setup.links.hold(engine.env.now, forge, state, back);
 }
-pub(super) const EXPIRED_WHY: &[u8] = b"the link to GitHub expired before it was finished";
-pub(super) const REQUEST_WHY: &[u8] = b"GitHub sent an organization member's request, not an installation";
-pub(super) const BUSY_WHY: &[u8] = b"temper was busy, and the link to GitHub ended";
 
 /// A consumed later state still supersedes an older one (client/forge/served.md, 1).
 pub(super) fn way_ended(engine: &mut Engine, forge: u16, held: Option<&[u8]>, why: &[u8]) {
-    if let Some(state) = held
-        && let Some(latest) = engine.setup.latest.get(&forge)
-        && latest.as_ref() == state
-    {
+    if engine.setup.links.latest(forge, held) {
         event(engine, domain::Event::WayEnded { forge, why: Box::from(why) });
     }
 }
 pub(super) fn expire(engine: &mut Engine) {
-    for _ in 0..engine.setup.backs.len() {
-        if engine.events.room() == 0 {
-            break;
-        }
-        let back = engine.setup.backs.pop().expect("back count");
-        if back.until <= engine.env.now {
-            way_ended(engine, back.forge, Some(&back.state), EXPIRED_WHY);
-        } else {
-            engine.setup.backs.push(back);
-        }
+    let room = engine.events.room();
+    let mut ends = Queue::with_capacity(room);
+    engine.setup.links.expire(engine.env.now, room, &mut ends);
+    while let Some(end) = ends.pop() {
+        event(engine, domain::Event::WayEnded { forge: end.forge, why: Box::from(end.why) });
     }
 }
 pub(super) fn take_back(engine: &mut Engine, forge: u16, state: &[u8]) -> Option<ReturnTo> {
-    let mut found = None;
-    for _ in 0..engine.setup.backs.len() {
-        let back = engine.setup.backs.pop().expect("back count");
-        if back.until > engine.env.now && back.forge == forge && back.state.as_ref() == state {
-            found = Some(back);
-        } else {
-            engine.setup.backs.push(back);
-        }
-    }
-    found
+    engine.setup.links.take(engine.env.now, forge, state)
 }
 
 pub(crate) fn reachable(engine: &mut Engine, forge: u16, request: Token, installation: Option<u64>, page: u32) {

@@ -4,7 +4,8 @@ use alloc::boxed::Box;
 use core::num::NonZeroU64;
 use skein_forge_setup::host;
 use skein_http::{Method, server::Call};
-use skein_lib::{Token, Writer};
+use skein_lib::{Queue, Token, Writer};
+use temper_engine_domain_forge_setup::links::{Due, Visit};
 
 fn number(bytes: &[u8]) -> Option<u64> {
     if bytes.is_empty() {
@@ -304,15 +305,17 @@ fn route(engine: &mut Engine, call: Token, visit: Call) {
     // The host alone authenticates/consumes the state; the routing holds its back and diagnostic ownership.
     let (back, held, until) = match super::public::take_back(engine, forge, &state) {
         Some(return_to) => (return_to.back, Some(return_to.state), return_to.until),
-        None => (None, None, engine.env.now.saturating_add(engine.setup.life)),
+        None => (None, None, engine.env.now.saturating_add(engine.setup.links.life())),
     };
-    if engine.setup.busy(forge) && engine.setup.waiting.room() > 0 {
-        // The forge's one run, as the reconcile after a manifest's Connected, ends first.
-        let waiting = super::Waiting { forge, call, installation, state, back, held, until };
-        engine.setup.waiting.push(waiting);
+    if !engine.setup.busy(forge) {
+        accept(engine, call, forge, installation, state, back, held);
         return;
     }
-    accept(engine, call, forge, installation, state, back, held);
+    // The forge's one run, as the reconcile after a manifest's Connected, ends first.
+    let waiting = Visit { forge, call, installation, state, back, held, until };
+    if let Err(Visit { forge, call, installation, state, back, held, .. }) = engine.setup.links.wait(waiting) {
+        accept(engine, call, forge, installation, state, back, held);
+    }
 }
 fn refused_visit(engine: &mut Engine, call: Token, forge: u16, held: Option<&[u8]>) -> bool {
     let reason = if engine.setup.busy(forge) {
@@ -412,7 +415,7 @@ fn manifest_visit(engine: &mut Engine, call: Token, forge: u16, route: Route, by
         engine.clients.github_manifest_answer(call, page, web);
         return;
     }
-    let live = engine.setup.take_page(forge, &state, engine.env.now);
+    let live = engine.setup.links.take_page(engine.env.now, forge, &state);
     let (back, held) = match super::public::take_back(engine, forge, &state) {
         Some(back) => (back.back, Some(back.state)),
         None => (None, None),
@@ -441,19 +444,20 @@ fn room(engine: &Engine) -> bool {
     engine.events.room() >= 4 && engine.notes.room() > 0
 }
 pub(super) fn advance(engine: &mut Engine) {
-    for _ in 0..engine.setup.waiting.len() {
-        if !room(engine) {
-            break;
-        }
-        let waiting = engine.setup.waiting.pop().expect("waiting count");
-        if engine.env.now >= waiting.until {
-            super::public::way_ended(engine, waiting.forge, waiting.held.as_deref(), super::public::BUSY_WHY);
-            ended(engine, waiting.call);
-        } else if !engine.setup.busy(waiting.forge) {
-            let super::Waiting { forge, call, installation, state, back, held, .. } = waiting;
-            accept(engine, call, forge, installation, state, back, held);
-        } else {
-            engine.setup.waiting.push(waiting);
+    let most = (engine.events.room() / 4).min(engine.notes.room());
+    let mut due = Queue::with_capacity(most);
+    let busy = engine.setup.busy_forges();
+    engine.setup.links.due_visits(engine.env.now, &busy, due.capacity(), &mut due);
+    while let Some(next) = due.pop() {
+        match next {
+            Due::Expired(visit) => {
+                super::public::way_ended(engine, visit.forge, visit.held.as_deref(), super::public::BUSY_WHY);
+                ended(engine, visit.call);
+            }
+            Due::Accept(Visit { forge, call, installation, state, back, held, .. }) => {
+                accept(engine, call, forge, installation, state, back, held);
+            }
+            Due::Install(_) | Due::Busy(_) => unreachable!("waiting visits settle as Accept or Expired"),
         }
     }
     for _ in 0..engine.clients.github_calls.len() {
@@ -557,7 +561,7 @@ mod tests {
         for target in [b"/forges/1/github/setup".as_slice(), b"/forges/no/github/setup"] {
             let mut service = service();
             let engine = service.engine.as_mut().unwrap();
-            engine.clients.github_calls = skein_lib::Queue::with_capacity(0);
+            engine.clients.github_calls = Queue::with_capacity(0);
             let mut peer = Peer::new(engine, b"GET", target, &[], None);
             pump(engine, &mut peer);
             shell(peer.received(), b"HTTP/1.1 503", b"temper is busy; try again.");
@@ -575,7 +579,7 @@ mod tests {
             pump(engine, &mut peer);
             shell(peer.received(), b"HTTP/1.1 200", b"GitHub sent a request, not an installation");
             assert!(contains(peer.received(), b"an organization you own.</p><p>You can close this tab.</p></main>"));
-            assert!(engine.setup.backs.is_empty());
+            assert_eq!(engine.setup.links.counts().returns, 0);
         }
     }
     #[test]
@@ -654,7 +658,7 @@ mod tests {
         assert!(!contains(&page, b"Back to temper"));
         let mut service = service();
         let engine = service.engine.as_mut().unwrap();
-        engine.setup.hold(1, Box::from(b"held".as_slice()), page);
+        engine.setup.links.hold_page(skein_lib::Time::ZERO, 1, Box::from(b"held".as_slice()), page);
         let mut peer = Peer::new(engine, b"GET", b"/forges/1/github/manifest?state=held", &[], None);
         pump(engine, &mut peer);
         assert!(peer.received().starts_with(b"HTTP/1.1 200"));
