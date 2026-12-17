@@ -8,9 +8,11 @@
 - **Design lags:** 3.1 and 4.2: `jig/docs/design/protocol/store/opening-owners.md`, 1 lets a shell supply
   prepared schemas to a store's open alone; the worker wire's plans, its spoken versions and each wire's layout
   parse their schemas at each start.
-- **Design lags:** 3.2 and 4.8: `tools/tiers/layers.md`, 9.4 and `.config/nextest.toml`'s default filter leave
-  temper's engine domain, client and one-process worlds out of the gate, keeping a list of named engine domain
-  tests, the long playground tours among them.
+- **Design lags:** 3.2 and 4.8: `.config/nextest.toml`'s default filter still leaves temper's client world out
+  but for three tests (the focused `system` layer keeps no accepted level; the user's figure is pending), and
+  out of the engine domain and one-process worlds the tests past their layers' references (550 and 25) and the
+  22 that fail (15 and 7; with the client world's 3, the 25 of the pyramid document's 1);
+  `tools/tiers/layers.md`, 9.4 says why and what runs after landing instead.
 - **Not yet:** 4.3: `temper/docs/design/testing/checks.md`, 1's guides are not shown to hold: the engine
   component's binary within 20 CPU s and each of its tests within 40 ms. Goal 41546 closed on 12-17 without
   measuring the binary on main at 91a8ac2a5b: its last run could run nothing, and no change was cut to measure.
