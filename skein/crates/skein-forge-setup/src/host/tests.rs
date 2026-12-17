@@ -1,6 +1,9 @@
+use super::connection::Refused;
+use super::sender::open;
 use super::*;
+use crate::reconcile;
 use crate::tests::fixtures;
-use skein_lib::Wall;
+use skein_lib::{Token, Wall};
 
 #[test]
 fn abort_upgrades_a_graceful_close_already_sent_to_io() {
@@ -39,14 +42,16 @@ fn a_listing_past_the_configured_page_is_refused_at_open() {
         address: skein_io::Addr::Ip(([127, 0, 0, 1], 3000).into()),
         transport: Transport::Plaintext { name: None },
     };
-    let send = |limit| Send {
+    let send = |limit| Outgoing {
         call: Request::Tokens { login: b"kit".as_slice().into(), page: Page { page: Some(1), limit: Some(limit) } }
             .into(),
         auth: crate::call::Auth::Token(fixtures::secret(fixtures::ADMIN)),
+        welcome: false,
+        retry: true,
     };
     let inner = env.limits.inner;
-    open(Token::new(1), &forge, b"kit", &send(inner), false, &env).expect("a page at inner fits");
-    assert_eq!(open(Token::new(1), &forge, b"kit", &send(inner + 1), false, &env).err(), Some(Refused::Unexpected));
+    open(Token::new(1), &forge, b"kit", &send(inner), &env).expect("a page at inner fits");
+    assert_eq!(open(Token::new(1), &forge, b"kit", &send(inner + 1), &env).err(), Some(Refused::Unexpected));
 }
 
 #[test]
@@ -133,9 +138,9 @@ fn a_removed_forge_keeps_a_held_done() {
         &mut io,
     );
     up.clear();
-    let run = host.runs.get_mut(&token).expect("admitted run");
+    let run = host.plans.live.get_mut(&token).expect("admitted run");
     // Model a terminal machine whose Done is held past drive's pass cap.
-    run.halt(Why::Down, &mut host.plan_out);
+    run.halt(Why::Down, &mut host.plans.plan_out);
     run.pending = Some(reconcile::Need::Done(reconcile::Outcome::Nothing));
 
     host.down(&env, Request::Remove { forge: 1 }, &mut up, &mut io);
@@ -155,18 +160,20 @@ fn runtime_removal_forgets_only_its_forges_callback_states() {
     let mut host = Host::new(&env.limits, crate::tests::host::github_settings(), crate::tests::host::crypto())
         .expect("valid settings");
     let removed = host
+        .plans
         .states
         .issue(4, Purpose::Convert, &[1; 16], env.now, Duration::from_secs(60), b"manifest")
         .expect("unique state");
     let kept = host
+        .plans
         .states
         .issue(1, Purpose::Convert, &[2; 16], env.now, Duration::from_secs(60), b"manifest")
         .expect("unique state");
     let mut up = Queue::uncapped();
     let mut io = Queue::uncapped();
     host.down(&env, Request::Remove { forge: 4 }, &mut up, &mut io);
-    assert!(host.states.take(4, Purpose::Convert, &removed, env.now).is_err());
-    assert_eq!(host.states.take(1, Purpose::Convert, &kept, env.now), Ok(()));
+    assert!(host.plans.states.take(4, Purpose::Convert, &removed, env.now).is_err());
+    assert_eq!(host.plans.states.take(1, Purpose::Convert, &kept, env.now), Ok(()));
     assert!(up.is_empty());
     assert!(io.is_empty());
 }

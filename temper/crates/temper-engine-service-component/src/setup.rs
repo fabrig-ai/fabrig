@@ -53,6 +53,10 @@ pub(crate) struct Layer {
     pub(crate) answers: Queue<(Token, host::Answer)>,
     #[cfg(test)]
     membership: Queue<host::Request>,
+    /// A test that plays the plans holds here every request the layer makes of them; none reaches a host, and
+    /// the test answers with the host's events in `above` (temper/docs/design/testing/checks.md, 1).
+    #[cfg(test)]
+    pub(crate) script: Option<Queue<host::Request>>,
 }
 struct Write {
     forge: u16,
@@ -214,6 +218,8 @@ impl Layer {
             answers: Queue::with_capacity(64),
             #[cfg(test)]
             membership: Queue::uncapped(),
+            #[cfg(test)]
+            script: None,
         }
     }
     pub(crate) fn down(&mut self, request: host::Request) {
@@ -225,6 +231,18 @@ impl Layer {
         #[cfg(test)]
         if let host::Request::Answer { run, answer } = &request {
             self.answers.push((*run, answer.clone()));
+        }
+        #[cfg(test)]
+        if let Some(script) = &mut self.script {
+            match &request {
+                host::Request::Close | host::Request::Abort => self.above.push(host::Event::Closed),
+                host::Request::Add(_)
+                | host::Request::Remove { .. }
+                | host::Request::Run { .. }
+                | host::Request::Answer { .. } => {}
+            }
+            script.push(request);
+            return;
         }
         self.component.as_mut().expect("host started after records load").down(
             &self.env,

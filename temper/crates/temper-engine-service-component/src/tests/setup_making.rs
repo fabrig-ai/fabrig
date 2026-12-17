@@ -63,7 +63,7 @@ fn host_with_local(keep_local: bool) -> (Forge, crate::Service) {
         },
     );
     git::grant(&mut forge.git, SOURCE, 1, git::api::Permission::Read);
-    let mut service = configured(&forge);
+    let mut service = configured_on(&forge);
     let engine = service.engine.as_mut().unwrap();
     // Connection sequencing has its own tests; making starts at its connected seam.
     if !keep_local {
