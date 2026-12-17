@@ -52,7 +52,7 @@ impl LinkPeer {
         agent: &crate::settings::Agent,
         own: &worker_settings::Limits,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own, &[]).unwrap();
+        let prepared = worker_settings::prepare(settings, agent, own, fixtures::schemas()).unwrap();
         let limits = engine_link::Limits {
             room: settings.jig.limits.as_ref().expect("checked worker limits").io.largest_room(),
             sizes: prepared.link.sizes,
@@ -66,18 +66,15 @@ impl LinkPeer {
             silence: prepared.link.silence,
             stall: prepared.link.stall,
         };
-        Self::with_engine_limits(settings, agent, own, &limits, 65536, u32::MAX)
+        Self::with_engine_limits(settings, &limits, 65536, u32::MAX)
     }
     /// Stock composition with the engine's own sizes and a stream that grants no room past its cap.
     pub(crate) fn with_engine_limits(
         settings: &crate::settings::Worker,
-        agent: &crate::settings::Agent,
-        own: &worker_settings::Limits,
         limits: &engine_link::Limits,
         pipe: u32,
         room: u32,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own, &[]).unwrap();
         Self {
             now: fixtures::NOW,
             received: 0,
@@ -98,13 +95,13 @@ impl LinkPeer {
                         fixtures::worker_files().contents(b"worker-secret").unwrap(),
                     )),
                 }]),
-                jig_protocol_worker_wire::spoken(&[]),
+                jig_protocol_worker_wire::spoken(fixtures::schemas()),
                 {
                     let mut wires = List::with_capacity(1);
-                    wires.push(temper_protocol_worker_wire::spoken(&[])).unwrap();
+                    wires.push(temper_protocol_worker_wire::spoken(fixtures::schemas())).unwrap();
                     jig_protocol_worker_wire::Application::opaque(wires)
                 },
-                &[],
+                fixtures::schemas(),
             )
             .unwrap(),
             out: Queue::with_capacity(64),
@@ -112,7 +109,7 @@ impl LinkPeer {
             worker_bytes: Intake::with_capacity(pipe),
             engine_read: None,
             worker_read: None,
-            owner: Token::new(prepared.prefix),
+            owner: Token::new(crate::tokens::worker(0).expect("the first worker has a token")),
         }
     }
     pub(crate) fn open(&mut self, worker: &mut crate::Worker) {
@@ -736,8 +733,16 @@ pub(crate) fn socket_stand_with_limits(
     own: &worker_settings::Limits,
 ) -> fixtures::WorkerStand {
     let mut stand = fixtures::WorkerStand::new();
-    stand.worker =
-        crate::Worker::new(settings, agent, own, &fixtures::worker_files(), fixtures::worker_runtime(), 7).unwrap();
+    stand.worker = crate::Worker::new(
+        settings,
+        agent,
+        own,
+        &fixtures::worker_files(),
+        fixtures::worker_runtime(),
+        7,
+        fixtures::schemas(),
+    )
+    .unwrap();
     fixtures::read_unavailable_fence(&mut stand.worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {

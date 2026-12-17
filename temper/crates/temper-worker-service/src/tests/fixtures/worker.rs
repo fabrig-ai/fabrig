@@ -79,6 +79,7 @@ pub(crate) fn worker_with(settings: &crate::settings::Worker) -> crate::Worker {
             agent: pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        super::schemas(),
     )
     .expect("worker settings fit")
 }
@@ -281,7 +282,8 @@ pub(crate) fn reach_stand(preparation_error: Option<&[u8]>) -> super::WorkerStan
     let mut agent = worker_agent();
     agent.host_limits.directories = 3;
     agent.host_limits.detail_bytes = 512;
-    stand.worker = crate::Worker::new(&settings, &agent, &limits, &worker_files(), runtime, stand.seed).unwrap();
+    stand.worker =
+        crate::Worker::new(&settings, &agent, &limits, &worker_files(), runtime, stand.seed, super::schemas()).unwrap();
     stand
 }
 

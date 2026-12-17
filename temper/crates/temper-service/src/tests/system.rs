@@ -38,6 +38,7 @@ fn the_box_fleet_admits_local_at_its_stored_places_not_its_built_slots() {
             &fixtures::worker_files(),
             fixtures::worker_runtime(),
             7,
+            temper_worker_service_fixtures::schemas(),
         )
         .unwrap();
         let mut store = fixtures::memory_store();

@@ -60,6 +60,7 @@ pub fn one_process_under_box(under_box: bool) -> SystemStand {
             agent: super::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        temper_worker_service_fixtures::schemas(),
     )
     .unwrap();
     let mut service = super::start_with_worker(&[(1, 100)], None, Some(worker), under_box, under_box);

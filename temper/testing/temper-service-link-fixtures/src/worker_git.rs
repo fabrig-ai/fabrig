@@ -78,8 +78,16 @@ pub fn socket_stand_with_limits(
     agent: &crate::settings::Agent,
     own: &crate::worker_settings::Limits,
 ) -> WorkerStand {
-    let worker = Worker::new(settings, agent, own, &super::worker_files(), super::worker_runtime(), 7)
-        .expect("worker fixture values and IO fit their declared bounds");
+    let worker = Worker::new(
+        settings,
+        agent,
+        own,
+        &super::worker_files(),
+        super::worker_runtime(),
+        7,
+        temper_worker_service_fixtures::schemas(),
+    )
+    .expect("worker fixture values and IO fit their declared bounds");
     let mut stand = WorkerStand::with_worker(worker);
     for _ in 0_u16..1000 {
         if !stand.turn() {

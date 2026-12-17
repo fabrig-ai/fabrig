@@ -59,6 +59,7 @@ fn a_real_job_has_only_its_environment_and_releases_its_group() {
             agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        &[],
     )
     .unwrap();
     let clock = Clock::new();

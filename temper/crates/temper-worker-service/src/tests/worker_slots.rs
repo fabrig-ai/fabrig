@@ -31,9 +31,16 @@ fn two_agents_run_at_once_under_the_real_host_limits() {
             .unwrap()
             .checked_add(8)
             .unwrap();
-    let mut worker =
-        crate::Worker::new(&settings, &agent, &own, &fixtures::worker_files(), fixtures::worker_runtime(), 7)
-            .expect("two slots fit the real agent");
+    let mut worker = crate::Worker::new(
+        &settings,
+        &agent,
+        &own,
+        &fixtures::worker_files(),
+        fixtures::worker_runtime(),
+        7,
+        fixtures::schemas(),
+    )
+    .expect("two slots fit the real agent");
     let first = assigned(&mut worker, &agent, Token::new(101), 1, false);
     let second = assigned(&mut worker, &agent, Token::new(102), 1, false);
     assert_ne!(first, second, "two distinct smith process owners spawn");

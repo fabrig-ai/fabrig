@@ -181,11 +181,12 @@ impl Worker {
         files: &Files,
         runtime: WorkerRuntime,
         seed: u64,
+        schemas: &[skein_codec::schema::Schema],
     ) -> Result<Self, Problems> {
         if runtime.path.len() > WORKER_PATH_BYTES {
             return Err(problem(b"root", What::Bound));
         }
-        let prepared = worker_settings::prepare(settings, agent, limits, &[])?;
+        let prepared = worker_settings::prepare(settings, agent, limits, schemas)?;
         Self::prepared(settings, agent, limits, files, runtime, seed, prepared)
     }
 
@@ -2115,8 +2116,8 @@ mod prepared_tests {
         let mut worker =
             super::Worker::prepared(&settings, &agent, &limits, &files, fixtures::worker_runtime(), 7, prepared)
                 .expect("prepared worker");
-        let mut new =
-            super::Worker::new(&settings, &agent, &limits, &files, fixtures::worker_runtime(), 7).expect("new worker");
+        let mut new = super::Worker::new(&settings, &agent, &limits, &files, fixtures::worker_runtime(), 7, &[])
+            .expect("new worker");
         let expected = opening(&mut new, &link_limits, &table);
         assert_eq!(opening(&mut worker, &link_limits, &table), expected);
 

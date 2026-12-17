@@ -12,7 +12,8 @@ fn worker_only_runtime_and_checks_use_the_same_composed_limits() {
         let mut agent = fixtures::startup_agent();
         agent.tool_payload = 40_960;
         let part = worker_document(bound);
-        let service = worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
+        let service =
+            worker_alone(part, &fixtures::files(), &agent, fixtures::worker_runtime(), 7, fixtures::schemas()).unwrap();
 
         fixtures::assert_worker_only(&service);
         let mut part = worker_document(bound);
@@ -114,9 +115,15 @@ fn a_workers_call_answer_bound_must_hold_the_documentation_answer() {
     for found in worker_refusals(2047, &agent) {
         assert_eq!(core::str::from_utf8(&lines(&found)).unwrap(), expected);
     }
-    let service =
-        worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[])
-            .unwrap();
+    let service = worker_alone(
+        worker_document(Some(2048)),
+        &fixtures::files(),
+        &agent,
+        fixtures::worker_runtime(),
+        7,
+        fixtures::schemas(),
+    )
+    .unwrap();
     fixtures::assert_worker_only(&service);
 }
 
@@ -129,5 +136,13 @@ fn a_local_agents_tool_payload_must_hold_the_documentation_answer() {
         assert_eq!(core::str::from_utf8(&lines(&found)).unwrap(), expected);
     }
     agent.tool_payload = 2048;
-    worker_alone(worker_document(Some(2048)), &fixtures::files(), &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
+    worker_alone(
+        worker_document(Some(2048)),
+        &fixtures::files(),
+        &agent,
+        fixtures::worker_runtime(),
+        7,
+        fixtures::schemas(),
+    )
+    .unwrap();
 }

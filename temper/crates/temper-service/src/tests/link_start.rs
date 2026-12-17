@@ -102,7 +102,7 @@ impl Joint {
         let limits = crate::workers::limits(settings).unwrap();
         let mut joint = Self {
             worker: stand.worker,
-            peer: LinkPeer::with_engine_limits(&worker, &agent, &limits::worker(&settings.limits), &limits, room, room),
+            peer: LinkPeer::with_engine_limits(&worker, &limits, room, room),
             assignments: List::with_capacity(ASSIGNMENTS),
             unsent: List::with_capacity(REFUSALS),
             answers: List::with_capacity(REFUSALS),
@@ -252,8 +252,15 @@ fn workers(settings: &settings::Engine) -> Workers {
     forges[0].git = filled(remote.checked_sub(names.checked_mul(2).unwrap()).unwrap().checked_sub(6).unwrap());
     forges[0].git_program = Some(filled(usize::try_from(encoding.limits.repository_git_some).unwrap()));
     let jig = settings.jig.clone();
-    Workers::new(&jig, encoding, forges, &settings.limits, &crate::workers::limits(settings).unwrap(), settings.schemas)
-        .unwrap()
+    Workers::new(
+        &jig,
+        encoding,
+        forges,
+        &settings.limits,
+        &crate::workers::limits(settings).unwrap(),
+        temper_service_link_fixtures::link_setup::prepared_schemas(),
+    )
+    .unwrap()
 }
 
 #[expect(clippy::disallowed_macros, reason = "the past-the-room refusal names the measured frame bytes and room")]

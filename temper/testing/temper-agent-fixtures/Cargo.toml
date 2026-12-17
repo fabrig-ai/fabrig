@@ -23,6 +23,9 @@ temper-client-protocol-wire.workspace = true
 temper-engine-service-vocabulary.workspace = true
 temper-engine-service-stock.workspace = true
 temper-engine-service-startup.workspace = true
+smith-agent-shell.workspace = true
+skein-shell.workspace = true
+skein-tls-kit.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"

@@ -148,10 +148,11 @@ pub(crate) fn plan(in_force: &Figures, heard: &Figures, root: &root::Limits, git
     // The shared parser recognizes temper's other names without worker-side
     // values. Keep unknown names and the engine's live caps quiet.
     for (name, value) in &after {
-        if limits::known(name)
+        // The moved test is the cheap one and filters nearly every name; the name tables are scanned in order.
+        if before.get(name) != Some(value)
+            && limits::known(name)
             && !limits::shared_name(name)
             && !limits::engine_only_live(name)
-            && before.get(name) != Some(value)
         {
             changes.wait(name, *value);
         }
