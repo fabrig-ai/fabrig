@@ -1526,7 +1526,7 @@ pub(crate) fn waiting_task(wait: Option<c::TaskRunWait>) -> c::Task {
 }
 
 pub(crate) fn model_words() -> crate::words::Words {
-    crate::words::Words::english(fixtures::FORGE, 128, crate::words::Shell::Terminal).unwrap()
+    fixtures::english_at(128, crate::words::Shell::Terminal)
 }
 
 pub(crate) fn shown_bytes() -> usize {

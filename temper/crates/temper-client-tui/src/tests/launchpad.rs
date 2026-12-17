@@ -89,12 +89,12 @@ fn family(bytes: Box<[u8]>) -> jig_client::Family {
     jig_client::Family { family: wire::FORGE, version: wire::CLIENT_VERSION, bytes }
 }
 pub(super) fn line(task: u64, title: &[u8], activity: u64, ended: bool) -> c::TaskLine {
-    let bounds =
-        jig_client_protocol_link::Limits::new(f::limits().client.domain, f::limits().client.exchanges).unwrap();
-    let mut rows =
-        jig_client_protocol_link::translate::documents::tasks(jig_client_test_records::tasks_rows_record(), &bounds)
-            .unwrap()
-            .rows;
+    let mut rows = jig_client_protocol_link::translate::documents::tasks(
+        jig_client_test_records::tasks_rows_record(),
+        f::link_limits(),
+    )
+    .unwrap()
+    .rows;
     let mut row = rows.swap_remove(0).unwrap();
     row.chip.task = task;
     row.chip.title = c::DocumentText::complete(c::Text::new(title.into(), f::limits().client.domain.text).unwrap());
@@ -672,9 +672,8 @@ fn read_home(
     (root, watches)
 }
 fn task_document() -> c::Task {
-    let bounds =
-        jig_client_protocol_link::Limits::new(f::limits().client.domain, f::limits().client.exchanges).unwrap();
-    jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &bounds).unwrap()
+    jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), f::link_limits())
+        .unwrap()
 }
 fn inbox_delivery(watch: skein_lib::Token, rows: List<c::InboxEntry>) -> Up {
     let mut document = inbox();

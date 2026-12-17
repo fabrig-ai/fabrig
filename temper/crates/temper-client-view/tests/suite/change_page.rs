@@ -292,8 +292,7 @@ mod tests {
         (root, watch)
     }
     fn new_view() -> temper_client_view::View {
-        let words = temper_client_view::words::Words::english(FORGE, 64, temper_client_view::words::Shell::Browser)
-            .expect("English");
+        let words = temper_client_view_kit::browser_words();
         let limits = temper_client_view::Limits::of(&domain_limits(), &words).expect("view envelope");
         temper_client_view::View::new(&limits, &domain_limits(), words, FORGE)
     }
@@ -615,8 +614,7 @@ mod tests {
     fn terminal_and_browser_words_show_the_panel_at_the_domain_text_bound() {
         let (root, _) = show(panel_parts(w::Step::Gating));
         for shell in [temper_client_view::words::Shell::Terminal, temper_client_view::words::Shell::Browser] {
-            let words = temper_client_view::words::Words::english(FORGE, domain_limits().client.domain.text, shell)
-                .expect("English at domain bound");
+            let words = temper_client_view_kit::english_at(domain_limits().client.domain.text, shell);
             let limits = temper_client_view::Limits::of(&domain_limits(), &words).expect("view limits");
             let mut view = temper_client_view::View::new(&limits, &domain_limits(), words, FORGE);
             temper_client_view::build(&mut view, &root, Wall::EPOCH, &mut Queue::with_capacity(limits.tree.patches));

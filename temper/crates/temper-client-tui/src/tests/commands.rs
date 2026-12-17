@@ -156,10 +156,9 @@ fn root_with(
                 task_watch = Some(watch);
             }
         }
-        let link = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+        let link = f::link_limits();
         let mut task =
-            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link)
-                .unwrap();
+            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), link).unwrap();
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;

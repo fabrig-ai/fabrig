@@ -128,17 +128,33 @@ pub fn limits() -> Limits {
         }
     }
 }
+#[must_use]
 pub fn words() -> crate::words::Words {
-    static WORDS: std::sync::OnceLock<crate::words::Words> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| english(crate::words::Shell::Terminal)).clone()
-}
-pub fn browser_words() -> crate::words::Words {
-    static WORDS: std::sync::OnceLock<crate::words::Words> = std::sync::OnceLock::new();
-    WORDS.get_or_init(|| english(crate::words::Shell::Browser)).clone()
+    english(crate::words::Shell::Terminal)
 }
 #[must_use]
+pub fn browser_words() -> crate::words::Words {
+    english(crate::words::Shell::Browser)
+}
+/// The forge's English at the kit's text bound, a copy of the book this process loaded once.
+#[must_use]
 pub fn english(shell: crate::words::Shell) -> crate::words::Words {
-    crate::words::Words::english(FORGE, 64, shell).expect("forge English fits")
+    english_at(64, shell)
+}
+/// The forge's English at a text bound: loaded once per process for each bound and shell, as the view kit's
+/// tests need few of them, and copied for each caller, since a view owns its phrasebook
+/// (temper/docs/design/client/view.md, 1).
+#[must_use]
+pub fn english_at(text: u32, shell: crate::words::Shell) -> crate::words::Words {
+    static LOADED: std::sync::Mutex<Vec<(u32, crate::words::Shell, crate::words::Words)>> =
+        std::sync::Mutex::new(Vec::new());
+    let mut loaded = LOADED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((_, _, words)) = loaded.iter().find(|(bound, kept, _)| *bound == text && *kept == shell) {
+        return words.clone();
+    }
+    let words = crate::words::Words::english(FORGE, text, shell).expect("forge English fits");
+    loaded.push((text, shell, words.clone()));
+    words
 }
 
 #[must_use]
@@ -165,6 +181,15 @@ pub fn tree_limits() -> skein_ui::Limits {
 #[must_use]
 pub fn domain_limits() -> Limits {
     limits()
+}
+/// The link's limits for the kit's records, built once per process.
+#[must_use]
+pub fn link_limits() -> &'static jig_client_protocol_link::Limits {
+    static LINK: std::sync::OnceLock<jig_client_protocol_link::Limits> = std::sync::OnceLock::new();
+    LINK.get_or_init(|| {
+        let limits = limits();
+        jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).expect("link limits")
+    })
 }
 #[must_use]
 pub fn path(segments: &[&[u8]]) -> List<Box<[u8]>> {

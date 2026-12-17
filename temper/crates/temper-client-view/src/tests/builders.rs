@@ -90,11 +90,10 @@ fn opened_with_bases(role: bool) -> (d::Domain, Token, Option<Token>, Option<Tok
     (root, me_watch, watch, bases)
 }
 fn document() -> c::Deployment {
-    let limits = f::domain_limits();
-    let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
+    let link = f::link_limits();
     let mut doc = jig_client_protocol_link::translate::documents::deployment(
         jig_client_test_records::deployment_rows_record(),
-        &link,
+        link,
     )
     .unwrap();
     doc.hosts = List::uncapped();

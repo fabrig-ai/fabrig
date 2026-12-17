@@ -183,10 +183,9 @@ fn root_state_with_title(
                 task_watch = Some(watch);
             }
         }
-        let link = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+        let link = f::link_limits();
         let mut task =
-            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link)
-                .unwrap();
+            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), link).unwrap();
         task.chip.task = 9;
         if let Some(title) = title {
             task.chip.title = c::DocumentText::complete(title);
@@ -344,21 +343,23 @@ fn act(root: &mut Domain, action: d::pages::Act) {
     f::event(root, Event::Act { action: d::Action::Pages(action) });
 }
 fn draw(part: foot::Foot) -> crate::View {
-    let (root, _) = f::live(Some(f::me(&[b"Hello", b"Demo"])));
+    // Each row reads the same live root and never changes it: built once per process.
+    static ROOT: std::sync::OnceLock<Domain> = std::sync::OnceLock::new();
+    let root = ROOT.get_or_init(|| f::live(Some(f::me(&[b"Hello", b"Demo"]))).0);
     let mut view = f::view();
     let tui = Tui::new(f::ADDRESS);
     let body = if part.rule.is_some() {
-        view::Body::Chat(view::chat::read(&root, &tui, view.words(), f::NOW, &[]))
+        view::Body::Chat(view::chat::read(root, &tui, view.words(), f::NOW, &[]))
     } else {
         view::Body::Launchpad(view::launchpad::read(
-            &root,
+            root,
             &tui,
             view.words(),
             f::NOW,
             &mut view::launchpad::FirstShown::new(),
         ))
     };
-    view::signed(&mut view, &view::Signed { body, foot: part }, &root, &mut Queue::uncapped());
+    view::signed(&mut view, &view::Signed { body, foot: part }, root, &mut Queue::uncapped());
     view
 }
 
@@ -1210,9 +1211,9 @@ fn open_previewed_chat(root: &mut Domain) {
             break watch;
         }
     };
-    let link = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+    let link = f::link_limits();
     let mut task =
-        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link).unwrap();
+        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), link).unwrap();
     task.chip.task = PREVIEW_CHAT;
     task.project = PREVIEW_PROJECT;
     task.llm = Some(high_choice(SOL));
@@ -3121,9 +3122,8 @@ fn walk_path_root(choices: bool, path: WalkPath) -> Domain {
     root
 }
 fn walk_task() -> c::Task {
-    let bounds =
-        jig_client_protocol_link::Limits::new(f::limits().client.domain, f::limits().client.exchanges).unwrap();
-    jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &bounds).unwrap()
+    jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), f::link_limits())
+        .unwrap()
 }
 fn walk_review(root: &mut Domain) {
     f::event(

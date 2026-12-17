@@ -343,8 +343,7 @@ mod tests {
         task.result = Some(c::TaskResult::Ending(Box::new(ending)));
     }
     fn view(root: &Domain) -> temper_client_view::View {
-        let words = temper_client_view::words::Words::english(FORGE, 64, temper_client_view::words::Shell::Browser)
-            .expect("English");
+        let words = temper_client_view_kit::browser_words();
         // The allowed fixture envelope, never raised when a case exhausts it.
         let tree = skein_ui::Limits {
             nodes: 192,

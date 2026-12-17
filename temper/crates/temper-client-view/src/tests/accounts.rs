@@ -746,10 +746,9 @@ fn folded_accounts_count_uses_without_naming_models() {
         && n.description.as_deref() == Some("Ready · Pays for 2 people · 2 tasks waiting".as_bytes())));
 }
 fn named_project() -> c::Project {
-    let limits = fixtures::limits();
-    let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
+    let link = fixtures::link_limits();
     let mut project =
-        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), &link)
+        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), link)
             .unwrap();
     project.number = 3;
     project.members = List::uncapped();
