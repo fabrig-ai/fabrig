@@ -381,8 +381,12 @@ desktop browsers are well supported (the user, 10-26).
   a fake person drives both hosts against one simulated service. The
   browser sends the pair request, accepts it and observes its landing on
   `main`, then sends the milestone request. The terminal stays on its
-  ordinary project with no tour at either step. Start over on the web
-  opens a fresh playground for both clients (`client/tui/box.md`, 6).
+  ordinary project with no tour at either step. That walk checks its
+  wiring alone; each behaviour it passes is a scenario of the lowest world
+  that shows it. Start over on the web opens a fresh playground for both
+  clients (`client/tui/box.md`, 6): `tests/playground` checks it beside
+  its native terminal, the terminal following Start over to the fresh
+  project and reopening its stream.
    - The hosted walk uses the same service across Start over, not a new
      worker. Its simulated box supplies the numbered fake forge's handover
      and serves the screenplay's fresh seed on each start; on removal it
