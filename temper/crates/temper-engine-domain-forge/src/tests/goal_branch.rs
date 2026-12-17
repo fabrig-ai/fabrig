@@ -67,9 +67,7 @@ fn made() -> Request {
 fn fresh() -> Domain {
     let mut d = domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
-    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs_raw(&mut d, Event::CatchUp);
-    fixtures::settle_landing_watch(&mut d, &env(), TIP);
+    restore_done(&mut d);
     d
 }
 fn fresh_with_home_read() -> Domain {
@@ -619,11 +617,7 @@ fn goal_branch_room_waiters_ask_in_wait_order_and_keep_their_place() {
         let mut environment = env();
         environment.limits.entries = entries;
         let mut d = domain_with_limits(&environment.limits);
-        at_step(
-            &mut d,
-            &environment,
-            Event::Restore { record: Stored::Repository(Repository { home: false, ..adopted() }) },
-        );
+        at_step(&mut d, &environment, Event::Restore { record: Stored::Repository(adopted()) });
         at_step(&mut d, &environment, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         at_step(&mut d, &environment, Event::CatchUp);
         fixtures::settle_home_reads(&mut d, &environment, TIP);
@@ -1103,27 +1097,24 @@ fn restart_makings(read_room: u32) -> (Domain, Env<Limits>) {
 #[test]
 fn restart_finishes_while_a_making_waits_for_read_room() {
     let (mut d, env) = restart_makings(ONE_READ);
-    // The landing branches' fresh reads queue behind the makings, so the restart's reads end with them.
     let answered = at_answer(&mut d, &env, Ok(Answer::Commit(TIP)));
-    assert!(!done(&answered), "{answered:?}");
+    assert!(
+        answered.contains(&Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done {
+            stage: RestartStage::ReadAfresh
+        }))),
+        "{answered:?}"
+    );
+    assert!(d.repository_fresh(REPO));
     assert!(d.goal_branch_waiting(&name(GOAL_BRANCH)));
 
     let (call, op) = at_call(&mut d, &env);
     assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
     let missing = at_answer_call(&mut d, &env, call, Err(Error::Missing));
     assert!(missing.contains(&Request::ContinueGoalBranch { task: GOAL }), "{missing:?}");
-    assert!(done(&missing), "{missing:?}");
-    assert!(d.repository_fresh(REPO));
     let (call, op) = send_restarted_making(&mut d, &env);
     assert_eq!(op, Op::Write(Write::CreateBranch { branch: GOAL_BRANCH.into(), commit: TIP }));
     let made = at_answer_call(&mut d, &env, call, Ok(Answer::Branch(BranchCreation::Created)));
     assert!(made.contains(&self::made()), "{made:?}");
-}
-
-fn done(requests: &[Request]) -> bool {
-    requests.contains(&Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done {
-        stage: RestartStage::ReadAfresh,
-    })))
 }
 
 fn missing_after_read_room_frees() -> (Domain, Env<Limits>) {
@@ -1149,33 +1140,17 @@ fn finish_restarted_making(d: &mut Domain, env: &Env<Limits>) -> Box<[Request]> 
 
 #[test]
 fn repository_finishes_while_a_making_waits_for_read_room() {
-    let (mut d, env) = restart_makings(ONE_READ);
-    // Each repository's landing branch is a fresh read of its own, beside the makings'.
-    assert!(!d.repository_fresh(REPO));
+    let (d, _) = restart_makings(ONE_READ);
+    assert!(d.repository_fresh(REPO));
     assert!(!d.repository_fresh(FIRST_REPO));
     assert!(!d.fresh_reads_in());
-    // The makings' reads go first in the one place and the landing reads follow; answering each frees
-    // the next, and the repository is fresh once its own are in.
-    for _ in 0..3 {
-        at_answer(&mut d, &env, Ok(Answer::Commit(TIP)));
-    }
-    assert!(d.repository_fresh(REPO));
-    assert!(d.fresh_reads_in());
 }
 
 #[test]
 fn only_out_making_reads_appear_in_catch_up() {
     for (room, count, words) in [
-        (
-            ONE_READ,
-            ONE_READ,
-            b"2 fresh reads (org/repo branch main, org/repo branch main), 1 goal branch (task 6)".as_slice(),
-        ),
-        (
-            TWO_READS,
-            TWO_READS,
-            b"2 fresh reads (org/repo branch main, org/repo branch main), 2 goal branches (task 6, task 7)".as_slice(),
-        ),
+        (ONE_READ, ONE_READ, b"1 goal branch (task 6)".as_slice()),
+        (TWO_READS, TWO_READS, b"2 goal branches (task 6, task 7)".as_slice()),
     ] {
         let (d, _) = restart_makings(room);
         assert_eq!(d.catching_up(REPO.forge).expect("a making's read is out").goal_branches, count);
@@ -1543,17 +1518,11 @@ fn at_step(d: &mut Domain, env: &Env<Limits>, event: Event) -> Box<[Request]> {
 fn at_call(d: &mut Domain, env: &Env<Limits>) -> (Token, Op) {
     let mut out = Queue::uncapped();
     for _ in 0_u8..2 {
-        crate::tests::resumed(d, env, &mut out);
-        let mut taken = None;
+        resume(d, env, &mut out);
         while let Some(request) = out.pop() {
-            if taken.is_none()
-                && let Request::Call { call, op, .. } = request
-            {
-                taken = Some((call, op));
+            if let Request::Call { call, op, .. } = request {
+                return (call, op);
             }
-        }
-        if let Some(taken) = taken {
-            return taken;
         }
     }
     panic!("one goal branch call at {:?}, ready={}, due={:?}", env.now, d.is_ready(), d.next_deadline());
@@ -1569,9 +1538,7 @@ fn at_answer_call(d: &mut Domain, env: &Env<Limits>, call: Token, result: Result
         Event::Client(skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result }),
     );
     d.reclaim();
-    let mut all = requests.into_vec();
-    all.extend(crate::tests::settled_after_answer(d, env));
-    all.into_boxed_slice()
+    requests
 }
 
 #[test]
@@ -1584,7 +1551,7 @@ fn goal_branch_reads_wait_out_an_outage_with_capped_backoff_reset_by_an_answer()
         let mut env = env();
         env.limits.client.read_attempts = 1;
         let mut d = domain_with_limits(&env.limits);
-        at_step(&mut d, &env, Event::Restore { record: Stored::Repository(Repository { home: false, ..adopted() }) });
+        at_step(&mut d, &env, Event::Restore { record: Stored::Repository(adopted()) });
         at_step(&mut d, &env, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         at_step(&mut d, &env, Event::CatchUp);
         fixtures::settle_home_reads(&mut d, &env, TIP);
@@ -1593,14 +1560,9 @@ fn goal_branch_reads_wait_out_an_outage_with_capped_backoff_reset_by_an_answer()
         for seconds in waits {
             let requests = at_answer(&mut d, &env, Err(error));
             assert_no_making(&requests);
-            // The revision's own read of the landing branch goes out beside the outage and waits there.
-            for _ in 0..4 {
-                resume(&mut d, &env, &mut Queue::uncapped());
-            }
             assert!(!d.is_ready());
             let due = env.now.saturating_add(Duration::from_secs(*seconds));
-            // The making's own deadline: the landing branch's polls come between.
-            assert_eq!(crate::domain::goal_branch::deadline(&d), Some(due));
+            assert_eq!(d.next_deadline(), Some(due));
             env.now = due;
             let mut out = Queue::uncapped();
             fire(&mut d, &env, &mut out);
@@ -1610,7 +1572,7 @@ fn goal_branch_reads_wait_out_an_outage_with_capped_backoff_reset_by_an_answer()
         assert_no_making(&requests);
         let requests = at_answer(&mut d, &env, Err(error));
         assert_no_making(&requests);
-        assert_eq!(crate::domain::goal_branch::deadline(&d), Some(env.now.saturating_add(CLIENT.backoff)));
+        assert_eq!(d.next_deadline(), Some(env.now.saturating_add(CLIENT.backoff)));
         env.now = env.now.saturating_add(CLIENT.backoff);
         let mut out = Queue::uncapped();
         fire(&mut d, &env, &mut out);
@@ -1741,9 +1703,7 @@ fn a_goal_branch_making_restored_before_sending_keeps_its_taking_entry() {
     }
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut d, Event::CatchUp);
-    let mut missing = fixtures::answer_next(&mut d, Err(Error::Missing)).into_vec();
-    // The landing branch's fresh read ends the restart's reads.
-    missing.extend(collected(fixtures::settle_landing_watch_outputs(&mut d, &env(), TIP).1));
+    let missing = fixtures::answer_next(&mut d, Err(Error::Missing));
     assert!(missing.contains(&Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done {
         stage: RestartStage::ReadAfresh
     }))));

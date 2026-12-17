@@ -12,6 +12,7 @@ const FIRST: u32 = 1;
 const SECOND: u32 = 2;
 const WITHOUT_KIND: u32 = 3;
 const NEWEST: Commit = [16; 32];
+const NAMING: u64 = 90;
 
 fn repository() -> Repository {
     Repository { home: false, ci: false, landing: LANDING.into(), ..adopted() }
@@ -25,13 +26,19 @@ fn with_repositories(rows: &[Repository]) -> Domain {
     d
 }
 
+/// A change into the landing branch names it, so the forge watches it (warm-jobs.md, section 2).
+fn named_landing(d: &mut Domain) {
+    let resources = Box::new([crate::tiers::name(REPO, LANDING)]);
+    outputs(d, Event::Restore { record: Stored::Names { task: NAMING, resources } });
+}
+
 fn watch(d: &mut Domain) -> Box<[Request]> {
     outputs(d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs_raw(d, Event::CatchUp)
+    outputs(d, Event::CatchUp)
 }
 
 fn read_landing(d: &mut Domain, commit: Commit) -> Queue<Request> {
-    let (call, op) = fixtures::sent_at(d, &env());
+    let (call, op) = fixtures::next_at(d, &env());
     assert_eq!(op, Op::Read(Read::Branch { branch: LANDING.into() }));
     fixtures::answer_at(d, &env(), call, Ok(Answer::Commit(commit)))
 }
@@ -218,8 +225,24 @@ fn terminal_failures_keep_the_base_and_use_their_own_words() {
     }
 }
 
+#[test]
+fn an_adoption_alone_keeps_no_watch_of_its_landing_branch() {
+    let mut d = with_repositories(&[repository()]);
+    watch(&mut d);
+    let landing = skein_forge_client::Resource {
+        repository: REPO,
+        what: skein_forge_client::What::Branch(LANDING.into()),
+    };
+    assert!(!d.client.live_keys().contains(&landing), "warm jobs keep no watch of their own");
+    outputs(&mut d, Event::Names { task: NAMING, resources: Box::new([crate::tiers::name(REPO, LANDING)]) });
+    assert!(d.client.live_keys().contains(&landing), "a change into it keeps the one watch");
+    hello(&mut d, FIRST, true, &[]);
+    assert_eq!(jobs(&read_landing(&mut d, HEAD)).as_ref(), [target(FIRST, REPO, repository().project, LANDING, HEAD)]);
+}
+
 fn saved_landing() -> Box<[Stored]> {
     let mut d = with_repositories(&[repository()]);
+    named_landing(&mut d);
     let kept = watch(&mut d);
     let read = read_landing(&mut d, HEAD);
     let mut saved = List::with_capacity(3);
@@ -244,6 +267,7 @@ fn saved_landing() -> Box<[Stored]> {
 
 fn restoring() -> Domain {
     let mut d = with_repositories(&[repository()]);
+    named_landing(&mut d);
     for record in saved_landing() {
         outputs(&mut d, Event::Restore { record });
     }

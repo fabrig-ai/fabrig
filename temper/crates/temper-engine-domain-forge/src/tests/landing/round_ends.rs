@@ -205,27 +205,8 @@ impl World {
         w.send(Event::Connection { forge: 1, state: Connection::Connected { id: 7, login: b"bot".as_slice().into() } });
         w.send(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         w.send(Event::CatchUp);
-        w.answer_landing_watch();
 
         w
-    }
-    // The landing branch's fresh read is answered before the landing's own reads begin.
-    fn answer_landing_watch(&mut self) {
-        let mut out = Queue::uncapped();
-        resume(&mut self.d, &self.env, &mut out);
-        while let Some(request) = out.pop() {
-            if let Request::Call { call, op: Op::Read(Read::Branch { branch }), .. } = request {
-                let result = Ok(Answer::Commit(if branch.as_ref() == b"main" { self.main } else { fixtures::HEAD }));
-                self.send(Event::Client(skein_forge_client::Event::Answered {
-                    call,
-                    free: 0,
-                    rate: None,
-                    cost: 1,
-                    result,
-                }));
-                self.d.reclaim();
-            }
-        }
     }
     fn move_main(&mut self, at: MainMove) {
         if self.main_move == Some(at) {
@@ -378,17 +359,8 @@ impl World {
         }
     }
     fn decide(&mut self, expected: policy::Decision) {
-        let mut got = self.decide_after(Duration::from_secs(10));
-        // The landing branch's own poll can take the read first and leave the landing's to the next pass.
-        for _ in 0_u8..2 {
-            if matches!(got, policy::Decision::Wait { on: policy::Awaited::Read, .. })
-                && !matches!(expected, policy::Decision::Wait { .. })
-            {
-                got = self.decide_after(Duration::ZERO);
-            }
-        }
         assert_eq!(
-            got,
+            self.decide_after(Duration::from_secs(10)),
             expected,
             "round {} phase {:?}",
             self.d.landing(TASK).unwrap().landing.preparation,

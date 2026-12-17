@@ -32,7 +32,6 @@ fn world(head: Commit) -> (Domain, Env<Limits>) {
     let mut out = Queue::uncapped();
     step(&mut d, &e, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, &mut out);
     step(&mut d, &e, Event::CatchUp, &mut out);
-    fixtures::settle_landing_watch(&mut d, &e, fixtures::BASE);
     fixtures::settle_home_reads(&mut d, &e, fixtures::BASE);
 
     let mut row = fixtures::opening_row();
@@ -70,10 +69,6 @@ fn call(d: &mut Domain, e: &Env<Limits>, head: Commit) -> Token {
     let mut call = None;
     for request in &out {
         if let Request::Call { call: token, op, .. } = request {
-            // The landing branch's own watch reads beside the commit's checks.
-            if *op == Op::Read(Read::Branch { branch: Box::from(b"main".as_slice()) }) {
-                continue;
-            }
             assert_eq!(*op, Op::Read(Read::Checks { commit: head }), "never a whole fresh gather");
             assert!(call.replace(*token).is_none(), "one commit read");
         }

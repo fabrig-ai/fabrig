@@ -234,7 +234,7 @@ fn goal_watch_uses_only_the_repositories_matching_live_holds() {
     hold(&mut d, 4, b"temper/4");
     assert_eq!(crate::tiers::watched(&d).as_slice(), &[name(BRANCH), name(OTHER_BRANCH)]);
     crate::tiers::watch(&mut d, &env(), &mut Queue::uncapped());
-    assert_eq!(d.client.live_keys().len(), 3, "two goal branches and the landing branch");
+    assert_eq!(d.client.live_keys().len(), 2);
 }
 
 #[test]
@@ -283,8 +283,7 @@ fn moves_within_the_span_wait_and_take_the_newest_tip() {
     assert_eq!(requests(&moved(&mut d, &env(), BRANCH, Some(NEXT_TIP), HEAD)).len(), 0);
     assert_eq!(requests(&moved(&mut d, &env(), BRANCH, Some(HEAD), LAST_TIP)).len(), 0);
     assert_eq!(crate::tiers::deadline(&d), Some(later().now));
-    // The landing branch's own poll comes earlier than the span's end.
-    assert!(d.next_deadline().is_some_and(|at| at <= later().now));
+    assert_eq!(d.next_deadline(), Some(later().now));
     assert_eq!(requests(&fire(&mut d, &Env { now: Time::from_nanos(later().now.as_nanos() - 1), ..env() })).len(), 0);
     assert_eq!(requests(&fire(&mut d, &later())), [(2, LAST_TIP)]);
     assert_eq!(row(&d).goals[0].started, Some(later().now));

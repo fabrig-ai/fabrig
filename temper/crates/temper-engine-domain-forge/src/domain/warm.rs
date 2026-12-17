@@ -45,8 +45,6 @@ pub(crate) struct State {
 struct Inner {
     workers: Map<u32, Worker>,
     landings: Map<Repository, Landing>,
-    #[cfg(test)]
-    handed_back: std::vec::Vec<(skein_lib::Token, Repository, skein_forge::api::Op)>,
 }
 
 #[derive(Hash, Debug)]
@@ -101,12 +99,7 @@ impl State {
 
     fn get(&mut self) -> &mut Inner {
         self.inner.get_or_insert_with(|| {
-            Box::new(Inner {
-                workers: Map::uncapped(),
-                landings: Map::uncapped(),
-                #[cfg(test)]
-                handed_back: std::vec::Vec::new(),
-            })
+            Box::new(Inner { workers: Map::uncapped(), landings: Map::uncapped() })
         })
     }
 
@@ -519,27 +512,6 @@ pub(super) fn confirmed_read(d: &Domain, env: &Env<Limits>, head: Commit) -> Opt
         }
     }
     None
-}
-
-/// Whether the restart's fresh read of this repository's landing branch is still to be answered.
-#[cfg(test)]
-pub(crate) fn fresh_landing_unread(d: &Domain, repository: Repository) -> bool {
-    let Some(landing) = d.warm.peek().and_then(|inner| inner.landings.get(&repository)) else { return false };
-    let Some(adoption) = d.repositories.get(&repository) else { return false };
-    landing.restoring.is_some() && super::heads::landing_only(d, &crate::tiers::name(repository, &adoption.landing))
-}
-
-/// A fixture's call handed back to its scenario, which takes it before the client sends another.
-#[cfg(test)]
-pub(crate) fn hand_back(d: &mut Domain, call: skein_lib::Token, repository: Repository, op: skein_forge::api::Op) {
-    d.warm.get().handed_back.push((call, repository, op));
-}
-
-/// The first call fixtures handed back, if any.
-#[cfg(test)]
-pub(crate) fn take_handed_back(d: &mut Domain) -> Option<(skein_lib::Token, Repository, skein_forge::api::Op)> {
-    let kept = &mut d.warm.peek_mut()?.handed_back;
-    if kept.is_empty() { None } else { Some(kept.remove(0)) }
 }
 
 /// A replacement landing branch is not the last observed target.

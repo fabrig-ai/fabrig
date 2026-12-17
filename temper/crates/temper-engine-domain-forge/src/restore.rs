@@ -811,29 +811,6 @@ fn derived(d: &Domain, l: &Limits) -> Result<(), RestoreFit> {
             u64::from((*live).max(crate::milestone_rows::MILESTONES_PER_PROJECT)),
         )?;
     }
-    watches_fit(d, l)?;
-    // Each member/gate can contribute one rebuilt flight, before any allocation or u16 conversion.
-    let members = l.landings.checked_mul(l.landing_members).expect("checked landing members");
-    let limit = members.checked_mul(l.gates).expect("checked landing geometry");
-    let mut held = 0_u64;
-    for (_, row) in &d.landing.rows {
-        for member in &row.landing.members {
-            held = held.checked_add(count(member.gates.len())).expect("bounded landing geometry");
-        }
-    }
-    if held > u64::from(limit) {
-        return Err(RestoreFit {
-            family: None,
-            set: RestoreSet::LandingFlights,
-            held,
-            additional: 0,
-            limit: u64::from(limit),
-        });
-    }
-    Ok(())
-}
-
-fn watches_fit(d: &Domain, l: &Limits) -> Result<(), RestoreFit> {
     let mut watches = Map::with_capacity(l.client.resources);
     for (_, names) in &d.names {
         for name in names {
@@ -891,31 +868,23 @@ fn watches_fit(d: &Domain, l: &Limits) -> Result<(), RestoreFit> {
             });
         }
     }
-    for (repository, row) in &d.repositories {
-        if d.forge_ended(repository.forge) {
-            continue;
+    // Each member/gate can contribute one rebuilt flight, before any allocation or u16 conversion.
+    let members = l.landings.checked_mul(l.landing_members).expect("checked landing members");
+    let limit = members.checked_mul(l.gates).expect("checked landing geometry");
+    let mut held = 0_u64;
+    for (_, row) in &d.landing.rows {
+        for member in &row.landing.members {
+            held = held.checked_add(count(member.gates.len())).expect("bounded landing geometry");
         }
-        let key = super::admission::landing_resource(row);
-        let bytes = count(row.landing.len());
-        field(RecordKind::Repository, RestoreSet::NameBytes, bytes, u64::from(l.name_bytes))?;
-        field(RecordKind::Repository, RestoreSet::NameBytes, bytes, u64::from(l.client.op_bytes))?;
-        if super::from_client(&key, l).is_none() {
-            return Err(RestoreFit {
-                family: Some(RecordKind::Repository),
-                set: RestoreSet::References,
-                held: 0,
-                additional: 1,
-                limit: 0,
-            });
-        }
-        room(
-            RecordKind::Repository,
-            RestoreSet::Watches,
-            watches.len(),
-            watches.capacity(),
-            watches.contains_key(&key),
-        )?;
-        watches.insert(key, ()).expect("watch room checked");
+    }
+    if held > u64::from(limit) {
+        return Err(RestoreFit {
+            family: None,
+            set: RestoreSet::LandingFlights,
+            held,
+            additional: 0,
+            limit: u64::from(limit),
+        });
     }
     Ok(())
 }

@@ -512,11 +512,9 @@ fn stale_files_pause_a_pull_section_and_wake_its_change_even_with_a_partner() {
         );
         assert!(out.is_empty());
         assert!(d.take_brief(SECTION).is_none(), "capacity never becomes words");
-        let mut resumed = outputs_raw(&mut d, Event::CatchUp).into_vec();
-        // The landing branch's fresh read ends the restart's reads, and its answer wakes the change.
-        resumed.extend(collected(fixtures::settle_landing_watch_outputs(&mut d, &env(), fixtures::BASE).1));
-        resumed.extend(ready(&mut d).into_vec());
-        assert!(resumed.contains(&Request::WakeProcedure { task: fixtures::CHANGE }));
+        outputs(&mut d, Event::CatchUp);
+
+        assert!(ready(&mut d).contains(&Request::WakeProcedure { task: fixtures::CHANGE }));
     }
 }
 
@@ -724,10 +722,9 @@ fn another_writers_pull_head_pauses_the_brief_and_wakes_the_change() {
             })
         );
         assert!(out.is_empty());
-        let mut resumed = outputs_raw(&mut d, Event::CatchUp).into_vec();
-        // The landing branch's fresh read ends the restart's reads, and its answer wakes the change.
-        resumed.extend(collected(fixtures::settle_landing_watch_outputs(&mut d, &env(), fixtures::BASE).1));
-        resumed.extend(ready(&mut d).into_vec());
+        outputs(&mut d, Event::CatchUp);
+
+        let resumed = ready(&mut d);
         assert!(resumed.contains(&Request::WakeProcedure { task: fixtures::CHANGE }), "{writer:?}: {resumed:?}");
     }
 }

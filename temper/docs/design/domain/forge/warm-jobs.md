@@ -1,10 +1,10 @@
 # Warm jobs
 
-The engine's side of a repository's base (`../worker/bases.md`): the forge follows each repository's landing branch, sends each worker that runs the warm kind a warm job at each move (`../worker/jobs.md`, 2, kind 11), one at a time per worker and repository, brings a worker that was away up to each branch's newest head from what its hello names, and keeps what the jobs answer for the workers tab. It builds `../../draft/warm-bases.md`, 5.1 and the row of 5.2; the base, its update and the hook are the worker's.
+The engine's side of a repository's base (`../worker/bases.md`): the forge hears each repository's landing branch move on the watch it already keeps of it, sends each worker that runs the warm kind a warm job at each move (`../worker/jobs.md`, 2, kind 11), one at a time per worker and repository, brings a worker that was away up to each branch's newest head from what its hello names, and keeps what the jobs answer for the workers tab. It builds `../../draft/warm-bases.md`, 5.1 and the row of 5.2; the base, its update and the hook are the worker's.
 
 ## 1. In one page
 
-- **Each landing branch is followed** (section 2), whether or not a tier names it: every move of its tip, by temper or anyone, is a move for warm jobs.
+- **Each landing branch's moves are heard** (section 2) on the watch a tier, a goal, a change or a follow keeps of it: every move the forge records, by temper or anyone, is a move for warm jobs, which keep no watch of their own.
 - **A warm job per worker and repository at each move** (section 3), to each linked worker whose hello covers the warm kind, named for that worker; hook or none, the job's checkout decides.
 - **One at a time per worker and repository** (section 4): a move while one is out is taken by the next, sent as it ends at the newest head.
 - **A worker catches up** from its hello (section 4): each base it names behind its branch's head, and each repository whose last warm found the hook where it has none, gets a job at once.
@@ -12,10 +12,11 @@ The engine's side of a repository's base (`../worker/bases.md`): the forge follo
 - **Kept in memory** (section 6): the jobs out, each worker's bases and last failures, rebuilt at a restart from jig's live tasks and the hellos that follow.
 - **Told** (section 7): the forge's subject `bases`, each worker's bases with their heads and last failures, which the workers tab draws (`../../client/pages/workers.md`, 1).
 
-## 2. Following each landing branch
+## 2. Hearing each landing branch
 
-- **The forge follows each adopted repository's landing branch** (`adoption.md`), the one temper lands into, for as long as the repository is adopted, as it follows a tier's branch (`../after-landing-runs.md`, section 2), whether or not a tier, a goal or a change names it. Its tip is read as `topics.md`, 1.2 reads landings, under one watch with every other owner of the same branch, and counted once in the adoption's admission against the forge client's bounds, as a tier's branch is.
-- **A move** is each tip the forge records that differs from the one it held, the branch's first observation included; a restart's fresh read of each landing branch (`effects.md`, section 2) finds the moves made while the engine was down. A move here starts no tier run where no tier follows the branch, and publishes no news of its own.
+- **The forge hears each adopted repository's landing branch** (`adoption.md`), the one temper lands into, on the watch it keeps of that branch while a tier, a goal, a change or a follow names it (`adoption.md`, 11; `../after-landing-runs.md`, section 2), its tip read as `topics.md`, 1.2 reads landings. Warm jobs keep no watch of their own, so they cost no read and no room against the forge client's bounds (the user, 2026-12-17).
+- **What goes unheard:** temper's own landings are always heard, since the change that lands one names its branch. A move made outside temper while nothing names the branch is heard once something names it again, at its next observation, from the tip the forge last held (`adoption.md`, 11); until then that repository's bases stay where they were, which costs only where no work is in flight.
+- **A move** is each tip the forge records that differs from the one it held, the branch's first observation included; a restart's fresh read of each watched branch (`effects.md`, section 2) finds the moves made while the engine was down. A move here starts no tier run where no tier follows the branch, and publishes no news of its own.
 - **One repository, one following,** whatever adoptions name it (`adoption.md`): the warm jobs are the repository's, made in the project that writes it, or, with none, the lowest-numbered project adopting it as context, with that adoption's landing branch.
 
 ## 3. A warm job
@@ -62,7 +63,7 @@ The forge keeps a warm entry per worker and repository (section 6): the job out,
 
 ## 8. Its tests
 
-- **Focused,** in the forge's domain: an adopted repository's landing branch followed with no tier, goal or change naming it, and counted once beside a tier's; the sends, ends, catch-up and failures of sections 4 and 5 on its entries; the rows of section 7.
+- **Focused,** in the forge's domain: an adopted repository's landing branch left unwatched while nothing else names it, and a move heard on a change's watch of it sending warm jobs; the sends, ends, catch-up and failures of sections 4 and 5 on its entries; the rows of section 7.
 - **The engine's world** (`temper/tests/engine/domain`): two workers whose hellos cover the warm kind and one whose doesn't, each move sending one job to each of the two, named for it; a move while one is out sending nothing, and the next at the newest head as it ends; a hello naming a base behind its branch, and a new worker with no base of a hooked repository, each sent one at once; a failed try tried again, then held, cancelled and waiting for the next move; a restart keeping the job out; the subject's rows, a base's head and a last failure.
 
 ## 9. Later

@@ -58,8 +58,8 @@ fn restored(kind: Kind) -> Domain {
     row.workflows = Box::new([b"old.yml".as_slice().into()]);
     outputs(&mut d, Event::Restore { record: Stored::Repository(row) });
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs_raw(&mut d, Event::CatchUp);
-    fixtures::settle_landing_watch(&mut d, &env(), TIP);
+    outputs(&mut d, Event::CatchUp);
+
     d
 }
 
@@ -282,18 +282,8 @@ fn observe(d: &mut Domain, branch: &[u8], previous: Option<api::Commit>) {
             },
         },
     );
-    if branch == b"main" {
-        // The landing is already watched; present its next observation to the connector.
-        let name = crate::tiers::name(REPO, branch);
-        if previous.is_none() {
-            d.heads.remove(&name);
-        }
-        let resource = domain::to_client(&name, &LIMITS).unwrap();
-        domain::record_branch_tip(d, &env(), name, &resource, TIP, &mut Queue::uncapped());
-    } else {
-        let call = expect_read(d, Read::Branch { branch: branch.into() });
-        fixtures::answer(d, call, Ok(Answer::Commit(TIP)));
-    }
+    let call = expect_read(d, Read::Branch { branch: branch.into() });
+    fixtures::answer(d, call, Ok(Answer::Commit(TIP)));
 }
 
 #[test]

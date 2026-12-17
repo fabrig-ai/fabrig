@@ -343,10 +343,6 @@ fn apply(rows: &mut Vec<(Key, Stored)>, requests: &[Request]) {
             *rows = kept;
         }
         if let Request::Save { record, .. } = request {
-            if let Stored::Client(_) = record {
-                // The watch set's rows are rebuilt at a restart, each landing branch's included.
-                continue;
-            }
             let key = if let Stored::Repository(row) = record {
                 Key::Repository(row.provider)
             } else if let Stored::Names { task, .. } = record {
@@ -368,9 +364,8 @@ fn apply(rows: &mut Vec<(Key, Stored)>, requests: &[Request]) {
 fn writes(requests: &[Request]) -> usize {
     let mut count = 0_usize;
     for request in requests {
-        if matches!(request, Request::Erase { key: Key::Client(_) } | Request::Save { record: Stored::Client(_), .. }) {
-            // The watch set keeps its rows beside the release, each repository's landing branch included.
-            continue;
+        if matches!(request, Request::Erase { key: Key::Client(skein_forge_client::Key::Live(_)) }) {
+            continue; // The watch set erases its live rows in the releasing decision.
         }
         if matches!(request, Request::Erase { .. } | Request::Save { .. }) {
             count = count.checked_add(1).unwrap();

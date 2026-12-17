@@ -373,8 +373,6 @@ fn no_tier_effects(out: &[Request]) {
         !out.iter().any(|r| matches!(
             r,
             Request::TierRun { .. }
-                | Request::WarmJob(_)
-                | Request::MarkedBases
                 | Request::TierDecision { entry: Some(_), .. }
                 | Request::TierDecision { decision: TierDecision::Done { .. } | TierDecision::Held { .. }, .. }
                 | Request::Save { record: Stored::Entry { .. } | Stored::Red(_) | Stored::Verification(_), .. }

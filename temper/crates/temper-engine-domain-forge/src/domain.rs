@@ -12527,11 +12527,6 @@ pub(crate) fn record_branch_tip(
     }
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::BranchHead(row.clone()) });
     wake_head_dependents(d, &row.name, previous, commit);
-    // An adoption alone keeps the tip. The other owners keep their existing
-    // tier, news and workflow paths (temper/docs/design/domain/forge/warm-jobs.md, 2).
-    if heads::landing_only(d, &name) {
-        return;
-    }
     crate::tiers::observed(d, env, resource.repository, &branch, previous, commit, out);
     let Some(before) = previous else {
         crate::workflows::first_tip(d, env, resource.repository, &branch, commit, out);

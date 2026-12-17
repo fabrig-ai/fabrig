@@ -336,26 +336,6 @@ pub fn next_at(d: &mut Domain, env: &Env<Limits>) -> (Token, skein_forge::api::O
     landing_seen(d);
     let mut out = Queue::uncapped();
     for _ in 0..env.limits.client.pending {
-        crate::tests::resumed(d, env, &mut out);
-        let mut taken = None;
-        while let Some(request) = out.pop() {
-            if taken.is_none()
-                && let Request::Call { call, op, .. } = request
-            {
-                taken = Some((call, op));
-            }
-        }
-        if let Some(taken) = taken {
-            return taken;
-        }
-    }
-    panic!("one forge call at {:?}", env.now)
-}
-
-/// Take the next call as the client sends it, the restart's fresh read of a landing branch included.
-pub fn sent_at(d: &mut Domain, env: &Env<Limits>) -> (Token, skein_forge::api::Op) {
-    let mut out = Queue::uncapped();
-    for _ in 0..env.limits.client.pending {
         resume(d, env, &mut out);
         while let Some(request) = out.pop() {
             if let Request::Call { call, op, .. } = request {
@@ -418,54 +398,6 @@ pub fn connection_at(d: &mut Domain, clock: &Env<Limits>, state: Connection) -> 
 
 pub fn connected() -> Connection {
     Connection::Connected { id: 7, login: b"bot".as_slice().into() }
-}
-
-/// Start a fixture whose only fresh resource is its adopted landing branch.
-pub fn settle_landing_watch(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::api::Commit) {
-    assert!(settle_landing_watch_if_owed(d, clock, tip), "the landing branch's fresh read at {:?}", clock.now);
-}
-
-/// Answer the landing branch's fresh read if the client sends it; other calls wait for the scenario.
-pub fn settle_landing_watch_if_owed(d: &mut Domain, clock: &Env<Limits>, tip: skein_forge::api::Commit) -> bool {
-    settle_landing_watch_outputs(d, clock, tip).0
-}
-
-/// As `settle_landing_watch_if_owed`, with what the answer and the resumes beside it output.
-pub fn settle_landing_watch_outputs(
-    d: &mut Domain,
-    clock: &Env<Limits>,
-    tip: skein_forge::api::Commit,
-) -> (bool, Queue<Request>) {
-    use skein_forge::api::{Answer, Op, Read};
-    let landing = d.repository(REPO).expect("adopted fixture").landing.clone();
-    let mut out = Queue::uncapped();
-    let mut beside = std::vec::Vec::new();
-    let mut landing_call = None;
-    for _ in 0..clock.limits.client.pending.max(2) {
-        resume(d, clock, &mut out);
-        while let Some(request) = out.pop() {
-            match request {
-                Request::Call { call, op: Op::Read(Read::Branch { ref branch }), .. }
-                    if *branch == landing && landing_call.is_none() =>
-                {
-                    landing_call = Some(call);
-                }
-                call @ Request::Call { .. } => crate::tests::keep(d, call),
-                other => beside.push(other),
-            }
-        }
-        if landing_call.is_some() {
-            break;
-        }
-    }
-    let mut seen = match landing_call {
-        Some(call) => answer_at(d, clock, call, Ok(Answer::Commit(tip))),
-        None => Queue::uncapped(),
-    };
-    for request in beside {
-        seen.push(request);
-    }
-    (landing_call.is_some(), seen)
 }
 
 /// Finish the background revision reads before scripting a scenario's own calls.
@@ -729,58 +661,12 @@ pub fn next_call(d: &mut Domain) -> (Token, skein_forge::api::Op) {
     if !d.steps.is_empty() {
         landing_seen(d);
     }
-    // The fixture answers a landing branch's fresh read itself, which frees the place for the next call.
-    for _ in 0..LIMITS.client.pending.max(2) {
-        let mut taken = None;
-        for request in ready(d).into_vec() {
-            if let Request::Call { call, op, .. } = request {
-                if taken.is_none() {
-                    taken = Some((call, op));
-                } else {
-                    answer_landing_poll(d, call, &op);
-                }
-            }
-        }
-        if let Some(taken) = taken {
-            return taken;
+    for request in ready(d) {
+        if let Request::Call { call, op, .. } = request {
+            return (call, op);
         }
     }
     panic!("one forge call")
-}
-
-/// A call the scenario does not take, the landing branch's own watch poll, is answered unchanged so it
-/// holds no place of the client's.
-fn answer_landing_poll(d: &mut Domain, call: Token, op: &skein_forge::api::Op) {
-    use skein_forge::api::{Answer, Op, Read};
-    let landing = d.repository(REPO).expect("adopted fixture").landing.clone();
-    if *op == Op::Read(Read::Branch { branch: landing.clone() }) {
-        let tip = d.branch_head(&crate::tiers::name(REPO, &landing)).unwrap_or(BASE);
-        answer(d, call, Ok(Answer::Commit(tip)));
-    }
-}
-
-/// The next call at `clock` that is not a poll of the landing branch's own watch, which is answered unchanged.
-pub fn next_call_beyond_landing(d: &mut Domain, clock: &Env<Limits>) -> (Token, skein_forge::api::Op) {
-    use skein_forge::api::{Op, Read};
-    let landing = d.repository(REPO).expect("adopted fixture").landing.clone();
-    for _ in 0..4 {
-        let mut out = Queue::uncapped();
-        crate::tests::resumed(d, clock, &mut out);
-        let mut taken = None;
-        while let Some(request) = out.pop() {
-            if let Request::Call { call, op, .. } = request {
-                if op == Op::Read(Read::Branch { branch: landing.clone() }) {
-                    answer_landing_poll(d, call, &op);
-                } else if taken.is_none() {
-                    taken = Some((call, op));
-                }
-            }
-        }
-        if let Some(taken) = taken {
-            return taken;
-        }
-    }
-    panic!("a call beyond the landing branch's watch")
 }
 
 pub fn answer(
@@ -791,9 +677,7 @@ pub fn answer(
     let answered =
         outputs(d, Event::Client(skein_forge_client::Event::Answered { free: 0, rate: None, call, cost: 1, result }));
     d.reclaim();
-    let mut all = answered.into_vec();
-    all.extend(crate::tests::settled_after_answer(d, &env()));
-    all.into_boxed_slice()
+    answered
 }
 
 pub fn answer_next(

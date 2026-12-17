@@ -88,7 +88,6 @@ pub(super) fn restart(d: &Domain, key: &ReceiptKey) -> Domain {
     fixtures::connect(&mut restored);
     outputs(&mut restored, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs(&mut restored, Event::CatchUp);
-    fixtures::settle_landing_watch_if_owed(&mut restored, &env(), fixtures::BASE);
     fixtures::settle_home_reads(&mut restored, &env(), fixtures::BASE);
     standing::turn_without_standing_gate(&mut restored, fixtures::BASE);
     let (way, gates, _, settings, _) = d.landing.projects.get(&5).unwrap();

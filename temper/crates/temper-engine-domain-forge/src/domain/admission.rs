@@ -1,5 +1,4 @@
-//! Complete watch admission and timed retry (temper/docs/design/domain/forge/keeping-up.md, 1,
-//! temper/docs/design/domain/forge/warm-jobs.md, 2, and temper/docs/design/domain/forge/change/drift.md, 1).
+//! Complete watch admission and timed retry (temper/docs/design/domain/forge/keeping-up.md, 1, and temper/docs/design/domain/forge/change/drift.md, 1).
 use super::{
     ChangeRow, Domain, Env, Limits, Name, PendingStep, Request, StepStage, Stored, What, child, child_env, drain, emit,
     participating, to_client, valid_name,
@@ -95,27 +94,12 @@ fn task_watches(d: &Domain, limits: &Limits, except: u64) -> Result<Map<Resource
     Ok(watches)
 }
 
-pub(crate) fn landing_resource(row: &crate::Repository) -> Resource {
-    Resource { repository: row.provider, what: skein_forge_client::What::Branch(row.landing.clone()) }
-}
-
 fn derived_watches(
     d: &Domain,
     limits: &Limits,
     replacement: Option<&crate::Repository>,
     watches: &mut Map<Resource, Watch>,
 ) -> Result<(), Failed> {
-    for (repository, row) in &d.repositories {
-        if let Some(replacement) = replacement
-            && replacement.provider == *repository
-        {
-            continue;
-        }
-        add_landing(d, limits, row, watches)?;
-    }
-    if let Some(row) = replacement {
-        add_landing(d, limits, row, watches)?;
-    }
     for name in &crate::tiers::watched_with(d, replacement) {
         let Some(resource) = to_client(name, limits) else {
             return Err((Some(name.clone()), RefusalCause::InvalidName));
@@ -123,22 +107,6 @@ fn derived_watches(
         add_watch(d, limits, name, resource, watches)?;
     }
     Ok(())
-}
-
-fn add_landing(
-    d: &Domain,
-    limits: &Limits,
-    row: &crate::Repository,
-    watches: &mut Map<Resource, Watch>,
-) -> Result<(), Failed> {
-    if d.forge_ended(row.provider.forge) {
-        return Ok(());
-    }
-    let resource = landing_resource(row);
-    let Some(name) = super::from_client(&resource, limits) else {
-        return Err((None, RefusalCause::InvalidName));
-    };
-    add_watch(d, limits, &name, resource, watches)
 }
 
 /// Check the union with the repository as it would be kept, not the branch an extra context asks for.
