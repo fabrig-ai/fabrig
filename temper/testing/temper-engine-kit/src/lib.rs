@@ -1,7 +1,7 @@
 //! A ready deployment, built once per process and reopened per test, with the quiet-point checks off.
 //! Dedicated tests turn the checks on (skein/docs/foundation/testing-strategy.md, 1): a kit test spends
 //! its time on the story it tells, not on inspecting every quiet point again.
-use jig_domain_contract::ops::{Act, Actor, Op};
+use jig_domain_contract::ops::{Act as Acting, Actor, Op};
 use jig_domain_contract::parts::{Ending, ResultValue};
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core::documents::{Document, PhaseLine};
@@ -21,9 +21,11 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod agents;
 mod ci;
 mod palette;
+mod script;
 
 pub use palette::{Ask, CHANGE, CHAT, GOAL, Starts, Way};
 pub use raw::Pull;
+pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
@@ -43,6 +45,10 @@ pub struct D {
     /// The branch heads CI has looked at.
     judged: BTreeSet<u64>,
     key: u8,
+    /// What the next matching runs are told to do, in the order they were told.
+    script: Vec<(Who, Act)>,
+    /// The questions the scripted runs asked.
+    asked: Vec<Asked>,
 }
 
 /// A task as its page shows it.
@@ -65,6 +71,8 @@ pub struct TaskView {
 struct Ready {
     snapshot: Snapshot,
     signed_in: u64,
+    /// The most a run may spend, as a worker's bounds say.
+    spend: u64,
 }
 
 static READY: OnceLock<Ready> = OnceLock::new();
@@ -80,8 +88,9 @@ fn ready() -> Ready {
         forge_statuses: Some(64),
         ..StoryLimits::default()
     };
-    let mut world =
-        World::configured_stock_limits_with(&starting::stock_defaults(), &stock::box_model(), &box_limits(), timing);
+    let defaults = starting::stock_defaults();
+    let spend = defaults.rules.maximum_run_spend;
+    let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
     world.quiet_checks(false);
     let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
@@ -89,7 +98,7 @@ fn ready() -> Ready {
     ready.budgets_off();
     ready.run_until_quiet();
     let signed_in = ready.world.signed_in.expect("deployment owner signed in");
-    Ready { snapshot: ready.world.snapshot(), signed_in }
+    Ready { snapshot: ready.world.snapshot(), signed_in, spend }
 }
 
 /// A deployment of its own, from the process's ready one: its worker connected and its owner signed in.
@@ -102,14 +111,14 @@ pub fn deploy() -> D {
     world.work_answers = Some(Vec::new());
     // The cold root still knows the owner's session, which the store kept.
     world.signed_in = Some(ready.signed_in);
-    hello(&mut world);
+    hello(&mut world, ready.spend);
     let mut d = D::over(world);
     d.run_until_quiet();
     d
 }
 
 /// A worker with room for eight runs, bounds as a goal's and the jobs the stock sends it.
-fn hello(world: &mut World) {
+fn hello(world: &mut World, spend: u64) {
     let model = stock::box_model();
     let jobs = Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]);
     let mut event = protocol::hello_at(CHANNEL, 0, 8, Box::new([]));
@@ -119,7 +128,7 @@ fn hello(world: &mut World) {
     };
     hello.bounds.turns = 800;
     hello.bounds.time = Duration::from_secs(28_800);
-    hello.bounds.spend = starting::stock_defaults().rules.maximum_run_spend;
+    hello.bounds.spend = spend;
     hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
     hello.bounds.inbox = world.env.limits.tasks.run_inbox;
     hello.bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
@@ -138,8 +147,15 @@ impl D {
     }
 
     fn over(world: World) -> D {
-        let mut d =
-            D { world, agents: agents::Agents::default(), files: BTreeMap::new(), judged: BTreeSet::new(), key: 100 };
+        let mut d = D {
+            world,
+            agents: agents::Agents::default(),
+            files: BTreeMap::new(),
+            judged: BTreeSet::new(),
+            key: 100,
+            script: Vec::new(),
+            asked: Vec::new(),
+        };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
     }
@@ -157,6 +173,7 @@ impl D {
     pub fn run_until_quiet(&mut self) {
         let mut quiet = 0;
         let mut skips = 0;
+        let mut skipped = false;
         let mut moved = None;
         let mut seen = self.progress();
         for _ in 0..TICKS {
@@ -184,6 +201,9 @@ impl D {
                 if progress != seen {
                     seen = progress;
                     moved = Some(now);
+                } else if skipped {
+                    // The skip moved nothing: a recurring timer, not work.
+                    return;
                 }
                 let Some(moved) = moved else { return };
                 let Some(due) = self.world.next_due() else { return };
@@ -191,6 +211,7 @@ impl D {
                     return;
                 }
                 skips += 1;
+                skipped = true;
                 assert!(skips <= SKIPS, "{}", self.waiting("skipped to the next timer too often"));
                 let interval = self.world.tick_interval.as_nanos().max(1);
                 let ticks = (due.as_nanos().saturating_sub(now.as_nanos()) / interval + 2).min(u64::from(u32::MAX));
@@ -308,7 +329,7 @@ impl D {
         let budgets = Budgets::Off;
         let key = 1;
         self.world.send(engine::Event::Party(engine::PartyInput::Act {
-            act: Box::new(Act::one(
+            act: Box::new(Acting::one(
                 Actor::Party {
                     reply: ReplyTo::new(Token::new(u64::from(key))),
                     sign_in: self.world.signed_in.expect("deployment owner signed in"),

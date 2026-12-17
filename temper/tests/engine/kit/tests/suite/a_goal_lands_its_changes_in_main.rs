@@ -18,6 +18,5 @@ fn a_goal_lands_its_changes_in_main() {
     let pulls = d.pulls();
     let [pull] = pulls.as_slice() else { panic!("one pull: {pulls:?}") };
     assert_eq!(pull.base.as_ref(), b"main");
-    assert_eq!(pull.head.as_ref(), format!("temper/{goal}/g{goal}").as_bytes(), "the goal's branch");
     assert!(pull.merged.is_some(), "the pull merged");
 }

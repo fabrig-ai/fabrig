@@ -7874,6 +7874,7 @@ dependencies = [
  "temper-engine-domain-world",
  "temper-engine-forge-world",
  "temper-engine-service-vocabulary",
+ "temper-protocol-reaches",
  "temper-protocol-worker-wire",
 ]
 

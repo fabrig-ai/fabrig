@@ -4,7 +4,7 @@ use crate::{CHANNEL, D};
 use jig_domain_host as host;
 use jig_domain_tasks as tasks;
 use skein_fake_forge_domain::{self as fake};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 use temper_engine_domain as engine;
 use temper_engine_domain::{Key, Record};
@@ -22,10 +22,12 @@ pub(crate) struct Agents {
     /// A goal's changes, once it has started them.
     goals: BTreeMap<u64, Vec<u64>>,
     calls: u64,
+    /// The questions a goal's default has answered.
+    answered: BTreeSet<u64>,
 }
 
 /// The stock charters' names, by number.
-fn charters() -> &'static BTreeMap<u32, Box<[u8]>> {
+pub(crate) fn charters() -> &'static BTreeMap<u32, Box<[u8]>> {
     static NAMES: OnceLock<BTreeMap<u32, Box<[u8]>>> = OnceLock::new();
     NAMES.get_or_init(|| {
         let defaults = temper_engine_domain_world::starting::stock_defaults();
@@ -37,7 +39,7 @@ fn charters() -> &'static BTreeMap<u32, Box<[u8]>> {
     })
 }
 
-fn live(world: &engine_world::World, task: u64) -> &tasks::TaskRecord {
+pub(crate) fn live(world: &engine_world::World, task: u64) -> &tasks::TaskRecord {
     match world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task)))) {
         Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) => row,
         _ => panic!("task {task} is not live"),
@@ -58,6 +60,9 @@ impl D {
             self.agents.runs += 1;
             acted = true;
             let name = charters().get(&run.charter).cloned().unwrap_or_else(|| Box::from(&b"?"[..]));
+            if self.scripted(&run, &name) {
+                continue;
+            }
             match name.as_ref() {
                 b"goal" => self.goal(&run),
                 b"implementer" => self.implementer(&run),
@@ -89,7 +94,13 @@ impl D {
         acted
     }
 
-    fn finish(&mut self, run: &engine::Assignment, result: tasks::TaskResult) {
+    /// A call number no earlier call of the kit used.
+    pub(crate) fn call_number(&mut self) -> u64 {
+        self.agents.calls += 1;
+        1000 + self.agents.calls
+    }
+
+    pub(crate) fn finish(&mut self, run: &engine::Assignment, result: tasks::TaskResult) {
         let end = tasks::End::Finished { result, cancel_delegates: false };
         let event = self.world.protocol.answer(CHANNEL, run.task, run.attempt, 5, end, engine::Parts::none());
         self.world.send(event);
@@ -97,6 +108,7 @@ impl D {
 
     /// The goal's first run starts a change for each file it was asked and parks; once they ended it reports.
     fn goal(&mut self, run: &engine::Assignment) {
+        self.answer_questions(run);
         let Some(changes) = self.agents.goals.get(&run.task).cloned() else {
             let files = self.files.get(&run.task).cloned().unwrap_or_default();
             if files.is_empty() {
@@ -114,8 +126,7 @@ impl D {
                     engine::StartCall { call, advisor: None, agree: None, wake_mark: false }
                 })
                 .collect();
-            self.agents.calls += 1;
-            let number = 1000 + self.agents.calls;
+            let number = self.call_number();
             let answer = self.world.scripted_call(run, number, engine::Tool::Start { batch });
             let engine::CallAnswer::Delegated(changes) = answer else { panic!("the goal's start: {answer:?}") };
             assert_eq!(changes.len(), files.len(), "one change for each file");
@@ -133,7 +144,7 @@ impl D {
         }
     }
 
-    fn park(&mut self, run: &engine::Assignment) {
+    pub(crate) fn park(&mut self, run: &engine::Assignment) {
         self.world.scripted_read_inbox(run);
         let turns = live(&self.world, run.task).turn();
         let mut event =
@@ -147,6 +158,29 @@ impl D {
         };
         answer.turns = turns;
         self.world.send(event);
+    }
+
+    /// Answer what the goal heard: a question passed up from a change with `Proceed`, or, once the person's card
+    /// that the goal deferred it for has its result, with the person's words.
+    fn answer_questions(&mut self, run: &engine::Assignment) {
+        let person = run.messages.iter().find_map(|word| match (&word.kind, word.from) {
+            (tasks::MessageKind::Result(_), tasks::Party::Task(_)) => Some(word.words.clone()),
+            _ => None,
+        });
+        for word in &run.messages {
+            let tasks::Party::Task(change) = word.from else { continue };
+            let (question, words) = match &word.kind {
+                tasks::MessageKind::Question => (word.number, b"Proceed".as_slice().into()),
+                tasks::MessageKind::DeferralMet { question } => {
+                    (*question, person.clone().unwrap_or_else(|| b"Proceed".as_slice().into()))
+                }
+                _ => continue,
+            };
+            if self.agents.answered.insert(question) {
+                let number = self.call_number();
+                self.world.goal_answer(run, number, change, question, &words);
+            }
+        }
     }
 
     /// Finish a goal that may have heard messages: read them, then report.
@@ -178,7 +212,7 @@ impl D {
     }
 
     /// Commit the change's files on its base tip, push them, and finish with the change.
-    fn implementer(&mut self, run: &engine::Assignment) {
+    pub(crate) fn implementer(&mut self, run: &engine::Assignment) {
         let tasks::Party::Task(change) = run.requester else {
             panic!("the producer of task {} has no change", run.task)
         };
