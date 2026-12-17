@@ -1,4 +1,9 @@
 //! A change is written, reviewed and lands in main by a merged pull.
+//!
+//! A port of `plain_change.rs`'s `a_plain_change_starts_in_its_way_without_a_goal`. The port drops the
+//! executor, spec and brief checks, the gate numbers and the review cap: the stock `change` way runs with the
+//! kit's scripted agents, and the test reads what the pages and the forge show: the change ended done, its file
+//! is in main and its pull merged.
 use jig_domain_core::documents::PhaseLine;
 use temper_engine_kit::{Ask, CHANGE, deploy};
 

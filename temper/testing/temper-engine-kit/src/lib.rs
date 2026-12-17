@@ -24,7 +24,7 @@ mod palette;
 mod script;
 
 pub use jig_domain_contract::settings::Budgets;
-pub use palette::{Ask, CHANGE, CHAT, GOAL, MILESTONE, Starts, Way};
+pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
 pub use raw::Pull;
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 
@@ -46,6 +46,8 @@ pub struct D {
     /// The branch heads CI has looked at.
     judged: BTreeSet<u64>,
     key: u8,
+    /// The most a run may spend, as the worker's bounds say.
+    spend: u64,
     /// What the next matching runs are told to do, in the order they were told.
     script: Vec<(Who, Act)>,
     /// The questions the scripted runs asked.
@@ -54,6 +56,8 @@ pub struct D {
     failing: Vec<(u64, u32)>,
     /// The heads CI failed.
     failed: Vec<u64>,
+    /// The stock role a project charter acts by, as (charter, role).
+    roles: Vec<(&'static str, &'static str)>,
 }
 
 /// A task as its page shows it.
@@ -72,6 +76,8 @@ pub struct TaskView {
     pub hold: Option<Box<[u8]>>,
     /// The name of the recipe it was made from, as the page shows it: a landing's is not a change's.
     pub recipe: Option<Box<[u8]>>,
+    /// The project charter an agent task is bound to, as its page shows it.
+    pub agent: Option<Box<[u8]>>,
 }
 
 /// What a process builds once: the ready world's snapshot and its owner's sign-in.
@@ -84,8 +90,9 @@ struct Ready {
 
 static READY: OnceLock<Ready> = OnceLock::new();
 
-fn ready() -> Ready {
-    let timing = StoryLimits {
+/// The limits a ready deployment is built with.
+fn timing() -> StoryLimits {
+    StoryLimits {
         land_job: true,
         omit_landing_fixture: true,
         landing_deployment: Some(Box::new([])),
@@ -94,7 +101,14 @@ fn ready() -> Ready {
         forge_files: Some(128),
         forge_statuses: Some(64),
         ..StoryLimits::default()
-    };
+    }
+}
+
+fn ready() -> Ready {
+    ready_with(timing())
+}
+
+fn ready_with(timing: StoryLimits) -> Ready {
     let defaults = starting::stock_defaults();
     let spend = defaults.rules.maximum_run_spend;
     let mut world = World::configured_stock_limits_with(&defaults, &stock::box_model(), &box_limits(), timing);
@@ -111,7 +125,27 @@ fn ready() -> Ready {
 /// A deployment of its own, from the process's ready one: its worker connected and its owner signed in.
 #[must_use]
 pub fn deploy() -> D {
-    let ready = READY.get_or_init(ready);
+    open(READY.get_or_init(ready))
+}
+
+/// A deployment of its own from a ready world built here with the limits `limits` changes, not cached: only
+/// a test about a bound needs one.
+#[must_use]
+pub fn deploy_with(limits: impl FnOnce(&mut StoryLimits)) -> D {
+    let mut timing = timing();
+    limits(&mut timing);
+    open(&ready_with(timing))
+}
+
+/// A deployment of its own whose quiet-point checks are on, and whose `close` runs the restart oracle.
+#[must_use]
+pub fn deploy_checked() -> D {
+    let mut d = deploy();
+    d.world.quiet_checks(true);
+    d
+}
+
+fn open(ready: &Ready) -> D {
     let mut world = World::from_snapshot(&ready.snapshot);
     world.quiet_checks(false);
     // A snapshot starts with empty captures; the work calls a test makes record their answers.
@@ -120,6 +154,7 @@ pub fn deploy() -> D {
     world.signed_in = Some(ready.signed_in);
     hello(&mut world, ready.spend);
     let mut d = D::over(world);
+    d.spend = ready.spend;
     d.run_until_quiet();
     d
 }
@@ -160,10 +195,12 @@ impl D {
             files: BTreeMap::new(),
             judged: BTreeSet::new(),
             key: 100,
+            spend: 0,
             script: Vec::new(),
             asked: Vec::new(),
             failing: Vec::new(),
             failed: Vec::new(),
+            roles: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
         d
@@ -330,6 +367,28 @@ impl D {
         )
     }
 
+    /// Close the deployment as the restart oracle does: a cold root over its store and forge must find what this
+    /// one has. Panics naming what differs.
+    pub fn close(mut self) {
+        self.world.close();
+    }
+
+    /// Commit files under `.temper/` on main, as the owner does, and wait for the project's home read of them:
+    /// a way, its charters, the offers. They are committed one after the other and read together.
+    pub fn add_way(&mut self, files: &[(&[u8], &[u8])]) {
+        // A home with no method has no watch on its main, so nothing reads the files by itself; a restart does,
+        // as it reads every home. The restarted root has lost the worker's link and the owner's session.
+        let world = &mut self.world;
+        for (_, body) in files {
+            let room = u32::try_from(body.len()).expect("a bounded file");
+            let limits = &mut world.fake_env.limits.limits;
+            limits.content_bytes = limits.content_bytes.max(room);
+        }
+        starting::publish(world, files, false);
+        hello(world, self.spend);
+        self.run_until_quiet();
+    }
+
     /// A file of a branch of the home repository, as the tip has it.
     #[must_use]
     pub fn file(&self, branch: &[u8], path: &[u8]) -> Option<Box<[u8]>> {
@@ -394,6 +453,7 @@ impl D {
                 .as_ref()
                 .map(|hold| hold.words.as_ref().map_or_else(Box::default, |words| words.bytes.clone())),
             recipe: page.recipe.clone(),
+            agent: page.chip.details.scope.clone(),
         }
     }
 

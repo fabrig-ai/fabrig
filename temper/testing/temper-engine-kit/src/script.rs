@@ -35,6 +35,8 @@ pub enum Act {
     Decide { kind: &'static str, question: &'static str, options: &'static [&'static str] },
     /// An implementer commits these files, as (path, bytes), instead of its default.
     Deliver(Vec<(&'static str, &'static str)>),
+    /// A reviewing run's verdict: approved or not, in these words.
+    Verdict { pass: bool, words: &'static str },
     /// Leave the run unanswered.
     Wait,
     /// An implementer ends with its change but has pushed no head for the change to use.
@@ -87,6 +89,12 @@ impl D {
     /// turn in the order they were given.
     pub fn next(&mut self, who: Who, act: Act) {
         self.script.push((who, act));
+    }
+
+    /// Runs of the project charter `charter` act by the stock role `role`'s script, as the runs of a charter that
+    /// copies it do: `script_as("safety", "reviewer")`. A test tells them apart by `Who::Charter("safety")`.
+    pub fn script_as(&mut self, charter: &'static str, role: &'static str) {
+        self.roles.push((charter, role));
     }
 
     /// The questions the scripted runs asked, in order.
@@ -147,6 +155,15 @@ impl D {
                 );
                 self.implementer(run);
             }
+            Act::Verdict { pass, words } => self.finish(
+                run,
+                tasks::TaskResult::Verdict {
+                    raised: Box::new([]),
+                    code: if pass { 1 } else { 2 },
+                    fields: Box::new([]),
+                    words: words.as_bytes().into(),
+                },
+            ),
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
         }

@@ -1608,6 +1608,10 @@ impl World {
             }
             if let Some((_, _, Some(deployment))) = stock {
                 limits = *deployment;
+                // The deployment's own limits leave the story's question bound standing.
+                if let Some(questions) = questions {
+                    limits.forge.change_policy.questions = questions;
+                }
             }
             if timing.scripted_ways {
                 for charter in &mut config.core.defaults.charters {

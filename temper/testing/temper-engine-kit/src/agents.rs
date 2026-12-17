@@ -25,6 +25,8 @@ pub(crate) struct Agents {
     calls: u64,
     /// The questions a goal's default has answered.
     answered: BTreeSet<u64>,
+    /// The holds for spent questions a goal's default has released, by message.
+    released: BTreeSet<u64>,
 }
 
 /// The stock charters' names, by number.
@@ -60,11 +62,17 @@ impl D {
         while let Some(run) = self.world.assigned.get(self.agents.runs).cloned() {
             self.agents.runs += 1;
             acted = true;
-            let name = charters().get(&run.charter).cloned().unwrap_or_else(|| Box::from(&b"?"[..]));
+            // A run of a project charter goes by the charter's name; it acts by the stock role it was told, or its own.
+            let name = match live(&self.world, run.task).scope() {
+                Some(tasks::CharterRef::Project(name)) => name.clone(),
+                _ => charters().get(&run.charter).cloned().unwrap_or_else(|| Box::from(&b"?"[..])),
+            };
             if self.scripted(&run, &name) {
                 continue;
             }
-            match name.as_ref() {
+            let role =
+                self.roles.iter().find(|(charter, _)| charter.as_bytes() == name.as_ref()).map(|(_, role)| *role);
+            match role.map_or(name.as_ref(), str::as_bytes) {
                 b"goal" => self.goal(&run),
                 b"implementer" => self.implementer(&run),
                 b"reviewer" => self.finish(
@@ -95,6 +103,12 @@ impl D {
         acted
     }
 
+    /// How many runs of the task the agents have acted on.
+    #[must_use]
+    pub fn runs(&self, task: u64) -> usize {
+        self.world.assigned[..self.agents.runs].iter().filter(|run| run.task == task).count()
+    }
+
     /// A call number no earlier call of the kit used.
     pub(crate) fn call_number(&mut self) -> u64 {
         self.agents.calls += 1;
@@ -110,6 +124,7 @@ impl D {
     /// The goal's first run starts a change for each file it was asked and parks; once they ended it reports.
     fn goal(&mut self, run: &engine::Assignment) {
         self.answer_questions(run);
+        self.release_spent(run);
         let Some(changes) = self.agents.goals.get(&run.task).cloned() else {
             let files = self.files.get(&run.task).cloned().unwrap_or_default();
             if files.is_empty() {
@@ -181,6 +196,29 @@ impl D {
                 let number = self.call_number();
                 self.world.goal_answer(run, number, change, question, &words);
             }
+        }
+    }
+
+    /// A change of the goal held for its spent questions says so to the goal: release it, so that the question it
+    /// holds passes up to the goal, which answers it as it answers the others.
+    fn release_spent(&mut self, run: &engine::Assignment) {
+        for word in &run.messages {
+            let tasks::Party::Task(change) = word.from else { continue };
+            if !word.words.starts_with(b"its questions are spent") || !self.agents.released.insert(word.number) {
+                continue;
+            }
+            let row = live(&self.world, change);
+            if !matches!(row.phase, tasks::Phase::Held { why: tasks::Hold::Procedure, .. }) {
+                continue;
+            }
+            let revision = row.revisions.hold;
+            let number = self.call_number();
+            let answer =
+                self.world.scripted_call(run, number, engine::Tool::Release { target: change, revision, again: None });
+            assert!(
+                matches!(answer, engine::CallAnswer::Revised { .. }),
+                "the goal's release of change {change} was refused: {answer:?}"
+            );
         }
     }
 

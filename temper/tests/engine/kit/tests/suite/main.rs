@@ -4,12 +4,17 @@ use temper_engine_kit::{Ask, GOAL, deploy};
 
 mod a_change_is_reviewed_and_lands_in_main;
 mod a_change_red_on_ci_is_repaired_and_lands;
+mod a_change_story_passes_the_worlds_checks_and_restart_oracle;
 mod a_chat_reports;
 mod a_dependency_question_reaches_the_person_and_their_answer_lands_the_change;
 mod a_goal_answers_its_changes_question_and_the_change_lands;
 mod a_goal_lands_its_changes_in_main;
+mod a_handed_branch_lands_in_main;
+mod a_milestones_dependent_goal_starts_when_the_first_ends;
+mod a_project_way_adds_a_safety_review_unless_only_docs_change;
 mod a_stalled_change_holds_and_reaches_its_persons_needs;
 mod direct_funding;
+mod past_its_question_bound_a_change_holds_until_its_goal_releases_it;
 
 #[test]
 fn a_deployment_is_ready() {
