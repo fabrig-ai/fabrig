@@ -44,8 +44,8 @@ pub const WHITEBOARD: Story = Story {
 };
 
 mod whiteboard;
-pub(crate) use whiteboard::reseed as reseed_whiteboard_forge;
 pub use whiteboard::restart_forge as restart_whiteboard_forge;
+pub(crate) use whiteboard::{reseed as reseed_whiteboard_forge, screenplay as whiteboard_screenplay};
 
 /// Story A's model catalogue.
 pub const A_CATALOGUE: &[u8] = include_bytes!("../stories/a/catalogue.json");

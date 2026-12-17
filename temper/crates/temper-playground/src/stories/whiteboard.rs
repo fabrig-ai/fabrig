@@ -13,7 +13,7 @@ const KEY_FILE: &str = "/setup/llm.key";
 
 /// The checked screenplay, expanded once per process: it is a constant, and each start, reseed and
 /// restart of a numbered forge reads it again.
-fn screenplay() -> &'static Screenplay {
+pub(crate) fn screenplay() -> &'static Screenplay {
     static SCREENPLAY: OnceLock<Screenplay> = OnceLock::new();
     SCREENPLAY.get_or_init(|| whiteboard::load().expect("checked Whiteboard screenplay"))
 }

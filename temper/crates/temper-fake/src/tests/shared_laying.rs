@@ -260,3 +260,39 @@ fn shared_laying_numbers_and_encodes_whiteboard_for_the_given_site() {
         Some(Playground { state: PlaygroundState::Laid, forge: FORGE, project: Some(PROJECT), account: Some(ACCOUNT) })
     );
 }
+
+#[test]
+fn a_laying_from_a_held_screenplay_gives_the_laying_that_expands_its_own() {
+    let screenplay = whiteboard::load().expect("Whiteboard");
+    let engine = engine();
+    let core = config::core(&engine, [1; 16], 55);
+    let source = selected_source(&core, &engine.limits.core);
+    let site = || site(&core, &engine.limits.core, source);
+    let deployment = Deployment {
+        tasks: 40,
+        runs: 200,
+        messages: 400,
+        commits: 18,
+        ..Counters::bootstrap([1; 16], Budgets::On).deployment()
+    };
+    let lay = |held: bool| {
+        let document = screenplay.forge(([127, 0, 0, 1], 0).into(), b"/whiteboard/admin-token").unwrap();
+        let (mut domain, limits) = document.seed_domain(55);
+        let env = Env { now: Time::ZERO, wall: WALL, limits };
+        let laid = if held {
+            laid::playground_from(&screenplay, &mut domain, &env, &deployment, site(), WALL)
+        } else {
+            laid::playground(&mut domain, &env, &deployment, site(), WALL)
+        }
+        .unwrap();
+        (laid, domain.image().unwrap())
+    };
+    let (own, own_image) = lay(false);
+    let (held, held_image) = lay(true);
+    assert_eq!(held.deployment, own.deployment);
+    assert_eq!(format!("{:?}", held.rows), format!("{:?}", own.rows));
+    assert_eq!(held_image, own_image);
+    // The held screenplay is lent, not consumed: a second laying from it gives the same rows.
+    let (again, _) = lay(true);
+    assert_eq!(format!("{:?}", again.rows), format!("{:?}", held.rows));
+}

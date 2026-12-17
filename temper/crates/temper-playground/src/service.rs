@@ -300,7 +300,12 @@ fn lay_playground(
     if crate::timing::enabled() && lay.site.name.as_ref() == b"whiteboard" {
         return crate::timing::lay(domain, env, lay);
     }
-    temper_fake::laid::playground(domain, env, &lay.deployment, *lay.site, lay.now)
+    if temper_fake::laid::is_widget(&lay.site) {
+        return temper_fake::laid::playground(domain, env, &lay.deployment, *lay.site, lay.now);
+    }
+    // The process's one expanded screenplay, which each start of a numbered forge reads too.
+    let screenplay = crate::stories::whiteboard_screenplay();
+    temper_fake::laid::playground_from(screenplay, domain, env, &lay.deployment, *lay.site, lay.now)
 }
 
 fn place_io(service: &mut temper_service::Service, parameters: &Parameters) {

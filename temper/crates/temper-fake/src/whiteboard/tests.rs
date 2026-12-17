@@ -27,7 +27,8 @@ const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/
 fn the_scripts_a_screenplay_keeps_are_what_decoding_its_text_gives() {
     let story = load().expect("Whiteboard");
     let again = llm::embedded_scripts(story.scripts(), &Path::root().member(b"again"), SCRIPT_COUNT).expect("scripts");
-    assert_eq!(story.decode_scripts().into_scripts(), again.into_scripts());
+    // The scripts, their input rules and their pace: all that admitting the text decoded.
+    assert_eq!(format!("{:?}", story.decode_scripts()), format!("{:?}", again));
 }
 
 pub(super) fn document(story: &Screenplay) -> llm::Document {

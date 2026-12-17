@@ -40,10 +40,14 @@ pub(super) fn answer(directories: &crate::Directories, lay: Lay, timed: bool) ->
     time(start, "place and forge seed", None);
 
     let env = Env { now: Time::ZERO, wall: lay.now, limits };
-    let rows = if timed && matches!(playground, Playground::Whiteboard) {
-        lay_timed(&mut domain, &env, lay)?
-    } else {
-        temper_fake::laid::playground(&mut domain, &env, &lay.deployment, *lay.site, lay.now)?
+    let rows = match playground {
+        Playground::Whiteboard if timed => lay_timed(&mut domain, &env, lay)?,
+        // The process's one expanded screenplay, which the seed above read too.
+        Playground::Whiteboard => {
+            let screenplay = crate::scripted::whiteboard()?;
+            temper_fake::laid::playground_from(screenplay, &mut domain, &env, &lay.deployment, *lay.site, lay.now)?
+        }
+        Playground::Widget => temper_fake::laid::playground(&mut domain, &env, &lay.deployment, *lay.site, lay.now)?,
     };
     save(place, &domain, rows, timed)
 }
