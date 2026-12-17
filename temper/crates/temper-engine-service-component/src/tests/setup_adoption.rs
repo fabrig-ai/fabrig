@@ -72,86 +72,68 @@ pub(super) fn record_repository(service: &mut crate::Service, face: &mut Face, i
     assert!(contains(&face.wire.received, b"test-admin"));
     face.reply(service, permission);
 }
-fn record_hook(service: &mut crate::Service, face: &mut Face, secret: &[u8]) {
-    local_sent(service, face, b"GET /api/v1/settings/api ");
-    face.reply(service, br#"{"max_response_items":50,"default_paging_num":30}"#);
-    local_sent(service, face, b"/hooks?page=1&limit=32 ");
-    face.reply(service, b"[]");
-    local_sent(service, face, b"POST /api/v1/repos/demo/widget/hooks ");
-    assert!(contains(&face.wire.received, b"http://127.0.0.1:7101/hooks/1"));
-    assert!(contains(&face.wire.received, secret), "the hook uses the record's secret");
-    assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
-    face.reply(
-        service,
-        br#"{"id":1,"config":{"url":"http://127.0.0.1:7101/hooks/1"},"events":["push"],"active":true}"#,
-    );
-}
-const WRITE_PERMISSION: &[u8] = br#"{"permission":"write","user":{"id":42,"login":"temper"}}"#;
-fn records_reconciled(hooks: bool, handover: bool) -> (crate::Service, Face, Box<[u8]>) {
+/// The hook secret a reconcile's plan draws and writes when the forge has a listener.
+const HOOK_SECRET: &[u8] = b"drawn-hook-secret-of-the-reconcile";
+// What the plans do on the forge (the bot's checks, the repositories' access, the hooks) is skein's:
+// skein-forge-setup's reconcile and adopt tests and skein/tests/forge/setup. temper's part is the plans it starts,
+// in order, what it answers their reads and writes with, and what it does at their ends.
+fn records_reconciled(hooks: bool, handover: bool) -> (crate::Service, Box<[u8]>) {
+    use skein_forge_setup::item::Item as I;
     let mut config = configured(hooks);
     if handover {
         config.setup[0].handover = Some(Secret::new(b"test-admin".as_slice().into()));
     }
     let mut service = local_service(config, local_store(true));
+    Plays::script(&mut service);
     restore_local(&mut service);
-    let mut face = Face::new();
     if handover {
-        // Route the startup store replies before holding the AdminToken acknowledgement.
-        crate::engine::answer(service.engine.as_mut().unwrap());
-        assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalTakeOver);
-        let remove = takeover_done(&mut service, &mut face);
-        face.hold_done = false;
+        let (run, plan) = Plays::next(&mut service);
+        let host::Plan::TakeOver { forge: 1, admin_token } = plan else { panic!("a takeover: {plan:?}") };
+        assert_eq!(admin_token.expose(), b"test-admin", "the handover's token");
+        assert!(service.take_handover_removal().is_none(), "no removal before Kept");
+        Plays::write(&mut service, run, I::AdminToken, b"test-admin");
+        assert!(service.take_handover_removal().is_none(), "Kept alone does not remove");
+        Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
+        let remove = service.take_handover_removal().expect("Done requests removal");
+        assert!(service.take_handover_removal().is_none(), "one correlated removal");
         service.handover_removed(1, remove.run, Ok(()));
         advance(service.engine.as_mut().unwrap());
     }
-    assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::LocalReconcile);
-    reconcile_bot(&mut service, &mut face);
-    record_repository(&mut service, &mut face, 41, WRITE_PERMISSION);
-    let secret = if hooks {
-        let engine = service.engine.as_ref().unwrap();
-        assert_eq!(engine.setup.writes.first().unwrap().1.number, records::number(1, Item::WebhookSecret));
-        record_answers(&mut service);
-        let secret: Box<[u8]> = service
-            .engine
-            .as_ref()
-            .unwrap()
-            .forge_records
-            .rows
-            .forge(1)
-            .unwrap()
-            .get(Item::WebhookSecret)
-            .unwrap()
-            .into();
-        record_hook(&mut service, &mut face, &secret);
-        secret
+    let (run, plan) = Plays::next(&mut service);
+    let host::Plan::Reconcile { forge: 1, adopted } = plan else { panic!("a reconcile: {plan:?}") };
+    assert_eq!(adopted.as_ref(), &[41], "the kept repository is reconciled");
+    assert_eq!(Plays::read(&mut service, run, I::AdminToken).unwrap().expose(), b"test-admin");
+    let secret: Box<[u8]> = if hooks {
+        Plays::write(&mut service, run, I::WebhookSecret, HOOK_SECRET);
+        HOOK_SECRET.into()
     } else {
         Box::new([])
     };
     assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
+    Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
     record_answers(&mut service);
-    (service, face, secret)
+    (service, secret)
 }
 #[test]
 fn records_fake_takes_over_reconciles_adopts_in_order_then_connects_from_records() {
+    use skein_forge_setup::item::Item as I;
     for hooks in [false, true] {
-        let (mut service, mut face, secret) = records_reconciled(hooks, true);
+        let (mut service, secret) = records_reconciled(hooks, true);
         for id in [1, 2] {
             assert_eq!(service.engine.as_ref().unwrap().setup.lifecycle.adoptions.get(&1).unwrap().next.get(), id);
-            assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::Adopt);
+            let (run, plan) = Plays::next(&mut service);
+            let host::Plan::Adopt { forge: 1, repository: host::Repository::Id(repository) } = plan else {
+                panic!("an adoption: {plan:?}")
+            };
+            assert_eq!(repository.get(), id, "adoptions go in order");
             assert!(service.engine.as_ref().unwrap().forge.starts.is_empty());
-            local_sent(&mut service, &mut face, b"GET /api/v1/user ");
-            assert!(contains(&face.wire.received, b"test-admin"));
-            face.reply(&mut service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
-            face.hold_done = true;
-            record_repository(&mut service, &mut face, id, WRITE_PERMISSION);
+            assert_eq!(Plays::read(&mut service, run, I::AdminToken).unwrap().expose(), b"test-admin");
             if hooks {
-                record_hook(&mut service, &mut face, &secret);
+                // The hook uses the record's secret.
+                assert_eq!(Plays::read(&mut service, run, I::WebhookSecret).unwrap().expose(), &*secret);
             }
-            assert!(face.done.is_some());
             assert!(service.engine.as_ref().unwrap().forge.starts.is_empty(), "no Connect before the last Adopt Done");
-            service.engine.as_mut().unwrap().setup.above.push(face.done.take().unwrap());
-            face.hold_done = false;
-            advance(service.engine.as_mut().unwrap());
+            Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
         }
         let engine = service.engine.as_ref().unwrap();
         assert!(engine.setup.lifecycle.adoptions.is_empty());
@@ -168,14 +150,22 @@ fn records_fake_takes_over_reconciles_adopts_in_order_then_connects_from_records
 }
 #[test]
 fn records_fake_stops_at_adopt_without_connecting_or_starting_the_next_repository() {
-    let (mut service, mut face, _) = records_reconciled(false, false);
-    local_sent(&mut service, &mut face, b"GET /api/v1/user ");
-    face.reply(&mut service, br#"{"id":1,"login":"person","is_admin":false}"#);
+    let (mut service, _) = records_reconciled(false, false);
+    let (run, plan) = Plays::next(&mut service);
+    let host::Plan::Adopt { .. } = plan else { panic!("an adoption: {plan:?}") };
+    // An admin token that is no admin's stops the adoption at its admin (skein-forge-setup's adopt tests).
+    let failure = reconcile::Failure {
+        forge: 1,
+        step: reconcile::Stage::Admin,
+        subject: b"person".as_slice().into(),
+        why: reconcile::Why::NotAdmin,
+    };
+    Plays::end(&mut service, host::Event::Stop { run, failure });
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.setup.lifecycle.adoptions.is_empty());
     assert!(engine.setup.runs.is_empty());
     assert!(engine.forge.starts.is_empty());
-    assert!(engine.setup.io.is_empty());
+    assert!(engine.setup.script.as_ref().unwrap().is_empty(), "the next repository is not started");
     let mut stopped = false;
     for note in &engine.notes {
         if let crate::Note::ForgeSetupStopped { number: 1, why } = note {
@@ -217,20 +207,25 @@ fn records_fake_restart_reconciles_restored_repositories_and_adopts_only_the_mis
         fixtures::commit(&mut store, 2, writes.into_boxed());
         assert!(store.host.above.pop().is_some());
         let mut service = local_service(configured(false), store);
+        Plays::script(&mut service);
         restore_local(&mut service);
         assert_eq!(service.engine.as_ref().unwrap().domain.adopted_ids(1).len(), usize::try_from(adopted + 1).unwrap());
-        let mut face = Face::new();
-        reconcile_bot(&mut service, &mut face);
-        for id in 1..=adopted {
-            record_repository(&mut service, &mut face, id, WRITE_PERMISSION);
+        let (run, plan) = Plays::next(&mut service);
+        let host::Plan::Reconcile { forge: 1, adopted: reconciled } = plan else { panic!("a reconcile: {plan:?}") };
+        // Every restored repository is reconciled, beside the kept one.
+        assert_eq!(reconciled.len(), usize::try_from(adopted + 1).unwrap(), "{reconciled:?}");
+        for id in (1..=adopted).chain([41]) {
+            assert!(reconciled.contains(&id), "{id} reconciled: {reconciled:?}");
         }
-        record_repository(&mut service, &mut face, 41, WRITE_PERMISSION);
+        Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
         record_answers(&mut service);
         if adopted == 1 {
-            local_sent(&mut service, &mut face, b"GET /api/v1/user ");
-            assert_eq!(service.engine.as_ref().unwrap().setup.runs.first().unwrap().1.kind, Kind::Adopt);
-            face.reply(&mut service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
-            record_repository(&mut service, &mut face, 2, WRITE_PERMISSION);
+            let (run, plan) = Plays::next(&mut service);
+            let host::Plan::Adopt { forge: 1, repository: host::Repository::Id(repository) } = plan else {
+                panic!("the missing adoption: {plan:?}")
+            };
+            assert_eq!(repository.get(), 2, "only the missing repository is adopted");
+            Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
         }
         assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
         assert!(service.engine.as_ref().unwrap().setup.lifecycle.adoptions.is_empty());

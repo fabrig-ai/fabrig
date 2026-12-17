@@ -1,69 +1,30 @@
 //! Kept repository rows meet the setup host (temper/docs/design/protocol/setup/owned-repositories.md, 2).
 use super::*;
 use crate::setup::making;
-use git::api::Fill;
 
 const FORGE: u16 = 1;
 const ORG: &[u8] = b"work";
 const NAME: &[u8] = b"copied";
 const FULL: &[u8] = b"work/copied";
 const ADDRESS: &[u8] = b"https://source.invalid/upstream/starter";
-const SOURCE: &[u8] = b"upstream/starter";
-// The catalogue source is git-only; the protocol assigns the first destination id one.
-const SOURCE_ID: u32 = 2;
+// The protocol assigns the first destination id one.
 const DESTINATION_ID: u64 = 1;
 // The shared host settles within 20,000 millisecond turns; no real time passes.
 const TURNS: u32 = 20_000;
-// The shared host advances four root turns per IO turn and bounds journal settlement at 256 passes.
-const ROOT_TURNS: u32 = 4;
+// Journal settlement is bounded at 256 passes.
 const ROOT_PASSES: u32 = 256;
 // protocol/setup/owned-repositories.md, 2: one writing run per forge.
 const WRITERS: u32 = 1;
 
-fn host() -> (Forge, crate::Service) {
-    host_with_local(false)
+fn host() -> crate::Service {
+    host_with(false, false)
 }
-fn host_with_local(keep_local: bool) -> (Forge, crate::Service) {
-    let mut forge = Forge::with_sources(
-        false,
-        Box::new([fake::Source {
-            address: ADDRESS.into(),
-            repository: SOURCE.into(),
-            private: false,
-            fill: Fill::Whole,
-        }]),
-    );
-    git::repository(
-        &mut forge.git,
-        &forge.config,
-        git::api::Setup {
-            id: SOURCE_ID,
-            name: SOURCE.into(),
-            default: b"trunk".as_slice().into(),
-            tree: Box::new([git::api::File {
-                path: b"README.md".as_slice().into(),
-                content: b"# starter\n".as_slice().into(),
-            }]),
-            labels: Box::new([]),
-            checks: git::api::Checks {
-                sequence: None,
-                head_pace: Box::new([]),
-                cues: Box::new([]),
-                contexts: Box::new([]),
-                latency_min: Duration::ZERO,
-                latency_max: Duration::ZERO,
-                silent: 0,
-                passes: 0,
-                reruns: 0,
-                cue: None,
-            },
-            workflows: Box::new([]),
-            protection: None,
-            hooked: false,
-        },
-    );
-    git::grant(&mut forge.git, SOURCE, 1, git::api::Permission::Read);
-    let mut service = configured_on(&forge);
+fn host_with_local(keep_local: bool) -> crate::Service {
+    host_with(keep_local, false)
+}
+/// A connected local Forgejo; with `script`, its plans played by the test.
+fn host_with(keep_local: bool, script: bool) -> crate::Service {
+    let mut service = configured_with(script);
     let engine = service.engine.as_mut().unwrap();
     // Connection sequencing has its own tests; making starts at its connected seam.
     if !keep_local {
@@ -77,22 +38,7 @@ fn host_with_local(keep_local: bool) -> (Forge, crate::Service) {
             state: domain::Connection::Connected { id: 42, login: b"temper".as_slice().into() },
         })),
     );
-    (forge, service)
-}
-fn turn(forge: &mut Forge, service: &mut crate::Service) {
-    let engine = service.engine.as_mut().unwrap();
-    while engine.notes.pop().is_some() {}
-    forge.env.now = forge.env.now.checked_add(Duration::from_millis(1)).unwrap();
-    engine.env.now = forge.env.now;
-    advance(engine);
-    // This host owns setup traffic; ordinary forge traffic is covered by its own world.
-    while engine.forge.io.pop().is_some() {}
-    forge.turn_io(engine);
-    forge.turn_server(engine);
-    for _ in 0..ROOT_TURNS {
-        root_turn(engine);
-    }
-    forge.service.reclaim();
+    service
 }
 fn row(name: &[u8], from: domain::MakeFrom) -> domain::RepositoryMaking {
     domain::RepositoryMaking {
@@ -115,13 +61,15 @@ fn restore(service: &mut crate::Service, row: domain::RepositoryMaking) {
         root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Making(row) })),
     );
 }
-fn finish(forge: &mut Forge, service: &mut crate::Service, key: &domain::MakingKey) {
+/// Plays the row's plan to its end and settles until the row is gone; gives the plan the layer asked for.
+fn finish(service: &mut crate::Service, key: &domain::MakingKey) -> host::Plan {
+    let mut player = Player::new();
     for _ in 0..TURNS {
-        turn(forge, service);
+        player.turn(service);
         let engine = service.engine.as_ref().unwrap();
-        if engine.domain.making(key).is_none() && engine.setup.runs.is_empty() && forge.idle() {
-            forge.record_requests();
-            return;
+        if engine.domain.making(key).is_none() && engine.setup.runs.is_empty() {
+            let [plan] = player.plans.as_slice() else { panic!("one plan for the row: {:?}", player.plans) };
+            return plan.clone();
         }
         if let Some(row) = engine.domain.making(key)
             && let domain::MakingState::Failed(failed) = &row.state
@@ -131,36 +79,46 @@ fn finish(forge: &mut Forge, service: &mut crate::Service, key: &domain::MakingK
     }
     panic!("making did not finish: {:?}", service.engine.as_ref().unwrap().domain.making(key));
 }
-fn starter(forge: &Forge, full: &[u8]) -> Box<[u8]> {
-    let branch = forge.git.metadata(full).unwrap().default_branch;
-    let head = forge.git.branch(full, &branch).unwrap();
-    forge.git.object(head).unwrap().tree.get(temper_forge_setup::STARTER_PATH).unwrap().clone()
+/// The starter the row's plan commits, at the label the row's forge names.
+fn starter(label: &[u8]) -> Box<[host::File]> {
+    Box::new([host::File {
+        path: temper_forge_setup::STARTER_PATH.into(),
+        content: temper_forge_setup::starter_workflow(label).unwrap(),
+    }])
 }
+// What a Copy or a Create does on the forge (the private repository, the source's history and README, the bot's
+// access, the starter commit) is skein's: skein/tests/forge/setup's copy and create stories. temper's part is the
+// plan it asks for a row and what it makes of the plan's end.
 #[test]
 fn a_copy_runs_on_a_connected_forge_and_is_made() {
-    let (mut forge, mut service) = host();
+    let mut service = host_with(false, true);
     let row = copy();
     let key = row.key.clone();
     restore(&mut service, row);
-    finish(&mut forge, &mut service, &key);
-    assert!(forge.service.setup().is_private(DESTINATION_ID));
-    assert_eq!(starter(&forge, FULL), temper_forge_setup::starter_workflow(b"temper-host").unwrap());
-    let head = forge.git.branch(FULL, b"trunk").unwrap();
-    assert_eq!(forge.git.object(head).unwrap().tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# starter\n");
-    assert!(migrates(&forge));
+    let plan = finish(&mut service, &key);
+    assert_eq!(
+        plan,
+        host::Plan::Copy {
+            forge: FORGE,
+            org: ORG.into(),
+            repository: NAME.into(),
+            from: ADDRESS.into(),
+            files: starter(b"temper-host"),
+        }
+    );
     assert!(service.engine.as_ref().unwrap().domain.making(&key).is_none());
 }
 #[test]
 fn an_empty_making_runs_create_with_the_starter() {
-    let (mut forge, mut service) = host();
+    let mut service = host_with(false, true);
     let row = row(NAME, domain::MakeFrom::Empty);
     let key = row.key.clone();
     restore(&mut service, row);
-    finish(&mut forge, &mut service, &key);
-    assert_eq!(starter(&forge, FULL), temper_forge_setup::starter_workflow(b"temper-host").unwrap());
-    let head = forge.git.branch(FULL, b"main").unwrap();
-    assert_eq!(forge.git.object(head).unwrap().tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# copied\n");
-    assert!(!migrates(&forge));
+    let plan = finish(&mut service, &key);
+    assert_eq!(
+        plan,
+        host::Plan::Create { forge: FORGE, org: ORG.into(), repository: NAME.into(), files: starter(b"temper-host") }
+    );
 }
 
 fn begin_row(service: &mut crate::Service, row: domain::RepositoryMaking) -> Token {
@@ -205,7 +163,7 @@ fn writing_run(service: &mut crate::Service) -> Token {
 }
 #[test]
 fn a_row_waits_for_the_forges_writing_run() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let token = writing_run(&mut service);
     let row = copy();
     let key = row.key.clone();
@@ -224,7 +182,7 @@ fn a_row_waits_for_the_forges_writing_run() {
 }
 #[test]
 fn one_row_runs_at_a_time() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let first = begin_row(&mut service, copy());
     let next = row(b"second", domain::MakeFrom::Empty);
     let key = next.key.clone();
@@ -249,7 +207,7 @@ fn connect(service: &mut crate::Service) {
 }
 #[test]
 fn a_row_waits_for_its_forge_to_connect() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     connection(&mut service, domain::Connection::NotConnected);
     let row = copy();
     let key = row.key.clone();
@@ -266,7 +224,7 @@ fn a_row_waits_for_its_forge_to_connect() {
 }
 #[test]
 fn an_excluded_forge_keeps_its_rows() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let row = copy();
     let key = row.key.clone();
     restore(&mut service, row);
@@ -279,7 +237,7 @@ fn an_excluded_forge_keeps_its_rows() {
 }
 #[test]
 fn copying_is_answered_from_the_row() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let (run, key) = held_row(&mut service);
     let engine = service.engine.as_mut().unwrap();
     need(engine, run, host::Need::Read(skein_forge_setup::item::Item::Copying));
@@ -309,7 +267,7 @@ fn copying_is_answered_from_the_row() {
 }
 #[test]
 fn copying_never_reaches_the_records() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let (run, _key) = held_row(&mut service);
     let engine = service.engine.as_mut().unwrap();
     need(
@@ -344,7 +302,7 @@ fn stop_event(engine: &mut crate::engine::Engine) -> domain::MakingFailed {
 }
 #[test]
 fn said_words_reach_the_row_on_the_stop() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let (run, key) = held_row(&mut service);
     let engine = service.engine.as_mut().unwrap();
     let words = b"Forgejo refused this source";
@@ -368,7 +326,7 @@ fn said_words_reach_the_row_on_the_stop() {
 }
 #[test]
 fn taken_empty_and_timed_out_are_typed() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     for (why, reason, words) in [
         (reconcile::Why::Taken, domain::MakeFailure::Taken, b"setup Repository work/copied: Taken".as_slice()),
         (reconcile::Why::Empty, domain::MakeFailure::Empty, b"setup Repository work/copied: Empty".as_slice()),
@@ -392,7 +350,7 @@ fn taken_empty_and_timed_out_are_typed() {
 }
 #[test]
 fn a_busy_root_does_not_lose_an_end() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let engine = service.engine.as_mut().unwrap();
     let key = copy().key;
     for event in [
@@ -441,20 +399,20 @@ fn a_busy_root_does_not_lose_an_end() {
 }
 #[test]
 fn a_restart_runs_the_row_again() {
-    let (mut forge, mut service) = host();
+    let mut service = host_with(false, true);
     let mut row = copy();
     row.state = domain::MakingState::Making;
     row.copying = true;
     let key = row.key.clone();
     // A new host receives the connector's row as stored at an interrupted run.
     restore(&mut service, row);
-    finish(&mut forge, &mut service, &key);
-    assert_eq!(starter(&forge, FULL), temper_forge_setup::starter_workflow(b"temper-host").unwrap());
+    let host::Plan::Copy { files, .. } = finish(&mut service, &key) else { panic!("the copy again") };
+    assert_eq!(files, starter(b"temper-host"));
     assert!(service.engine.as_ref().unwrap().domain.making(&key).is_none());
 }
 #[test]
 fn a_made_row_asks_its_adoption_once_connected() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let mut row = copy();
     row.state = domain::MakingState::Made { id: DESTINATION_ID, branch: b"main".as_slice().into() };
     row.into = Some(domain::MakeInto { project: 1, home: false, host: b"forge.invalid".as_slice().into() });
@@ -484,7 +442,7 @@ fn the_label_is_the_records_or_the_modes() {
         (domain::Mode::Managed, None, b"docker".as_slice()),
         (domain::Mode::Managed, Some(b"my-runner".as_slice()), b"my-runner".as_slice()),
     ] {
-        let (mut forge, mut service) = host();
+        let mut service = host_with(false, true);
         let mut record = runtime_record(domain::Kind::Forgejo, mode);
         record.number = FORGE;
         record.first = match first {
@@ -506,14 +464,14 @@ fn the_label_is_the_records_or_the_modes() {
         let row = copy();
         let key = row.key.clone();
         restore(&mut service, row);
-        finish(&mut forge, &mut service, &key);
-        assert_eq!(starter(&forge, FULL), temper_forge_setup::starter_workflow(label).unwrap());
+        let host::Plan::Copy { files, .. } = finish(&mut service, &key) else { panic!("a copy") };
+        assert_eq!(files, starter(label));
     }
 }
 
 #[test]
 fn a_long_copy_holds_a_restart_and_adoptions() {
-    let (_forge, mut service) = host_with_local(true);
+    let mut service = host_with_local(true);
     let token = begin_row(&mut service, copy());
     let engine = service.engine.as_mut().unwrap();
     engine
@@ -537,7 +495,7 @@ fn a_long_copy_holds_a_restart_and_adoptions() {
 
 #[test]
 fn a_busy_making_waits_without_failing_the_row() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     let (run, key) = held_row(&mut service);
     let engine = service.engine.as_mut().unwrap();
     lifecycle::stopped(engine, run, failure(reconcile::Why::Busy));
@@ -567,7 +525,7 @@ fn a_busy_making_waits_without_failing_the_row() {
 
 #[test]
 fn a_making_end_keeps_the_repository_and_default_branch() {
-    let (_forge, mut service) = host();
+    let mut service = host();
     for (outcome, id, branch) in [
         (
             reconcile::Outcome::Created {
@@ -599,14 +557,6 @@ fn a_making_end_keeps_the_repository_and_default_branch() {
     }
 }
 
-fn migrates(forge: &Forge) -> bool {
-    for line in forge.requests.as_slice() {
-        if line.starts_with(b"POST /api/v1/repos/migrate ") {
-            return true;
-        }
-    }
-    false
-}
 fn run_for(engine: &crate::engine::Engine, key: &domain::MakingKey) -> Option<Token> {
     for (token, run) in &engine.setup.runs {
         if run.making.as_ref() == Some(key) {
@@ -625,7 +575,7 @@ fn assert_not_busy(engine: &crate::engine::Engine) {
 
 #[test]
 fn a_handover_answer_waits_while_a_row_runs() {
-    let (_forge, mut service) = host_with_local(true);
+    let mut service = host_with_local(true);
     let engine = service.engine.as_mut().unwrap();
     // The box's connection event is still waiting for the root when the row is pulled.
     lifecycle::started(engine, FORGE);
