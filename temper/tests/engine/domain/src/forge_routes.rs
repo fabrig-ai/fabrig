@@ -160,6 +160,8 @@ pub struct World {
     /// Optional bounds sweep, sampled at every checked quiet point.
     pub(crate) bounds: Option<(Vec<skein_world::faults::Kind>, skein_world::faults::FaultLedger)>,
     iteration: u64,
+    /// Off, a quiet point is not inspected (`quiet_checks`).
+    checks_on: bool,
     pub ends: crate::ends::Ends,
     idle_revision: Option<(u64, Option<Time>)>,
     // Root revision, last valid time (no bound if None), and landing hold.
@@ -337,6 +339,28 @@ pub struct World {
     pub acknowledgements: Option<Vec<(u64, u64)>>,
     /// Scripted worker terminals retained until the engine acknowledges them.
     worker_answers: BTreeMap<(u64, u64), (Token, tasks::End)>,
+}
+
+/// What differs between a fresh world and a fork of one; the rest is the same everywhere.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the world's own independent switches, carried to its one field list"
+)]
+struct Parts {
+    restart_config: engine::Config,
+    landing_files: BTreeMap<u32, crate::oracle::config::ProjectFiles>,
+    limits: engine::Limits,
+    now: Time,
+    wall: Wall,
+    store: Store,
+    fake: fake::Domain,
+    fake_env: Env<fake::Config>,
+    branch_hooks: bool,
+    primary_pull_news: bool,
+    auto_prepare: bool,
+    gate: paths::Gate,
+    period_budget: u64,
+    checks_on: bool,
 }
 
 /// Room for a goal, its changes and their foremen (domain/forge/change/questions.md, 1).
@@ -2270,9 +2294,46 @@ impl World {
             config.landing_held = true;
         }
         let period_budget = config.core.defaults.rules.period_spend;
-        let checks = crate::checks::Checks::new(config.core.seed);
-        let mut ends = crate::ends::Ends::new(config.core.seed, crate::ends::OPENING);
-        ends.restarted(Time::ZERO);
+        Self::assemble(Parts {
+            restart_config: config,
+            landing_files,
+            limits,
+            now: Time::ZERO,
+            wall: Wall::EPOCH,
+            store,
+            fake,
+            fake_env,
+            branch_hooks: timing.branch_hooks,
+            primary_pull_news: timing.primary_pull_news,
+            auto_prepare: turn,
+            gate,
+            period_budget,
+            checks_on: true,
+        })
+    }
+
+    /// The one field list of a world, from the parts that differ between a fresh one and a fork.
+    #[expect(clippy::too_many_lines, reason = "the world's one field list")]
+    fn assemble(parts: Parts) -> Self {
+        let Parts {
+            restart_config,
+            landing_files,
+            limits,
+            now,
+            wall,
+            store,
+            fake,
+            fake_env,
+            branch_hooks,
+            primary_pull_news,
+            auto_prepare,
+            gate,
+            period_budget,
+            checks_on,
+        } = parts;
+        let checks = crate::checks::Checks::new(restart_config.core.seed);
+        let mut ends = crate::ends::Ends::new(restart_config.core.seed, crate::ends::OPENING);
+        ends.restarted(now);
         Self {
             restarts: None,
             workload_deadlines: None,
@@ -2281,8 +2342,8 @@ impl World {
             inspection: Inspection::new("engine", temper_engine_inspect::KINDS),
             bounds: None,
             iteration: 0,
+            checks_on,
             ends,
-            restart_config: crate::oracle::config::copy(&config),
             landing_files,
             idle_revision: None,
             checked_quiet: None,
@@ -2306,9 +2367,11 @@ impl World {
             broken: false,
             oracle_running: false,
             oracle_peer: None,
-            creating: jig_test_profile::fixtures::Creating::new(&config.core, limits.tasks.tree_tasks),
-            root: engine::Domain::new(config, &limits).expect("valid engine configuration"),
-            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits },
+            creating: jig_test_profile::fixtures::Creating::new(&restart_config.core, limits.tasks.tree_tasks),
+            root: engine::Domain::new(crate::oracle::config::copy(&restart_config), &limits)
+                .expect("valid engine configuration"),
+            restart_config,
+            env: Env { now, wall, limits },
             out: Queue::uncapped(),
             events: VecDeque::from([engine::Event::Restart { pending: store.pending_generation }]),
             store,
@@ -2316,8 +2379,8 @@ impl World {
             fake,
             fake_env,
             fake_out: Queue::uncapped(),
-            branch_hooks: timing.branch_hooks,
-            primary_pull_news: timing.primary_pull_news,
+            branch_hooks,
+            primary_pull_news,
             pending: BTreeMap::new(),
             pending_repositories: BTreeMap::new(),
             wire_calls: BTreeMap::new(),
@@ -2344,7 +2407,7 @@ impl World {
             job_channels: std::collections::BTreeMap::new(),
             push_answers: BTreeMap::new(),
             job_workspaces: BTreeMap::new(),
-            auto_prepare: turn,
+            auto_prepare,
             delivered_messages: BTreeMap::new(),
             answers: Vec::new(),
             call_errors: Vec::new(),
@@ -4475,7 +4538,41 @@ impl World {
             && self.root.next_deadline(&self.env).is_none_or(|due| due > self.env.now)
     }
 
+    /// Turn the inspection of quiet points on or off; a world starts with it on.
+    pub fn quiet_checks(&mut self, on: bool) {
+        self.checks_on = on;
+    }
+
+    /// An independent copy of a quiet world: its store and forge as they are, a cold root over them,
+    /// and nothing of the story so far (no captures, nobody signed in).
+    #[must_use]
+    pub fn fork(&self) -> World {
+        assert!(self.store.pending.is_empty() && self.store.idle(), "fork a world whose store is quiet");
+        assert!(self.pending.is_empty(), "fork a world with no forge call pending");
+        let image = self.fake.image().expect("the fake forge has no call pending");
+        let fake = fake::Domain::from_image(&self.fake_env.limits, &image).expect("the fake forge's own image");
+        Self::assemble(Parts {
+            restart_config: crate::oracle::config::copy(&self.restart_config),
+            landing_files: self.landing_files.clone(),
+            limits: self.env.limits,
+            now: self.env.now,
+            wall: self.env.wall,
+            store: self.store.fork(),
+            fake,
+            fake_env: Env { now: self.fake_env.now, wall: self.fake_env.wall, limits: self.fake_env.limits.clone() },
+            branch_hooks: self.branch_hooks,
+            primary_pull_news: self.primary_pull_news,
+            auto_prepare: self.auto_prepare,
+            gate: self.gate,
+            period_budget: self.period_budget,
+            checks_on: self.checks_on,
+        })
+    }
+
     fn check_quiet(&mut self) {
+        if !self.checks_on {
+            return;
+        }
         // A frozen root has the same inspection and core wall reading on each
         // tick. Its verdict stands through the first time-sensitive bound.
         // The landing hold can change without a root revision.

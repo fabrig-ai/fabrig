@@ -74,7 +74,7 @@ pub fn copy(config: &engine::Config) -> engine::Config {
 }
 
 /// A world's fixture for files at a project's base, never a setting default.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ProjectFiles {
     pub landing: temper_engine_domain_forge::settings::ProjectLanding,
     pub rules: Box<[engine::LandingRule]>,

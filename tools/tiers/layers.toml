@@ -237,6 +237,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-engine-domain-ways::resolution" = "step" # Work recipe resolution on built values.
 "temper-engine-domain-ways::suite" = "step"
 "temper-engine-domain-world::suite" = "domain"
+"temper-engine-kit-world::suite" = "domain"
 "temper-engine-domain::forge_setup" = "step" # Forge setup through the root ports, with scripted store answers.
 "temper-engine-domain::history" = "step" # Public history-range containment, without a world.
 "temper-engine-domain::load_limits" = "step" # Public store load admission, without a world.
