@@ -14,8 +14,12 @@ set -eu
 cd "$(dirname "$0")/../.."
 cargo fetch --locked
 cargo nextest run --workspace --no-run
-cargo clippy --workspace --all-targets -- -D warnings
+# Clippy with no arguments of its own: an argument after `--` enters every
+# crate's fingerprint, so the Gate's lint (warnings denied by Cargo's
+# build.warnings, which leaves fingerprints alone) would redo every crate.
+# A lint warning warms the base all the same; the Gate judges lints.
+cargo clippy --workspace --all-targets
 # Use the same package list and parsing as the Gate's wasm32 rerun command.
 wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
 set -f
-exec cargo clippy --target wasm32-unknown-unknown $wasm_packages -- -D warnings
+exec cargo clippy --target wasm32-unknown-unknown $wasm_packages

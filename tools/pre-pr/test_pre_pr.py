@@ -874,8 +874,8 @@ fi
         expected = [[str(checkout.resolve()), *args] for args in [
             ['fetch', '--locked'],
             ['nextest', 'run', '--workspace', '--no-run'],
-            ['clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'],
-            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second', '--', '-D', 'warnings'],
+            ['clippy', '--workspace', '--all-targets'],
+            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
         ]]
         return result, calls, expected
 
