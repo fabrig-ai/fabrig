@@ -1,5 +1,5 @@
 use super::commit_text;
-use crate::tests::{funded_task, plain_task_batch};
+use crate::tests::{answer_landing_reads, funded_task, plain_task_batch};
 use alloc::boxed::Box;
 use jig_domain_contract::{
     Connector, Up, effects,
@@ -2606,6 +2606,11 @@ fn connected_forge() -> super::forge::Event {
 }
 
 fn catch_up_forge(domain: &mut super::Domain, env: &skein_lib::Env<super::forge::Limits>) {
+    start_catching_up(domain, env);
+    answer_landing_reads(domain, env, SHA1);
+}
+
+fn start_catching_up(domain: &mut super::Domain, env: &skein_lib::Env<super::forge::Limits>) {
     use super::forge;
     for event in [forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }, forge::Event::CatchUp]
     {
@@ -5382,7 +5387,10 @@ fn the_root_forms_a_fresh_repositorys_train_while_another_repository_is_unread()
     use super::{Work, forge, landing_route};
     use skein_forge::api::{Answer, Error, Op, Read};
     use skein_lib::{Duration, Queue};
-    let (mut domain, env) = train_root(false);
+    let (mut domain, mut env) = train_root(false);
+    // Each repository's landing branch and marker read go out together.
+    env.limits.forge.client.calls = env.limits.forge.client.calls.max(4);
+    env.limits.forge.client.pending = env.limits.forge.client.pending.max(4);
     let changes = [domain.forge.change(7).unwrap().clone(), domain.forge.change(8).unwrap().clone()];
     let config = crate::tests::resume_fixture::config(7);
     domain.forge =
@@ -5414,34 +5422,42 @@ fn the_root_forms_a_fresh_repositorys_train_while_another_repository_is_unread()
         };
         restore_in_forge_env(&mut domain, &forge_env, forge::Stored::Names { task, resources: Box::new([name]) });
     }
-    catch_up_forge(&mut domain, &forge_env);
+    start_catching_up(&mut domain, &forge_env);
     turn_project(&mut domain);
     assert!(!landing_route::form_landings(&mut domain, &env));
-    let mut calls = Queue::uncapped();
-    for _ in 0..forge_env.limits.client.calls {
-        forge::resume(&mut domain.forge, &forge_env, &mut calls);
-    }
+    // Only the first repository's marker read is rate limited; the landing branches answer at once.
     let mut responses = Queue::uncapped();
-    while let Some(request) = calls.pop() {
-        if let forge::Request::Call { call, repository, op, .. } = request {
-            let Op::Read(Read::Branch { .. }) = op else { panic!("fresh branch read: {op:?}") };
-            let result = if repository == other {
-                Ok(Answer::Commit(SHA1))
-            } else {
-                Err(Error::RateLimited { after: Duration::from_secs(1) })
-            };
-            forge::step(
-                &mut domain.forge,
-                &forge_env,
-                forge::Event::Client(skein_forge_client::Event::Answered {
-                    free: 0,
-                    rate: None,
-                    call,
-                    cost: 1,
-                    result,
-                }),
-                &mut responses,
-            );
+    loop {
+        let mut calls = Queue::uncapped();
+        for _ in 0..forge_env.limits.client.calls {
+            forge::resume(&mut domain.forge, &forge_env, &mut calls);
+        }
+        let mut answered = false;
+        while let Some(request) = calls.pop() {
+            if let forge::Request::Call { call, repository, op, .. } = request {
+                let Op::Read(Read::Branch { branch }) = op else { panic!("fresh branch read: {op:?}") };
+                let result = if repository == other || &*branch == b"main" {
+                    Ok(Answer::Commit(SHA1))
+                } else {
+                    Err(Error::RateLimited { after: Duration::from_secs(1) })
+                };
+                answered = true;
+                forge::step(
+                    &mut domain.forge,
+                    &forge_env,
+                    forge::Event::Client(skein_forge_client::Event::Answered {
+                        free: 0,
+                        rate: None,
+                        call,
+                        cost: 1,
+                        result,
+                    }),
+                    &mut responses,
+                );
+            }
+        }
+        if !answered {
+            break;
         }
     }
     assert!(!domain.forge.fresh_reads_in());

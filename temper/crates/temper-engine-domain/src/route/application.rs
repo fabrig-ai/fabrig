@@ -171,6 +171,7 @@ pub(super) fn now(domain: &mut Domain, env: &Env<Limits>, decision: &mut Decisio
             domain.stop_start(crate::StartStop::Core { phase: Some(phase), failure });
         }
         Out::Workers(workers) => {
+            super::warm_jobs::workers(domain, &workers);
             assert!(
                 super::now(domain, crate::Request::Worker(crate::WorkerRequest::Settings(workers))),
                 "worker table door reserved"

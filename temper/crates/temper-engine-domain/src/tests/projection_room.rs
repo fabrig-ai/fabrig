@@ -84,6 +84,7 @@ fn full_outbox() -> (crate::Domain, Env<crate::Limits>, u64, u64) {
     {
         forge::step(&mut domain.forge, &env.with(env.limits.forge), event, &mut out);
     }
+    crate::tests::answer_landing_reads(&mut domain, &env.with(env.limits.forge), [3; 32]);
     assert!(!domain.forge.effect_room(&env.limits.forge));
     assert!(!domain.forge.full_outbox_met(), "restoration leaves the step unmarked");
     assert!(domain.work.is_empty(), "fixture has no unrelated root work");

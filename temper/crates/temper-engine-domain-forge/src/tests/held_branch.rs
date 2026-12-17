@@ -39,7 +39,8 @@ fn held_by_name(holder: Option<u64>, resource: Name) -> Domain {
     let mut d = fixtures::connected_domain();
     outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs(&mut d, Event::CatchUp);
+    outputs_raw(&mut d, Event::CatchUp);
+    fixtures::settle_landing_watch(&mut d, &env(), fixtures::BASE);
 
     if let Some(task) = holder {
         outputs(&mut d, Event::Hold { entry: 0, task, resource: resource.clone(), from: None });
@@ -81,7 +82,10 @@ fn moved(d: &mut Domain, observed: Option<skein_forge::api::Commit>) -> Box<[Req
     let mut later = env();
     later.now = later.now.saturating_add(LIMITS.client.hinted);
     fire(d, &later, &mut Queue::uncapped());
-    let (call, op) = fixtures::next_call(d);
+    // The landing branch's own watch reads first; the hinted read follows when its read is answered.
+    later.now = later.now.saturating_add(LIMITS.client.poll);
+    fire(d, &later, &mut Queue::uncapped());
+    let (call, op) = fixtures::next_call_beyond_landing(d, &later);
     assert_eq!(op, Op::Read(Read::Branch { branch: GOAL_BRANCH.into() }));
     let result = match observed {
         Some(commit) => Ok(Answer::Commit(commit)),
@@ -844,7 +848,9 @@ fn the_keep_ignores_an_older_update_head_without_a_hint_naming_another_actor() {
         let mut later = env();
         later.now = later.now.saturating_add(LIMITS.client.hinted);
         fire(&mut d, &later, &mut Queue::uncapped());
-        let (call, op) = fixtures::next_call(&mut d);
+        later.now = later.now.saturating_add(LIMITS.client.poll);
+        fire(&mut d, &later, &mut Queue::uncapped());
+        let (call, op) = fixtures::next_call_beyond_landing(&mut d, &later);
         assert_eq!(op, Op::Read(Read::Branch { branch }));
         let requests = fixtures::answer(&mut d, call, Ok(Answer::Commit(fixtures::HEAD)));
         assert!(!requests.contains(&Request::Drift { task: fixtures::CHANGE, resource: resource.clone() }));

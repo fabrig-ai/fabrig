@@ -221,7 +221,16 @@ fn a_fresh_box_me_lists_the_stock_charters_at_fabrig_scale() {
     let core::acts::Bounds::Create { procedures, charters, .. } = &offered.within else { panic!("create bounds") };
     assert_eq!(
         procedures.iter().map(|procedure| (procedure.connector, procedure.code)).collect::<Vec<_>>(),
-        [(1, 2), (core::RECURRING, core::GATHERING), (1, 3), (1, 4), (1, 6), (1, 8), (1, forge::FLAKE_TRIALS_CODE)]
+        [
+            (1, 2),
+            (core::RECURRING, core::GATHERING),
+            (1, 3),
+            (1, 4),
+            (1, 6),
+            (1, 8),
+            (1, forge::FLAKE_TRIALS_CODE),
+            (1, forge::WARM_CODE)
+        ]
     );
     assert_eq!(charters.as_slice(), STOCK_OFFERS.map(|(number, _, _)| number));
     for (number, turns, seconds) in STOCK_OFFERS {

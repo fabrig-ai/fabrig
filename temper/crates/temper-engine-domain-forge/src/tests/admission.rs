@@ -4,13 +4,13 @@ use skein_forge::api::{Answer, Op, Read};
 
 const TASK: u64 = 7;
 const NEXT: u64 = 8;
-// One departing watch occupies the only resource slot until its read completes.
-const RESOURCES: u32 = 1;
+// Main owns one slot; a departing watch occupies the other until its read completes.
+const RESOURCES: u32 = 2;
 
 fn small() -> (Domain, Env<Limits>) {
     let (mut d, env) = small_restored(None);
     send(&mut d, &env, Event::CatchUp);
-
+    fixtures::settle_landing_watch(&mut d, &env, fixtures::BASE);
     (d, env)
 }
 
@@ -126,11 +126,12 @@ fn oversized_watch_sets_name_the_bound_and_required_usage() {
     let (mut d, env) = small();
     let names = Box::new([branch(), run_branch(b"8")]);
     let out = send(&mut d, &env, Event::Names { task: TASK, resources: names });
+    let configured = u64::from(RESOURCES);
     let expected = Request::ResourceRefused {
         task: TASK,
         operation: b"watch resources",
         resource: Some(branch()),
-        cause: RefusalCause::Limit { member: "forge.client.resources", configured: 1, needed: 2 },
+        cause: RefusalCause::Limit { member: "forge.client.resources", configured, needed: configured + 1 },
     };
     let mut refused = false;
     for request in &out {
@@ -141,17 +142,23 @@ fn oversized_watch_sets_name_the_bound_and_required_usage() {
 }
 
 fn gathering() -> Domain {
-    let mut d = fixtures::connected_domain();
-    outputs(&mut d, Event::Restore { record: Stored::Repository(adopted()) });
+    gathering_at(&env())
+}
+
+fn gathering_at(clock: &Env<Limits>) -> Domain {
+    let mut d = domain_with_limits(&clock.limits);
+    fixtures::connection_at(&mut d, clock, fixtures::connected());
+    d.restore_begin(Wall::EPOCH);
+    send(&mut d, clock, Event::Restore { record: Stored::Repository(adopted()) });
     let mut row = fixtures::opening_row();
     row.pending = None;
     row.pull = Some(1);
-    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
-    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs(&mut d, Event::CatchUp);
-    fixtures::settle_home_reads(&mut d, &env(), fixtures::BASE);
-
-    fixtures::step_change(&mut d);
+    send(&mut d, clock, Event::Restore { record: Stored::Change(Box::new(row)) });
+    send(&mut d, clock, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    send(&mut d, clock, Event::CatchUp);
+    fixtures::settle_landing_watch(&mut d, clock, fixtures::BASE);
+    fixtures::settle_home_reads(&mut d, clock, fixtures::BASE);
+    send(&mut d, clock, fixtures::change_step());
     d
 }
 
@@ -188,9 +195,12 @@ fn change_reads_ride_outages_with_capped_waits_and_reset_on_an_answer() {
     use skein_forge::api::Error;
     for error in [Error::Unavailable, Error::Timeout] {
         for before in [&[][..], &[fixtures::HEAD][..], &[fixtures::HEAD, fixtures::BASE][..]] {
-            let mut d = gathering();
             let mut env = env();
             env.limits.client.read_attempts = 1;
+            // Set the first watch poll beyond the gather story, without changing its retry cap.
+            let mut setup = env.with(env.limits);
+            setup.limits.client.slow = Duration::from_secs(3600);
+            let mut d = gathering_at(&setup);
             for head in before {
                 fixtures::answer_next(&mut d, Ok(Answer::Commit(*head)));
             }
@@ -376,13 +386,21 @@ fn assert_no_connection_poll(d: &mut Domain, env: &mut Env<Limits>) {
     for _ in 0..env.limits.client.pending {
         resume(d, env, &mut out);
     }
-    for request in &out {
-        assert!(!matches!(request, Request::Call { .. } | Request::WakeProcedure { .. }), "{out:?}");
+    let landing = adopted().landing;
+    while let Some(request) = out.pop() {
+        assert!(!matches!(request, Request::WakeProcedure { .. }), "no procedure wakes while disconnected");
+        if let Request::Call { call, op, .. } = request {
+            assert_eq!(op, Op::Read(Read::Branch { branch: landing.clone() }), "only the adoption watch polls");
+            let mut answered = fixtures::answer_at(d, env, call, Err(skein_forge::api::Error::NotConnected));
+            for _ in 0..answered.len() {
+                out.push(answered.pop().expect("counted answer outputs"));
+            }
+        }
     }
-    assert_eq!(d.next_deadline(), None, "no polling timer");
+    assert_eq!(d.inspection_change_due(fixtures::CHANGE), None, "no change polling timer");
 }
 
-fn reconnect_change(d: &mut Domain, env: &Env<Limits>) -> Token {
+fn reconnect_change(d: &mut Domain, env: &mut Env<Limits>) -> Token {
     let connected = Connection::Connected { id: 7, login: b"bot".as_slice().into() };
     let mut other = send(d, env, Event::Connection { forge: 2, state: connected.clone() });
     for _ in 0..env.limits.client.pending {
@@ -398,10 +416,26 @@ fn reconnect_change(d: &mut Domain, env: &Env<Limits>) -> Token {
         woke |= *request == Request::WakeProcedure { task: fixtures::CHANGE };
     }
     assert!(woke, "{out:?}");
+    if !d.client.fresh_resources_owed().is_empty() {
+        fixtures::advance(d, env, env.limits.client.backoff);
+        fixtures::settle_landing_watch(d, env, fixtures::BASE);
+    }
     send(d, env, fixtures::change_step());
-    let (call, op) = fixtures::next_at(d, env);
-    assert_eq!(op, Op::Read(Read::Branch { branch: Box::from(b"temper/51".as_slice()) }));
-    call
+    change_branch_call(d, env)
+}
+
+fn change_branch_call(d: &mut Domain, env: &Env<Limits>) -> Token {
+    let landing = adopted().landing;
+    for _ in 0..env.limits.client.pending {
+        let (call, op) = fixtures::next_at(d, env);
+        if op == (Op::Read(Read::Branch { branch: landing.clone() })) {
+            fixtures::answer_at(d, env, call, Ok(Answer::Commit(fixtures::BASE)));
+        } else {
+            assert_eq!(op, Op::Read(Read::Branch { branch: Box::from(b"temper/51".as_slice()) }));
+            return call;
+        }
+    }
+    panic!("expected the change branch read")
 }
 
 #[test]
@@ -456,7 +490,7 @@ fn change_reads_answered_not_connected_wait_and_restart_from_the_branch() {
         assert_connection_wait(&send(&mut d, &env, fixtures::change_step()));
         d.wait_change(&env, fixtures::CHANGE, None);
         assert_no_connection_poll(&mut d, &mut env);
-        let call = reconnect_change(&mut d, &env);
+        let call = reconnect_change(&mut d, &mut env);
         fixtures::answer_ordinary_at(&mut d, &env, call, Ok(Answer::Commit(fixtures::HEAD)));
         let (call, _) = fixtures::next_at(&mut d, &env);
         fixtures::answer_ordinary_at(&mut d, &env, call, Ok(Answer::Commit(fixtures::BASE)));
@@ -508,7 +542,7 @@ fn change_steps_wait_without_reads_until_their_forge_connects() {
         }
         let out = send(&mut d, &env, fixtures::change_step());
         if connecting {
-            let (call, _) = fixtures::next_at(&mut d, &env);
+            let call = change_branch_call(&mut d, &env);
             assert_connection_wait(&fixtures::answer_at(
                 &mut d,
                 &env,
@@ -521,7 +555,7 @@ fn change_steps_wait_without_reads_until_their_forge_connects() {
         d.wait_change(&env, fixtures::CHANGE, None);
         assert_no_connection_poll(&mut d, &mut env);
         assert_connection_wait(&send(&mut d, &env, fixtures::change_step()));
-        reconnect_change(&mut d, &env);
+        reconnect_change(&mut d, &mut env);
         fixtures::settle_home_reads(&mut d, &env, fixtures::BASE);
         assert!(d.repository_revision(REPO).is_some(), "the queued startup read runs after connection");
     }
@@ -530,6 +564,7 @@ fn change_steps_wait_without_reads_until_their_forge_connects() {
 #[test]
 fn cancelled_watch_admission_does_not_return_after_pressure_clears() {
     let (mut d, mut env, call) = departing();
+    let poll = d.next_deadline();
     send(&mut d, &env, Event::Names { task: NEXT, resources: Box::new([run_branch(b"8")]) });
     send(&mut d, &env, Event::Unnamed { task: NEXT });
     send(
@@ -546,7 +581,8 @@ fn cancelled_watch_admission_does_not_return_after_pressure_clears() {
     env.now = env.now.saturating_add(Duration::from_secs(1));
     fire(&mut d, &env, &mut Queue::uncapped());
     assert_eq!(d.names(NEXT), None);
-    assert_eq!(d.next_deadline(), None, "the removed desired set leaves no retry timer");
+    assert_eq!(d.next_deadline(), poll, "only the landing poll remains");
+    assert!(!d.client.live_keys().contains(&domain::to_client(&run_branch(b"8"), &env.limits).unwrap()));
 }
 
 #[test]
@@ -563,11 +599,9 @@ fn pending_watch_names_resume_after_restart_without_client_rows() {
     let (mut restarted, env) = small_restored(Some(saved.expect("desired names are durable while waiting")));
     let mut out = send(&mut restarted, &env, Event::CatchUp);
     resume(&mut restarted, &env, &mut out);
-    let mut watching = false;
-    for request in &out {
-        if let Request::Save { record: Stored::Client(skein_forge_client::Stored::Live(_)), .. } = request {
-            watching = true;
-        }
-    }
-    assert!(watching, "restart admits the desired watch even without a saved client row");
+    let desired = domain::to_client(&run_branch(b"8"), &env.limits).unwrap();
+    assert!(
+        restarted.client.live_keys().contains(&desired),
+        "restart admits the desired watch without a saved client row"
+    );
 }

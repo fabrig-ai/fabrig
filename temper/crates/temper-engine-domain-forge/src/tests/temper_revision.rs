@@ -393,6 +393,10 @@ impl World {
         let name = crate::tiers::name(repository, branch);
         let resource =
             skein_forge_client::Resource { repository, what: skein_forge_client::What::Branch(branch.into()) };
+        // A branch another owner names is read for its comparison; the adoption's own watch alone is not.
+        const WATCHER: u64 = 7_000;
+        self.d.names.remove(&WATCHER);
+        self.d.names.insert(WATCHER, Box::new([name.clone()])).expect("a watching task fits");
         domain::record_branch_tip(&mut self.d, &self.env, name, &resource, tip, &mut out);
         self.take(out);
     }

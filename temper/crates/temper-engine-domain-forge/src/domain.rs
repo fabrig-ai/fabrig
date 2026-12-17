@@ -75,6 +75,7 @@ pub(crate) use restore::room as restore_room;
 pub use restore::{RestoreFit, RestoreRow, RestoreSet, StartLink, adoption_up};
 #[path = "design.rs"]
 mod design;
+pub(crate) mod warm;
 pub(crate) mod writes;
 use design::{design_claim_permitted, goal_run, unpublished_branch};
 
@@ -375,6 +376,7 @@ pub struct Domain {
     pub(crate) installation_revisions: Map<u16, u64>,
     installation_serial: u64,
     pub(crate) repositories: Map<skein_forge::api::Repository, Box<Repository>>,
+    warm: warm::State,
     pub(crate) names: Map<u64, Box<[Name]>>,
     pub(crate) holds: Map<Name, Hold>,
     pub(crate) goal_bases: Map<Name, crate::GoalBase>,
@@ -1341,6 +1343,7 @@ impl Domain {
             installation_revisions: Map::with_capacity(l.forges),
             installation_serial: 0,
             repositories: Map::with_capacity(l.repositories),
+            warm: warm::State::new(),
             names: Map::with_capacity(
                 l.tasks
                     .checked_add(l.repositories)
@@ -2854,10 +2857,17 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
             match restore {
                 Some(mut previous) => {
                     let replaced = adoption::owning_project(d.repository(repository));
-                    if let Some(current) = d.repository(repository)
-                        && current.project == previous.project
-                    {
-                        previous.refusals.clone_from(&current.refusals);
+                    if let Some(current) = d.repository(repository) {
+                        if current.project == previous.project {
+                            previous.refusals.clone_from(&current.refusals);
+                        }
+                        let branch_changed = current.landing != previous.landing;
+                        d.tier_ops.dirty |= current.project != previous.project || branch_changed;
+                        if branch_changed {
+                            warm::retarget(d, repository);
+                        }
+                    } else {
+                        d.tier_ops.dirty = true;
                     }
                     let project = previous.project;
                     d.repositories
@@ -3508,8 +3518,26 @@ fn admit_copy_reads(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>)
 
 // An outage retry retains its exact read and its backoff in the outage table.
 fn client_step(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
+    let branch_answer = if let skein_forge_client::Event::Answered {
+        result: Ok(skein_forge::api::Answer::Commit(head)),
+        ..
+    } = &event
+    {
+        Some(*head)
+    } else {
+        None
+    };
     submit_client(d, env, event, out);
+    let confirmation = match branch_answer {
+        Some(head) => warm::confirmed_read(d, env, head),
+        None => None,
+    };
     drain(d, env, out);
+    if let Some((name, head)) = confirmation
+        && d.branch_head(&name) == Some(head)
+    {
+        warm::observed(d, &name, head, true, out);
+    }
 }
 
 fn submit_client(d: &mut Domain, env: &Env<Limits>, event: skein_forge_client::Event, out: &mut Queue<Request>) {
@@ -4078,63 +4106,17 @@ fn names(d: &mut Domain, env: &Env<Limits>, task: u64, resources: Box<[Name]>, o
 }
 
 fn unnamed(d: &mut Domain, env: &Env<Limits>, task: u64, keep: bool, out: &mut Queue<Request>) {
-    let mut list: List<skein_forge_client::Watch> = List::with_capacity(env.limits.client.resources);
-    for (owner, row) in &d.names {
-        if *owner == task {
-            continue;
+    let watches = match admission::plan(d, &env.limits, task, &[]) {
+        Ok(watches) => watches,
+        Err((resource, cause)) => {
+            emit(out, Request::ResourceRefused { task, operation: b"unwatch resources", resource, cause });
+            return;
         }
-        for name in row {
-            if d.forge_ended(name.forge) || goal_run(d, name) {
-                continue;
-            }
-            let Some(resource) = to_client(name, &env.limits) else { continue };
-            let mut present = false;
-            for watch in &list {
-                if watch.resource == resource {
-                    present = true;
-                }
-            }
-            let participating = participating(d, &resource);
-            if !present && list.push(skein_forge_client::Watch { resource, participating }).is_err() {
-                crate::refusal::resource_limit(
-                    out,
-                    task,
-                    b"unwatch resources",
-                    Some(name.clone()),
-                    "forge.client.resources",
-                    env.limits.client.resources,
-                    u64::from(list.len()).saturating_add(1),
-                );
-                return;
-            }
-        }
-    }
-    for name in &crate::tiers::watched(d) {
-        if let Some(resource) = to_client(name, &env.limits) {
-            let mut present = false;
-            for watch in &list {
-                if watch.resource == resource {
-                    present = true;
-                }
-            }
-            if !present && list.push(skein_forge_client::Watch { resource, participating: false }).is_err() {
-                crate::refusal::resource_limit(
-                    out,
-                    task,
-                    b"unwatch resources",
-                    Some(name.clone()),
-                    "forge.client.resources",
-                    env.limits.client.resources,
-                    u64::from(list.len()).saturating_add(1),
-                );
-                return;
-            }
-        }
-    }
+    };
     skein_forge_client::step(
         &mut d.client,
         &child_env(env),
-        skein_forge_client::Event::Keep { owner: Token::new(task), watches: list.into_boxed() },
+        skein_forge_client::Event::Keep { owner: Token::new(task), watches },
         &mut d.client_out,
     );
     if admission::accepted(&d.client_out)
@@ -12545,6 +12527,11 @@ pub(crate) fn record_branch_tip(
     }
     emit(out, Request::Save { read_afresh: None, release: None, record: Stored::BranchHead(row.clone()) });
     wake_head_dependents(d, &row.name, previous, commit);
+    // An adoption alone keeps the tip. The other owners keep their existing
+    // tier, news and workflow paths (temper/docs/design/domain/forge/warm-jobs.md, 2).
+    if heads::landing_only(d, &name) {
+        return;
+    }
     crate::tiers::observed(d, env, resource.repository, &branch, previous, commit, out);
     let Some(before) = previous else {
         crate::workflows::first_tip(d, env, resource.repository, &branch, commit, out);
@@ -13334,6 +13321,7 @@ pub(super) fn restored(
     if d.fit_restored(&env.limits).is_err() {
         return;
     }
+    warm::restoring(d);
     for (_, subscriber) in &d.subscriptions {
         match &subscriber.topic {
             Topic::Ci { .. } if subscriber.goal_tasks.is_some() => {
@@ -13600,28 +13588,7 @@ fn retire_ended(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
         }
     }
     d.retire_pending = false;
-    let mut watches = Map::with_capacity(env.limits.client.resources);
-    for (_, names) in &d.names {
-        for name in names {
-            if d.forge_ended(name.forge) || goal_run(d, name) {
-                continue;
-            }
-            let Some(resource) = to_client(name, &env.limits) else { continue };
-            if watches.contains_key(&resource) {
-                continue;
-            }
-            let participating = participating(d, &resource);
-            watches
-                .insert(resource.clone(), skein_forge_client::Watch { resource, participating })
-                .expect("existing bounded watch set");
-        }
-    }
-    assert!(crate::tiers::add_watches(d, env, &mut watches), "tier watch capacity");
-    let mut list = List::with_capacity(env.limits.client.resources);
-    for (_, watch) in &watches {
-        list.push(watch.clone()).expect("bounded watches");
-    }
-    child(d, env, skein_forge_client::Event::Keep { owner: Token::new(u64::MAX), watches: list.into_boxed() }, out);
+    admission::refresh(d, env, out);
 }
 
 /// One pass over the forge's repositories (temper/docs/design/domain/forge/adoption-connection.md, 1).

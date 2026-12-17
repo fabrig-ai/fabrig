@@ -97,6 +97,32 @@ fn catching_up_reports_after_opening_and_ends_without_another_start_step() {
     }
     crate::step(&mut domain, &env, Event::Forge(Box::new(forge::Event::Names { task: 7, resources: Box::new([]) })));
     flush(&mut domain, &env);
+    // The adopted landing branch is still a fresh read of its own.
+    assert_eq!(forge_line(&mut domain), None);
+    let mut calls = Queue::uncapped();
+    for _ in 0..env.limits.forge.client.calls {
+        forge::resume(&mut domain.forge, &env.with(env.limits.forge), &mut calls);
+    }
+    let mut landing = None;
+    while let Some(request) = calls.pop() {
+        if let forge::Request::Call {
+            call,
+            op: skein_forge::api::Op::Read(skein_forge::api::Read::Branch { .. }),
+            ..
+        } = request
+        {
+            landing = Some(call);
+        }
+    }
+    let answer = skein_forge_client::Event::Answered {
+        free: 0,
+        rate: None,
+        call: landing.expect("the landing branch's fresh read"),
+        cost: 1,
+        result: Ok(skein_forge::api::Answer::Commit([1; 32])),
+    };
+    crate::step(&mut domain, &env, Event::Forge(Box::new(forge::Event::Client(answer))));
+    flush(&mut domain, &env);
     assert_eq!(forge_line(&mut domain).as_deref(), Some(b"the forge has caught up".as_slice()));
     at(&mut env, 300);
     crate::fire(&mut domain, &env);

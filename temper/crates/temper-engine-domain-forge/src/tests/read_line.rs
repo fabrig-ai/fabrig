@@ -303,7 +303,8 @@ fn a_closers_pinned_plan_read_keeps_its_place_and_the_head_listing() {
     let mut clock = clock();
     clock.limits.client.window = Duration::from_secs(3);
     clock.limits.client.reserve = RESERVE;
-    clock.limits.client.rate = STOCK_PENDING + READS_BEFORE_BASE_LIST + RESERVE;
+    // The landing branch's fresh read takes one more of the window's reads.
+    clock.limits.client.rate = STOCK_PENDING + READS_BEFORE_BASE_LIST + RESERVE + 1;
     let mut p = Pressure::adopted(clock, adopted());
     for _ in 0..STOCK_PENDING {
         p.free();
@@ -539,23 +540,16 @@ fn making_wait_deadlines_double_to_the_slow_cap() {
     let mut p = Pressure::adopted(clock(), adopted());
     p.making(MAKING, GOAL_BRANCH);
     let start = p.clock.now;
-    for (step, elapsed, next) in [
-        (1, 1, 3),
-        (2, 3, 7),
-        (4, 7, 15),
-        (8, 15, 30),
-        (15, 30, 31),
-        (1, 31, 60),
-        (29, 60, 63),
-        (3, 63, 103),
-        (40, 103, 120),
-        (17, 120, 143),
-        (23, 143, 183),
-    ] {
-        assert_eq!(p.d.next_deadline(), Some(start.saturating_add(Duration::from_secs(elapsed))));
+    // The line's own deadline: the watches' polls, the landing branch's among them, come between.
+    let mut elapsed = 1;
+    assert_eq!(p.d.read_line.deadline(), Some(start.saturating_add(Duration::from_secs(elapsed))));
+    for (step, next) in
+        [(1, 3), (2, 7), (4, 15), (8, 31), (15, 31), (1, 63), (29, 63), (3, 103), (40, 143), (17, 143), (23, 183)]
+    {
         p.advance(step);
-        assert_eq!(p.d.next_deadline(), Some(start.saturating_add(Duration::from_secs(next))));
+        assert_eq!(p.d.read_line.deadline(), Some(start.saturating_add(Duration::from_secs(next))), "after {step}");
         assert!(!p.d.is_ready(), "the deadline does not make room at {elapsed} s");
+        elapsed = next;
     }
 }
 

@@ -46,7 +46,7 @@ fn restoring_in(mut d: Domain, follows: Follows) -> Domain {
     configure_tiers(&mut d, Box::new([browser_tier(follows)]));
     d
 }
-fn browser_tier(follows: Follows) -> Tier {
+pub(super) fn browser_tier(follows: Follows) -> Tier {
     Tier {
         name: TIER.into(),
         workflow: b"tier.yml".as_slice().into(),
@@ -59,7 +59,7 @@ fn browser_tier(follows: Follows) -> Tier {
         description: Box::default(),
     }
 }
-fn configure_tiers(d: &mut Domain, tiers: Box<[Tier]>) {
+pub(super) fn configure_tiers(d: &mut Domain, tiers: Box<[Tier]>) {
     assert!(d.project_landing(
         5,
         temper_engine_domain_forge_change::Way::Queue,

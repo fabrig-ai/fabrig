@@ -148,7 +148,7 @@ fn hold_names_count_each_segments_separator_and_distinguish_bad_names() {
 
 #[test]
 fn unwatching_names_the_watch_that_does_not_fit() {
-    for landing in [false, true] {
+    for (landing, needed) in [(false, 3), (true, 2)] {
         let mut d = adopted_domain();
         if landing {
             d.names.insert(8, Box::new([branch()])).unwrap();
@@ -160,7 +160,7 @@ fn unwatching_names_the_watch_that_does_not_fit() {
         let mut env = env();
         env.limits.client.resources = 1;
         let out = send(&mut d, &env, Event::Unnamed { task: TASK });
-        limit(&out, TASK, "forge.client.resources", 1, 2);
+        limit(&out, TASK, "forge.client.resources", 1, needed);
     }
 }
 
@@ -367,13 +367,14 @@ fn a_subscription_names_oversized_paths_and_branch_names() {
 fn a_landing_subscription_keeps_each_watch_union_limit() {
     let mut d = adopted_domain();
     for (member, resources, repositories, op_bytes, name_bytes, configured, needed) in [
-        ("forge.client.resources", 1, 2, 512, 128, 1, 2),
+        ("forge.client.resources", 1, 2, 512, 128, 1, 3),
         ("forge.client.repositories", 8, 1, 512, 128, 1, 2),
         ("forge.client.op_bytes", 8, 2, 3, 128, 3, 4),
         ("forge.name_bytes", 8, 2, 512, 4, 4, 5),
     ] {
         let mut other = adopted();
         other.provider.repository = 3;
+        other.landing = b"b".as_slice().into();
         outputs(&mut d, Event::Restore { record: Stored::Repository(other) });
         d.names.insert(8, Box::new([Name { repository: 3, ..branch() }])).unwrap();
         let mut env = env();

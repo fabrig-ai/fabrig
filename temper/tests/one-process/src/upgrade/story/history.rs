@@ -327,6 +327,8 @@ fn stock_release(
             Executor::Job(8),
             Executor::Procedure(9),
             Executor::Job(9),
+            Executor::Procedure(temper_engine_domain_forge::WARM_CODE),
+            Executor::Job(temper_engine_domain_forge::WARM_KIND),
         ],
         "release's ordered brought list"
     );
@@ -663,10 +665,12 @@ fn append_release_executors(kinds: &mut Box<[u8]>) {
         (job(8), false),
         (wire::Executor::Procedure(wire::ExecutorProcedure { value: 9 }), false),
         (job(9), false),
+        (wire::Executor::Procedure(wire::ExecutorProcedure { value: temper_engine_domain_forge::WARM_CODE }), false),
+        (job(temper_engine_domain_forge::WARM_KIND), false),
     ] {
         let piece = executor.encode(&wire::CEILINGS).expect("executor piece");
         let present = held.contains(&piece.as_ref());
-        assert_eq!(present, kept, "the kept project does not have land, Save or trials");
+        assert_eq!(present, kept, "the kept project does not have land, Save, trials or warm");
         if !present {
             let len = u32::try_from(piece.len()).expect("executor length");
             next.extend_from_slice(&len.to_be_bytes());

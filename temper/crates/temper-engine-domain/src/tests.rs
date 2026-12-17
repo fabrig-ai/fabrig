@@ -706,7 +706,7 @@ fn released(delivery: Delivery) -> crate::Released {
     released
 }
 
-fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
+pub(super) fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
     jig_domain_link::Hello {
         fresh: false,
         application: Box::new([]),
@@ -964,3 +964,42 @@ fn released_fleet_callbacks(
 }
 
 pub(crate) use crate::route::route_engine_requests as route_requests_for_test;
+
+// Every adopted landing branch is followed (temper/docs/design/domain/forge/warm-jobs.md, 2): its fresh read is
+// answered with the fixture's commit, so a pass with no other resource still ends.
+pub(crate) fn answer_landing_reads(
+    domain: &mut super::Domain,
+    env: &skein_lib::Env<temper_engine_domain_forge::Limits>,
+    tip: skein_forge::api::Commit,
+) {
+    use skein_forge::api::{Answer, Op, Read};
+    use temper_engine_domain_forge as forge;
+    let mut calls = skein_lib::Queue::uncapped();
+    for _ in 0..env.limits.client.calls {
+        forge::resume(&mut domain.forge, env, &mut calls);
+    }
+    while let Some(request) = calls.pop() {
+        let forge::Request::Call { call, repository, op, .. } = request else { continue };
+        let landing = domain.forge.repository(repository).map(|row| row.landing.clone());
+        let result = match op {
+            Op::Read(Read::Branch { branch }) if landing.as_ref() == Some(&branch) => Answer::Commit(tip),
+            // A fixture's other fresh reads find nothing; they free their call for the scenario.
+            Op::Read(Read::Items { .. }) => {
+                Answer::Items { items: Box::new([]), more: false, cut: false, now: skein_lib::Time::ZERO }
+            }
+            _ => continue,
+        };
+        forge::step(
+            &mut domain.forge,
+            env,
+            forge::Event::Client(skein_forge_client::Event::Answered {
+                free: 0,
+                rate: None,
+                call,
+                cost: 1,
+                result: Ok(result),
+            }),
+            &mut skein_lib::Queue::uncapped(),
+        );
+    }
+}

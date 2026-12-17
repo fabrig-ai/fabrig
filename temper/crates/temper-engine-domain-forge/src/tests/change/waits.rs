@@ -166,6 +166,7 @@ fn a_silent_reset_holds_at_its_original_read_bound_after_restart() {
     }
     outputs_at(&mut restored, &clock, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     outputs_at(&mut restored, &clock, Event::CatchUp);
+    fixtures::settle_landing_watch(&mut restored, &clock, fixtures::BASE);
     assert!(restored.fresh_reads_in());
     reads_reset(&mut restored, &clock, &branch, OLD);
     fixtures::advance(&mut restored, &mut clock, ALMOST);
@@ -929,6 +930,7 @@ fn a_restored_red_change_counts_from_the_start_but_reports_its_stored_since() {
     let bound = advanced_wall(start, LIMITS.waits.step);
     let expected = step_wait(code::CHANGE_RED, since, ReportedBound::At { at: bound, then: AtBound::Hold }, &[]);
     assert_eq!(wait_report(&caught_up, CHANGE), Some([expected].as_slice()));
+    fixtures::settle_landing_watch(&mut d, &clock, fixtures::BASE);
     let first = outputs_at(&mut d, &clock, fixtures::change_step());
     assert_wait_until(&first, bound);
     let before = at_wall(&clock, Wall::from_nanos(bound.as_nanos() - 1));

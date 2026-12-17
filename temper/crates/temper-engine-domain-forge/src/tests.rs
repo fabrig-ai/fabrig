@@ -47,6 +47,7 @@ mod history;
 mod kinds;
 #[path = "tests/landing.rs"]
 pub(crate) mod landing_routes;
+mod landing_watches;
 mod limits;
 mod link;
 mod make;
@@ -81,6 +82,7 @@ pub(crate) mod tiers;
 mod unpushed;
 mod views;
 pub(crate) mod walk;
+mod warm_jobs;
 mod workflows;
 #[path = "tests/writes.rs"]
 mod write_records;
@@ -434,12 +436,130 @@ pub(crate) fn project_released(project: u32) -> Request {
 }
 
 pub(crate) fn outputs(d: &mut Domain, event: Event) -> Box<[Request]> {
+    let catching_up = matches!(event, Event::CatchUp);
+    let out = outputs_raw(d, event);
+    if catching_up {
+        settle_landing(d, &env());
+    }
+    out
+}
+
+/// The event's outputs alone: a scenario that scripts its landing branch's fresh read answers it itself.
+pub(crate) fn outputs_raw(d: &mut Domain, event: Event) -> Box<[Request]> {
     if let Event::Restore { .. } = &event {
         d.restore_begin(Wall::EPOCH);
     }
     let mut out = Queue::uncapped();
     step(d, &env(), event, &mut out);
     collected(out)
+}
+
+/// Hand a request the fixture took from the client back to the scenario: a call returns to the client's
+/// output, where the next `resume` finds it first.
+pub(crate) fn keep(d: &mut Domain, request: Request) {
+    if let Request::Call { call, repository, op } = request {
+        crate::domain::warm::hand_back(d, call, repository, op);
+    }
+}
+
+fn landing_unread(d: &Domain) -> bool {
+    for (repository, _) in &d.repositories {
+        if crate::domain::warm::fresh_landing_unread(d, *repository) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Answer the restart's fresh read of each landing branch, keeping the client's other requests for the scenario.
+fn settle_landing(d: &mut Domain, clock: &Env<Limits>) {
+    if !landing_unread(d) {
+        return;
+    }
+    let mut out = Queue::uncapped();
+    resumed(d, clock, &mut out);
+    while let Some(request) = out.pop() {
+        keep(d, request);
+    }
+}
+
+/// The outputs of answering every landing branch's fresh read the client has sent, the other requests kept
+/// for the scenario's own `resumed`. A scenario that counts what an answer ends, `Done` of the restart's
+/// reads included, takes these as its own answer's.
+pub(crate) fn settled_after_answer(d: &mut Domain, clock: &Env<Limits>) -> std::vec::Vec<Request> {
+    let mut extra = std::vec::Vec::new();
+    for _ in 0..4 {
+        if !landing_unread(d) {
+            break;
+        }
+        let mut sent = Queue::uncapped();
+        resumed_with(d, clock, &mut sent, &mut extra);
+        let mut kept = false;
+        while let Some(request) = sent.pop() {
+            kept = true;
+            keep(d, request);
+        }
+        if kept {
+            break;
+        }
+    }
+    extra
+}
+
+/// The client's next requests. A restart's fresh read of a landing branch that nothing else names
+/// (temper/docs/design/domain/forge/warm-jobs.md, 2) is answered with the head the fixture holds, so a
+/// scenario sees only its own calls; one that scripts that read takes it with `settle_landing_watch`.
+pub(crate) fn resumed(d: &mut Domain, clock: &Env<Limits>, out: &mut Queue<Request>) {
+    // What answering the landing read output is the fixture's, not the scenario's.
+    resumed_with(d, clock, out, &mut std::vec::Vec::new());
+}
+
+fn resumed_with(d: &mut Domain, clock: &Env<Limits>, out: &mut Queue<Request>, answers: &mut std::vec::Vec<Request>) {
+    // A call the fixture handed back comes first, one at a time, as the client sent it.
+    if let Some((call, repository, op)) = crate::domain::warm::take_handed_back(d) {
+        out.push(Request::Call { call, repository, op });
+        return;
+    }
+    let mut sent = Queue::uncapped();
+    resume(d, clock, &mut sent);
+    while let Some(request) = sent.pop() {
+        if let Request::Call {
+            call,
+            repository,
+            op: skein_forge::api::Op::Read(skein_forge::api::Read::Branch { branch }),
+        } = &request
+            && crate::domain::warm::fresh_landing_unread(d, *repository)
+            && d.repository(*repository).is_some_and(|row| row.landing == *branch)
+        {
+            let tip = d.branch_head(&crate::tiers::name(*repository, branch)).unwrap_or(fixtures::BASE);
+            let mut answered = Queue::uncapped();
+            step(
+                d,
+                clock,
+                Event::Client(skein_forge_client::Event::Answered {
+                    free: 0,
+                    rate: None,
+                    call: *call,
+                    cost: 1,
+                    result: Ok(skein_forge::api::Answer::Commit(tip)),
+                }),
+                &mut answered,
+            );
+            d.reclaim();
+            while let Some(request) = answered.pop() {
+                answers.push(request);
+            }
+        } else {
+            out.push(request);
+        }
+    }
+}
+
+/// The requests that are not the landing branch's watch row saved as it reads (temper/docs/design/domain/forge/warm-jobs.md, 2).
+pub(crate) fn beyond_client_saves(requests: Box<[Request]>) -> Box<[Request]> {
+    let mut rest = requests.into_vec();
+    rest.retain(|request| !matches!(request, Request::Save { record: Stored::Client(_), .. }));
+    rest.into_boxed_slice()
 }
 
 pub(crate) fn collected(mut out: Queue<Request>) -> Box<[Request]> {
@@ -491,7 +611,7 @@ pub(crate) fn wait_report(requests: &[Request], task: u64) -> Option<&[WaitRepor
 
 fn ready(d: &mut Domain) -> Box<[Request]> {
     let mut out = Queue::uncapped();
-    resume(d, &env(), &mut out);
+    resumed(d, &env(), &mut out);
     let mut values = skein_lib::List::with_capacity(out.len());
     for _ in 0..out.len() {
         values.push(out.pop().expect("counted output")).expect("sized from queue");
@@ -661,15 +781,16 @@ fn an_outbox_entry_waits_for_its_commit() {
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ],
     );
+    // The landing branch's fresh read ends the restart's reads (`ReadAfresh`) once answered.
     assert_eq!(
-        outputs(&mut d, Event::CatchUp).as_ref(),
+        beyond_client_saves(outputs_raw(&mut d, Event::CatchUp)).as_ref(),
         &[
-            Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })),
             Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::Settled })),
             Request::MarkedForges,
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ],
     );
+    settle_landing(&mut d, &env());
 
     let entry = status(11, 7);
     assert_eq!(
@@ -799,6 +920,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
@@ -935,6 +1058,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
@@ -1064,6 +1189,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
@@ -1131,7 +1258,7 @@ fn restored_ci_subscriptions_are_read_in_the_fresh_step_and_delay_its_completion
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ]
     );
-    let fresh = outputs(&mut d, Event::CatchUp);
+    let fresh = beyond_client_saves(outputs_raw(&mut d, Event::CatchUp));
     assert_eq!(
         fresh.as_ref(),
         &[
@@ -1148,16 +1275,8 @@ fn restored_ci_subscriptions_are_read_in_the_fresh_step_and_delay_its_completion
         panic!("CI checks requested in fresh step")
     };
     assert_eq!(*commit, [4; 32]);
-    let done = outputs(
-        &mut d,
-        Event::Client(skein_forge_client::Event::Answered {
-            free: 0,
-            rate: None,
-            call: *call,
-            cost: 1,
-            result: Ok(fixtures::checks(skein_forge::api::Check::Passed)),
-        }),
-    );
+    // The landing branch's fresh read is the other half, answered as the client sends it.
+    let done = fixtures::answer(&mut d, *call, Ok(fixtures::checks(skein_forge::api::Check::Passed)));
     assert!(done.contains(&Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done {
         stage: RestartStage::ReadAfresh
     }))));
@@ -1587,15 +1706,16 @@ fn a_held_effect_survives_a_restart_out_of_the_clients_outbox() {
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ]
     );
+    // The landing branch's fresh read ends the restart's reads (`ReadAfresh`) once answered.
     assert_eq!(
-        outputs(&mut d, Event::CatchUp).as_ref(),
+        beyond_client_saves(outputs_raw(&mut d, Event::CatchUp)).as_ref(),
         &[
-            Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::ReadAfresh })),
             Request::Up(contract::Up::Lifecycle(contract::lifecycle::Up::Done { stage: RestartStage::Settled })),
             Request::MarkedForges,
             Request::Marked { tasks: Box::new([changes_subject(5)]) },
         ]
     );
+    settle_landing(&mut d, &env());
     // Nothing is looked for: the client never had the held entry.
 
     assert!(ready(&mut d).is_empty());
@@ -1640,7 +1760,8 @@ fn a_held_effect_asked_again_is_looked_for_first_even_with_an_otherwise_full_out
     assert_eq!(
         ready(&mut d).as_ref(),
         &[Request::Call {
-            call: Token::new(1),
+            // The landing branch's fresh read took the first.
+            call: Token::new(2),
             repository: REPO,
             op: skein_forge::api::Op::Read(skein_forge::api::Read::Items {
                 single: false,

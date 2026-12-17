@@ -3052,6 +3052,7 @@ fn outputs_judging(
             forge::Request::TierRun { repository, tier, number, tip } => {
                 start_tier_run(domain, env, repository, tier, number, tip);
             }
+            forge::Request::WarmJob(target) => super::warm_jobs::send(domain, env, target),
             forge::Request::TierDecision { task, decision: choice, entry, projection } => {
                 if let Some(entry) = entry {
                     let Some((_, _, step)) = domain.forge.offered_step(task) else { continue };
@@ -3136,7 +3137,7 @@ fn outputs_judging(
             forge::Request::ReplayJudgement { task, replay, .. } => {
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
-            forge::Request::RelayRefusal { .. } => {}
+            forge::Request::RelayRefusal { .. } | forge::Request::MarkedBases => {}
             forge::Request::ChangeRelayStalled { task } => {
                 // This is a timer hold, not another chance to relay or take inbox words.
                 let end = change_holds::decision(
@@ -3744,6 +3745,9 @@ pub(super) fn run_workspace(domain: &Domain, env: &Env<Limits>, context: &parts:
             &env.limits.forge,
             context.task,
         )));
+    }
+    if context.executor == (tasks::Executor::Job { kind: forge::WARM_KIND }) {
+        return super::warm_jobs::workspace(domain, env, context);
     }
     if context.executor == (tasks::Executor::Job { kind: forge::TRIAL_KIND }) {
         return super::flake_trials::workspace(domain, env, context);

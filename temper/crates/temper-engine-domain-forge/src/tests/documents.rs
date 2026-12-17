@@ -114,7 +114,19 @@ fn push_ref(w: &mut World, commit: Commit, expected: Option<Commit>) {
 
 fn take_read(w: &mut World, expected: &Read) -> Token {
     w.tick(Duration::ZERO);
-    let Some((call, repository, read)) = w.next() else { panic!("documents readback owed: {expected:?}") };
+    let (call, repository, read) = loop {
+        let Some((call, repository, read)) = w.next() else { panic!("documents readback owed: {expected:?}") };
+        // The landing branch's own watch polls beside the documents' readback.
+        if let Read::Branch { branch } = &read
+            && *expected != read
+            && w.d.repository(repository).is_some_and(|row| row.landing == *branch)
+        {
+            let answer = w.answer_for(repository, &read);
+            w.answer(call, answer);
+            continue;
+        }
+        break (call, repository, read);
+    };
     assert_eq!(repository, REPO);
     assert_eq!(&read, expected);
     call

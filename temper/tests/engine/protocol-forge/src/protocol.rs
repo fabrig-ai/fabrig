@@ -945,6 +945,8 @@ impl Protocol {
                 | top::Request::CancelFollow { .. }
                 | top::Request::FollowStalled { .. }
                 | top::Request::TierRun { .. }
+                | top::Request::WarmJob(_)
+                | top::Request::MarkedBases
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }

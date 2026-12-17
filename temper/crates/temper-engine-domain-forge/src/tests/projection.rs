@@ -38,6 +38,9 @@ fn fired(d: &mut Domain, environment: &Env<Limits>) -> Box<[Request]> {
 }
 
 fn call(d: &mut Domain, environment: &Env<Limits>) -> (Token, Op) {
+    if let Some((call, _, op)) = crate::domain::warm::take_handed_back(d) {
+        return (call, op);
+    }
     for request in requests(d, environment, None) {
         if let Request::Call { call, op, .. } = request {
             return (call, op);
@@ -153,6 +156,7 @@ fn restart_inflight(d: &mut Domain, environment: &mut Env<Limits>, number: u64) 
     }
     requests(d, environment, Some(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }));
     requests(d, environment, Some(Event::CatchUp));
+    fixtures::settle_landing_watch_if_owed(d, environment, fixtures::BASE);
 }
 
 #[test]
@@ -290,6 +294,7 @@ fn a_lost_open_stays_failed_without_ever_opening_again() {
     }
     requests(&mut d, &environment, Some(Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic }));
     requests(&mut d, &environment, Some(Event::CatchUp));
+    fixtures::settle_landing_watch_if_owed(&mut d, &environment, fixtures::BASE);
 
     view.goal_text = "Changed facts must not resend a lost Open".into();
     let retried =

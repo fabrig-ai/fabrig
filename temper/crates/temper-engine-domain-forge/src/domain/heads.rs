@@ -12,7 +12,7 @@ fn needed(d: &Domain, name: &Name, watched: &[Name]) -> bool {
     if d.forge_ended(name.forge) || !d.repositories.contains_key(&repository) {
         return false;
     }
-    if d.holds.contains_key(name) || watched.contains(name) {
+    if landing(d, name) || d.holds.contains_key(name) || watched.contains(name) {
         return true;
     }
     for (_, names) in &d.names {
@@ -44,6 +44,27 @@ fn needed(d: &Domain, name: &Name, watched: &[Name]) -> bool {
         }
     }
     false
+}
+
+pub(super) fn landing(d: &Domain, name: &Name) -> bool {
+    let repository = Repository { forge: name.forge, repository: name.repository };
+    if d.forge_ended(name.forge) {
+        return false;
+    }
+    let Some(row) = d.repository(repository) else { return false };
+    crate::items::branch_matches(name, &row.landing)
+}
+
+pub(super) fn landing_only(d: &Domain, name: &Name) -> bool {
+    if !landing(d, name) || crate::tiers::watched(d).as_slice().contains(name) {
+        return false;
+    }
+    for (_, names) in &d.names {
+        if names.contains(name) {
+            return false;
+        }
+    }
+    true
 }
 
 fn writes(effect: &skein_forge_client::Effect, name: &Name) -> bool {
@@ -125,6 +146,7 @@ pub(crate) fn record(
                 mark_base(d, &name, out);
                 crate::change_history::pushed(d, env.wall, &name, commit, out);
             }
+            super::warm::observed(d, &name, commit, false, out);
             true
         }
         Err((name, _)) => {

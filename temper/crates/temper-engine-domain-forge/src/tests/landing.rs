@@ -194,6 +194,13 @@ fn tier_limits_are_nonzero_and_failure_lists_fit_the_store_row() {
     }
 }
 
+/// The requests that are not the landing branch's own watch row saved: it keeps its row as it reads.
+fn beyond_the_landing_watch(requests: Box<[Request]>) -> Box<[Request]> {
+    let mut rest = requests.into_vec();
+    rest.retain(|request| !matches!(request, Request::Save { record: Stored::Client(_), .. }));
+    rest.into_boxed_slice()
+}
+
 pub(crate) fn landing_fixture() -> Domain {
     landing_fixture_with(domain())
 }
@@ -530,7 +537,8 @@ fn busy_landing_gather() -> (Domain, Env<Limits>) {
     limits.client.reserve = 1;
     let mut d = landing_fixture_with(domain_with_limits(&limits));
     outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
-    outputs(&mut d, Event::CatchUp);
+    outputs_raw(&mut d, Event::CatchUp);
+    fixtures::settle_landing_watch(&mut d, &env(), fixtures::BASE);
 
     d.changes.get_mut(&fixtures::CHANGE).expect("change").change.state =
         temper_engine_domain_forge_change::State::Ready { head: fixtures::HEAD, ready_since: env().wall };
@@ -568,7 +576,7 @@ fn busy_landing_gather() -> (Domain, Env<Limits>) {
             first = Some(call);
         }
     }
-    // A watched base is due after the foreground call spends its share. The
+    // A watched branch is due after the foreground call spends its share. The
     // next fresh read must yield admission to that background work.
     step(
         &mut d,
@@ -578,7 +586,7 @@ fn busy_landing_gather() -> (Domain, Env<Limits>) {
             resources: Box::new([Name {
                 forge: REPO.forge,
                 repository: REPO.repository,
-                what: What::Branch(Box::new([Box::from(b"main".as_slice())])),
+                what: What::Branch(Box::new([Box::from(b"background".as_slice())])),
             }]),
         },
         &mut Queue::uncapped(),
@@ -619,7 +627,10 @@ fn a_busy_landing_gather_keeps_its_prefix_until_the_read_can_be_admitted() {
             if let Request::Call { call, op, .. } = request {
                 let answer = match op {
                     Op::Read(Read::Branch { branch }) => {
-                        assert_eq!(branch.as_ref(), b"main", "the completed source branch is not read again");
+                        assert!(
+                            matches!(branch.as_ref(), b"main" | b"background"),
+                            "the completed source branch is not read again"
+                        );
                         Answer::Commit(fixtures::BASE)
                     }
                     Op::Read(Read::Pull { number, .. }) => {
@@ -773,7 +784,8 @@ fn landing_merge_evidence(single: bool) {
         assert_eq!(op, Op::Read(Read::Branch { branch: b"temper/51".as_slice().into() }));
         outputs(&mut d, Event::Enqueue { entry: status(92, 8) });
         outputs(&mut d, Event::Committed { entry: 92 });
-        assert!(ready(&mut d).is_empty(), "the higher entry waits while the landing's lower entry is reserved");
+        let probe = beyond_the_landing_watch(ready(&mut d));
+        assert!(probe.is_empty(), "the higher entry waits while the landing's lower entry is reserved {probe:?}");
         fixtures::answer(&mut d, branch_call, Ok(Answer::Commit(fixtures::HEAD)));
         fixtures::answer_next(&mut d, Ok(Answer::Commit(fixtures::BASE)));
         if single {
@@ -792,7 +804,8 @@ fn landing_merge_evidence(single: bool) {
         } else {
             requests = answer_open_round(&mut d);
         }
-        assert!(ready(&mut d).is_empty(), "the higher entry waits for the landing's lower reserved entry");
+        let probe = beyond_the_landing_watch(ready(&mut d));
+        assert!(probe.is_empty(), "the higher entry waits for the landing's lower reserved entry {probe:?}");
         outputs(&mut d, Event::Withdraw { entry: 92 });
         let mut evidence = None;
         for request in &requests {
@@ -1245,7 +1258,7 @@ fn a_turn_does_not_read_paths_for_a_file_rule_and_the_file_refuses_sets() {
         let requests = answer_open_round(&mut d);
         let evidence = merge_evidence(&requests);
         assert_eq!(evidence.first().expect("single member").facts.touched, Touched::UNKNOWN);
-        assert!(ready(&mut d).is_empty(), "no further reads before authorizing the merge");
+        assert!(beyond_the_landing_watch(ready(&mut d)).is_empty(), "no further reads before authorizing the merge");
     }
 }
 

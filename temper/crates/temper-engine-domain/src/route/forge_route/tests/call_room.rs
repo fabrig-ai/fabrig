@@ -140,6 +140,7 @@ fn restore_forge(domain: &mut Domain, env: &Env<Limits>) {
     );
     step(domain, env, forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
     step(domain, env, forge::Event::CatchUp);
+    crate::tests::answer_landing_reads(domain, &env.with(env.limits.forge), BASE);
 }
 
 fn write() -> api::Write {

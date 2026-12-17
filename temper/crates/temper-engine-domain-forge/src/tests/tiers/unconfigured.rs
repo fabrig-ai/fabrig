@@ -28,6 +28,8 @@ fn assert_quiet(out: &[Request]) {
                     | Request::Save { record: Stored::Entry { .. }, .. }
                     | Request::TierDecision { entry: Some(_), .. }
                     | Request::TierRun { .. }
+                    | Request::WarmJob(_)
+                    | Request::MarkedBases
                     | Request::News { .. }
                     | Request::FileRedFinding { .. }
                     | Request::FileVerdict { .. }
@@ -207,8 +209,7 @@ fn a_taken_ci_revision_adds_and_removes_a_running_tier() {
     world.settle();
     assert_eq!(crate::tiers::configured_all(&world.d, REPO)[0].name.as_ref(), TIER);
     // Finish the initial baseline, which is not attributed to a landing.
-    let landing = world.push(b"main", b"src", b"landed change");
-    seen(&mut world.d, Some(tip), landing);
+    seen(&mut world.d, None, tip);
     world.settle();
     assert_eq!(row(&world.d).record.run.as_ref().expect("baseline").tip, tip);
     attach(&mut world.d, 1, TIER_TASK);
@@ -218,6 +219,9 @@ fn a_taken_ci_revision_adds_and_removes_a_running_tier() {
     made(&mut world.d, DISPATCH, skein_forge_client::Made::Set);
     completed(&mut world.d, api::Conclusion::Success, None);
     finish(&mut world.d);
+    world.settle();
+    let landing = world.push(b"main", b"src", b"landed change");
+    seen(&mut world.d, Some(tip), landing);
     world.settle();
     let run = row(&world.d).record.run.as_ref().expect("the new tier runs on the landing");
     assert_eq!(run.tip, landing);

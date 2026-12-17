@@ -25,8 +25,12 @@ fn watched() -> Domain {
     d
 }
 fn watch(d: &mut Domain) {
+    watch_landing(d, b"main");
+}
+// Each repository's landing branch is `landing`: the branch a task names beside it is counted once.
+fn watch_landing(d: &mut Domain, landing: &[u8]) {
     for (repository, task) in [(REPO, TASK), (OTHER, OTHER_TASK)] {
-        restore(d, Stored::Repository(Repository { provider: repository, ..adopted() }));
+        restore(d, Stored::Repository(Repository { provider: repository, landing: landing.into(), ..adopted() }));
         restore(d, Stored::Names { task, resources: Box::new([name(repository)]) });
         restore(d, Stored::BranchHead(BranchHead { name: name(repository), commit: fixtures::HEAD, owned: true }));
     }
@@ -84,22 +88,37 @@ fn answer(read: Read) -> Result<Answer, Error> {
         | Read::Artifact { .. } => Err(Error::Missing),
     }
 }
-/// Drive the existing client, leaving every attempt on repository 2 rate limited.
+/// Leave one watch on repository 2 backlogged; let the other repository answer first.
 fn available(d: &mut Domain, e: &Env<Limits>, blocked: bool) -> Vec<Request> {
     let mut seen = Vec::new();
+    let mut delayed = None;
     for _ in 0_u32..64 {
         let mut out = Queue::uncapped();
         for _ in 0..e.limits.client.calls {
             resume(d, e, &mut out);
         }
         if out.is_empty() {
+            if let Some(call) = delayed.take() {
+                seen.extend(collected(fixtures::answer_at(
+                    d,
+                    e,
+                    call,
+                    Err(Error::RateLimited { after: Duration::from_secs(1) }),
+                )));
+            }
             return seen;
         }
         while let Some(request) = out.pop() {
             if let Request::Call { call, repository, op, .. } = &request {
                 let result = match op {
-                    Op::Read(read) if !blocked || *repository != REPO => answer(read.clone()),
-                    Op::Read(_) => Err(Error::RateLimited { after: Duration::from_secs(1) }),
+                    Op::Read(Read::Branch { branch })
+                        if blocked && *repository == REPO && branch.as_ref() == BRANCH =>
+                    {
+                        assert!(delayed.replace(*call).is_none(), "one delayed watch");
+                        seen.push(request);
+                        continue;
+                    }
+                    Op::Read(read) => answer(read.clone()),
                     Op::Write(_) => panic!("test must commit and inspect writes separately: {op:?}"),
                 };
                 step(
@@ -222,7 +241,8 @@ fn releases_wake_once_on_their_repository_and_send_their_effects() {
 
 #[test]
 fn a_done_producer_finishes_its_release_while_the_other_repository_is_limited() {
-    let mut d = watched();
+    let mut d = fixtures::connected_domain();
+    watch_landing(&mut d, BRANCH);
     let mut row = fixtures::opening_row();
     row.repository = OTHER;
     row.task = OTHER_TASK;

@@ -758,10 +758,24 @@ pub fn land_bound() -> JobBound {
     }
 }
 
+/// The warm job's declaration (temper/docs/design/domain/worker/jobs.md, kind 11).
+#[must_use]
+pub fn warm_bound() -> JobBound {
+    use temper_engine_domain_forge::{WARM_KIND, WARM_UPDATE_SECONDS};
+    use temper_protocol_worker_wire::{WARM_RESULT_BYTES, WARM_SPEC_BYTES};
+    JobBound {
+        kind: JobKind(WARM_KIND),
+        spec: WARM_SPEC_BYTES,
+        result: WARM_RESULT_BYTES,
+        deadline: temper_service_core::limits::hook_job_deadline_limit()
+            .saturating_add(Duration::from_secs(WARM_UPDATE_SECONDS)),
+    }
+}
+
 /// The engine's declared kinds, ascending (temper/docs/design/domain/worker/jobs.md).
 #[must_use]
 pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
-    let mut jobs = List::with_capacity(9);
+    let mut jobs = List::with_capacity(10);
     for bound in prepare_jobs(jig).iter().chain(merge_jobs(jig).iter()).chain(close_jobs(jig).iter()) {
         jobs.push(*bound).expect("bounded engine job kinds");
     }
@@ -775,7 +789,7 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
     if !write_jobs(jig).is_empty() {
         jobs.push(publish_ways_bound()).expect("bounded engine job kinds");
     }
-    for bound in [trial_bound(), land_bound()] {
+    for bound in [trial_bound(), land_bound(), warm_bound()] {
         if bound.spec <= jig.core.tasks.spec_bytes && bound.result <= jig.core.tasks.result_bytes {
             jobs.push(bound).expect("bounded engine job kinds");
         }
@@ -786,16 +800,20 @@ pub fn jobs(jig: &jig_protocol_config::Limits) -> Box<[JobBound]> {
 #[cfg(test)]
 mod making_tests {
     #[test]
-    fn the_stock_engine_declares_both_hook_kinds_at_the_ceiling_limit() {
+    fn the_stock_engine_declares_hook_kinds_at_the_ceiling_limit() {
         let jobs = jobs(&jig_protocol_config::stock());
-        let [_, merge, close, finish, _, _, _, trial, _] = jobs.as_ref() else {
-            panic!("stock declares prepare, merge, close, finish, head, write, publish ways, trial and land")
+        let [_, merge, close, finish, _, _, _, trial, _, warm] = jobs.as_ref() else {
+            panic!("stock declares prepare, merge, close, finish, head, write, publish ways, trial, land and warm")
         };
         let deadline = Duration::from_secs(86_400);
         assert_eq!((merge.kind, merge.deadline), (JobKind(MERGE_KIND), deadline));
         assert_eq!((close.kind, close.deadline), (JobKind(temper_engine_domain_forge::CLOSE_KIND), deadline));
         assert_eq!((finish.kind, finish.deadline), (JobKind(temper_engine_domain_forge::FINISH_KIND), deadline));
         assert_eq!((trial.kind, trial.deadline), (JobKind(temper_engine_domain_forge::TRIAL_KIND), deadline));
+        assert_eq!(
+            *warm,
+            JobBound { kind: JobKind(11), spec: 4096, result: 512, deadline: Duration::from_secs(90_000) }
+        );
     }
     #[test]
     fn prepared_head_kind_requires_its_whole_bounds() {

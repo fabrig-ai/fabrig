@@ -736,16 +736,20 @@ fn send_status(d: &mut Domain, clock: &Env<Limits>) -> (Token, Box<[Request]>) {
         call,
         Ok(Answer::Items { items: Box::new([]), more: false, cut: false, now: clock.now }),
     );
+    // The landing branch's fresh read is answered first and frees the place for the write.
     let mut sending = Queue::uncapped();
-    resume(d, clock, &mut sending);
-    let sending = collected(sending);
-    for request in &sending {
-        if let Request::Call { call, op, .. } = request {
-            assert_eq!(op, &Op::Write(status(STATUS, WRITER).effect.write));
-            return (*call, sending);
+    for _ in 0..2 {
+        crate::tests::resumed(d, clock, &mut sending);
+        let sent = collected(sending);
+        for request in &sent {
+            if let Request::Call { call, op, .. } = request {
+                assert_eq!(op, &Op::Write(status(STATUS, WRITER).effect.write));
+                return (*call, sent);
+            }
         }
+        sending = Queue::uncapped();
     }
-    panic!("status write: {sending:?}");
+    panic!("status write");
 }
 
 #[test]

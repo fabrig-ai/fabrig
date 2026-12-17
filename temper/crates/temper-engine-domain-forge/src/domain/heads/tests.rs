@@ -239,11 +239,10 @@ fn stale_full_table_push_report_erases_old_heads_and_saves_the_new_head() {
     let mut out = Queue::uncapped();
     answered(&mut d, &env, DELEGATE, 1, &[(name(BRANCH), TIP, true)], &mut out);
     explain_push(&mut d, &env, &mut out);
-    assert_eq!(d.heads.len(), 1);
+    assert_eq!(d.heads.len(), 2);
     assert_eq!(d.branch_head(&name(BRANCH)), Some(TIP));
-    for branch in [b"main".as_slice(), b"temper/1/c1"] {
-        assert!(out.iter().any(|r| *r == Request::Erase { key: Key::BranchHead(name(branch)) }));
-    }
+    assert_eq!(d.branch_head(&name(b"main")), Some(fixtures::BASE));
+    assert!(out.iter().any(|r| *r == Request::Erase { key: Key::BranchHead(name(b"temper/1/c1")) }));
     assert!(out.iter().any(|r| matches!(r, Request::Save { record: Stored::BranchHead(row), .. } if row.name == name(BRANCH) && row.commit == TIP)));
     assert!(!out.iter().any(|r| matches!(r, Request::HeadRefused { .. })));
     assert_eq!(d.hold(&name(BRANCH)).unwrap().writer, None);
@@ -366,6 +365,7 @@ fn a_sweep_keeps_unsettled_branch_writes_and_pending_lost_reads() {
         },
     ] {
         let (mut d, env) = full();
+        d.repositories.get_mut(&tests::adopted().provider).unwrap().landing = b"staging".as_slice().into();
         d.names.remove(&1);
         let entry = skein_forge_client::Entry {
             number: 1,

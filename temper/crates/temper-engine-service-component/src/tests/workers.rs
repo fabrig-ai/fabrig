@@ -1531,6 +1531,52 @@ fn hello_for_loss_notes(worker: u32) -> jig_protocol_engine_workers::host::Outpu
 }
 
 #[test]
+fn a_warm_hello_maps_only_adopted_git_remotes_from_one_complete_record() {
+    use temper_protocol_worker_wire::v1::{Base, Bases, CEILINGS, Record};
+    let mut service = fixtures::ready();
+    super::reds::seed_reds(&mut service, 77);
+    let engine = service.engine.as_mut().unwrap();
+    engine.workers.forges.get_mut(1).unwrap().git = b"https://git.example/mirror".as_slice().into();
+    let mut bases = skein_lib::List::with_capacity(4);
+    for (remote, head) in [
+        (b"https://git.example/mirror/demo/widget.git".as_slice(), [8; 32]),
+        (b"https://forge.example/demo/widget.git", [9; 32]),
+        (b"https://git.example/mirror/demo/orphan.git", [10; 32]),
+        (b"https://git.example/mirror/demo/widget.git", [7; 32]),
+    ] {
+        bases.push(Base { remote: remote.into(), head }).unwrap();
+    }
+    let valid = Bases { bases }.encode(&CEILINGS).unwrap();
+    let tailed = skein_lib::bytes::concat(&[&valid, b"\0"]);
+    let repository = skein_forge::api::Repository { forge: 1, repository: 41 };
+    for (bytes, limit, expected) in [
+        (valid.as_ref(), 256, [(repository, [8; 32])].as_slice()),
+        (tailed.as_ref(), 256, [].as_slice()),
+        (&valid[..valid.len() - 1], 256, [].as_slice()),
+        (valid.as_ref(), 3, [].as_slice()),
+        (b"".as_slice(), 256, [].as_slice()),
+    ] {
+        engine.workers.encoding.limits.bases_bases = limit;
+        let jig_protocol_engine_workers::host::Output::Hello { worker, channel, mut hello } = hello_for_loss_notes(0)
+        else {
+            unreachable!();
+        };
+        hello.application = bytes.into();
+        let event = root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Hello { worker, hello } });
+        let root::Event::Worker(root::WorkerInput::Link {
+            channel: offered,
+            link: root::Link::HelloWithBases { worker: position, hello, bases },
+        }) = engine.worker_hello(event)
+        else {
+            panic!("the service hands a mapped hello to the root");
+        };
+        assert_eq!((offered, position), (channel, worker));
+        assert_eq!(bases.as_ref(), expected);
+        assert!(hello.application.is_empty(), "raw remote strings do not reach the root");
+    }
+}
+
+#[test]
 fn worker_loss_notes_wait_for_the_operator_sink_without_blocking_the_link() {
     use jig_protocol_engine_workers::{Loss, host::Output};
     let mut service = fixtures::started();
