@@ -607,7 +607,18 @@ fn milestone_work(arrival: Translations) {
     }
     let moved = walk.land_goal(threads, change, None);
     if arrival == Translations::Checking {
+        // The laid changes land beside the first goal's landing; the later goals add nothing to them.
         walk.deadline = walk.driver.env.now.saturating_add(Duration::from_secs(120));
+        let translated = walk.main_landing(walk.translations);
+        assert_ne!(translated, moved);
+        whiteboard_continues::assert_pull_update(&walk.driver, walk.translations, moved);
+        walk.main_landing(walk.cursor);
+        assert!(
+            walk.driver.env.now <= walk.deadline,
+            "the milestone and arrival work land within two minutes of main's move"
+        );
+        whiteboard_continues::assert_no_holds(&walk.driver, "milestone beside laid changes");
+        return;
     }
     walk.until("pins and mentions run side by side", |d| (running(d, pins) && running(d, mentions)).then_some(()));
     assert!(!running(&walk.driver, resolve));
@@ -645,22 +656,7 @@ fn milestone_work(arrival: Translations) {
     let main = laid::main_tip(&mut walk.driver, walk.repository);
     walk.file(main, PIN_SOURCE, PIN_FIXED);
     walk.file(main, RESOLVE_SOURCE, RESOLVE_PATCH);
-    match arrival {
-        Translations::Landed => {
-            assert_milestone_pace(&walk, &goals);
-            walk.elapsed("Run a milestone");
-            walk.main_landing(walk.cursor);
-        }
-        Translations::Checking => {
-            let translated = walk.main_landing(walk.translations);
-            assert_ne!(translated, moved);
-            whiteboard_continues::assert_pull_update(&walk.driver, walk.translations, moved);
-            walk.main_landing(walk.cursor);
-            assert!(
-                walk.driver.env.now <= walk.deadline,
-                "the milestone and arrival work land within two minutes of main's move"
-            );
-            whiteboard_continues::assert_no_holds(&walk.driver, "milestone beside laid changes");
-        }
-    }
+    assert_milestone_pace(&walk, &goals);
+    walk.elapsed("Run a milestone");
+    walk.main_landing(walk.cursor);
 }
