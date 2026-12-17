@@ -106,7 +106,7 @@ impl Forge {
             requests: List::with_capacity(4096),
         }
     }
-    fn turn(&mut self, service: &mut crate::Service) {
+    pub(super) fn turn(&mut self, service: &mut crate::Service) {
         while service.engine.as_mut().unwrap().notes.pop().is_some() {}
         self.env.now = self.env.now.checked_add(Duration::from_millis(1)).unwrap();
         let engine = service.engine.as_mut().unwrap();
@@ -124,9 +124,6 @@ impl Forge {
         for peer in self.peers.iter_mut() {
             peer.record_requests(&mut self.requests);
         }
-    }
-    pub(super) fn idle(&self) -> bool {
-        self.peers.is_empty()
     }
     fn setup_idle(&self) -> bool {
         for peer in &self.peers {
@@ -306,6 +303,11 @@ fn keep_access(store: &mut crate::store::Store) {
 }
 /// A configured local Forgejo whose plans the test plays: every request the layer makes of them is held.
 fn configured() -> crate::Service {
+    configured_with(true)
+}
+/// A configured local Forgejo: with `script`, its plans played by the test; without, run by the host with no
+/// forge on the wire, for tests that give the host's events themselves.
+fn configured_with(script: bool) -> crate::Service {
     let mut config = local_config(true, false);
     config.setup[0].entry.asked = true;
     config.webhooks =
@@ -320,7 +322,9 @@ fn configured() -> crate::Service {
     service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1).unwrap().pending = false;
     // Bind is covered independently by setup_bound_webhook; use the checked configured listener.
     service.engine.as_mut().unwrap().setup.waiting_for_webhooks = false;
-    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
+    if script {
+        service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
+    }
     while service.engine.as_mut().unwrap().forge.io.pop().is_some() {}
     restore_local(&mut service);
     service
@@ -336,25 +340,6 @@ fn keep_access_on(store: &mut crate::store::Store, forge: &Forge) {
         kept_record(store, 1, item, bytes);
     }
     kept_record(store, 1, Item::User, &forge.service.setup().find(b"temper").unwrap().id.to_le_bytes());
-}
-/// A configured local Forgejo whose plans run against the fake Forgejo.
-fn configured_on(forge: &Forge) -> crate::Service {
-    let mut config = local_config(true, false);
-    config.setup[0].entry.asked = true;
-    config.webhooks =
-        Some(skein_forge_connection::hooks::Webhooks { listener: skein_io::Addr::Ip(([127, 0, 0, 1], 7101).into()) });
-    let mut store = fixtures::records_store();
-    keep_access_on(&mut store, forge);
-    let endpoints = fixtures::configured_endpoints(&config, fixtures::forge_runtime()).unwrap();
-    let mut service =
-        fixtures::configured_prepared_with_store(config, &fixtures::seeds(), None, endpoints, Some(256), Some(store))
-            .unwrap();
-    service.engine.as_mut().unwrap().box_link = crate::route::box_link::Link::new(256, true);
-    service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1).unwrap().pending = false;
-    service.engine.as_mut().unwrap().setup.waiting_for_webhooks = false;
-    while service.engine.as_mut().unwrap().forge.io.pop().is_some() {}
-    restore_local(&mut service);
-    service
 }
 /// The test's side of the plans: each run the layer starts is answered with the plan's end, as
 /// `skein-forge-setup` holds it, and the forge component's start with Connected. The plans are kept in order.
@@ -380,6 +365,13 @@ impl Player {
                     },
                 },
             },
+            host::Plan::Copy { .. } => host::Event::Done {
+                run,
+                outcome: reconcile::Outcome::Copied {
+                    id: core::num::NonZeroU64::new(1).unwrap(),
+                    branch: b"trunk".as_slice().into(),
+                },
+            },
             host::Plan::Manifest { .. }
             | host::Plan::Convert { .. }
             | host::Plan::Paste { .. }
@@ -389,12 +381,11 @@ impl Player {
             | host::Plan::Check { .. }
             | host::Plan::TakeOver { .. }
             | host::Plan::Adopt { .. }
-            | host::Plan::Copy { .. }
             | host::Plan::Reachable { .. }
             | host::Plan::WelcomeRepository { .. } => host::Event::Done { run, outcome: reconcile::Outcome::Nothing },
         }
     }
-    fn turn(&mut self, service: &mut crate::Service) {
+    pub(super) fn turn(&mut self, service: &mut crate::Service) {
         while service.engine.as_mut().unwrap().notes.pop().is_some() {}
         self.tick = self.tick.checked_add(1).unwrap();
         let engine = service.engine.as_mut().unwrap();
