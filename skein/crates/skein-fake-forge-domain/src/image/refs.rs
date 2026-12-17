@@ -54,6 +54,9 @@ pub(super) fn get(input: &mut Reader<'_>, domain: &mut Domain, limits: &Limits) 
 }
 
 fn present(domain: &Domain) -> bool {
+    if domain.apps.is_some() {
+        return true;
+    }
     for (_, repository) in &domain.repositories {
         if !repository.refs.is_empty() {
             return true;

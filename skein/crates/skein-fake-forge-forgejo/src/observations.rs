@@ -552,5 +552,8 @@ fn what_name(value: a::What) -> &'static [u8] {
         a::What::Page => b"page",
         a::What::Review => b"review",
         a::What::Job => b"job",
+        a::What::App => b"app",
+        a::What::Installation => b"installation",
+        a::What::Account => b"account",
     }
 }

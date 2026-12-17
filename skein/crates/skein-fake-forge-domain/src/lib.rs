@@ -47,6 +47,7 @@ extern crate alloc;
 
 mod actions;
 pub mod api;
+pub mod apps;
 mod boundary;
 mod ci;
 mod contents;
@@ -78,6 +79,9 @@ mod wiki;
 #[cfg(test)]
 mod tests;
 
+pub use apps::{
+    account, create_app, enable, install, revoke_key, set_app_grants, set_hook, set_reach, suspend, uninstall, withhold,
+};
 pub use boundary::{Event, Request};
 pub use contents::{ContentsChange, change_files};
 pub use creation::{create_empty_repository, create_file, create_repository};

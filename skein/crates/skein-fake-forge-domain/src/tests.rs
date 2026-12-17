@@ -1,6 +1,7 @@
 //! Feed the forge calls, inspect its answers, webhooks and observations.
 
 mod actions;
+mod apps;
 mod copy;
 mod creation;
 mod cues;

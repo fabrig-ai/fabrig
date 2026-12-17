@@ -5,6 +5,7 @@
 //! indexes and handles are rebuilt. Timers store durations from the last pass,
 //! anchored to the restored world's first reading. Reply rights, deliveries,
 //! rate windows, observations and tallies do not cross this boundary.
+mod apps;
 mod codec;
 mod fields;
 mod job_state;
@@ -160,6 +161,7 @@ impl Domain {
         sequences::get(&mut input, &mut domain, limits)?;
         sequences::get_head_pace(&mut input, &mut domain, limits)?;
         refs::get(&mut input, &mut domain, limits)?;
+        apps::get(&mut input, &mut domain)?;
         require(input.is_empty(), "trailing bytes")?;
         validate::sequences(&domain)?;
         restore_runs(&mut domain, config);
@@ -249,6 +251,7 @@ fn put(out: &mut Sink, domain: &Domain) {
     sequences::put(out, domain);
     sequences::put_head_pace(out, domain);
     refs::put(out, domain);
+    apps::put(out, domain);
 }
 fn get_commit_cancellations(
     input: &mut Reader<'_>,

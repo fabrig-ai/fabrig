@@ -266,6 +266,9 @@ pub(super) fn what_name(what: api::What) -> &'static [u8] {
         api::What::Page => b"page",
         api::What::Review => b"review",
         api::What::Job => b"job",
+        api::What::App => b"app",
+        api::What::Installation => b"installation",
+        api::What::Account => b"account",
     }
 }
 pub(super) fn encode_error(error: &api::Error, limits: &Limits) -> Result<Box<[u8]>, writer::Refusal> {
