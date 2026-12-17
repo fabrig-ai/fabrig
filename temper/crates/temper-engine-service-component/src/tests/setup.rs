@@ -105,10 +105,10 @@ pub(super) fn load_records(engine: &mut crate::engine::Engine) {
 }
 fn load_routing(service: &mut crate::Service) {
     fixtures::mark_store(&mut service.engine.as_mut().expect("engine").store);
-    assert!(service.engine.as_ref().expect("engine").setup.component.is_none(), "no host before the rows load");
+    assert!(service.engine.as_ref().expect("engine").setup.plans.is_none(), "no host before the rows load");
     load_records(service.engine.as_mut().expect("engine"));
     advance(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.component.is_some());
+    assert!(service.engine.as_ref().expect("engine").setup.plans.is_some());
     assert!(service.engine.as_ref().expect("engine").forge_records.done());
     for _ in 0..service.engine.as_mut().expect("engine").notes.len() {
         let _startup_note = service.engine.as_mut().expect("engine").notes.pop();
@@ -616,7 +616,7 @@ fn each_github_tls_entry_keeps_its_prepared_name_trust_and_address() {
 fn admitted_tls_starts_after_rows_and_serves_a_local_manifest() {
     let (config, runtime) = configured(8, 8, true);
     let mut service = fixtures::configured_service(config, &fixtures::seeds(), None, runtime).unwrap();
-    assert!(service.engine.as_ref().expect("engine").setup.component.is_none(), "no host before the rows load");
+    assert!(service.engine.as_ref().expect("engine").setup.plans.is_none(), "no host before the rows load");
     let (settings, _) = service.engine.as_ref().expect("engine").setup.pending.as_ref().unwrap();
     assert_eq!(settings.forges.len(), 2);
     for entry in &settings.forges {
@@ -627,7 +627,7 @@ fn admitted_tls_starts_after_rows_and_serves_a_local_manifest() {
     load_records(service.engine.as_mut().expect("engine"));
     advance(service.engine.as_mut().expect("engine"));
     assert!(service.engine.as_ref().expect("engine").forge_records.done());
-    assert!(service.engine.as_ref().expect("engine").setup.component.is_some());
+    assert!(service.engine.as_ref().expect("engine").setup.plans.is_some());
     for _ in 0..service.engine.as_mut().expect("engine").notes.len() {
         let _startup_note = service.engine.as_mut().expect("engine").notes.pop();
     }
@@ -1935,7 +1935,7 @@ fn setup_reconciliation_waits_for_the_mark() {
         engine.domain.ready()
     );
     assert!(!engine.setup.lifecycle.startup_restored());
-    assert!(engine.setup.component.is_none());
+    assert!(engine.setup.plans.is_none());
     assert!(engine.setup.runs.is_empty());
     assert!(engine.setup.io.is_empty());
     assert!(lifecycle::take_read(engine).is_none(), "no handover read before the durable mark");
@@ -1944,13 +1944,13 @@ fn setup_reconciliation_waits_for_the_mark() {
     engine.store.down(mark).expect("fixture store request admitted");
     for _ in 0..PASSES {
         crate::engine::iterate(engine, Time::ZERO, Wall::EPOCH);
-        if engine.setup.lifecycle.startup_restored() && engine.setup.component.is_some() {
+        if engine.setup.lifecycle.startup_restored() && engine.setup.plans.is_some() {
             break;
         }
     }
     assert!(engine.store.host.mark_durable());
     assert!(engine.setup.lifecycle.startup_restored());
-    assert!(engine.setup.component.is_some());
+    assert!(engine.setup.plans.is_some());
     assert!(engine.setup.runs.is_empty(), "the handover read precedes reconciliation");
     let read = lifecycle::take_read(engine).expect("startup handover read after the durable mark");
     lifecycle::read(engine, read.forge, read.run, Ok(None));
@@ -2140,7 +2140,7 @@ fn a_kept_owned_record_is_served_by_the_host_with_its_entry() {
     assert_eq!(local.identity.author.email, record.bot.email);
     load_records(engine);
     advance(engine);
-    assert!(engine.setup.component.is_some());
+    assert!(engine.setup.plans.is_some());
     let run = Token::new(94);
     engine.setup.down(host::Request::Run {
         run,

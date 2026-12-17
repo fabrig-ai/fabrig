@@ -32,18 +32,8 @@ pub struct Host {
 }
 impl Host {
     pub fn new(limits: &Limits, settings: Settings, crypto: CryptoRng) -> Result<Self, Unusable> {
-        limits::check(limits, &settings)?;
-        let mut forges = List::with_capacity(limits.forges);
-        for forge in &settings.forges {
-            forges.push(forge.clone()).expect("checked forge count");
-        }
-        let transport = Settings { forges, user_agent: settings.user_agent.clone() };
-        Ok(Self {
-            plans: Runs::checked(limits, settings, crypto),
-            sender: Sender::checked(limits, transport),
-            out: Queue::uncapped(),
-            heard: Queue::uncapped(),
-        })
+        let (plans, sender) = split(limits, settings, crypto)?;
+        Ok(Self { plans, sender, out: Queue::uncapped(), heard: Queue::uncapped() })
     }
     pub fn down(
         &mut self,
@@ -109,6 +99,17 @@ impl Host {
             return;
         }
     }
+}
+/// The plans and their transport, checked as the host's construction checks them (4.1), for an owner that
+/// routes between them itself (4.3).
+pub fn split(limits: &Limits, settings: Settings, crypto: CryptoRng) -> Result<(Runs, Sender), Unusable> {
+    limits::check(limits, &settings)?;
+    let mut forges = List::with_capacity(limits.forges);
+    for forge in &settings.forges {
+        forges.push(forge.clone()).expect("checked forge count");
+    }
+    let transport = Settings { forges, user_agent: settings.user_agent.clone() };
+    Ok((Runs::checked(limits, settings, crypto), Sender::checked(limits, transport)))
 }
 impl core::fmt::Debug for Host {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {

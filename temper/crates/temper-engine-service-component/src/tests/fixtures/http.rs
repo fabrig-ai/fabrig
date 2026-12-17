@@ -256,7 +256,10 @@ impl Peer {
         wire::SignInAnswer::decode(&engine.clients.env.limits.wire, &mut self.sign_in_body()).unwrap()
     }
     pub fn streaming(&self) -> bool {
-        self.head().is_some_and(|head| skein_lib::bytes::find(head, b"text/event-stream").is_some())
+        match self.head() {
+            Some(head) => skein_lib::bytes::find(head, b"text/event-stream").is_some(),
+            None => false,
+        }
     }
 }
 pub fn address() -> io::Addr {

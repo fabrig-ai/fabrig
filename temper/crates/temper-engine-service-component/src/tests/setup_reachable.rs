@@ -248,7 +248,7 @@ fn sent(face: &mut Face, service: &mut crate::Service) {
     assert!(
         contains(&face.wire.received, b"\r\n\r\n"),
         "request sent: component {}, loaded {}, runs {:?}, events {:?}, notes {:?}, reads {:?}, api {}",
-        engine.setup.component.is_some(),
+        engine.setup.plans.is_some(),
         engine.forge_records.done(),
         engine.setup.runs,
         engine.events,

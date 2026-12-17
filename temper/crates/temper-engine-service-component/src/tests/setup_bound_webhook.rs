@@ -41,13 +41,13 @@ fn reconcile_hands_the_forge_the_bound_webhook_address_after_a_port_zero_bind() 
             });
             crate::engine::forge_pass(engine);
             assert!(!engine.setup.waiting_for_webhooks, "bind before records reaches the staged settings");
-            assert!(engine.setup.component.is_none(), "the bind still waits for records");
+            assert!(engine.setup.plans.is_none(), "the bind still waits for records");
         }
         load_records(engine);
         assert!(engine.forge_records.done());
         advance(engine);
         if !bind_first {
-            assert!(engine.setup.component.is_none(), "loaded records still wait for the webhook bind");
+            assert!(engine.setup.plans.is_none(), "loaded records still wait for the webhook bind");
             engine.forge.up(skein_io::Event::Listening {
                 owner,
                 listener: Token::new(79),

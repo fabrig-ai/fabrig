@@ -21,7 +21,15 @@ use temper_protocol_records::Item;
 
 /// Plans are staged in the protocol layer: the root names them, never their credentials.
 pub(crate) struct Layer {
-    component: Option<host::Host>,
+    // The plans and their transport, routed here as `host::Host` routes them (skein's forge/setup/README.md, 4.3).
+    plans: Option<host::Runs>,
+    sender: Option<host::Sender>,
+    out: Queue<host::Out>,
+    heard: Queue<host::Heard>,
+    /// A test that answers the plans' sends as values holds them here, and the layer starts no transport
+    /// (temper/docs/design/testing/checks.md, 1).
+    #[cfg(test)]
+    pub(crate) sends: Option<Queue<(Token, u16, host::Outgoing)>>,
     runtime: Option<runtime::Runtime>,
     pending: Option<(host::Settings, CryptoRng)>,
     waiting_for_webhooks: bool,
@@ -138,7 +146,7 @@ impl Layer {
                     break;
                 }
             }
-        } else if self.component.is_some() {
+        } else if self.plans.is_some() {
             self.down(host::Request::Remove { forge });
             self.down(host::Request::Add(entry));
         }
@@ -184,7 +192,12 @@ impl Layer {
         }
         Self {
             listener,
-            component: None,
+            plans: None,
+            sender: None,
+            out: Queue::uncapped(),
+            heard: Queue::uncapped(),
+            #[cfg(test)]
+            sends: None,
             runtime: None,
             pending: Some((settings, crypto)),
             waiting_for_webhooks: false,
@@ -226,20 +239,84 @@ impl Layer {
         if let host::Request::Answer { run, answer } = &request {
             self.answers.push((*run, answer.clone()));
         }
-        self.component.as_mut().expect("host started after records load").down(
-            &self.env,
-            request,
-            &mut self.above,
-            &mut self.io,
-        );
+        let order = match &request {
+            host::Request::Add(forge) => Some(host::Order::Add(forge.clone())),
+            host::Request::Remove { forge } => Some(host::Order::Remove { forge: *forge }),
+            host::Request::Close | host::Request::Abort => Some(host::Order::Close),
+            host::Request::Run { .. } | host::Request::Answer { .. } => None,
+        };
+        self.plans.as_mut().expect("host started after records load").down(&self.env, request, &mut self.out);
+        if let Some(order) = order
+            && let Some(sender) = &mut self.sender
+        {
+            sender.down(&self.env, order, &mut self.heard, &mut self.io);
+        }
+        self.route();
     }
     pub(crate) fn up(&mut self, event: skein_io::Event) {
-        self.component.as_mut().expect("host owns IO").up(
+        self.sender.as_mut().expect("the transport owns IO").up(
             &self.env,
             crate::accounts::untag(event),
-            &mut self.above,
+            &mut self.heard,
             &mut self.io,
         );
+        self.route();
+    }
+    pub(crate) fn fire(&mut self) {
+        if let Some(plans) = &mut self.plans {
+            plans.fire(&self.env, &mut self.out);
+        }
+        if let Some(sender) = &mut self.sender {
+            sender.fire(&self.env, &mut self.heard, &mut self.io);
+        }
+        self.route();
+    }
+    /// A send's decoded reply, given by a test in place of the transport.
+    #[cfg(test)]
+    pub(crate) fn reply(&mut self, run: Token, reply: Option<reconcile::Reply>) {
+        self.plans.as_mut().expect("host started").reply(&self.env, run, reply, &mut self.out);
+        self.route();
+    }
+    /// Hands each send to the transport and each reply back to its run, until both are quiet.
+    fn route(&mut self) {
+        loop {
+            if let Some(out) = self.out.pop() {
+                match out {
+                    // The plans are closed once their transport has settled every socket.
+                    host::Out::Event(host::Event::Closed) => {
+                        if self.sender.is_none() {
+                            self.above.push(host::Event::Closed);
+                        }
+                    }
+                    host::Out::Event(event) => self.above.push(event),
+                    host::Out::Send { run, forge, send } => match &mut self.sender {
+                        Some(sender) => {
+                            sender.down(&self.env, host::Order::Send { run, forge, send }, &mut self.heard, &mut self.io);
+                        }
+                        #[cfg(test)]
+                        None => self.sends.as_mut().expect("a test's sends").push((run, forge, send)),
+                        #[cfg(not(test))]
+                        None => unreachable!("a transport beside the plans"),
+                    },
+                    host::Out::Cancel { run } => {
+                        if let Some(sender) = &mut self.sender {
+                            sender.down(&self.env, host::Order::Cancel { run }, &mut self.heard, &mut self.io);
+                        }
+                    }
+                }
+                continue;
+            }
+            if let Some(heard) = self.heard.pop() {
+                let plans = self.plans.as_mut().expect("a transport serves started plans");
+                match heard {
+                    host::Heard::Said { run, words } => plans.said(run, words, &mut self.out),
+                    host::Heard::Replied { run, reply } => plans.reply(&self.env, run, reply, &mut self.out),
+                    host::Heard::Closed => self.above.push(host::Event::Closed),
+                }
+                continue;
+            }
+            return;
+        }
     }
     pub(crate) fn close(&mut self) {
         if self.closing || self.closed {
@@ -255,7 +332,7 @@ impl Layer {
         self.latest = Map::with_capacity(self.env.limits.forges);
         self.public = Map::with_capacity(self.env.limits.runs);
         self.staged = Map::with_capacity(self.env.limits.runs);
-        if self.component.is_some() {
+        if self.plans.is_some() {
             self.down(host::Request::Close);
         } else {
             self.pending = None;
@@ -263,10 +340,16 @@ impl Layer {
         }
     }
     pub(crate) fn next_deadline(&self) -> Option<Time> {
-        let host = match &self.component {
-            Some(host) => host.next_deadline(),
-            None => None,
-        };
+        let host = skein_lib::earliest(
+            match &self.plans {
+                Some(plans) => plans.next_deadline(),
+                None => None,
+            },
+            match &self.sender {
+                Some(sender) => sender.next_deadline(),
+                None => None,
+            },
+        );
         let mut next = skein_lib::earliest(
             host,
             match self.pages.iter().next() {
@@ -343,7 +426,7 @@ impl Layer {
     }
     pub(crate) fn lifecycle_ready(&self, engine: &crate::engine::Engine) -> bool {
         !self.closing
-            && self.component.is_some()
+            && self.plans.is_some()
             && (self.lifecycle.ready(&self.runs, self.env.limits.runs, &engine.domain) || making::ready(engine))
     }
     /// A served page stays available for reload, until its own clock/count evicts it.
@@ -482,7 +565,7 @@ pub(crate) fn forget(engine: &mut crate::engine::Engine, forge: u16) {
             }
         }
         settings.forges = forges;
-    } else if layer.component.is_some() {
+    } else if layer.plans.is_some() {
         layer.down(host::Request::Remove { forge });
     }
 }
@@ -512,7 +595,7 @@ pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan:
     let number = forge(&plan);
     if engine.domain.forge_ended(number) {
         ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: Box::from(b"forge ended".as_slice()) });
-    } else if engine.drain.is_some() || engine.setup.closing || engine.setup.component.is_none() {
+    } else if engine.drain.is_some() || engine.setup.closing || engine.setup.plans.is_none() {
         ended(
             engine,
             run,
@@ -661,9 +744,14 @@ fn begin(engine: &mut crate::engine::Engine) {
         && engine.drain.is_none()
         && let Some((settings, crypto)) = engine.setup.pending.take()
     {
-        match host::Host::new(&engine.setup.env.limits, settings, crypto) {
-            Ok(host) => {
-                engine.setup.component = Some(host);
+        match host::split(&engine.setup.env.limits, settings, crypto) {
+            Ok((plans, sender)) => {
+                engine.setup.plans = Some(plans);
+                engine.setup.sender = Some(sender);
+                #[cfg(test)]
+                if engine.setup.sends.is_some() {
+                    engine.setup.sender = None;
+                }
                 if let Some(runtime) = &mut engine.setup.runtime {
                     let initial = core::mem::replace(&mut runtime.initial, skein_lib::List::with_capacity(0));
                     engine.setup.served = Map::with_capacity(engine.setup.env.limits.forges);
@@ -700,10 +788,8 @@ pub(crate) fn advance(engine: &mut crate::engine::Engine) {
         }
         let _expired = engine.setup.pages.pop();
     }
-    if let Some(host) = &mut engine.setup.component
-        && due(host.next_deadline(), engine.env.now)
-    {
-        host.fire(&engine.setup.env, &mut engine.setup.above, &mut engine.setup.io);
+    if engine.setup.plans.is_some() && due(engine.setup.next_deadline(), engine.env.now) {
+        engine.setup.fire();
     }
     for _ in 0..engine.setup.above.len() {
         if engine.events.room() < engine.forge_records.bounds.installations.checked_add(4).expect("setup event room")

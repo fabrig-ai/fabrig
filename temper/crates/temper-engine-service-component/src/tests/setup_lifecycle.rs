@@ -1504,9 +1504,8 @@ fn an_unused_manifest_expires_on_its_deadline_without_a_visit() {
     engine.env.now = until;
     engine.setup.env.now = until;
     // Consume the host's state timer first: the routing must keep its own wakeup.
-    let host = engine.setup.component.as_mut().unwrap();
-    host.fire(&engine.setup.env, &mut engine.setup.above, &mut engine.setup.io);
-    assert_eq!(host.next_deadline(), None);
+    engine.setup.fire();
+    assert_eq!(engine.setup.plans.as_ref().unwrap().next_deadline(), None);
     // The manifest page has its own deadline too; only the held state's deadline remains here.
     assert!(engine.setup.pages.pop().is_some());
     assert_eq!(engine.setup.next_deadline(), Some(until));
