@@ -236,6 +236,7 @@ fn assert_confined(stand: &WorkerStand, spawn: &Spawn, program: Option<&[u8]>, e
         env.push([name, &spawn.dir].concat().into_boxed_slice());
     }
     env.push(b"SMITH_REACH=1".as_slice().into());
+    env.push(b"SHLVL=1".as_slice().into());
     let Some(Node::Directory) = stand.below.tree.get(spawn.dir.as_ref()) else { panic!("private cwd") };
     let files = [run_directory(&spawn.dir), b"/program"].concat();
     if let Some(program) = program {
