@@ -155,7 +155,8 @@ impl OwnerSets {
   binary's `current` and a stored text alike, the stored bytes checked
   against their digest first (`layouts.md`, 7), the frames' among them
   (`transcripts.md`, 6); and the rehearsal's decoding
-  (`opening-rehearsal.md`, 1). The schemas hold
+  (`opening-rehearsal.md`, 1); and the held-layout judge, `HeldLayouts::with_prepared`, for the binary's texts
+  and for each row's, as `HeldLayouts::new` does for none. The schemas hold
   no stored data, admission verdict or layout verdict: every check an
   open makes (owners, digests, held layouts, compatibility) runs over
   them as over its own parse, so an open given them answers as one given

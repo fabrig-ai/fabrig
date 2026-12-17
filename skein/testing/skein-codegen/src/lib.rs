@@ -23,7 +23,7 @@ pub use bounds_text::bounds_text;
 pub use constructs::{CONSTRUCTS, Construct, Kind, constructs, missing};
 pub use drift::{check_drift, check_translation};
 pub use emit_limits::{pascal, snake};
-pub use largest::{largest, largest_variants, roots};
+pub use largest::{Largest, largest, largest_variants, roots};
 pub use maps::translate;
 pub use parse::{Error, parse};
 pub use values::{Values, values};

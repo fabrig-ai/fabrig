@@ -5,7 +5,10 @@ use skein_codec::{
     layout::{Mode, Plan},
     schema::{self, DeclIx, FieldIx, Held, Root, Schema, Shape, Type, TypeIx},
 };
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{Mutex, OnceLock, PoisonError},
+};
 use temper_engine_service_vocabulary::store::OWNER_SETS;
 
 const BRIDGE: &str = "3d1c717d379e7987fb088a3756d937079bd8e074";
@@ -14,6 +17,7 @@ const RUNNING: &str = "050b8fe3d20e4a1c35676634170931b8d461eda9";
 const BUILDS: &[&str] = &[BRIDGE, EARLIER, RUNNING];
 
 type Sources = BTreeMap<(String, u16), String>;
+type Texts = BTreeMap<String, &'static Schema>;
 
 struct Deployed {
     directory: &'static str,
@@ -26,8 +30,30 @@ include!(concat!(env!("OUT_DIR"), "/stored_layout_fixtures.rs"));
 fn name(schema: &Schema) -> &str {
     str::from_utf8(schema.spelled(schema.family())).expect("ASCII family")
 }
-fn parsed(text: &str) -> Schema {
-    schema::parse(text.as_bytes()).expect("schema parses")
+// Each distinct text is parsed once per process, whichever test reaches it first: the
+// deployed texts, the binary's and the fixtures' (testing-strategy.md, 8, a constant built once).
+fn parsed(text: &str) -> &'static Schema {
+    static PARSED: Mutex<BTreeMap<Box<str>, &'static Schema>> = Mutex::new(BTreeMap::new());
+    let mut parsed = PARSED.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(&schema) = parsed.get(text) {
+        return schema;
+    }
+    let schema: &'static Schema = Box::leak(Box::new(schema::parse(text.as_bytes()).expect("schema parses")));
+    parsed.insert(text.into(), schema);
+    schema
+}
+// What a shell supplies a judge: copies of parsed schemas, which it matches by whole text
+// (jig/docs/design/protocol/store/opening-owners.md, 1).
+fn supplied(schemas: impl IntoIterator<Item = &'static Schema>) -> &'static [Schema] {
+    Box::leak(schemas.into_iter().cloned().collect())
+}
+// The binary's current texts, parsed once for the process.
+fn current() -> &'static Texts {
+    static CURRENT: OnceLock<Texts> = OnceLock::new();
+    CURRENT.get_or_init(|| {
+        let families = OWNER_SETS.sets.iter().flat_map(|set| set.families);
+        families.map(|family| (family.name.to_owned(), parsed(family.current))).collect()
+    })
 }
 fn sources(build: &str, inventory: &'static str) -> Sources {
     let mut lines = inventory.lines();
@@ -48,11 +74,11 @@ fn sources(build: &str, inventory: &'static str) -> Sources {
     sources
 }
 
-fn load(build: &str, deployed: &Deployed, sources: &Sources) -> BTreeMap<String, Schema> {
+fn load(build: &str, deployed: &Deployed, sources: &Sources) -> Texts {
     let mut texts = BTreeMap::new();
     for &(filename, text) in deployed.texts {
         let schema = parsed(text);
-        let family = name(&schema).to_owned();
+        let family = name(schema).to_owned();
         assert_eq!(filename, format!("{family}-v{}.schema", schema.version()));
         let digest = sources.get(&(family.clone(), schema.version())).expect("family at deployed build");
         assert_eq!(
@@ -65,7 +91,7 @@ fn load(build: &str, deployed: &Deployed, sources: &Sources) -> BTreeMap<String,
     texts
 }
 
-fn inventory(build: &str, family: &str, texts: &BTreeMap<String, Schema>, sources: &Sources) -> Result<(), String> {
+fn inventory(build: &str, family: &str, texts: &Texts, sources: &Sources) -> Result<(), String> {
     // These builds spoke the worker wire but did not register a JobSpec layout.
     let new_to_registry = matches!((build, family), (BRIDGE | EARLIER, "temper-worker-wire"));
     if !new_to_registry && !texts.contains_key(family) && sources.keys().any(|(found, _)| found == family) {
@@ -74,8 +100,8 @@ fn inventory(build: &str, family: &str, texts: &BTreeMap<String, Schema>, source
     Ok(())
 }
 
-fn held<'a>(texts: &'a BTreeMap<String, Schema>, family: &str) -> Vec<&'a Schema> {
-    texts.iter().filter(|(name, _)| *name != family).map(|(_, schema)| schema).collect()
+fn held<'a>(texts: &'a Texts, family: &str) -> Vec<&'a Schema> {
+    texts.iter().filter(|(name, _)| *name != family).map(|(_, &schema)| schema).collect()
 }
 
 fn roots_at<'a>(
@@ -92,23 +118,21 @@ fn roots_at<'a>(
     })
 }
 
-fn registered(
-    build: &str,
-    judge: &mut HeldLayouts,
-    family: &KeptFamily,
-    texts: &BTreeMap<String, Schema>,
-) -> Vec<String> {
-    let Some(kept) = texts.get(family.name) else { return vec![] };
+fn registered(build: &str, judge: &mut HeldLayouts, family: &KeptFamily, texts: &Texts) -> Vec<String> {
+    let Some(&kept) = texts.get(family.name) else { return vec![] };
     let held = registry_held(kept, texts);
     let mut failures = Vec::new();
+    // The row's texts are the family's, whichever of its roots is judged: copied once.
+    let mut layout = JobLayout {
+        root: Box::default(),
+        variant: None,
+        text: kept.text().into(),
+        held: held.iter().map(|schema| schema.text().into()).collect(),
+        mode: Mode::Read,
+    };
     for (ty, _, variant) in roots_at(kept, family.types) {
-        let layout = JobLayout {
-            root: ty.root.into(),
-            variant: variant.map(Into::into),
-            text: kept.text().into(),
-            held: held.iter().map(|schema| schema.text().into()).collect(),
-            mode: Mode::Read,
-        };
+        layout.root = ty.root.into();
+        layout.variant = variant.map(Into::into);
         let judgement = judge.judge(family.name, ty.number, &layout);
         if family.name == "temper-store" && ty.number == 33 && variant == Some("away") {
             assert_eq!(judgement, Ok(store::HeldLayout::Converted { job: "away-dial" }), "{build}");
@@ -189,8 +213,9 @@ fn unkeyed_layout(
     }
 }
 
-fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, sources: &Sources) -> Vec<String> {
-    let mut judge = HeldLayouts::new(sets);
+// `prepared` is what the judge's shell supplies: schemas of the texts the sets and the build hold.
+fn guard(build: &str, sets: &OwnerSets, prepared: &'static [Schema], texts: &Texts, sources: &Sources) -> Vec<String> {
+    let mut judge = HeldLayouts::with_prepared(sets, prepared);
     let mut current = BTreeMap::new();
     let families: Vec<_> = sets.sets.iter().flat_map(|set| set.families).collect();
     for family in &families {
@@ -201,8 +226,8 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
         if let Err(why) = inventory(build, family.name, texts, sources) {
             failures.push(why);
         }
-        let Some(old) = texts.get(family.name) else { continue };
-        let new = current.get(family.name).expect("binary family");
+        let Some(&old) = texts.get(family.name) else { continue };
+        let &new = current.get(family.name).expect("binary family");
         if let Some(frames) = family.frames {
             failures.extend(unkeyed_layout(
                 build,
@@ -247,16 +272,35 @@ fn guard(build: &str, sets: &OwnerSets, texts: &BTreeMap<String, Schema>, source
     failures
 }
 
-fn deployed_texts(build: &str) -> (Sources, BTreeMap<String, Schema>) {
-    let deployed = DEPLOYED.iter().find(|fixture| build.starts_with(fixture.directory)).expect("deployed build");
-    let sources = sources(build, deployed.inventory);
-    let texts = load(build, deployed, &sources);
-    (sources, texts)
+// A deployed build's texts, with what its judge is supplied, read once per process. Each test of
+// the build still checks the texts against their digests and the inventory, as the first to reach them.
+struct Build {
+    sources: Sources,
+    texts: Texts,
+    prepared: &'static [Schema],
+    failures: OnceLock<Vec<String>>,
+}
+
+fn deployed_texts(build: &str) -> &'static Build {
+    static CACHE: [OnceLock<Build>; BUILDS.len()] = [const { OnceLock::new() }; BUILDS.len()];
+    let index = BUILDS.iter().position(|known| *known == build).expect("known build");
+    CACHE[index].get_or_init(|| {
+        let deployed = DEPLOYED.iter().find(|fixture| build.starts_with(fixture.directory)).expect("deployed build");
+        let sources = sources(build, deployed.inventory);
+        let texts = load(build, deployed, &sources);
+        let prepared = supplied(current().values().chain(texts.values()).copied());
+        Build { sources, texts, prepared, failures: OnceLock::new() }
+    })
+}
+
+// The failures of the build's texts against the binary's owner sets, judged once per process.
+fn judged(build: &str) -> &'static [String] {
+    let deployed = deployed_texts(build);
+    deployed.failures.get_or_init(|| guard(build, &OWNER_SETS, deployed.prepared, &deployed.texts, &deployed.sources))
 }
 
 fn deployed(build: &str) {
-    let (sources, texts) = deployed_texts(build);
-    let failures = guard(build, &OWNER_SETS, &texts, &sources);
+    let failures = judged(build);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
@@ -277,19 +321,18 @@ fn running_build_layouts_open() {
 fn deployed_layouts_allow_only_the_named_openings_version_move() {
     let current = parsed(jig_protocol_store::STORE_FAMILIES[1].current);
     deployed(BRIDGE);
-    let (sources, deployed) = deployed_texts(EARLIER);
-    assert_eq!(guard(EARLIER, &OWNER_SETS, &deployed, &sources), Vec::<String>::new());
-    let old = &deployed["jig-store-openings"];
+    assert_eq!(judged(EARLIER), Vec::<String>::new());
+    let old = deployed_texts(EARLIER).texts["jig-store-openings"];
     assert_eq!((old.version(), current.version()), (1, 3));
-    assert_eq!(outside("mutation", old, &[], &current, &[]), Vec::<String>::new());
+    assert_eq!(outside("mutation", old, &[], current, &[]), Vec::<String>::new());
     let unrelated = parsed("family fixture-map 1\nversioned record Value { count: u32 }");
     let moved = parsed("family fixture-map 2\nversioned record Value { count: u32 }");
-    assert_eq!(outside("mutation", &unrelated, &[], &moved, &[]).len(), 1);
+    assert_eq!(outside("mutation", unrelated, &[], moved, &[]).len(), 1);
     let before_jobs = parsed("family jig-store-openings 2\nversioned record WorkerOpening { worker: text 256 }");
-    assert_eq!(outside("mutation", &before_jobs, &[], &current, &[]), Vec::<String>::new());
+    assert_eq!(outside("mutation", before_jobs, &[], current, &[]), Vec::<String>::new());
     let too_far =
         parsed(&jig_protocol_store::STORE_FAMILIES[1].current.replace("jig-store-openings 3", "jig-store-openings 4"));
-    assert_eq!(outside("mutation", old, &[], &too_far, &[]).len(), 1);
+    assert_eq!(outside("mutation", old, &[], too_far, &[]).len(), 1);
 }
 
 fn held_family(schema: &Schema, mut ty: TypeIx) -> Option<&str> {
@@ -307,7 +350,7 @@ fn held_family(schema: &Schema, mut ty: TypeIx) -> Option<&str> {
 
 // Like the registry, supply only the texts reached from the whole owner
 // text, in discovery order (registry/texts.rs, Binary::held).
-fn registry_held<'a>(schema: &'a Schema, texts: &'a BTreeMap<String, Schema>) -> Vec<&'a Schema> {
+fn registry_held<'a>(schema: &'a Schema, texts: &'a Texts) -> Vec<&'a Schema> {
     let mut pending = vec![schema];
     for index in 0..=texts.len() {
         let Some(&schema) = pending.get(index) else { break };
@@ -315,7 +358,7 @@ fn registry_held<'a>(schema: &'a Schema, texts: &'a BTreeMap<String, Schema>) ->
             let Shape::Record { first, count, .. } = schema.declaration(DeclIx::new(decl)).shape else { continue };
             for offset in 0..count {
                 let field = schema.field(FieldIx::new(first.index() + offset));
-                if let Some(held) = held_family(schema, field.ty).and_then(|name| texts.get(name))
+                if let Some(&held) = held_family(schema, field.ty).and_then(|name| texts.get(name))
                     && !pending.iter().any(|seen| std::ptr::eq(*seen, held))
                 {
                     pending.push(held);
@@ -330,16 +373,15 @@ fn registry_held<'a>(schema: &'a Schema, texts: &'a BTreeMap<String, Schema>) ->
 #[test]
 fn registered_deployed_plans_equal_non_refusing_read_plans() {
     let families = OWNER_SETS.sets.iter().flat_map(|set| set.families);
-    let current: BTreeMap<_, _> =
-        families.clone().map(|family| (family.name.to_owned(), parsed(family.current))).collect();
+    let current = current();
     for &build in BUILDS {
-        let (_, texts) = deployed_texts(build);
+        let texts = &deployed_texts(build).texts;
         let mut compared = 0;
         for family in families.clone().filter(|family| !family.types.is_empty()) {
-            let Some(old) = texts.get(family.name) else { continue };
-            let old_held = registry_held(old, &texts);
-            let new = current.get(family.name).expect("binary family");
-            let new_held = registry_held(new, &current);
+            let Some(&old) = texts.get(family.name) else { continue };
+            let old_held = registry_held(old, texts);
+            let &new = current.get(family.name).expect("binary family");
+            let new_held = registry_held(new, current);
             for (ty, old_root, _) in roots_at(old, family.types) {
                 let context = format!(
                     "{build} {} value type {} root {} variant {:?}",
@@ -379,11 +421,14 @@ fn dev_mutation(current: &str) -> Vec<String> {
             ..temper_protocol_store::OWNER_SET
         }])),
     };
-    let texts = BTreeMap::from([(
-        family.name.to_owned(),
-        parsed(include_str!("../../deployed/13efa77461/temper-store-v25.schema")),
-    )]);
-    guard(EARLIER, &sets, &texts, &BTreeMap::new())
+    let deployed = parsed(include_str!("../../deployed/13efa77461/temper-store-v25.schema"));
+    let texts = BTreeMap::from([(family.name.to_owned(), deployed)]);
+    guard(EARLIER, &sets, supplied([parsed(family.current), deployed]), &texts, &BTreeMap::new())
+}
+// The unmutated family against the same deployed text, which each mutation's test checks as a control.
+fn dev_unmutated() -> &'static [String] {
+    static FAILURES: OnceLock<Vec<String>> = OnceLock::new();
+    FAILURES.get_or_init(|| dev_mutation(temper_protocol_store::OWNER_SET.families[0].current))
 }
 fn dev_default_refusal(field: &str, without: &str, number: u16, variant: &str) {
     let current = temper_protocol_store::OWNER_SET.families[0].current;
@@ -401,7 +446,7 @@ fn dev_default_refusal(field: &str, without: &str, number: u16, variant: &str) {
     ] {
         assert!(failure.contains(required), "missing {required}: {failure}");
     }
-    assert_eq!(dev_mutation(current), Vec::<String>::new());
+    assert_eq!(dev_unmutated(), Vec::<String>::new());
 }
 #[test]
 fn dev_tier_waiting_needs_its_default() {
@@ -435,7 +480,7 @@ const FAMILY: KeptFamily = KeptFamily {
 
 fn mutation(sets: &OwnerSets) -> Vec<String> {
     let texts = BTreeMap::from([(FAMILY.name.to_owned(), parsed(KEPT))]);
-    guard("mutation-build", sets, &texts, &BTreeMap::new())
+    guard("mutation-build", sets, &[], &texts, &BTreeMap::new())
 }
 const SET: store::OwnerSet =
     store::OwnerSet { owner: store::Owner::Application, name: "fixture", families: &[], level: None, jobs: &[] };
@@ -485,9 +530,9 @@ fn registered_additions_need_defaults() {
     for variant in [b"copy".as_slice(), b"writes", b"change_hot"] {
         let source = before.root(b"Row", Some(variant)).unwrap();
         let target = with_defaults.root(b"Row", Some(variant)).unwrap();
-        Plan::derive(&before, source, &[], &with_defaults, target, &[]).expect("previous records default wake");
+        Plan::derive(before, source, &[], with_defaults, target, &[]).expect("previous records default wake");
         let target = without_defaults.root(b"Row", Some(variant)).unwrap();
-        let Err(error) = Plan::derive(&before, source, &[], &without_defaults, target, &[]) else {
+        let Err(error) = Plan::derive(before, source, &[], without_defaults, target, &[]) else {
             panic!("a required wake must have a default");
         };
         assert_eq!(error.why, skein_codec::layout::Why::NoDefault);
@@ -502,18 +547,18 @@ fn registered_renames_need_was() {
 fn outside_layouts_are_fixed_but_names_are_not() {
     let old = parsed(KEPT);
     let changed = parsed(&KEPT.replace("u32", "u64"));
-    let failures = outside("mutation-build", &old, &[], &changed, &[]);
+    let failures = outside("mutation-build", old, &[], changed, &[]);
     assert_eq!(failures.len(), 1);
     assert!(failures.first().expect("failure").contains("declaration Value"));
     assert!(failures.first().expect("failure").contains("provide an upgrade path"));
     let renamed = parsed(&KEPT.replace("count", "renamed"));
-    assert_eq!(outside("mutation-build", &old, &[], &renamed, &[]), Vec::<String>::new());
+    assert_eq!(outside("mutation-build", old, &[], renamed, &[]), Vec::<String>::new());
     let nested = parsed("family fixture-map 1\nrecord Piece { count: u32 }\nversioned record Value { piece: Piece }");
     let renamed =
         parsed("family fixture-map 1\nrecord Renamed { count: u32 }\nversioned record Value { piece: Renamed }");
-    assert_eq!(outside("mutation-build", &nested, &[], &renamed, &[]), Vec::<String>::new());
+    assert_eq!(outside("mutation-build", nested, &[], renamed, &[]), Vec::<String>::new());
     let gone = parsed("family fixture-map 1\nrecord Other { other: bool }");
-    assert_eq!(outside("mutation-build", &old, &[], &gone, &[]), Vec::<String>::new());
+    assert_eq!(outside("mutation-build", old, &[], gone, &[]), Vec::<String>::new());
 }
 // OwnerSets is a static shell contract. These tiny, test-owned sets live for
 // the test process, like the upgrade fixtures in one-process/src/upgrade.rs.
@@ -648,7 +693,7 @@ fn frame_body_and_turn_must_each_derive_independently() {
                 },
             ])),
         };
-        let failures = guard("mutation-build", &sets, &old, &BTreeMap::new());
+        let failures = guard("mutation-build", &sets, &[], &old, &BTreeMap::new());
         if let Some(family) = refused {
             assert_eq!(failures.len(), 1, "{failures:?}");
             assert!(failures[0].contains(family), "{failures:?}");
@@ -672,7 +717,7 @@ fn held_job_failures(current: &'static str) -> Vec<String> {
     let sets =
         OwnerSets { sets: Box::leak(Box::new([store::OwnerSet { families: Box::leak(Box::new([family])), ..SET }])) };
     let texts = BTreeMap::from([(family.name.to_owned(), parsed(KEPT_JOB))]);
-    guard("mutation-build", &sets, &texts, &BTreeMap::new())
+    guard("mutation-build", &sets, &[], &texts, &BTreeMap::new())
 }
 
 #[test]
@@ -695,7 +740,7 @@ fn a_held_job_spec_layout_must_derive() {
 fn moving_the_version_does_not_bypass_the_floor_guard() {
     let old = parsed(KEPT);
     let new = parsed(&KEPT.replace("fixture-map 1", "fixture-map 2"));
-    let failures = outside("mutation-build", &old, &[], &new, &[]);
+    let failures = outside("mutation-build", old, &[], new, &[]);
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("fixture-map: version changed outside the registry from 1 to 2"));
 }

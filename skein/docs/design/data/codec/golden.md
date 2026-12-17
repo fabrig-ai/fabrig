@@ -176,6 +176,14 @@
   // an enumeration's, once per variant in order; a record's, once
   pub fn largest_variants(schema: &Schema, declaration: &str, limits: &[u32])
       -> Result<Vec<Vec<u8>>, Error>;
+  // a schema's analysis made once for the variants of many of its roots,
+  // as `family!` takes them
+  pub struct Largest<'a>;
+  impl<'a> Largest<'a> {
+      pub fn new(schema: &'a Schema) -> Self;
+      pub fn variants(&self, declaration: &str, limits: &[u32])
+          -> Result<Vec<Vec<u8>>, Error>;
+  }
   // made once per text for the process; a text that fails panics
   pub struct Values { pub schema: Schema, pub fixed: Vec<FixedValue> }
   pub fn values(text: &'static str) -> &'static Values;

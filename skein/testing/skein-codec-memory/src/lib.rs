@@ -51,6 +51,7 @@ macro_rules! family {
         let schema = &$crate::skein_codegen::values($text).schema;
         let lower = |k| codec::CEILINGS.at_most(k);
         let roots = $crate::skein_codegen::roots(schema);
+        let largest = $crate::skein_codegen::Largest::new(schema);
         let expected = [$(stringify!($root)),+];
         assert_eq!(roots, expected, "{}: generated decoder coverage", schema.family);
         for root in roots {
@@ -63,7 +64,7 @@ macro_rules! family {
                         |limits| codec::$root::encoded_bound(limits).expect("valid encoded limits"),
                     );
                     let values = limits.values();
-                    let variants = $crate::skein_codegen::largest_variants(schema, &root, values.as_slice())
+                    let variants = largest.variants(&root, values.as_slice())
                         .unwrap_or_else(|why| panic!("{label}: largest variants: {why:?}"));
                     let encoded = codec::$root::encoded_bound(&limits).expect("encoded bound");
                     let bound = codec::$root::decoded_bound(&limits).expect("decoded bound");
