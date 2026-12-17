@@ -1,8 +1,9 @@
 use super::*;
 use crate::tests::fixtures;
 use skein_forge_setup::github::manifest::Target;
-use skein_lib::{List, Rng};
+use skein_lib::{List, Queue, Rng};
 use temper_engine_domain_forge as domain;
+use temper_engine_domain_forge_setup::installations::{Change, Told};
 use temper_protocol_records as records;
 use temper_protocol_records_forge as forge_records;
 
@@ -2098,13 +2099,17 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
     let mut service = service(8, Duration::from_secs(3600));
     let state = manifest(&mut service, 1);
     let engine = service.engine.as_mut().expect("engine");
-    engine.setup.lifecycle.reconcile.insert(1, lifecycle::Reconcile::GitHub).unwrap();
-    engine
-        .setup
-        .lifecycle
-        .installations
-        .insert((1, 7), domain::Installation { account: None, suspended: false, stray: true })
-        .unwrap();
+    engine.setup.lifecycle.installations.connected(1);
+    let mut told = Queue::with_capacity(2);
+    engine.setup.lifecycle.installations.heard(1, 7, None, Change::Created, &[], &mut told);
+    assert_eq!(
+        told.pop(),
+        Some(Told::Event {
+            forge: 1,
+            installation: 7,
+            state: Some(domain::Installation { account: None, suspended: false, stray: true })
+        })
+    );
     let held = Token::new(93);
     engine
         .setup
@@ -2116,8 +2121,8 @@ fn forget_drops_the_forge_from_host_and_lifecycle() {
     assert!(engine.setup.public.is_empty());
     assert_eq!(engine.setup.links.counts().installs, 0);
     assert!(!engine.setup.served.contains_key(&1));
-    assert!(!engine.setup.lifecycle.reconcile.contains_key(&1));
-    assert!(!engine.setup.lifecycle.installations.contains_key(&(1, 7)));
+    assert!(!engine.setup.lifecycle.installations.marked(1));
+    assert!(engine.setup.lifecycle.installations.known(1, 7).is_none());
     assert!(engine.setup.page(1, &state, Time::ZERO).is_none());
     start(&mut service, 19, host::Plan::Manifest { forge: 1, target: Target::Personal });
     let root::SetupEnd::Stopped { forge: 1, .. } = terminal(&mut service) else {
@@ -2141,7 +2146,7 @@ fn an_event_for_a_forgotten_forge_is_ignored() {
     advance(engine);
     assert_eq!(engine.events.len(), before);
     assert!(engine.setup.runs.is_empty());
-    assert!(engine.setup.lifecycle.installations.is_empty());
+    assert!(engine.setup.lifecycle.installations.known(1, 7).is_none());
 }
 
 fn runtime_config() -> fixtures::ConfiguredEngine {
@@ -2284,9 +2289,7 @@ fn a_kept_github_record_serves_its_routes() {
     insert_runtime_forge(engine, &record);
     keep(engine, &record);
     keep(engine, &record);
-    let Some(lifecycle::Reconcile::GitHub) = engine.setup.lifecycle.reconcile.get(&2) else {
-        panic!("kept GitHub lifecycle")
-    };
+    assert!(engine.setup.lifecycle.installations.marked(2), "kept GitHub lifecycle");
     start(&mut service, 94, host::Plan::Manifest { forge: 2, target: Target::Personal });
     let root::SetupEnd::Done { outcome: root::SetupOutcome::Manifest { state }, .. } = terminal(&mut service) else {
         panic!("runtime manifest")

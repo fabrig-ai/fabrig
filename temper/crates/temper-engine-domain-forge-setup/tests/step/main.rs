@@ -4,6 +4,8 @@ extern crate alloc;
 #[cfg(test)]
 mod github;
 #[cfg(test)]
+mod installations;
+#[cfg(test)]
 mod links;
 #[cfg(test)]
 mod reading;

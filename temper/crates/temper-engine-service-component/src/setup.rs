@@ -233,6 +233,12 @@ impl Layer {
         self.closing = true;
         self.lifecycle.adoptions = Map::with_capacity(self.env.limits.forges);
         self.lifecycle.reconcile = Map::with_capacity(self.env.limits.forges);
+        for (forge, _) in &self.served {
+            self.lifecycle.installations.stopped(*forge);
+        }
+        for (forge, _) in &self.unserved {
+            self.lifecycle.installations.stopped(*forge);
+        }
         self.links.close();
         self.public = Map::with_capacity(self.env.limits.runs);
         self.staged = Map::with_capacity(self.env.limits.runs);
@@ -258,14 +264,14 @@ impl Layer {
     }
     /// The forges for which `busy` holds, for the links to read.
     fn busy_forges(&self) -> Box<[u16]> {
-        let mut forges = skein_lib::List::with_capacity(self.runs.len().saturating_add(self.lifecycle.deleting.len()));
+        let mut forges = skein_lib::List::with_capacity(self.runs.len().saturating_add(self.env.limits.forges));
         for (_, run) in &self.runs {
             if run.kind != Kind::Reachable {
                 forges.push(run.forge).expect("one forge per run");
             }
         }
-        for (forge, ()) in &self.lifecycle.deleting {
-            forges.push(*forge).expect("one forge per removal");
+        for forge in self.lifecycle.installations.rewriting() {
+            forges.push(forge).expect("one forge per removal");
         }
         forges.into_boxed()
     }
@@ -287,14 +293,14 @@ impl Layer {
     }
     /// The forge's one run: a live run of it, or its removal (protocol/setup/owned.md, 5).
     pub(crate) fn busy(&self, forge: u16) -> bool {
-        self.runs.busy(forge, self.lifecycle.deleting.contains_key(&forge))
+        self.runs.busy(forge, self.lifecycle.installations.deleting(forge))
     }
     pub(super) fn reading(&self, forge: u16) -> bool {
         self.runs.reading(forge)
     }
     /// Busy with the engine's own runs alone: the reconcile after a connect, at a start or on a hint.
     pub(super) fn busy_internally(&self, forge: u16) -> bool {
-        self.runs.busy_internally(forge, self.lifecycle.deleting.contains_key(&forge))
+        self.runs.busy_internally(forge, self.lifecycle.installations.deleting(forge))
     }
     /// A served page stays available for reload, until its own clock/count evicts it.
     pub(crate) fn page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
@@ -421,7 +427,7 @@ pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan:
         unreachable: engine.forge.unreachable(number).is_some(),
         served: engine.setup.served.contains_key(&number),
         holds_app: lifecycle::has_app(engine, number),
-        deleting: engine.setup.lifecycle.deleting.contains_key(&number),
+        deleting: engine.setup.lifecycle.installations.deleting(number),
         held_room: engine.setup.links.has_room_for_install(),
     };
     match admit(&engine.setup.runs, &plan, &facts) {

@@ -68,7 +68,7 @@ fn service_for(role: people::Role) -> Box<crate::Service> {
         },
     }));
     let _signed_in = pump(&mut service);
-    service.engine.as_mut().unwrap().setup.lifecycle.reconcile.remove(&FORGE);
+    service.engine.as_mut().unwrap().setup.lifecycle.installations.stopped(FORGE);
     service
 }
 

@@ -14,6 +14,7 @@ use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record;
 
 use temper_engine_domain_forge_setup::github;
+use temper_engine_domain_forge_setup::installations::{self, Change, Installations, Next, Told};
 pub(super) use temper_engine_domain_forge_setup::runs::{Kind, kind};
 /// What a run carries beside its forge, kind and origin, which the coordinator keeps.
 #[derive(Debug)]
@@ -108,21 +109,10 @@ impl FileStep {
         }
     }
 }
-#[derive(Debug)]
-#[cfg_attr(
-    not(target_arch = "wasm32"),
-    expect(clippy::large_enum_variant, reason = "local state lives inline in the bounded forge map")
-)]
-pub(super) enum Reconcile {
-    GitHub,
-    Local(Local),
-}
 pub(super) struct Lifecycle {
     pub(super) adoptions: Map<u16, Adoption>,
-    pub(super) reconcile: Map<u16, Reconcile>,
-    deleted: Map<(u16, u64), ()>,
-    pub(super) deleting: Map<u16, ()>,
-    pub(super) installations: Map<(u16, u64), domain::Installation>,
+    pub(super) reconcile: Map<u16, Local>,
+    pub(super) installations: Installations,
     next_run: u64,
     restored: bool,
 }
@@ -133,46 +123,21 @@ impl Lifecycle {
     pub(super) fn forget(&mut self, forge: u16) {
         self.adoptions.remove(&forge);
         self.reconcile.remove(&forge);
-        self.deleting.remove(&forge);
-        let mut deleted = List::with_capacity(self.deleted.len());
-        for (key, ()) in &self.deleted {
-            if key.0 == forge {
-                deleted.push(*key).expect("deleted installations");
-            }
-        }
-        for key in deleted.into_boxed() {
-            self.deleted.remove(&key);
-        }
-        let mut installations = List::with_capacity(self.installations.len());
-        for (key, _) in &self.installations {
-            if key.0 == forge {
-                installations.push(*key).expect("known installations");
-            }
-        }
-        for key in installations.into_boxed() {
-            self.installations.remove(&key);
-        }
+        self.installations.forget(forge);
     }
     pub(super) fn local(&self, forge: u16) -> Option<&Local> {
-        match self.reconcile.get(&forge) {
-            Some(Reconcile::Local(local)) => Some(local),
-            Some(Reconcile::GitHub) | None => None,
-        }
+        self.reconcile.get(&forge)
     }
     pub(super) fn local_mut(&mut self, forge: u16) -> Option<&mut Local> {
-        match self.reconcile.get_mut(&forge) {
-            Some(Reconcile::Local(local)) => Some(local),
-            Some(Reconcile::GitHub) | None => None,
-        }
+        self.reconcile.get_mut(&forge)
     }
     pub(super) fn ready(&self, runs: &Runs, limit: u32, domain: &root::Domain) -> bool {
         for (forge, pending) in &self.reconcile {
             if domain.forge_ended(*forge) {
                 continue;
             }
-            if let Reconcile::Local(local) = pending
-                && !super::making::running(runs, *forge)
-                && (local.pending && local.restored || local.file.completed())
+            if !super::making::running(runs, *forge)
+                && (pending.pending && pending.restored || pending.file.completed())
             {
                 return true;
             }
@@ -185,40 +150,26 @@ impl Lifecycle {
                 return true;
             }
         }
-        for (forge, pending) in &self.reconcile {
-            if domain.forge_ended(*forge) {
+        for forge in self.installations.pending() {
+            if domain.forge_ended(forge) {
                 continue;
             }
-            match pending {
-                Reconcile::Local(_) => continue,
-                Reconcile::GitHub => {}
-            }
-            if runs.len() < limit
-                && connected_in_root(domain, *forge)
-                && !self.deleting.contains_key(forge)
-                && !running(runs, *forge)
-            {
-                return true;
-            }
-        }
-        for ((forge, _), ()) in &self.deleted {
-            if domain.forge_ended(*forge) {
-                continue;
-            }
-            if !self.deleting.contains_key(forge) && !running(runs, *forge) {
+            if self.installations.wants(
+                forge,
+                connected_in_root(domain, forge),
+                runs.len() < limit,
+                running(runs, forge),
+            ) {
                 return true;
             }
         }
         false
     }
     pub(super) fn new(forges: u32, installations: u32) -> Self {
-        let count = forges.checked_mul(installations).expect("installation tables");
         Self {
             adoptions: Map::with_capacity(forges),
             reconcile: Map::with_capacity(forges),
-            deleted: Map::with_capacity(count),
-            deleting: Map::with_capacity(forges),
-            installations: Map::with_capacity(count),
+            installations: Installations::new(forges, installations),
             next_run: 1,
             restored: false,
         }
@@ -250,7 +201,7 @@ pub(crate) fn set_up_refused(
 }
 pub(crate) fn stopped_connection(engine: &mut crate::engine::Engine, forge: u16) {
     if engine.setup.lifecycle.local(forge).is_none() {
-        engine.setup.lifecycle.reconcile.remove(&forge);
+        engine.setup.lifecycle.installations.stopped(forge);
     }
 }
 pub(super) fn busy(engine: &crate::engine::Engine, forge: u16) -> bool {
@@ -411,9 +362,7 @@ fn perform(engine: &mut crate::engine::Engine, token: Token, forge: u16, effect:
             engine.events.push(root::Event::Forge(Box::new(domain::Event::PersonOf { forge, answer })));
         }
         github::Effect::Lacking(lacking) => {
-            engine
-                .notes
-                .push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(&lacking) });
+            engine.notes.push(crate::Note::ForgeLacking { number: forge, names: super::diagnostics::names(&lacking) });
         }
         github::Effect::KeepOrigin(origin) => {
             let Some(config) = configured(engine, forge) else { return false };
@@ -451,10 +400,9 @@ fn perform(engine: &mut crate::engine::Engine, token: Token, forge: u16, effect:
             };
             finish(engine, token, root::SetupEnd::Done { forge, outcome });
         }
-        github::Effect::Restore
-        | github::Effect::Ended
-        | github::Effect::AppRecorded(_)
-        | github::Effect::Connect => unreachable!("the end of a run is for `finish`"),
+        github::Effect::Restore | github::Effect::Ended | github::Effect::AppRecorded(_) | github::Effect::Connect => {
+            unreachable!("the end of a run is for `finish`")
+        }
     }
     true
 }
@@ -614,7 +562,7 @@ pub(super) fn kept(engine: &mut crate::engine::Engine, purpose: Purpose) {
         Purpose::Host(run) => engine.setup.down(host::Request::Answer { run, answer: host::Answer::Written }),
         Purpose::Origin(run) => origin_kept(engine, run, github::OriginFor::Convert),
         Purpose::Deleted(forge) => {
-            engine.setup.lifecycle.deleting.remove(&forge);
+            engine.setup.lifecycle.installations.rewritten(forge);
             installations(engine, forge);
         }
     }
@@ -633,6 +581,7 @@ fn origin_kept(engine: &mut crate::engine::Engine, run: Token, origin: github::O
 fn configured(engine: &crate::engine::Engine, number: u16) -> Option<&crate::settings::Forge> {
     if !engine.setup.served.contains_key(&number)
         && !engine.setup.unserved.contains_key(&number)
+        && !engine.setup.lifecycle.installations.marked(number)
         && !engine.setup.lifecycle.reconcile.contains_key(&number)
         && !engine.setup.lifecycle.adoptions.contains_key(&number)
     {
@@ -706,15 +655,9 @@ pub(super) fn accepted(engine: &crate::engine::Engine, forge: u16) -> Box<[u64]>
 }
 pub(super) fn installations(engine: &mut crate::engine::Engine, forge: u16) {
     let accepted = accepted(engine, forge);
-    for id in &accepted {
-        if let Some(info) = engine.setup.lifecycle.installations.get_mut(&(forge, *id))
-            && info.stray
-        {
-            info.stray = false;
-            let info = info.clone();
-            installation_event(engine, forge, *id, Some(info));
-        }
-    }
+    let mut out = Queue::with_capacity(len(&accepted));
+    engine.setup.lifecycle.installations.handed(forge, &accepted, &mut out);
+    told(engine, &mut out);
     crate::forge::tokens::accepted(engine, forge, &accepted);
     engine.forge.down(connection::Request::Installations { forge, accepted });
 }
@@ -756,16 +699,24 @@ pub(crate) fn connected(engine: &mut crate::engine::Engine, forge: u16) {
     state(engine, forge, domain::Connection::Connected { id, login });
     if github {
         crate::forge::tokens::connected(engine, forge);
-        engine.setup.lifecycle.reconcile.insert(forge, Reconcile::GitHub).expect("one reconcile per forge");
+        engine.setup.lifecycle.installations.connected(forge);
     }
 }
-fn installation_event(
-    engine: &mut crate::engine::Engine,
-    forge: u16,
-    installation: u64,
-    state: Option<domain::Installation>,
-) {
-    engine.events.push(root::Event::Forge(Box::new(domain::Event::Installation { forge, installation, state })));
+fn len(accepted: &[u64]) -> u32 {
+    u32::try_from(accepted.len()).expect("accepted bound")
+}
+/// Do what the installations told, in the order given.
+fn told(engine: &mut crate::engine::Engine, out: &mut Queue<Told>) {
+    while let Some(told) = out.pop() {
+        match told {
+            Told::Event { forge, installation, state } => engine
+                .events
+                .push(root::Event::Forge(Box::new(domain::Event::Installation { forge, installation, state }))),
+            Told::TokenRemoved { forge, installation } => {
+                crate::forge::tokens::removed(engine, forge, installation);
+            }
+        }
+    }
 }
 /// A minted token fills the public account without changing suspension or acceptance.
 pub(crate) fn installation_account(
@@ -774,13 +725,9 @@ pub(crate) fn installation_account(
     installation: u64,
     account: &connection::Account,
 ) {
-    let Some(info) = engine.setup.lifecycle.installations.get_mut(&(forge, installation)) else { return };
-    let heard = (account.id, account.login.clone());
-    if info.account.as_ref() != Some(&heard) {
-        info.account = Some(heard);
-        let info = info.clone();
-        installation_event(engine, forge, installation, Some(info));
-    }
+    let mut out = Queue::with_capacity(installations::MOST);
+    engine.setup.lifecycle.installations.account(forge, installation, (account.id, account.login.clone()), &mut out);
+    told(engine, &mut out);
 }
 pub(crate) fn installation(
     engine: &mut crate::engine::Engine,
@@ -792,47 +739,22 @@ pub(crate) fn installation(
     if configured(engine, forge).is_none() || !engine.setup.served.contains_key(&forge) {
         return;
     }
-    if change == connection::Change::Deleted || change == connection::Change::Suspended {
-        crate::forge::tokens::removed(engine, forge, installation);
-    }
-    let key = (forge, installation);
-    if change == connection::Change::Deleted {
-        let known = engine.setup.lifecycle.installations.remove(&key).is_some();
-        let accepted = accepted(engine, forge).contains(&installation);
-        if known || accepted && !engine.setup.lifecycle.deleted.contains_key(&key) {
-            installation_event(engine, forge, installation, None);
-        }
-        if accepted {
-            engine.setup.lifecycle.deleted.insert(key, ()).expect("bounded accepted deletions");
-        }
-        return;
-    }
-    let previous = engine.setup.lifecycle.installations.get(&key);
-    let suspended = match change {
-        connection::Change::Suspended => true,
-        connection::Change::Unsuspended => false,
-        // A changed repository selection leaves the suspension as it was.
-        connection::Change::Created | connection::Change::Renamed | connection::Change::Repositories => {
-            match previous {
-                Some(info) => info.suspended,
-                None => false,
-            }
-        }
-        connection::Change::Deleted => unreachable!("deleted above"),
+    let change = match change {
+        connection::Change::Created => Change::Created,
+        connection::Change::Deleted => Change::Deleted,
+        connection::Change::Suspended => Change::Suspended,
+        connection::Change::Unsuspended => Change::Unsuspended,
+        connection::Change::Renamed => Change::Renamed,
+        connection::Change::Repositories => Change::Repositories,
     };
-    let info = domain::Installation {
-        account: match account {
-            Some(account) => Some((account.id, account.login)),
-            None => None,
-        },
-        stray: !accepted(engine, forge).contains(&installation),
-        suspended,
+    let account = match account {
+        Some(account) => Some((account.id, account.login)),
+        None => None,
     };
-    // Repository grants can change with identical account and eligibility fields.
-    if previous != Some(&info) || change == connection::Change::Repositories {
-        engine.setup.lifecycle.installations.insert(key, info.clone()).expect("component's installation bound");
-        installation_event(engine, forge, installation, Some(info));
-    }
+    let mut out = Queue::with_capacity(installations::MOST);
+    let accepted = accepted(engine, forge);
+    engine.setup.lifecycle.installations.heard(forge, installation, account, change, &accepted, &mut out);
+    told(engine, &mut out);
 }
 pub(super) fn next_run(lifecycle: &mut Lifecycle) -> Token {
     assert!(lifecycle.next_run < (1_u64 << 60_u32), "internal setup names");
@@ -840,7 +762,6 @@ pub(super) fn next_run(lifecycle: &mut Lifecycle) -> Token {
     lifecycle.next_run = lifecycle.next_run.checked_add(1).expect("setup run names");
     run
 }
-#[expect(clippy::too_many_lines, reason = "the lifecycle pull serializes each forge's setup work")]
 pub(super) fn advance(engine: &mut crate::engine::Engine) {
     if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() || engine.setup.component.is_none() {
         return;
@@ -898,59 +819,45 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
             );
             continue;
         }
-        let mut deleted = List::with_capacity(engine.forge_records.bounds.installations);
-        for ((number, id), ()) in &engine.setup.lifecycle.deleted {
-            if number == forge {
-                deleted.push(*id).expect("accepted deletion bound");
-            }
+        let connected = connected_in_root(&engine.domain, *forge);
+        let slot = engine.setup.runs.len() < engine.setup.env.limits.runs;
+        if !engine.setup.lifecycle.installations.wants(*forge, connected, slot, false) {
+            continue;
         }
-        if !deleted.is_empty() {
-            let mut remaining = List::with_capacity(engine.forge_records.bounds.installations);
-            for id in &accepted(engine, *forge) {
-                if !deleted.as_slice().contains(id) {
-                    remaining.push(*id).expect("accepted bound");
+        let accepted = accepted(engine, *forge);
+        match engine.setup.lifecycle.installations.next(*forge, &accepted, connected, slot) {
+            Some(Next::Rewrite { accepted }) => {
+                let bytes = skein_forge_setup::item::accepted_item(&accepted);
+                keep(engine, *forge, Item::Accepted, bytes.expose(), Purpose::Deleted(*forge));
+            }
+            Some(Next::Reconcile) => {
+                let run = next_run(&mut engine.setup.lifecycle);
+                if !engine.setup.served.contains_key(forge) {
+                    let reason = *engine.setup.unserved.get(forge).expect("configured setup exclusion");
+                    ended(engine, run, root::SetupEnd::Stopped { forge: *forge, reason: Box::from(reason) });
+                    continue;
                 }
-            }
-            for id in &deleted {
-                engine.setup.lifecycle.deleted.remove(&(*forge, *id));
-            }
-            if remaining.as_slice() == accepted(engine, *forge).as_ref() {
-                continue;
-            }
-            engine.setup.lifecycle.deleting.insert(*forge, ()).expect("one rewrite per forge");
-            let bytes = skein_forge_setup::item::accepted_item(remaining.as_slice());
-            keep(engine, *forge, Item::Accepted, bytes.expose(), Purpose::Deleted(*forge));
-        } else if engine.setup.lifecycle.local(*forge).is_none()
-            && engine.setup.lifecycle.reconcile.contains_key(forge)
-            && connected_in_root(&engine.domain, *forge)
-            && engine.setup.runs.len() < engine.setup.env.limits.runs
-        {
-            engine.setup.lifecycle.reconcile.remove(forge);
-            let run = next_run(&mut engine.setup.lifecycle);
-            if !engine.setup.served.contains_key(forge) {
-                let reason = *engine.setup.unserved.get(forge).expect("configured setup exclusion");
-                ended(engine, run, root::SetupEnd::Stopped { forge: *forge, reason: Box::from(reason) });
-                continue;
-            }
-            engine
-                .setup
-                .runs
-                .insert(
-                    run,
-                    Run {
-                        forge: *forge,
-                        kind: Kind::Reconcile,
-                        internal: true,
-                        extra: RunExtra {
-                            making: None,
-                            words: None,
-                            first: None,
-                            previous: domain::Connection::NotConnected,
+                engine
+                    .setup
+                    .runs
+                    .insert(
+                        run,
+                        Run {
+                            forge: *forge,
+                            kind: Kind::Reconcile,
+                            internal: true,
+                            extra: RunExtra {
+                                making: None,
+                                words: None,
+                                first: None,
+                                previous: domain::Connection::NotConnected,
+                            },
                         },
-                    },
-                )
-                .expect("admitted reconcile");
-            super::run_plan(engine, run, host::Plan::Reconcile { forge: *forge, adopted: Box::new([]) });
+                    )
+                    .expect("admitted reconcile");
+                super::run_plan(engine, run, host::Plan::Reconcile { forge: *forge, adopted: Box::new([]) });
+            }
+            None => {}
         }
     }
 }

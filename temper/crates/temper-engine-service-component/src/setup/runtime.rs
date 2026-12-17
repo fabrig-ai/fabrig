@@ -384,12 +384,15 @@ pub(super) fn keep_layer(
         local.first_source = lifecycle::IntentSource::Record;
     }
     if !layer.lifecycle.reconcile.contains_key(&record.number) {
-        let pending = match local {
-            Some(local) => lifecycle::Reconcile::Local(local),
-            None if record.kind == domain::Kind::GitHub && !document => lifecycle::Reconcile::GitHub,
-            None => return,
-        };
-        layer.lifecycle.reconcile.insert(record.number, pending).expect("one lifecycle per forge");
+        match local {
+            Some(local) => {
+                layer.lifecycle.reconcile.insert(record.number, local).expect("one lifecycle per forge");
+            }
+            None if record.kind == domain::Kind::GitHub && !document => {
+                layer.lifecycle.installations.connected(record.number);
+            }
+            None => {}
+        }
     }
 }
 

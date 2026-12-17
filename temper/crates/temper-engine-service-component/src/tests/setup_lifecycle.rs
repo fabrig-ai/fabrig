@@ -151,7 +151,7 @@ fn converted_account(app: &[u8]) -> crate::Service {
     service
 }
 pub(super) fn app(service: &mut crate::Service) {
-    service.engine.as_mut().unwrap().setup.lifecycle.reconcile.remove(&1);
+    service.engine.as_mut().unwrap().setup.lifecycle.installations.stopped(1);
     for (item, value) in [
         (Item::AppId, Box::from(7_u64.to_le_bytes())),
         (Item::AppSlug, Box::from(b"app-fixture".as_slice())),
@@ -393,7 +393,7 @@ fn accept_hands_the_kept_set_to_the_component_only_after_done() {
     assert!(let_done(terminal(&mut service)));
     assert!(!service.engine.as_ref().expect("engine").forge.accepted.is_empty(), "Accept Done must send Installations");
     assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(0).unwrap().1.as_ref(), [11, 22]);
-    let info = service.engine.as_mut().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap();
+    let info = service.engine.as_mut().expect("engine").setup.lifecycle.installations.known(1, 22).unwrap();
     assert!(!info.stray, "Accept ends the stray mark");
     assert!(service.engine.as_ref().expect("engine").forge.starts.is_empty(), "Accept never reconnects");
 }
@@ -429,59 +429,6 @@ fn deletion_during_accept_waits_then_rewrites_from_the_newly_kept_set() {
     keep_next(&mut service, Item::Accepted);
     assert_eq!(values(&service).as_ref(), [22], "neither Accept nor deletion is lost");
     assert_eq!(service.engine.as_ref().expect("engine").forge.accepted.get(1).unwrap().1.as_ref(), [22]);
-}
-#[test]
-fn a_first_listing_deletion_suspension_and_stray_are_idempotent() {
-    let mut service = service(8, Duration::from_secs(3600));
-    accepted(&mut service, &[11, 22]);
-    for _ in 0_u32..2 {
-        installation(&mut service, 11, Change::Deleted);
-        installation(&mut service, 22, Change::Suspended);
-        installation(&mut service, 33, Change::Created);
-    }
-    assert_eq!(
-        service.engine.as_ref().expect("engine").events.len(),
-        3,
-        "same deleted, suspended and stray states reach root only once"
-    );
-    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().suspended);
-    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 33)).unwrap().stray);
-    installation(&mut service, 22, Change::Repositories);
-    assert_eq!(
-        service.engine.as_ref().expect("engine").events.len(),
-        4,
-        "a grant observation is distinct even with the same account"
-    );
-    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().suspended);
-    for _ in 0_u32..4 {
-        let _discard = service.engine.as_mut().expect("engine").events.pop().unwrap();
-    }
-    let mut updated =
-        service.engine.as_mut().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().clone();
-    updated.account = Some((222, Box::from(b"changed-account".as_slice())));
-    for _ in 0_u32..2 {
-        service.engine.as_mut().expect("engine").forge.above.push(connection::Event::Installation {
-            forge: 1,
-            installation: 22,
-            account: Some(connection::Account { id: 222, login: Box::from(b"changed-account".as_slice()) }),
-            change: Change::Repositories,
-        });
-        crate::engine::forge_pass(service.engine.as_mut().expect("engine"));
-    }
-    assert_eq!(service.engine.as_ref().expect("engine").events.len(), 2, "both grant observations reach the watch");
-    let event = domain::Event::Installation { forge: 1, installation: 22, state: Some(updated) };
-    for _ in 0_u32..2 {
-        let root::Event::Forge(emitted) = service.engine.as_mut().expect("engine").events.pop().unwrap() else {
-            panic!("installation event")
-        };
-        assert_eq!(*emitted, event);
-    }
-    advance(service.engine.as_mut().expect("engine"));
-    assert_eq!(service.engine.as_ref().expect("engine").setup.writes.len(), 1);
-    keep_next(&mut service, Item::Accepted);
-    assert_eq!(values(&service).as_ref(), [22]);
-    installation(&mut service, 33, Change::Deleted);
-    assert!(!service.engine.as_ref().expect("engine").setup.lifecycle.installations.contains_key(&(1, 33)));
 }
 #[test]
 fn a_stopped_event_reaches_the_root_and_a_later_connected_clears_it() {
@@ -733,8 +680,8 @@ fn the_components_first_listing_routes_gone_suspended_and_stray_installations() 
     connection_settle(&mut service, &mut face);
     connection_reply(&mut service, &mut face, br#"[{"id":22,"account":{"id":122,"login":"suspended-account","type":"Organization"},"created_at":"1970-01-01T00:00:00Z","suspended_at":"2026-01-01T00:00:00Z"},{"id":33,"account":{"id":133,"login":"stray-account","type":"User"},"created_at":"1970-01-01T00:00:00Z","suspended_at":null}]"#);
     crate::engine::forge_pass(service.engine.as_mut().expect("engine"));
-    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 22)).unwrap().suspended);
-    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.get(&(1, 33)).unwrap().stray);
+    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.known(1, 22).unwrap().suspended);
+    assert!(service.engine.as_ref().expect("engine").setup.lifecycle.installations.known(1, 33).unwrap().stray);
     assert_eq!(values(&service).as_ref(), [11, 22]);
     advance(service.engine.as_mut().expect("engine"));
     keep_next(&mut service, Item::Accepted);
@@ -1422,7 +1369,7 @@ fn restored_accepted_installations_reach_the_row_before_any_component_reply() {
         service.engine.as_ref().unwrap().domain.forges().rows[0].installations.as_ref(),
         [(11, expected.clone()), (22, expected.clone())]
     );
-    assert_eq!(service.engine.as_ref().unwrap().setup.lifecycle.installations.get(&(1, 11)), Some(&expected));
+    assert_eq!(service.engine.as_ref().unwrap().setup.lifecycle.installations.known(1, 11), Some(&expected));
 }
 
 #[test]
@@ -1707,11 +1654,22 @@ fn a_setup_visit_for_a_busy_forge_waits_for_its_run_then_accepts() {
     app(&mut service);
     let state = install_link(&mut service, Some(b"/forges?from=manifest"));
     // The forge's one run, as the reconcile after a manifest's Connected.
-    service.engine.as_mut().unwrap().setup.lifecycle.deleting.insert(1, ()).unwrap();
+    let installations = &mut service.engine.as_mut().unwrap().setup.lifecycle.installations;
+    let mut told = Queue::with_capacity(2);
+    installations.heard(
+        1,
+        7,
+        None,
+        temper_engine_domain_forge_setup::installations::Change::Deleted,
+        &[7, 8],
+        &mut told,
+    );
+    assert!(installations.next(1, &[7, 8], false, false).is_some());
+    assert!(installations.deleting(1));
     let mut peer = visit(&mut service, b"GET", &setup_target(&state));
     assert!(peer.received().is_empty(), "the visit waits for the forge's run");
     assert!(!service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
-    service.engine.as_mut().unwrap().setup.lifecycle.deleting.remove(&1).unwrap();
+    service.engine.as_mut().unwrap().setup.lifecycle.installations.rewritten(1);
     assert!(service.engine.as_ref().unwrap().setup.work_pending(Time::ZERO));
     pump_visit(&mut service, &mut peer);
     complete_accept(&mut service, &mut peer);
@@ -1968,7 +1926,7 @@ fn a_stateless_accept_answers_once_and_hands_down_the_set_only_after_done() {
     assert_eq!(accept_answer(&mut service), Some(domain::AcceptAnswer::Accepted { installation: 22 }));
     assert_eq!(values(&service).as_ref(), [11, 22]);
     assert_eq!(service.engine.as_ref().unwrap().forge.accepted.get(0).unwrap().1.as_ref(), [11, 22]);
-    assert!(!service.engine.as_ref().unwrap().setup.lifecycle.installations.get(&(1, 22)).unwrap().stray);
+    assert!(!service.engine.as_ref().unwrap().setup.lifecycle.installations.known(1, 22).unwrap().stray);
     for _ in 0_u32..4 {
         advance(service.engine.as_mut().unwrap());
     }
