@@ -2460,6 +2460,20 @@ fn decide(d: &mut Domain, env: &Env<Limits>, event: Event, out: &mut Queue<Reque
         Event::TrainRefusal { repository, branch, cause } => {
             crate::train_refusal::replace(d, out, repository, branch, cause, env.wall);
         }
+        Event::HoldRefusedMembers { changes, words } => {
+            let words = crate::text::fit(
+                &words,
+                skein_lib::usize_of(jig_domain_core_vocabulary::tasks::HOLD_ACCOUNT_BYTES),
+                b"...",
+            );
+            for task in changes {
+                if let Some(row) = d.changes.get(&task)
+                    && let change::State::Ready { .. } = row.change.state
+                {
+                    hold_waiting_change(d, env, task, words.clone(), out);
+                }
+            }
+        }
         Event::VetoLanding { task, entry } => crate::landing::veto(d, env, task, entry, out),
         Event::DeferLandingMerge { task, entry } => crate::landing::defer_merge(d, env, task, entry, out),
         Event::StepLanding { task, entry, heard } => {
@@ -7976,6 +7990,11 @@ pub(crate) fn hold_refused_train(d: &mut Domain, env: &Env<Limits>, task: u64, o
     let Some((refusal, _)) = d.forming_refusal(row.repository, &row.base) else { return };
     let crate::FormingRefusal::Jig { number, why, .. } = &refusal.cause else { return };
     let words = crate::hold_account::refused_train_stall_words(env.limits.waits.step, *number, why);
+    hold_waiting_change(d, env, task, words, out);
+}
+
+/// Hold a ready change that waits on its train's refusal, dropping the wakes it had.
+fn hold_waiting_change(d: &mut Domain, env: &Env<Limits>, task: u64, words: Box<[u8]>, out: &mut Queue<Request>) {
     d.change_due.remove(&task);
     d.procedure_wakes.remove(&task);
     if let Some(owner) = step_owner(d, task) {

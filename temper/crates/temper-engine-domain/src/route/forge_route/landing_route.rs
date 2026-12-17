@@ -189,8 +189,11 @@ pub(crate) fn admission(
         }
         return;
     }
-    let (event, fact) = forming::refused(&domain.forge, env, repository, row, why);
+    let (event, hold, fact) = forming::refused(&domain.forge, env, repository, row, why);
     super::super::forge_event(domain, env, decision, event);
+    if let Some(hold) = hold {
+        super::super::forge_event(domain, env, decision, hold);
+    }
     if let Some(fact) = fact {
         super::super::diagnostics::emit(domain, fact);
     }

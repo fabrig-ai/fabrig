@@ -13,7 +13,7 @@ const BATCH: u16 = 2;
 const CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 
 /// A milestone's world whose landing rule asks no pull request, so a goal's changes land directly.
-fn world() -> World {
+pub(super) fn world() -> World {
     let mut world = World::configured_limits(
         true,
         true,
