@@ -4,6 +4,7 @@ use jig_client::contract as c;
 use jig_client_kit::harness::{ClientId, FrontFault};
 use skein_fake_person::{Face, Find, Found, Step, TreeFace};
 use skein_lib::Duration;
+use std::fmt::Write as _;
 use skein_ui::{Act, NodeId, Role};
 use temper_client_domain::{Address, pages::builders::Read};
 use temper_client_world::fixtures as f;
@@ -203,10 +204,16 @@ fn a_person_with_no_role_is_told_who_sees_them() {
 #[test]
 fn an_owner_reads_a_workers_base_and_its_last_failure() {
     let mut world = f::warm_workers_world(f::SEED);
-    let row = f::fail_warm_job(&mut world.front());
+    let row = f::fail_warm_job(world.front());
     let failure = row.failure.expect("the warm job's failure");
     assert_eq!(failure.words.as_ref(), b"hook `.temper/hooks/warm`: exited 3");
-    let hex = |head: &[u8; 32]| head.iter().take(4).map(|byte| format!("{byte:02x}")).collect::<String>();
+    let hex = |head: &[u8; 32]| {
+        let mut text = String::new();
+        for byte in head.iter().take(4) {
+            write!(text, "{byte:02x}").expect("hex digits");
+        }
+        text
+    };
     let line = format!(
         "acme/shop at {} · failed at {} 00:00: hook `.temper/hooks/warm`: exited 3",
         hex(&row.base.expect("the worker's base")),

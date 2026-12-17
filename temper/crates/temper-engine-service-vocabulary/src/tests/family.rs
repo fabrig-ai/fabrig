@@ -1416,12 +1416,16 @@ fn base_row(worker: u32) -> root::BaseRow {
     root::BaseRow {
         worker,
         repository: b"org/repo".as_slice().into(),
-        head: Some([worker as u8; 32]),
-        failure: (worker % 2 == 0).then(|| forge::WarmFailure {
-            head: [9; 32],
-            at: skein_lib::Time::from_nanos(4_000),
-            words: b"exited 3".as_slice().into(),
-        }),
+        head: Some([u8::try_from(worker % 256).expect("a byte"); 32]),
+        failure: if worker % 2 == 0 {
+            Some(forge::WarmFailure {
+                head: [9; 32],
+                at: skein_lib::Time::from_nanos(4_000),
+                words: b"exited 3".as_slice().into(),
+            })
+        } else {
+            None
+        },
     }
 }
 
@@ -1444,12 +1448,17 @@ fn bases_encode_each_row_with_its_failure() {
 #[test]
 fn bases_past_the_ceiling_serve_the_first_rows_and_say_so() {
     let room = w::CEILINGS.bases_bases;
-    let rows: Vec<root::BaseRow> = (1..=room + 1).map(base_row).collect();
+    let mut rows = List::with_capacity(room + 1);
+    for worker in 1..=room + 1 {
+        rows.push(base_row(worker)).expect("room for every row");
+    }
+    let rows = rows.into_boxed();
     let record = family::bases(&rows, &w::CEILINGS).expect("encoded bases");
     let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
     assert_eq!(room, 1_024);
     assert_eq!(document.bases.len(), 1_024);
-    assert_eq!(document.bases.as_slice().last().map(|row| row.worker), Some(room));
+    let Some(last) = document.bases.as_slice().last() else { panic!("the last served row") };
+    assert_eq!(last.worker, room);
     assert!(document.cut);
     let record = family::bases(&rows[..1_024], &w::CEILINGS).expect("encoded bases");
     assert!(!wire::decode_bases(&record, &w::CEILINGS).unwrap().cut, "the ceiling's own rows are not cut");

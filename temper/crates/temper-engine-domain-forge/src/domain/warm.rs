@@ -98,13 +98,21 @@ impl State {
     }
 
     fn get(&mut self) -> &mut Inner {
-        self.inner.get_or_insert_with(|| {
-            Box::new(Inner { workers: Map::uncapped(), landings: Map::uncapped() })
-        })
+        if self.inner.is_none() {
+            self.inner = Some(Box::new(Inner { workers: Map::uncapped(), landings: Map::uncapped() }));
+        }
+        self.inner.as_deref_mut().expect("allocated warm state")
     }
 
     fn peek(&self) -> Option<&Inner> {
         self.inner.as_deref()
+    }
+
+    fn landing(&self, repository: Repository) -> Option<&Landing> {
+        match self.peek() {
+            Some(inner) => inner.landings.get(&repository),
+            None => None,
+        }
     }
 
     fn peek_mut(&mut self) -> Option<&mut Inner> {
@@ -505,7 +513,7 @@ pub(super) fn confirmed_read(d: &Domain, env: &Env<Limits>, head: Commit) -> Opt
             && let skein_forge_client::What::Branch(branch) = &row.watch.resource.what
             && let Some(adoption) = adopted(d, row.watch.resource.repository)
             && adoption.landing == *branch
-            && current_tip(d.warm.peek().and_then(|inner| inner.landings.get(&adoption.provider)), adoption).is_none()
+            && current_tip(d.warm.landing(adoption.provider), adoption).is_none()
             && let Some(name) = from_client(&row.watch.resource, &env.limits)
         {
             return Some((name, head));

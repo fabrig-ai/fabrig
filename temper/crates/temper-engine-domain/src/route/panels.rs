@@ -272,15 +272,17 @@ fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::Tria
 
 /// The warm entries as the deployment's worker bases serve them, by worker, then by repository.
 fn base_rows(domain: &Domain) -> Box<[crate::BaseRow]> {
-    let mut rows = alloc::vec::Vec::new();
-    for row in domain.forge.warm_rows().into_boxed() {
+    let warm = domain.forge.warm_rows();
+    let mut rows = skein_lib::List::with_capacity(warm.len());
+    for row in warm.into_boxed() {
         let Some(adoption) = domain.forge.repository(row.repository) else { continue };
         rows.push(crate::BaseRow {
             worker: row.worker,
             repository: skein_lib::bytes::concat(&[&adoption.owner, b"/", &adoption.name]),
             head: row.base,
             failure: row.failure,
-        });
+        })
+        .expect("one row per warm entry");
     }
-    rows.into_boxed_slice()
+    rows.into_boxed()
 }
