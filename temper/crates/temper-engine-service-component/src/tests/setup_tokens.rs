@@ -477,60 +477,79 @@ fn another_users_tokens_keep_the_stopped_forge_and_its_records_unchanged() {
     assert_eq!(engine.store.erases, 2);
     erased(&mut service);
 }
-enum Refusal {
-    TwoUsers,
-    Admin,
-    Api,
-    Git,
-}
-fn refusal(case: Refusal, words: &[u8]) {
-    let mut forge = Forge::new(false);
-    let tokens = Tokens::new(51);
-    let (admin, other_user) = match case {
-        Refusal::Admin => (true, false),
-        Refusal::TwoUsers => (false, true),
-        Refusal::Api | Refusal::Git => (false, false),
-    };
-    tokens.give(&mut forge, b"checked-user", admin, other_user);
-    match case {
-        Refusal::Api => {
-            forge.service.setup_mut().revoke(tokens.api.expose());
+/// Plays the plans: settles the service until the layer has asked for a run, and gives that run's number.
+fn scripted_run(service: &mut crate::Service) -> Token {
+    for tick in 1..2_000_u64 {
+        let engine = service.engine.as_mut().unwrap();
+        while engine.notes.pop().is_some() {}
+        engine.env.now = Time::from_nanos(tick.checked_mul(1_000_000).unwrap());
+        advance(engine);
+        let script = engine.setup.script.as_mut().expect("scripted plans");
+        for _ in 0..script.len() {
+            let request = script.pop().expect("scripted request");
+            if let host::Request::Run { run, .. } = request {
+                return run;
+            }
         }
-        Refusal::Git => {
-            forge.service.setup_mut().revoke(tokens.git.expose());
+        for _ in 0_u32..4 {
+            crate::engine::answer(engine);
+            crate::engine::iterate(engine, engine.env.now, Wall::EPOCH);
         }
-        Refusal::TwoUsers | Refusal::Admin => {}
     }
-    let (mut service, bearer) = owner();
-    http_connect(&mut service, &bearer, 1, true, tokens.bundle(true));
-    let kept = record(&mut service);
-    let trace = settle(&mut service, &mut forge, &tokens, false);
-    assert!(trace.keeps.is_empty());
-    assert_eq!(record(&mut service), kept);
-    let engine = service.engine.as_ref().unwrap();
-    assert!(engine.forge_records.rows.forge(1).is_none());
-    assert!(engine.forge.starts.is_empty());
-    assert!(engine.values.identities.newest(1).is_none());
-    assert_eq!(engine.domain.forge_connection(1), domain::Connection::NotConnected);
-    assert_eq!(engine.domain.forges().rows[0].ended.as_deref(), Some(words));
-    assert_eq!(engine.domain.forges().rows[0].ended_stop, None);
-    erased(&mut service);
+    panic!("the connect asks for a plan");
 }
-#[test]
-fn two_users_tokens_stop_before_any_keep() {
-    refusal(Refusal::TwoUsers, b"the git token answers as another user than the API token");
+/// Settles the service until the forge's row ends, the plans played by the script.
+fn scripted_settle(service: &mut crate::Service) {
+    for tick in 2_000..4_000_u64 {
+        let engine = service.engine.as_mut().unwrap();
+        while engine.notes.pop().is_some() {}
+        engine.env.now = Time::from_nanos(tick.checked_mul(1_000_000).unwrap());
+        advance(engine);
+        for _ in 0_u32..4 {
+            crate::engine::answer(engine);
+            crate::engine::iterate(engine, engine.env.now, Wall::EPOCH);
+        }
+        let engine = service.engine.as_ref().unwrap();
+        if engine.setup.public.is_empty()
+            && engine.setup.runs.is_empty()
+            && engine.store.erases > 0
+            && engine.domain.forges().rows[0].ended.is_some()
+        {
+            return;
+        }
+    }
+    panic!("the stopped check settles");
 }
+/// A token check's stop keeps nothing and ends the forge's row in the person's words
+/// (protocol/forge/engine.md, 2); which tokens stop a check is `skein-forge-setup`'s to decide.
 #[test]
-fn site_admin_tokens_stop_before_any_keep() {
-    refusal(Refusal::Admin, b"the API token is a site admin's: give the tokens of a user that is not one");
-}
-#[test]
-fn a_refused_api_token_stops_before_any_keep() {
-    refusal(Refusal::Api, b"Forgejo refused the API token");
-}
-#[test]
-fn a_refused_git_token_stops_before_any_keep() {
-    refusal(Refusal::Git, b"Forgejo refused the git token");
+fn a_stopped_token_check_keeps_nothing_and_ends_in_the_persons_words() {
+    use skein_forge_setup::reconcile::{Failure, Stage, Why};
+    for (subject, why, words) in [
+        (b"git".as_slice(), Why::OtherUser, b"the git token answers as another user than the API token".as_slice()),
+        (b"api", Why::BotIsAdmin, b"the API token is a site admin's: give the tokens of a user that is not one"),
+        (b"api", Why::Refused(401), b"Forgejo refused the API token"),
+        (b"git", Why::Refused(401), b"Forgejo refused the git token"),
+    ] {
+        let tokens = Tokens::new(51);
+        let (mut service, bearer) = owner();
+        service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
+        http_connect(&mut service, &bearer, 1, true, tokens.bundle(true));
+        let kept = record(&mut service);
+        let run = scripted_run(&mut service);
+        let failure = Failure { forge: 1, step: Stage::Token, subject: subject.into(), why };
+        service.engine.as_mut().unwrap().setup.above.push(host::Event::Stop { run, failure });
+        scripted_settle(&mut service);
+        assert_eq!(record(&mut service), kept, "{words:?}");
+        let engine = service.engine.as_ref().unwrap();
+        assert!(engine.forge_records.rows.forge(1).is_none());
+        assert!(engine.forge.starts.is_empty());
+        assert!(engine.values.identities.newest(1).is_none());
+        assert_eq!(engine.domain.forge_connection(1), domain::Connection::NotConnected);
+        assert_eq!(engine.domain.forges().rows[0].ended.as_deref(), Some(words));
+        assert_eq!(engine.domain.forges().rows[0].ended_stop, None);
+        erased(&mut service);
+    }
 }
 
 #[test]

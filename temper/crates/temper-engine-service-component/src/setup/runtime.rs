@@ -368,7 +368,7 @@ pub(super) fn keep_layer(
             if let Some(runtime) = &mut layer.runtime {
                 runtime.initial.push(record.clone()).expect("pending kept forges");
             }
-        } else if layer.plans.is_some() {
+        } else if layer.component.is_some() {
             layer.down(host::Request::Add(forge));
         } else {
             return;

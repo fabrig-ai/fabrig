@@ -935,7 +935,7 @@ pub(super) fn next_run(lifecycle: &mut Lifecycle) -> Token {
 }
 #[expect(clippy::too_many_lines, reason = "the lifecycle pull serializes each forge's setup work")]
 pub(super) fn advance(engine: &mut crate::engine::Engine) {
-    if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() || engine.setup.plans.is_none() {
+    if engine.setup.closing || engine.drain.is_some() || engine.end.is_some() || engine.setup.component.is_none() {
         return;
     }
     let forges = engine.workers.forges.numbers();
