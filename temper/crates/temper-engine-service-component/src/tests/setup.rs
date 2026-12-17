@@ -1117,21 +1117,6 @@ fn local_sent(service: &mut crate::Service, face: &mut Face, path: &[u8]) {
     face.sent(service);
     assert!(contains(&face.wire.received, path), "wanted path {path:?}");
 }
-fn reconcile_to_repository(service: &mut crate::Service, face: &mut Face) {
-    local_sent(service, face, b"GET /api/v1/user ");
-    assert!(contains(&face.wire.received, b"test-admin"));
-    face.reply(service, br#"{"id":1,"login":"temper-admin","is_admin":true}"#);
-    local_sent(service, face, b"GET /api/v1/users/temper ");
-    face.reply(service, br#"{"id":42,"login":"temper","full_name":"temper:bot","is_admin":false}"#);
-    for token in [b"test-api".as_slice(), b"test-git"] {
-        local_sent(service, face, b"GET /api/v1/user ");
-        assert!(contains(&face.wire.received, token));
-        face.reply(service, br#"{"id":42,"login":"temper"}"#);
-    }
-    local_sent(service, face, b"GET /api/v1/repositories/41 ");
-    face.reply(service, br#"{"id":41,"owner":{"id":1,"login":"demo"},"name":"widget","object_format_name":"sha1","default_branch":"main","default_merge_style":"merge","allow_merge_commits":true,"allow_squash_merge":true,"allow_rebase":true,"html_url":"http://127.0.0.1:9/demo/widget"}"#);
-    local_sent(service, face, b"/collaborators/temper/permission ");
-}
 #[test]
 #[expect(clippy::too_many_lines, reason = "one durable local setup checks the person answer and recorded bot")]
 fn kept_local_records_wait_for_restore_done_and_origin_before_connecting_as_the_recorded_bot() {
