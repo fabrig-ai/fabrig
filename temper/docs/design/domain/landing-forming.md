@@ -128,7 +128,8 @@ train passes over the unit (`landing.md`, 4.1).
   first became ready, so the train's next landing takes them in their
   order (`landing-turn.md`, section 2). No member is held, repaired or told:
   the refusal is the deployment's room, configuration or funding, never
-  a member's fault.
+  a member's fault. A make below its goal refused for what its goal
+  holds is the exception (*Refused below its goal*, below).
 - **Stored on its train:** the train's refusal is kept on its
   repository's row (`landing.md`, 12), one per train, by its branch:
   - **since,** the wall time of the train's first refusal since it last
@@ -172,6 +173,21 @@ train passes over the unit (`landing.md`, 4.1).
   read and a change's `task show` say when the train is tried again
   (`../draft/bounded-waits.md`, 9); jig's words are `landing list`'s,
   since a wait's record names things by number alone.
+- **Refused below its goal:** a direct landing made as its goal's child
+  (`forge/change/direct.md`, 4, *Made below its goal*) that jig refuses
+  for what the goal holds, its funding (`Funding`), its task room
+  (`Tree`) or its depth (`Depth`), waits on nothing that passes by
+  itself: only the goal's widening frees it. So each member it would
+  have taken is held at once, in the decision that stores the refusal,
+  with no step-figure wait, its hold's words
+  `landing L into BRANCH not formed: its goal refused its make: WHY`,
+  `L`, `BRANCH` and `WHY` as the log's (below), and its hold escalates
+  to the goal as its other children's do. The refusal is still stored,
+  logged and listed as above; with no member left waiting it is erased
+  at the train's next judgement, and a release makes its member ready
+  again, so the train forms again, or is refused and held again. Every
+  other refusal, and every refusal of a landing the deployment makes,
+  keeps the retry and the step figure above.
 - **In `landing list`** (`../client/ctl/tools-reads.md`, 1), after the
   project's landings, a line for each train refused in a repository
   whose landings the list shows, oldest refusal first, at most 16, then
@@ -286,7 +302,11 @@ the start's link pass refused that store, a hold linking a missing task.
     members' links cleared, its holds dropped, a warning each; its
     members then form a landing and land;
   - the same store with a hold a live task writes under still refuses,
-    naming that hold's link.
+    naming that hold's link;
+  - a direct landing below a milestone's goal whose make its goal
+    refuses (its task room spent): each member held at once with
+    section 3's words, the hold reaching the goal, no minute retry; a
+    release with room widened forms the train and lands it.
 - **Focused,** a refused train seen: the forge's landings view lists a
   train refused by each cause, with its *since*, its cause's fields and
   its changes, and drops it once cleared; `temper-client-tools` prints
