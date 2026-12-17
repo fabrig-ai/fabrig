@@ -7,6 +7,11 @@ adapter is `worker.status.md`'s.
 
 
 
+- **Not yet:** 1: about 60 of the engine component's tests drive HTTP
+  where it is not what they check, the setup tests the most of them, signing
+  an owner in and scripting a forge's REST bytes
+  (`../draft/fast-focused.md`, 4.3).
+
 - **Not yet:** 6.2: no check holds the 3.3 failure table's rows for runs
   outside the system world's account case (6.3) and the composed
   workload's sweep (`workloads-sweeps.md`, 1.2). The workloads and their

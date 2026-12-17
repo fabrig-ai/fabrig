@@ -105,7 +105,9 @@ The two suites are the strategy's (skein/docs/foundation/testing-strategy.md, se
     its fixed tables (a wire's bounds and plans) once, however many of
     its parts read it, over the schemas its kit prepared once a process
     (`../protocol/floor.md`, 3), so that no start parses or fingerprints
-    a constant text again;
+    a constant text again. A test drives HTTP only where HTTP is what it
+    checks: the server's wiring and the browser's pages and sign-in flows;
+    any other child takes its decoded request at its seam;
   - a focused protocol-world test at most 1 s, and a one-process or
     real-loop story at most 2 s;
   - a GitHub story of the real loop (`real-loop.md`) at most 1 s, and one that runs

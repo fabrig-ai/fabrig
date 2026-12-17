@@ -218,8 +218,9 @@ impl Peer {
         wire::StreamEvent::decode(&engine.clients.env.limits.wire, &mut Reader::new(&record)).ok()
     }
     fn event_data(&self) -> Option<&[u8]> {
-        let start = skein_lib::bytes::find(&self.wire.received, b"data: ")?;
-        let data = self.wire.received.get(start.checked_add(6).unwrap()..).unwrap();
+        let body = self.body()?;
+        let start = skein_lib::bytes::find(body, b"data: ")?;
+        let data = body.get(start.checked_add(6).unwrap()..).unwrap();
         let end = skein_lib::bytes::find(data, b"\n\n")?;
         data.get(..end)
     }
@@ -239,14 +240,23 @@ impl Peer {
         &self.wire.received
     }
     pub fn sign_in_body(&self) -> Reader<'_> {
-        let at = skein_lib::bytes::find(&self.wire.received, b"\r\n\r\n").unwrap().checked_add(4).unwrap();
-        Reader::new(self.wire.received.get(at..).unwrap())
+        Reader::new(self.body().expect("a whole reply head"))
+    }
+    /// The reply's head, once its blank line has arrived: a check reads the head alone, never the body, so a
+    /// pump's turn costs the head's length rather than everything received (`fast-focused.md`, 4.3).
+    fn head(&self) -> Option<&[u8]> {
+        let end = skein_lib::bytes::find(&self.wire.received, b"\r\n\r\n")?;
+        self.wire.received.get(..end)
+    }
+    fn body(&self) -> Option<&[u8]> {
+        let end = skein_lib::bytes::find(&self.wire.received, b"\r\n\r\n")?;
+        self.wire.received.get(end.checked_add(4).unwrap()..)
     }
     pub fn sign_in_answer(&self, engine: &Engine) -> wire::SignInAnswer {
         wire::SignInAnswer::decode(&engine.clients.env.limits.wire, &mut self.sign_in_body()).unwrap()
     }
     pub fn streaming(&self) -> bool {
-        skein_lib::bytes::find(&self.wire.received, b"text/event-stream").is_some()
+        self.head().is_some_and(|head| skein_lib::bytes::find(head, b"text/event-stream").is_some())
     }
 }
 pub fn address() -> io::Addr {
