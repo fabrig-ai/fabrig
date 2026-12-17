@@ -44,7 +44,7 @@ impl Screenplay {
         model: &Model,
     ) -> Result<Seed, Refusal> {
         let path = Path::root().member(b"conversations");
-        let scripts = self.decode_scripts(&path)?;
+        let scripts = self.decode_scripts();
         let mut picker = Picker::new(scripts);
         let site = match numbers.conversation_site() {
             Some(site) => site,

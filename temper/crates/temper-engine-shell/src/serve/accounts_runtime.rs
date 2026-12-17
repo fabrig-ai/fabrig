@@ -8,17 +8,39 @@ use skein_oauth_accounts as driver;
 const HELD: std::net::SocketAddr =
     std::net::SocketAddr::V4(std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 0));
 
+/// Trust roots already read in this resolution, by the file naming them: each provider's endpoint and origins
+/// share one transport, and a read of the machine's roots decodes its whole bundle.
+#[derive(Default)]
+pub(super) struct Roots {
+    read: Vec<(Option<Box<[u8]>>, skein_tls::Config)>,
+}
+impl Roots {
+    pub(super) fn get(
+        &mut self,
+        file: Option<&[u8]>,
+        load: impl FnOnce(Option<&[u8]>) -> Result<skein_tls::Config, String>,
+    ) -> Result<skein_tls::Config, String> {
+        if let Some((_, config)) = self.read.iter().find(|(read, _)| read.as_deref() == file) {
+            return Ok(config.clone());
+        }
+        let config = load(file)?;
+        self.read.push((file.map(Box::from), config.clone()));
+        Ok(config)
+    }
+}
+
 pub(super) fn resolve(
     engine: &config::Engine,
     lookup: fn(&str, u16) -> Option<std::net::SocketAddr>,
 ) -> Result<service::AccountsRuntime, String> {
+    let mut roots = Roots::default();
     let mut runtime = service::AccountsRuntime {
         trust: None,
         providers: List::with_capacity(u32::try_from(engine.llm.providers.len()).expect("provider count")),
     };
     for provider in &engine.llm.providers {
         let Some(registration) = &provider.sign_in else { continue };
-        let endpoint = endpoint(&registration.token, &registration.endpoint_transport, lookup)?;
+        let endpoint = endpoint(&registration.token, &registration.endpoint_transport, lookup, &mut roots)?;
         let mut origins = List::<driver::Origin>::with_capacity(3);
         for uri in [Some(&*registration.issuer), Some(&*registration.keys), registration.revocation.as_deref()]
             .into_iter()
@@ -31,7 +53,7 @@ pub(super) fn resolve(
             origins
                 .push(driver::Origin {
                     uri: origin.into(),
-                    endpoint: endpoint_for_origin(origin, &registration.endpoint_transport, lookup)?,
+                    endpoint: endpoint_for_origin(origin, &registration.endpoint_transport, lookup, &mut roots)?,
                 })
                 .expect("three configured origins");
         }
@@ -39,11 +61,11 @@ pub(super) fn resolve(
     }
     Ok(runtime)
 }
-fn transport(configured: &config::Transport) -> Result<driver::Transport, String> {
+fn transport(configured: &config::Transport, roots: &mut Roots) -> Result<driver::Transport, String> {
     Ok(match configured {
         config::Transport::Plaintext => driver::Transport::Plaintext,
         config::Transport::Tls { server_name: name, trust: file } => {
-            let trust = trust(file.as_deref())?;
+            let trust = roots.get(file.as_deref(), trust)?;
             driver::Transport::Tls { server_name: server_name(name)?, trust }
         }
     })
@@ -64,14 +86,16 @@ fn endpoint(
     uri: &[u8],
     configured: &config::Transport,
     lookup: fn(&str, u16) -> Option<std::net::SocketAddr>,
+    roots: &mut Roots,
 ) -> Result<driver::Endpoint, String> {
     let (origin, _) = origin(uri)?;
-    endpoint_for_origin(origin, configured, lookup)
+    endpoint_for_origin(origin, configured, lookup, roots)
 }
 fn endpoint_for_origin(
     uri: &[u8],
     configured: &config::Transport,
     lookup: fn(&str, u16) -> Option<std::net::SocketAddr>,
+    roots: &mut Roots,
 ) -> Result<driver::Endpoint, String> {
     let (_, port) = origin(uri)?;
     let authority =
@@ -90,5 +114,5 @@ fn endpoint_for_origin(
         (authority, port)
     };
     let address = lookup(host, port).unwrap_or(HELD);
-    Ok(driver::Endpoint { address, transport: transport(configured)? })
+    Ok(driver::Endpoint { address, transport: transport(configured, roots)? })
 }

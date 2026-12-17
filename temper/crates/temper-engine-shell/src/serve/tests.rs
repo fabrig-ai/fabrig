@@ -54,6 +54,22 @@ fn machine_github_uses_its_own_endpoint_without_a_log_family() {
 }
 
 #[test]
+fn sign_in_endpoints_naming_one_trust_load_its_roots_once() {
+    let (config, _) = skein_tls::Config::from_der(&[Box::from(skein_tls_kit::pki::ROOT)], &[]).expect("fixture root");
+    let mut roots = super::accounts_runtime::Roots::default();
+    let mut loaded = Vec::new();
+    for file in [None, Some(b"one.der".as_slice()), None, Some(b"one.der"), Some(b"two.der")] {
+        roots
+            .get(file, |file| {
+                loaded.push(file.map(<[u8]>::to_vec));
+                Ok(config.clone())
+            })
+            .expect("roots load");
+    }
+    assert_eq!(loaded, [None, Some(b"one.der".to_vec()), Some(b"two.der".to_vec())], "one load for each file named");
+}
+
+#[test]
 fn accounts_runtime_holds_unresolved_hosts() {
     use jig_protocol_config as config;
     use skein_oauth_accounts::Transport;

@@ -350,7 +350,7 @@ fn pace(o: &mut jig_protocol_config::read::Object, d: &Json, p: &Path) -> Result
 }
 
 /// Checked script data without a listener, key or catalogue.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct EmbeddedScripts {
     scripts: api::Scripts,
     rules: api::Rules,

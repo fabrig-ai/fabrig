@@ -485,10 +485,10 @@ fn agent_metadata_fixture(root: &Path) -> temper_service::settings::Agent {
 fn verb() {
     let root = scratch("fake-check-verb");
     let agent = agent_metadata_fixture(&root);
-    let document = crate::tests::configuration::check_document(&root);
+    let stock = crate::tests::configuration::check_document(&root);
     let current = Some(format::current(temper_protocol_store::STORE_VERSION, [0; 16]));
     let good = || Copy::Store { format: current, rows: deployment(false) };
-    let doc = || Some(document.clone());
+    let doc = || Some(stock.clone());
     let checkpoint = || Some(START.to_vec());
     let path = |name: &str, file: &str| root.join(name).join(file);
     for (name, document, observations, copy, expected) in [
@@ -550,7 +550,7 @@ fn verb() {
             serde_json::from_slice(&crate::tests::configuration::documents(data, "/fixture/temper").0)
                 .expect("agent JSON");
         agent_value["endpoints"][0]["trust_der"] = serde_json::json!(root.join("root.der"));
-        let mut fixture = crate::tests::configuration::check_document(&root);
+        let mut fixture = stock.clone();
         temper_agent_fixtures::apply(&mut fixture, data, &agent_value, &temper_config_shell::Programs::default());
         let copy_before = fs::read(data.join("agents.setting")).expect("fixture copy");
         let bytes = document.map(|document| serde_json::to_vec(&document).expect("fixture document"));

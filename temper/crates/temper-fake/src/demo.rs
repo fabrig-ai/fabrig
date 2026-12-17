@@ -85,8 +85,24 @@ pub fn read(facts: &Facts<'_>) -> Result<Option<Demo>, Refusal> {
     read_for(facts, Playground::Whiteboard)
 }
 
+/// The playground documents a composition resolves the scripted provider with.
+#[derive(Clone, Copy, Debug)]
+pub enum Documents<'a> {
+    /// A Whiteboard screenplay, loaded by the caller and kept for as many starts as it likes.
+    Whiteboard(&'a whiteboard::Screenplay),
+    Widget,
+}
+
 /// Resolve the scripted provider with the composition's playground documents.
 pub fn read_for(facts: &Facts<'_>, playground: Playground) -> Result<Option<Demo>, Refusal> {
+    match playground {
+        Playground::Whiteboard => read_with(facts, Documents::Whiteboard(&whiteboard::load()?)),
+        Playground::Widget => read_with(facts, Documents::Widget),
+    }
+}
+
+/// Resolve the scripted provider over documents the caller has loaded: a caller that starts again keeps them.
+pub fn read_with(facts: &Facts<'_>, documents: Documents<'_>) -> Result<Option<Demo>, Refusal> {
     let p = Path::root().member(b"demo");
     let mut found = None;
     for provider in &facts.llm.providers {
@@ -114,12 +130,9 @@ pub fn read_for(facts: &Facts<'_>, playground: Playground) -> Result<Option<Demo
         Ok(path) => path,
         Err(what) => return Err(read::kind(&p, what)),
     };
-    let (story, scripts) = match playground {
-        Playground::Whiteboard => {
-            let screenplay = whiteboard::load()?;
-            (screenplay.story().clone(), screenplay.decode_scripts(&p)?)
-        }
-        Playground::Widget => (Story::widget(), decode_scripts(WIDGET_SCRIPTS)?),
+    let (story, scripts) = match documents {
+        Documents::Whiteboard(screenplay) => (screenplay.story().clone(), screenplay.decode_scripts()),
+        Documents::Widget => (Story::widget(), decode_scripts(WIDGET_SCRIPTS)?),
     };
     let llm = llm::Document::embedded(listen, key, models, scripts);
     Ok(Some(Demo { llm, provider: 3, story }))

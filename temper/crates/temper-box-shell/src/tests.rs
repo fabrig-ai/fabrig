@@ -365,7 +365,11 @@ fn the_box_builds_its_playground_from_the_scripted_provider_but_an_engine_alone_
     let demo = super::setup::playground(&fake);
     assert_eq!(demo.provider, 3);
     assert_eq!(demo.key_file.as_ref(), b"/data/demo/llm.key");
-    let screenplay = temper_fake::whiteboard::load().expect("Whiteboard");
+    let screenplay = crate::scripted::whiteboard().expect("Whiteboard");
+    assert!(
+        std::ptr::eq(screenplay, crate::scripted::whiteboard().expect("Whiteboard")),
+        "a second start expands nothing"
+    );
     assert_eq!(&demo.story, screenplay.story());
     assert_eq!(
         demo.story.repository(),

@@ -67,7 +67,7 @@ fn seed(place: &path::Path, setup: FakeMachine, playground: Playground) -> Resul
     let admin = place.join("admin_token");
     let admin = admin.as_os_str().as_bytes();
     let document = match playground {
-        Playground::Whiteboard => temper_fake::whiteboard::load()?.forge(setup.listen, admin)?,
+        Playground::Whiteboard => crate::scripted::whiteboard()?.forge(setup.listen, admin)?,
         Playground::Widget => {
             let story = Story::widget();
             let fake = Fake {

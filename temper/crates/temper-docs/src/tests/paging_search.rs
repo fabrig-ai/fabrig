@@ -131,6 +131,23 @@ fn search_requires_every_word_case_folded_in_each_section_in_table_order() {
 }
 
 #[test]
+fn a_word_is_found_wherever_it_starts_in_the_text_folded_on_ascii() {
+    for (text, word, found) in [
+        ("alpha", "alpha", true),
+        ("xxALPHA", "alpha", true),
+        ("aaab", "aab", true),
+        ("aaa", "aab", false),
+        ("alph", "alpha", false),
+        ("", "a", false),
+        ("zebra and ZEBRA", "Zebra", true),
+        ("caf\u{e9}", "CAF", true),
+        ("\u{c9}", "\u{e9}", false),
+    ] {
+        assert_eq!(contains(text, word.as_bytes()), found, "{word:?} in {text:?}");
+    }
+}
+
+#[test]
 fn search_takes_the_first_line_with_the_first_word() {
     let found = search(&SEARCH, b"alpha beta", 20).expect("words");
     assert_eq!(found.hits.as_slice()[0].line, "Alpha beta head.");
