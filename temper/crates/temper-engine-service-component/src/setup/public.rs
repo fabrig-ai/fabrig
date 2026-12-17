@@ -583,15 +583,17 @@ fn read_repositories(engine: &mut Engine, forge: u16, request: Token, welcome: O
     engine.setup.public.insert(run, Caller::Reachable { forge, request, welcome }).expect("public room checked");
     stage(engine, run, plan);
 }
-pub(super) fn welcome_reached(engine: &mut Engine, run: Token, row: Option<domain::Reached>) {
-    let Some(Caller::Reachable { forge, welcome: Some(installation), .. }) = engine.setup.public.get(&run) else {
-        unreachable!("Welcome discovery has its public caller")
+/// Which read the public caller of a picker run waits on.
+pub(super) fn reading(engine: &Engine, run: Token) -> (u16, temper_engine_domain_forge_setup::reading::Read) {
+    use temper_engine_domain_forge_setup::reading::Read;
+    let Some(Caller::Reachable { forge, welcome, .. }) = engine.setup.public.get(&run) else {
+        unreachable!("Reachable has its public caller")
     };
-    reached(
-        engine,
-        run,
-        domain::ReachableAnswer::WelcomeRepository { forge: *forge, installation: *installation, row },
-    );
+    let read = match welcome {
+        Some(installation) => Read::Welcome { installation: *installation },
+        None => Read::Page,
+    };
+    (*forge, read)
 }
 pub(super) fn reached(engine: &mut Engine, run: Token, answer: domain::ReachableAnswer) {
     let Some(Caller::Reachable { forge, request, .. }) = engine.setup.public.remove(&run) else {

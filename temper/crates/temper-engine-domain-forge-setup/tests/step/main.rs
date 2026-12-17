@@ -6,4 +6,6 @@ mod github;
 #[cfg(test)]
 mod links;
 #[cfg(test)]
+mod reading;
+#[cfg(test)]
 mod runs;

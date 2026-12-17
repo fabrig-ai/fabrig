@@ -485,9 +485,8 @@ pub(super) fn stopped(engine: &mut crate::engine::Engine, token: Token, failure:
         return;
     }
     if run.kind == Kind::Reachable {
-        let why = reachable_failure(failure.why);
         engine.setup.runs.remove(&token);
-        super::public::reached(engine, token, why);
+        super::public::reached(engine, token, temper_engine_domain_forge_setup::reading::stopped(failure.why));
         return;
     }
     if run.kind == Kind::LocalCreate || run.kind == Kind::AdminCreate {
@@ -1599,73 +1598,12 @@ pub(crate) fn first(engine: &mut crate::engine::Engine, forge: u16, first: domai
     }
 }
 
-fn reachable_failure(why: reconcile::Why) -> domain::ReachableAnswer {
-    let reason = match why {
-        reconcile::Why::Busy => return domain::ReachableAnswer::Refused(domain::ForgeRefusal::Busy),
-        reconcile::Why::Missing | reconcile::Why::Refused(404) => domain::AdoptionRefusal::NotFound,
-        reconcile::Why::Refused(401 | 403) | reconcile::Why::NotAdmin => domain::AdoptionRefusal::NoAccess,
-        reconcile::Why::Refused(_) => domain::AdoptionRefusal::Refused,
-        reconcile::Why::Down => domain::AdoptionRefusal::Unreachable,
-        reconcile::Why::BotIsAdmin
-        | reconcile::Why::Unmarked
-        | reconcile::Why::OtherUser
-        | reconcile::Why::OtherApp
-        | reconcile::Why::KeyForm
-        | reconcile::Why::Unknown
-        | reconcile::Why::Crowded
-        | reconcile::Why::Unexpected
-        | reconcile::Why::Taken
-        | reconcile::Why::Empty
-        | reconcile::Why::TimedOut => domain::AdoptionRefusal::InvalidAnswer,
-    };
-    domain::ReachableAnswer::ForgeRefused(reason)
-}
-
 fn reached(engine: &mut crate::engine::Engine, token: Token, outcome: reconcile::Outcome) {
     engine.setup.runs.remove(&token);
-    let bound = usize::try_from(engine.env.limits.forge.name_bytes).expect("name bound");
-    if let reconcile::Outcome::WelcomeRepository(row) = outcome {
-        let row = if let Some(row) = row {
-            let Some(reached) = reached_row(row, bound) else {
-                super::public::reached(
-                    engine,
-                    token,
-                    domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
-                );
-                return;
-            };
-            Some(reached)
-        } else {
-            None
-        };
-        super::public::welcome_reached(engine, token, row);
-        return;
-    }
-    let reconcile::Outcome::Reachable { rows, more } = outcome else { unreachable!("Reachable returns a page") };
-    let mut reached = List::with_capacity(u32::try_from(rows.len()).expect("bounded page"));
-    for row in rows {
-        let Some(row) = reached_row(row, bound) else {
-            super::public::reached(
-                engine,
-                token,
-                domain::ReachableAnswer::ForgeRefused(domain::AdoptionRefusal::TooLarge),
-            );
-            return;
-        };
-        reached.push(row).expect("bounded page");
-    }
-    super::public::reached(
-        engine,
-        token,
-        domain::ReachableAnswer::Page(domain::Page { rows: reached.into_boxed(), more }),
-    );
-}
-
-fn reached_row(row: skein_forge_setup::reachable::Reached, bound: usize) -> Option<domain::Reached> {
-    if row.owner.len() > bound || row.name.len() > bound {
-        return None;
-    }
-    Some(domain::Reached { id: row.id, owner_id: row.owner_id, owner: row.owner, name: row.name, private: row.private })
+    let (forge, read) = super::public::reading(engine, token);
+    let answer =
+        temper_engine_domain_forge_setup::reading::done(forge, read, outcome, engine.env.limits.forge.name_bytes);
+    super::public::reached(engine, token, answer);
 }
 
 fn missing_admin(engine: &mut crate::engine::Engine, forge: u16) {
