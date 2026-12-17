@@ -301,6 +301,13 @@ impl Host {
         Self::with_checked_words(settings, words, seed, now, wall)
     }
 
+    /// A host on bounds and words already checked: a caller that starts many checks them once.
+    #[must_use]
+    pub fn with_checked(bounds: limits::Checked, download_directory: bool, seed: u64, now: Time, wall: Wall) -> Host {
+        let (limits, words) = bounds.into_parts();
+        Self::with_checked_words(&Settings { limits, download_directory }, words, seed, now, wall)
+    }
+
     #[cfg(test)]
     pub(crate) const fn view_words(&self) -> &temper_client_view::words::Words {
         self.view.words().view()

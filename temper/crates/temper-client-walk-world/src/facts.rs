@@ -59,29 +59,34 @@ fn hosted_agent_bounds(deployment: &mut documents::Configuration) {
     deployment.agent_bounds(&agent);
 }
 
-/// Own story A's start with a box's bounds, its listener and optional model scripts.
-pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
-    let mut start = stories::A.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));
-    let stock = documents::Configuration::stock(start.deployment.document.clone());
-    start.deployment.jig_over("tasks.spec_bytes", stock.jig_value("tasks.spec_bytes"));
-    start.deployment.jig_over_all([
+/// Story A's deployment as a walk's: a box's bounds, the hosted agent's, its listener, the box's
+/// provider and the served mount, whose page the native host draws instead.
+fn deployment(deployment: &mut documents::Configuration) {
+    let stock = documents::Configuration::stock(deployment.document.clone());
+    deployment.jig_over("tasks.spec_bytes", stock.jig_value("tasks.spec_bytes"));
+    deployment.jig_over_all([
         ("tasks.result_bytes", u64::from(CARD_REPORT)),
         ("tasks.message_bytes", u64::from(CARD_REPORT)),
         ("tasks.delegates", CARD_DELEGATES),
         ("people.operations", CARD_OPERATIONS),
         ("tasks.inbox_bytes", CARD_INBOX),
     ]);
-    start.deployment.temper_over("forge.client.op_bytes", CARD_REPORT);
-    start.deployment.jig_over("people.amendment_bytes", stock.jig_value("people.amendment_bytes"));
-    hosted_agent_bounds(&mut start.deployment);
+    deployment.temper_over("forge.client.op_bytes", CARD_REPORT);
+    deployment.jig_over("people.amendment_bytes", stock.jig_value("people.amendment_bytes"));
+    hosted_agent_bounds(deployment);
+    deployment.document["application"]["clients"]["listener"]["socket"] = SERVICE.into();
+    deployment["engine"]["clients"]["provider"] =
+        serde_json::json!({"key":"provider.key", "clients":[], "addresses":[1]});
+    deployment["world_settings"]["page"] =
+        "<!doctype html><html><head><title>temper</title></head><body><div id=\"app\"></div></body></html>".into();
+}
+
+/// Own story A's start with a box's bounds, its listener and optional model scripts.
+pub fn start(scripts: Option<&[u8]>) -> Result<Start, String> {
+    let mut start = stories::A.start_at(SEED, WALL, FORGE.parse().expect("fixed forge address"));
+    deployment(&mut start.deployment);
     // The owned preparation's default person, on the composition's same forge.
     start.fakes.peer.setup_mut().account(b"owner", false, b"");
-    start.deployment.document["application"]["clients"]["listener"]["socket"] = SERVICE.into();
-    start.deployment["engine"]["clients"]["provider"] =
-        serde_json::json!({"key":"provider.key", "clients":[], "addresses":[1]});
-    // The native host draws the client; the served mount carries its page facts.
-    start.deployment["world_settings"]["page"] =
-        "<!doctype html><html><head><title>temper</title></head><body><div id=\"app\"></div></body></html>".into();
     let document = llm::Document::decode_with_scripts(stories::A.llm, scripts).map_err(|why| format!("{why:?}"))?;
     let mut configuration = llm::configuration(&document, documents::KEY, documents::seeds(SEED).llm);
     // The box's issuer and first added model key use the same seed. Keep the
@@ -147,25 +152,37 @@ pub(crate) fn files() -> temper_service::settings::Files {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::OnceLock;
+
+    // Story A's deployment, read once per process; each test starts the walk's from a copy.
+    fn story() -> &'static documents::Configuration {
+        static STORY: OnceLock<documents::Configuration> = OnceLock::new();
+        STORY.get_or_init(|| stories::A.configuration())
+    }
+    fn walk() -> documents::Configuration {
+        let mut walk = story().clone();
+        deployment(&mut walk);
+        walk
+    }
 
     #[test]
     fn only_the_walk_opts_into_the_provider_and_served_mount() {
-        let walk = start(None).expect("walk start");
+        let walk = walk();
         assert_eq!(
-            walk.deployment["engine"]["clients"]["provider"],
+            walk["engine"]["clients"]["provider"],
             serde_json::json!({"key":"provider.key", "clients":[], "addresses":[1]})
         );
-        assert!(walk.deployment["world_settings"]["page"].is_string());
-        let story = stories::A.start(SEED, WALL);
-        assert!(story.deployment["engine"]["clients"]["provider"].is_null());
-        assert!(story.deployment["world_settings"]["page"].is_null());
+        assert!(walk["world_settings"]["page"].is_string());
+        let story = story();
+        assert!(story["engine"]["clients"]["provider"].is_null());
+        assert!(story["world_settings"]["page"].is_null());
     }
 
     #[test]
     fn walks_admit_draft_goals_and_chat_cards_but_story_a_keeps_its_bounds() {
-        let walk = start(None).expect("walk start");
-        let stock = documents::Configuration::stock(walk.deployment.document.clone());
-        let walk_engine = documents::settings::configuration(&walk.deployment);
+        let walk = walk();
+        let stock = documents::Configuration::stock(walk.document.clone());
+        let walk_engine = documents::settings::configuration(&walk);
         assert_eq!(u64::from(walk_engine.limits.core.tasks.spec_bytes), stock.jig_value("tasks.spec_bytes"));
         assert_eq!(walk_engine.limits.core.tasks.result_bytes, CARD_REPORT);
         assert_eq!(u64::from(walk_engine.limits.core.tasks.delegates), CARD_DELEGATES);
@@ -173,8 +190,7 @@ mod tests {
             u64::from(walk_engine.limits.core.people.amendment_bytes),
             stock.jig_value("people.amendment_bytes")
         );
-        let story = stories::A.start(SEED, WALL);
-        let story_engine = documents::settings::configuration(&story.deployment);
+        let story_engine = documents::settings::configuration(story());
         assert_eq!(story_engine.limits.core.tasks.spec_bytes, 2048);
         assert_eq!(story_engine.limits.core.people.amendment_bytes, 2048);
     }

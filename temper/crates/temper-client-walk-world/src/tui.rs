@@ -9,11 +9,19 @@ use skein_lib::{Env, Queue, Secret, Time, Wall};
 use skein_ui_screen::Frame;
 use skein_ui_screen_terminal::Key;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 use temper_client_shell_tui::{
-    host::{Host, Report, Settings, Start},
-    limits,
+    host::{Host, Report, Start},
+    limits::Checked,
 };
 use temper_client_tui::{Note, Origin};
+
+/// The shipped terminal's bounds and English words, checked once per process: each terminal and
+/// connection of a walk reads the same ones.
+fn stock() -> &'static Checked {
+    static STOCK: OnceLock<Checked> = OnceLock::new();
+    STOCK.get_or_init(Checked::stock)
+}
 
 /// The native transport, owned and scheduled as a process of the world.
 pub struct Connection {
@@ -31,7 +39,7 @@ pub struct Connection {
 }
 impl Connection {
     pub(crate) fn new() -> Self {
-        let native = limits::tui().native;
+        let native = stock().limits().native;
         let operations = io::operations(&native.io).expect("native io operations");
         Self {
             transport: Transport::new(
@@ -148,18 +156,20 @@ pub struct Terminal {
     record_bytes: usize,
     browsed: Option<Box<[u8]>>,
     pub(crate) closed: bool,
+    reports: u64,
 }
 impl Terminal {
     pub(crate) fn new(at: usize, held: Held, seed: u64, now: Time, wall: Wall) -> Self {
-        let limits = limits::tui();
-        let record_bytes = skein_lib::usize_of(limits.native.connections.body_bytes);
+        let checked = stock().clone();
+        let record_bytes = skein_lib::usize_of(checked.limits().native.connections.body_bytes);
         Self {
-            host: Host::new(&Settings { limits, download_directory: held.files.is_some() }, seed, now, wall),
+            host: Host::with_checked(checked, held.files.is_some(), seed, now, wall),
             at,
             held,
             record_bytes,
             browsed: None,
             closed: false,
+            reports: 0,
         }
     }
     pub(crate) fn start(&mut self, connection: &mut Connection) -> Result<bool, Failed> {
@@ -191,6 +201,11 @@ impl Terminal {
             connection,
         )
     }
+    /// The reports the host has been given. The shipped run draws only as it hears one, so the
+    /// frame is the same until this changes.
+    pub(crate) const fn reports(&self) -> u64 {
+        self.reports
+    }
     pub fn frame(&mut self) -> &Frame {
         self.host.frame()
     }
@@ -213,6 +228,7 @@ impl Terminal {
         if self.closed { Err(Failed::Closed) } else { Ok(()) }
     }
     pub(crate) fn report(&mut self, report: Report, connection: &mut Connection) -> Result<bool, Failed> {
+        self.reports = self.reports.wrapping_add(1);
         let mut reports = Queue::uncapped();
         reports.push(report);
         let mut pending = false;
