@@ -115,6 +115,28 @@ declared in `temper-engine-service-vocabulary`, upstream first:
   `Service::owner_sets`, called before `adopt_store`, is the test seam
   in `temper-service` and `temper-engine-service-component`: it replaces
   the sets for the next open. Production keeps the binary's sets.
+- **And the binary's schemas, prepared once a process:**
+  `temper_engine_service::store::prepare_schemas` prepares, through
+  skein's `schema::prepare` (`skein/docs/design/data/codec/run-time.md`, 1.4), the
+  `current` text of each family of `OWNER_SETS`, in the sets' order,
+  then jig's wires' (`jig_protocol_worker_wire::TEXTS`) and
+  `temper-worker-wire`'s: the three this table lacks, `jig-worker-wire`,
+  `smith-pieces` and `smith-charter`, join one slice with the store's.
+  Every engine shape prepares it once a process and hands it in the
+  engine's settings, `settings::Engine`'s `schemas`, beside its build
+  name and like it not read from the deployment document: the engine's shell
+  and the box's serve at their start, the playground's composition
+  once a process (`programs::prepared_schemas`), shared by the worlds
+  that compose it, and each of temper's test kits once a process for
+  every service it builds. The engine hands it to its store before it
+  opens (jig's `Store::prepared_schemas`,
+  `jig/docs/design/protocol/store/opening-owners.md`, 1) and to its
+  workers' host and wires (`jig/docs/design/protocol/channel/layouts.md`, 7); a worker's start
+  (`worker_settings::prepare`) takes the wires' texts so from its shell,
+  the worker's service naming no engine crate. A test that opens a store
+  hands it its kit's slice. Nothing a start checks is skipped: the sets'
+  admission, the roots, the written entries and every limit run as with
+  none, and a start given none parses as it did.
 - **`versions` prints the same levels:**
   `jig_protocol_store::levels(&OWNER_SETS)` supplies `level skein 0`,
   `level smith 0`, `level jig 6` and `level temper 14`
@@ -265,14 +287,18 @@ start afresh. Staging is made again at dev's build for each drill
 - **The deployed layouts are guarded.** A focused test holds every
   family the production owner sets declare (2), and the client's kept
   records (jig's `client/domain/view-state.md`), against the texts of
-  each build whose layouts dev.fabrig.ai's store holds:
+  each build whose layouts dev.fabrig.ai's store holds. The test and the
+  builds' texts sit in the codecs' sweeps' package, whose dependencies
+  are their inputs alone (`../testing/README.md`, 5; skein's
+  `data/codec/golden.md`, 1, *memory*), so the gate runs the guard
+  when a family's text, a set, the registry or a kept build changes:
   - **The builds:** `3d1c717d379e`, the floor's bridge, at whose layouts
     F0 settled every value (`../draft/archive/store-floor.md`, 2);
     `13efa77461`, a build dev.fabrig.ai ran, whose layouts its store may
     still hold; and `050b8fe3d20e`, the build dev.fabrig.ai runs since
     2026-12-07. Each build's texts are
     kept verbatim, as `git show` gives them at that commit, under
-    `temper/tests/codecs/deployed/<build>/`, one file per family named
+    `temper/tests/codec-sweeps/deployed/<build>/`, one file per family named
     `<family>-v<version>.schema` from its `family` line. The current texts
     for jig's and temper's secrets are both named `secrets-v1.schema`:
     `jig/crates/jig-protocol-store-families/schema/secrets-v1.schema` and
@@ -294,8 +320,8 @@ start afresh. Staging is made again at dev's build for each drill
     comments may change and a declaration no row is read by may go; a
     family whose version moved passes where the guard names that move
     with the section designing how dev.fabrig.ai's store gets there: the
-    openings' family, 1 to 2, whose rows of 1 are read by their head
-    alone and cleared at the next start (jig's
+    openings' family, 1 or 2 to 3, whose rows of 1 and 2 are read by their
+    head alone and cleared at the next start (jig's
     `protocol/store/records.md`, 3, *The workers' openings*).
   - **Inventory:** each family the sets declare is kept at each build,
     or is new since it; a family that was stored at a build and is

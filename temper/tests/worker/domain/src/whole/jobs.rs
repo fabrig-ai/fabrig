@@ -360,6 +360,7 @@ impl World {
                     }
                     git::Op::Keep { .. } | git::Op::Store { .. }
                     | git::Op::Clone { .. }
+                    | git::Op::CopyBase { .. }
                     | git::Op::Reds { .. }
                     | git::Op::Reset { .. }
                     | git::Op::Pack { .. }
@@ -367,7 +368,6 @@ impl World {
                     | git::Op::Fetch { .. }
                     | git::Op::Counts { .. }
                     | git::Op::CheckOut { .. }
-                    | git::Op::Look { .. }
                     | git::Op::DiffPaths { .. }
                     | git::Op::Replay { .. }
                     | git::Op::FinishHook { .. }
@@ -457,7 +457,8 @@ impl World {
             | Request::AgentSignalled { .. }
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
-            | Request::Unprepared { .. } | Request::FenceRefused { .. }
+            | Request::Unprepared { .. }
+            | Request::CopyFailed { .. } | Request::FenceRefused { .. }
             // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
             | Request::Link(host::LinkUp::Paused { .. } | host::LinkUp::Draining) => {}
             Request::Abandon => panic!("unexpected stop bound"),

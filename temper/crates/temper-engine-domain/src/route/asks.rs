@@ -105,6 +105,7 @@ pub(super) fn connector_ask(
                 if let Some(child) = first {
                     super::publication::made(domain, env, decision, task, child);
                     super::flake_trials::made(domain, env, decision, task, child);
+                    super::warm_jobs::made(domain, task, step, child);
                 }
             }
             step_made(domain, env, decision, (task, step), first, &tasks, &questions);
@@ -142,6 +143,11 @@ pub(super) fn connector_ask(
                     ));
                     return;
                 }
+            }
+            if connector == domain.config.forge_connector
+                && super::warm_jobs::step_refused(domain, env, task, step, &why, pending)
+            {
+                return;
             }
             step_refused(domain, env, connector, (task, step), offer, why);
             if connector == domain.config.forge_connector {
@@ -207,6 +213,7 @@ pub(super) fn connector_ask(
         Ask::Procedures(procedures::Ask::Restored { context }) => {
             if connector == domain.config.forge_connector {
                 super::flake_trials::restored(domain, &context);
+                super::warm_jobs::restored(domain, env, &context);
                 procedure_phase(domain, env, decision, context);
             }
         }
@@ -423,6 +430,7 @@ pub(super) fn connector_ask(
             if connector == domain.config.forge_connector {
                 domain.landing.refused(number, why);
                 super::flake_trials::refused(domain, number);
+                super::warm_jobs::repair_refused(domain, env, number, why);
             }
             if connector == domain.config.forge_connector
                 && let Some(task) = repair
@@ -854,6 +862,8 @@ fn start(
         forge_route::start_tier_step(domain, env, context);
     } else if connector == domain.config.forge_connector && code == forge::FLAKE_TRIALS_CODE {
         super::flake_trials::start(domain, env, decision, context, step);
+    } else if connector == domain.config.forge_connector && code == forge::WARM_CODE {
+        super::warm_jobs::start(domain, env, context, step);
     } else if connector == domain.config.forge_connector && code == forge::PUBLISH_WAYS_CODE {
         super::publication::start(domain, env, decision, context, step);
     } else {

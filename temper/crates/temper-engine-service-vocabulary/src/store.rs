@@ -5,6 +5,7 @@ pub mod route;
 mod task;
 mod unreadable;
 mod window;
+use alloc::boxed::Box;
 use jig_protocol_store as protocol;
 use protocol::host::{check_read_page, max_whole};
 use skein_lib::{List, Token};
@@ -44,8 +45,8 @@ pub struct Wire {
 /// The engine's worker wire names and layouts in statement order.
 #[must_use]
 pub fn wires() -> List<Wire> {
-    let jig = jig_protocol_worker_wire::spoken();
-    let temper = temper_protocol_worker_wire::spoken();
+    let jig = jig_protocol_worker_wire::spoken(&[]);
+    let temper = temper_protocol_worker_wire::spoken(&[]);
     let mut wires = List::with_capacity(jig.len().checked_add(1).expect("one more wire"));
     for wire in &jig {
         wires.push(Wire { name: wire.name, layout: wire.layout }).expect("one slot per wire");
@@ -58,6 +59,23 @@ pub fn wires() -> List<Wire> {
 pub const OWNER_SETS: protocol::OwnerSets = protocol::OwnerSets {
     sets: &[protocol::SKEIN_SET, protocol::SMITH_SET, jig_protocol_accounts::JIG_SET, temper_protocol_store::OWNER_SET],
 };
+
+/// Prepare the binary's owner texts, then its worker wires, in first-seen order (protocol/floor.md, 3).
+#[must_use]
+pub fn prepare_schemas() -> Box<[skein_codec::schema::Schema]> {
+    let mut texts = List::uncapped();
+    for set in OWNER_SETS.sets {
+        for family in set.families {
+            texts.push(family.current).expect("the binary's texts fit a u32 count");
+        }
+    }
+    for text in jig_protocol_worker_wire::TEXTS {
+        texts.push(text).expect("the binary's texts fit a u32 count");
+    }
+    texts.push(temper_protocol_worker_wire::wire::TEXT).expect("the binary's texts fit a u32 count");
+    skein_codec::schema::prepare(texts.as_slice())
+}
+
 // Widen each version while the static wire row is evaluated.
 const fn wire_version(version: u16) -> u32 {
     let [low, high] = version.to_le_bytes();
@@ -242,8 +260,9 @@ mod sizing_tests {
 
     #[test]
     fn the_display_table_lists_spoken_names_and_layouts_in_order() {
-        let jig = jig_protocol_worker_wire::spoken();
-        let application = temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS).unwrap();
+        let jig = jig_protocol_worker_wire::spoken(&[]);
+        let application =
+            temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS, &[]).unwrap();
         let table = super::wires();
         let mut entries = table.iter();
         for spoken in jig.iter().chain(&application.spoken) {
@@ -257,8 +276,8 @@ mod sizing_tests {
     fn the_kept_table_lists_frozen_versions_then_the_contract() {
         use temper_engine_smith::wire as contract;
 
-        let jig = jig_protocol_worker_wire::spoken();
-        let temper = temper_protocol_worker_wire::spoken();
+        let jig = jig_protocol_worker_wire::spoken(&[]);
+        let temper = temper_protocol_worker_wire::spoken(&[]);
         let mut kept = super::WIRES.iter();
         for spoken in jig.iter().chain([&temper]) {
             let entry = kept.next().expect("a kept version for each worker wire");

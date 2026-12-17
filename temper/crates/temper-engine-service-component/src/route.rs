@@ -446,6 +446,7 @@ fn worker_delivery(engine: &mut Engine, delivery: root::Delivery) {
         | root::Delivery::Procedure { .. }
         | root::Delivery::Application { .. }
         | root::Delivery::Forges { .. }
+        | root::Delivery::Bases { .. }
         | root::Delivery::ForgeDocument { .. }
         | root::Delivery::Trials { .. }
         | root::Delivery::Ways { .. }

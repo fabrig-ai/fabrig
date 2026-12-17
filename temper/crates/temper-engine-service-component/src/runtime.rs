@@ -124,6 +124,7 @@ impl engine::Engine {
             playground: playground_config(settings.demo.as_ref(), settings.limits.setup.deadline),
         };
         let mut store = store::Store::new(&limits, &store_checked, &config.core.settings.models, seeds);
+        store.prepared_schemas(settings.schemas);
         store.install_on_open = settings.store_limits.is_some().then_some(());
         let providers_path = settings
             .directories

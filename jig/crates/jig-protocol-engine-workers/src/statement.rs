@@ -6,6 +6,7 @@ use jig_protocol_worker_wire::{
     layouts::{Gap, Peer, Plans, Theirs},
 };
 use skein_channel::{Kind, Role, Term};
+use skein_codec::schema::Schema;
 use skein_lib::{Decimal, List, bytes};
 
 /// A wire as the worker stated it.
@@ -41,8 +42,9 @@ pub fn judge(
     room: u32,
     limits: &wire::v22::Limits,
     statement: &Statement,
+    prepared: &'static [Schema],
 ) -> Result<List<Box<str>>, Unfit> {
-    let mut plans = match plans(spoken, roots, &List::uncapped()) {
+    let mut plans = match plans(spoken, roots, &List::uncapped(), prepared) {
         Ok(plans) => plans,
         Err(text) => return Err(Unfit::Wires(text)),
     };
@@ -65,8 +67,9 @@ pub fn gaps(
     roots: &List<Root>,
     limits: &wire::v22::Limits,
     stated: &List<Stated>,
+    prepared: &'static [Schema],
 ) -> Result<List<Gap>, Unfit> {
-    let mut plans = match plans(spoken, roots, &List::uncapped()) {
+    let mut plans = match plans(spoken, roots, &List::uncapped(), prepared) {
         Ok(plans) => plans,
         Err(text) => return Err(Unfit::Wires(text)),
     };
@@ -80,6 +83,7 @@ pub(crate) fn plans(
     spoken: &List<Spoken>,
     roots: &List<Root>,
     application: &List<wire::Written>,
+    prepared: &'static [Schema],
 ) -> Result<Plans, Box<[u8]>> {
     let mut texts = List::with_capacity(spoken.len());
     for wire in spoken {
@@ -89,7 +93,7 @@ pub(crate) fn plans(
     for entry in application {
         written.push(*entry).expect("uncapped written entries");
     }
-    Plans::with_written(texts.as_slice(), roots, &written)
+    Plans::with_written(texts.as_slice(), roots, &written, prepared)
 }
 
 pub(crate) struct Fitted {

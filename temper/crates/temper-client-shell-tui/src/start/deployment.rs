@@ -95,7 +95,7 @@ fn last_store(
     for component in [directory.join("at"), other.parent()?.to_path_buf(), other.clone()] {
         files.private_root(&component, user).ok()?;
     }
-    let max = super::limits::tui().native.connections.body_bytes;
+    let max = temper_client_shell_terminal::limits::native().connections.body_bytes;
     files.read_private(&other.join("store"), max, user)
 }
 

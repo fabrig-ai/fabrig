@@ -2730,6 +2730,8 @@ impl World {
                 | top::Request::Decided { .. }
                 | top::Request::StatusRun { .. }
                 | top::Request::TierRun { .. }
+                | top::Request::WarmJob(_)
+                | top::Request::MarkedBases
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }

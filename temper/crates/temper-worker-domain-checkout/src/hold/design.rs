@@ -95,7 +95,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -134,7 +133,6 @@ pub(super) fn pushed(
         | Done::Results { .. }
         | Done::Paths { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
@@ -165,7 +163,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -200,7 +197,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -232,7 +228,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Merged
             | Done::Conflicted { .. }
             | Done::Succeeded
@@ -258,7 +253,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -285,7 +279,6 @@ pub(super) fn pushed(
             | Done::Results { .. }
             | Done::Paths { .. }
             | Done::ParentUnreachable { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -332,8 +325,7 @@ pub(super) fn pushed(
                 }
                 Step::Push
             }
-            Done::Looked { .. }
-            | Done::Message { .. }
+            Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
             | Done::FinishHook { .. }
@@ -412,7 +404,8 @@ fn run(
             at,
             commit: head,
             clean: true,
-            keep_ignored: false,
+            keep_ignored: super::keeps_ignored(holding, delivery.repository),
+            copied_index: false,
             identity: spec.identity,
             account: spec.account,
         },

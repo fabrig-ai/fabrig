@@ -25,8 +25,7 @@ rerere.enabled=false
 merge.conflictStyle=merge
 -c
 submodule.recurse=false
---git-dir=workspaces/1/absent/.git
-config
---local
---get
-remote.origin.url
+--git-dir=gitdirs/1/copied
+--work-tree=workspaces/1/copied
+status
+--porcelain

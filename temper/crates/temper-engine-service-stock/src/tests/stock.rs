@@ -89,7 +89,9 @@ fn stock_items_stay_within_the_stock_numbers() {
 #[test]
 fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
     use jig_domain_authority::Executor;
-    use temper_engine_domain_forge::{FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, TRIAL_KIND, WRITE_KIND};
+    use temper_engine_domain_forge::{
+        FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, TRIAL_KIND, WARM_CODE, WARM_KIND, WRITE_KIND,
+    };
 
     let mut engine = engine(&generated());
     let defaults = crate::stock::Given::Stock.defaults(&engine.llm, engine.limits.core.tasks.result_bytes).unwrap();
@@ -103,6 +105,8 @@ fn stock_brings_copy_chat_written_change_and_flake_trial_executors() {
         Executor::Job(8),       // Publish its files.
         Executor::Procedure(FLAKE_TRIALS_CODE),
         Executor::Job(TRIAL_KIND),
+        Executor::Procedure(WARM_CODE),
+        Executor::Job(WARM_KIND),
     ];
     assert_eq!(defaults.brought.as_ref(), &expected);
     for executor in &expected {
@@ -168,7 +172,8 @@ fn stock_chat_follows_the_implementers_capabilities_and_keeps_its_own_models_and
 fn stock_project_authority_keeps_its_tools_and_delegation() {
     use jig_domain_authority::Executor;
     use temper_engine_domain_forge::{
-        FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, PREPARE_KIND, TRIAL_KIND, WRITE_KIND,
+        FINISH_KIND, FLAKE_TRIALS_CODE, HEAD_KIND, LAND_KIND, PREPARE_KIND, TRIAL_KIND, WARM_CODE, WARM_KIND,
+        WRITE_KIND,
     };
     let engine = single_engine();
     let defaults = crate::stock::with_models(engine.llm.models.clone(), engine.limits.core.tasks.result_bytes);
@@ -203,6 +208,8 @@ fn stock_project_authority_keeps_its_tools_and_delegation() {
         Executor::Job(8),
         Executor::Procedure(FLAKE_TRIALS_CODE),
         Executor::Job(TRIAL_KIND),
+        Executor::Procedure(WARM_CODE),
+        Executor::Job(WARM_KIND),
         Executor::Role(0),
         Executor::Role(1),
         Executor::Role(2),

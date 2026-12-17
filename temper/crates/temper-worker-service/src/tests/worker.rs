@@ -9,10 +9,10 @@ fn the_link_s_credential_names_temper_s_wire() {
     let files = fixtures::worker_files();
     let secret = files.contents(&settings.jig.secret).unwrap();
     let payload = worker_settings::payload_limits(&fixtures::worker_limits()).unwrap();
-    let wires = worker_settings::wires(&payload).unwrap();
+    let wires = worker_settings::wires(&payload, &[]).unwrap();
     let credential = worker_settings::credential(&settings, secret, wires.application);
     assert_eq!(credential.application.spoken.len(), 1);
-    assert_eq!(credential.application.spoken.get(0), Some(&temper_protocol_worker_wire::spoken()));
+    assert_eq!(credential.application.spoken.get(0), Some(&temper_protocol_worker_wire::spoken(&[])));
     assert_eq!(credential.secret.expose(), b"worker-secret-value");
     assert_eq!(credential.name.as_ref(), b"worker-a");
 }
@@ -23,7 +23,7 @@ fn the_worker_sizes_each_part_from_its_payload_codec() {
     settings.jig.graces.drain_grace = Duration::from_millis(73);
     let agent = fixtures::worker_agent();
     let limits = fixtures::worker_limits();
-    let prepared = worker_settings::prepare(&settings, &agent, &limits).unwrap();
+    let prepared = worker_settings::prepare(&settings, &agent, &limits, &[]).unwrap();
     assert_eq!(prepared.root.host.slots, 1);
     assert_eq!(prepared.root.drain, settings.jig.graces.drain);
     assert_eq!(prepared.root.drain_grace, settings.jig.graces.drain_grace);
@@ -658,7 +658,7 @@ fn worker_preparation_refuses_a_program_path_past_capacity() {
         path: Box::new([b'/'; PROGRAM_PATH_BYTES + 1]),
         directory: Box::new([b'/'; PROGRAM_PATH_BYTES]),
     }]);
-    worker_settings::prepare(&settings, &agent, &limits).unwrap_err();
+    worker_settings::prepare(&settings, &agent, &limits, &[]).unwrap_err();
 }
 
 #[test]
@@ -978,9 +978,14 @@ fn linked_is_emitted_after_ready_at_each_opening() {
     assert_eq!(stand.worker.notes().pop(), Some(expected));
     assert!(stand.worker.notes().is_empty());
     let owner = Token::new(
-        worker_settings::prepare(&fixtures::worker_settings(), &fixtures::worker_agent(), &fixtures::worker_limits())
-            .unwrap()
-            .prefix,
+        worker_settings::prepare(
+            &fixtures::worker_settings(),
+            &fixtures::worker_agent(),
+            &fixtures::worker_limits(),
+            &[],
+        )
+        .unwrap()
+        .prefix,
     );
     stand.worker.up(fixtures::NOW, io::Event::Closed { owner });
     assert_eq!(stand.worker.notes().pop(), Some(lost_note(link::Loss::Closed(skein_channel::Closed::Stream))));
@@ -1052,8 +1057,15 @@ fn refusals_are_notes_and_leave_later_dials_intact() {
 
 pub(super) fn alone_service() -> crate::worker_alone::Service {
     let part = fixtures::part(&fixtures::worker_alone_document());
-    crate::startup::worker_alone(part, &fixtures::files(), &fixtures::startup_agent(), fixtures::worker_runtime(), 7)
-        .expect("worker alone prepared")
+    crate::startup::worker_alone(
+        part,
+        &fixtures::files(),
+        &fixtures::startup_agent(),
+        fixtures::worker_runtime(),
+        7,
+        &[],
+    )
+    .expect("worker alone prepared")
 }
 
 #[test]
@@ -1078,9 +1090,14 @@ fn settle_worker_service(linked: bool) {
     let mut service = alone_service();
     let mut stand = socket_stand();
     let link_owner = Token::new(
-        worker_settings::prepare(&fixtures::worker_settings(), &fixtures::worker_agent(), &fixtures::worker_limits())
-            .unwrap()
-            .prefix,
+        worker_settings::prepare(
+            &fixtures::worker_settings(),
+            &fixtures::worker_agent(),
+            &fixtures::worker_limits(),
+            &[],
+        )
+        .unwrap()
+        .prefix,
     );
     if linked {
         LinkPeer::new().open(&mut stand.worker);
@@ -1242,7 +1259,7 @@ fn worker_preparation_accepts_large_representable_io_edges() {
     let mut settings = fixtures::worker_settings();
     settings.jig.limits.as_mut().expect("checked worker limits").io.sockets = (1 << 24_u32) - 1;
     settings.jig.limits.as_mut().expect("checked worker limits").io.sends = u32::MAX;
-    worker_settings::prepare(&settings, &fixtures::worker_agent(), &fixtures::worker_limits()).unwrap();
+    worker_settings::prepare(&settings, &fixtures::worker_agent(), &fixtures::worker_limits(), &[]).unwrap();
 }
 
 #[test]
@@ -1255,8 +1272,8 @@ fn worker_preparation_refuses_unusable_io_and_overflowing_operation_counts() {
         io::Limits { sockets: u32::MAX, ..stock },
     ] {
         settings.jig.limits.as_mut().expect("checked worker limits").io = io;
-        let refused =
-            worker_settings::prepare(&settings, &fixtures::worker_agent(), &fixtures::worker_limits()).unwrap_err();
+        let refused = worker_settings::prepare(&settings, &fixtures::worker_agent(), &fixtures::worker_limits(), &[])
+            .unwrap_err();
         assert_eq!(refused.problems.len(), 1);
         let problem = refused.problems.get(0).unwrap();
         assert_eq!(problem.what, jig_protocol_config::What::Bound);

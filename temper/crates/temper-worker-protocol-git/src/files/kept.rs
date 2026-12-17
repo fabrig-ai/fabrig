@@ -494,7 +494,7 @@ impl Layout {
                 };
                 self.phase = if self.name.is_empty() {
                     Read::CloseTree
-                } else if dirs.keep || contains(&dirs.marks, &self.name) {
+                } else if contains(&dirs.marks, &self.name) {
                     Read::ListTree
                 } else {
                     Read::Move

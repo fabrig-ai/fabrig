@@ -225,7 +225,7 @@ impl Place {
             }
             PlacePhase::Write { dir, file } => {
                 let dir = *dir;
-                match file.complete(result, stop) {
+                match file.complete(result, dir, stop) {
                     Action::Run(op) => Action::Run(op),
                     Action::Operation(next) => self.close(dir, next != Next::End(git::Done::Succeeded)),
                     Action::Layout(_) | Action::BasesReady(_) | Action::Swept { .. } | Action::Closed => {

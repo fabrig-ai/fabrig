@@ -85,6 +85,7 @@ skein-oauth-accounts.workspace = true
 skein-scratch.workspace = true
 skein-shell.workspace = true
 skein-world.workspace = true
+skein-heap.workspace = true
 smith-channel.workspace = true
 smith-domain-run.workspace = true
 smith-charter.workspace = true

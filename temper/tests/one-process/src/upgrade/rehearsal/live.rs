@@ -88,9 +88,9 @@ fn local_opening(engine: &service::settings::Engine, at: Wall) -> WorkerOpening 
     let schema = worker_wire::schema(&codec).expect("fixture worker channel table");
     WorkerOpening {
         worker: "local".into(),
-        wires: worker_wire::spoken()
+        wires: worker_wire::spoken(&[])
             .iter()
-            .chain(&[temper_protocol_worker_wire::spoken()])
+            .chain(&[temper_protocol_worker_wire::spoken(&[])])
             .map(|wire| {
                 let mut layout = wire.layout;
                 if wire.name == "smith-pieces" {

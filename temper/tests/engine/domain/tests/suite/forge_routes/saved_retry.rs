@@ -246,6 +246,7 @@ impl Workspace {
             documents,
             files: None,
             rerun: None,
+            bases: false,
             key: run.workstream.to_be_bytes().into(),
             repositories: Box::new([checkout::Repository {
                 copy: copy.is_some(),

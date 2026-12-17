@@ -60,10 +60,10 @@ fn a_prepared_link_opens_as_a_new_link() {
     use jig_protocol_worker_wire as wire;
     let table = wire::schema(&fixtures::codec()).expect("table");
     let mut prepared =
-        crate::Component::with_schema(&fixtures::LIMITS, wire::spoken(), fixtures::credential(), 1, table)
+        crate::Component::with_schema(&fixtures::LIMITS, wire::spoken(&[]), fixtures::credential(), 1, table)
             .expect("prepared link");
     let mut new =
-        crate::Component::new(&fixtures::LIMITS, wire::spoken(), fixtures::credential(), 1).expect("new link");
+        crate::Component::new(&fixtures::LIMITS, wire::spoken(&[]), fixtures::credential(), 1).expect("new link");
     assert_eq!(opening(&mut prepared), opening(&mut new));
 }
 
@@ -74,7 +74,7 @@ fn a_prepared_link_refuses_an_invalid_table() {
     table.kinds.get_mut(0).expect("first kind").largest = u32::MAX;
     assert!(!crate::valid_with_schema(&fixtures::LIMITS, &table));
     assert_eq!(
-        crate::Component::with_schema(&fixtures::LIMITS, wire::spoken(), fixtures::credential(), 1, table).err(),
+        crate::Component::with_schema(&fixtures::LIMITS, wire::spoken(&[]), fixtures::credential(), 1, table).err(),
         Some(crate::Unusable::Limits),
     );
 }
@@ -86,7 +86,7 @@ fn a_link_rejects_a_root_of_an_unspoken_wire_or_missing_declaration() {
         let mut credential = fixtures::credential();
         credential.application.roots.push(Root { carried: Carried::Items, wire: name, declaration }).expect("one root");
         assert_eq!(
-            crate::Component::new(&fixtures::LIMITS, wire::spoken(), credential, 1).err(),
+            crate::Component::new(&fixtures::LIMITS, wire::spoken(&[]), credential, 1).err(),
             Some(crate::Unusable::Application),
         );
     }

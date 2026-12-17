@@ -92,7 +92,7 @@ impl Line {
         }
     }
 
-    pub(super) fn deadline(&self) -> Option<Time> {
+    pub(crate) fn deadline(&self) -> Option<Time> {
         let mut due = None;
         for (_, place) in &self.places {
             due = skein_lib::earliest(due, Some(place.at));

@@ -623,6 +623,20 @@ pub fn decode_forges(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Forges> {
     Some(record)
 }
 
+/// Encode the deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+#[must_use]
+pub fn bases(record: &v1::Bases) -> Box<[u8]> {
+    record.encode(&v1::CEILINGS).expect("application value within ceilings")
+}
+
+/// Decode one complete worker bases document (temper/docs/design/domain/forge/warm-jobs.md, 7).
+#[must_use]
+pub fn decode_bases(bytes: &[u8], limits: &v1::Limits) -> Option<v1::Bases> {
+    let mut reader = Reader::new(bytes);
+    let record = v1::Bases::decode(limits, &mut reader).ok()?;
+    if reader.is_empty() { Some(record) } else { None }
+}
+
 /// Encode a party's dismissals (client/forge/records.md).
 #[must_use]
 pub fn dismissals(record: &v1::Dismissals) -> Box<[u8]> {

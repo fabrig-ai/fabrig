@@ -190,6 +190,22 @@ end.
   earliest; each emits at most 4 events up and 4 requests to io. The
   owner gives io its own tokens for the host's connections, keeping the
   host's token in each, as for the forge component.
+- **The plans apart from their transport:** the host is two components
+  wired together. `Runs` holds the plans and their rules: admission, each
+  run's deadline, the states, the draws and the items. `Sender` is their
+  transport: a send's connection, its waiting for a forge that is down
+  (`forgejo.md`, 1.4), a refusal's words and a GitHub App's signing.
+  `Runs` says each send up, `Out::Send { run, forge, send }`; the send
+  says whether it may be waited out, which holds only before the run's
+  first answer. `Runs` takes the final reply, `reply(run, reply)`, or
+  none when the send could not be made, which stops the run
+  `Unexpected`, and a forge's words, `said(run, words)`. A run that ends
+  with a send out says `Out::Cancel { run }`. `Sender` takes `Order`s
+  (`Add`, `Remove`, `Send`, `Cancel`, `Close`) and says `Heard`
+  (`Said`, `Replied`, `Closed`). `Host` routes the one to the other for
+  an owner that wants both in one; an owner with a transport of its own,
+  or a test, holds `Runs` alone and answers each send with a decoded
+  reply.
 
 | Down | Up |
 |---|---|
@@ -209,8 +225,8 @@ end.
   the forge's kind, or `Reachable { forge, installation, page }` (`forgejo.md`, 1.8, `github.md`, 1.9
   ). A forge has at most one writing run at once and one
   `Reachable` beside it: another of
-  either stops at once, `Busy`, and so does one past `runs`, which
-  counts both. A `Reconcile`'s `adopted` is checked by the owner first, by
+  either stops at once, `Busy`, and so does one past `runs` live runs,
+  which counts both. A `Reconcile`'s `adopted` is checked by the owner first, by
   `given::check_adopted`, a `Create`'s by `given::check_create`, and a
   `Copy`'s by `given::check_copy`: a plan that fails its check is the
   owner's bug, which the host asserts.
@@ -287,20 +303,21 @@ once at start, from the forges it holds then, and adds and removes
 forges as it makes and drops them. Its configuration compatibility
 check is `supports`: a forge must support the requested plan.
 
-- **One slot holds a run and its connection.** A run has at most one
-  connection open, and a run that has ended keeps its slot until its
-  connection has settled. A `Run` with no free slot stops at once,
-  `Busy`, before its plan starts, as one beside a live run of the same
-  kind on its forge does (4.3). An admitted run always finds room for
-  its connection: the host never waits for one or refuses one mid-run.
+- **At most `runs` runs and `runs` connections.** A run has at most one
+  send out, and the transport at most one connection per send. A `Run`
+  past `runs` live runs stops at once, `Busy`, before its plan starts, as
+  one beside a live run of the same kind on its forge does (4.3). A
+  connection outlives its run while it settles and keeps its room until
+  then; a send that finds no room waits in the transport for it, within
+  its run's deadline.
 - **The settling is bounded.** A connection closes once its reply is
   taken, over a link (../../net/link.md): TLS's `close_notify` goes first, and the
   link aborts what hasn't reached the socket within io's `close_timeout`.
   io then aborts a graceful close the peer has not finished within the
   same time; a run past its deadline (`Times.deadline`) aborts
-  its connection outright. An ended run's slot comes back within
-  twice `close_timeout` of its end, so a `Busy` for want of a slot is always
-  transient.
+  its connection outright. A settling connection's room comes back within
+  twice `close_timeout` of its reply, so a send waiting for room always
+  goes out.
 
 ## 5. Verification
 

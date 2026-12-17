@@ -1,5 +1,5 @@
 //! A git process reads and changes the fake machine through kernel operations.
-use crate::answer::{explicit_path, path};
+use crate::answer::path;
 use crate::{Answer, Checked, Refusal, Transport, answer, check};
 use skein_fake_checkout::{Checkout, Kind};
 use skein_io::kernel::{self as k, Complete, Done, Exit, Fd, Op, OpenHow, Submit};
@@ -139,9 +139,6 @@ impl<T: Transport> Git<T> {
                 | Command::CountObjects { .. }
                 | Command::Repack { .. }
                 | Command::MergeHistory { .. } => {}
-                Command::Origin { directory } => {
-                    jobs.push_back(Job::Scan(explicit_path(&checked.root, directory), None));
-                }
                 Command::Clone { directory, .. } | Command::Store { directory, .. } => {
                     jobs.push_back(Job::Scan(path(&checked.root, directory), None));
                 }
@@ -246,7 +243,7 @@ impl<T: Transport> Git<T> {
             Command::Base(_) | Command::Contents(_) | Command::TreeMerge(_) => {
                 unreachable!("not admitted by fake git")
             }
-            Command::Version | Command::Origin { .. } | Command::Clone { .. } | Command::Store { .. } => true,
+            Command::Version | Command::Clone { .. } | Command::Store { .. } => true,
             Command::Add if checked.private_index.is_some() => name == b"temper-index" || name == b"objects",
             Command::Clean | Command::Copy(CopyCommand::Clean) | Command::Add | Command::SnapshotReset { .. } => {
                 name == b"temper-index" || name == b"temper-conflicts"

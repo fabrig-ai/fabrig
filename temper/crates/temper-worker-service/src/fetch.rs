@@ -4,6 +4,7 @@ use jig_protocol_config::{self as config, Problems, What};
 use jig_protocol_worker_link as link;
 use jig_protocol_worker_wire::Figures;
 use skein_channel::{Lower, LowerEvent};
+use skein_codec::schema::Schema;
 use skein_io::{
     self as io,
     kernel::{Complete, Fd, Submit},
@@ -27,7 +28,12 @@ pub struct Fetch {
     stopping: bool,
 }
 impl Fetch {
-    pub fn new(worker: &settings::Worker, files: &settings::Files, seed: u64) -> Result<Self, Problems> {
+    pub fn new(
+        worker: &settings::Worker,
+        files: &settings::Files,
+        seed: u64,
+        schemas: &[Schema],
+    ) -> Result<Self, Problems> {
         let stock = config::stock();
         let own = worker_settings::Limits::shared(temper_service_core::limits::stock());
         let payload = worker_settings::payload_limits(&own).ok_or(worker_settings::problem(b"limits", What::Bound))?;
@@ -35,7 +41,8 @@ impl Fetch {
             .ok_or(worker_settings::problem(b"limits", What::Bound))?;
         let secret = files.contents(&worker.jig.secret).ok_or(worker_settings::problem(b"secret", What::Unreadable))?;
         let secret = secret.strip_suffix(b"\n").unwrap_or(secret);
-        let wires = worker_settings::wires(&payload).or(Err(worker_settings::problem(b"limits", What::Bound)))?;
+        let wires =
+            worker_settings::wires(&payload, schemas).or(Err(worker_settings::problem(b"limits", What::Bound)))?;
         let mut credential = worker_settings::credential(worker, secret, wires.application);
         credential.opening = jig_protocol_worker_wire::Opening::Figures;
         let link = link::Component::new(&limits, wires.jig, credential, seed)

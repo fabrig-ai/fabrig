@@ -90,6 +90,10 @@ impl ReachRuntime {
         builder.bind(b"HOME", &home);
         builder.bind(b"TMPDIR", &home);
         builder.bind(b"SMITH_REACH", b"1");
+        // Debian bash reads /etc/bash.bashrc at shell level 1 when it thinks
+        // a remote login started it; confined runs cannot read it, so each
+        // command would warn. An inherited level of 1 makes bash skip it.
+        builder.bind(b"SHLVL", b"1");
         let mut program_files = false;
         for grant in &start.grants {
             match grant.form {

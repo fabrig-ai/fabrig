@@ -64,7 +64,6 @@ pub(super) fn after(
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::Brings { .. }
@@ -118,7 +117,6 @@ pub(super) fn after_hook(
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::Brings { .. }

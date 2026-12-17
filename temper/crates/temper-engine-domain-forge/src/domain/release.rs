@@ -284,6 +284,8 @@ fn outputs(
             | Request::FollowRun { .. }
             | Request::CancelFollow { .. }
             | Request::TierRun { .. }
+            | Request::WarmJob(_)
+            | Request::MarkedBases
             | Request::FileRedFinding { .. }
             | Request::FileVerdict { .. }
             | Request::ReturnFinding(_)
@@ -634,6 +636,7 @@ fn names(d: &mut Domain, repository: Repository, groups: &mut Queue<Box<[Key]>>,
 }
 
 pub(super) fn retire(d: &mut Domain, repository: Repository, out: &mut Queue<Request>) {
+    super::warm::forget(d, repository, out);
     let mut keys = List::with_capacity(d.ci_news.len());
     for (key, _) in &d.ci_news {
         if let Some(row) = d.changes.get(&key.0)

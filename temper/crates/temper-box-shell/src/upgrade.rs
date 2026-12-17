@@ -110,6 +110,7 @@ fn prepare_with(directories: &Directories, host: &impl Host) -> Result<Prepared,
             &seeds,
             Some(accounts),
             &given,
+            engine::prepared_schemas(),
         )
         .map_err(|why| String::from_utf8_lossy(&service::startup::lines(&why)).into_owned())?;
         service.configure_forge_runtime(github, roots);

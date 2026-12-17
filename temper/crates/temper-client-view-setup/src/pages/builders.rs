@@ -7,6 +7,7 @@ use crate::{
 };
 use alloc::boxed::Box;
 use jig_client::{Outcome, contract as c};
+use skein_lib::{Wall, bytes::hex_digit};
 use skein_ui::{Builder, Role, Run, State, Style, phrases::Hole};
 use temper_client_domain::{
     Domain,
@@ -15,6 +16,7 @@ use temper_client_domain::{
         builders::{self, Read},
     },
 };
+use temper_client_protocol_wire::v1::WarmBase;
 
 pub fn main(b: &mut Builder, root: &Domain, w: &Words, bindings: &mut Bindings, project: u32, times: &mut Times) {
     settings::main(b);
@@ -79,6 +81,12 @@ fn workers(
     if deployment.cut {
         text(b, Role::Paragraph, &w.say(Word::BuildersCut, &[]), look::SETTINGS_FACTS);
     }
+    if let Some(page) = root.pages().builders()
+        && let Some(bases) = page.bases()
+        && bases.cut
+    {
+        text(b, Role::Paragraph, &w.say(Word::WorkerBasesCut, &[]), look::SETTINGS_FACTS);
+    }
     b.close();
     if owner(root) {
         add(b, root, deployment, w, bindings);
@@ -115,21 +123,7 @@ fn row(
         used => w.say(Word::WorkerRuns, &[Hole::Number(u64::from(used))]),
     };
     let digest = match worker.digest {
-        Some(digest) => {
-            let mut hex = skein_lib::Writer::new(8);
-            for byte in digest.iter().take(4) {
-                for nibble in [byte.checked_div(16).expect("nonzero divisor"), byte % 16] {
-                    let digit = if nibble < 10 {
-                        b'0'.checked_add(nibble)
-                    } else {
-                        b'a'.checked_add(nibble.saturating_sub(10))
-                    }
-                    .expect("hex digit fits");
-                    hex.put(&[digit]).expect("eight digest digits");
-                }
-            }
-            w.say(Word::WorkerDigest, &[Hole::Name(hex.finish())])
-        }
+        Some(digest) => w.say(Word::WorkerDigest, &[hex_prefix(&digest)]),
         None => w.say(Word::WorkerInBox, &[]),
     };
     let detail = crate::accounts::words::join(&[&places, " · ".as_bytes(), &runs, " · ".as_bytes(), &digest]);
@@ -158,6 +152,15 @@ fn row(
     }
     text(b, Role::Text, &when, look::SETTINGS_WHEN);
     b.close();
+    if let Some(page) = root.pages().builders()
+        && let Some(bases) = page.bases()
+    {
+        for base in &bases.bases {
+            if base.worker == worker.number {
+                base_line(b, base, w, times);
+            }
+        }
+    }
     if owner(root)
         && let Some(page) = root.pages().builders()
     {
@@ -181,6 +184,38 @@ fn row(
             refusal(b, w, outcome, &worker.name);
         }
     }
+    b.close();
+}
+fn hex_prefix(value: &[u8; 32]) -> Hole {
+    let mut hex = skein_lib::Writer::new(8);
+    for byte in value.iter().take(4) {
+        hex.put(&[hex_digit(byte >> 4_u8), hex_digit(byte % 16)]).expect("eight hexadecimal digits");
+    }
+    Hole::Name(hex.finish())
+}
+fn base_line(b: &mut Builder, base: &WarmBase, w: &Words, times: &mut Times) {
+    use temper_client_domain::forge::words::lossy;
+    let name = Hole::Name(lossy(&base.repository));
+    let line = match &base.head {
+        Some(head) => w.say(Word::WorkerBaseAt, &[name, hex_prefix(head)]),
+        None => w.say(Word::WorkerNoBase, &[name]),
+    };
+    let line = match &base.failure {
+        Some(failed) => {
+            let suffix = w.say(
+                Word::WorkerBaseFailed,
+                &[
+                    hex_prefix(&failed.head),
+                    Hole::Name(times.say(w, TimeForm::Clock, Wall::from_nanos(failed.at))),
+                    Hole::Name(lossy(&failed.words)),
+                ],
+            );
+            crate::accounts::words::join(&[&line, &suffix])
+        }
+        None => line,
+    };
+    b.open(if w.shell == Shell::Terminal { Role::Paragraph } else { Role::Slot });
+    text(b, Role::Text, &line, look::SETTINGS_DETAIL);
     b.close();
 }
 fn add(b: &mut Builder, root: &Domain, deployment: &c::Deployment, w: &Words, bindings: &mut Bindings) {

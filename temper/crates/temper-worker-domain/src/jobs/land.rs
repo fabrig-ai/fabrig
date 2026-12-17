@@ -264,7 +264,6 @@ pub(crate) fn git_done(domain: &mut Domain, env: &Env<Limits>, owner: Token, don
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::CommitMessages { .. }
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
@@ -312,6 +311,7 @@ fn fetched(
                 commit: tip,
                 clean: true,
                 keep_ignored: false,
+                copied_index: false,
                 identity: job.identity,
                 account: job.account,
             },

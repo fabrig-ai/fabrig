@@ -87,7 +87,7 @@ fn process_and_file_locks_stay_in_their_declared_modules() {
 fn the_dev_text_equals_the_deployed_layout_guards_copy() {
     let snapshot = snapshot();
     let fixtures = Path::new("temper/crates/temper-protocol-store/src/tests/fixtures");
-    let guard = Path::new("temper/tests/codecs/deployed");
+    let guard = Path::new("temper/tests/codec-sweeps/deployed");
     for (build, fixture) in
         [("13efa77461", "dev-store-v25.schema"), ("050b8fe3d20e", "dev-050b8fe3d20e-store-v25.schema")]
     {

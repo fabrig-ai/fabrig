@@ -90,31 +90,54 @@ fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() 
         }))
     );
 }
+/// One repository of the picker's page, as the Reachable plan hands it back.
+fn reached_row(id: u64, name: &[u8], private: bool) -> skein_forge_setup::reachable::Reached {
+    skein_forge_setup::reachable::Reached {
+        id,
+        owner_id: 10,
+        owner: b"acme".as_slice().into(),
+        name: name.into(),
+        private,
+    }
+}
+// What a picker page does on the forge (the admin's check, the token it lists with, the page and limit it asks,
+// the rows without push access it drops, `more` read before the drop) is skein's: skein-forge-setup's reachable
+// tests (with_no_admin_token_the_api_token_reads_the_cap_then_one_page,
+// a_row_without_push_is_dropped_and_the_rest_keep_their_order, more_is_read_before_the_rows_are_dropped,
+// listing_page_sizes_obey_configured_and_advertised_bounds). temper's part is the plan it asks for, the limit its
+// Given holds, what it answers the plan's reads with, and the page it makes of the plan's end.
 #[test]
-fn reachable_on_a_connected_forgejo_uses_its_api_token_and_filters_push_access() {
+fn reachable_on_a_connected_forgejo_reads_its_kept_tokens_and_answers_the_plans_page() {
+    use skein_forge_setup::item::Item as I;
     let mut config = picker_config();
     config.limits.picker.page = 2;
     let mut service =
         fixtures::configured_service(config, &fixtures::seeds(), None, fixtures::forge_runtime()).unwrap();
     fixtures::replace_store(&mut service, fixtures::records_store());
+    Plays::script(&mut service);
     load_records(service.engine.as_mut().unwrap());
     advance(service.engine.as_mut().unwrap());
-    public::reachable(service.engine.as_mut().unwrap(), 1, Token::new(90), None, 1);
-    let mut face = Face::new();
-    sent(&mut face, &mut service);
-    assert!(contains(&face.wire.received, b"GET /api/v1/settings/api"));
-    face.reply(&mut service, br#"{"max_response_items":50,"default_paging_num":20}"#);
-    sent(&mut face, &mut service);
-    assert!(
-        contains(&face.wire.received, b"GET /api/v1/user/repos?page=1&limit=2"),
-        "{}",
-        String::from_utf8_lossy(&face.wire.received)
+    let engine = service.engine.as_mut().unwrap();
+    let host::Kind::Forgejo(given) = &engine.setup.served.get(&1).unwrap().kind else { panic!("Forgejo") };
+    assert_eq!(given.limits.reachable, 2, "the picker's page size is the plan's limit");
+    public::reachable(engine, 1, Token::new(90), None, 1);
+    let (run, plan) = Plays::next(&mut service);
+    assert_eq!(
+        plan,
+        host::Plan::Reachable { forge: 1, installation: None, page: core::num::NonZeroU32::new(1).unwrap() }
     );
-    face.reply(&mut service, br#"[{"id":41,"owner":{"id":10,"login":"acme"},"name":"app","private":true,"permissions":{"push":true}},{"id":42,"owner":{"id":10,"login":"acme"},"name":"readonly","private":false,"permissions":{"push":false}}]"#);
+    // No admin token is kept on a connected forge: the plan falls back to the API token.
+    assert!(Plays::read(&mut service, run, I::AdminToken).is_none());
+    assert_eq!(Plays::read(&mut service, run, I::ApiToken).unwrap().expose(), b"api-token");
+    // The plan dropped the row without push access, and read `more` before it did.
+    let rows = Box::new([reached_row(41, b"app", true)]);
+    Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Reachable { rows, more: true } });
     let domain::ReachableAnswer::Page(page) = reached(&mut service) else { panic!("Forgejo page") };
     assert_eq!(page.rows.len(), 1);
     assert!(page.more);
-    assert_eq!(page.rows[0].id, 41);
+    assert_eq!((page.rows[0].id, page.rows[0].owner_id, page.rows[0].private), (41, 10, true));
+    assert_eq!((page.rows[0].owner.as_ref(), page.rows[0].name.as_ref()), (b"acme".as_slice(), b"app".as_slice()));
+    assert!(service.engine.as_ref().unwrap().setup.runs.is_empty());
 }
 
 fn picker_client(service: &mut crate::Service, bearer: &[u8]) -> fixtures::http::Peer {
@@ -201,6 +224,7 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
         .expect("fixture store request admitted");
     let _kept = store.host.above.pop().unwrap();
     let mut service = local_service(picker_config(), store);
+    Plays::script(&mut service);
     restore_local(&mut service);
     let engine = service.engine.as_mut().unwrap();
     engine.step(root::Event::Forge(Box::new(domain::Event::Connection {
@@ -213,13 +237,17 @@ fn the_same_key_answers_the_same_page_without_a_run_and_is_unknown_after_store_r
         "picker admitted: {:?}",
         picker_outcome(&service, &client)
     );
-    let mut face = Face::new();
-    sent(&mut face, &mut service);
-    face.reply(&mut service, br#"{"max_response_items":50,"default_paging_num":20}"#);
-    sent(&mut face, &mut service);
-    face.reply(
+    let (run, plan) = Plays::next(&mut service);
+    assert_eq!(
+        plan,
+        host::Plan::Reachable { forge: 1, installation: None, page: core::num::NonZeroU32::new(1).unwrap() }
+    );
+    assert!(Plays::read(&mut service, run, skein_forge_setup::item::Item::AdminToken).is_none());
+    assert_eq!(Plays::read(&mut service, run, skein_forge_setup::item::Item::ApiToken).unwrap().expose(), b"api-token");
+    let row = reached_row(41, b"app", true);
+    Plays::end(
         &mut service,
-        br#"[{"id":41,"owner":{"id":10,"login":"acme"},"name":"app","private":true,"permissions":{"push":true}}]"#,
+        host::Event::Done { run, outcome: reconcile::Outcome::Reachable { rows: Box::new([row]), more: false } },
     );
     client.pump(service.engine.as_mut().unwrap(), true);
     let first = picker_outcome(&service, &client);

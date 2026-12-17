@@ -41,8 +41,8 @@ mod tests;
 mod translate;
 pub mod wire;
 pub use decision::{
-    Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, StartResume, accept_routed, commit,
-    committed, fresh, resume, uncommitted, valid as journal_valid,
+    BaseRow, Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, StartResume, accept_routed,
+    commit, committed, fresh, resume, uncommitted, valid as journal_valid,
 };
 pub use store::{
     CallAnswer, CallKey, CallRecord, Changed, CoreRange, Deployment, DocumentOutcome, DocumentRefusal, Documented,
@@ -83,6 +83,9 @@ pub fn carried_at_start(number: u64) -> Request {
     assert!(number >= 1_u64 << 63_u32, "carried number space");
     Request::EraseCarried { number }
 }
+
+/// The forge's deployment subject for worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+pub const BASES_SUBJECT: u64 = 1 << 55;
 
 pub use temper_engine_domain_ways as ways;
 

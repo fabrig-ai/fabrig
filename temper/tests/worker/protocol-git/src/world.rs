@@ -54,7 +54,6 @@ impl Outcome {
                     match done {
                         git::Done::Failed { fault } | git::Done::FailedWithOutput { fault, .. } => Some(*fault),
                         git::Done::ParentUnreachable { .. }
-                        | git::Done::Looked { .. }
                         | git::Done::DocumentFiles { .. }
                         | git::Done::ChatFiles(_)
                         | git::Done::Base(_)

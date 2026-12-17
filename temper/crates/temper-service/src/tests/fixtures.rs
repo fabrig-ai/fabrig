@@ -24,7 +24,7 @@ pub fn guard_engine() -> settings::Engine {
 }
 
 /// Measured encoding of stock policy 1 (temper/docs/design/protocol/configuration/stock.md, 7).
-pub(crate) const STOCK_POLICY_BYTES: u64 = 6_679;
+pub(crate) const STOCK_POLICY_BYTES: u64 = 6_743;
 
 /// The API token held by fixture records (temper/docs/design/protocol/credentials.md, 5).
 pub(crate) const FORGE_TOKEN: &[u8] = b"api-token";
@@ -379,6 +379,7 @@ pub fn mark_store(store: &mut crate::store::Store) {
 }
 
 fn open_seeded(store: &mut crate::store::Store) {
+    store.prepared_schemas(link_setup::prepared_schemas());
     store.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,
@@ -681,6 +682,7 @@ pub fn memory_store_for(
         },
     );
     assert!(host.component.wires(&crate::store::WIRES));
+    host.component.prepared_schemas(link_setup::prepared_schemas());
     host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: OWNER,
@@ -751,7 +753,9 @@ pub fn unopened_store() -> crate::store::Store {
     let root = limits::engine(&settings.jig.limits, &settings.limits).unwrap();
     let profile = crate::store::limits(&root, &root.forge, &settings.jig.limits.store).unwrap();
     let models = jig_protocol_config::core(&settings.jig, [7; 16], 7).settings.models;
-    crate::store::Store::new(&root, &profile, &models, &seeds())
+    let mut store = crate::store::Store::new(&root, &profile, &models, &seeds());
+    store.prepared_schemas(settings.schemas);
+    store
 }
 
 /// The prepare job's declared request and result must fit a turn fixture.

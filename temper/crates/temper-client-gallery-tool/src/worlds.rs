@@ -1282,7 +1282,8 @@ fn world_from(
                         | w::Watch::Copy(_)
                         | w::Watch::Findings(_)
                         | w::Watch::Changes(_)
-                        | w::Watch::Dismissed => {
+                        | w::Watch::Dismissed
+                        | w::Watch::Bases => {
                             continue;
                         }
                     };

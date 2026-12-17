@@ -12,6 +12,7 @@ fn marked() -> (Harness, Token, Kept) {
             files: None,
             documents: None,
             rerun: None,
+            bases: false,
             key: bytes(b"run"),
             repositories: Box::new([repository(b"a", true)]),
         },
@@ -89,6 +90,7 @@ fn a_held_mark_tracks_the_second_repository_without_rewriting_unchanged_tips() {
             files: None,
             documents: None,
             rerun: None,
+            bases: false,
             key: bytes(b"run"),
             repositories: Box::new([repository(b"a", true), repository(b"b", true)]),
         },
@@ -185,7 +187,14 @@ fn holds_without_saved_work_write_no_mark() {
         repo.save = None;
         let hold = h.ready(
             1,
-            Spec { files: None, documents: None, rerun: None, key: bytes(b"job"), repositories: Box::new([repo]) },
+            Spec {
+                files: None,
+                documents: None,
+                rerun: None,
+                bases: false,
+                key: bytes(b"job"),
+                repositories: Box::new([repo]),
+            },
         );
         for fact in h.facts().as_slice() {
             if let Fact::Started { op: Kind::Keep, .. } = fact {

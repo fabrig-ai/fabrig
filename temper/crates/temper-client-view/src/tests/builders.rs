@@ -11,6 +11,7 @@ use jig_client::{Down, UnlinkedRequest, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
 use skein_ui::{Role, State, Tree};
 use temper_client_domain::{self as d, Address};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 
 fn address() -> Address {
     Address::Builders { project: f::PROJECT }
@@ -26,7 +27,17 @@ fn drive(root: &mut d::Domain, event: d::Event) -> Queue<d::Request> {
     out
 }
 fn opened(role: bool) -> (d::Domain, Token, Option<Token>) {
+    let (root, me, deployment, _) = opened_with_bases(role);
+    (root, me, deployment)
+}
+fn opened_with_bases(role: bool) -> (d::Domain, Token, Option<Token>, Option<Token>) {
     let (mut root, me_watch, _) = f::root_at(address(), &f::domain_limits());
+    drive(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::FamilyServed { family: wire::FORGE, served: true } },
+        },
+    );
     let mut me = root.pages().me(root.client()).unwrap().clone();
     me.deployment_role = role.then_some(c::HeldRole::Owner);
     let out = drive(
@@ -62,7 +73,21 @@ fn opened(role: bool) -> (d::Domain, Token, Option<Token>) {
         | d::Request::Push(_)
         | d::Request::Fact { .. } => None,
     });
-    (root, me_watch, watch)
+    let bases =
+        out.iter().find_map(|r| {
+            if let d::Request::Unlinked {
+                request:
+                    UnlinkedRequest::Down { down: Down::Open { watch, subject: Watchable::Family { record, .. }, .. } },
+            } = r
+                && wire::decode_watching(&record.bytes, &w::CEILINGS)
+                    .is_some_and(|record| record.watch == w::Watch::Bases)
+            {
+                Some(*watch)
+            } else {
+                None
+            }
+        });
+    (root, me_watch, watch, bases)
 }
 fn document() -> c::Deployment {
     let limits = f::domain_limits();
@@ -97,19 +122,22 @@ fn host(name: Option<&[u8]>, connected: bool, draining: bool) -> c::Host {
     }
 }
 fn delivered(doc: c::Deployment) -> d::Domain {
-    let (mut root, _, watch) = opened(true);
+    let (mut root, _, watch, _) = opened_with_bases(true);
+    deliver_workers(&mut root, watch.unwrap(), doc);
+    root
+}
+fn deliver_workers(root: &mut d::Domain, watch: Token, doc: c::Deployment) {
     drive(
-        &mut root,
+        root,
         d::Event::Client {
             event: jig_client::Event::Up {
                 up: jig_client::Up::Watched {
-                    watch: watch.unwrap(),
+                    watch,
                     event: c::WatchEvent::Delivered(c::Delivery::Deployment(Box::new(doc))),
                 },
             },
         },
     );
-    root
 }
 fn main(tree: &Tree) -> &[skein_ui::Node] {
     let (index, node) = tree.nodes().iter().enumerate().find(|(_, n)| n.role == Role::Main).unwrap();
@@ -233,6 +261,91 @@ fn each_worker_is_a_line_with_places_runs_digest_and_link_time() {
             }
             assert!(!f::nodes_text(main(tree)).windows(b"withdrawn".len()).any(|part| part == b"withdrawn"));
             named(tree, Role::Paragraph, "Each agent’s role names which workers it runs on. Ask temper to change it.");
+        }
+    }
+}
+#[test]
+fn workers_draw_their_bases_and_last_failures_in_subject_order() {
+    const CUT: &str = "Some bases aren’t shown.";
+    const WHY: &str = "hook `.temper/hooks/warm`: ran past its 3600 s";
+    const HEAD: [u8; 32] =
+        [0x1a, 0x2b, 0x3c, 0x4d, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let failed = w::WarmFailed { head: [0x0f; 32], at: f::NOW.as_nanos(), words: WHY.as_bytes().into() };
+    let (mut root, _, deployment, bases) = opened_with_bases(true);
+    deliver_workers(&mut root, deployment.unwrap(), workers_document());
+    for view in [f::page_view(&root), f::browser_page_view(&root)] {
+        let tree = view.tree();
+        named(tree, Role::Heading { level: 2 }, "Workers · 4");
+        let text = String::from_utf8(f::nodes_text(main(tree)).into_vec()).unwrap();
+        assert!(!text.contains("o/r") && !text.contains("no base") && !text.contains(CUT));
+    }
+    for cut in [false, true] {
+        let record = w::Bases {
+            bases: List::from_boxed(Box::new([
+                w::WarmBase { worker: 1, repository: b"o/r".as_slice().into(), head: Some(HEAD), failure: None },
+                w::WarmBase {
+                    worker: 2,
+                    repository: b"o/r".as_slice().into(),
+                    head: Some(HEAD),
+                    failure: Some(failed.clone()),
+                },
+                w::WarmBase { worker: 2, repository: b"o/s".as_slice().into(), head: Some(HEAD), failure: None },
+                w::WarmBase {
+                    worker: 3,
+                    repository: b"o/r".as_slice().into(),
+                    head: None,
+                    failure: Some(failed.clone()),
+                },
+                w::WarmBase {
+                    worker: 4,
+                    repository: b"o/withdrawn".as_slice().into(),
+                    head: Some(HEAD),
+                    failure: None,
+                },
+            ])),
+            cut,
+        };
+        drive(
+            &mut root,
+            d::Event::Client {
+                event: jig_client::Event::Up {
+                    up: jig_client::Up::FamilyDelivered {
+                        watch: bases.unwrap(),
+                        record: jig_client::Family {
+                            family: wire::FORGE,
+                            version: wire::CLIENT_VERSION,
+                            bytes: wire::bases(&record),
+                        },
+                        digest: [u8::from(cut); 32],
+                    },
+                },
+            },
+        );
+        for view in [f::page_view(&root), f::browser_page_view(&root)] {
+            let tree = view.tree();
+            assert_eq!(skein_ui::outline::check(tree), None);
+            let suffix = format!(" · failed at 0f0f0f0f 00:00: {WHY}");
+            for (worker, expected) in [
+                (b"w1".as_slice(), vec!["o/r at 1a2b3c4d".into()]),
+                (b"w2".as_slice(), vec![format!("o/r at 1a2b3c4d{suffix}"), "o/s at 1a2b3c4d".into()]),
+                (b"w3".as_slice(), vec![format!("o/r, no base{suffix}")]),
+                (b"local".as_slice(), vec![]),
+            ] {
+                let entries: Vec<_> = line(tree, worker)
+                    .iter()
+                    .filter(|node| node.role == Role::Text && node.styles.as_slice().contains(&look::SETTINGS_DETAIL))
+                    .skip(1) // The worker's places and runs come first.
+                    .map(|node| core::str::from_utf8(node.name.as_deref().unwrap()).unwrap())
+                    .collect();
+                assert_eq!(entries, expected, "{}", String::from_utf8_lossy(worker));
+            }
+            let text = String::from_utf8(f::nodes_text(main(tree)).into_vec()).unwrap();
+            assert!(!text.contains("o/withdrawn"));
+            assert_eq!(text.contains(CUT), cut);
+            if cut {
+                assert!(text.find("in the box").unwrap() < text.find(CUT).unwrap());
+                assert!(text.find(CUT).unwrap() < text.find("Add a worker").unwrap());
+            }
         }
     }
 }

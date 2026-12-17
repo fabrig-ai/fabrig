@@ -1596,6 +1596,8 @@ fn a_change_produced_opened_checked_queued_and_landed() {
                 | top::Request::FollowRun { .. }
                 | top::Request::CancelFollow { .. }
                 | top::Request::TierRun { .. }
+                | top::Request::WarmJob(_)
+                | top::Request::MarkedBases
                 | top::Request::TierDecision { .. }
                 | top::Request::FileRedFinding { .. }
                 | top::Request::FileVerdict { .. }

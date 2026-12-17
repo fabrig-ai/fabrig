@@ -4,9 +4,9 @@ use skein_lib::Token;
 use temper_fake_checkout::git::{self, Remote};
 use temper_fake_checkout::{Checkout, Kind};
 use temper_worker_domain_checkout::bases::{self, Copies, Kept, Operation};
-use temper_worker_domain_checkout::git::{Commit, Done, Fault};
+use temper_worker_domain_checkout::git::{Commit, Done, Fault, Place, PushDiagnostic};
 
-use super::{failed, fake, machine, store_path};
+use super::{failed, fake, init_workspace_repository, machine, store_path};
 
 pub(crate) const HOOK: &[u8] = b".temper/hooks/warm";
 const HEAD: &[u8] = b"temper-base 1";
@@ -54,8 +54,9 @@ pub(super) fn perform(forge: &mut impl Remote, disk: &mut Checkout, base: Token,
         Operation::CheckOut { head, .. } => {
             let head = fake(head);
             git::update_ref(disk, &git, b"refs/temper/fetched", head).expect("Look brought the head into the store");
-            check_out(disk, &tree, &forge.tree(head));
-            let head = [temper_fake_git::id::id(head).as_slice(), b"\n"].concat();
+            check_out(disk, &tree, &forge.tree(head), None, true);
+            disk.write(&beneath(&git, b"index"), &head.to_le_bytes());
+            let head = head_line(head);
             disk.write(&beneath(&git, b"HEAD"), &head);
             disk.write(&beneath(&tree, b".git/HEAD"), &head);
             machine::add_pack(disk, &git);
@@ -106,7 +107,7 @@ pub(crate) fn place_base(
 ) -> Done {
     let warm = path(base, true);
     let live = path(base, false);
-    let head_line = [temper_fake_git::id::id(fake(head)).as_slice(), b"\n"].concat();
+    let head_line = head_line(fake(head));
     assert_eq!(disk.content(&beneath(&warm, b"git/HEAD")), Some(head_line.as_slice()), "the head being placed");
     let when = when.to_string();
     let mark = [HEAD, b"\n", remote, b"\n", &head_line, when.as_bytes(), b"\n"].concat();
@@ -142,21 +143,88 @@ fn look(forge: &mut impl Remote, disk: &mut Checkout, base: Token, store: &[u8],
     }
 }
 
-fn check_out(disk: &mut Checkout, dir: &[u8], tree: &git::Tree) {
+pub(super) fn copy_workspace(disk: &mut Checkout, at: &Place, remote: &[u8], store: Token, head: Commit) -> Done {
+    assert!(disk.exists(&super::dir(at.workspace)), "a workspace made before its copy");
+    let to = super::path(at);
+    aside(disk, &to);
+    let live = path(store, false);
+    let tree = beneath(&live, b"tree");
+    let index = beneath(&live, b"git/index");
+    let objects = beneath(&live, b"git/objects");
+    let head = fake(head);
+    if !disk.exists(&tree) || !disk.exists(&objects) || disk.content(&index) != Some(head.to_le_bytes().as_slice()) {
+        return broken(b"cp", b"incomplete base tree, index or objects");
+    }
+
+    // This face folds the worker's git directory into the view. Both copy modes
+    // give it private bytes: the fake models neither reflinks nor mtimes.
+    copy_files(disk, &tree, &to);
+    let git = beneath(&to, b".git");
+    aside(disk, &git);
+    copy_files(disk, &index, &beneath(&git, b"index"));
+    copy_files(disk, &objects, &beneath(&git, b"objects"));
+    init_workspace_repository(disk, at, remote, store);
+    if !git::object_present(disk, &to, head) {
+        aside(disk, &to);
+        return broken(b"update-ref", b"base head missing");
+    }
+    workspace_head(disk, &git, head);
+    Done::Succeeded
+}
+
+pub(super) fn check_out_workspace(
+    forge: &impl Remote,
+    disk: &mut Checkout,
+    dir: &[u8],
+    head: u64,
+    previous: Option<u64>,
+    copied_index: bool,
+) -> Done {
+    assert!(git::object_present(disk, dir, head), "a checkout is of a commit fetched into the repository");
+    let git = beneath(dir, b".git");
+    let index = beneath(&git, b"index");
+    if copied_index && previous.is_none_or(|head| disk.content(&index) != Some(head.to_le_bytes().as_slice())) {
+        return broken(b"checkout", b"copied index does not match HEAD");
+    }
+    let tracked = previous.map(|head| forge.tree(head));
+    check_out(disk, dir, &forge.tree(head), tracked.as_ref(), copied_index);
+    // The fake represents the refreshed index by the commit whose tree it holds.
+    disk.write(&index, &head.to_le_bytes());
+    workspace_head(disk, &git, head);
+    disk.remove(&beneath(&git, b"temper-conflicts"));
+    disk.remove(&beneath(&git, b"MERGE_HEAD"));
+    Done::Succeeded
+}
+
+fn head_line(head: u64) -> Vec<u8> {
+    [temper_fake_git::id::id(head).as_slice(), b"\n"].concat()
+}
+
+fn workspace_head(disk: &mut Checkout, git: &[u8], head: u64) {
+    disk.write(&beneath(git, b"HEAD"), &head_line(head));
+    disk.write(&beneath(git, b"temper-head"), &head.to_le_bytes());
+}
+
+fn broken(invocation: &'static [u8], output: &[u8]) -> Done {
+    Done::FailedWithOutput { fault: Fault::Broken, diagnostic: PushDiagnostic::new(output, 0).named(invocation) }
+}
+
+fn check_out(disk: &mut Checkout, dir: &[u8], tree: &git::Tree, previous: Option<&git::Tree>, only_changed: bool) {
     // The fixtures use a root .gitignore with directory names, and regular files.
     let ignored = tree.get(b".gitignore".as_slice()).into_iter().flat_map(|bytes| bytes.split(|byte| *byte == b'\n'));
     let ignored: Vec<_> = ignored.filter(|line| line.ends_with(b"/")).collect();
     for name in disk.tree(dir).keys() {
         if !temper_fake_checkout::in_git(name)
             && !tree.contains_key(name)
-            && !ignored.iter().any(|prefix| name.starts_with(prefix))
+            && (previous.is_some_and(|tracked| tracked.contains_key(name))
+                || !ignored.iter().any(|prefix| name.starts_with(prefix)))
         {
             disk.remove(&beneath(dir, name));
         }
     }
     for (name, bytes) in tree {
         let at = beneath(dir, name);
-        if disk.content(&at) != Some(bytes) {
+        if !only_changed || disk.content(&at) != Some(bytes) {
             disk.write(&at, bytes);
         }
     }

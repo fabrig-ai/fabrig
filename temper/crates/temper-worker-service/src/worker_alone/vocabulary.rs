@@ -114,6 +114,12 @@ pub enum Note {
         failure: jig_domain_host::Failure,
         detail: Box<[u8]>,
     },
+    /// A repository's copy from its base failed and it was cloned instead (domain/worker/checkouts-prepare.md, 1.1).
+    CopyFailed {
+        run: u64,
+        attempt: u64,
+        detail: Box<[u8]>,
+    },
     /// Scratch setup or disposal failed (domain/worker/reach.md, 5).
     Scratch {
         path: Box<[u8]>,

@@ -12,6 +12,7 @@ use conversion::Route;
 use jig_protocol_worker_wire::Record;
 use jig_protocol_worker_wire::{self as wire, Reason, convert};
 use skein_channel::{Closed, Event as ChannelEvent, Frame, Request as ChannelRequest};
+use skein_codec::schema::Schema;
 use skein_lib::{Decimal, Duration, List, Map, Queue, Reader, Time, Token, bytes};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unusable {
@@ -26,7 +27,11 @@ pub struct PreparedWires {
     plans: wire::layouts::Plans,
 }
 impl PreparedWires {
-    pub fn new(jig: List<wire::Spoken>, application: wire::Application) -> Result<Self, Unusable> {
+    pub fn new(
+        jig: List<wire::Spoken>,
+        application: wire::Application,
+        prepared: &'static [Schema],
+    ) -> Result<Self, Unusable> {
         let mut wires = List::uncapped();
         for wire in jig.into_boxed() {
             wires.push(wire).expect("uncapped wire list");
@@ -34,8 +39,8 @@ impl PreparedWires {
         for wire in application.spoken.into_boxed() {
             wires.push(wire).expect("uncapped wire list");
         }
-        let plans =
-            statement::plans(&wires, &application.roots, &application.written).or(Err(Unusable::Application))?;
+        let plans = statement::plans(&wires, &application.roots, &application.written, prepared)
+            .or(Err(Unusable::Application))?;
         Ok(Self { wires, plans })
     }
 
@@ -47,7 +52,7 @@ impl PreparedWires {
 }
 
 enum WireSetup {
-    Texts { jig: List<wire::Spoken>, application: wire::Application },
+    Texts { jig: List<wire::Spoken>, application: wire::Application, prepared: &'static [Schema] },
     Prepared(PreparedWires),
 }
 
@@ -102,9 +107,10 @@ impl Component {
         workers: Box<[Worker]>,
         jig: List<wire::Spoken>,
         application: wire::Application,
+        prepared: &'static [Schema],
     ) -> Result<Self, Unusable> {
         let full_schema = crate::limits::schema(limits).ok_or(Unusable::Limits)?;
-        Self::with_schema(limits, workers, jig, application, full_schema)
+        Self::with_schema(limits, workers, jig, application, full_schema, prepared)
     }
 
     /// Constructs readers of the full schema already prepared for this service.
@@ -114,8 +120,9 @@ impl Component {
         jig: List<wire::Spoken>,
         application: wire::Application,
         full_schema: skein_channel::Schema,
+        prepared: &'static [Schema],
     ) -> Result<Self, Unusable> {
-        Self::with_setup(limits, workers, WireSetup::Texts { jig, application }, full_schema)
+        Self::with_setup(limits, workers, WireSetup::Texts { jig, application, prepared }, full_schema)
     }
 
     /// As `with_schema`, using engine wire texts and roots that were checked once.
@@ -159,7 +166,7 @@ impl Component {
                 .or(Err(Unusable::Workers))?;
         }
         let PreparedWires { wires, plans } = match setup {
-            WireSetup::Texts { jig, application } => PreparedWires::new(jig, application)?,
+            WireSetup::Texts { jig, application, prepared } => PreparedWires::new(jig, application, prepared)?,
             WireSetup::Prepared(prepared) => prepared,
         };
         let connections = Map::with_capacity(limits.workers.checked_add(limits.opening).expect("checked limits"));

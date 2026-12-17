@@ -5,9 +5,11 @@ use skein_io::kernel::{self, Error, Fd, Op, OpenHow};
 use skein_lib::{Decimal, Duration, Time};
 use temper_worker_domain_checkout::git;
 
-// Completions before opening kept workspaces or making fresh ones.
-const KEPT_BEFORE_OPEN: u8 = 9;
-const FRESH_BEFORE_WORKSPACES: u8 = 4;
+// Trash mkdir and open, making and home aside, then five mkdirs.
+const BEFORE_OPEN_WORKSPACES: u8 = 9;
+// The layout has already reserved the trash names for making, home and warming.
+const WORKSPACE_TRASH: &[u8] = b"1003";
+const GITDIR_TRASH: &[u8] = b"1004";
 
 fn directory(dir: Fd, name: &[u8]) -> Op {
     Op::MakeDirectory { dir, name: Box::from(name), mode: 0o700 }
@@ -46,40 +48,45 @@ fn unmerged(component: &mut fixtures::Started, files: &[u8]) {
     component.closed(child, &pipes);
 }
 #[test]
-fn the_start_keeps_stores_and_replaces_workspaces_making_and_home() {
+fn the_start_opens_existing_directories_for_the_selective_sweep() {
     for existing in [true, false] {
-        let mut component = fixtures::Started::version_checked();
-        let exists = if existing { Some(Error::Exists) } else { None };
-        let missing = if existing { None } else { Some(Error::NotFound) };
-        for (operation, error) in [
-            (directory(Fd::new(3), b"trash"), exists),
-            (open(b"trash", OpenHow::DirectoryNoFollow), None),
-            (rename(Fd::new(3), b"making", b"1000"), missing),
-            (rename(Fd::new(3), b"home", b"1001"), missing),
-            (directory(Fd::new(3), b"workspaces"), None),
-            (directory(Fd::new(3), b"gitdirs"), None),
-            (directory(Fd::new(3), b"stores"), exists),
-            (directory(Fd::new(3), b"making"), None),
-            (directory(Fd::new(3), b"home"), None),
-            (open(b"workspaces", OpenHow::DirectoryNoFollow), None),
-            (open(b"gitdirs", OpenHow::DirectoryNoFollow), None),
-            (open(b"stores", OpenHow::DirectoryNoFollow), None),
-            (open(b"making", OpenHow::DirectoryNoFollow), None),
-        ]
-        .into_iter()
-        .chain(base_directories(existing))
-        {
-            assert_eq!(component.file_operation(), operation);
-            assert_eq!(component.below.out.events.pop(), None);
-            if let Some(error) = error {
-                component.complete_err(error);
-            } else {
-                component.complete_ok();
-            }
-        }
+        let mut component = open_layout(existing);
         component.finish_layout();
         assert_eq!(component.below.out.events.pop(), Some(Event::Started));
     }
+}
+
+fn open_layout(existing: bool) -> fixtures::Started {
+    let mut component = fixtures::Started::version_checked();
+    let exists = if existing { Some(Error::Exists) } else { None };
+    let missing = if existing { None } else { Some(Error::NotFound) };
+    for (operation, error) in [
+        (directory(Fd::new(3), b"trash"), exists),
+        (open(b"trash", OpenHow::DirectoryNoFollow), None),
+        (rename(Fd::new(3), b"making", b"1000"), missing),
+        (rename(Fd::new(3), b"home", b"1001"), missing),
+        (directory(Fd::new(3), b"workspaces"), exists),
+        (directory(Fd::new(3), b"gitdirs"), exists),
+        (directory(Fd::new(3), b"stores"), exists),
+        (directory(Fd::new(3), b"making"), None),
+        (directory(Fd::new(3), b"home"), None),
+        (open(b"workspaces", OpenHow::DirectoryNoFollow), None),
+        (open(b"gitdirs", OpenHow::DirectoryNoFollow), None),
+        (open(b"stores", OpenHow::DirectoryNoFollow), None),
+        (open(b"making", OpenHow::DirectoryNoFollow), None),
+    ]
+    .into_iter()
+    .chain(base_directories(existing))
+    {
+        assert_eq!(component.file_operation(), operation);
+        assert_eq!(component.below.out.events.pop(), None);
+        if let Some(error) = error {
+            component.complete_err(error);
+        } else {
+            component.complete_ok();
+        }
+    }
+    component
 }
 
 #[test]
@@ -519,44 +526,132 @@ fn a_layout_failure_closes_descriptors_and_makes_the_start_unusable() {
     assert!(component.component.is_empty());
 }
 
+// temper/docs/design/domain/worker/checkouts.md, 26.
 #[test]
-fn a_kept_start_replaces_making_and_home_and_keeps_workspaces_and_stores() {
-    for existing in [true, false] {
-        let mut component = fixtures::Started::version_checked_keeping();
-        for (operation, error) in [
-            (directory(Fd::new(3), b"trash"), None),
-            (open(b"trash", OpenHow::DirectoryNoFollow), None),
-            (rename(Fd::new(3), b"making", b"1000"), if existing { None } else { Some(Error::NotFound) }),
-            (rename(Fd::new(3), b"home", b"1001"), if existing { None } else { Some(Error::NotFound) }),
-            (directory(Fd::new(3), b"workspaces"), if existing { Some(Error::Exists) } else { None }),
-            (directory(Fd::new(3), b"gitdirs"), if existing { Some(Error::Exists) } else { None }),
-            (directory(Fd::new(3), b"stores"), if existing { Some(Error::Exists) } else { None }),
-            (directory(Fd::new(3), b"making"), None),
-            (directory(Fd::new(3), b"home"), None),
-            (open(b"workspaces", OpenHow::DirectoryNoFollow), None),
-            (open(b"gitdirs", OpenHow::DirectoryNoFollow), None),
-            (open(b"stores", OpenHow::DirectoryNoFollow), None),
-            (open(b"making", OpenHow::DirectoryNoFollow), None),
-        ]
-        .into_iter()
-        .chain(base_directories(existing))
-        {
-            assert_eq!(component.file_operation(), operation);
-            if let Some(error) = error {
-                component.complete_err(error);
-            } else {
-                component.complete_ok();
-            }
+fn a_start_sweeps_only_unmarked_workspaces_and_gitdirs() {
+    for (state, state_byte) in [(git::KeptState::Kept, 0_u8), (git::KeptState::Held, 1_u8)] {
+        let mut component = open_layout(true);
+        let mark = read_startup_mark(&mut component, state, state_byte);
+        recover_locks(&mut component);
+        for (path, dir, trash) in [
+            (b"workspaces".as_slice(), fixtures::WORKSPACES, WORKSPACE_TRASH),
+            (b"gitdirs".as_slice(), fixtures::GITDIRS, GITDIR_TRASH),
+        ] {
+            open_directory(&mut component, path, dir);
+            list_at(&mut component, dir, &[(b"7", kernel::Kind::Directory)]);
+            list_at(&mut component, dir, &[(b"8", kernel::Kind::Directory)]);
+            assert_eq!(component.file_operation(), rename(dir, b"8", trash));
+            component.complete_ok();
+            list_at(&mut component, dir, &[]);
+            close_at(&mut component, dir);
         }
         component.finish_layout();
         assert_eq!(component.below.out.events.pop(), Some(Event::Started));
+        assert_eq!(component.component.take_kept().as_ref(), &[mark]);
     }
 }
 
+fn read_startup_mark(component: &mut fixtures::Started, state: git::KeptState, state_byte: u8) -> git::Kept {
+    let key = b"workstream";
+    let repo = fixtures::at().repository;
+    let when = 123_u64;
+    let mark = skein_lib::bytes::concat(&[
+        b"temper-kept 2\n",
+        &when.to_be_bytes(),
+        &[state_byte],
+        &u32::try_from(key.len()).expect("test key fits").to_be_bytes(),
+        key,
+        &1_u32.to_be_bytes(),
+        &u32::try_from(repo.len()).expect("test name fits").to_be_bytes(),
+        &repo,
+        &u32::try_from(fixtures::REMOTE.len()).expect("test remote fits").to_be_bytes(),
+        fixtures::REMOTE,
+        &fixtures::COMMIT.raw(),
+        &[0, 0],
+    ]);
+    let mark_fd = Fd::new(32);
+    assert_eq!(component.file_operation(), directory(Fd::new(3), b"kept"));
+    component.complete_err(Error::Exists);
+    open_directory(component, b"kept", fixtures::KEPT);
+    list_at(component, fixtures::KEPT, &[(b"7", kernel::Kind::File)]);
+    assert_eq!(
+        component.file_operation(),
+        Op::Open { root: fixtures::KEPT, path: b"7".as_slice().into(), how: OpenHow::ReadNoFollow }
+    );
+    component.complete(Ok(kernel::Done::Fd(mark_fd)));
+    for (offset, bytes) in [(0, mark.as_ref()), (u64::try_from(mark.len()).expect("mark length fits"), b"")] {
+        let Op::Read { fd, at, .. } = component.file_operation() else { panic!("read mark") };
+        assert_eq!((fd, at), (mark_fd, offset));
+        component.read(bytes);
+    }
+    close_at(component, mark_fd);
+    assert_eq!(
+        component.file_operation(),
+        Op::Open { root: fixtures::WORKSPACES, path: b"7".as_slice().into(), how: OpenHow::DirectoryNoFollow }
+    );
+    component.complete(Ok(kernel::Done::Fd(mark_fd)));
+    close_at(component, mark_fd);
+    list_at(component, fixtures::KEPT, &[]);
+    git::Kept {
+        workspace: fixtures::WORKSPACE,
+        key: key.as_slice().into(),
+        state,
+        when,
+        repositories: Box::new([git::KeptRepository {
+            name: repo,
+            remote: fixtures::REMOTE.into(),
+            commit: fixtures::COMMIT,
+            merging: None,
+            unchecked: false,
+        }]),
+    }
+}
+
+fn recover_locks(component: &mut fixtures::Started) {
+    let cursor = Fd::new(32);
+    for path in [b"workspaces/7/app/.git".as_slice(), b"gitdirs/7/app"] {
+        open_directory(component, path, cursor);
+        for name in [b"index.lock".as_slice(), b"HEAD.lock"] {
+            assert_eq!(component.file_operation(), remove(cursor, name, false));
+            component.complete_ok();
+        }
+        close_at(component, cursor);
+    }
+    open_directory(component, b"stores", cursor);
+    list_at(component, cursor, &[(b"9", kernel::Kind::Directory)]);
+    list_at(component, cursor, &[]);
+    close_at(component, cursor);
+    for path in [b"workspaces/7/app/.git/refs".as_slice(), b"gitdirs/7/app/refs", b"stores/9/refs/temper"] {
+        open_directory(component, path, cursor);
+        list_at(component, cursor, &[(b"branch", kernel::Kind::File)]);
+        list_at(component, cursor, &[(b"branch.lock", kernel::Kind::File)]);
+        assert_eq!(component.file_operation(), remove(cursor, b"branch.lock", false));
+        component.complete_ok();
+        list_at(component, cursor, &[]);
+        close_at(component, cursor);
+    }
+}
+
+fn open_directory(component: &mut fixtures::Started, path: &[u8], fd: Fd) {
+    assert_eq!(component.file_operation(), open(path, OpenHow::DirectoryNoFollow));
+    component.complete(Ok(kernel::Done::Fd(fd)));
+}
+
+fn list_at(component: &mut fixtures::Started, fd: Fd, entries: &[(&[u8], kernel::Kind)]) {
+    let Op::List { fd: listed, .. } = component.file_operation() else { panic!("list startup directory") };
+    assert_eq!(listed, fd);
+    component.listing(entries);
+}
+
+fn close_at(component: &mut fixtures::Started, fd: Fd) {
+    assert_eq!(component.file_operation(), Op::Close { fd });
+    component.complete_ok();
+}
+
 #[test]
-fn a_kept_start_refuses_workspaces_reached_through_a_link() {
-    let mut component = fixtures::Started::version_checked_keeping();
-    for _ in 0..KEPT_BEFORE_OPEN {
+fn startup_refuses_workspaces_reached_through_a_link() {
+    let mut component = fixtures::Started::version_checked();
+    for _ in 0..BEFORE_OPEN_WORKSPACES {
         component.file_operation();
         component.complete_ok();
     }
@@ -569,45 +664,29 @@ fn a_kept_start_refuses_workspaces_reached_through_a_link() {
 }
 
 #[test]
-fn an_unset_start_opens_existing_workspaces_for_the_selective_sweep() {
-    let mut component = fixtures::Started::version_checked();
-    for _ in 0..FRESH_BEFORE_WORKSPACES {
-        component.file_operation();
-        component.complete_ok();
-    }
-    assert_eq!(component.file_operation(), directory(Fd::new(3), b"workspaces"));
-    component.complete_err(Error::Exists);
-    component.finish_layout();
-    assert_eq!(component.below.out.events.pop(), Some(Event::Started));
-}
-
-#[test]
 #[expect(
     clippy::wildcard_enum_match_arm,
     reason = "the layout observer rejects any operation other than named directory operations"
 )]
 fn the_layout_never_names_the_pinned_agent_or_its_files() {
-    for keep in [false, true] {
-        let mut component =
-            if keep { fixtures::Started::version_checked_keeping() } else { fixtures::Started::version_checked() };
-        let mut started = false;
-        for _ in 0_u8..40 {
-            let operation = component.start_file();
-            let names: &[&[u8]] = match &operation {
-                Op::MakeDirectory { name, .. } | Op::Remove { name, .. } => &[name],
-                Op::Open { path, .. } => &[path],
-                Op::Rename { from, to, .. } => &[from, to],
-                Op::List { .. } | Op::Close { .. } | Op::Write { fd: fixtures::PROBE, .. } => &[],
-                _ => panic!("unexpected layout operation: {operation:?}"),
-            };
-            for name in names {
-                assert!(*name != b"agent" && !name.starts_with(b"agent/"), "pinned agent touched: {operation:?}");
-            }
-            if component.below.out.events.pop() == Some(Event::Started) {
-                started = true;
-                break;
-            }
+    let mut component = fixtures::Started::version_checked();
+    let mut started = false;
+    for _ in 0_u8..40 {
+        let operation = component.start_file();
+        let names: &[&[u8]] = match &operation {
+            Op::MakeDirectory { name, .. } | Op::Remove { name, .. } => &[name],
+            Op::Open { path, .. } => &[path],
+            Op::Rename { from, to, .. } => &[from, to],
+            Op::List { .. } | Op::Close { .. } | Op::Write { fd: fixtures::PROBE, .. } => &[],
+            _ => panic!("unexpected layout operation: {operation:?}"),
+        };
+        for name in names {
+            assert!(*name != b"agent" && !name.starts_with(b"agent/"), "pinned agent touched: {operation:?}");
         }
-        assert!(started, "the layout must finish without touching the pinned files");
+        if component.below.out.events.pop() == Some(Event::Started) {
+            started = true;
+            break;
+        }
     }
+    assert!(started, "the layout must finish without touching the pinned files");
 }

@@ -28,6 +28,7 @@ pub struct RootConfig {
     pub finish_kind: Option<JobBound>,
     pub land_kind: Option<JobBound>,
     pub trial_kind: Option<JobBound>,
+    pub warm_kind: Option<JobBound>,
     pub head_kind: Option<JobBound>,
     pub write_kind: Option<JobBound>,
     pub publish_kind: Option<JobBound>,
@@ -175,6 +176,7 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
     let mut finish_kind = None;
     let mut land_kind = None;
     let mut trial_kind = None;
+    let mut warm_kind = None;
     for bound in &config.core.jobs {
         if bound.kind.0 == forge::PREPARE_KIND {
             prepare_kind = Some(*bound);
@@ -184,6 +186,9 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         }
         if bound.kind.0 == forge::TRIAL_KIND {
             trial_kind = Some(*bound);
+        }
+        if bound.kind.0 == forge::WARM_KIND {
+            warm_kind = Some(*bound);
         }
         if bound.kind.0 == forge::LAND_KIND {
             land_kind = Some(*bound);
@@ -225,6 +230,7 @@ pub fn prepare(mut config: Config, limits: &Limits) -> Result<Prepared, StartPro
         finish_kind,
         land_kind,
         trial_kind,
+        warm_kind,
         head_kind,
         write_kind,
         publish_kind,

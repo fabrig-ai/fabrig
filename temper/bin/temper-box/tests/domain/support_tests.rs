@@ -947,6 +947,7 @@ fn landing_configuration_admission(root: &str, profile: support::turn_restart::P
         None,
         &figures.jig,
         &figures.limits,
+        &[],
     );
     if let Err(problems) = result {
         panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems)));

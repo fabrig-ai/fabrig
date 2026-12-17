@@ -6,6 +6,7 @@ use skein_world::domain::heap::{Measured, Meter};
 
 fn start(directory: &mut fixtures::directory::Directory, input: LimitInputs) -> Box<crate::Service> {
     let mut store = Store::for_limits(&input, &[]).unwrap();
+    store.prepared_schemas(fixtures::prepared_schemas());
     directory.open_limits(&mut store);
     let state = store.resolve_settings(input, None).unwrap();
     let mut service = build(store, state);
@@ -30,6 +31,7 @@ fn start(directory: &mut fixtures::directory::Directory, input: LimitInputs) -> 
     service
 }
 fn measure(typed: bool, hundred: bool) -> Measured {
+    let _schemas = fixtures::prepared_schemas();
     let meter = Meter::new();
     meter.start();
     let mut directory = fixtures::directory::Directory::new();

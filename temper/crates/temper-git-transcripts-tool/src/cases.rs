@@ -2,10 +2,12 @@ use crate::{Capture, Result, invocation::base64};
 use serde_json::{Value, json};
 use skein_throwaway_forgejo::{Account, Forgejo, Init, Instance, Outgoing};
 use std::{
+    fmt::Write,
     fs,
     net::TcpListener,
     path::{Path, PathBuf},
-    process::Output,
+    process::{Command, Output},
+    time::{Duration, UNIX_EPOCH},
 };
 fn api(instance: &Instance, method: &str, target: &str, body: &Value) -> Result<Value> {
     let body = body.to_string();
@@ -165,11 +167,12 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     push(c, &f, "create-protected", &f.remote("guarded"), &f.topic, "blocked", Some(""))?;
     let commit = locals(&f, c)?;
     pushes(&f, c, &commit)?;
-    looks(&f, c)?;
+    checkout_index_locked(&f, c)?;
     api(&f.instance, "PATCH", "/api/v1/repos/fixture/specimen", &json!({"name":"renamed"}))?;
     fetch(c, Some("fetch-renamed"), &f.store, &url, "refs/heads/main", identity)?;
     success(&local(c, &f, Some("read-message"), &["cat-file", "commit", &commit])?)?;
     kept_snapshot(c, &f)?;
+    let copy_facts = copied_index(c, &f)?;
     let exit = fs::read(c.out.join("transcripts/fetch-renamed/exit"))?;
     let stderr = fs::read(c.out.join("transcripts/fetch-renamed/stderr"))?;
     let redirected = followed(&exit, &stderr);
@@ -178,7 +181,7 @@ pub(crate) fn record(forgejo: &Forgejo, instance: Instance, c: &mut Capture) -> 
     let declined =
         protected.lines().any(|s| s.starts_with('!') && s.contains("[remote rejected]") && s.ends_with("declined)"));
     let facts = format!(
-        "# forgejo {} sha256 {}\n# {}\n{} git-follows-a-renamed-repository-redirect{}\n{} protected-push-is-remote-rejected-declined{}\nholds clone-writes-the-url-as-given\n",
+        "# forgejo {} sha256 {}\n# {}\n{} git-follows-a-renamed-repository-redirect{}\n{} protected-push-is-remote-rejected-declined{}\n{copy_facts}",
         forgejo.version(),
         forgejo.sha256(),
         printed.trim(),
@@ -290,6 +293,198 @@ fn kept_snapshot(c: &mut Capture, f: &Fixture) -> Result<()> {
     )?)
 }
 
+const COPY_BASE: &str = "bases/2/tree";
+const COPY_STORE: &str = "stores/2";
+const COPY_TREE: &str = "workspaces/1/copied";
+const COPY_GIT: &str = "gitdirs/1/copied";
+const COPY_START_BYTES: &[u8] = b"start\n";
+const COPY_EDIT_BYTES: &[u8; COPY_START_BYTES.len()] = b"edit!\n";
+const COPY_IGNORED: &str = "target/output";
+
+fn copy_archive(root: &Path, paths: &[&str]) -> Result<()> {
+    let output = Command::new("cp").current_dir(root).env_clear().args(["-a", "--"]).args(paths).output()?;
+    if !output.status.success() {
+        return Err(format!("cp fixture failed: {}", String::from_utf8_lossy(&output.stderr)).into());
+    }
+    Ok(())
+}
+
+fn copy_git(c: &mut Capture, root: &Path, case: Option<&str>, args: &[&str], input: &[u8]) -> Result<Output> {
+    let settings: &[&str] = if args.first() == Some(&"checkout") {
+        &["-c", "core.checkStat=minimal", "-c", "core.trustctime=false", "-c", "remote.origin.promisor=true"]
+    } else {
+        &[]
+    };
+    let git_dir = format!("--git-dir={COPY_GIT}");
+    let work_tree = format!("--work-tree={COPY_TREE}");
+    let invocation = [settings, &[&git_dir, &work_tree], args].concat();
+    c.execute(case, root, &invocation, None, args.first() == Some(&"commit-tree"), input)
+}
+
+// temper/docs/design/protocol/git-bases.md, 2.9; temper/docs/design/protocol/git-operations.md, 1.2.
+fn prepare_copy(c: &mut Capture, root: &Path) -> Result<(String, String)> {
+    let base_tree = root.join(COPY_BASE);
+    fs::create_dir_all(&base_tree)?;
+    let mut base_git = |args: &[&str]| c.execute(None, &base_tree, args, None, args.first() == Some(&"commit"), b"");
+    success(&base_git(&["init", "--quiet", "--object-format=sha1"])?)?;
+    for (name, bytes) in [
+        (".gitignore", b"/target/\n".as_slice()),
+        ("unchanged", b"keep\n"),
+        ("changed", b"base\n"),
+        ("deleted", b"remove\n"),
+    ] {
+        fs::write(base_tree.join(name), bytes)?;
+    }
+    success(&base_git(&["add", "--all"])?)?;
+    success(&base_git(&["commit", "--quiet", "-m", "Base"])?)?;
+    let base = printed(base_git(&["rev-parse", "HEAD"])?)?;
+    fs::write(base_tree.join("changed"), COPY_START_BYTES)?;
+    fs::remove_file(base_tree.join("deleted"))?;
+    success(&base_git(&["commit", "--quiet", "--all", "-m", "Start"])?)?;
+    let start = printed(base_git(&["rev-parse", "HEAD"])?)?;
+    success(&base_git(&["checkout", "--quiet", "--detach", &base])?)?;
+    fs::create_dir(base_tree.join("target"))?;
+    fs::write(base_tree.join(COPY_IGNORED), b"output\n")?;
+    fs::write(base_tree.join("untracked"), b"discard\n")?;
+    for name in [".gitignore", "unchanged", "changed", "deleted", COPY_IGNORED, "untracked"] {
+        fs::File::open(base_tree.join(name))?.set_modified(UNIX_EPOCH + Duration::from_secs(1_000_000_000))?;
+    }
+    success(&base_git(&["update-index", "-q", "--refresh"])?)?;
+
+    copy_archive(root, &[COPY_BASE, COPY_TREE])?;
+    let tree = root.join(COPY_TREE);
+    fs::rename(tree.join(".git"), root.join("copied-view"))?;
+    if fs::metadata(tree.join("unchanged"))?.modified()? != fs::metadata(base_tree.join("unchanged"))?.modified()? {
+        return Err("cp -a did not preserve the unchanged file's mtime".into());
+    }
+
+    success(&c.execute(
+        None,
+        root,
+        &["-c", "protocol.file.allow=always", "clone", "--quiet", "--bare", "--", COPY_BASE, COPY_STORE],
+        None,
+        false,
+        b"",
+    )?)?;
+    let store_dir = format!("--git-dir={COPY_STORE}");
+    let format =
+        printed(c.execute(None, root, &[&store_dir, "rev-parse", "--show-object-format"], None, false, b"")?)?;
+    let object_format = format!("--object-format={format}");
+    success(&c.execute(
+        None,
+        root,
+        &["init", "--quiet", "--bare", &object_format, "--", COPY_GIT],
+        None,
+        false,
+        b"",
+    )?)?;
+    copy_archive(root, &[&format!("{COPY_BASE}/.git/index"), &format!("{COPY_BASE}/.git/objects"), COPY_GIT])?;
+    fs::write(root.join(COPY_GIT).join("objects/info/alternates"), b"../../../../stores/2/objects\n")?;
+    let git_dir = format!("--git-dir={COPY_GIT}");
+    success(&c.execute(None, root, &[&git_dir, "remote", "add", "origin", "--", COPY_STORE], None, false, b"")?)?;
+    success(&copy_git(c, root, None, &["update-ref", "--no-deref", "HEAD", &base], b"")?)?;
+    Ok((base, start))
+}
+
+// temper/docs/design/protocol/git-bases.md, 2.10.
+fn copied_index(c: &mut Capture, f: &Fixture) -> Result<String> {
+    let root = f.instance.scratch().join("worker");
+    let (base, start) = prepare_copy(c, &root)?;
+    let tree = root.join(COPY_TREE);
+    let unchanged = tree.join("unchanged");
+    let before = fs::metadata(&unchanged)?.modified()?;
+    let checkout = copy_git(c, &root, Some("copy-checkout"), &["checkout", "--force", "--detach", &start], b"")?;
+    let clean = copy_git(c, &root, Some("copy-clean"), &["clean", "-ffdq"], b"")?;
+    let refresh = copy_git(c, &root, Some("copy-refresh"), &["update-index", "-q", "--refresh"], b"")?;
+    let refreshed_at = fs::metadata(root.join(COPY_GIT).join("index"))?.modified()?;
+    let status = copy_git(c, &root, Some("copy-status"), &["status", "--porcelain"], b"")?;
+    let staged = copy_git(c, &root, None, &["diff", "--cached", "--name-only", "--"], b"")?;
+    let changed = tree.join("changed");
+    let at_start = checkout.status.success()
+        && fs::read(&changed).is_ok_and(|bytes| bytes == COPY_START_BYTES)
+        && !tree.join("deleted").try_exists()?;
+    let mut facts = String::new();
+    for (name, holds, why) in [
+        (
+            "copy-keeps-unchanged-mtimes",
+            checkout.status.success() && fs::metadata(&unchanged).and_then(|m| m.modified()).is_ok_and(|m| m == before),
+            "checkout failed or the unchanged file did not keep its mtime",
+        ),
+        (
+            "copy-writes-changed-and-removes-deleted",
+            at_start,
+            "the work tree did not have the start's changed and deleted paths",
+        ),
+        (
+            "copy-stages-nothing",
+            staged.status.success() && staged.stdout.is_empty(),
+            "the staged diff failed or was not empty",
+        ),
+        (
+            "copy-status-is-clean",
+            clean.status.success()
+                && refresh.status.success()
+                && status.status.success()
+                && status.stdout.is_empty()
+                && fs::read(tree.join(COPY_IGNORED)).is_ok_and(|bytes| bytes == b"output\n")
+                && !tree.join("untracked").try_exists()?,
+            "clean, refresh or status failed, status was not empty, or clean did not keep only the ignored output",
+        ),
+    ] {
+        if holds {
+            writeln!(facts, "holds {name}")?;
+        } else {
+            writeln!(facts, "fails {name}: {why}")?;
+        }
+    }
+
+    let delivery = (|| -> Result<()> {
+        if !at_start || !refresh.status.success() {
+            return Err("the start's changed file was not checked out and refreshed".into());
+        }
+        fs::write(&changed, COPY_EDIT_BYTES)?;
+        // Use the index's timestamp, not the clock, so crossing a second cannot affect the edit.
+        fs::File::open(&changed)?.set_modified(refreshed_at)?;
+        if fs::metadata(&changed)?.modified()? != refreshed_at {
+            return Err("the edit's mtime did not match the refreshed index's mtime".into());
+        }
+        let commit = copy_delivery(c, &root, &base, &start)?;
+        let blob = copy_git(c, &root, None, &["cat-file", "blob", &format!("{commit}:changed")], b"")?;
+        success(&blob)?;
+        if blob.stdout != COPY_EDIT_BYTES {
+            return Err("the committed blob did not contain the edit".into());
+        }
+        Ok(())
+    })();
+    match delivery {
+        Ok(()) => writeln!(facts, "holds copy-commits-an-edit-within-the-refresh-second")?,
+        Err(why) => {
+            let why = why.to_string().replace(['\r', '\n'], " ");
+            let why = c.mask.bytes(why.as_bytes());
+            writeln!(facts, "fails copy-commits-an-edit-within-the-refresh-second: {}", String::from_utf8_lossy(&why))?;
+        }
+    }
+    Ok(facts)
+}
+
+// The one-parent delivery sequence (temper/docs/design/protocol/git-operations.md, 1.7).
+fn copy_delivery(c: &mut Capture, root: &Path, base: &str, start: &str) -> Result<String> {
+    let head = printed(copy_git(c, root, None, &["log", "-1", "--format=%H %P", "HEAD", "--"], b"")?)?;
+    let merge = copy_git(c, root, None, &["rev-parse", "--verify", "--quiet", "MERGE_HEAD"], b"")?;
+    if head != format!("{start} {base}") || merge.status.code() != Some(1) {
+        return Err("delivery did not start at the single-parent start commit with no merge in progress".into());
+    }
+    success(&copy_git(c, root, None, &["add", "--all", "--", ".", ":(exclude,glob)**/.*.log"], b"")?)?;
+    let diff = copy_git(c, root, None, &["diff-index", "--cached", "--quiet", start, "--"], b"")?;
+    if diff.status.code() != Some(1) {
+        return Err(format!("delivery expected a staged edit, diff-index exited {}", diff.status).into());
+    }
+    let tree = printed(copy_git(c, root, None, &["write-tree"], b"")?)?;
+    let commit = printed(copy_git(c, root, None, &["commit-tree", &tree, "-p", start, "-F", "-"], b"Edit\n")?)?;
+    success(&copy_git(c, root, None, &["reset", "--mixed", "-q", &commit], b"")?)?;
+    Ok(commit)
+}
+
 fn store_clone(
     c: &mut Capture,
     f: &Fixture,
@@ -323,14 +518,12 @@ fn clones(f: &Fixture, c: &mut Capture) -> Result<()> {
         b"",
     )?)?;
     fs::write(f.repo.join(".git/objects/info/alternates"), b"../../../../../stores/1/objects\n")?;
-    success(&c.execute(
-        Some("remote-add"),
-        &f.repo,
-        &["remote", "add", "origin", "--", &f.remote("specimen")],
-        None,
-        false,
-        b"",
-    )?)?;
+    let url = f.remote("specimen");
+    success(&c.execute(Some("remote-add"), &f.repo, &["remote", "add", "origin", "--", &url], None, false, b"")?)?;
+    let origin = local(c, f, None, &["config", "--local", "--get", "remote.origin.url"])?;
+    if !origin.status.success() || origin.stdout != format!("{url}\n").as_bytes() {
+        return Err("clone did not write its given URL".into());
+    }
     store_clone(c, f, Some("clone-missing-repository"), &f.remote("missing"), "3", Some(f.identity()))?;
     store_clone(c, f, Some("clone-wrong-token"), &f.remote("specimen"), "4", Some(("writer", "wrong-token")))?;
     store_clone(
@@ -571,36 +764,7 @@ pub(crate) fn followed(exit: &[u8], stderr: &[u8]) -> bool {
         })
 }
 
-fn looks(f: &Fixture, c: &mut Capture) -> Result<()> {
-    let worker = f.workspace.parent().and_then(Path::parent).ok_or("worker directory missing")?;
-    let output = c.execute(
-        Some("origin-matches"),
-        worker,
-        &["--git-dir=workspaces/1/specimen/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
-    if output.stdout != format!("{}\n", f.remote("specimen")).as_bytes() || !output.status.success() {
-        return Err("clone did not write its given URL".into());
-    }
-    c.execute(
-        Some("origin-no-repository"),
-        worker,
-        &["--git-dir=workspaces/1/absent/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
-    success(&c.execute(None, &f.workspace, &["init", "bare"], None, false, b"")?)?;
-    c.execute(
-        Some("origin-no-remote"),
-        worker,
-        &["--git-dir=workspaces/1/bare/.git", "config", "--local", "--get", "remote.origin.url"],
-        None,
-        false,
-        b"",
-    )?;
+fn checkout_index_locked(f: &Fixture, c: &mut Capture) -> Result<()> {
     let lock = f.repo.join(".git/index.lock");
     fs::write(&lock, b"")?;
     let result = c.execute(
@@ -612,6 +776,8 @@ fn looks(f: &Fixture, c: &mut Capture) -> Result<()> {
         b"",
     );
     fs::remove_file(lock)?;
-    result?;
+    if result?.status.code() != Some(128) {
+        return Err("checkout with a locked index must refuse with exit 128".into());
+    }
     Ok(())
 }

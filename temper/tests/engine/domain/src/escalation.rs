@@ -955,6 +955,7 @@ impl World {
             Delivery::PlaygroundNote { .. }
             | Delivery::Application { .. }
             | Delivery::Forges { .. }
+            | Delivery::Bases { .. }
             | Delivery::ForgeDocument { .. }
             | Delivery::Trials { .. }
             | Delivery::Ways { .. }

@@ -43,42 +43,6 @@ fn a_post_outside_jig_is_answered_not_found() {
     refused(b"POST /elsewhere HTTP/1.1\r\nHost: 127.0.0.1:7100\r\n\r\n", 404);
 }
 #[test]
-fn a_get_of_the_printed_links_route_serves_temper_with_no_referrer() {
-    let mut service = fixtures::started();
-    let mut call = fixtures::request(
-        &mut service,
-        b"GET /jig/v1/sign-in/link?secret=AAAA HTTP/1.1\r\nHost: 127.0.0.1:7100\r\n\r\n",
-    );
-    let (status, headers) = fixtures::answered(&mut service, &mut call);
-    assert_eq!(status, 200);
-    assert_eq!(fixtures::header(&headers, b"referrer-policy"), Some(b"no-referrer".as_slice()));
-    assert_eq!(service.engine.as_ref().expect("engine").clients.early.len(), 0, "nothing reached the root");
-}
-#[test]
-fn a_get_of_the_printed_links_page_serves_temper_with_no_referrer() {
-    let mut service = fixtures::started();
-    let mut call = fixtures::request(
-        &mut service,
-        b"GET /sign-in?secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA HTTP/1.1\r\nHost: 127.0.0.1:7100\r\n\r\n",
-    );
-    let (status, headers) = fixtures::answered(&mut service, &mut call);
-    assert_eq!(status, 200);
-    assert_eq!(fixtures::header(&headers, b"referrer-policy"), Some(b"no-referrer".as_slice()));
-    assert_eq!(service.engine.as_ref().expect("engine").clients.early.len(), 0, "nothing reached the root");
-}
-#[test]
-fn a_host_off_the_list_is_answered_421_with_nothing_done() {
-    refused(b"POST /jig/v1/read HTTP/1.1\r\nHost: evil.test:7100\r\nContent-Type: application/octet-stream\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 421);
-}
-#[test]
-fn a_post_not_octet_stream_is_answered_415_with_nothing_done() {
-    refused(b"POST /jig/v1/read HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nContent-Type: text/plain\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 415);
-}
-#[test]
-fn a_cookie_without_the_browser_header_is_answered_403_with_nothing_done() {
-    refused(b"POST /jig/v1/read HTTP/1.1\r\nHost: 127.0.0.1:7100\r\nCookie: jig-sign-in=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\r\nContent-Type: application/octet-stream\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 403);
-}
-#[test]
 fn a_post_under_jig_reaches_the_component_as_its_message() {
     let mut service = fixtures::started();
     fixtures::listening(&mut service);

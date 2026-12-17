@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -846,11 +847,20 @@ class Delivery(unittest.TestCase):
                 commands = [line for line in script.read_text().splitlines() if line.startswith('exec ')]
                 self.assertEqual(commands, ['exec python3 -I -B ' + command])
 
-    def warm_hook(self, fail_step=0):
+    def warm_hook(self, fail_step=0, built_hours_ago=None):
         checkout = self.root / 'base tree'
         script = checkout / '.temper/hooks/warm'
         script.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(HERE.parents[1] / '.temper/hooks/warm', script)
+        if built_hours_ago is not None:
+            (checkout / 'target').mkdir(exist_ok=True)
+            (checkout / 'target/unit').write_text('built\n')
+            fresh = checkout / 'target/.warm-fresh'
+            fresh.unlink(missing_ok=True)
+            if built_hours_ago >= 0:
+                fresh.write_text('')
+                when = time.time() - built_hours_ago * 3600
+                os.utime(fresh, (when, when))
         packages = checkout / '.config/gate/wasm32.txt'
         packages.parent.mkdir(parents=True, exist_ok=True)
         packages.write_text('# wasm packages\n\n  first # inline comment\n\tsecond extra words\n')
@@ -867,6 +877,7 @@ fi
 ''')
         cargo.chmod(0o755)
         trace = self.root / f'cargo-{fail_step}.log'
+        trace.unlink(missing_ok=True)
         env = {'PATH': str(bin_dir) + os.pathsep + os.defpath, 'TRACE': str(trace), 'FAIL_STEP': str(fail_step)}
         with mock.patch.object(subprocess, 'Popen', POPEN):
             result = subprocess.run([script, 'warm'], cwd=self.root, env=env, capture_output=True, timeout=10)
@@ -874,8 +885,8 @@ fi
         expected = [[str(checkout.resolve()), *args] for args in [
             ['fetch', '--locked'],
             ['nextest', 'run', '--workspace', '--no-run'],
-            ['clippy', '--workspace', '--all-targets', '--', '-D', 'warnings'],
-            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second', '--', '-D', 'warnings'],
+            ['clippy', '--workspace', '--all-targets'],
+            ['clippy', '--target', 'wasm32-unknown-unknown', '-p', 'first', '-p', 'second'],
         ]]
         return result, calls, expected
 
@@ -894,6 +905,32 @@ fi
                 result, calls, expected = self.warm_hook(step)
                 self.assertEqual(result.returncode, 23, result.stderr)
                 self.assertEqual(calls, expected[:step])
+
+    def test_warm_hook_keeps_a_target_built_from_empty_within_20_hours(self):
+        result, calls, expected = self.warm_hook(built_hours_ago=19)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, expected)
+        self.assertTrue((self.root / 'base tree/target/unit').is_file())
+
+    def test_warm_hook_builds_target_from_empty_past_20_hours_or_without_its_marker(self):
+        for hours in (21, -1):
+            with self.subTest(built_hours_ago=hours):
+                result, calls, expected = self.warm_hook(built_hours_ago=hours)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls, expected)
+                self.assertFalse((self.root / 'base tree/target/unit').exists())
+                fresh = self.root / 'base tree/target/.warm-fresh'
+                self.assertLess(time.time() - fresh.stat().st_mtime, 600)
+
+    def test_warm_hook_marks_target_only_once_every_step_passes(self):
+        for step in (1, 2, 3, 4):
+            with self.subTest(step=step):
+                result, _, _ = self.warm_hook(step, built_hours_ago=-1)
+                self.assertEqual(result.returncode, 23, result.stderr)
+                self.assertFalse((self.root / 'base tree/target/.warm-fresh').exists())
+        result, _, _ = self.warm_hook()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.root / 'base tree/target/.warm-fresh').is_file())
 
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'

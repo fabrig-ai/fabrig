@@ -255,9 +255,8 @@ fn typing_a_code_replaces_the_one_click_and_ignores_its_late_opener() {
 
 #[test]
 fn unwanted_listeners_close_on_replacement_and_late_listening() {
-    let mut hosts = Hosts::new();
     for opening in [true, false] {
-        let host = hosts.next();
+        let host = &mut host();
         assert!(start_name(host, None, None).listen);
         if !opening {
             listening(host);
@@ -273,27 +272,27 @@ fn unwanted_listeners_close_on_replacement_and_late_listening() {
         empty(&host.report(Report::Resize(Size { columns: 80, rows: 24 })));
         assert!(host.report(Report::Listening { port: Some(PORT) }).unlisten);
     }
-    let host = hosts.next();
-    one_click(host);
+    let mut host = self::host();
+    one_click(&mut host);
     host.step(root::Event::AskApproval { port: None });
     assert!(host.report(Report::Due).unlisten, "another ask replaces this listener's ask");
-    let host = hosts.next();
-    assert!(start_name(host, None, None).listen);
+    host = self::host();
+    assert!(start_name(&mut host, None, None).listen);
     host.step(root::Event::AskApproval { port: None });
     let duties = host.report(Report::Due);
     assert!(duties.unlisten, "another ask cancels the bind");
     assert!(host.report(Report::Listening { port: Some(PORT) }).unlisten);
     assert!(
-        reply(host, ask(&duties), approval_bytes(b"WDJBMJHT", b"")).open.is_none(),
+        reply(&mut host, ask(&duties), approval_bytes(b"WDJBMJHT", b"")).open.is_none(),
         "do not open a tab for the replacement"
     );
-    let host = hosts.next();
-    one_click(host);
+    host = self::host();
+    one_click(&mut host);
     let duties = host.report(Report::Listening { port: None });
     assert!(duties.asked.is_empty(), "losing an open listener does not issue a second ask");
     not_found(&host.report(Report::Returned(returned())));
-    let host = hosts.next();
-    assert!(start_name(host, None, None).listen);
+    host = self::host();
+    assert!(start_name(&mut host, None, None).listen);
     let duties = host.report(Report::Key(Key::Control(b'c')));
     assert!(duties.close && duties.unlisten);
     assert!(host.report(Report::Listening { port: Some(PORT) }).unlisten);

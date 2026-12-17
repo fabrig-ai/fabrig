@@ -52,7 +52,15 @@ pub(super) fn op(holding: &Holding, repository: u32, step: Step) -> Op {
             account,
         },
         Step::Ancestry { old } => Op::IsAncestor { at, ancestor: *from, commit: old },
-        Step::Checkout { old } => Op::CheckOut { at, commit: old, clean: true, keep_ignored: true, identity, account },
+        Step::Checkout { old } => Op::CheckOut {
+            at,
+            commit: old,
+            clean: true,
+            keep_ignored: true,
+            copied_index: super::is_copied(holding, repository),
+            identity,
+            account,
+        },
         Step::Apply { .. } => Op::Replay { at, from: *from, onto: *onto, identity, account },
         Step::Push { old, commit } => Op::Push {
             at,
@@ -112,7 +120,6 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Brings { .. }

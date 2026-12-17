@@ -41,6 +41,7 @@ fn omitted_call_answers_reach_the_core_store_and_both_wire_sides() {
             None,
             &input.jig,
             &input.own,
+            fixtures::link_setup::prepared_schemas(),
         )
         .unwrap();
         assert_eq!(checked.engine.jig.limits.core.call_answer_bytes, expected_engine);

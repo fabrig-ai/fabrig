@@ -45,8 +45,10 @@ fn only_a_front_start_offers_its_seeded_terminal_once() {
     use core::mem::discriminant;
     for front in [false, true] {
         for seed in [7, 19] {
-            let mut host = Host::new(
-                &Settings { limits: limits::tui(), download_directory: false },
+            let (limits, words) = crate::testing::stock().into_parts();
+            let mut host = Host::with_checked_words(
+                &Settings { limits, download_directory: false },
+                words,
                 seed,
                 Time::ZERO,
                 Wall::EPOCH,

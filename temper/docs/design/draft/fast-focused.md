@@ -123,6 +123,13 @@ user's (section 3) carried out in nine parts (section 4). The figures are in
 - **What:** the engine component's, the service's and the worker service's tests build the services they
   check and no other, on a prepared engine from 4.2 (`temper/docs/design/testing/checks.md`, 1); the HTTP
   fixture reads a reply's head once rather than rescanning its body each turn.
+- **HTTP where HTTP is checked:** the user's rule of 12-17. Of the component's 689 tests, 147 drive HTTP. The
+  server's own wiring and the browser's pages and sign-in flows keep it. A test of another child takes its
+  decoded request at the child's seam. A setup test answers the setup plan's host at its seam rather than
+  scripting a forge's REST bytes: `skein/crates/skein-forge-setup` holds the plans' decisions. Five tests that
+  others hold in full go, named by the user on 12-17: `server.rs`' two printed-link GETs (held by `bundle.rs`'
+  page tests), and its 415, 403 and 421 refusals (held by `jig-protocol-engine-clients-http`'s guard tests and
+  by `clients.rs`' host test).
 - **Checked by:** `temper/docs/design/testing/checks.md`, 1's figures: each component test within 40 ms and
   its binary within 20 CPU s; 4.2 alone brings it about 44 G of the 147 G it needs after 4.1.
 

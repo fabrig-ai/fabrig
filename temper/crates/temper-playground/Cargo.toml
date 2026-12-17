@@ -68,6 +68,7 @@ temper-worker-protocol-git.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
+temper-protocol-worker-wire.workspace = true
 jig-domain-tasks.workspace = true
 jig-domain-people.workspace = true
 jig-domain-authority.workspace = true

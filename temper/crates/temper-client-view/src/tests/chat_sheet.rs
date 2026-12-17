@@ -147,7 +147,8 @@ impl Case {
                         | w::Watch::Status(_)
                         | w::Watch::Dial
                         | w::Watch::Devices
-                        | w::Watch::Decided(_) => continue,
+                        | w::Watch::Decided(_)
+                        | w::Watch::Bases => continue,
                     };
                     Up::FamilyDelivered {
                         watch,

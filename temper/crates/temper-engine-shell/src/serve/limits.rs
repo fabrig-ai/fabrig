@@ -108,6 +108,7 @@ pub fn open_limits(
         .map_err(|errno| format!("engine.deployment.directory: errno {errno}"))?;
     owned.push(root);
     store.build_name(build_name);
+    store.prepared_schemas(super::prepared_schemas());
     store.adopt(root, user).map_err(|_| "store refused its deployment root")?;
     let mut kernel =
         skein_shell::Kernel::open(skein_shell::Config { operations: service::store::KERNEL_HANDOFF_ENTRIES })
@@ -149,6 +150,7 @@ pub fn rehearse_limits(
 ) -> Result<Opening, String> {
     let mut store = Store::for_limits(&inputs, models).map_err(|why| text(&why))?;
     store.build_name(build_name);
+    store.prepared_schemas(super::prepared_schemas());
     let clock = skein_shell::Clock::new();
     let began = clock.now().now;
     adopt(&mut store)?;

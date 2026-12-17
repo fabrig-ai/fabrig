@@ -142,6 +142,7 @@ fn a_warm_hook_has_only_the_agents_environment_with_private_home_and_tmp() {
         &fixtures::startup_agent(),
         fixtures::worker_runtime(),
         7,
+        &[],
     )
     .expect("checked startup with the agents' environment");
     service.dump_llm(b"/diagnostics");

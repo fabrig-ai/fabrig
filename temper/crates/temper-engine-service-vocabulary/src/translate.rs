@@ -2,7 +2,8 @@
 use crate::{generated::worker_wire, settings};
 use alloc::boxed::Box;
 use skein_codec::Reason;
-use skein_lib::{List, Reader, Secret, Writer};
+use skein_forge::api::{Commit, Repository};
+use skein_lib::{List, Map, Reader, Secret, Writer};
 use temper_engine_domain as engine;
 use temper_engine_domain_forge as forge;
 use temper_protocol_worker_wire::{
@@ -373,6 +374,50 @@ fn documents_item(
         start: item.start,
         writable: item.writable,
     })
+}
+
+/// Read an entire Bases record and identify only its adopted Git remotes
+/// (temper/docs/design/domain/forge/warm-jobs.md, 4).
+#[must_use]
+pub fn warm_bases(
+    bytes: &[u8],
+    domain: &engine::Domain,
+    forges: &crate::forges::Forges,
+    limits: &v1::Limits,
+) -> Box<[(Repository, Commit)]> {
+    let mut reader = Reader::new(bytes);
+    let Ok(bases) = v1::Bases::decode(limits, &mut reader) else { return Box::new([]) };
+    if !reader.is_empty() || bases.bases.is_empty() {
+        return Box::new([]);
+    }
+    let mut heads = Map::with_capacity(bases.bases.len());
+    for base in bases.bases.into_boxed() {
+        // The worker lists the newest first.
+        if !heads.contains_key(&base.remote) {
+            heads.insert(base.remote, base.head).expect("bounded hello bases");
+        }
+    }
+    let mut matched = List::uncapped();
+    for forge in forges.iter() {
+        for id in domain.adopted_ids(forge.number) {
+            let repository =
+                Repository { forge: forge.number, repository: u32::try_from(id).expect("adopted provider ID") };
+            let Some(adopted) = domain.forge().repository(repository) else { continue };
+            let Ok(remote) = git_remote(
+                &forge.git,
+                &adopted.owner,
+                &adopted.name,
+                limits.repository_remote,
+                v1::paths::REPOSITORY_REMOTE,
+            ) else {
+                continue;
+            };
+            if let Some(head) = heads.get(&remote) {
+                matched.push((repository, *head)).expect("one match per adoption");
+            }
+        }
+    }
+    matched.into_boxed()
 }
 
 fn git_remote(

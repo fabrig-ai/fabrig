@@ -46,6 +46,7 @@ fn a_copy_prepare_cleans_to_the_requested_commit() {
         commit: translate::commit(tip),
         clean: true,
         keep_ignored: true,
+        copied_index: false,
         identity: 1,
         account: None,
     };

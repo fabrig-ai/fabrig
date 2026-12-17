@@ -300,6 +300,11 @@ enum FullKind { outbox, read_admission }
 record FullTable { table: FullKind since: u64 words: bytes 1024 }
 versioned record Forges { forges: list 16 ForgeRow linked: bool full: list 2 FullTable playground_revision: u32 = 0 }
 
+# The deployment's worker bases (domain/forge/warm-jobs.md, 7).
+record WarmFailed { head: fixed 32 at: u64 words: bytes 512 }
+record WarmBase { worker: u32 repository: bytes 1024 head: option fixed 32 failure: option WarmFailed }
+versioned record Bases { bases: list 1024 WarmBase cut: bool }
+
 # The forge's reads (temper/docs/design/client/forge/served.md).
 record SettingRead { kind: u32 scope: u32 number: u32 }
 record ProposalItemsRead { key: u64 }
@@ -562,7 +567,7 @@ record DecidedSubject { project: u32 }
 record FollowsSubject { project: u32 }
 record CopySubject { task: u64 }
 record ChatsSubject { project: option u32 }
-enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, dial was away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject }
+enum Watch { change: ChangeSubject, forges, landing: LandingSubject, landings: LandingsSubject, dismissed, changes: ChangesSubject, status: StatusSubject, dial was away, decided: DecidedSubject, trials, approvals, ways: WaysSubject, follows: FollowsSubject, devices, findings: FindingsSubject, copy: CopySubject, offers, chats: ChatsSubject, bases }
 enum LandingPhase { waiting, preparing, proving, proved, turn, landed, held, cancelled }
 record Receipted { run: u64 number: u64 address: bytes 2048 }
 record Dispatched { attempt: u16 run: option u64 }

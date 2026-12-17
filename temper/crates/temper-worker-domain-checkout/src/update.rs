@@ -33,12 +33,32 @@ enum Phase {
 
 #[derive(Debug)]
 enum State {
-    Queued { since: Time },
+    Queued {
+        since: Time,
+    },
     Waiting,
-    Running { phase: Phase, flight: Flight, aborted: bool },
+    Running {
+        phase: Phase,
+        flight: Flight,
+        aborted: bool,
+    },
     Ready,
-    Placing { flight: Flight, when: u64 },
-    Cleaning { phase: Phase, flight: Flight, end: End },
+    /// Its move of the base, `Place` or, with an `end`, `Retire`, waits for the copies of the
+    /// base in flight, until the deadline fixed when the wait began (domain/worker/bases.md, 4.1).
+    Pending {
+        phase: Phase,
+        end: Option<End>,
+        deadline: Time,
+    },
+    Placing {
+        flight: Flight,
+        when: u64,
+    },
+    Cleaning {
+        phase: Phase,
+        flight: Flight,
+        end: End,
+    },
     Closed,
 }
 
@@ -58,6 +78,16 @@ enum End {
     Aborted,
 }
 
+impl End {
+    /// Whether it sets the base aside: the update's move of it, which waits for copies.
+    const fn retires(&self) -> bool {
+        match self {
+            End::NoHook | End::Failed(Failed { step: Step::Place, .. }) => true,
+            End::Aborted | End::Discarded | End::Differs { .. } | End::Failed(_) => false,
+        }
+    }
+}
+
 #[derive(Debug)]
 struct Failed {
     step: Step,
@@ -72,6 +102,7 @@ impl Update {
             State::Waiting
             | State::Running { .. }
             | State::Ready
+            | State::Pending { .. }
             | State::Placing { .. }
             | State::Cleaning { .. }
             | State::Closed => None,
@@ -83,7 +114,7 @@ impl Update {
             State::Running { flight, .. } | State::Placing { flight, .. } | State::Cleaning { flight, .. } => {
                 Some(flight.deadline)
             }
-            State::Queued { .. } | State::Waiting | State::Ready | State::Closed => None,
+            State::Queued { .. } | State::Waiting | State::Ready | State::Pending { .. } | State::Closed => None,
         }
     }
 
@@ -91,9 +122,11 @@ impl Update {
         match self.state {
             State::Waiting
             | State::Running { phase: Phase::Before, .. }
+            | State::Pending { phase: Phase::Before, .. }
             | State::Cleaning { phase: Phase::Before, .. } => true,
             State::Queued { .. }
             | State::Running { phase: Phase::After, .. }
+            | State::Pending { phase: Phase::After, .. }
             | State::Ready
             | State::Placing { .. }
             | State::Cleaning { phase: Phase::After, .. }
@@ -108,6 +141,7 @@ impl Update {
             | State::Waiting
             | State::Running { .. }
             | State::Ready
+            | State::Pending { .. }
             | State::Placing { .. }
             | State::Cleaning { .. } => false,
         }
@@ -216,19 +250,52 @@ impl Update {
         Op::Base { at, operation: Box::new(operation) }
     }
 
-    fn move_in(&self, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>) -> State {
+    /// The `Place`, once no copy reads the base: it waits for the copies in flight
+    /// (domain/worker/bases.md, 4.1).
+    fn move_in(&self, cache: &mut Cache, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>) -> State {
+        let deadline = env.now.saturating_add(env.limits.local_timeout);
+        if cache.want_move(self.store.store, id) {
+            return State::Pending { phase: Phase::After, end: None, deadline };
+        }
+        self.place(id, deadline, env, out)
+    }
+
+    fn place(&self, id: Id<Hold>, deadline: Time, env: &Env<Limits>, out: &mut Queue<Request>) -> State {
         let when = env.wall.as_nanos();
         let op = self.op(Operation::Place { remote: self.spec.remote.clone(), head: self.spec.head, when });
-        let flight = ask(id, Step::Place, op, env, out);
+        let flight = ask_until(id, Step::Place, op, deadline, env, out);
         State::Placing { flight, when }
     }
 
-    fn clean(&self, phase: Phase, end: End, id: Id<Hold>, env: &Env<Limits>, out: &mut Queue<Request>) -> State {
-        let (step, op) = match &end {
-            End::NoHook | End::Failed(Failed { step: Step::Place, .. }) => (Step::Retire, Operation::Retire),
-            End::Aborted | End::Discarded | End::Differs { .. } | End::Failed(_) => (Step::Discard, Operation::Discard),
-        };
-        let flight = ask(id, step, self.op(op), env, out);
+    /// Set aside what `end` leaves: a `Retire` of the base waits for the copies in flight as a
+    /// `Place` does, a `Discard` of `warming` does not.
+    fn clean(
+        &self,
+        cache: &mut Cache,
+        (phase, end): (Phase, End),
+        id: Id<Hold>,
+        env: &Env<Limits>,
+        out: &mut Queue<Request>,
+    ) -> State {
+        let deadline = env.now.saturating_add(env.limits.local_timeout);
+        if end.retires() && cache.want_move(self.store.store, id) {
+            return State::Pending { phase, end: Some(end), deadline };
+        }
+        self.clean_until(phase, end, id, deadline, env, out)
+    }
+
+    fn clean_until(
+        &self,
+        phase: Phase,
+        end: End,
+        id: Id<Hold>,
+        deadline: Time,
+        env: &Env<Limits>,
+        out: &mut Queue<Request>,
+    ) -> State {
+        let (step, op) =
+            if end.retires() { (Step::Retire, Operation::Retire) } else { (Step::Discard, Operation::Discard) };
+        let flight = ask_until(id, step, self.op(op), deadline, env, out);
         State::Cleaning { phase, flight, end }
     }
 
@@ -239,6 +306,11 @@ impl Update {
 
 fn ask(id: Id<Hold>, step: Step, op: Op, env: &Env<Limits>, out: &mut Queue<Request>) -> Flight {
     let deadline = env.now.saturating_add(hold::operation_timeout(&op, &env.limits));
+    ask_until(id, step, op, deadline, env, out)
+}
+
+/// Ask `op` against a deadline fixed earlier, as a move that waited does.
+fn ask_until(id: Id<Hold>, step: Step, op: Op, deadline: Time, env: &Env<Limits>, out: &mut Queue<Request>) -> Flight {
     out.push(Request::Io { owner: id.token(), op, deadline });
     Flight { step, asked: env.now, deadline }
 }
@@ -308,11 +380,12 @@ pub(crate) fn place(domain: &mut Domain, env: &Env<Limits>, hold: Token, hook: W
                 let op = Operation::Check { head: update.spec.head };
                 update.run((Phase::After, op), &mut domain.cache, id, env, out)
             }
-            WarmHook::Failed => update.clean(Phase::After, End::Discarded, id, env, out),
+            WarmHook::Failed => update.clean(&mut domain.cache, (Phase::After, End::Discarded), id, env, out),
         },
         State::Queued { .. }
         | State::Waiting
         | State::Running { .. }
+        | State::Pending { .. }
         | State::Placing { .. }
         | State::Cleaning { .. }
         | State::Closed => return,
@@ -323,6 +396,7 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &m
     let id = Id::from_token(hold);
     let update = updating(&mut domain.holds, id).expect("an addressed update lives");
     let was_preparing = update.is_preparing();
+    let mut copies = None;
     match &mut update.state {
         State::Queued { .. } => {
             crate::cache::unqueue(&mut domain.queued, id);
@@ -338,6 +412,11 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &m
                 out.push(Request::Cancel { owner: hold });
             }
         }
+        // A waiting `Place` ends its update discarded, the base as it was; a `Retire` is committed to.
+        State::Pending { end: None, .. } => {
+            copies = Some(domain.cache.end_move(update.store.store));
+            update.state = update.clean(&mut domain.cache, (Phase::After, End::Aborted), id, env, out);
+        }
         State::Cleaning { end, .. } => match end {
             // Retirement already commits to removing the old base, or settles a failed Place.
             End::NoHook | End::Failed(Failed { step: Step::Place, .. }) | End::Aborted => return,
@@ -346,9 +425,40 @@ pub(crate) fn abort(domain: &mut Domain, env: &Env<Limits>, hold: Token, out: &m
                 *end = End::Aborted;
             }
         },
-        State::Ready | State::Placing { .. } | State::Closed => return,
+        // A waiting `Retire` is committed to, as a running move is.
+        State::Pending { end: Some(_), .. } | State::Ready | State::Placing { .. } | State::Closed => return,
     }
-    conclude(domain, id, was_preparing);
+    conclude(domain, env, id, was_preparing, out);
+    if let Some(waiters) = copies {
+        hold::resume_copies(domain, env, waiters, out);
+    }
+    hold::admissions(domain, env, out);
+}
+
+/// The last copy in flight of the base ended: an update's move that waited for it goes on,
+/// or, with its deadline passed, is never asked (domain/worker/bases.md, 4.1).
+pub(crate) fn copies_ended(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, out: &mut Queue<Request>) {
+    let Some(update) = updating(&mut domain.holds, id) else { return };
+    let State::Pending { .. } = update.state else { return };
+    let was_preparing = update.is_preparing();
+    let State::Pending { phase, end, deadline } = mem::replace(&mut update.state, State::Closed) else {
+        unreachable!("checked pending above")
+    };
+    let late = env.now >= deadline;
+    let mut copies = None;
+    update.state = match (end, late) {
+        (None, false) => update.place(id, deadline, env, out),
+        (None, true) => {
+            copies = Some(domain.cache.end_move(update.store.store));
+            update.clean(&mut domain.cache, (Phase::After, End::Discarded), id, env, out)
+        }
+        (Some(end), false) => update.clean_until(phase, end, id, deadline, env, out),
+        (Some(end), true) => update.end(phase, end, out),
+    };
+    conclude(domain, env, id, was_preparing, out);
+    if let Some(waiters) = copies {
+        hold::resume_copies(domain, env, waiters, out);
+    }
     hold::admissions(domain, env, out);
 }
 
@@ -366,7 +476,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 store_waiters = Some(domain.cache.finished(update.store.store, id, succeeded));
             }
             if aborted {
-                update.clean(phase, End::Aborted, id, env, out)
+                update.clean(&mut domain.cache, (phase, End::Aborted), id, env, out)
             } else {
                 update.completed((phase, step, done), &mut domain.cache, id, env, domain.copies, out)
             }
@@ -382,7 +492,7 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
                 State::Closed
             } else {
                 domain.cache.set_base(update.store.store, None);
-                update.clean(Phase::After, End::Failed(failed(Step::Place, done)), id, env, out)
+                update.clean(&mut domain.cache, (Phase::After, End::Failed(failed(Step::Place, done))), id, env, out)
             }
         }
         State::Cleaning { phase, flight, end } => {
@@ -403,9 +513,11 @@ pub(crate) fn done(domain: &mut Domain, env: &Env<Limits>, owner: Token, done: D
             };
             update.end(phase, end, out)
         }
-        State::Queued { .. } | State::Waiting | State::Ready | State::Closed => unreachable!("no git in flight"),
+        State::Queued { .. } | State::Waiting | State::Ready | State::Pending { .. } | State::Closed => {
+            unreachable!("no git in flight")
+        }
     };
-    conclude(domain, id, was_preparing);
+    conclude(domain, env, id, was_preparing, out);
     if let Some(settled) = store_waiters {
         hold::resume_store(domain, env, settled, out);
     }
@@ -429,7 +541,7 @@ impl Update {
             Step::Store if done == Done::Succeeded => return self.look(cache, id, env, out),
             Step::Look if let Done::Base(bases::Done::Looked { hook }) = done => {
                 if !hook {
-                    return self.clean(phase, End::NoHook, id, env, out);
+                    return self.clean(cache, (phase, End::NoHook), id, env, out);
                 }
                 match self.from {
                     Some(_) => Operation::Copy { by: copies },
@@ -447,20 +559,20 @@ impl Update {
             Step::Check if let Done::Base(bases::Done::Checked { files, cut }) = done => {
                 if !files.is_empty() && !hold::paths_fit(&files, &env.limits) {
                     let failed = failed(Step::Check, Done::Failed { fault: Fault::Broken });
-                    return self.clean(phase, End::Failed(failed), id, env, out);
+                    return self.clean(cache, (phase, End::Failed(failed)), id, env, out);
                 }
                 if !files.is_empty() || cut {
-                    return self.clean(phase, End::Differs { files, cut }, id, env, out);
+                    return self.clean(cache, (phase, End::Differs { files, cut }), id, env, out);
                 }
                 let store = cache.store_due(self.store.store);
                 if self.pack_operations < PACK_DUE && !store {
-                    return self.move_in(id, env, out);
+                    return self.move_in(cache, id, env, out);
                 }
                 Operation::Pack { store }
             }
-            Step::Pack => return self.move_in(id, env, out),
+            Step::Pack => return self.move_in(cache, id, env, out),
             Step::Store | Step::Look | Step::Make | Step::Copy | Step::CheckOut | Step::Contents | Step::Check => {
-                return self.clean(phase, End::Failed(failed(step, done)), id, env, out);
+                return self.clean(cache, (phase, End::Failed(failed(step, done))), id, env, out);
             }
             Step::Place | Step::Discard | Step::Retire => unreachable!("moves settle in their own states"),
         };
@@ -468,14 +580,15 @@ impl Update {
     }
 }
 
-fn conclude(domain: &mut Domain, id: Id<Hold>, was_preparing: bool) {
+fn conclude(domain: &mut Domain, env: &Env<Limits>, id: Id<Hold>, was_preparing: bool, out: &mut Queue<Request>) {
     let update = updating(&mut domain.holds, id).expect("an update lives until it ends");
     if was_preparing && !update.is_preparing() {
         domain.active = domain.active.checked_sub(1).expect("a settled update returns its permit once");
     }
     if update.is_ended() {
-        domain.cache.end_update(update.store.store);
+        let waiters = domain.cache.end_update(update.store.store);
         domain.holds.retire(id);
+        hold::resume_copies(domain, env, waiters, out);
     }
 }
 
@@ -493,7 +606,6 @@ fn failed(step: Step, done: Done) -> Failed {
         | Done::ParentUnreachable { .. }
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }

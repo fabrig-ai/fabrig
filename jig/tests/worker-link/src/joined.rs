@@ -276,6 +276,7 @@ impl Joined {
                 fixtures::spoken(),
                 application,
                 engine_schema,
+                &[],
             )
             .expect("engine limits"),
             worker: Component::with_schema(limits, worker_wires, credential, seed, worker_schema)

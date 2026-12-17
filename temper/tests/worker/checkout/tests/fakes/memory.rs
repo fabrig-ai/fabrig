@@ -87,6 +87,7 @@ fn full_spec(limits: &Limits, n: u32) -> Spec {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: name(limits.name_bytes, n),
         repositories: repositories.into_boxed_slice(),
     }
@@ -157,7 +158,9 @@ impl Fill {
                 Request::Released { .. } => Asked::Released,
                 Request::Warmed { .. } | Request::Placed { .. } => panic!("this memory scenario runs no base updates"),
                 Request::Cancel { .. } => Asked::Cancel,
-                Request::PreMerge { .. } | Request::PreMergeNote { .. } => panic!("ordinary prepares do not run hooks"),
+                Request::PreMerge { .. } | Request::PreMergeNote { .. } | Request::CopyFailed { .. } => {
+                    panic!("ordinary prepares do not run hooks")
+                }
             });
         }
         self.meter.check(measured, self.heap_ceiling, &self.env.limits);

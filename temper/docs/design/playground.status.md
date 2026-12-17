@@ -1,6 +1,6 @@
 # playground: status
 
-2026-12-05. Where temper's code lags or departs from [playground.md](playground.md).
+2026-12-16. Where temper's code lags or departs from [playground.md](playground.md).
 
 Section 7's tier-only assembly receipt is implemented by
 `temper/scripts/reuse-playground-bundle.py`.

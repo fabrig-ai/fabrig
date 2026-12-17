@@ -203,13 +203,19 @@ pub fn limits() -> Limits {
 }
 
 pub fn words() -> crate::words::Words {
-    let shared = temper_client_view_words::words::Words::english(
-        temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge),
-        limits().client.domain.text,
-        temper_client_view_words::words::Shell::Terminal,
-    )
-    .expect("view English fits");
-    crate::words::Words::english(shared, &limits()).expect("TUI English fits")
+    static WORDS: std::sync::OnceLock<crate::words::Words> = std::sync::OnceLock::new();
+    WORDS
+        .get_or_init(|| {
+            let limits = limits();
+            let shared = temper_client_view_words::words::Words::english(
+                temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge),
+                limits.client.domain.text,
+                temper_client_view_words::words::Shell::Terminal,
+            )
+            .expect("view English fits");
+            crate::words::Words::english(shared, &limits).expect("TUI English fits")
+        })
+        .clone()
 }
 pub fn view() -> crate::View {
     view_of(words())
@@ -553,6 +559,7 @@ impl GoalCase {
                             wire::dismissals(&w::Dismissals { dismissed })
                         }
                         w::Watch::Change(_)
+                        | w::Watch::Bases
                         | w::Watch::Follows(_)
                         | w::Watch::Landing(_)
                         | w::Watch::Landings(_)

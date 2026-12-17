@@ -254,6 +254,7 @@ pub(crate) mod red_findings;
 #[path = "forge_routes/tiers.rs"]
 mod tiers;
 mod triager_prover;
+mod warm_jobs;
 
 mod brief_deadline;
 #[path = "forge_routes/brief_failure.rs"]

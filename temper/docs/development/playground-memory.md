@@ -1,15 +1,11 @@
 # The playground world's native heap
 
 These are native counting-allocator bytes, not browser memory or resident size.
-The playground binary's test holds the service's first-step held bytes from
-the status charter measurement below, plus a quarter. Its first-step peak and
-start held and peak use the 2026-11-29 startup store commits table, each with a
-quarter's margin rounded up to two significant digits.
-The fake disk's start bound uses the 2026-12-06 "Chat cards at start"
-table below.
-The prepared schemas' bound uses the 2026-11-23 "Prepared schemas before
-start" table. The other nonservice regression bounds retain their
-2026-11-12 figures. Each uses a quarter's margin
+The playground binary's test holds the service and prepared schema bounds
+from "Prepared worker wires at start" below, with a quarter's margin without
+loosening the service's start peak. The fake disk's start bound uses the
+2026-12-06 "Chat cards at start" table. The other nonservice regression bounds
+retain their 2026-11-12 figures with a quarter's margin
 ([playground.md, section 9](../design/playground.md)). Sections 8 and 11 leave
 the memory's bar itself to the user.
 
@@ -577,6 +573,28 @@ Start retention grew from 332,541 bytes in the status charter measurement
 with the stored layout descriptions for `ChatCard` and `NeedPart`'s card,
 and the goal charter's added words. Only the fake disk's start ceiling
 moves: 338,756 plus a quarter, or 423,445 bytes.
+
+### Prepared worker wires at start
+
+Measured 2026-12-16 UTC with `story_as_world_at_its_first_step_and_start`,
+seed 7, on the prepared-wires change's checkout before and after the edit.
+Start idle remains at 179 world steps. The cache keeps three more texts:
+`jig-worker-wire`, `smith-pieces` and `smith-charter`. Each engine's plans
+borrow all five worker wire schemas instead of keeping their own parses.
+
+| Snapshot | Measure (bytes) | Before | After | Bound |
+|---|---|---:|---:|---:|
+| Before start | Prepared schemas retained | 821,463 | 897,313 | 1,121,641 |
+| First step | Service held | 476,424 | 342,278 | 427,847 |
+| First step | Service peak | 779,641 | 645,495 | 806,868 |
+| Start idle | Service held | 1,020,695 | 886,549 | 1,108,186 |
+| Start idle | Service peak | 1,497,401 | 1,363,255 | 1,700,000 |
+
+Service retention at start falls by 134,146 bytes, more than the cache's
+75,850-byte increase. The schema cap and the three lower service bounds
+use their new figures plus a quarter. The start peak keeps its existing
+cap, which is already below the new figure plus a quarter. Fake disk,
+shared forge and the other processes are unchanged.
 
 ## Halving the knobs
 

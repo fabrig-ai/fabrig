@@ -131,6 +131,7 @@ fn lazy_fetch_failures_are_remote_and_local_failures_stay_broken() {
             Command::CheckOut { commit: fixtures::COMMIT },
             git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: fixtures::at(),
                 commit: fixtures::COMMIT,
                 clean: true,

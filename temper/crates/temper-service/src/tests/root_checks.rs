@@ -340,6 +340,7 @@ fn checked_profile_with_files(
         None,
         &document.jig,
         &document.own,
+        &[],
     ) {
         Ok(checked) => checked.engine,
         Err(problems) => panic!("{}", String::from_utf8_lossy(&lines(&problems))),
@@ -528,6 +529,7 @@ fn init_documents_start_without_carrier_overrides() {
         None,
         &stock::Given::Stock,
         None,
+        &[],
     )
     .unwrap();
     assert_eq!(checked.engine.jig.limits.hub.turn_bytes, u64::from(agent.limits.bodies.turn_body));
@@ -560,6 +562,7 @@ fn box_start_refuses_twice_the_stock_turn_without_panicking() {
         None,
         &stock::Given::Stock,
         None,
+        &[],
     )
     .err()
     .unwrap();

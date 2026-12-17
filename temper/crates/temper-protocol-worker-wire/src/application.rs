@@ -2,20 +2,23 @@
 use crate::{v1, wire};
 use alloc::boxed::Box;
 use jig_protocol_worker_wire::{Application, Carried, Root, Spoken};
-use skein_codec::layout::{Mode, Refusal, Side};
+use skein_codec::{
+    layout::{Mode, Refusal, Side},
+    schema::Schema,
+};
 use skein_lib::{Buffer, List};
 
 /// The worker wire at its current layout.
 #[must_use]
-pub fn spoken() -> Spoken {
-    Spoken { name: wire::FAMILY, version: wire::VERSION, layout: wire::layout(), text: wire::TEXT }
+pub fn spoken(prepared: &[Schema]) -> Spoken {
+    Spoken { name: wire::FAMILY, version: wire::VERSION, layout: wire::layout(prepared), text: wire::TEXT }
 }
 
 /// The same current wire and roots for the engine's workers and the worker's link.
-pub fn application(limits: &v1::Limits) -> Result<Application, v1::Problem> {
+pub fn application(limits: &v1::Limits, prepared: &[Schema]) -> Result<Application, v1::Problem> {
     v1::check_limits(limits)?;
     let mut spoken_wires = List::with_capacity(1);
-    spoken_wires.push(spoken()).expect("one application wire");
+    spoken_wires.push(spoken(prepared)).expect("one application wire");
     let mut roots = List::with_capacity(9);
     for (carried, declaration) in [
         (Carried::Items, "Items"),

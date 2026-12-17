@@ -12,10 +12,26 @@
 # temper/docs/design/protocol/hooks.md, 2.1 and 2.4.
 set -eu
 cd "$(dirname "$0")/../.."
+# Cargo never deletes a unit a later build replaced, and each base starts from
+# the last one's target/, so it only grows (129G logical in a day on a
+# reference checkout kept the same way). So once a day target/ is built from
+# empty, the build cache serving the compiles: past 20 hours since the marker
+# below, written once all four steps pass. A failed hook discards the update,
+# so its base keeps the old target/ and marker, and the next landing tries again.
+fresh=target/.warm-fresh
+if [ -z "$(find "$fresh" -mmin -1200 2>/dev/null)" ]; then
+    rm -rf target
+fi
 cargo fetch --locked
 cargo nextest run --workspace --no-run
-cargo clippy --workspace --all-targets -- -D warnings
+# Clippy with no arguments of its own: an argument after `--` enters every
+# crate's fingerprint, so the Gate's lint (warnings denied by Cargo's
+# build.warnings, which leaves fingerprints alone) would redo every crate.
+# A lint warning warms the base all the same; the Gate judges lints.
+cargo clippy --workspace --all-targets
 # Use the same package list and parsing as the Gate's wasm32 rerun command.
 wasm_packages=$(sed -n -e 's/#.*//' -e 's/^[[:space:]]*\([^[:space:]][^[:space:]]*\).*/-p \1/p' .config/gate/wasm32.txt)
 set -f
-exec cargo clippy --target wasm32-unknown-unknown $wasm_packages -- -D warnings
+cargo clippy --target wasm32-unknown-unknown $wasm_packages
+mkdir -p target
+touch "$fresh"

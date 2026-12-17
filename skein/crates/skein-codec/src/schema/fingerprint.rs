@@ -40,6 +40,15 @@ impl Fingerprints {
 }
 
 impl Schema {
+    /// The family's fingerprint, kept with a prepared schema (data/codec/run-time.md, 1.4).
+    #[must_use]
+    pub fn family_fingerprint(&self) -> Fingerprint {
+        match self.prepared_family {
+            Some(family) => family,
+            None => self.fingerprints().family(),
+        }
+    }
+
     /// Hashes the canonical encoding of each layout and the family (data/codec/fingerprints.md, 1.1).
     #[must_use]
     pub fn fingerprints(&self) -> Fingerprints {

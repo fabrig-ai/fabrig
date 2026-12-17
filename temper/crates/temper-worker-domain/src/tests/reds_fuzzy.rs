@@ -112,12 +112,13 @@ fn render(world: &World, op: &Op) -> Option<Box<[u8]>> {
             | Next::Snapshot { .. }
             | Next::BaseMake
             | Next::BaseCopy { .. }
+            | Next::CopyBase
+            | Next::CopyViewAside
             | Next::BaseAlternates { .. }
             | Next::BasePlace
             | Next::BaseDiscard
             | Next::BaseRetire
             | Next::Probed { .. }
-            | Next::Look { .. }
             | Next::ChatFiles
             | Next::Keep
             | Next::Make
