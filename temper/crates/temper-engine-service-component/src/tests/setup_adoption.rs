@@ -245,10 +245,17 @@ fn records_fake_given_uses_the_webhooks_listener_without_a_file_secret() {
 
 #[test]
 fn an_owned_adoption_makes_one_hook_at_the_listener() {
-    let (mut service, mut forge) = admin_tests::access_host(true);
+    // The hook is the plan's work, made at the listener its Given holds (skein/tests/forge/setup's hooks story
+    // an_adopted_repository_gets_a_hook_to_the_listener); an owned forge's records already keep the secret it signs with.
+    let mut service = admin_tests::access_service(true);
+    let host::Kind::Forgejo(given) = &service.engine.as_ref().unwrap().setup.served.get(&1).unwrap().kind else {
+        panic!("Forgejo")
+    };
+    assert_eq!(given.listener, Some(([127, 0, 0, 1], 7101).into()));
     admin_tests::adopt_private(&mut service, 70);
-    admin_tests::finish_access(&mut service, &mut forge);
-    let mut hooks = forge.service.setup().repository_hooks(1);
-    assert_eq!(hooks.next().expect("adoption hook").url.as_ref(), b"http://127.0.0.1:7101/hooks/1");
-    assert!(hooks.next().is_none(), "one hook");
+    let run = admin_tests::access_plan(&mut service, b"closed");
+    admin_tests::play_access(&mut service, run, Some(b"hook-secret"));
+    assert!(service.engine.as_ref().unwrap().setup.script.as_ref().unwrap().is_empty(), "one plan, no write");
+    Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
+    assert_eq!(admin_tests::access_answer(service.engine.as_ref().unwrap(), None), Some(Ok(())));
 }

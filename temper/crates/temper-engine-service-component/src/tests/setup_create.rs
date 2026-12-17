@@ -143,12 +143,6 @@ impl Forge {
         None
     }
     /// Close the old service's streams at a crash without resetting the fake forge's repositories.
-    pub(super) fn disconnect(&mut self) {
-        while let Some(peer) = self.peers.swap_remove(0) {
-            peer.close(&mut self.service, &self.env, &mut self.requests);
-        }
-        self.service.reclaim();
-    }
     pub(super) fn turn_io(&mut self, engine: &mut crate::engine::Engine) {
         for setup in [true, false] {
             if self.only_setup && !setup {
@@ -289,7 +283,7 @@ impl Forge {
     }
 }
 /// The bot the plans answer as, kept as `Check` keeps it.
-const BOT: u64 = 42;
+pub(super) const BOT: u64 = 42;
 fn keep_access(store: &mut crate::store::Store) {
     for (item, bytes) in [
         (Item::AdminToken, b"test-admin".as_slice()),
@@ -343,14 +337,14 @@ fn keep_access_on(store: &mut crate::store::Store, forge: &Forge) {
 }
 /// The test's side of the plans: each run the layer starts is answered with the plan's end, as
 /// `skein-forge-setup` holds it, and the forge component's start with Connected. The plans are kept in order.
-struct Player {
-    plans: List<host::Plan>,
+pub(super) struct Player {
+    pub(super) plans: List<host::Plan>,
     /// A Create's end: made, or stopped at a step.
     create: Option<reconcile::Failure>,
     tick: u64,
 }
 impl Player {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self { plans: List::uncapped(), create: None, tick: 1 }
     }
     fn end(&self, run: Token, plan: &host::Plan) -> host::Event {
@@ -412,7 +406,7 @@ impl Player {
             engine.forge.above.push(skein_forge_connection::Event::Connected { forge: 1 });
         }
     }
-    fn settle(&mut self, service: &mut crate::Service) {
+    pub(super) fn settle(&mut self, service: &mut crate::Service) {
         for _ in 0_u32..4_000 {
             self.turn(service);
             let engine = service.engine.as_ref().unwrap();
@@ -422,7 +416,7 @@ impl Player {
         }
         panic!("local setup did not settle: {:?}", service.engine.as_ref().unwrap().domain.forge_connection(1));
     }
-    fn created(&self) -> List<&host::Plan> {
+    pub(super) fn created(&self) -> List<&host::Plan> {
         let mut found = List::uncapped();
         for plan in &self.plans {
             if let host::Plan::Create { .. } = plan {
@@ -601,7 +595,7 @@ fn root_turn(engine: &mut crate::engine::Engine) {
     crate::engine::iterate(engine, engine.env.now, Wall::EPOCH);
 }
 
-fn connected(engine: &crate::engine::Engine) -> bool {
+pub(super) fn connected(engine: &crate::engine::Engine) -> bool {
     match engine.domain.forge_connection(1) {
         domain::Connection::Connected { .. } => true,
         domain::Connection::NotConnected
