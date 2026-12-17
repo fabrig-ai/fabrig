@@ -266,7 +266,10 @@ fn a_restart_forgets_every_state() {
     );
     w.down(Request::Close);
     assert_eq!(w.one(), Event::Closed);
-    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
+    assert_eq!(
+        w.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO),
+        Err(unknown(FORGE, Purpose::Convert))
+    );
     w.silent();
     w.down(Request::Close);
     assert!(w.up.is_empty());
@@ -395,9 +398,15 @@ fn the_host_caps_states_across_forges_and_uses_each_state_life() {
     let first = w.page(FORGE);
     let second = w.page(OTHER);
     let third = w.page(FORGE);
-    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &first, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
+    assert_eq!(
+        w.host.plans.states.take(FORGE, Purpose::Convert, &first, Time::ZERO),
+        Err(unknown(FORGE, Purpose::Convert))
+    );
     w.env.now = Time::from_nanos(2);
-    assert_eq!(w.host.plans.states.take(OTHER, Purpose::Convert, &second, w.env.now), Err(unknown(OTHER, Purpose::Convert)));
+    assert_eq!(
+        w.host.plans.states.take(OTHER, Purpose::Convert, &second, w.env.now),
+        Err(unknown(OTHER, Purpose::Convert))
+    );
     assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &third, w.env.now), Ok(()));
     w.silent();
 }
@@ -428,7 +437,10 @@ fn a_halted_install_link_drops_its_state_and_its_machine_stays_silent() {
             failure: Failure { forge: FORGE, step: Stage::App, subject: b"slug".as_slice().into(), why: Why::Down }
         }
     );
-    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Accept, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Accept)));
+    assert_eq!(
+        w.host.plans.states.take(FORGE, Purpose::Accept, &state, Time::ZERO),
+        Err(unknown(FORGE, Purpose::Accept))
+    );
     w.silent();
 }
 #[test]

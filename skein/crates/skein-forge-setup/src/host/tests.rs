@@ -1,8 +1,8 @@
-use super::*;
-use crate::tests::fixtures;
 use super::connection::Refused;
-use crate::reconcile;
 use super::sender::open;
+use super::*;
+use crate::reconcile;
+use crate::tests::fixtures;
 use skein_lib::{Token, Wall};
 
 #[test]

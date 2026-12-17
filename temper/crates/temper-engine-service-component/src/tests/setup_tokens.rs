@@ -358,7 +358,6 @@ fn wire_tokens_keep_in_order_erase_connect_and_restart_as_the_checked_user() {
     connected(&restarted, user, &tokens, 1);
 }
 
-
 /// A refused replacement drops the component's access: skein refuses an empty token before any io.
 pub(super) fn stopped_played(service: &mut crate::Service, tokens: &Tokens, played: &mut Played) {
     let engine = service.engine.as_mut().unwrap();
@@ -535,7 +534,8 @@ impl Played {
             panic!("a token check")
         };
         for (item, value) in [(I::ApiToken, &tokens.api), (I::GitToken, &tokens.git)] {
-            let host::Answer::Read(Some(read)) = self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(item) })
+            let host::Answer::Read(Some(read)) =
+                self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(item) })
             else {
                 panic!("the carried {item:?}")
             };
@@ -548,7 +548,8 @@ impl Played {
         } else {
             assert_eq!(kept_user, host::Answer::Read(None));
             let bytes = Secret::new(Box::from(user.to_le_bytes()));
-            let written = self.give(service, tokens, host::Event::Need { run, need: host::Need::Write { item: I::User, bytes } });
+            let written =
+                self.give(service, tokens, host::Event::Need { run, need: host::Need::Write { item: I::User, bytes } });
             assert_eq!(written, host::Answer::Written);
         }
         let outcome = reconcile::Outcome::Identity { id: user, login: b"checked-user".as_slice().into() };
@@ -574,7 +575,8 @@ impl Played {
                 _ => false,
             });
         }
-        let host::Answer::Read(Some(read)) = self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(I::User) })
+        let host::Answer::Read(Some(read)) =
+            self.give(service, tokens, host::Event::Need { run, need: host::Need::Read(I::User) })
         else {
             panic!("the kept user")
         };
@@ -635,7 +637,8 @@ fn a_stopped_token_check_keeps_nothing_and_ends_in_the_persons_words() {
         http_connect(&mut service, &bearer, 1, true, tokens.bundle(true));
         let kept = record(&mut service);
         let mut played = Played::new();
-        let host::Request::Run { run, plan: host::Plan::Check { forge: 1 } } = played.next(&mut service, &tokens) else {
+        let host::Request::Run { run, plan: host::Plan::Check { forge: 1 } } = played.next(&mut service, &tokens)
+        else {
             panic!("a token check")
         };
         let failure = Failure { forge: 1, step: Stage::Token, subject: subject.into(), why };

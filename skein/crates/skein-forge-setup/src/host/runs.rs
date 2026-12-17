@@ -1,9 +1,7 @@
 //! The plans apart from their transport (skein/docs/design/forge/setup/README.md, 4.3): a run's admission,
 //! deadline, states, draws and items. Each send goes up as a value and its reply comes down as one.
 use super::{
-    Event, Kind, Limits, Plan, Request, Settings, Unusable, about, bounds, configured, limits,
-    run::Run,
-    states,
+    Event, Kind, Limits, Plan, Request, Settings, Unusable, about, bounds, configured, limits, run::Run, states,
 };
 use crate::{
     call::{Auth, Call},
@@ -297,7 +295,10 @@ fn end(token: Token, mut run: Run, up: &mut Queue<Out>, out: &mut Queue<reconcil
     match &run.pending {
         Some(reconcile::Need::Done(_) | reconcile::Need::Stop(_)) => {}
         Some(
-            reconcile::Need::Read(_) | reconcile::Need::Write { .. } | reconcile::Need::Send { .. } | reconcile::Need::Draw(_),
+            reconcile::Need::Read(_)
+            | reconcile::Need::Write { .. }
+            | reconcile::Need::Send { .. }
+            | reconcile::Need::Draw(_),
         )
         | None => cut(token, &mut run, Why::Down, up, out),
     }
@@ -305,7 +306,10 @@ fn end(token: Token, mut run: Run, up: &mut Queue<Out>, out: &mut Queue<reconcil
         Some(reconcile::Need::Done(outcome)) => up.push(Out::Event(Event::Done { run: token, outcome })),
         Some(reconcile::Need::Stop(failure)) => up.push(Out::Event(Event::Stop { run: token, failure })),
         Some(
-            reconcile::Need::Read(_) | reconcile::Need::Write { .. } | reconcile::Need::Send { .. } | reconcile::Need::Draw(_),
+            reconcile::Need::Read(_)
+            | reconcile::Need::Write { .. }
+            | reconcile::Need::Send { .. }
+            | reconcile::Need::Draw(_),
         )
         | None => unreachable!("a halted run holds its stop"),
     }

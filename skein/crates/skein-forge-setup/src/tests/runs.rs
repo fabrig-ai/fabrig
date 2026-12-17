@@ -38,7 +38,10 @@ impl Plans {
             plans.up.pop(),
             Some(Out::Event(Event::Need { run: Token::new(1), need: Need::Read(Item::AdminToken) }))
         );
-        plans.down(Request::Answer { run: Token::new(1), answer: Answer::Read(Some(fixtures::secret(fixtures::ADMIN))) });
+        plans.down(Request::Answer {
+            run: Token::new(1),
+            answer: Answer::Read(Some(fixtures::secret(fixtures::ADMIN))),
+        });
         plans
     }
 }

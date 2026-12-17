@@ -193,7 +193,8 @@ fn convert_takes_its_state_before_the_first_send() {
     assert!(world.up.is_empty());
     assert_eq!(world.io.len(), 1, "first send opens one connection without an item read");
     assert!(world.host.plans.states.take(CONVERT_FORGE, Purpose::Convert, &state, Time::ZERO).is_err());
-    let send = world.host.plans.live.get(&Token::new(1)).expect("running conversion").send.as_ref().expect("first send");
+    let send =
+        world.host.plans.live.get(&Token::new(1)).expect("running conversion").send.as_ref().expect("first send");
     match &send.call {
         crate::call::Call::GitHub(skein_forge::github::request::Request::Conversion { code }) => {
             assert!(code.as_ref() == CONVERT_CODE);

@@ -391,9 +391,7 @@ impl Player {
             | host::Plan::Adopt { .. }
             | host::Plan::Copy { .. }
             | host::Plan::Reachable { .. }
-            | host::Plan::WelcomeRepository { .. } => {
-                host::Event::Done { run, outcome: reconcile::Outcome::Nothing }
-            }
+            | host::Plan::WelcomeRepository { .. } => host::Event::Done { run, outcome: reconcile::Outcome::Nothing },
         }
     }
     fn turn(&mut self, service: &mut crate::Service) {
@@ -540,10 +538,7 @@ fn reconcile_then_create_then_connect_makes_the_first_repository_and_bot_workflo
     let files = create_files(&player, b"work", b"hello");
     assert_eq!(
         files.as_slice(),
-        &[(
-            Box::from(temper_forge_setup::STARTER_PATH),
-            temper_forge_setup::starter_workflow(b"temper-host").unwrap()
-        )]
+        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
     );
 }
 #[test]
@@ -593,10 +588,7 @@ fn a_file_stop_names_the_step_and_a_second_ask_finishes_once() {
     // The second ask makes the same repository with the same files; the plan resumes past the forge's README.
     assert_eq!(
         create_files(&again, b"work", b"hello").as_slice(),
-        &[(
-            Box::from(temper_forge_setup::STARTER_PATH),
-            temper_forge_setup::starter_workflow(b"temper-host").unwrap()
-        )]
+        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
     );
 }
 
@@ -653,7 +645,10 @@ fn playground_create_copies_the_fake_source_beside_the_starter_and_keeps_forgejo
     assert_eq!(
         create_files(&player, b"playground", b"widget").as_slice(),
         &[
-            (Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap()),
+            (
+                Box::from(temper_forge_setup::STARTER_PATH),
+                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
+            ),
             (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
         ]
     );
@@ -710,7 +705,10 @@ fn playground_takes_precedence_over_sample_in_create() {
     assert_eq!(
         create_files(&player, b"playground", b"widget").as_slice(),
         &[
-            (Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap()),
+            (
+                Box::from(temper_forge_setup::STARTER_PATH),
+                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
+            ),
             (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
         ]
     );

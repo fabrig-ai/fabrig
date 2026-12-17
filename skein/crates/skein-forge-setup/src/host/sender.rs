@@ -107,7 +107,13 @@ impl Sender {
         }
         self.drive(env, up, io);
     }
-    pub fn up(&mut self, env: &Env<Limits>, event: skein_io::Event, up: &mut Queue<Heard>, io: &mut Queue<skein_io::Request>) {
+    pub fn up(
+        &mut self,
+        env: &Env<Limits>,
+        event: skein_io::Event,
+        up: &mut Queue<Heard>,
+        io: &mut Queue<skein_io::Request>,
+    ) {
         match event {
             skein_io::Event::Connecting { owner, socket } => {
                 if let Some(c) = self.connections.get_mut(&owner) {
@@ -325,7 +331,13 @@ fn waits(reply: &Reply) -> bool {
         | Reply::Unsigned => false,
     }
 }
-pub(super) fn open(run: Token, forge: &Forge, agent: &[u8], send: &Outgoing, env: &Env<Limits>) -> Result<Connection, Refused> {
+pub(super) fn open(
+    run: Token,
+    forge: &Forge,
+    agent: &[u8],
+    send: &Outgoing,
+    env: &Env<Limits>,
+) -> Result<Connection, Refused> {
     // A call's rows stay within the configured page capacity (6.5).
     match (connection::row_bound(&send.call), limits::largest_page(&env.limits, &forge.kind)) {
         (Some(rows), Some(capacity)) if rows <= capacity => {}
