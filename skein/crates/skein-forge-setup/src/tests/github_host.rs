@@ -50,7 +50,7 @@ fn install_failures_drop_their_state() {
         );
         assert!(io.is_empty());
     }
-    assert!(host.states.take(4, Purpose::Accept, &first, Time::ZERO).is_err());
+    assert!(host.plans.states.take(4, Purpose::Accept, &first, Time::ZERO).is_err());
     assert_eq!(host.next_deadline(), None);
 }
 
@@ -66,6 +66,7 @@ fn wrong_forge_acceptance_preserves_the_right_binding_and_kind_checks_come_first
     let mut up = Queue::uncapped();
     let mut io = Queue::uncapped();
     let state = host
+        .plans
         .states
         .issue(4, Purpose::Accept, &[0; 16], Time::ZERO, Duration::from_secs(600), b"install")
         .expect("state");
@@ -85,7 +86,7 @@ fn wrong_forge_acceptance_preserves_the_right_binding_and_kind_checks_come_first
             failure: Failure { forge: 5, step: Stage::State, subject: b"accept".as_slice().into(), why: Why::Unknown }
         })
     );
-    assert_eq!(host.states.take(4, Purpose::Accept, &state, Time::ZERO), Ok(()));
+    assert_eq!(host.plans.states.take(4, Purpose::Accept, &state, Time::ZERO), Ok(()));
     assert!(io.is_empty());
     assert_eq!(host.next_deadline(), None);
     let mut plain = Host::new(&env.limits, fixtures::github_settings(), fixtures::crypto()).expect("host");
@@ -126,7 +127,7 @@ impl ConvertHost {
         }
     }
     fn state(&mut self, forge: u16, purpose: Purpose) -> Box<[u8]> {
-        self.host.states.issue(forge, purpose, &[0; 16], Time::ZERO, STATE_LIFE, b"manifest").expect("state")
+        self.host.plans.states.issue(forge, purpose, &[0; 16], Time::ZERO, STATE_LIFE, b"manifest").expect("state")
     }
     fn down(&mut self, request: Request) {
         self.host.down(&self.env, request, &mut self.up, &mut self.io);
@@ -191,8 +192,8 @@ fn convert_takes_its_state_before_the_first_send() {
     world.convert(1, CONVERT_FORGE, &state);
     assert!(world.up.is_empty());
     assert_eq!(world.io.len(), 1, "first send opens one connection without an item read");
-    assert!(world.host.states.take(CONVERT_FORGE, Purpose::Convert, &state, Time::ZERO).is_err());
-    let send = world.host.runs.get(&Token::new(1)).expect("running conversion").send.as_ref().expect("first send");
+    assert!(world.host.plans.states.take(CONVERT_FORGE, Purpose::Convert, &state, Time::ZERO).is_err());
+    let send = world.host.plans.live.get(&Token::new(1)).expect("running conversion").send.as_ref().expect("first send");
     match &send.call {
         crate::call::Call::GitHub(skein_forge::github::request::Request::Conversion { code }) => {
             assert!(code.as_ref() == CONVERT_CODE);
@@ -216,7 +217,7 @@ fn a_wrong_binding_or_busy_convert_does_not_take_a_valid_state() {
         assert_eq!(failure.step, step);
         assert_eq!(failure.why, why);
         assert!(world.io.is_empty());
-        assert_eq!(world.host.states.take(forge, purpose, &state, Time::ZERO), Ok(()));
+        assert_eq!(world.host.plans.states.take(forge, purpose, &state, Time::ZERO), Ok(()));
         world.close();
     }
     // Both the forge's writing slot and the host's total run cap precede take.
@@ -246,7 +247,7 @@ fn a_wrong_binding_or_busy_convert_does_not_take_a_valid_state() {
             })
         );
         assert!(world.io.is_empty());
-        assert_eq!(world.host.states.take(CONVERT_FORGE, Purpose::Convert, &state, Time::ZERO), Ok(()));
+        assert_eq!(world.host.plans.states.take(CONVERT_FORGE, Purpose::Convert, &state, Time::ZERO), Ok(()));
         world.close();
     }
 }
@@ -257,20 +258,20 @@ fn a_started_failed_convert_cannot_reuse_its_state() {
         let mut world = ConvertHost::new();
         let state = world.state(CONVERT_FORGE, Purpose::Convert);
         // A terminal scripted reply or the deadline halts at the conversion step.
-        let forge = super::configured(&world.host.settings, CONVERT_FORGE).expect("fixture forge is held");
+        let forge = super::configured(&world.host.plans.settings, CONVERT_FORGE).expect("fixture forge is held");
         let mut run = super::run::Run::new(
             forge,
             Plan::Convert { forge: CONVERT_FORGE, code: secret(CONVERT_CODE), state: state.clone() },
             super::bounds(&world.env.limits, forge),
             &world.env,
-            &mut world.host.crypto,
-            &mut world.host.states,
-            &mut world.host.plan_out,
+            &mut world.host.plans.crypto,
+            &mut world.host.plans.states,
+            &mut world.host.plans.plan_out,
         )
         .expect("admitted conversion");
         match reply {
-            Some(reply) => run.reply(reply, &mut world.host.plan_out),
-            None => run.halt(why, &mut world.host.plan_out),
+            Some(reply) => run.reply(reply, &mut world.host.plans.plan_out),
+            None => run.halt(why, &mut world.host.plans.plan_out),
         }
         assert_eq!(
             run.pending.take(),
@@ -490,7 +491,7 @@ fn paste_is_github_only_and_needs_no_callback_state() {
     world.down(Request::Run { run: RECONCILE_RUN, plan: paste_plan(4) });
     world.read(RECONCILE_RUN, Item::Pasted);
     assert_eq!(
-        world.host.states.take(4, Purpose::Convert, b"absent", Time::ZERO).expect_err("no callback state").why,
+        world.host.plans.states.take(4, Purpose::Convert, b"absent", Time::ZERO).expect_err("no callback state").why,
         Why::Unknown
     );
     world.close();
@@ -518,7 +519,7 @@ fn stateless_accept_keeps_the_checked_installation_without_drawing_or_taking_sta
         world.down(Request::Answer { run, answer: Answer::Read(value) });
     }
     assert!(world.up.is_empty());
-    world.host.runs.get_mut(&run).expect("accept running").reply(
+    world.host.plans.live.get_mut(&run).expect("accept running").reply(
         reconcile::Reply::GitHubDocument(Document::Installation(Installation {
             id: 3,
             login: b"acme".as_slice().into(),
@@ -528,7 +529,7 @@ fn stateless_accept_keeps_the_checked_installation_without_drawing_or_taking_sta
             suspended: false,
             workflows: skein_forge::github::document::Level::None,
         })),
-        &mut world.host.plan_out,
+        &mut world.host.plans.plan_out,
     );
     world.host.fire(&world.env, &mut world.up, &mut world.io);
     assert_eq!(
@@ -541,8 +542,8 @@ fn stateless_accept_keeps_the_checked_installation_without_drawing_or_taking_sta
     let mut expected = [0; 16];
     let mut actual = [0; 16];
     crypto.fill(&mut expected);
-    world.host.crypto.fill(&mut actual);
+    world.host.plans.crypto.fill(&mut actual);
     assert_eq!(actual, expected, "no state drawn");
-    assert_eq!(world.host.states.take(4, Purpose::Accept, &state, Time::ZERO), Ok(()));
+    assert_eq!(world.host.plans.states.take(4, Purpose::Accept, &state, Time::ZERO), Ok(()));
     world.close();
 }

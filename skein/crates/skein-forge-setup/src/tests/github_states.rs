@@ -95,15 +95,15 @@ impl World {
         }
     }
     fn admit(&mut self, plan: Plan) -> Run {
-        let forge = configured(&self.host.settings, FORGE).expect("fixture forge is held");
+        let forge = configured(&self.host.plans.settings, FORGE).expect("fixture forge is held");
         Run::new(
             forge,
             plan,
             bounds(&self.env.limits, forge),
             &self.env,
-            &mut self.host.crypto,
-            &mut self.host.states,
-            &mut self.host.plan_out,
+            &mut self.host.plans.crypto,
+            &mut self.host.plans.states,
+            &mut self.host.plans.plan_out,
         )
         .expect("admitted manifest")
     }
@@ -214,7 +214,7 @@ fn a_state_collision_preserves_the_first_binding() {
     let mut random = [0_u8; 16];
     rng.fill(&mut random);
     let first = states.issue(OTHER, Purpose::Accept, &random, Time::ZERO, LIFE, b"install").expect("fresh binding");
-    w.host.states = states;
+    w.host.plans.states = states;
     w.run(manifest(FORGE));
     assert_eq!(
         w.one(),
@@ -228,7 +228,7 @@ fn a_state_collision_preserves_the_first_binding() {
             }
         }
     );
-    assert_eq!(w.host.states.take(OTHER, Purpose::Accept, &first, Time::ZERO), Ok(()));
+    assert_eq!(w.host.plans.states.take(OTHER, Purpose::Accept, &first, Time::ZERO), Ok(()));
     w.silent();
 }
 #[test]
@@ -261,12 +261,12 @@ fn a_restart_forgets_every_state() {
     let state = w.page(FORGE);
     let mut restarted = World::new();
     assert_eq!(
-        restarted.host.states.take(FORGE, Purpose::Convert, &state, Time::ZERO),
+        restarted.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO),
         Err(unknown(FORGE, Purpose::Convert))
     );
     w.down(Request::Close);
     assert_eq!(w.one(), Event::Closed);
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
     w.silent();
     w.down(Request::Close);
     assert!(w.up.is_empty());
@@ -281,7 +281,7 @@ fn the_host_rejects_zero_states() {
 fn the_host_runs_a_manifest_without_io_or_items() {
     let mut w = World::new();
     let state = w.page(FORGE);
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Ok(()));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO), Ok(()));
     w.silent();
     w.run(manifest(1)); // The Forgejo fixture refuses the GitHub-only plan.
     assert_eq!(
@@ -310,7 +310,7 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
     let mut expected_rng = fixtures::crypto();
     expected_rng.fill(&mut [0_u8; 16]);
     expected_rng.fill(&mut [0_u8; 3]);
-    let previous = w.host.runs.insert(Token::new(2), run).expect("one live write");
+    let previous = w.host.plans.live.insert(Token::new(2), run).expect("one live write");
     assert!(previous.is_none());
     w.run(manifest(FORGE));
     assert_eq!(
@@ -320,7 +320,7 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
             failure: Failure { forge: FORGE, step: Stage::App, subject: b"manifest".as_slice().into(), why: Why::Busy }
         }
     );
-    w.host.runs.get_mut(&Token::new(2)).expect("live manifest").pending = pending;
+    w.host.plans.live.get_mut(&Token::new(2)).expect("live manifest").pending = pending;
     w.host.fire(&w.env, &mut w.up, &mut w.io);
     match w.one() {
         Event::Done { run, outcome: Outcome::Manifest { state, .. } } => {
@@ -337,7 +337,7 @@ fn a_manifest_uses_the_normal_write_slot_and_admission_precedes_issuance() {
     let mut table = States::new(1);
     let next = issue(&mut table, &following, Time::ZERO);
     assert_eq!(w.page(FORGE), next);
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &first, Time::ZERO), Ok(()));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &first, Time::ZERO), Ok(()));
     w.silent();
 }
 #[test]
@@ -376,7 +376,7 @@ fn a_failed_manifest_drops_its_state() {
             }
         );
         assert_eq!(
-            w.host.states.take(FORGE, Purpose::Convert, &state, Time::ZERO),
+            w.host.plans.states.take(FORGE, Purpose::Convert, &state, Time::ZERO),
             Err(unknown(FORGE, Purpose::Convert))
         );
         w.silent();
@@ -395,10 +395,10 @@ fn the_host_caps_states_across_forges_and_uses_each_state_life() {
     let first = w.page(FORGE);
     let second = w.page(OTHER);
     let third = w.page(FORGE);
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &first, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &first, Time::ZERO), Err(unknown(FORGE, Purpose::Convert)));
     w.env.now = Time::from_nanos(2);
-    assert_eq!(w.host.states.take(OTHER, Purpose::Convert, &second, w.env.now), Err(unknown(OTHER, Purpose::Convert)));
-    assert_eq!(w.host.states.take(FORGE, Purpose::Convert, &third, w.env.now), Ok(()));
+    assert_eq!(w.host.plans.states.take(OTHER, Purpose::Convert, &second, w.env.now), Err(unknown(OTHER, Purpose::Convert)));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Convert, &third, w.env.now), Ok(()));
     w.silent();
 }
 #[test]
@@ -406,7 +406,7 @@ fn a_halted_install_link_drops_its_state_and_its_machine_stays_silent() {
     let mut w = World::new();
     let mut run = w.admit(Plan::Install { forge: FORGE });
     let state = run.issued_state.clone().expect("issued state").1;
-    run.halt(Why::Down, &mut w.host.plan_out);
+    run.halt(Why::Down, &mut w.host.plans.plan_out);
     for event in [
         reconcile::Event::Begin,
         reconcile::Event::Written,
@@ -418,7 +418,7 @@ fn a_halted_install_link_drops_its_state_and_its_machine_stays_silent() {
         run.machine.step(event, &mut out);
         assert!(out.is_empty());
     }
-    let previous = w.host.runs.insert(RUN, run).expect("one live run");
+    let previous = w.host.plans.live.insert(RUN, run).expect("one live run");
     assert!(previous.is_none());
     w.host.fire(&w.env, &mut w.up, &mut w.io);
     assert_eq!(
@@ -428,7 +428,7 @@ fn a_halted_install_link_drops_its_state_and_its_machine_stays_silent() {
             failure: Failure { forge: FORGE, step: Stage::App, subject: b"slug".as_slice().into(), why: Why::Down }
         }
     );
-    assert_eq!(w.host.states.take(FORGE, Purpose::Accept, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Accept)));
+    assert_eq!(w.host.plans.states.take(FORGE, Purpose::Accept, &state, Time::ZERO), Err(unknown(FORGE, Purpose::Accept)));
     w.silent();
 }
 #[test]
