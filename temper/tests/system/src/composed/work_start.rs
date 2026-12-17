@@ -119,7 +119,7 @@ impl World {
         let copy = engine::Key::Forge(Key::Copy(chat));
         let offer = (0..super::STEPS)
             .find_map(|_| {
-                self.tick();
+                self.wait_tick();
                 let Some(engine::Record::Forge { row }) = self.store.rows.get(&copy) else { return None };
                 let Stored::Copy(copy) = row.as_ref() else { panic!("a chat copy") };
                 copy.offers
@@ -142,7 +142,7 @@ impl World {
     pub(super) fn start_application(&mut self, sign_in: u64, key: [u8; 16], request: engine::Application) -> u64 {
         self.send_work_start(DIRECT, sign_in, 1, key, request);
         for _ in 0..super::STEPS {
-            self.tick();
+            self.wait_tick();
             if let Some(task) = self.work_start.accepted.take() {
                 return task;
             }

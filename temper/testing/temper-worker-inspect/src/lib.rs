@@ -28,9 +28,20 @@ pub fn inspect(
     disk: &Checkout,
     into: &mut Inspection,
 ) {
+    inspect_kept(domain, limits, disk, &mut Disk::default(), into);
+}
+
+/// [`inspect`] over a [`Disk`] that keeps what the paths say from one inspection to the next.
+pub fn inspect_kept(
+    domain: &temper_worker_domain::Domain,
+    limits: &temper_worker_domain::Limits,
+    disk: &Checkout,
+    kept: &mut Disk,
+    into: &mut Inspection,
+) {
     inspect_root(domain, limits, into);
     inspect_checkout(domain.checkout(), &limits.checkout, into);
-    inspect_disk(domain.checkout(), &limits.checkout, disk, into);
+    inspect_disk_kept(kept, domain.checkout(), &limits.checkout, disk, into);
 }
 
 /// Hosted slots include answers retained until acknowledgement.
@@ -114,12 +125,86 @@ pub fn inspect_checkout(checkout: &Domain, limits: &Limits, into: &mut Inspectio
 
 /// Per-run git metadata, pack counts and locks on the domain-face fake disk.
 pub fn inspect_disk(checkout: &Domain, limits: &Limits, disk: &Checkout, into: &mut Inspection) {
+    inspect_disk_kept(&mut Disk::default(), checkout, limits, disk, into);
+}
+
+/// What a fake disk's paths say, kept for the next inspection while its paths stay as they are:
+/// the inspection reads paths and no contents, and a world inspects at each of its quiet points.
+#[derive(Default)]
+pub struct Disk {
+    paths: Vec<Vec<u8>>,
+    summary: Summary,
+}
+
+#[derive(Default)]
+struct Summary {
+    /// Every `.lock` file, in the disk's order.
+    locks: Vec<Lock>,
+    /// Each workspace's repositories with git files, by run name.
+    runs: BTreeSet<(Token, String)>,
+    /// Each git store's and run's pack files, by name.
+    counts: BTreeMap<String, u64>,
+}
+
+enum Lock {
+    Workspace { path: Vec<u8>, workspace: Token },
+    Store { path: Vec<u8>, store: Token, workspace: Token },
+}
+
+impl Disk {
+    fn read(&mut self, disk: &Checkout) -> &Summary {
+        let mut files = disk.regular_files().map(|(path, _)| path);
+        let same = self.paths.iter().all(|kept| files.next() == Some(kept.as_slice())) && files.next().is_none();
+        if !same {
+            self.paths = disk.regular_files().map(|(path, _)| path.to_vec()).collect();
+            self.summary = Summary::of(&self.paths);
+        }
+        &self.summary
+    }
+}
+
+impl Summary {
+    fn of(paths: &[Vec<u8>]) -> Self {
+        let mut summary = Self::default();
+        let mut names = Names::default();
+        // The repository of the last git file, with its run's name: a repository's files are adjacent.
+        let mut current: Option<(Token, &[u8], String)> = None;
+        for path in paths {
+            if let Some((workspace, relative)) = names.workspace_file(path) {
+                if relative.ends_with(b".lock") {
+                    summary.locks.push(Lock::Workspace { path: path.clone(), workspace });
+                }
+                if let Some((repository, git_path)) = names.repository_git(relative) {
+                    if current.as_ref().is_none_or(|(held, last, _)| *held != workspace || *last != repository) {
+                        let name = format!("{} {}", workspace_name(workspace), String::from_utf8_lossy(repository));
+                        summary.runs.insert((workspace, name.clone()));
+                        current = Some((workspace, repository, name));
+                    }
+                    if let (true, Some((_, _, name))) = (is_pack(git_path), &current) {
+                        *summary.counts.entry(name.clone()).or_default() += 1;
+                    }
+                }
+            } else if let Some((store, relative)) = names.store_file(path) {
+                if is_pack(relative) {
+                    *summary.counts.entry(format!("store {}", store.raw())).or_default() += 1;
+                }
+                if relative.ends_with(b".lock")
+                    && let Some(workspace) = layout::reference_workspace(relative)
+                {
+                    summary.locks.push(Lock::Store { path: path.clone(), store, workspace });
+                }
+            }
+        }
+        summary
+    }
+}
+
+/// `inspect_disk` over a [`Disk`] that keeps what the paths say from one inspection to the next.
+pub fn inspect_disk_kept(kept: &mut Disk, checkout: &Domain, limits: &Limits, disk: &Checkout, into: &mut Inspection) {
     let repositories = u64::from(limits.workspaces) * u64::from(limits.repositories);
     let mut scratch = table("per-run scratch", repositories);
     let mut packs = table("Git stores' packs", repositories.saturating_mul(2));
     let mut locks = table("git's locks", u64::MAX);
-    let mut runs = BTreeSet::new();
-    let mut counts = BTreeMap::<String, u64>::new();
     let busy: BTreeSet<_> = checkout
         .held()
         .iter()
@@ -132,45 +217,31 @@ pub fn inspect_disk(checkout: &Domain, limits: &Limits, disk: &Checkout, into: &
         .map(|(id, ws)| (id.token(), ws.is_trusted() && !busy.contains(&id.token())))
         .collect();
     let occupied_slots: BTreeSet<_> = cached.keys().map(|token| token.raw() >> 32).collect();
-    for (path, _) in disk.regular_files() {
-        if let Some((workspace, relative)) = layout::workspace_file(path) {
-            if relative.ends_with(b".lock") {
-                locks.entries.push(lock(path, cached.get(&workspace).copied().unwrap_or(false)));
+    let summary = kept.read(disk);
+    for held in &summary.locks {
+        locks.entries.push(match held {
+            Lock::Workspace { path, workspace } => lock(path, cached.get(workspace).copied().unwrap_or(false)),
+            Lock::Store { path, store, workspace } => {
+                let trusted = cached.get(workspace).copied().unwrap_or(false)
+                    && checkout.workspace_uses_store(*workspace, *store);
+                lock(path, trusted)
             }
-            if let Some((repository, git_path)) = repository_git(relative) {
-                let name = format!("{} {}", workspace_name(workspace), String::from_utf8_lossy(repository));
-                runs.insert((workspace, name.clone()));
-                if is_pack(git_path) {
-                    *counts.entry(name).or_default() += 1;
-                }
-            }
-        } else if let Some((store, relative)) = layout::store_file(path) {
-            if is_pack(relative) {
-                *counts.entry(format!("store {}", store.raw())).or_default() += 1;
-            }
-            if relative.ends_with(b".lock")
-                && let Some(workspace) = layout::reference_workspace(relative)
-            {
-                let trusted =
-                    cached.get(&workspace).copied().unwrap_or(false) && checkout.workspace_uses_store(workspace, store);
-                locks.entries.push(lock(path, trusted));
-            }
-        }
+        });
     }
-    for (workspace, name) in runs {
+    for (workspace, name) in &summary.runs {
         let slot = workspace.raw() >> 32;
-        let release = if cached.contains_key(&workspace) {
+        let release = if cached.contains_key(workspace) {
             Release::Pending
         } else if slot < u64::from(limits.workspaces) && !occupied_slots.contains(&slot) {
             Release::Kept
         } else {
             Release::Due
         };
-        scratch.entries.push(entry(name, "the workspace's release, or its slot's next taking", release));
+        scratch.entries.push(entry(name.clone(), "the workspace's release, or its slot's next taking", release));
     }
-    for (name, count) in counts {
-        let release = if count <= 75 { Release::Pending } else { Release::Due };
-        packs.entries.push(entry(name, "the packing its own count triggers", release));
+    for (name, count) in &summary.counts {
+        let release = if *count <= 75 { Release::Pending } else { Release::Due };
+        packs.entries.push(entry(name.clone(), "the packing its own count triggers", release));
     }
     into.table(scratch);
     into.table(packs);
@@ -201,10 +272,68 @@ fn lock(path: &[u8], trusted: bool) -> Entry {
     )
 }
 
-fn repository_git(path: &[u8]) -> Option<(&[u8], &[u8])> {
-    let marker = b"/.git/";
-    let at = skein_lib::bytes::find(path, marker)?;
-    Some((path.get(..at)?, path.get(at + marker.len()..)?))
+/// The disk's path names read in order: a directory's files are adjacent in it, so each
+/// workspace, store and repository name is parsed once while its files run on. What each
+/// returns is what `layout::workspace_file`, `layout::store_file` and the first `/.git/` split give.
+#[derive(Default)]
+struct Names {
+    workspace: Known,
+    store: Known,
+    /// The last repository's directory, its name, `/.git/` and no more.
+    git: Vec<u8>,
+}
+
+const GIT: &[u8] = b"/.git/";
+
+/// A directory's path with its token, and a file's token with its path beneath that directory.
+type Known = Option<(Vec<u8>, Token)>;
+type Within<'a> = Option<(Token, &'a [u8])>;
+
+impl Names {
+    fn workspace_file<'a>(&mut self, path: &'a [u8]) -> Within<'a> {
+        directory(&mut self.workspace, path, layout::workspace_file)
+    }
+
+    fn store_file<'a>(&mut self, path: &'a [u8]) -> Within<'a> {
+        directory(&mut self.store, path, layout::store_file)
+    }
+
+    fn repository_git<'a>(&mut self, path: &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
+        if let Some(within) = path.strip_prefix(self.git.as_slice())
+            && !self.git.is_empty()
+        {
+            return Some((path.get(..self.git.len() - GIT.len())?, within));
+        }
+        let at = git_directory(path)?;
+        self.git = path.get(..at + GIT.len())?.to_vec();
+        Some((path.get(..at)?, path.get(at + GIT.len()..)?))
+    }
+}
+
+/// Where the first `/.git/` of a path begins: a scan that costs a slash at a time, not a
+/// searcher built for each of the disk's thousands of paths.
+fn git_directory(path: &[u8]) -> Option<usize> {
+    let mut from = 0;
+    while let Some(slash) = path.get(from..)?.iter().position(|byte| *byte == b'/') {
+        let at = from + slash;
+        if path.get(at..)?.starts_with(GIT) {
+            return Some(at);
+        }
+        from = at + 1;
+    }
+    None
+}
+
+/// `parse` of a path, from the last directory's name where the path is beneath it.
+fn directory<'a>(known: &mut Known, path: &'a [u8], parse: for<'p> fn(&'p [u8]) -> Within<'p>) -> Within<'a> {
+    if let Some((name, token)) = known
+        && let Some(within) = path.strip_prefix(name.as_slice())
+    {
+        return Some((*token, within));
+    }
+    let (token, within) = parse(path)?;
+    *known = Some((path.get(..path.len() - within.len())?.to_vec(), token));
+    Some((token, within))
 }
 
 fn is_pack(path: &[u8]) -> bool {

@@ -30,7 +30,7 @@ fn delivery(passes: bool) -> World {
 
 fn await_feedback(world: &mut World) {
     for _ in 0..super::STEPS {
-        world.tick();
+        world.wait_tick();
         if world.lanes[0].process.model_held() {
             return;
         }

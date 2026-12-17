@@ -48,7 +48,7 @@ impl World {
     pub fn until_listening(&mut self) {
         let previous = self.observed.turn_acks;
         for _ in 0..STEPS {
-            self.tick();
+            self.wait_tick();
             if self.observed.turn_acks > previous
                 && self.observed.turns == self.observed.turn_acks
                 && self.lanes[0].process.answered.is_none()
@@ -109,7 +109,7 @@ impl World {
             kinds: Box::new([]),
         }));
         for _ in 0..STEPS {
-            self.tick();
+            self.wait_tick();
             if self.next_turn_task().revisions.spec > revision && !self.committing() {
                 return;
             }
@@ -134,7 +134,7 @@ impl World {
         self.act(parties::Ask::Say { task: parties::Task::Last, words: words.into(), release: None }, [44; 16]);
         if changing {
             for _ in 0..STEPS {
-                self.tick();
+                self.wait_tick();
                 if self.observed.assignments > assignments {
                     return;
                 }

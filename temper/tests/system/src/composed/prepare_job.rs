@@ -96,7 +96,7 @@ impl World {
             if self.party.last_task.is_some() {
                 break;
             }
-            self.tick();
+            self.wait_tick();
         }
         assert_eq!(self.party.last_task, Some(1));
         let sign_in = self.party.sign_in.expect("signed in");

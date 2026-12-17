@@ -40,6 +40,9 @@ pub fn inspect_root(domain: &temper_worker_domain::Domain, limits: &temper_worke
 pub fn inspect_checkout(checkout: &temper_worker_domain_checkout::Domain, limits: &temper_worker_domain_checkout::Limits, into: &mut Inspection);
 /// What the fake disk holds for the checkout: per-run scratch, packs and git's locks.
 pub fn inspect_disk(checkout: &temper_worker_domain_checkout::Domain, limits: &temper_worker_domain_checkout::Limits, disk: &skein_fake_checkout::Checkout, into: &mut Inspection);
+/// `inspect` and `inspect_disk` over a `Disk` that keeps what the fake disk's paths name from one inspection to the next while its paths stay as they are: the adapter reads paths and no contents, and a world inspects at each of its quiet points.
+pub fn inspect_kept(domain: &temper_worker_domain::Domain, limits: &temper_worker_domain::Limits, disk: &skein_fake_checkout::Checkout, kept: &mut Disk, into: &mut Inspection);
+pub fn inspect_disk_kept(kept: &mut Disk, checkout: &temper_worker_domain_checkout::Domain, limits: &temper_worker_domain_checkout::Limits, disk: &skein_fake_checkout::Checkout, into: &mut Inspection);
 /// The git component's trash, with its entries as the world lists them beneath `trash/`.
 pub fn inspect_trash(component: &temper_worker_protocol_git::Component, trash: &[&[u8]], into: &mut Inspection);
 ```

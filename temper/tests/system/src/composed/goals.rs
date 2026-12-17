@@ -55,7 +55,7 @@ contract = "report"
         },
     ]);
     for _ in 0..super::STEPS {
-        world.tick();
+        world.wait_tick();
         if let Some(task) = world.party.last_task {
             assert!(
                 world.store.rows.contains_key(&engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task))))

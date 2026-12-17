@@ -24,7 +24,7 @@ impl World {
     pub fn release_both_models(&mut self) {
         assert_eq!(self.lanes.len(), POSITIONS as usize);
         for _ in 0..STEPS {
-            self.tick();
+            self.wait_tick();
             if self.lanes.iter().all(|lane| lane.process.model_held()) {
                 for lane in &mut self.lanes {
                     lane.process.release_model();

@@ -1065,6 +1065,8 @@ fn activation_charter(mut charter: run::Charter, ceilings: &run::Budget, park_ce
 
 fn activation_settings(seed: u64, charter: &run::Charter, resumed: bool, receiving: &run::Limits) -> Settings {
     let mut settings = Settings::calm(seed);
+    // No story here reads the agent world's replay trace.
+    settings.trace = false;
     settings.window = 1_048_576;
     settings.limits.session.tools.repos = receiving.directories;
     settings.limits.session.tools.path_bytes =

@@ -331,7 +331,7 @@ impl World {
             {
                 self.jump(Duration::from_secs(1));
             }
-            self.tick();
+            self.wait_tick();
             if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
                 self.store.rows.get(&key)
             {

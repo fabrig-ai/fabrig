@@ -286,6 +286,8 @@ fn agent_for_with_options(
     });
     let resume = transcript.is_some();
     let mut settings = Settings::calm(901);
+    // No story here reads the agent world's replay trace.
+    settings.trace = false;
     settings.job = job;
     settings.resume = resume;
     settings.cancel_at = cancel_at;

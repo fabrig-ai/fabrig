@@ -475,3 +475,25 @@ fn outside_host_feedback_uses_origin_when_older_invalid_call_reuses_id() {
         assert_eq!(history.submit(submission), Err("relay differs from observed provider call"));
     }
 }
+
+#[test]
+fn a_world_without_its_trace_renders_none_and_runs_as_the_world_with_it() {
+    let run = |trace| {
+        let settings = Settings { job: Job::HostTools, host: HostSchedule::Replay, trace, ..Settings::calm(812) };
+        let mut world = World::new(settings);
+        world.run(20_000);
+        world
+    };
+    let (kept, silent) = (run(true), run(false));
+    assert_ne!(kept.trace(), Vec::<String>::new());
+    assert_eq!(
+        silent.trace(),
+        Vec::<String>::new(),
+        "nothing renders the requests and events of a world that keeps no trace"
+    );
+    assert_eq!(
+        format!("{:?} {:?}", silent.host_submissions(), silent.answer()),
+        format!("{:?} {:?}", kept.host_submissions(), kept.answer())
+    );
+    assert_eq!(silent.prompts(), kept.prompts());
+}

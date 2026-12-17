@@ -96,7 +96,7 @@ pub(super) fn bind_batch(world: &World, task: u64, mut input: engine::CallInput)
 
 fn park_goal(world: &mut World) {
     for _ in 0..super::STEPS {
-        world.tick();
+        world.wait_tick();
         assert!(
             world.observed.assignments <= 1,
             "task {} was assigned before the latch was answered: {:?}",
@@ -191,7 +191,7 @@ fn one_person_answer_releases_both_latched_reports() {
         if world.store.rows.contains_key(&goal_ended) {
             break;
         }
-        world.tick();
+        world.wait_tick();
     }
     assert!(world.store.rows.contains_key(&goal_ended), "the last result wakes the goal to finish");
     let released = ended_report(&task(&mut world, LATCH), ANSWER);

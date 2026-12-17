@@ -33,7 +33,7 @@ fn await_state(world: &mut World, description: &str, predicate: impl Fn(&World) 
         if predicate(world) {
             return;
         }
-        world.tick();
+        world.wait_tick();
     }
     panic!("{description}: {:?}", world.observed);
 }

@@ -75,7 +75,7 @@ impl World {
             Point::Model(_) => self.until_model_held(),
             Point::HostCall(_) => {
                 for _ in 0..10000 {
-                    self.tick();
+                    self.wait_tick();
                     if self.lanes[0].process.host_call_held()
                         && self.store.idle()
                         && self.root_events.is_empty()
@@ -125,7 +125,7 @@ impl World {
     pub fn open_after_mid_turn(&mut self, ledger: &mut FaultLedger, injection: Injection) {
         self.reopen_engine();
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if self.root.ready() {
                 ledger.stop(injection, self.env.now).expect("one restart interval");
                 return;
