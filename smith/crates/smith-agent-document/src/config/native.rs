@@ -240,12 +240,13 @@ impl Loaded {
     }
 
     #[cfg(not(unix))]
+    #[expect(clippy::unused_self, reason = "a shell without native trust loads none to share")]
     pub(super) fn endpoint_trust(
         &mut self,
         der: Option<&str>,
         document: Option<&TrustDocument>,
         errors: &mut dyn Write,
-    ) -> Result<tls::Config, ConfigurationRefusal> {
+    ) -> Result<skein_tls::Config, ConfigurationRefusal> {
         endpoint_trust(der, document, errors)
     }
 }

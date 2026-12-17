@@ -143,8 +143,11 @@ pub fn line_fixture(
     me.projects.get_mut(0).unwrap().models = models;
     if !task_page {
         let template = fixtures::playground_root(Address::NewChat, fixtures::PROJECT, true);
-        me.projects.get_mut(0).unwrap().templates =
-            template.pages().me(template.client()).unwrap().projects.get(0).unwrap().templates.clone();
+        me.projects
+            .get_mut(0)
+            .unwrap()
+            .templates
+            .clone_from(&template.pages().me(template.client()).unwrap().projects.get(0).unwrap().templates);
     }
     me.providers = List::with_capacity(1);
     me.providers

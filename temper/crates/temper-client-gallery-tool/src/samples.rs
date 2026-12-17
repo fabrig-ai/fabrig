@@ -2558,15 +2558,9 @@ fn home_domain(name: &str) -> Domain {
     );
     let (chats, _) = crate::worlds::world(Solo, CHATS, Shown);
     if with_goals {
-        me.projects.get_mut(0).expect("Home project").templates = chats
-            .pages()
-            .me(chats.client())
-            .expect("Solo frame")
-            .projects
-            .get(0)
-            .expect("Solo project")
-            .templates
-            .clone();
+        me.projects.get_mut(0).expect("Home project").templates.clone_from(
+            &chats.pages().me(chats.client()).expect("Solo frame").projects.get(0).expect("Solo project").templates,
+        );
     }
     let Some(Latest::Jig(c::Delivery::Tasks(chat_rows))) =
         chats.client().document(chats.pages().chats().expect("chats").live).expect("chats watch").latest
@@ -2652,13 +2646,14 @@ fn home_domain(name: &str) -> Domain {
                     c::Subject::Tasks { query, .. } if query.tracked == Some(true) => {
                         let mut rows = List::with_capacity(0);
                         if let Some(source) = &goals_source {
-                            rows = source
-                                .pages()
-                                .goals()
-                                .expect("Goals source")
-                                .live(source.client())
-                                .expect("live goals")
-                                .clone();
+                            rows.clone_from(
+                                source
+                                    .pages()
+                                    .goals()
+                                    .expect("Goals source")
+                                    .live(source.client())
+                                    .expect("live goals"),
+                            );
                         }
                         c::Delivery::Tasks(Box::new(c::Tasks { live_tail: None, ended_mark: 0, rows, more: false }))
                     }

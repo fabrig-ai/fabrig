@@ -225,7 +225,7 @@ pub fn decision(document: Option<&crate::contract::ReadValue>, act: ActKind) -> 
         }
         if act == ActKind::Accept {
             match document {
-                ReadValue::Proposal(proposal) => value.funding = proposal.funding.clone(),
+                ReadValue::Proposal(proposal) => value.funding.clone_from(&proposal.funding),
                 ReadValue::Task(_)
                 | ReadValue::Escalation(_)
                 | ReadValue::PersonTask(_)

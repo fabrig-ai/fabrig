@@ -171,7 +171,7 @@ fn home_documents(
     let mut me = root.pages().me(root.client()).unwrap().clone();
     let member = me.projects.get_mut(0).unwrap();
     member.role = c::HeldRole::Owner;
-    member.templates = f::asking_me(template_me.clone()).projects.get(0).unwrap().templates.clone();
+    member.templates.clone_from(&f::asking_me(template_me.clone()).projects.get(0).unwrap().templates);
     if status.is_some_and(|fixture| fixture.goals) {
         let mut goal = member.templates.get(0).unwrap().clone();
         goal.number = jig_client::shapes::GOAL;

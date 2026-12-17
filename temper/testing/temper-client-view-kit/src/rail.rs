@@ -135,7 +135,7 @@ pub fn with_people(root: &mut d::Domain, people: u32) {
         .expect("rail's project read");
     let link = f::link_limits();
     let mut document =
-        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), &link)
+        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), link)
             .unwrap();
     document.number = f::PROJECT;
     let reader = &root.pages().me(root.client()).unwrap().party;
