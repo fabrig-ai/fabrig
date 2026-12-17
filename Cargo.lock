@@ -8864,6 +8864,7 @@ dependencies = [
  "skein-ui-web",
  "temper-client-domain",
  "temper-client-shell-web",
+ "temper-client-tui",
  "temper-client-view-words",
  "temper-client-walk-world",
  "temper-engine-domain",

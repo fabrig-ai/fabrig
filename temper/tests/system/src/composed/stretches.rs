@@ -178,7 +178,7 @@ pub enum Target {
 
 /// Rounds that reached the process boundary and the product's refusals.
 /// The mixed gate case also keeps one scripted witness for an ended recipient.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Audit {
     planned: BTreeMap<u64, Vec<Range<usize>>>,
     played: BTreeSet<(u64, usize)>,

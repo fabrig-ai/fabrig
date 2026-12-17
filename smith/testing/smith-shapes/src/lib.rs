@@ -301,7 +301,7 @@ pub struct Call {
 }
 
 /// What one case reached, with each completion's shape in visitation order.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reached {
     shapes: Vec<String>,
     answers: [bool; Answer::ALL.len()],

@@ -561,7 +561,7 @@ its own process.
   Forgejo run on this machine and "Continue with ChatGPT" reaching
   Ready, its "Create your project" offered, the ChatGPT plan connected
   through the client, the tab's last answer the listener's "Sign-in
-  received. You can close this tab.", printed twice, the same bytes.
+  received. You can close this tab.", printed once.
 - **Scripts along a chain,** simulated: two journeys of the tests' own,
   each with a `scripts.json`, the walked one `after` the other, a chat
   answered from each one's script; a cue in both stopping the walk by
@@ -571,19 +571,19 @@ its own process.
   project, with its own `scripts.json`: a chat started by the launchpad's
   words, with a hand-over accepted by Enter whose work asks the person;
   the question is walked from its row under Needs you and answered by Enter, the launchpad
-  then needing nothing, its marks linked by Enter. Printed twice, the same
-  bytes.
+  then needing nothing, its marks linked by Enter. Printed once.
 - **Each journey's scripts read:** every journey of the
   checkout read by `walk::read`, its chain's scripts joined as the
   walker joins them, with no world started: its sources read, never a
   page of main's or a walk of it.
 - **The walker and the program,** simulated, on journeys of the tests'
-  own in scratch roots: walked and printed; printed twice, the same
-  bytes; a control that never appears stopping the walk by its journey
+  own in scratch roots: walked and printed; one web journey and one TUI
+  journey each printed twice, the same bytes, every other walk printed
+  once; a control that never appears stopping the walk by its journey
   and line, the others still printed, exit 1; the acted control
   linked, by act, and one that typing revealed not linked; a walk
   through an owned set-up, marked while a step is under way and at its
-  end, printed twice, the same bytes; an
+  end, printed once; an
   ancestor's marks printing nothing; a page opening from the scratch
   directory with its stylesheets at their paths; fewer marks leaving
   fewer files; `pages` on a tree whose pages are current writing

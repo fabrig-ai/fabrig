@@ -304,6 +304,13 @@ fn client_limits() -> jig_client::DomainLimits {
 }
 
 #[test]
+fn an_open_chats_first_run_opens_with_the_question_and_no_message() {
+    let (_driver, run) = open_chat();
+    assert!(run.transcript.is_empty(), "nothing was said before the question");
+    assert!(run.messages.is_empty(), "the question is the task's opening, not an inbox message");
+}
+
+#[test]
 fn an_open_chats_finish_parks_with_its_reply_and_spends_no_try() {
     let (mut driver, run) = parked_chat();
     assert_eq!(committed_replies(&driver, run.task, REPLY), 1);

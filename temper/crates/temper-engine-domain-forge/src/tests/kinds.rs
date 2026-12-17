@@ -491,6 +491,38 @@ fn taking_and_removing_a_home_review_rule_reselects_live_reviews() {
 }
 
 #[test]
+fn a_gate_delegate_records_exactly_one_review_recipe_for_its_reviewer() {
+    use super::standing::way::recorded_capped_way;
+    use crate::change_way::{delegate_recipe, way_gate_number};
+    use temper_engine_domain_forge_change::Delegate;
+
+    const CHILD: u64 = 52;
+    let repo = adopted();
+    let mut d = domain();
+    outputs(&mut d, Event::Restore { record: Stored::Repository(repo) });
+    let mut row = opening_row();
+    row.way_policy = Some(Box::new(recorded_capped_way(row.review_charter)));
+    outputs(&mut d, Event::Restore { record: Stored::Change(Box::new(row)) });
+    outputs(&mut d, Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
+    outputs(&mut d, Event::CatchUp);
+    fixtures::connect(&mut d);
+    assert!(d.change(CHANGE).unwrap().child_recipes.is_empty(), "no recipe before a reviewer is delegated");
+    let kind = Delegate::Gate { number: way_gate_number(0), head: fixtures::HEAD };
+    let recipe = delegate_recipe(d.change(CHANGE).unwrap(), &kind, Touched::UNKNOWN);
+    outputs(&mut d, Event::Delegated { task: CHANGE, child: CHILD, kind: kind.clone(), close_at: None, recipe });
+    let row = d.change(CHANGE).unwrap();
+    let mut reviews = 0_u32;
+    for child in &row.child_recipes {
+        if child.name.as_ref() == b"review" {
+            assert_eq!(child.task, CHILD, "the reviewer's task");
+            reviews += 1_u32;
+        }
+    }
+    assert_eq!(reviews, 1_u32, "the change records one review recipe");
+    assert_eq!(row.child_recipes.len(), 1);
+}
+
+#[test]
 fn a_released_project_erases_its_rules() {
     let mut d = stocked();
     let project = item(2, 1, 1, Edit::Set(rule(false)));

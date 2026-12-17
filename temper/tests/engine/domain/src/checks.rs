@@ -6,7 +6,7 @@ use skein_lib::{Time, Wall};
 use skein_world::inspect::{Inspection, Moment, check_tables, check_waits};
 
 /// One run's last bounded waits and first finding, shared by every root driver.
-#[derive(Debug, Hash)]
+#[derive(Clone, Debug, Hash)]
 pub struct Checks {
     seed: u64,
     bounded: Vec<(String, String, Time)>,

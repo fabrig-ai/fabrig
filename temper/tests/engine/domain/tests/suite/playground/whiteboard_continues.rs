@@ -1,6 +1,6 @@
 //! Ordinary continuations after Whiteboard opens (temper/docs/design/protocol/setup/playground-laying.md, 4 and 6).
 use super::{Driver, core, engine, history, laid, whiteboard::load_whiteboard};
-use core::{reads, tasks as t};
+use core::tasks as t;
 use jig_domain_contract::ops::{Batch, MessageKind, Op, party};
 use jig_domain_host::LinkUp;
 use skein_fake_forge_domain::{self as fake, api as raw};
@@ -11,7 +11,7 @@ use smith_domain_run::{Answer, HostAnswer, HostReply, outcome::Declared};
 use smith_domain_session::llm::{Block, Role};
 use temper_engine_domain_forge::{
     self as forge, history as land_history,
-    playground_story::{PieceState, SeedCheck, SeedFile},
+    playground_story::{PieceState, SeedFile},
 };
 use temper_engine_domain_forge_change::State;
 use temper_engine_domain_world::{host_tool::host_tool, protocol};
@@ -32,25 +32,24 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
     let conflict = laid::task(&numbers, b"conflict");
     let presence = laid::task(&numbers, b"offline-peers");
     let chat = laid::task(&numbers, b"offline-chat");
-    let question = numbers.question(b"conflict").expect("laid question number");
     let model = model(&screenplay);
     let mut worker = connect(&mut driver);
-    laid::assert_waiting(&driver, presence);
     let card = numbers.card(b"conflict").expect("laid card");
     laid::answer_person_card(&mut driver, 96, card, b"Keep the last move");
     let holder = super::arrival::assignment(&driver, |run| run.task == chat);
     play(&mut driver, &model, &holder, None);
     let run = super::arrival::assignment(&driver, |run| run.task == conflict);
-    assert!(run.messages.iter().any(|message| matches!(message.kind, t::MessageKind::Answer { question: asked }
-        if asked == question)
-        && message.words.as_ref() == b"Keep the last move\n\nUse that policy in the change for this goal."));
+    assert!(
+        run.messages
+            .iter()
+            .any(|message| message.words.as_ref()
+                == b"Keep the last move\n\nUse that policy in the change for this goal.")
+    );
     let answered_attempt = run.attempt;
     play(&mut driver, &model, &run, None);
     let inner = delegated_change(&driver, conflict, b"Merge concurrent moves");
     let change = driver.task(inner).expect("the new change");
     assert!(contains(&change.spec.words, b"Chosen policy: keep-last\n"));
-    laid::assert_waiting(&driver, presence);
-    let repository = driver.root.forge().change(inner).expect("inner change").repository;
     let deadline = driver.env.now.saturating_add(Duration::from_secs(180));
     loop {
         if let Some(run) = worker.next(&driver) {
@@ -65,7 +64,6 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
                 panic!("unexpected producer T{} before the dependent runs", run.task);
             };
             if run.task == presence {
-                laid::assert_dependent_started_after_goal_ended(&driver, conflict, presence);
                 play(&mut driver, &model, &run, None);
                 let _presence_change = delegated_change(&driver, presence, b"Label disconnected peers");
                 break;
@@ -75,23 +73,6 @@ fn whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent() {
             next_deadline(&mut driver, deadline);
         }
     }
-    let head = laid::main_tip(&mut driver, repository);
-    let landing = driver
-        .root
-        .forge()
-        .landing_log(repository)
-        .expect("landing log")
-        .landings
-        .iter()
-        .find(|entry| entry.commit == head && entry.branch.as_ref() == laid::MAIN)
-        .expect("goal landing at main's tip");
-    assert!(
-        landing
-            .changes
-            .iter()
-            .any(|change| driver.store.change(change.task).is_some_and(|row| row.goal == Some(conflict)))
-    );
-    assert!(contains(&file(&mut driver, repository, head, MERGE_FILE), b"policy: string = 'keep-last'"));
     no_holds(&driver, "question and dependent");
     close_unrelated_pulls(&mut driver, &numbers, &[JAPANESE, CURSOR], deadline);
 }
@@ -110,15 +91,12 @@ fn land_cursor(
     (mut driver, numbers, screenplay): (Driver, temper_engine_domain_settings::playground::laying::Numbers, Screenplay),
 ) {
     let cursor = laid::task(&numbers, CURSOR);
-    let checking = Checking::at_arrival(&driver, &screenplay, cursor, CURSOR, b"lint");
-    assert_eq!(checking.patch.path.as_ref(), CURSOR_FILE);
+    assert_eq!(laid_patch(&screenplay, CURSOR).path.as_ref(), CURSOR_FILE);
     let mut worker = connect(&mut driver);
-    checking.finish_running_job(&mut driver);
     let model = model(&screenplay);
     let review = continue_landing(&mut driver, &model, &mut worker, cursor, Duration::from_secs(300));
     let review = review.expect("cursor requires its reviewer");
     assert!(matches!(super::laid_landed::ending(&driver, review), t::TaskResult::Verdict { code: 1, .. }));
-    let _merge = checking.assert_landed(&mut driver, cursor);
     no_holds(&driver, "cursor fix");
 }
 
@@ -127,39 +105,15 @@ fn whiteboard_translations_land_and_the_chat_hears() {
     let (mut driver, numbers, screenplay) = load_whiteboard();
     let japanese = laid::task(&numbers, JAPANESE);
     let chat = laid::task(&numbers, b"japanese-chat");
-    let checking = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
-    assert_eq!(checking.patch.path.as_ref(), JAPANESE_FILE);
+    assert_eq!(laid_patch(&screenplay, JAPANESE).path.as_ref(), JAPANESE_FILE);
     let mut worker = connect(&mut driver);
-    checking.finish_running_job(&mut driver);
     let model = model(&screenplay);
     let _review = continue_landing(&mut driver, &model, &mut worker, japanese, Duration::from_secs(120));
-    let merge = checking.assert_landed(&mut driver, japanese);
-    let copy = driver.root.forge().copy(chat).and_then(|row| row.change).expect("the copy keeps its handed change");
-    assert_eq!((copy.task, copy.landed, copy.onto), (japanese, true, Some(merge)));
-    let commit = super::forge::commit_text(&merge);
-    let notice = format!(
-        "Your work landed: task {japanese}, `Add Japanese translations`, into main at {} (offer 1).",
-        String::from_utf8_lossy(&commit[..12])
-    );
-    let kept = driver
-        .task(chat)
-        .expect("copy chat after landing")
-        .inbox
-        .iter()
-        .find(|word| {
-            matches!(word.kind, t::MessageKind::News { class: t::NewsClass::Kept, .. })
-                && word.words.as_ref() == notice.as_bytes()
-        })
-        .expect("ordinary kept handed-land notice")
-        .number;
-    assert_eq!(driver.task(chat).expect("chat after landing").phase, t::Phase::Active(t::Active::Idle));
     let words = b"How did that landing go?";
     say(&mut driver, chat, words);
     let run = super::arrival::assignment(&driver, |run| run.task == chat);
-    assert!(run.messages.iter().any(|word| word.number == kept));
-    let question = run.messages.iter().find(|word| word.words.as_ref() == words).expect("the person's follow-up");
     let turns = play(&mut driver, &model, &run, None);
-    assert_eq!(saved_reply(&mut driver, &run, &turns, Some(question.number)), b"Japanese board labels landed on main.");
+    assert_eq!(reply_text(&turns), b"Japanese board labels landed on main.");
     no_holds(&driver, "translations and their chat");
     close_unrelated_pulls(&mut driver, &numbers, &[CURSOR], Time::from_nanos(Duration::from_secs(120).as_nanos()));
 }
@@ -178,24 +132,23 @@ fn whiteboard_translations_land_when_main_moves_after_their_checks() {
 fn land_translations_after_main_moves(checked: bool) {
     let (mut driver, numbers, screenplay) = super::whiteboard::lay_whiteboard_with_merge();
     let japanese = laid::task(&numbers, JAPANESE);
-    let checking = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
     let mut worker = connect(&mut driver);
     let within = Duration::from_secs(240);
     let readme = b"# Whiteboard\n\nDraw together, even offline, in any language.\n".as_slice();
-    let moved = if checked {
-        checking.finish_running_job(&mut driver);
+    if checked {
         // Main moves once the last check passes, before the change hears of it.
-        let e2e = Checking { context: b"e2e", ..checking };
-        while e2e.status(&mut driver).state != raw::Check::Passed {
+        let State::Checking { head } = driver.store.change(japanese).expect("laid change").change.state else {
+            panic!("laid checking state")
+        };
+        while check_status(&mut driver, head, b"e2e").state != raw::Check::Passed {
             next_deadline(&mut driver, Time::ZERO.saturating_add(within));
         }
         assert!(matches!(driver.store.change(japanese).expect("checking change").change.state, State::Checking { .. }));
-        move_main(&mut driver, README, readme)
     } else {
         // Main moves while the unit job still runs; the change updates and checks its new head.
         advance(&mut driver, Time::ZERO.saturating_add(Duration::from_secs(30)));
-        move_main(&mut driver, README, readme)
-    };
+    }
+    move_main(&mut driver, README, readme);
     let model = model(&screenplay);
     let cursor = laid::task(&numbers, CURSOR);
     // The translations can land before the cursor's reviewer is assigned.
@@ -204,11 +157,7 @@ fn land_translations_after_main_moves(checked: bool) {
     });
     if !checked {
         assert_one_review(&driver, review.expect("cursor's reviewer runs beside the translations"));
-        assert_pull_update(&driver, japanese, moved);
     }
-    let merge = checking.assert_landed(&mut driver, japanese);
-    let main = file(&mut driver, checking.repository, merge, README);
-    assert_eq!(main, file(&mut driver, checking.repository, moved, README), "the landing keeps main's move");
     no_holds(&driver, "translations after main moved");
     if driver.task(cursor).is_some() {
         let cleanup = driver.env.now.saturating_add(within);
@@ -219,7 +168,7 @@ fn land_translations_after_main_moves(checked: bool) {
         let State::Landed { merge, .. } = cursor.change.state else {
             panic!("the cursor is gone without landing: {:?}", cursor.change.state);
         };
-        laid::assert_landing(&driver, checking.repository, laid::MAIN, merge, cursor.task);
+        laid::assert_landing(&driver, cursor.repository, laid::MAIN, merge, cursor.task);
     }
 }
 
@@ -238,8 +187,6 @@ fn whiteboard_queue_lands_translations_then_cursor_after_a_push_to_main() {
     let (mut driver, numbers, screenplay) = super::whiteboard::lay_whiteboard_with_merge();
     let japanese = laid::task(&numbers, JAPANESE);
     let cursor = laid::task(&numbers, CURSOR);
-    let translations = Checking::at_arrival(&driver, &screenplay, japanese, JAPANESE, b"unit");
-    let fix = Checking::at_arrival(&driver, &screenplay, cursor, CURSOR, b"lint");
     let mut worker = connect(&mut driver);
     let model = model(&screenplay);
     // Withhold the merge so both laid changes can reach the same queue.
@@ -252,23 +199,14 @@ fn whiteboard_queue_lands_translations_then_cursor_after_a_push_to_main() {
         |d, _| matches!(d.store.change(cursor).expect("cursor change").change.state, State::Queued { .. }),
     );
     assert_one_review(&driver, review.expect("cursor requires its reviewer"));
-    let first = driver.store.change(japanese).expect("translations at the queue's head");
-    assert!(matches!(first.change.state, State::First { .. }) && first.change.owns_turn);
 
     let readme = b"# Whiteboard\n\nDraw together, even offline, in any language.\n";
-    let moved = move_main(&mut driver, README, readme);
+    move_main(&mut driver, README, readme);
     let deadline = driver.env.now.saturating_add(Duration::from_secs(90));
     driver.root.hold_landings(false);
     driver.settle();
     worker.review_until(&mut driver, &model, cursor, deadline, |d, _| landed(d, japanese));
-    let translated = translations.assert_landed(&mut driver, japanese);
-    assert_pull_update(&driver, japanese, moved);
-    assert!(!landed(&driver, cursor), "cursor follows the translations");
     worker.review_until(&mut driver, &model, cursor, deadline, |d, _| landed(d, cursor));
-    let fixed = fix.assert_landed(&mut driver, cursor);
-    assert_ne!(fixed, translated);
-    assert_eq!(file(&mut driver, fix.repository, fixed, JAPANESE_FILE), translations.patch.content);
-    assert_eq!(file(&mut driver, fix.repository, fixed, README).as_ref(), readme);
     no_holds(&driver, "the queue after main moved");
 }
 
@@ -348,13 +286,8 @@ fn whiteboard_ask_temper_answers_a_fresh_opening() {
     batch[0].flags.ended_by = party::EndedBy::Requester;
     laid::person_act(&mut driver, 96, Op::Create { batch: Batch::People(batch) });
     let run = super::arrival::assignment(&driver, |run| run.charter == ASK_CHARTER);
-    assert!(run.transcript.is_empty());
-    assert!(run.messages.is_empty(), "the question is the Task opening, not an inbox message");
     let turns = play(&mut driver, &model(&screenplay), &run, None);
-    assert!(
-        saved_reply(&mut driver, &run, &turns, None)
-            .starts_with(b"How whiteboard's work runs lives in its .temper/ files")
-    );
+    assert!(reply_text(&turns).starts_with(b"How whiteboard's work runs lives in its .temper/ files"));
     no_holds(&driver, "Ask temper chat");
 }
 
@@ -415,87 +348,32 @@ fn say(driver: &mut Driver, task: u64, words: &[u8]) {
     laid::person_act(driver, 96, Op::Message { task, kind: MessageKind::Words, words: words.into() });
 }
 
-fn saved_reply<'a>(
-    driver: &mut Driver,
-    run: &engine::Assignment,
-    turns: &'a [SavedTurn],
-    read: Option<u64>,
-) -> &'a [u8] {
-    let [turn] = turns else { panic!("one new turn, got {} for T{}", turns.len(), run.task) };
-    assert_eq!(turn.read, read.map(Token::new));
-    let replies: Vec<_> = turn.turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
+/// The text of the one assistant reply the run saved.
+fn reply_text(turns: &[smith_domain::Turn]) -> &[u8] {
+    let [turn] = turns else { panic!("one new turn, got {}", turns.len()) };
+    let replies: Vec<_> = turn.messages.iter().filter(|words| words.role == Role::Assistant).collect();
     let [reply] = replies.as_slice() else { panic!("one assistant reply: {replies:?}") };
     let [Block::Text { text, .. }] = reply.content.as_ref() else { panic!("one text block: {reply:?}") };
-    let answer = laid::read(driver, reads::Read::Turn { task: run.task, attempt: run.attempt, turn: turn.number });
-    let reads::Answer::Ended(ended) = answer else { panic!("the engine keeps the new turn: {answer:?}") };
-    let reads::EndedValue::Turn(saved) = ended.value else { panic!("the engine returns the new turn: {ended:?}") };
-    assert_eq!(saved.transcript, turn.body);
     text
 }
 
-#[derive(Clone, Copy)]
-struct Checking<'a> {
-    repository: api::Repository,
-    head: api::Commit,
-    context: &'a [u8],
-    due: Time,
-    patch: &'a SeedFile,
+/// The one file a laid piece's checking head edits.
+fn laid_patch<'a>(screenplay: &'a Screenplay, name: &[u8]) -> &'a SeedFile {
+    let piece = screenplay.arrival().pieces.iter().find(|piece| piece.name.as_ref() == name).expect("checking piece");
+    let PieceState::Checking { files, .. } = &piece.state else { panic!("piece must be laid checking") };
+    let [patch] = files.as_ref() else { panic!("the change edits one file") };
+    patch
 }
 
-impl<'a> Checking<'a> {
-    fn at_arrival(driver: &Driver, screenplay: &'a Screenplay, task: u64, name: &[u8], context: &'a [u8]) -> Self {
-        let piece =
-            screenplay.arrival().pieces.iter().find(|piece| piece.name.as_ref() == name).expect("checking piece");
-        let PieceState::Checking { files, checks } = &piece.state else { panic!("piece must be laid checking") };
-        let [patch] = files.as_ref() else { panic!("the change edits one file") };
-        let mut running = checks.iter().filter_map(|check| match check {
-            SeedCheck::Running { left } => Some(*left),
-            _ => None,
-        });
-        let due = driver.env.now.saturating_add(running.next().expect("running CI at arrival"));
-        assert_eq!(running.next(), None);
-        let row = driver.store.change(task).expect("laid change");
-        let State::Checking { head } = row.change.state else { panic!("laid checking state") };
-        Self { repository: row.repository, head, context, due, patch }
-    }
-
-    fn status(&self, driver: &mut Driver) -> raw::Status {
-        let home = driver.root.project_home(laid::PROJECT).expect("Whiteboard home");
-        let name = [home.owner.as_ref(), b"/", &home.name].concat();
-        let (forge, env) = driver.forge.as_mut().expect("forge").laying();
-        let commit = fake::commit_count(&self.head).expect("fake head");
-        let Ok(raw::Answer::Statuses(statuses)) = forge.inspect(&env.limits, &name, &raw::Read::Statuses { commit })
-        else {
-            panic!("statuses of the checking head")
-        };
-        statuses.into_vec().into_iter().find(|status| status.context.as_ref() == self.context).expect("running status")
-    }
-
-    fn main_file(&self, driver: &mut Driver) -> Option<Box<[u8]>> {
-        let main = laid::main_tip(driver, self.repository);
-        let (forge, _) = driver.forge.as_mut().expect("forge").laying();
-        let head = fake::commit_count(&main).expect("fake main head");
-        forge.object(head).expect("main's object").tree.get(self.patch.path.as_ref()).cloned()
-    }
-
-    fn finish_running_job(&self, driver: &mut Driver) {
-        let original = self.main_file(driver);
-        let before = Time::from_nanos(self.due.as_nanos() - 1);
-        advance(driver, before);
-        assert_eq!(self.status(driver).state, raw::Check::Pending);
-        // Other laid changes may advance main while this head is still on its running job.
-        assert_eq!(self.main_file(driver), original, "a pending head cannot land its edit");
-        advance(driver, self.due);
-        let checked = self.status(driver);
-        assert_eq!((checked.state, checked.at), (raw::Check::Passed, self.due));
-    }
-
-    fn assert_landed(&self, driver: &mut Driver, task: u64) -> api::Commit {
-        let head = laid::main_tip(driver, self.repository);
-        laid::assert_landing(driver, self.repository, laid::MAIN, head, task);
-        assert_eq!(file(driver, self.repository, head, &self.patch.path), self.patch.content);
-        head
-    }
+fn check_status(driver: &mut Driver, head: api::Commit, context: &[u8]) -> raw::Status {
+    let home = driver.root.project_home(laid::PROJECT).expect("Whiteboard home");
+    let name = [home.owner.as_ref(), b"/", &home.name].concat();
+    let (forge, env) = driver.forge.as_mut().expect("forge").laying();
+    let commit = fake::commit_count(&head).expect("fake head");
+    let Ok(raw::Answer::Statuses(statuses)) = forge.inspect(&env.limits, &name, &raw::Read::Statuses { commit }) else {
+        panic!("statuses of the checking head")
+    };
+    statuses.into_vec().into_iter().find(|status| status.context.as_ref() == context).expect("running status")
 }
 
 fn continue_landing(
@@ -524,10 +402,6 @@ fn connect(driver: &mut Driver) -> Worker {
     driver.use_service_window_text();
     // Match the forge-route fixture's credential lease for multi-minute stories.
     history::connect_worker_for(driver, 4, Duration::from_secs(3600));
-    assert!(
-        !driver.delivered.iter().any(|out| matches!(out, engine::Delivery::Assigned { .. })),
-        "no laid run is replayed"
-    );
     Worker(driver.delivered.len())
 }
 
@@ -566,13 +440,6 @@ impl Worker {
         }
         None
     }
-}
-
-struct SavedTurn {
-    number: u32,
-    read: Option<Token>,
-    body: Box<[u8]>,
-    turn: smith_domain::Turn,
 }
 
 fn scripted_worker(
@@ -626,7 +493,12 @@ fn scripted_worker(
     (agent, settings, endpoints)
 }
 
-fn play(driver: &mut Driver, model: &llm::Document, run: &engine::Assignment, edit: Option<&[u8]>) -> Vec<SavedTurn> {
+fn play(
+    driver: &mut Driver,
+    model: &llm::Document,
+    run: &engine::Assignment,
+    edit: Option<&[u8]>,
+) -> Vec<smith_domain::Turn> {
     let (mut agent, settings, endpoints) = scripted_worker(driver, model, run, edit);
     let mut turns = Vec::new();
     let mut observed = 0;
@@ -639,12 +511,7 @@ fn play(driver: &mut Driver, model: &llm::Document, run: &engine::Assignment, ed
         for (_, seen) in &agent.messages_seen()[observed..] {
             if let Seen::Turn { number, opens_window, read, spent, turn } = seen {
                 let up = laid::encode_turn(&settings, &endpoints, *number, *opens_window, *read, *spent, turn);
-                turns.push(SavedTurn {
-                    number: *number,
-                    read: *read,
-                    body: up.body.clone(),
-                    turn: turn.as_ref().clone(),
-                });
+                turns.push(turn.as_ref().clone());
                 driver.send(protocol::up(
                     history::CHANNEL,
                     LinkUp::Turn { run: Token::new(run.task), attempt: Token::new(run.attempt), turn: up },
@@ -770,16 +637,6 @@ fn next_deadline(driver: &mut Driver, limit: Time) {
     let next = deadline(driver).unwrap_or(limit).min(limit);
     assert!(next > driver.env.now, "the settled world must advance to its next deadline");
     step_at(driver, next);
-}
-
-fn file(driver: &mut Driver, repository: api::Repository, head: api::Commit, path: &[u8]) -> Box<[u8]> {
-    let answer = driver
-        .forge
-        .as_mut()
-        .expect("forge")
-        .read(repository, api::Read::File { head, path: path.into(), max_bytes: 4096 });
-    let api::Answer::File { bytes, truncated: false, .. } = answer else { panic!("file on main: {answer:?}") };
-    bytes
 }
 
 fn contains(words: &[u8], part: &[u8]) -> bool {

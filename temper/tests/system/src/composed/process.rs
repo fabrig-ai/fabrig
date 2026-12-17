@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use super::{Agent, provider::Provider};
 use jig_domain_host as host;
 use skein_fake_checkout::Checkout as Disk;
-use skein_fake_llm_domain::api::Script;
+use skein_fake_llm_domain::api::{Script, Turn as Scripted};
 use skein_lib::{Duration, ReplyTo, Time, Token};
 use smith_agent_world::{Job, Settings};
 use smith_domain as smith;
@@ -249,51 +249,48 @@ impl Process {
     /// The next activation, with smith's concrete history and more script.
     pub(crate) fn resume(&mut self, script: Script) {
         let agent = self.agent.as_ref().expect("parked activation");
-        let mut history = self.history.take();
-        if matches!(
-            agent.answer(),
-            run::Answer::Parked { .. }
-                | run::Answer::Failed { failure: run::RunFailure::Cancelled | run::RunFailure::Model(_), .. }
-        ) {
-            if !agent.turns().is_empty() {
-                let mut current = crate::world::transcript(agent);
-                if let Some(previous) = history {
-                    let mut turns = previous.turns.into_vec();
-                    turns.extend(current.turns);
-                    current.turns = turns.into_boxed_slice();
-                }
-                history = Some(current);
-            }
-        } else {
-            assert!(
-                matches!(agent.answer(), run::Answer::Failed { failure: run::RunFailure::Transcript(_), .. }),
-                "{:?}",
-                agent.answer()
-            );
-        }
+        let history = parked_history(agent, self.history.take());
         let fresh = if script.turns.is_empty() { self.fresh.take() } else { Some(script.clone()) };
         let mut turns = std::mem::take(&mut self.script.turns).into_vec();
         turns.extend(script.turns);
-        let script = Script { pace: None, cue: std::mem::take(&mut self.script.cue), turns: turns.into_boxed_slice() };
-        let history_messages = self.history_messages;
-        let clocked = self.clocked;
-        let bounded_clock = self.bounded_clock;
-        let wire = self.wire;
-        let draw = self.draw;
-        let previous_provider = if wire { self.agent.take().map(|agent| Box::new(agent.into_backend())) } else { None };
-        let tool_payload = self.tool_payload;
-        let configure_settings = self.configure_settings;
-        *self = Process::new(self.seed, script);
-        self.history = history;
-        self.fresh = fresh;
-        self.history_messages = history_messages;
-        self.clocked = clocked;
-        self.bounded_clock = bounded_clock;
-        self.wire = wire;
-        self.draw = draw;
-        self.previous_provider = previous_provider;
-        self.tool_payload = tool_payload;
-        self.configure_settings = configure_settings;
+        let previous_provider =
+            if self.wire { self.agent.take().map(|agent| Box::new(agent.into_backend())) } else { None };
+        *self = self.next(history, fresh, turns, previous_provider);
+    }
+
+    /// What `resume` would make of this parked activation, leaving it as it is
+    /// so that a world copied from it resumes the same history again.
+    pub(crate) fn resumed(&self, script: Script) -> Process {
+        assert!(!self.wire, "a wire provider moves to its successor");
+        let agent = self.agent.as_ref().expect("parked activation");
+        let history = parked_history(agent, self.history.clone());
+        let fresh = if script.turns.is_empty() { self.fresh.clone() } else { Some(script.clone()) };
+        let mut turns = self.script.turns.to_vec();
+        turns.extend(script.turns);
+        self.next(history, fresh, turns, None)
+    }
+
+    /// The activation after this one: its history and script, and the controls a resume carries.
+    fn next(
+        &self,
+        history: Option<smith::Transcript>,
+        fresh: Option<Script>,
+        turns: Vec<Scripted>,
+        previous_provider: Option<Box<Provider>>,
+    ) -> Process {
+        let script = Script { pace: None, cue: self.script.cue.clone(), turns: turns.into_boxed_slice() };
+        let mut next = Process::new(self.seed, script);
+        next.history = history;
+        next.fresh = fresh;
+        next.history_messages = self.history_messages;
+        next.clocked = self.clocked;
+        next.bounded_clock = self.bounded_clock;
+        next.wire = self.wire;
+        next.draw = self.draw;
+        next.previous_provider = previous_provider;
+        next.tool_payload = self.tool_payload;
+        next.configure_settings = self.configure_settings;
+        next
     }
 
     pub(super) fn model_held(&self) -> bool {
@@ -775,6 +772,32 @@ impl Process {
             self.answered = Some((turns, spent));
         }
     }
+}
+
+/// The saved history after one more activation: the turns it ended with follow the earlier ones.
+fn parked_history(agent: &Agent, mut history: Option<smith::Transcript>) -> Option<smith::Transcript> {
+    if matches!(
+        agent.answer(),
+        run::Answer::Parked { .. }
+            | run::Answer::Failed { failure: run::RunFailure::Cancelled | run::RunFailure::Model(_), .. }
+    ) {
+        if !agent.turns().is_empty() {
+            let mut current = crate::world::transcript(agent);
+            if let Some(previous) = history {
+                let mut turns = previous.turns.into_vec();
+                turns.extend(current.turns);
+                current.turns = turns.into_boxed_slice();
+            }
+            history = Some(current);
+        }
+    } else {
+        assert!(
+            matches!(agent.answer(), run::Answer::Failed { failure: run::RunFailure::Transcript(_), .. }),
+            "{:?}",
+            agent.answer()
+        );
+    }
+    history
 }
 
 /// smith's last word on its channel. Only the endings these stories script

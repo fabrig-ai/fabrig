@@ -110,7 +110,7 @@ fn task_rows(store: &Store) -> impl Iterator<Item = &tasks::TaskRecord> {
 }
 
 /// What crossed the independently driven roots and process channel.
-#[derive(Default, Debug, PartialEq, Eq)]
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct Observed {
     /// Provider-decoded wire queries, with the task and composed clock.
     pub queries: Vec<(u64, Time, skein_fake_llm_domain::api::Query)>,

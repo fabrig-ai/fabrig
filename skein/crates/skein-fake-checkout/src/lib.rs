@@ -35,7 +35,7 @@ const LINKS: u32 = 40;
 /// command scripts. Fixtures and world adapters share this state; operations
 /// are synchronous and never access the host (testing/fakes/checkout.md, sections 1–3).
 /// Fixture size and the number of roots/writes are caller-owned.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Checkout {
     /// All nodes by global byte path.
     nodes: BTreeMap<Vec<u8>, Node>,

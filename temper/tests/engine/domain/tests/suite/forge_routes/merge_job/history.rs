@@ -115,6 +115,49 @@ fn merge_job_attempt_history_names_worker_failures_before_the_retry_and_then_don
     }
 }
 
+/// temper/docs/design/domain/forge/change/repairs.md: only a conflict asks the merge job; a clean update takes none.
+#[test]
+fn a_clean_update_records_no_merge_job_for_its_change() {
+    let (mut world, task, head, base) = pushed_change_in(world(true, true, true), false, b"main");
+    passed_ci(&mut world, head);
+    passed_ci(&mut world, base);
+    let branch = change_row(&world, task).branch.clone();
+    for _ in 0..STEPS {
+        world.tick();
+        if world.fake.branch(b"org/repo", &branch) != Some(head) {
+            break;
+        }
+    }
+    let updated = world.fake.branch(b"org/repo", &branch).expect("updated branch");
+    assert_ne!(updated, head, "the forge updated the pull onto the moved base");
+    assert_eq!(change_row(&world, task).change.updates, 1);
+    passed_ci(&mut world, updated);
+    landed(&mut world, task, updated);
+    let settled: Vec<_> = world
+        .store
+        .rows
+        .values()
+        .filter_map(|record| match record {
+            Record::Forge { row } => match row.as_ref() {
+                forge_top::Stored::HistoryEvent(event)
+                    if event.change == task && matches!(event.what, h::What::Updated { .. }) =>
+                {
+                    Some(event.clone())
+                }
+                _ => None,
+            },
+            Record::Core(_) => None,
+        })
+        .collect();
+    assert!(
+        settled.iter().any(|event| matches!(event.what, h::What::Updated { outcome: h::UpdateOutcome::Updated, .. })),
+        "the clean update settled as Updated: {settled:?}"
+    );
+    assert!(events(&world, task).is_empty(), "a clean update asks no merge job: {:?}", events(&world, task));
+    assert_eq!(world.jobs.len(), 0);
+    world.close();
+}
+
 #[test]
 fn a_suspended_merge_job_records_no_failure_before_its_returned_attempt_succeeds() {
     let (mut world, task, head, base) = pushed_change_in(world(false, true, true), true, GOAL);

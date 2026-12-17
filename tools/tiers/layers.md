@@ -165,19 +165,25 @@ A campaign runs a tree's fuzzy sweeps with fresh seeds after landing, in rounds 
 - **Its budgets** are the tree's fuzzy ceilings for each layer, reported by its runs as warnings, never red (`tools/tiers/budgets.md`, 4.2). It has no table of its own.
 - **Not in the after-landing tier's list:** campaigns run once a day, on a builder apart from the gate (the user, 11-26), and by hand until a runner runs them (`tools/tiers/campaign.md`, 8).
 
-### 9.4 What the gate ran, after landing
+### 9.4 What the gate leaves out, and what runs after landing
 
-The gate runs the focused suite alone, and the focused profile leaves four worlds out (the user, 2026-12-01). What it ran
-and runs no more runs after landing instead, as pairs run by `tools/tiers/run` as every pair is (`tools/tiers/design.md`,
-1 and 6), each in the after-landing tier's list outside this repository.
+The gate runs the focused suite alone, and the focused profile left four worlds out on 2026-12-01 (the user): temper's engine-domain, one-process and client worlds and jig's core world. Temper's engine-domain and one-process worlds are back at the gate but for what follows (the goal of 2026-12-17, its plan 7; `temper/docs/development/pyramid-2026-12-17.md`, 4), as their layers' accepted levels less 3% and the gate's wall allow: every test within its layer's per-test reference (`tools/tiers/budgets.md`, 2), and the long stories and the tests that slimmed stories rely on. Still left out of temper:
+
+- **The client world** (`temper-client-world::suite`, `system`), all but three tests: temper's focused `system` layer keeps no accepted level, only the growth cap of `tools/tiers/budgets.md`, 8, and the world costs far more in process than that cap; a level of the user's brings it back (decided meanwhile by the milestone's chat for the user).
+- **In the engine-domain and one-process worlds,** the tests past their layers' references that no slimmed story relies on (550 and 25; the required ones past it come back, landing as warnings, the gate's per-test check being off: the milestone's chat, for the user, 12-17), and the tests that fail, 15 and 7 (with the client world's 3, the 25 of the pyramid document's 1), named in the filter; nothing here repairs them.
+- **The playground world's two tour orders** (`walk::whiteboard_walks_the_pair_tour_then_the_milestone` and `walk::whiteboard_walks_the_milestone_then_the_pair_tour`; the user, 2026-12-05).
+
+`.config/nextest.toml`'s comment above `[profile.default]`'s filter says it in the filter's terms. `worlds-temper` stays a profile for running these worlds by hand (`tools/merge/merge.py`'s `IMAGE_COMMAND` and the one-process world's settled image README use it), and the after-landing tier, outside this repository and the user's, keeps running it for what the gate leaves out, the failing tests among it; it may drop it only once the gate runs all three worlds whole. What the gate leaves out of jig, `worlds-jig`, is as before.
+
+What the gate ran and runs no more runs after landing instead, as pairs run by `tools/tiers/run` as every pair is (`tools/tiers/design.md`, 1 and 6), each in the after-landing tier's list outside this repository.
 
 - **`fuzzy-TREE`**, one for each tree: the fuzzy suite as the gate ran it. Its `default-filter` is the tree's clause of
   `[profile.fuzzy]`'s and'ed with `binary_id(=ID) | …` for the binaries the gate's fuzzy runs took, those of the layers
   one-process runs (section 9.1), so it takes no real-loop or end-to-end binary a real pair runs. A change to the clause
   changes its copy here too. It keeps the fuzzy profile's `global-timeout` and slow periods.
-- **`worlds-TREE`**, `worlds-temper` and `worlds-jig`: the worlds `[profile.default]`'s filter leaves out, temper's
-  engine-domain, one-process and client worlds and jig's core world, their tests the focused profile took there, all
-  but `fuzzy::`. It takes `[profile.default]`'s settings.
+- **`worlds-TREE`**, `worlds-temper` and `worlds-jig`: the worlds `[profile.default]`'s filter leaves out in whole or
+  in part, temper's engine-domain, one-process and client worlds and jig's core world, all their tests but `fuzzy::`,
+  those the gate now runs among them. It takes `[profile.default]`'s settings.
 - **Their packages** in `tools/tiers/packages.toml` are those of the binaries they name, and their `[binaries]` lists
   hold what the tree's `[test-binaries]` list holds, as a real pair's do (section 9.2). They have no budget table of their
   own.

@@ -42,6 +42,7 @@ skein-heap.workspace = true
 temper-service.workspace = true
 skein-fake-forge-domain.workspace = true
 temper-forge-setup.workspace = true
+temper-client-tui.workspace = true
 
 [lints.rust] # harness: tools/lints/design.md, 2.2
 unsafe_code = "forbid"
