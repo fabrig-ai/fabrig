@@ -1,4 +1,4 @@
-//! Warm jobs follow the landing branch (temper/docs/design/domain/forge/warm-jobs.md, 2–6 and 8).
+//! Warm jobs at each move of the landing branch a tier follows (temper/docs/design/domain/forge/warm-jobs.md, 2–6 and 8).
 use super::*;
 use jig_domain_core::settings::{Edit, Item, Setting, WorkerSetting};
 use jig_domain_link::{JobAssignment, JobBound, JobKind};
@@ -36,6 +36,8 @@ fn world() -> World {
         Gate::default(),
         None,
         StoryLimits {
+            // A tier on main keeps it watched, as fabrig's does; warm jobs keep no watch of their own (2).
+            tier: Some(temper_engine_domain_world::tier_runs::Tier::default()),
             warm_job: true,
             spec_bytes: Some(4096),
             slots: Some(SLOTS),
@@ -101,8 +103,8 @@ fn take_jobs(world: &mut World) -> Vec<(u32, JobAssignment, Commit)> {
             kept.push(job);
             continue;
         }
-        let token = world.job_channels[&job.run.raw()];
-        let worker = [FIRST, SECOND, THIRD].into_iter().find(|&worker| channel(worker) == token).expect("a worker");
+        let link = world.job_channels[&job.run.raw()];
+        let worker = [FIRST, SECOND, THIRD].into_iter().find(|&worker| channel(worker) == link).expect("a worker");
         let spec = w::JobSpec::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&job.spec)).expect("job spec");
         let request =
             w::WarmRequest::decode(&w::CEILINGS, &mut skein_lib::Reader::new(&spec.request)).expect("warm request");
@@ -162,7 +164,7 @@ fn a_move_sends_one_job_to_each_covering_worker_and_one_at_a_time() {
     hello(&mut world, FIRST, true, &[]);
     hello(&mut world, SECOND, true, &[]);
     hello(&mut world, THIRD, false, &[]);
-    assert!(take_jobs(&mut world).is_empty(), "no base and no hook: nothing to catch up");
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new(), "no base and no hook: nothing to catch up");
 
     let second = move_main(&mut world, b"two");
     let jobs = take_jobs(&mut world);
@@ -172,7 +174,7 @@ fn a_move_sends_one_job_to_each_covering_worker_and_one_at_a_time() {
 
     // One at a time: a move while the jobs are out sends nothing.
     let third = move_main(&mut world, b"three");
-    assert!(take_jobs(&mut world).is_empty());
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new());
 
     // The job's end sends the next at the newest head.
     let (_, one, _) = jobs.iter().find(|(worker, ..)| *worker == FIRST).expect("worker 1's job");
@@ -205,7 +207,7 @@ fn a_worker_is_caught_up_from_its_hello() {
     assert_eq!(workers_of(&jobs), [SECOND]);
     assert_eq!(jobs[0].2, second);
     warmed(&mut world, &jobs[0].1, SECOND, second);
-    assert!(take_jobs(&mut world).is_empty());
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new());
 
     // With no base, a repository a job warmed is hooked: a job at once.
     hello(&mut world, FIRST, true, &[]);
@@ -215,7 +217,7 @@ fn a_worker_is_caught_up_from_its_hello() {
 
     // A base at the head gets none.
     hello(&mut world, THIRD, true, &[(forge_world::REPO, second)]);
-    assert!(take_jobs(&mut world).is_empty());
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new());
 }
 
 #[test]
@@ -223,7 +225,7 @@ fn no_hook_clears_the_base_and_the_mark() {
     let mut world = world();
     let first = main_tip(&world);
     hello(&mut world, FIRST, true, &[(forge_world::REPO, first)]);
-    assert!(take_jobs(&mut world).is_empty());
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new());
     assert_eq!(base_of(&world, FIRST), Some(first));
     let second = move_main(&mut world, b"two");
     let jobs = take_jobs(&mut world);
@@ -284,7 +286,7 @@ fn a_job_out_at_a_restart_is_still_its_workers_and_none_is_sent_beside_it() {
     // The restart remakes the one job; it never sends a second beside it.
     assert_eq!(after.len(), 1, "{after:?}");
     assert_eq!((after[0].0, after[0].2), (FIRST, second));
-    assert!(take_jobs(&mut world).is_empty());
+    assert_eq!(workers_of(&take_jobs(&mut world)), Vec::<u32>::new());
     warmed(&mut world, &after[0].1, FIRST, second);
     assert_eq!(base_of(&world, FIRST), Some(second));
     assert!(take_jobs(&mut world).is_empty(), "the head did not move");
