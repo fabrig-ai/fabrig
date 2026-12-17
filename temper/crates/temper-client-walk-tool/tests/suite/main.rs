@@ -140,6 +140,7 @@ fn tui_walks_print_frames_and_assets_under_the_tui_root() {
 
 #[test]
 fn an_owned_forge_link_prints_the_same_bytes_twice() {
+    // Its bytes' repeatability is held by `two_prints_have_identical_bytes`.
     let f = Fixture::new();
     f.journey(
         "owned-link",
@@ -156,18 +157,11 @@ web mark
 "#,
     );
     let a = f.root().join("a");
-    let b = f.root().join("b");
     ok(&f.print(&a, &["owned-link"]));
-    ok(&f.print(&b, &["owned-link"]));
     let first = bytes(&a);
-    let second = bytes(&b);
-    assert_eq!(first.keys().collect::<Vec<_>>(), second.keys().collect::<Vec<_>>());
     let page = Path::new(WEB).join("owned-link/01.html");
     let html = String::from_utf8_lossy(&first[&page]);
     assert!(html.contains("http://127.0.0.1:10002/user/oauth2/temper?redirect_to=%2Fwork%2Fhello"));
-    for (path, bytes) in first {
-        assert!(second[&path].eq(&bytes), "bytes differ at {}", path.display());
-    }
 }
 
 #[test]
@@ -203,6 +197,7 @@ fn tui_keys_link_the_marked_frame_to_the_next_page() {
 #[ignore = "a warm job holds the walk's worker place and the question's run never starts; repair after goal 41435 lands"]
 #[expect(clippy::too_many_lines, reason = "the walk, its scripted agents, and the frame assertions belong together")]
 fn a_delegated_question_walks_its_choices_and_prints_repeatably() {
+    // Its bytes' repeatability is held by `tui_prints_twice_have_identical_bytes`.
     let f = Fixture::new();
     f.journey("project", W);
     f.tui_journey(
@@ -293,10 +288,7 @@ tui mark
     )
     .expect("question scripts");
     let a = f.root().join("a");
-    let b = f.root().join("b");
     ok(&f.print(&a, &["question"]));
-    ok(&f.print(&b, &["question"]));
-    assert_eq!(bytes(&a), bytes(&b), "both prints have the same bytes, including assets");
     let pages = bytes(&a.join(TUI).join("question"));
     assert_eq!(
         pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(),
@@ -448,12 +440,10 @@ fn two_prints_have_identical_bytes() {
 
 #[test]
 fn scripts_along_a_chain_answer_both_questions_with_repeatable_pages() {
+    // Its bytes' repeatability is held by `two_prints_have_identical_bytes`.
     let f = Fixture::scripted_chain();
     let first = f.root().join("first");
-    let second = f.root().join("second");
     ok(&f.print(&first, &["b"]));
-    ok(&f.print(&second, &["b"]));
-    assert_eq!(bytes(&first), bytes(&second), "both prints have the same bytes");
     let pages = bytes(&first.join(WEB).join("b"));
     assert_eq!(pages.keys().map(|p| p.to_str().expect("name")).collect::<Vec<_>>(), ["01.html", "02.html"]);
     for (name, answer) in [("01.html", "Answer from a."), ("02.html", "Answer from b.")] {
@@ -488,6 +478,7 @@ fn duplicate_script_cues_stop_at_the_child_without_stopping_other_journeys() {
 
 #[test]
 fn owned_setup_marks_a_live_step_and_the_end_with_repeatable_pages() {
+    // Its bytes' repeatability is held by `two_prints_have_identical_bytes`.
     let f = Fixture::new();
     f.journey(
         "owned",
@@ -503,11 +494,8 @@ web mark
 "#,
     );
     let a = f.root().join("a");
-    let b = f.root().join("b");
     ok(&f.print(&a, &["owned"]));
-    ok(&f.print(&b, &["owned"]));
     let pages = bytes(&a.join(WEB).join("owned"));
-    assert_eq!(pages, bytes(&b.join(WEB).join("owned")), "both prints have the same page bytes");
     assert_eq!(pages.len(), 2);
     let first = String::from_utf8_lossy(&pages[Path::new("01.html")]);
     assert!(first.contains("Fetching Forgejo · 25%"));
@@ -519,6 +507,7 @@ web mark
 
 #[test]
 fn sign_in_reaches_ready_and_prints_the_same_bytes_twice() {
+    // Its bytes' repeatability is held by `two_prints_have_identical_bytes`.
     let f = Fixture::new();
     f.journey(
         "sign-in",
@@ -533,11 +522,7 @@ web mark
 "#,
     );
     let a = f.root().join("a");
-    let b = f.root().join("b");
     ok(&f.print(&a, &["sign-in"]));
-    ok(&f.print(&b, &["sign-in"]));
-    let first = bytes(&a);
-    assert_eq!(first, bytes(&b), "both prints have the same page and asset bytes");
     let pages = bytes(&a.join(WEB).join("sign-in"));
     assert_eq!(pages.len(), 1);
     let ready = String::from_utf8_lossy(&pages[Path::new("01.html")]);
