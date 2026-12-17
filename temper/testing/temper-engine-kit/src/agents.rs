@@ -1,0 +1,243 @@
+//! The scripted agents: each does the obvious thing for its charter's run or its kind's job, and a run or job
+//! nobody scripted panics naming it. Agents are keyed by the run's charter name or the job's kind, never by way.
+use crate::{CHANNEL, D};
+use jig_domain_host as host;
+use jig_domain_tasks as tasks;
+use skein_fake_forge_domain::{self as fake};
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+use temper_engine_domain as engine;
+use temper_engine_domain::{Key, Record};
+use temper_engine_domain_forge as forge_top;
+use temper_engine_forge_world::{self as forge_world, translate};
+use temper_protocol_worker_wire::v1::{self, Record as _};
+
+const REPO: &[u8] = b"org/repo";
+
+/// What the agents remember between runs.
+#[derive(Default)]
+pub(crate) struct Agents {
+    /// Runs of `World::assigned` already acted on.
+    pub(crate) runs: usize,
+    /// A goal's changes, once it has started them.
+    goals: BTreeMap<u64, Vec<u64>>,
+    calls: u64,
+}
+
+/// The stock charters' names, by number.
+fn charters() -> &'static BTreeMap<u32, Box<[u8]>> {
+    static NAMES: OnceLock<BTreeMap<u32, Box<[u8]>>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let defaults = temper_engine_domain_world::starting::stock_defaults();
+        defaults
+            .charters
+            .iter()
+            .filter_map(|charter| charter.name.as_ref().map(|name| (charter.number, name.clone())))
+            .collect()
+    })
+}
+
+fn live(world: &engine_world::World, task: u64) -> &tasks::TaskRecord {
+    match world.store.rows.get(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(task)))) {
+        Some(Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Live(row)))) => row,
+        _ => panic!("task {task} is not live"),
+    }
+}
+
+fn ended(world: &engine_world::World, task: u64) -> bool {
+    world.store.rows.contains_key(&Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(task))))
+}
+
+use temper_engine_domain_world::forge_routes as engine_world;
+
+impl D {
+    /// Act on the runs and jobs the world has handed out since the last time. True when there was any.
+    pub(crate) fn act(&mut self) -> bool {
+        let mut acted = false;
+        while let Some(run) = self.world.assigned.get(self.agents.runs).cloned() {
+            self.agents.runs += 1;
+            acted = true;
+            let name = charters().get(&run.charter).cloned().unwrap_or_else(|| Box::from(&b"?"[..]));
+            match name.as_ref() {
+                b"goal" => self.goal(&run),
+                b"implementer" => self.implementer(&run),
+                b"reviewer" => self.finish(
+                    &run,
+                    tasks::TaskResult::Verdict {
+                        raised: Box::new([]),
+                        code: 1,
+                        fields: Box::new([]),
+                        words: b"approved".as_slice().into(),
+                    },
+                ),
+                b"chat" => self
+                    .finish(&run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() }),
+                other => panic!(
+                    "no script for the run of task {} under charter {} ({})",
+                    run.task,
+                    run.charter,
+                    String::from_utf8_lossy(other)
+                ),
+            }
+        }
+        while !self.world.jobs.is_empty() {
+            let job = self.world.jobs.remove(0);
+            acted = true;
+            assert_eq!(job.kind.0, forge_top::LAND_KIND, "no script for the job of kind {}", job.kind.0);
+            self.land(&job);
+        }
+        acted
+    }
+
+    fn finish(&mut self, run: &engine::Assignment, result: tasks::TaskResult) {
+        let end = tasks::End::Finished { result, cancel_delegates: false };
+        let event = self.world.protocol.answer(CHANNEL, run.task, run.attempt, 5, end, engine::Parts::none());
+        self.world.send(event);
+    }
+
+    /// The goal's first run starts a change for each file it was asked and parks; once they ended it reports.
+    fn goal(&mut self, run: &engine::Assignment) {
+        let Some(changes) = self.agents.goals.get(&run.task).cloned() else {
+            let files = self.files.get(&run.task).cloned().unwrap_or_default();
+            if files.is_empty() {
+                self.report_goal(run);
+                return;
+            }
+            let batch = files
+                .iter()
+                .map(|(path, _)| {
+                    let mut call = engine::ChangeCall::words(
+                        format!("Add {}", String::from_utf8_lossy(path)).into_bytes().into_boxed_slice(),
+                        None,
+                    );
+                    call.recipe = Some(b"change".as_slice().into());
+                    engine::StartCall { call, advisor: None, agree: None, wake_mark: false }
+                })
+                .collect();
+            self.agents.calls += 1;
+            let number = 1000 + self.agents.calls;
+            let answer = self.world.scripted_call(run, number, engine::Tool::Start { batch });
+            let engine::CallAnswer::Delegated(changes) = answer else { panic!("the goal's start: {answer:?}") };
+            assert_eq!(changes.len(), files.len(), "one change for each file");
+            for (change, file) in changes.iter().zip(files) {
+                self.files.insert(change.task, vec![file]);
+            }
+            self.agents.goals.insert(run.task, changes.iter().map(|change| change.task).collect());
+            self.park(run);
+            return;
+        };
+        if changes.iter().all(|change| ended(&self.world, *change)) {
+            self.report_goal(run);
+        } else {
+            self.park(run);
+        }
+    }
+
+    fn park(&mut self, run: &engine::Assignment) {
+        self.world.scripted_read_inbox(run);
+        let turns = live(&self.world, run.task).turn();
+        let mut event =
+            self.world.protocol.answer(CHANNEL, run.task, run.attempt, 0, tasks::End::Parked, engine::Parts::none());
+        let engine::Event::Worker(engine::WorkerInput::Link {
+            link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
+            ..
+        }) = &mut event
+        else {
+            panic!("worker answer")
+        };
+        answer.turns = turns;
+        self.world.send(event);
+    }
+
+    /// Finish a goal that may have heard messages: read them, then report.
+    fn report_goal(&mut self, run: &engine::Assignment) {
+        self.world.scripted_read_inbox(run);
+        let turns = live(&self.world, run.task).turn();
+        let key = Key::Core(jig_domain_core::Key::Core(jig_domain_core::CoreKey::RunProof(run.task)));
+        let Some(Record::Core(jig_domain_core::Record::Core(jig_domain_core::CoreRecord::RunProof(proof)))) =
+            self.world.store.rows.get(&key)
+        else {
+            panic!("the goal's run proof");
+        };
+        let read = proof.turn.as_ref().and_then(|turn| turn.read);
+        let end = tasks::End::Finished {
+            result: tasks::TaskResult::Report { raised: Box::new([]), words: b"Ready to land".as_slice().into() },
+            cancel_delegates: false,
+        };
+        let mut event = self.world.protocol.answer(CHANNEL, run.task, run.attempt, 5, end, engine::Parts::none());
+        let engine::Event::Worker(engine::WorkerInput::Link {
+            link: engine::Link::Up { up: host::LinkUp::Answer { answer, .. }, .. },
+            ..
+        }) = &mut event
+        else {
+            panic!("worker answer")
+        };
+        answer.turns = turns;
+        answer.read = read.map(skein_lib::Token::new);
+        self.world.send(event);
+    }
+
+    /// Commit the change's files on its base tip, push them, and finish with the change.
+    fn implementer(&mut self, run: &engine::Assignment) {
+        let tasks::Party::Task(change) = run.requester else {
+            panic!("the producer of task {} has no change", run.task)
+        };
+        let files = self.files.get(&change).cloned().filter(|files| !files.is_empty()).unwrap_or_else(|| {
+            vec![(format!("kit/{change}.md").into_bytes().into_boxed_slice(), b"added".as_slice().into())]
+        });
+        let world = &mut self.world;
+        let row = world.store.change(change).expect("the producer's change");
+        let item = &run.workspace.repositories[0];
+        let branch = item.push.clone().expect("the producer's branch");
+        let mut head = world
+            .fake
+            .branch(REPO, &branch)
+            .or_else(|| world.fake.branch(REPO, &row.base))
+            .expect("the change's base tip");
+        for (path, bytes) in &files {
+            head = world.worker_commit(head, path, bytes);
+        }
+        world.worker_push((CHANNEL, run.task, run.attempt), item, &branch, head, 2);
+        let tasks::Contract::Change { connector, .. } = live(world, run.task).contract else {
+            panic!("the producer's change contract")
+        };
+        let result = tasks::TaskResult::Change {
+            raised: Box::new([]),
+            title: tasks::ChangeTitle::new(b"Add files".as_slice().into()),
+            connector,
+            kind: 2,
+            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
+            words: b"pushed".as_slice().into(),
+        };
+        self.finish(run, result);
+    }
+
+    /// The land job: squash a member onto the branch, or push the proved commit; then answer Landed.
+    fn land(&mut self, job: &host::JobAssignment) {
+        let world = &mut self.world;
+        let request = forge_top::jobs::land_request(&job.spec).expect("a land request");
+        let commit = match &request.land {
+            v1::Land::Member(spec) => {
+                assert_eq!(spec.combine, v1::LandCombine::Squash, "the kit lands members squashed");
+                let below = fake::commit_count(&request.tip).expect("the branch tip is a fake commit");
+                let head = fake::commit_count(&spec.head).expect("the member head is a fake commit");
+                let files =
+                    forge_world::landings::stack_files(&world.fake, below, head, world.fake_env.limits.limits.commits);
+                fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(below), None, files, &spec.squash)
+                    .expect("the land job squashes the member")
+            }
+            v1::Land::Commit(commit) => fake::commit_count(&commit.commit).expect("the proved commit is a fake commit"),
+        };
+        world.job_push(CHANNEL, job, &request.branch, commit, 2);
+        let result = v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) })
+            .encode(&v1::CEILINGS)
+            .expect("a bounded land result");
+        let end = world.protocol.answer_job(
+            CHANNEL,
+            job.run.raw(),
+            job.attempt.raw(),
+            host::JobEnding::Finished { result, work: host::Work { left: None, saved: None } },
+        );
+        world.send(end);
+    }
+}

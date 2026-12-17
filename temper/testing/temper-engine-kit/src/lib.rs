@@ -1,24 +1,48 @@
-//! A ready deployment, built once per thread and reopened per test, with the quiet-point checks off.
+//! A ready deployment, built once per process and reopened per test, with the quiet-point checks off.
 //! Dedicated tests turn the checks on (skein/docs/foundation/testing-strategy.md, 1): a kit test spends
 //! its time on the story it tells, not on inspecting every quiet point again.
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_contract::parts::{Ending, ResultValue};
 use jig_domain_contract::settings::Budgets;
 use jig_domain_core::documents::{Document, PhaseLine};
-use jig_domain_core::reads::{Answer, Read};
+use jig_domain_core::reads::{Answer, EndedValue, Read};
 use jig_domain_people as people;
-use skein_lib::{ReplyTo, Token};
+use skein_fake_forge_domain::api as raw;
+use skein_lib::{Duration, ReplyTo, Token};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+use std::sync::OnceLock;
 use temper_engine_domain as engine;
-use temper_engine_domain_world::forge_routes::{StoryLimits, World, box_limits};
+use temper_engine_domain::{Key, Record};
+use temper_engine_domain_world::forge_routes::{Snapshot, StoryLimits, World, box_limits};
 use temper_engine_domain_world::{protocol, starting, stock};
 use temper_engine_service_vocabulary::limits::land_bound;
 
+mod agents;
+mod ci;
+mod palette;
+
+pub use palette::{Ask, CHANGE, CHAT, GOAL, Starts, Way};
+pub use raw::Pull;
+
 /// Ticks a deployment may take to go quiet before the kit gives up.
 const TICKS: u32 = 2_000;
+/// Times a quiet deployment may skip to its next timer before the kit gives up.
+const SKIPS: u32 = 100;
+/// How far ahead, in fake time, a quiet deployment's next timer is still waited for.
+const WAIT: Duration = Duration::from_secs(15 * 60);
+/// The scripted worker's channel.
+pub(crate) const CHANNEL: Token = Token::new(7);
 
 /// A deployment's world, ready for a story: the owner signed in, the budgets off, the root quiet.
 pub struct D {
     world: World,
+    agents: agents::Agents,
+    /// The files asked of each task's producers.
+    files: BTreeMap<u64, Vec<palette::File>>,
+    /// The branch heads CI has looked at.
+    judged: BTreeSet<u64>,
+    key: u8,
 }
 
 /// A task as its page shows it.
@@ -27,6 +51,8 @@ pub struct TaskView {
     pub phase: PhaseLine,
     /// The words of its result, once it has one.
     pub result: Option<Box<[u8]>>,
+    /// Whether it ended done, as against failed or cancelled.
+    pub done: bool,
     pub spent: u64,
     pub budget: u64,
     /// The document's budget line: what is left of the budget.
@@ -35,14 +61,19 @@ pub struct TaskView {
     pub hold: Option<Box<[u8]>>,
 }
 
-thread_local! {
-    // `Store` is not `Sync`, so the ready world is one per thread.
-    static READY: World = ready();
+/// What a process builds once: the ready world's snapshot and its owner's sign-in.
+struct Ready {
+    snapshot: Snapshot,
+    signed_in: u64,
 }
 
-fn ready() -> World {
+static READY: OnceLock<Ready> = OnceLock::new();
+
+fn ready() -> Ready {
     let timing = StoryLimits {
         land_job: true,
+        omit_landing_fixture: true,
+        landing_deployment: Some(Box::new([])),
         forge_branches: Some(64),
         forge_commits: Some(512),
         forge_files: Some(128),
@@ -52,30 +83,52 @@ fn ready() -> World {
     let mut world =
         World::configured_stock_limits_with(&starting::stock_defaults(), &stock::box_model(), &box_limits(), timing);
     world.quiet_checks(false);
-    let mut ready = D { world: starting::adopted(world) };
+    let mut ready = D::over(starting::adopted(world));
     ready.run_until_quiet();
-    ready.world
+    ready.world.sign_in();
+    ready.budgets_off();
+    ready.run_until_quiet();
+    let signed_in = ready.world.signed_in.expect("deployment owner signed in");
+    Ready { snapshot: ready.world.snapshot(), signed_in }
 }
 
-/// A deployment of its own: a fork of the ready one, with its worker connected and its owner signed in.
+/// A deployment of its own, from the process's ready one: its worker connected and its owner signed in.
 #[must_use]
 pub fn deploy() -> D {
-    let mut d = D { world: READY.with(World::fork) };
-    d.world.quiet_checks(false);
-    // A fork starts with empty captures; the work calls a test makes record their answers.
-    d.world.work_answers = Some(Vec::new());
-    d.world.send(protocol::hello_with_jobs(
-        Token::new(7),
-        0,
-        2,
-        protocol::bounds(),
-        Box::new([]),
-        Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]),
-    ));
-    d.world.sign_in();
-    d.budgets_off();
+    let ready = READY.get_or_init(ready);
+    let mut world = World::from_snapshot(&ready.snapshot);
+    world.quiet_checks(false);
+    // A snapshot starts with empty captures; the work calls a test makes record their answers.
+    world.work_answers = Some(Vec::new());
+    // The cold root still knows the owner's session, which the store kept.
+    world.signed_in = Some(ready.signed_in);
+    hello(&mut world);
+    let mut d = D::over(world);
     d.run_until_quiet();
     d
+}
+
+/// A worker with room for eight runs, bounds as a goal's and the jobs the stock sends it.
+fn hello(world: &mut World) {
+    let model = stock::box_model();
+    let jobs = Box::new([protocol::prepare_bound(), protocol::merge_bound(), land_bound()]);
+    let mut event = protocol::hello_at(CHANNEL, 0, 8, Box::new([]));
+    let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
+    else {
+        panic!("hello")
+    };
+    hello.bounds.turns = 800;
+    hello.bounds.time = Duration::from_secs(28_800);
+    hello.bounds.spend = starting::stock_defaults().rules.maximum_run_spend;
+    hello.bounds.message_bytes = world.env.limits.tasks.message_bytes;
+    hello.bounds.inbox = world.env.limits.tasks.run_inbox;
+    hello.bounds.endpoints = Box::new([jig_domain_link::EndpointBound {
+        endpoint: model.endpoint,
+        window: model.window,
+        output: model.output,
+    }]);
+    hello.jobs = jobs;
+    world.send(event);
 }
 
 impl D {
@@ -84,35 +137,136 @@ impl D {
         &mut self.world
     }
 
-    /// Tick until two quiet ticks in a row: the root parked, nothing queued, the store idle, no forge call out.
+    fn over(world: World) -> D {
+        let mut d =
+            D { world, agents: agents::Agents::default(), files: BTreeMap::new(), judged: BTreeSet::new(), key: 100 };
+        d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
+        d
+    }
+
+    /// A key for the next application, unused by the others.
+    pub(crate) fn next_key(&mut self) -> u8 {
+        self.key = self.key.checked_add(1).expect("a deployment starts at most 150 works");
+        self.key
+    }
+
+    /// Tick, and act on the runs and jobs the world hands out and the heads CI has not seen, until nothing is left:
+    /// the root parked, nothing queued, the store idle, no forge call out. Once the work has moved, a quiet
+    /// deployment whose next timer is within fifteen fake minutes of the last move skips to it and goes on; the
+    /// deployment's own recurring timers move nothing and so end the wait.
     pub fn run_until_quiet(&mut self) {
         let mut quiet = 0;
+        let mut skips = 0;
+        let mut moved = None;
+        let mut seen = self.progress();
         for _ in 0..TICKS {
             self.world.tick();
+            let acted = self.act();
+            let judged = self.pass_ci();
+            if acted || judged {
+                moved = Some(self.world.env.now);
+            }
             let world = &self.world;
-            if world.root.quiescent()
+            if !acted
+                && !judged
+                && world.root.quiescent()
                 && world.events.is_empty()
                 && world.immediate.is_empty()
                 && world.store.idle()
                 && world.pending.is_empty()
             {
                 quiet += 1;
-                if quiet == 2 {
+                if quiet < 2 {
+                    continue;
+                }
+                let now = self.world.env.now;
+                let progress = self.progress();
+                if progress != seen {
+                    seen = progress;
+                    moved = Some(now);
+                }
+                let Some(moved) = moved else { return };
+                let Some(due) = self.world.next_due() else { return };
+                if due.as_nanos().saturating_sub(moved.as_nanos()) > WAIT.as_nanos() {
                     return;
                 }
+                skips += 1;
+                assert!(skips <= SKIPS, "{}", self.waiting("skipped to the next timer too often"));
+                let interval = self.world.tick_interval.as_nanos().max(1);
+                let ticks = (due.as_nanos().saturating_sub(now.as_nanos()) / interval + 2).min(u64::from(u32::MAX));
+                self.world.advance_ticks(u32::try_from(ticks).expect("bounded"));
+                quiet = 0;
             } else {
                 quiet = 0;
             }
         }
+        panic!("{}", self.waiting(&format!("did not go quiet in {TICKS} ticks")));
+    }
+
+    /// What the work has done so far: runs handed out, forge writes made, heads judged, tasks ended.
+    fn progress(&self) -> (usize, usize, usize, usize) {
+        let ended = self
+            .world
+            .store
+            .rows
+            .keys()
+            .filter(|key| matches!(key, Key::Core(jig_domain_core::Key::Tasks(jig_domain_tasks::Key::Ended(_)))))
+            .count();
+        (self.world.assigned.len(), self.world.writes.len(), self.judged.len(), ended)
+    }
+
+    /// What the deployment waits for, in words: its timers and its live tasks.
+    fn waiting(&mut self, why: &str) -> String {
+        let due = self.world.next_due();
         let world = &self.world;
-        panic!(
-            "the deployment did not go quiet in {TICKS} ticks: quiescent={} events={} immediate={:?} store_idle={} forge_calls_pending={:?}",
+        let mut live = String::new();
+        for record in world.store.rows.values() {
+            if let Record::Core(jig_domain_core::Record::Tasks(jig_domain_tasks::Stored::Live(row))) = record {
+                let change = world.store.change(row.number).map(|change| format!(" {:?}", change.change.state));
+                let _ = write!(live, "\n  task {} {:?}{}", row.number, row.phase, change.unwrap_or_default());
+            }
+        }
+        format!(
+            "the deployment {why}: quiescent={} events={} immediate={:?} store_idle={} forge_calls_pending={:?} jobs={} next_due={due:?} now={:?}; live tasks:{live}",
             world.root.quiescent(),
             world.events.len(),
             world.immediate,
             world.store.idle(),
             world.pending,
-        );
+            world.jobs.len(),
+            world.env.now,
+        )
+    }
+
+    /// A file of a branch of the home repository, as the tip has it.
+    #[must_use]
+    pub fn file(&self, branch: &[u8], path: &[u8]) -> Option<Box<[u8]>> {
+        let tip = self.tip(branch)?;
+        self.world.fake.object(tip)?.tree.get(path).cloned()
+    }
+
+    /// The home repository's pulls, in the order they were opened. Issues share their numbers, so the scan
+    /// goes on past a number that is no pull, and stops after a run of eight.
+    #[must_use]
+    pub fn pulls(&self) -> Vec<Pull> {
+        let mut pulls = Vec::new();
+        let mut missing = 0;
+        for number in 1.. {
+            match self.world.fake.inspect(&self.world.fake_env.limits, b"org/repo", &raw::Read::Pull { number }) {
+                Ok(raw::Answer::Pull(pull)) => {
+                    pulls.push(pull);
+                    missing = 0;
+                }
+                Err(raw::Error::Missing(_)) => {
+                    missing += 1;
+                    if missing == 8 {
+                        break;
+                    }
+                }
+                other => panic!("pull {number}: {other:?}"),
+            }
+        }
+        pulls
     }
 
     /// The commit a branch of the home repository (`org/repo`) points at.
@@ -123,13 +277,23 @@ impl D {
 
     /// A task, read through the root as its page shows it.
     pub fn task(&mut self, task: u64) -> TaskView {
-        let Answer::Document(document) = self.world.party_read(Read::Task { task }) else {
-            panic!("no page for task {task}");
+        let page = match self.world.party_read(Read::Task { task }) {
+            Answer::Document(document) => {
+                let Document::Task(page) = *document else { panic!("task {task}'s read is not a task page") };
+                page
+            }
+            Answer::Ended(ended) => {
+                let EndedValue::Task { document, .. } = ended.value else {
+                    panic!("task {task}'s ending is not a task")
+                };
+                document
+            }
+            other => panic!("no page for task {task}: {other:?}"),
         };
-        let Document::Task(page) = *document else { panic!("task {task}'s read is not a task page") };
         TaskView {
             phase: page.chip.phase.clone(),
             result: page.result.as_ref().map(ending_words),
+            done: matches!(page.result, Some(Ending::Done(_))),
             spent: page.budget.numbers.spent,
             budget: page.budget.numbers.budget,
             left: page.budget.left,

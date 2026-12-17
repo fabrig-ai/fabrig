@@ -363,6 +363,36 @@ struct Parts {
     checks_on: bool,
 }
 
+/// A quiet world's durable state: `World::snapshot` keeps it, `World::from_snapshot` opens a world over it.
+/// It holds no world, so it crosses threads.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the world's own independent switches, carried to its one field list"
+)]
+pub struct Snapshot {
+    restart_config: engine::Config,
+    landing_files: BTreeMap<u32, crate::oracle::config::ProjectFiles>,
+    limits: engine::Limits,
+    now: Time,
+    wall: Wall,
+    store: crate::store::Snapshot,
+    fake_image: Box<[u8]>,
+    fake_now: Time,
+    fake_wall: Wall,
+    fake_config: fake::Config,
+    branch_hooks: bool,
+    primary_pull_news: bool,
+    auto_prepare: bool,
+    gate: paths::Gate,
+    period_budget: u64,
+    checks_on: bool,
+}
+
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<Snapshot>();
+};
+
 /// Room for a goal, its changes and their foremen (domain/forge/change/questions.md, 1).
 #[derive(Clone, Copy)]
 pub struct GoalQuestionRoom {
@@ -4547,26 +4577,66 @@ impl World {
     /// and nothing of the story so far (no captures, nobody signed in).
     #[must_use]
     pub fn fork(&self) -> World {
-        assert!(self.store.pending.is_empty() && self.store.idle(), "fork a world whose store is quiet");
-        assert!(self.pending.is_empty(), "fork a world with no forge call pending");
-        let image = self.fake.image().expect("the fake forge has no call pending");
-        let fake = fake::Domain::from_image(&self.fake_env.limits, &image).expect("the fake forge's own image");
-        Self::assemble(Parts {
+        Self::from_snapshot(&self.snapshot())
+    }
+
+    /// A quiet world's durable state, kept to make any number of worlds from it (`from_snapshot`).
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        assert!(self.store.pending.is_empty() && self.store.idle(), "snapshot a world whose store is quiet");
+        assert!(self.pending.is_empty(), "snapshot a world with no forge call pending");
+        Snapshot {
             restart_config: crate::oracle::config::copy(&self.restart_config),
             landing_files: self.landing_files.clone(),
             limits: self.env.limits,
             now: self.env.now,
             wall: self.env.wall,
-            store: self.store.fork(),
-            fake,
-            fake_env: Env { now: self.fake_env.now, wall: self.fake_env.wall, limits: self.fake_env.limits.clone() },
+            store: self.store.snapshot(),
+            fake_image: self.fake.image().expect("the fake forge has no call pending"),
+            fake_now: self.fake_env.now,
+            fake_wall: self.fake_env.wall,
+            fake_config: self.fake_env.limits.clone(),
             branch_hooks: self.branch_hooks,
             primary_pull_news: self.primary_pull_news,
             auto_prepare: self.auto_prepare,
             gate: self.gate,
             period_budget: self.period_budget,
             checks_on: self.checks_on,
+        }
+    }
+
+    /// A world over a snapshot: its store and forge as they were, a cold root over them,
+    /// and nothing of the story so far (no captures, nobody signed in).
+    #[must_use]
+    pub fn from_snapshot(snapshot: &Snapshot) -> World {
+        let fake =
+            fake::Domain::from_image(&snapshot.fake_config, &snapshot.fake_image).expect("the fake forge's own image");
+        Self::assemble(Parts {
+            restart_config: crate::oracle::config::copy(&snapshot.restart_config),
+            landing_files: snapshot.landing_files.clone(),
+            limits: snapshot.limits,
+            now: snapshot.now,
+            wall: snapshot.wall,
+            store: Store::from_snapshot(&snapshot.store),
+            fake,
+            fake_env: Env { now: snapshot.fake_now, wall: snapshot.fake_wall, limits: snapshot.fake_config.clone() },
+            branch_hooks: snapshot.branch_hooks,
+            primary_pull_news: snapshot.primary_pull_news,
+            auto_prepare: snapshot.auto_prepare,
+            gate: snapshot.gate,
+            period_budget: snapshot.period_budget,
+            checks_on: snapshot.checks_on,
         })
+    }
+
+    /// The next time something is due: the root's timer or the fake forge's, as `advance_ticks` finds it.
+    pub fn next_due(&mut self) -> Option<Time> {
+        let root = self.root.next_deadline(&self.env).into_iter().chain(self.checks.next_bound()).min();
+        match (root, self.fake.next_deadline()) {
+            (Some(root), Some(fake)) => Some(root.min(fake)),
+            (root, None) => root,
+            (None, fake) => fake,
+        }
     }
 
     fn check_quiet(&mut self) {
