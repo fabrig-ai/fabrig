@@ -97,6 +97,21 @@ fn an_installation_grants_the_bot_exactly_what_it_reaches() {
 }
 
 #[test]
+fn an_installation_lists_the_repositories_it_reaches_and_an_app_is_found_by_its_slug() {
+    let mut h = world();
+    let app = app(&mut h);
+    assert_eq!(h.domain.app_named(b"kit").expect("the App").id, app);
+    assert!(h.domain.app_named(b"other").is_none());
+    let id = install(&mut h.domain, app, 1, Reach::All).unwrap();
+    assert_eq!(*h.domain.reached(id), [(2, copy_of(REPOSITORY)), (3, copy_of(OTHER))]);
+    set_reach(&mut h.domain, id, Reach::Listed(Box::new([3, 4]))).unwrap();
+    assert_eq!(*h.domain.reached(id), [(3, copy_of(OTHER))]);
+    suspend(&mut h.domain, id, true).unwrap();
+    assert!(h.domain.reached(id).is_empty());
+    assert!(h.domain.reached(99).is_empty());
+}
+
+#[test]
 fn suspending_uninstalling_and_withholding_contents_move_the_grants() {
     let mut h = world();
     let app = app(&mut h);

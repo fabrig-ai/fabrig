@@ -3518,6 +3518,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "skein-fake-forge-setup"
+version = "0.1.1"
+dependencies = [
+ "skein-fake-forge-domain",
+ "skein-forge",
+ "skein-forge-setup",
+ "skein-io",
+ "skein-lib",
+ "skein-tls",
+]
+
+[[package]]
 name = "skein-fake-forge-tests"
 version = "0.1.1"
 dependencies = [

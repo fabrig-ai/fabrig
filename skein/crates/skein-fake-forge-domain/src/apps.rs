@@ -171,6 +171,38 @@ impl Domain {
         ids.into_boxed()
     }
 
+    /// The App whose slug is `slug`.
+    #[must_use]
+    #[expect(clippy::manual_find, reason = "step code uses explicit traversal instead of closures")]
+    pub fn app_named(&self, slug: &[u8]) -> Option<&App> {
+        for (_, app) in &self.apps.as_ref()?.tables.apps {
+            if app.slug.as_ref() == slug {
+                return Some(app);
+            }
+        }
+        None
+    }
+
+    /// The live repositories the installation reaches, as forge id and full
+    /// name, in id order. None for an unknown or suspended installation.
+    #[must_use]
+    pub fn reached(&self, installation: u64) -> Box<[(u32, Box<[u8]>)]> {
+        let Some(apps) = &self.apps else { return Box::new([]) };
+        let Some(installation) = apps.tables.installations.get(&installation) else { return Box::new([]) };
+        let mut found = List::uncapped();
+        for (_, repository) in &self.repositories {
+            if !repository.gone
+                && reached(&apps.tables, installation, &repository.name, Some(repository.id))
+                && found.push((repository.id, repository.name.clone())).is_err()
+            {
+                break;
+            }
+        }
+        let mut found = found.into_boxed();
+        found.sort_unstable();
+        found
+    }
+
     /// Whether the installation is not suspended, `repository` belongs to its
     /// account and the installation's reach holds it.
     #[must_use]

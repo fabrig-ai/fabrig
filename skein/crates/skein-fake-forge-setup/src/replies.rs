@@ -1,0 +1,291 @@
+//! What GitHub answers the plans' sends, read from the domain's Apps and installations.
+use crate::key;
+use alloc::boxed::Box;
+use skein_fake_forge_domain::{self as fake, apps};
+use skein_forge::github::{
+    document::{self, Access, Account, AppOwner, Document, Hook, Level, Levels, Minted, Reachable, Row},
+    pin::PAGE_CAP,
+    request::Request,
+};
+use skein_forge_setup::{
+    call::Auth,
+    plan::{Reply, Welcome},
+};
+use skein_lib::{Decimal, List, Queue, Secret, Time, Wall, bytes, usize_of};
+
+const TOKEN: &[u8] = b"fake-installation-token-";
+const HOUR: u64 = 3_600_000_000_000;
+
+/// The one-time codes of the Apps a person made, each until it is used or expires.
+#[derive(Debug)]
+pub(crate) struct Codes {
+    entries: Queue<Code>,
+}
+#[derive(Debug)]
+struct Code {
+    text: Box<[u8]>,
+    app: u64,
+    expiry: Time,
+}
+impl Codes {
+    pub(crate) fn new(capacity: u32) -> Self {
+        Self { entries: Queue::with_capacity(capacity.max(1)) }
+    }
+    /// Holds the code of `app` until `expiry`; the oldest goes if the table is full.
+    pub(crate) fn issue(&mut self, code: Box<[u8]>, app: u64, expiry: Time) {
+        if self.entries.room() == 0 {
+            let _oldest = self.entries.pop().expect("a full nonzero table");
+        }
+        self.entries.push(Code { text: code, app, expiry });
+    }
+    /// The App a live code converts, once.
+    fn take(&mut self, code: &[u8], now: Time) -> Option<u64> {
+        let mut found = None;
+        for _ in 0..self.entries.len() {
+            let entry = self.entries.pop().expect("bounded traversal");
+            if now >= entry.expiry {
+                continue;
+            }
+            if skein_lib::sha256::equal(&entry.text, code) {
+                found = Some(entry.app);
+            } else {
+                self.entries.push(entry);
+            }
+        }
+        found
+    }
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+    }
+}
+
+/// GitHub, for the length of one send.
+pub(crate) struct Peer<'a> {
+    pub(crate) domain: &'a mut fake::Domain,
+    pub(crate) codes: &'a mut Codes,
+    pub(crate) now: Time,
+    pub(crate) wall: Wall,
+}
+impl Peer<'_> {
+    /// The answer to `request` as `auth` makes it; Welcome's proof asks for the raw row.
+    #[expect(clippy::wildcard_enum_match_arm, reason = "setup sends a few of the dialect's requests; the rest are no route")]
+    pub(crate) fn answer(&mut self, request: Request, auth: &Auth, welcome: bool) -> Reply {
+        match request {
+            Request::Conversion { code } => self.conversion(&code),
+            Request::BotUser { slug } => match self.domain.app_named(&slug) {
+                Some(app) => Reply::GitHubDocument(Document::BotUser(app.bot)),
+                None => Reply::Status(404),
+            },
+            Request::Reachable { page, per_page } => self.reachable(auth, page, per_page, welcome),
+            other => match signed(self.domain, auth) {
+                Ok(app) => self.as_app(app, other, welcome),
+                Err(Refused::Unsigned) => Reply::Unsigned,
+                Err(Refused::Status(status)) => Reply::Status(status),
+            },
+        }
+    }
+
+    #[expect(clippy::wildcard_enum_match_arm, reason = "setup sends a few of the dialect's requests; the rest are no route")]
+    fn as_app(&mut self, app: u64, request: Request, welcome: bool) -> Reply {
+        match request {
+            Request::App => match self.domain.app(app) {
+                Some(stored) => Reply::GitHubDocument(Document::App(app_document(self.domain, stored))),
+                None => Reply::Status(404),
+            },
+            Request::HookConfig => Reply::GitHubDocument(self.hook(app)),
+            Request::SetHook { url } => {
+                if apps::set_hook(self.domain, app, Some(url)).is_err() {
+                    return Reply::Status(422);
+                }
+                Reply::GitHubDocument(self.hook(app))
+            }
+            Request::Installation { id } => match self.owned(app, id) {
+                Some(row) if welcome => Reply::GitHubWelcome(Welcome::Installation(Some(row))),
+                None if welcome => Reply::GitHubWelcome(Welcome::Installation(None)),
+                Some(row) => Reply::GitHubDocument(Document::Installation(row)),
+                None => Reply::Status(404),
+            },
+            Request::Installations { page } => self.installations(app, page),
+            Request::Mint { installation, scope: _ } => self.mint(app, installation),
+            // Setup never uninstalls in the fake.
+            Request::Uninstall { .. } => Reply::Empty,
+            _ => Reply::Status(404),
+        }
+    }
+
+    fn conversion(&mut self, code: &[u8]) -> Reply {
+        let Some(app) = self.codes.take(code, self.now) else { return Reply::Status(404) };
+        let Some(stored) = self.domain.app(app) else { return Reply::Status(404) };
+        let Some(owner) = self.domain.account(stored.owner) else { return Reply::Status(404) };
+        Reply::GitHubDocument(Document::Conversion(document::Conversion {
+            id: app,
+            slug: stored.slug.clone(),
+            owner: owner.login.clone(),
+            owner_id: owner.id,
+            pem: key::pem(app),
+            webhook_secret: Secret::new(bytes::copy_of(b"fake-webhook-secret")),
+        }))
+    }
+
+    fn hook(&self, app: u64) -> Document {
+        let url = match self.domain.app(app) {
+            Some(stored) => stored.hook.clone().unwrap_or_default(),
+            None => Box::default(),
+        };
+        Document::HookConfig(Hook { url })
+    }
+
+    /// The installation as its App reads it, or none when it is not that App's.
+    fn owned(&self, app: u64, id: u64) -> Option<document::Installation> {
+        let row = self.domain.installation(id)?;
+        if row.app != app {
+            return None;
+        }
+        let account = self.domain.account(row.account)?;
+        let workflows = self.level(app, row, b"workflows");
+        Some(document::Installation {
+            id,
+            login: account.login.clone(),
+            account: account.id,
+            kind: if account.organization { Account::Organization } else { Account::User },
+            created: self.wall,
+            suspended: row.suspended,
+            workflows,
+        })
+    }
+
+    /// The level the installation gives the permission: none if withheld or not granted.
+    fn level(&self, app: u64, row: &apps::Installation, name: &[u8]) -> Level {
+        for withheld in &row.withheld {
+            if withheld.as_ref() == name {
+                return Level::None;
+            }
+        }
+        let Some(stored) = self.domain.app(app) else { return Level::None };
+        for (granted, access) in &stored.permissions {
+            if granted.as_ref() == name {
+                return match access {
+                    apps::Access::Read => Level::Read,
+                    apps::Access::Write | apps::Access::Admin => Level::Write,
+                };
+            }
+        }
+        Level::None
+    }
+
+    fn installations(&self, app: u64, page: u32) -> Reply {
+        let ids = self.domain.installations(app);
+        let skip = usize_of(page.saturating_sub(1)).saturating_mul(usize_of(PAGE_CAP));
+        let mut rows = List::with_capacity(PAGE_CAP);
+        for id in ids.iter().skip(skip).take(usize_of(PAGE_CAP)) {
+            if let Some(row) = self.owned(app, *id) {
+                rows.push(Row::Installation(row)).expect("a page of at most the cap");
+            }
+        }
+        Reply::GitHubRows(rows.into_boxed())
+    }
+
+    fn mint(&self, app: u64, id: u64) -> Reply {
+        let Some(row) = self.domain.installation(id) else { return Reply::Status(404) };
+        if row.app != app {
+            return Reply::Status(404);
+        }
+        if row.suspended {
+            return Reply::Status(403);
+        }
+        let permissions = Levels {
+            contents: self.level(app, row, b"contents"),
+            pull_requests: self.level(app, row, b"pull_requests"),
+        };
+        let expires = Wall::from_nanos(self.wall.as_nanos().saturating_add(HOUR));
+        let token = Secret::new(bytes::concat(&[TOKEN, Decimal::of(id).as_bytes()]));
+        Reply::GitHubDocument(Document::Minted(Minted { permissions, token, expires }))
+    }
+
+    /// One page of what an installation's token reaches. Welcome's proof is the one row of an
+    /// installation that lists exactly one repository it reaches.
+    fn reachable(&self, auth: &Auth, page: u32, per_page: u32, welcome: bool) -> Reply {
+        let Auth::Bearer(token) = auth else { return Reply::Status(401) };
+        let Some(digits) = token.expose().strip_prefix(TOKEN) else { return Reply::Status(401) };
+        let Some(id) = bytes::decimal(digits) else { return Reply::Status(401) };
+        let Some(row) = self.domain.installation(id) else { return Reply::Status(401) };
+        let Some(account) = self.domain.account(row.account) else { return Reply::Status(401) };
+        if row.suspended {
+            return Reply::Status(403);
+        }
+        let found = self.domain.reached(id);
+        if welcome {
+            let single = match &row.reach {
+                apps::Reach::Listed(listed) => listed.len() == 1,
+                apps::Reach::All => false,
+            };
+            let proof = match found.first() {
+                Some((repository, full)) if single && found.len() == 1 => {
+                    Some(reachable_row(account, *repository, full))
+                }
+                _ => None,
+            };
+            return Reply::GitHubWelcome(Welcome::Repository(proof));
+        }
+        let skip = usize_of(page.saturating_sub(1)).saturating_mul(usize_of(per_page));
+        let mut rows = List::with_capacity(per_page);
+        for (repository, full) in found.iter().skip(skip).take(usize_of(per_page)) {
+            rows.push(Row::Reachable(reachable_row(account, *repository, full))).expect("a page of at most per_page");
+        }
+        Reply::GitHubRows(rows.into_boxed())
+    }
+}
+
+fn reachable_row(account: &apps::Account, repository: u32, full: &[u8]) -> Reachable {
+    let name = match bytes::find(full, b"/") {
+        Some(slash) => full.get(slash.saturating_add(1)..).unwrap_or(full),
+        None => full,
+    };
+    Reachable {
+        id: u64::from(repository),
+        owner: account.id,
+        login: account.login.clone(),
+        name: bytes::copy_of(name),
+        private: false,
+    }
+}
+
+/// The App `auth` signs as, or the reply a request with it gets: a key of no App cannot sign,
+/// and a key of another App, a revoked key or an unknown App is refused.
+fn signed(domain: &fake::Domain, auth: &Auth) -> Result<u64, Refused> {
+    let Auth::App { id, key: secret } = auth else { return Err(Refused::Status(401)) };
+    let Some(made) = key::app_of(secret.expose()) else { return Err(Refused::Unsigned) };
+    match domain.app(*id) {
+        Some(app) if made == *id && !app.key_revoked => Ok(*id),
+        Some(_) | None => Err(Refused::Status(401)),
+    }
+}
+enum Refused {
+    Unsigned,
+    Status(u16),
+}
+
+/// The App as GitHub's document gives it.
+pub(crate) fn app_document(domain: &fake::Domain, app: &apps::App) -> document::App {
+    let mut owner = None;
+    if let Some(account) = domain.account(app.owner) {
+        let kind = if account.organization { Account::Organization } else { Account::User };
+        owner = Some(AppOwner { id: account.id, login: account.login.clone(), kind });
+    }
+    let mut permissions = List::with_capacity(u32::try_from(app.permissions.len()).expect("few permissions"));
+    for (name, access) in &app.permissions {
+        let access = match access {
+            apps::Access::Read => Access::Read,
+            apps::Access::Write => Access::Write,
+            apps::Access::Admin => Access::Admin,
+        };
+        permissions.push(document::Permission { name: name.clone(), access }).expect("one per permission");
+    }
+    document::App {
+        id: app.id,
+        slug: app.slug.clone(),
+        owner,
+        permissions: permissions.into_boxed(),
+        events: app.events.clone(),
+    }
+}
