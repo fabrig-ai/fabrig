@@ -110,7 +110,13 @@ pub(super) fn lay_whiteboard_with_merge() -> (Driver, Numbers, Screenplay) {
     opened(None, true)
 }
 
+/// Whiteboard laid for real after a start through the engine's acts, checking nothing of the start itself.
 pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
+    started_and_laid(false)
+}
+
+/// The same laying with every check of the start, of its acts and of the rows it leaves.
+fn started_and_laid(checked: bool) -> (Driver, Numbers, Screenplay) {
     let screenplay = whiteboard::load().expect("expand Whiteboard");
     let (peer, _) = seeded_whiteboard(&screenplay, 1);
     let demo = super::demo(screenplay.story().clone());
@@ -119,16 +125,18 @@ pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
     driver.immediate.clear();
     driver.transactions.clear();
     let site = super::start_acts(&mut driver, sign_in);
-    let row = super::row(&driver).expect("starting row kept");
-    assert_eq!(row.state, forge::PlaygroundState::Starting);
-    assert_eq!((row.project, row.account), (Some(site.project), Some(site.account)));
-    assert_eq!(site.project, PROJECT);
-    assert_eq!(site.repository, api::Repository { forge: row.forge, repository: 1 });
-    assert_eq!((site.owner.as_ref(), site.name.as_ref()), (b"playground".as_slice(), b"whiteboard".as_slice()));
-    assert_eq!(driver.root.forge().record(row.forge).expect("fake kept").mode, forge::Mode::Fake);
-    assert!(!matches!(driver.root.forge().connection(row.forge), forge::Connection::Connected { .. }));
-    assert!(!driver.immediate.iter().any(|out| matches!(out, engine::Request::BoxGroup { .. })));
-    assert_acts(&driver, site.project, site.account);
+    if checked {
+        let row = super::row(&driver).expect("starting row kept");
+        assert_eq!(row.state, forge::PlaygroundState::Starting);
+        assert_eq!((row.project, row.account), (Some(site.project), Some(site.account)));
+        assert_eq!(site.project, PROJECT);
+        assert_eq!(site.repository, api::Repository { forge: row.forge, repository: 1 });
+        assert_eq!((site.owner.as_ref(), site.name.as_ref()), (b"playground".as_slice(), b"whiteboard".as_slice()));
+        assert_eq!(driver.root.forge().record(row.forge).expect("fake kept").mode, forge::Mode::Fake);
+        assert!(!matches!(driver.root.forge().connection(row.forge), forge::Connection::Connected { .. }));
+        assert!(!driver.immediate.iter().any(|out| matches!(out, engine::Request::BoxGroup { .. })));
+        assert_acts(&driver, site.project, site.account);
+    }
     let header = driver.store.header();
     let numbers = laying::number(screenplay.arrival(), &header);
     let mut peer = driver.forge.take().expect("Whiteboard stand");
@@ -148,9 +156,13 @@ pub(super) fn lay_whiteboard_after_start() -> (Driver, Numbers, Screenplay) {
     let limits = driver.env.limits;
     laid::rehearse_laying(&driver.store, &config, &limits, START);
     let mut driver = laid::restart_disconnected(driver.take_store(), config, &limits, peer, START);
-    assert_eq!(super::row(&driver).expect("laid row at open").state, forge::PlaygroundState::Laid);
+    if checked {
+        assert_eq!(super::row(&driver).expect("laid row at open").state, forge::PlaygroundState::Laid);
+    }
     super::connect(&mut driver);
-    assert_eq!(super::row(&driver).expect("connected row").state, forge::PlaygroundState::Running);
+    if checked {
+        assert_eq!(super::row(&driver).expect("connected row").state, forge::PlaygroundState::Running);
+    }
     driver.keep_laid_playground(PROJECT);
     driver.sign_in();
     driver.settle();
@@ -270,7 +282,7 @@ fn whiteboard_opens_at_its_arrival() {
 
 #[test]
 fn whiteboard_start_acts_then_lays_its_arrival() {
-    read_arrival(lay_whiteboard_after_start());
+    read_arrival(started_and_laid(true));
 }
 
 fn check_no_role_files(driver: &mut Driver) {
