@@ -222,6 +222,7 @@ mod plain_change;
 
 mod contained_landing;
 mod direct_change;
+mod direct_funding;
 mod direct_gates;
 mod direct_turn;
 #[path = "forge_routes/held_change.rs"]

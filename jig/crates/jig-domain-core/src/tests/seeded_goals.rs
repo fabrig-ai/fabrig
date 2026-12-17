@@ -611,7 +611,7 @@ fn a_delegate_seed_carries_its_live_owners_delegation() {
     let number = seed.number();
     let asked = goal(&delegation, BUDGET);
     let make = seed
-        .delegate(TASK, &delegation, DECLARED.0, CLOSER.code, asked.spec, asked.contract)
+        .delegate(TASK, &delegation, DECLARED.0, CLOSER.code, asked.spec, asked.contract, Budgets::On)
         .expect("procedure delegate fits the returned delegation");
     drop(make_goal(&mut engine, &env, make));
     let row = test_access::core(&engine).tasks.task(number).expect("procedure delegate admitted");

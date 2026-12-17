@@ -2,6 +2,7 @@
 use super::{Box, Env, Limits, List, forge, landing, tasks};
 use forge::routing::{append, branch_what, tree_branch, write_holding};
 use jig_domain_contract::procedures;
+use jig_domain_contract::settings::Budgets;
 use skein_forge::api::Repository;
 use temper_engine_domain_boundary::Fact;
 
@@ -172,6 +173,7 @@ pub fn seeded(
     form: Form,
     seed: procedures::RepairSeed,
     delegation: Option<&procedures::DelegationContext>,
+    budgets: Budgets,
 ) -> Option<Seeded> {
     let Form { project, task, mut members, words, branch, mode } = form;
     let number = seed.number();
@@ -246,7 +248,7 @@ pub fn seeded(
     let holdings = holdings.into_boxed();
     let make = if let Some(owner) = owner {
         if let Some(context) = delegation {
-            goal_delegate(seed, context, connector, owner, spec, contract, holdings)
+            goal_delegate(seed, context, connector, owner, spec, contract, holdings, budgets)
         } else {
             Err(tasks::Refusal::Unknown)
         }
@@ -270,9 +272,10 @@ fn goal_delegate(
     spec: tasks::Spec,
     contract: tasks::Contract,
     holdings: Box<[tasks::Holding]>,
+    budgets: Budgets,
 ) -> Result<procedures::Up, tasks::Refusal> {
     let mut policy = seed.authority.clone();
-    let mut make = seed.delegate(owner, context, connector, LANDING_CODE, spec, contract)?;
+    let mut make = seed.delegate(owner, context, connector, LANDING_CODE, spec, contract, budgets)?;
     let procedures::Up::MakeApplicationDelegate { batch, .. } = &mut make else { unreachable!("seeded delegate") };
     let task = batch.first_mut().expect("one seeded landing");
     task.holdings = holdings;

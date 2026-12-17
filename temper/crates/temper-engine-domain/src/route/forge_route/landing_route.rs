@@ -125,8 +125,15 @@ pub(super) fn seeded(
     seed: procedures::RepairSeed,
     delegation: Option<&procedures::DelegationContext>,
 ) -> bool {
-    let Some(formed) = forming::seeded(&domain.forge, domain.config.forge_connector, env, form, seed, delegation)
-    else {
+    let Some(formed) = forming::seeded(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        form,
+        seed,
+        delegation,
+        domain.deployment().budgets,
+    ) else {
         return false;
     };
     let task = formed.row.landing.task;

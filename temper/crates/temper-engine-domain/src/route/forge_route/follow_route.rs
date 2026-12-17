@@ -89,7 +89,16 @@ pub(super) fn seeded(
                 stop(domain, row, owner, b"lifetime task capacity or unavailable owner");
                 return false;
             };
-            match seed.delegate(owner, context, domain.config.forge_connector, super::FOLLOW_CODE, spec, contract) {
+            let budgets = domain.deployment().budgets;
+            match seed.delegate(
+                owner,
+                context,
+                domain.config.forge_connector,
+                super::FOLLOW_CODE,
+                spec,
+                contract,
+                budgets,
+            ) {
                 Ok(make) => {
                     domain.work.push(Work::Forge(forge::Event::Follow { row }));
                     crate::route::forge_procedure(domain, make);

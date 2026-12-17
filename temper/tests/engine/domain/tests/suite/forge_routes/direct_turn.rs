@@ -26,7 +26,7 @@ const CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
 const MAIN_CHANGE: &[u8] = br#"{"words":"Add a file"}"#;
 const FAIL: &[u8] = b"lease could not be pushed";
 
-fn hello(world: &World) -> engine::Event {
+pub(super) fn hello(world: &World) -> engine::Event {
     let mut event = hello_prepare(SLOTS);
     let engine::Event::Worker(engine::WorkerInput::Link { link: engine::Link::Hello { hello, .. }, .. }) = &mut event
     else {
@@ -81,7 +81,13 @@ fn await_ready(world: &mut World, task: u64) {
     panic!("change {task} did not become ready: {:?}", row(world, task).change.state);
 }
 
-fn ready_change(world: &mut World, goal: &engine::Assignment, request: u64, input: &[u8], path: &[u8]) -> u64 {
+pub(super) fn ready_change(
+    world: &mut World,
+    goal: &engine::Assignment,
+    request: u64,
+    input: &[u8],
+    path: &[u8],
+) -> u64 {
     let task = produce_change(world, goal, request, input, path);
     await_ready(world, task);
     task
@@ -111,11 +117,11 @@ fn answer(world: &mut World, job: &host::JobAssignment, answer: &v1::LandAnswer)
     world.send(end);
 }
 
-fn landing(world: &World, task: u64) -> &forge_top::LandingRow {
+pub(super) fn landing(world: &World, task: u64) -> &forge_top::LandingRow {
     world.root.forge().landing(task).expect("live landing")
 }
 
-fn candidate(world: &World, landing_task: u64) -> u64 {
+pub(super) fn candidate(world: &World, landing_task: u64) -> u64 {
     let row = landing(world, landing_task);
     let top = usize::from(temper_engine_domain_forge_landing::top(&row.landing).expect("proved prefix"));
     world.fake.branch(REPO, &row.landing.members[top].branch).expect("pushed candidate")
@@ -270,7 +276,7 @@ fn a_direct_turn_holds_an_unheld_train_without_deleting_it() {
     world.close();
 }
 
-fn await_landing_end(world: &mut World, task: u64) {
+pub(super) fn await_landing_end(world: &mut World, task: u64) {
     for _ in 0..STEPS {
         if goal_landing::ended(world, task).is_some() {
             return;

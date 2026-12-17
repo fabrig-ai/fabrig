@@ -456,7 +456,13 @@ fn amend_funds(world: &mut World, role: u64, budget: u64, key: u8) {
 }
 #[test]
 fn refused_owner_funding_stops_the_follow_and_the_next_edit_asks_again() {
-    let mut world = unaccepted_follow(1000, Gate::default(), false, true);
+    let mut world = unaccepted_follow_with_tables(
+        1000,
+        Gate::default(),
+        false,
+        true,
+        FollowTables { budgets_on: true, ..FollowTables::default() },
+    );
     let role = standing(&mut world, 150, 80);
     amend_funds(&mut world, role, 0, 170);
     owner(&mut world, s::FollowOwner::Task(role), 171);
@@ -472,6 +478,19 @@ fn refused_owner_funding_stops_the_follow_and_the_next_edit_asks_again() {
     assert!(row(&world).stopped.is_none());
     assert_ne!(row(&world).task, refused);
     assert_eq!(live_task(&world, row(&world).task.expect("fixture value")).funder, tasks::Funder::Task(role));
+    world.close();
+}
+
+#[test]
+fn an_owner_with_no_funds_is_asked_for_a_follow_when_budgets_are_off() {
+    let mut world = unaccepted_follow(1000, Gate::default(), false, true);
+    let role = standing(&mut world, 150, 80);
+    amend_funds(&mut world, role, 0, 170);
+    owner(&mut world, s::FollowOwner::Task(role), 171);
+    assert_eq!(row(&world).stopped, None);
+    let follow = row(&world).task.expect("the follow was made");
+    assert_eq!(live_task(&world, follow).requester, tasks::Party::Task(role));
+    assert_eq!(live_task(&world, follow).numbers.budget, 0);
     world.close();
 }
 

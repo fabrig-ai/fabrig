@@ -5,6 +5,7 @@ use jig_core_world::{
     world::{Setup, World},
 };
 use jig_domain_contract as jig;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_test_domain as root;
@@ -151,8 +152,9 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let number = seed.number();
     let context = world.domain.core().tasks.delegation(parent).expect("work root's delegation context");
     let child = member(&world, PROCEDURE, b"the application's own delegate");
-    let mut make =
-        seed.delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract).expect("a funded delegate");
+    let mut make = seed
+        .delegate(parent, &context, CONNECTOR, CODE, child.spec, child.contract, Budgets::On)
+        .expect("a funded delegate");
     let limits = world.env().limits.engine;
     assert_eq!(world.domain.core().check_make(&limits, &make), Ok(()));
     let jig::procedures::Up::MakeApplicationDelegate { reply, .. } = &mut make else { panic!("one seeded delegate") };
@@ -179,6 +181,47 @@ fn a_root_made_delegate_uses_no_edge_but_the_runs_delegation_still_does() {
     let [child] = *live_row(&world, number).delegates else { panic!("the procedure made its own child") };
     let row = live_row(&world, child);
     assert_eq!((row.work, row.recipe.as_deref()), (parent, None));
+}
+
+/// A spend of nothing is a refusal only with budgets on; with room, the spend is the same either way.
+#[test]
+fn a_delegate_with_nothing_left_is_funded_only_with_budgets_off() {
+    let seed = 1906;
+    let (configuration, limits) = jig_core_world::faults::plan_fixture(seed);
+    let mut world = World::new(Setup { seed, configuration: Some(configuration), limits, ..Setup::default() });
+    world.hold_procedures = true;
+    let parent = work(&mut world);
+    let context = world.domain.core().tasks.delegation(parent).expect("work root's delegation context");
+    let mut spent = context.clone();
+    spent.numbers.spent = spent.numbers.budget;
+    spent.numbers.spent_below = 0;
+    spent.numbers.reserved = 0;
+    let mut roomy = context;
+    roomy.numbers = tasks::Numbers { budget: 100, spent: 30, spent_below: 10, reserved: 10 };
+
+    for (context, budgets, want) in [
+        (&spent, Budgets::Off, Ok(0)),
+        (&spent, Budgets::On, Err(tasks::Refusal::Funding)),
+        (&roomy, Budgets::Off, Ok(50)),
+        (&roomy, Budgets::On, Ok(50)),
+    ] {
+        let env = world.env();
+        let mut seed = request_seed(
+            world.domain.engine_mut(),
+            &env.with(env.limits.engine),
+            CONNECTOR,
+            jig::procedures::SeedAsk::Repair { project: PROJECT },
+        )
+        .expect("task number for the application's delegate");
+        seed.budget = 50;
+        let child = member(&world, PROCEDURE, b"the application's own delegate");
+        let made = seed.delegate(parent, context, CONNECTOR, CODE, child.spec, child.contract, budgets);
+        let spend = made.map(|up| {
+            let jig::procedures::Up::MakeApplicationDelegate { batch, .. } = up else { panic!("one seeded delegate") };
+            batch[0].authority.budget.spend
+        });
+        assert_eq!(spend, want, "{budgets:?}");
+    }
 }
 
 /// Exercise a connector's real keyed application part in the core world.
