@@ -3,7 +3,7 @@ use crate::fixtures;
 use skein_fake_forge_domain::{self as forge, api as raw};
 use skein_fake_forge_forgejo::{Faults, Route, Tally};
 use skein_forge_connection::Component;
-use skein_forge_kit::joint::{self, Joint, REPO};
+use skein_forge_kit::joint::{self, Joint, REPO, Record};
 use skein_lib::{Duration, Env, List, Map, Queue, ReplyTo, Time, Token, Wall};
 use std::collections::{BTreeMap, BTreeSet};
 use temper_engine_domain_forge as top;
@@ -82,12 +82,26 @@ impl Protocol {
     /// A GitHub content-cued repair with a 4 KiB job log in the fake's repository.
     #[must_use]
     pub fn github_with_check_log(seed: u64, checks: raw::Checks) -> Self {
-        Self::github_fixture(seed, checks, &LIMITS, Some(4_096), None)
+        Self::github_fixture(seed, checks, &LIMITS, fixtures::protocol_limits(), Some(4_096), None)
     }
     /// The same GitHub world with a story's explicit domain limits.
     #[must_use]
     pub fn github_with_limits(seed: u64, checks: raw::Checks, limits: &top::Limits) -> Self {
-        Self::github_fixture(seed, checks, limits, None, None)
+        Self::github_fixture(seed, checks, limits, fixtures::protocol_limits(), None, None)
+    }
+
+    /// A GitHub story that waits an hour or more for its CI and reads none of the idle polls on the way:
+    /// the client's timed reads and the delivery log are polled every `pace` instead of every five seconds,
+    /// the story's other limits kept. The verdict is still found by the next poll, so `pace` must stay
+    /// below the time the story allows after the verdict.
+    #[must_use]
+    pub fn github_idling(seed: u64, checks: raw::Checks, limits: &top::Limits, pace: Duration) -> Self {
+        let mut limits = *limits;
+        limits.client.poll = pace;
+        limits.client.poll_max = pace;
+        limits.client.slow = pace;
+        let bounds = skein_forge_connection::Limits { log_poll: pace, ..fixtures::protocol_limits() };
+        Self::github_fixture(seed, checks, &limits, bounds, None, None)
     }
 
     /// Hook the GitHub repository into the App's delivery log, with no listener.
@@ -98,18 +112,18 @@ impl Protocol {
         limits: &top::Limits,
         deliveries: skein_fake_forge_github::delivery::Config,
     ) -> Self {
-        Self::github_fixture(seed, checks, limits, None, Some(deliveries))
+        Self::github_fixture(seed, checks, limits, fixtures::protocol_limits(), None, Some(deliveries))
     }
 
     fn github_fixture(
         seed: u64,
         checks: raw::Checks,
         limits: &top::Limits,
+        bounds: skein_forge_connection::Limits,
         content_bytes: Option<u32>,
         deliveries: Option<skein_fake_forge_github::delivery::Config>,
     ) -> Self {
         let hooked = deliveries.is_some();
-        let bounds = fixtures::protocol_limits();
         let settings = fixtures::github_protocol_settings();
         let shared = fixtures::protocol_shared();
         let fake_checks = content_bytes.map_or_else(|| checks.clone(), |_| joint::checks(1000));
@@ -225,6 +239,8 @@ impl Protocol {
         checks: raw::Checks,
         hooked: bool,
     ) -> Self {
+        // The world reads the joint's facts, answers and observations, never its formatted events.
+        joint.record = Record::Nothing;
         // Unlike a push, seeding the root tree neither starts CI nor moves its initial tip.
         let config = &mut joint.fake_env.limits;
         config.limits.content_bytes =

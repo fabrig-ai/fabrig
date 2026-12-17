@@ -202,8 +202,9 @@ fn pace(hearing: bool) {
             world.run_for(1);
         }
     }
+    let timeline = Timeline::of(&world);
     assert_eq!(
-        request_routes(&world, Wall::EPOCH, world.wall()).get("GET /api/v1/repos/org/repo/branches/temper%2Funpushed"),
+        timeline.routes(Wall::EPOCH, world.wall()).get("GET /api/v1/repos/org/repo/branches/temper%2Funpushed"),
         Some(&1),
         "the absent branch is read once, before the measured minutes",
     );
@@ -215,7 +216,7 @@ fn pace(hearing: bool) {
     for (at, _) in
         world.requests().filter(|(at, _)| at.as_nanos() >= first && at.as_nanos() + minute <= verdict.as_nanos())
     {
-        let routes = request_routes(&world, at, Wall::from_nanos(at.as_nanos() + minute));
+        let routes = timeline.routes(at, Wall::from_nanos(at.as_nanos() + minute));
         for route in [
             "GET /api/v1/repos/org/repo/branches/temper%2Funpushed",
             "GET /api/v1/repos/org/repo/pulls/main/temper%2Funpushed",

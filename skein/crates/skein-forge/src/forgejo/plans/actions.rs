@@ -14,6 +14,9 @@ struct Checks {
     head: api::Commit,
     shape: Shape,
     statuses: List<api::Status>,
+    /// Each status's job link, read once as the status is kept, for the run and job lookups that match
+    /// every status against every row they hear (only when the plan resolves jobs).
+    links: List<Option<(u64, u32)>>,
     position: u32,
     size: u64,
     resolve_jobs: bool,
@@ -92,8 +95,15 @@ impl Plan {
             Shape::Verdict(_) => 0,
             Shape::Statuses { .. } => bounds.page_size.min(bounds.rows).min(room),
         };
-        let checks =
-            Checks { head, shape, statuses: List::with_capacity(capacity), position: 0, size: 0, resolve_jobs };
+        let checks = Checks {
+            head,
+            shape,
+            statuses: List::with_capacity(capacity),
+            links: List::with_capacity(if resolve_jobs { capacity } else { 0 }),
+            position: 0,
+            size: 0,
+            resolve_jobs,
+        };
         State::Listing { checks, page }
     }
     pub fn statuses(commit: api::Commit, row: Repository, bounds: Bounds) -> Result<Self, api::Error> {
@@ -231,6 +241,11 @@ impl Plan {
                             exact: false,
                         }));
                     }
+                    if checks.resolve_jobs
+                        && checks.links.push(header::job_link(&value.url, &self.row.html_url)).is_err()
+                    {
+                        return Err(api::Error::TooLarge(api::Excess::unnamed()));
+                    }
                     match checks.statuses.push(value) {
                         Ok(()) => Ok(State::Listing { checks, page }),
                         Err(_) => Err(api::Error::TooLarge(api::Excess::unnamed())),
@@ -269,11 +284,9 @@ impl Plan {
             d::Row::Job(job) => match state {
                 State::JobsLookup { mut checks, run_number, run, missing } => {
                     for position in 0..checks.statuses.len() {
+                        let link = checks.links.get(position).copied().flatten();
                         let status = checks.statuses.get_mut(position).expect("status position");
-                        if header::job_link(&status.url, &self.row.html_url)
-                            == Some((run_number, self.count.saturating_sub(1)))
-                            && job.run_id == run
-                        {
+                        if link == Some((run_number, self.count.saturating_sub(1))) && job.run_id == run {
                             status.job = Some(api::JobAttempt {
                                 head: checks.head,
                                 run: job.run_id,
@@ -507,14 +520,12 @@ impl Plan {
                 return Ok((State::Ended, Some(Step::Done(Ok(answer)))));
             }
             let position = checks.position;
-            let status = checks.statuses.get(position).expect("check position");
             checks.position = checks.position.saturating_add(1);
-            if let Some((run_number, _)) = header::job_link(&status.url, &self.row.html_url) {
+            if let Some((run_number, _)) = checks.links.get(position).copied().flatten() {
                 let mut seen = false;
-                for prior in checks.statuses.as_slice().get(..skein_lib::usize_of(position)).expect("prior statuses") {
-                    if let Some((number, _)) = header::job_link(&prior.url, &self.row.html_url) {
-                        seen |= number == run_number;
-                    }
+                let priors = checks.links.as_slice().get(..skein_lib::usize_of(position)).expect("prior links");
+                for (number, _) in priors.iter().flatten() {
+                    seen |= *number == run_number;
                 }
                 if seen {
                     continue;

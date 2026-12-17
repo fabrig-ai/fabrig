@@ -8,6 +8,10 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_forge_world::{changes::change_row, translate::commit};
 use temper_engine_protocol_forge_world::{fixtures::GITHUB, protocol::Protocol};
 
+// The two stories that wait an hour for a verdict they find within the next two minutes poll their client and
+// delivery log every ninety seconds: their assertions read the hour, the verdict and the landing, never a poll.
+const IDLE_POLL: Duration = Duration::from_secs(90);
+
 fn step(world: &mut Protocol, entry: u64, delegate: change::Status) -> change::Decision {
     // Public admission recipe: protocol.rs's change_step / opened_change_in.
     world.take_seen();
@@ -322,7 +326,7 @@ fn pending_pull_survives_token_renewal() {
     let mut limits = temper_engine_forge_world::LIMITS;
     // Deliberate long-stall story; shipped silent-CI stall remains 1800 s.
     limits.change_policy.stall = Duration::from_secs(7200);
-    let mut world = Protocol::github_with_limits(748, delayed_checks(3601), &limits);
+    let mut world = Protocol::github_idling(748, delayed_checks(3601), &limits, IDLE_POLL);
     world.watch_token();
     checking(&mut world);
     world.take_seen();
@@ -551,7 +555,7 @@ fn pending_ci_across_token_hour_completes_on_fresh_token() {
     // Explicitly extend this story's stall; do not claim silent CI may wait
     // out an hour under the shipped 1800 s policy.
     limits.change_policy.stall = Duration::from_secs(7200);
-    let mut world = Protocol::github_with_limits(745, delayed_checks(3601), &limits);
+    let mut world = Protocol::github_idling(745, delayed_checks(3601), &limits, IDLE_POLL);
     world.watch_token();
     opened(&mut world);
     let before = mints(&world);
