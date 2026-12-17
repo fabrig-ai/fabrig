@@ -18,14 +18,12 @@
   subjects, so no request, read or subject of their own reaches the
   engine.
 - **`CLIENT_VERSION`:** the version of every record below, the number
-  the schema's `family` line names. It moves with the family's layout,
-  at the landing that changes it: a request, an outcome, a read, a
-  subject or a field added to the family (the FORGE requests of
-  `../engine.md`, the picker's ids in `Adopt`, a change's panel) changes
-  its schema and generated records, and moves its
-  version by one, its layouts' list taking the new version's line;
-  `PUBLIC_VERSION` does the same for the visitors' records (jig's
-  `protocol/client/versions.md`, section 1).
+  the schema's `family` line names, frozen, as `PUBLIC_VERSION` is for
+  the visitors' records (jig's `protocol/client/versions.md`, section 1):
+  a request, an outcome, a read, a subject or a field added to the
+  family (the FORGE requests of `../engine.md`, the picker's ids in
+  `Adopt`, a change's panel) changes its schema, its generated records
+  and so its layout, the family's fingerprint, and moves no version.
   The engine serves exactly one version (jig's `protocol/client/versions.md`, section 1): a client of another
   is out of date for the forge (`family.md`, 4), and its kept adoption is dropped
   as kept work at start (`../line.md`, 6; jig's `protocol/client/small-store.md`, section 1).

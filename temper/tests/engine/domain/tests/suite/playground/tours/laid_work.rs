@@ -61,7 +61,7 @@ struct Walk {
 
 impl Walk {
     fn ask(tour: &'static [u8], request: &[u8], arrival: Translations) -> (Self, temper_fake::whiteboard::Screenplay) {
-        let (mut driver, numbers, screenplay) = whiteboard::lay_whiteboard();
+        let (mut driver, numbers, screenplay) = whiteboard::load_whiteboard();
         let repository = driver.root.project_home(laid::PROJECT).expect("laid Whiteboard home").provider;
         let demo = demo(screenplay.story().clone());
         assert_eq!(row(&driver).expect("opened playground").state, forge::PlaygroundState::Running);

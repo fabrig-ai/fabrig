@@ -199,6 +199,12 @@ pub const PUBLISH_WAYS_CODE: u32 = 8;
 pub const FLAKE_TRIALS_CODE: u32 = 9;
 /// The read-only trial worker job (domain/worker/jobs.md, 2).
 pub const TRIAL_KIND: u32 = 9;
+/// The forge's warm procedure (domain/forge/warm-jobs.md, 3).
+pub const WARM_CODE: u32 = 10;
+/// The read-only job that updates one worker's base (domain/worker/jobs.md, kind 11).
+pub const WARM_KIND: u32 = 11;
+/// Time added to the hook ceiling for a base update (domain/forge/warm-jobs.md, 3).
+pub const WARM_UPDATE_SECONDS: u64 = 3600;
 /// Connector configuration (temper/docs/design/protocol/configuration/engine.md, Config).
 #[derive(Clone, Debug)]
 pub struct Config {

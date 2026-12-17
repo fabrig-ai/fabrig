@@ -81,6 +81,7 @@ pub(crate) mod tiers;
 mod unpushed;
 mod views;
 pub(crate) mod walk;
+mod warm_jobs;
 mod workflows;
 #[path = "tests/writes.rs"]
 mod write_records;
@@ -799,6 +800,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
@@ -935,6 +938,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }
@@ -1064,6 +1069,8 @@ fn adoption_reads_permission_before_committing_its_role() {
         | Request::FollowRun { .. }
         | Request::CancelFollow { .. }
         | Request::TierRun { .. }
+        | Request::WarmJob(_)
+        | Request::MarkedBases
         | Request::TierDecision { .. }
         | Request::FileRedFinding { .. }
         | Request::FileVerdict { .. }

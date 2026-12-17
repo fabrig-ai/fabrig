@@ -1,5 +1,5 @@
 # workers: status
 
-2026-11-23. Where the tree's code lags or departs from [workers.md](workers.md).
+2026-12-17. Where the tree's code lags or departs from [workers.md](workers.md).
 
 No gap.

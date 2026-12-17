@@ -399,8 +399,9 @@ fn the_room_holds_the_smallest_resumed_start() {
         let made = Component::new(
             &limits,
             fixtures::workers(),
-            jig_protocol_worker_wire::spoken(),
+            jig_protocol_worker_wire::spoken(&[]),
             jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+            &[],
         )
         .is_ok();
         assert_eq!((valid, made), (accepted, accepted), "room {room}: (valid, made)");

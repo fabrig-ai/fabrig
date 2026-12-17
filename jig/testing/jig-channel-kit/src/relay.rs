@@ -87,7 +87,7 @@ impl Peer {
         use crate::stories::Opening;
         use jig_protocol_worker_wire as wire;
         let mut wires = skein_lib::List::with_capacity(4);
-        for spoken in &wire::spoken() {
+        for spoken in &wire::spoken(&[]) {
             let (layout, text) = if matches!(case, Some(Opening::Wires)) && spoken.name == wire::wire::FAMILY {
                 ([0; 32], b"not a schema".as_slice())
             } else {

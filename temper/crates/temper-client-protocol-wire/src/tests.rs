@@ -531,6 +531,23 @@ fn forges_watch_round_trips_and_refuses_trailing_bytes() {
     assert_eq!(crate::decode_watching(&fixtures::trailing(&bytes), &limits), None);
 }
 
+#[test]
+fn bases_document_round_trips_a_head_failure_and_cut() {
+    let record = v1::Bases {
+        bases: List::from_boxed(Box::new([v1::WarmBase {
+            worker: 2,
+            repository: b"o/r".as_slice().into(),
+            head: Some([0xab; 32]),
+            failure: Some(v1::WarmFailed { head: [0x0f; 32], at: 71, words: b"timed out".as_slice().into() }),
+        }])),
+        cut: true,
+    };
+    let bytes = crate::bases(&record);
+    let limits = fixtures::limits();
+    assert_eq!(crate::decode_bases(&bytes, &limits), Some(record));
+    assert_eq!(crate::decode_bases(&fixtures::trailing(&bytes), &limits), None);
+}
+
 fn forges_rows(numbers: &[u16], connection: &v1::Connection) -> v1::Forges {
     let mut forges = List::with_capacity(u32::try_from(numbers.len()).expect("small list"));
     for number in numbers {

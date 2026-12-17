@@ -16,6 +16,11 @@ pub const ENGINE: &[u8] = br#"{
 
 pub const OWNER: Token = Token::new(91);
 
+pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(crate::store::prepare_schemas)
+}
+
 pub fn engine() -> settings::Engine {
     static ENGINE_SETTINGS: std::sync::OnceLock<jig_protocol_config::Engine> = std::sync::OnceLock::new();
     let jig = ENGINE_SETTINGS
@@ -43,6 +48,7 @@ pub fn engine() -> settings::Engine {
     let connector = *jig.connectors.first().unwrap();
     settings::Engine {
         build: "",
+        schemas: prepared_schemas(),
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,

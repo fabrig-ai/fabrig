@@ -24,8 +24,8 @@ pub(super) struct PreparedHost {
 impl PreparedHost {
     pub(super) fn new(limits: &kit::Limits) -> Result<Self, Problems> {
         let schema = kit::limits::schema(limits).ok_or(kit::host::invalid(config::What::Bound))?;
-        let wires =
-            kit::PreparedWires::new(wire::spoken(), application()).or(Err(kit::host::invalid(config::What::Bound)))?;
+        let wires = kit::PreparedWires::new(wire::spoken(&[]), application(), &[])
+            .or(Err(kit::host::invalid(config::What::Bound)))?;
         Ok(Self { schema, wires })
     }
     pub(super) fn fresh(&self) -> Self {
@@ -50,7 +50,7 @@ impl Workers {
             Some(PreparedHost { schema, wires }) => {
                 kit::host::Workers::with_prepared_wires(config, tokens, limits, schema, wires)
             }
-            None => kit::host::Workers::new(config, tokens, application(), limits),
+            None => kit::host::Workers::new(config, tokens, application(), limits, &[]),
         }?;
         let mut limits_by_name = List::with_capacity(wire::CEILINGS.figures_limits);
         for (name, value) in &config::overrides::list(&config.limits) {

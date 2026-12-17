@@ -106,10 +106,7 @@ impl Forge {
             requests: List::with_capacity(4096),
         }
     }
-    fn permit_file(&mut self) {
-        self.config.limits.content_bytes = 4096;
-    }
-    fn turn(&mut self, service: &mut crate::Service) {
+    pub(super) fn turn(&mut self, service: &mut crate::Service) {
         while service.engine.as_mut().unwrap().notes.pop().is_some() {}
         self.env.now = self.env.now.checked_add(Duration::from_millis(1)).unwrap();
         let engine = service.engine.as_mut().unwrap();
@@ -127,9 +124,6 @@ impl Forge {
         for peer in self.peers.iter_mut() {
             peer.record_requests(&mut self.requests);
         }
-    }
-    pub(super) fn idle(&self) -> bool {
-        self.peers.is_empty()
     }
     fn setup_idle(&self) -> bool {
         for peer in &self.peers {
@@ -149,12 +143,6 @@ impl Forge {
         None
     }
     /// Close the old service's streams at a crash without resetting the fake forge's repositories.
-    pub(super) fn disconnect(&mut self) {
-        while let Some(peer) = self.peers.swap_remove(0) {
-            peer.close(&mut self.service, &self.env, &mut self.requests);
-        }
-        self.service.reclaim();
-    }
     pub(super) fn turn_io(&mut self, engine: &mut crate::engine::Engine) {
         for setup in [true, false] {
             if self.only_setup && !setup {
@@ -293,22 +281,50 @@ impl Forge {
             }
         }
     }
-    fn settle(&mut self, service: &mut crate::Service) {
-        for _ in 0_u32..20_000 {
-            self.turn(service);
-            let engine = service.engine.as_ref().unwrap();
-            if engine.setup.runs.is_empty() && connected(engine) {
-                self.record_requests();
-                return;
-            }
-            if failed(engine) && engine.setup.runs.is_empty() && self.idle() {
-                return;
-            }
-        }
-        panic!("local setup did not settle: {:?}", service.engine.as_ref().unwrap().domain.forge_connection(1));
-    }
 }
-fn keep_access(store: &mut crate::store::Store, forge: &Forge) {
+/// The bot the plans answer as, kept as `Check` keeps it.
+pub(super) const BOT: u64 = 42;
+fn keep_access(store: &mut crate::store::Store) {
+    for (item, bytes) in [
+        (Item::AdminToken, b"test-admin".as_slice()),
+        (Item::ApiToken, b"test-api"),
+        (Item::GitToken, b"test-git"),
+        (Item::WebhookSecret, b"test-hook"),
+    ] {
+        kept_record(store, 1, item, bytes);
+    }
+    kept_record(store, 1, Item::User, &BOT.to_le_bytes());
+}
+/// A configured local Forgejo whose plans the test plays: every request the layer makes of them is held.
+fn configured() -> crate::Service {
+    configured_with(true)
+}
+/// A configured local Forgejo: with `script`, its plans played by the test; without, run by the host with no
+/// forge on the wire, for tests that give the host's events themselves.
+fn configured_with(script: bool) -> crate::Service {
+    let mut config = local_config(true, false);
+    config.setup[0].entry.asked = true;
+    config.webhooks =
+        Some(skein_forge_connection::hooks::Webhooks { listener: skein_io::Addr::Ip(([127, 0, 0, 1], 7101).into()) });
+    let mut store = fixtures::records_store();
+    keep_access(&mut store);
+    let endpoints = fixtures::configured_endpoints(&config, fixtures::forge_runtime()).unwrap();
+    let mut service =
+        fixtures::configured_prepared_with_store(config, &fixtures::seeds(), None, endpoints, Some(256), Some(store))
+            .unwrap();
+    service.engine.as_mut().unwrap().box_link = crate::route::box_link::Link::new(256, true);
+    service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1).unwrap().pending = false;
+    // Bind is covered independently by setup_bound_webhook; use the checked configured listener.
+    service.engine.as_mut().unwrap().setup.waiting_for_webhooks = false;
+    if script {
+        service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
+    }
+    while service.engine.as_mut().unwrap().forge.io.pop().is_some() {}
+    restore_local(&mut service);
+    service
+}
+/// The access the fake Forgejo issued, for the tests that still run against it.
+fn keep_access_on(store: &mut crate::store::Store, forge: &Forge) {
     for (item, bytes) in [
         (Item::AdminToken, b"test-admin".as_slice()),
         (Item::ApiToken, b"test-api"),
@@ -319,25 +335,112 @@ fn keep_access(store: &mut crate::store::Store, forge: &Forge) {
     }
     kept_record(store, 1, Item::User, &forge.service.setup().find(b"temper").unwrap().id.to_le_bytes());
 }
-fn configured(forge: &Forge) -> crate::Service {
-    let mut config = local_config(true, false);
-    config.setup[0].entry.asked = true;
-    config.webhooks =
-        Some(skein_forge_connection::hooks::Webhooks { listener: skein_io::Addr::Ip(([127, 0, 0, 1], 7101).into()) });
-    let mut store = fixtures::records_store();
-    keep_access(&mut store, forge);
-    let endpoints = fixtures::configured_endpoints(&config, fixtures::forge_runtime()).unwrap();
-    let mut service =
-        fixtures::configured_prepared_with_store(config, &fixtures::seeds(), None, endpoints, Some(256), Some(store))
-            .unwrap();
-    service.engine.as_mut().unwrap().box_link = crate::route::box_link::Link::new(256, true);
-    service.engine.as_mut().unwrap().setup.lifecycle.local_mut(1).unwrap().pending = false;
-    // Bind is covered independently by setup_bound_webhook; use the checked
-    // configured listener here so the fake socket loop owns only forge traffic.
-    service.engine.as_mut().unwrap().setup.waiting_for_webhooks = false;
-    while service.engine.as_mut().unwrap().forge.io.pop().is_some() {}
-    restore_local(&mut service);
-    service
+/// The test's side of the plans: each run the layer starts is answered with the plan's end, as
+/// `skein-forge-setup` holds it, and the forge component's start with Connected. The plans are kept in order.
+pub(super) struct Player {
+    pub(super) plans: List<host::Plan>,
+    /// A Create's end: made, or stopped at a step.
+    create: Option<reconcile::Failure>,
+    tick: u64,
+}
+impl Player {
+    pub(super) fn new() -> Self {
+        Self { plans: List::uncapped(), create: None, tick: 1 }
+    }
+    fn end(&self, run: Token, plan: &host::Plan) -> host::Event {
+        match plan {
+            host::Plan::Create { .. } => match &self.create {
+                Some(failure) => host::Event::Stop { run, failure: failure.clone() },
+                None => host::Event::Done {
+                    run,
+                    outcome: reconcile::Outcome::Created {
+                        id: core::num::NonZeroU64::new(1).unwrap(),
+                        branch: b"main".as_slice().into(),
+                    },
+                },
+            },
+            host::Plan::Copy { .. } => host::Event::Done {
+                run,
+                outcome: reconcile::Outcome::Copied {
+                    id: core::num::NonZeroU64::new(1).unwrap(),
+                    branch: b"trunk".as_slice().into(),
+                },
+            },
+            host::Plan::Manifest { .. }
+            | host::Plan::Convert { .. }
+            | host::Plan::Paste { .. }
+            | host::Plan::Install { .. }
+            | host::Plan::Accept { .. }
+            | host::Plan::Reconcile { .. }
+            | host::Plan::Check { .. }
+            | host::Plan::TakeOver { .. }
+            | host::Plan::Adopt { .. }
+            | host::Plan::Reachable { .. }
+            | host::Plan::WelcomeRepository { .. } => host::Event::Done { run, outcome: reconcile::Outcome::Nothing },
+        }
+    }
+    pub(super) fn turn(&mut self, service: &mut crate::Service) {
+        while service.engine.as_mut().unwrap().notes.pop().is_some() {}
+        self.tick = self.tick.checked_add(1).unwrap();
+        let engine = service.engine.as_mut().unwrap();
+        engine.env.now = Time::from_nanos(self.tick.checked_mul(1_000_000).unwrap());
+        let starts = engine.forge.starts.len();
+        advance(engine);
+        engine.forge.iterate(engine.env.now, Wall::EPOCH);
+        while engine.forge.io.pop().is_some() {}
+        for _ in 0_u32..4 {
+            root_turn(engine);
+        }
+        let script = engine.setup.script.as_mut().expect("scripted plans");
+        let mut ends = List::uncapped();
+        while let Some(request) = script.pop() {
+            if let host::Request::Run { run, plan } = request {
+                ends.push(self.end(run, &plan)).unwrap();
+                self.plans.push(plan).unwrap();
+            }
+        }
+        for end in ends.into_boxed() {
+            engine.setup.above.push(end);
+        }
+        if engine.forge.starts.len() > starts {
+            engine.forge.above.push(skein_forge_connection::Event::Connected { forge: 1 });
+        }
+    }
+    pub(super) fn settle(&mut self, service: &mut crate::Service) {
+        for _ in 0_u32..4_000 {
+            self.turn(service);
+            let engine = service.engine.as_ref().unwrap();
+            if engine.setup.runs.is_empty() && (connected(engine) || failed(engine)) {
+                return;
+            }
+        }
+        panic!("local setup did not settle: {:?}", service.engine.as_ref().unwrap().domain.forge_connection(1));
+    }
+    pub(super) fn created(&self) -> List<&host::Plan> {
+        let mut found = List::uncapped();
+        for plan in &self.plans {
+            if let host::Plan::Create { .. } = plan {
+                found.push(plan).unwrap();
+            }
+        }
+        found
+    }
+}
+/// Files as paths and contents.
+type Files = List<(Box<[u8]>, Box<[u8]>)>;
+/// The one Create's files, in the order the plan commits them.
+fn create_files(player: &Player, org: &[u8], repository: &[u8]) -> Files {
+    let created = player.created();
+    assert_eq!(created.len(), 1, "one Create: {:?}", player.plans);
+    let host::Plan::Create { forge: 1, org: asked_org, repository: asked, files } = created.get(0).unwrap() else {
+        panic!("a Create")
+    };
+    assert_eq!((asked_org.as_ref(), asked.as_ref()), (org, repository));
+    let mut found = List::uncapped();
+    for file in files {
+        found.push((file.path.clone(), file.content.clone())).unwrap();
+    }
+    found
 }
 fn ask(service: &mut crate::Service, number: u64) {
     ask_copy(service, number, false);
@@ -393,64 +496,59 @@ fn read_handover(service: &mut crate::Service) {
     let read = service.take_handover_read().unwrap();
     service.handover_read(1, read.run, Ok(None));
 }
+// What a Create does on the forge (its org, private repository, access, hook and bot-authored commits after the
+// forge's README, resumed after a refused file) is skein's: skein/tests/forge/setup's create stories and
+// skein-forge-setup's create tests. temper's part is the plans it starts, their files, and what it makes of
+// their ends.
 #[test]
 fn reconcile_then_create_then_connect_makes_the_first_repository_and_bot_workflow() {
-    let mut forge = Forge::new(false);
-    let mut service = configured(&forge);
+    let mut service = configured();
     ask(&mut service, 91);
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.settle(&mut service);
     let engine = service.engine.as_ref().unwrap();
-    assert!(!failed(engine), "{:?}: {:?}", engine.domain.forge_connection(1), forge.requests);
+    assert!(!failed(engine), "{:?}: {:?}", engine.domain.forge_connection(1), player.plans);
     assert_eq!(engine.domain.forges().rows[0].first.as_ref().unwrap().state, domain::FirstState::Made { id: 1 });
     assert!(connected(engine));
-    let reads = &forge.requests;
-    let mut admin_reads = List::with_capacity(64);
-    let mut creation = None;
-    for (at, line) in reads.as_slice().iter().enumerate() {
-        if line.starts_with(b"GET /api/v1/user ") {
-            admin_reads.push(at).unwrap();
+    let (mut reconcile, mut create) = (None, None);
+    for (at, plan) in player.plans.iter().enumerate() {
+        if let host::Plan::Reconcile { forge: 1, .. } = plan {
+            reconcile = reconcile.or(Some(at));
         }
-        if creation.is_none() && line.starts_with(b"GET /api/v1/orgs/work ") {
-            creation = Some(at);
+        if let host::Plan::Create { .. } = plan {
+            create = create.or(Some(at));
         }
     }
-    let creation = creation.unwrap();
-    let admin_reads = admin_reads.as_slice();
-    assert!(admin_reads[0] < admin_reads[1] && admin_reads[1] < creation && creation < *admin_reads.last().unwrap());
-    assert_eq!(forge.service.setup().organization(b"work").unwrap().owner.as_ref(), b"owner");
-    assert!(forge.service.setup().is_private(1));
-    assert_eq!(forge.service.setup().collaborator(1, b"temper"), Some(skein_forge::forgejo::request::Grant::Write));
-    assert_eq!(forge.service.setup().repository_hooks(1).count(), 1);
-    let head = forge.git.branch(b"work/hello", b"main").unwrap();
-    let object = forge.git.object(head).unwrap();
-    assert_eq!(object.tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# hello\n");
+    assert!(reconcile.unwrap() < create.unwrap(), "reconcile before create: {:?}", player.plans);
+    let files = create_files(&player, b"work", b"hello");
     assert_eq!(
-        object.tree.get(temper_forge_setup::STARTER_PATH).unwrap().as_ref(),
-        temper_forge_setup::starter_workflow(b"temper-host").unwrap().as_ref()
+        files.as_slice(),
+        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
     );
-    assert!(object.tree.get(temper_forge_setup::PLAYGROUND_PATH).is_none());
-    assert_eq!(object.author.as_ref().unwrap().name.as_ref(), b"temper");
-    assert_eq!(object.author, object.committer);
 }
 #[test]
 fn no_first_intent_reconciles_and_connects_without_create() {
-    let mut forge = Forge::new(false);
-    let mut service = configured(&forge);
+    let mut service = configured();
     lifecycle::started(service.engine.as_mut().unwrap(), 1);
     read_handover(&mut service);
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.settle(&mut service);
     assert!(service.engine.as_ref().unwrap().domain.forges().rows[0].first.is_none());
-    for line in forge.requests.as_slice() {
-        assert!(!line.starts_with(b"GET /api/v1/orgs/") && !line.starts_with(b"POST /api/v1/orgs/"));
-    }
-    assert!(forge.service.setup().organization(b"work").is_none());
+    assert!(player.created().is_empty(), "no Create: {:?}", player.plans);
+    assert!(connected(service.engine.as_ref().unwrap()));
 }
 #[test]
 fn a_file_stop_names_the_step_and_a_second_ask_finishes_once() {
-    let mut forge = Forge::new(true);
-    let mut service = configured(&forge);
+    let mut service = configured();
     ask(&mut service, 91);
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.create = Some(reconcile::Failure {
+        forge: 1,
+        step: reconcile::Stage::File,
+        subject: Box::from(temper_forge_setup::STARTER_PATH),
+        why: reconcile::Why::Refused(413),
+    });
+    player.settle(&mut service);
     let engine = service.engine.as_ref().unwrap();
     assert!(engine.forge.starts.is_empty());
     assert_eq!(
@@ -461,11 +559,10 @@ fn a_file_stop_names_the_step_and_a_second_ask_finishes_once() {
         engine.domain.forge_connection(1),
         domain::Connection::SetUpFailed { why: b"making work/hello: File (Refused(413))".as_slice().into() }
     );
-    let readme = forge.git.branch(b"work/hello", b"main").unwrap();
-    assert!(forge.git.object(readme).unwrap().tree.get(temper_forge_setup::STARTER_PATH).is_none());
-    forge.permit_file();
+    player.create = None;
     ask(&mut service, 93);
-    forge.settle(&mut service);
+    let mut again = Player::new();
+    again.settle(&mut service);
     assert_eq!(
         service.engine.as_ref().unwrap().domain.forges().rows[0].first.as_ref().unwrap().state,
         domain::FirstState::Made { id: 1 },
@@ -473,11 +570,10 @@ fn a_file_stop_names_the_step_and_a_second_ask_finishes_once() {
         service.engine.as_ref().unwrap().domain.forge_connection(1)
     );
     assert!(connected(service.engine.as_ref().unwrap()));
-    let head = forge.git.branch(b"work/hello", b"main").unwrap();
-    assert_eq!(forge.git.object(head).unwrap().parent, Some(readme));
+    // The second ask makes the same repository with the same files; the plan resumes past the forge's README.
     assert_eq!(
-        forge.git.object(head).unwrap().tree.get(temper_forge_setup::STARTER_PATH).unwrap().as_ref(),
-        temper_forge_setup::starter_workflow(b"temper-host").unwrap().as_ref()
+        create_files(&again, b"work", b"hello").as_slice(),
+        &[(Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::starter_workflow(b"temper-host").unwrap())]
     );
 }
 
@@ -499,7 +595,7 @@ fn root_turn(engine: &mut crate::engine::Engine) {
     crate::engine::iterate(engine, engine.env.now, Wall::EPOCH);
 }
 
-fn connected(engine: &crate::engine::Engine) -> bool {
+pub(super) fn connected(engine: &crate::engine::Engine) -> bool {
     match engine.domain.forge_connection(1) {
         domain::Connection::Connected { .. } => true,
         domain::Connection::NotConnected
@@ -524,31 +620,28 @@ fn failed(engine: &crate::engine::Engine) -> bool {
 
 #[test]
 fn playground_create_copies_the_fake_source_beside_the_starter_and_keeps_forgejos_readme() {
-    let mut forge = Forge::new(false);
-    let mut service = configured(&forge);
+    let mut service = configured();
     ask_copy(&mut service, 91, true);
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.settle(&mut service);
     let engine = service.engine.as_ref().unwrap();
     assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
     assert!(engine.domain.forges().rows[0].first.as_ref().unwrap().playground);
-    let head = forge.git.branch(b"playground/widget", b"main").unwrap();
-    let object = forge.git.object(head).unwrap();
-    assert_eq!(object.tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# widget\n");
     assert_eq!(
-        object.tree.get(temper_forge_setup::STARTER_PATH).unwrap().as_ref(),
-        temper_forge_setup::starter_workflow(b"temper-host").unwrap().as_ref()
+        create_files(&player, b"playground", b"widget").as_slice(),
+        &[
+            (
+                Box::from(temper_forge_setup::STARTER_PATH),
+                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
+            ),
+            (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
+        ]
     );
-    assert_eq!(
-        object.tree.get(temper_forge_setup::PLAYGROUND_PATH).unwrap().as_ref(),
-        temper_forge_setup::PLAYGROUND_MAIN
-    );
-    assert!(object.tree.get(b".forgejo/workflows/check.yml".as_slice()).is_none());
 }
 
 #[test]
 fn sample_create_commits_hello_tests_and_workflow_in_order_after_forgejos_readme() {
-    let mut forge = Forge::new(false);
-    let mut service = configured(&forge);
+    let mut service = configured();
     ask_first(
         &mut service,
         91,
@@ -559,46 +652,27 @@ fn sample_create_commits_hello_tests_and_workflow_in_order_after_forgejos_readme
             sample: true,
         },
     );
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.settle(&mut service);
     let engine = service.engine.as_ref().unwrap();
     assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
     let first = engine.domain.forges().rows[0].first.clone().unwrap();
     assert_eq!(first.state, domain::FirstState::Made { id: 1 });
     assert!(first.sample);
-    let head = forge.git.branch(b"work/hello", b"main").unwrap();
-    let object = forge.git.object(head).unwrap();
-    assert_eq!(object.tree.len(), 4);
-    assert_eq!(object.tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# hello\n");
+    // The plan commits its files in order, each with its "Add" message, after the forge's README (skein's).
     assert_eq!(
-        object.tree.get(temper_forge_setup::SAMPLE_HELLO_PATH).unwrap().as_ref(),
-        temper_forge_setup::SAMPLE_HELLO
+        create_files(&player, b"work", b"hello").as_slice(),
+        &[
+            (Box::from(temper_forge_setup::SAMPLE_HELLO_PATH), Box::from(temper_forge_setup::SAMPLE_HELLO)),
+            (Box::from(temper_forge_setup::SAMPLE_TEST_PATH), Box::from(temper_forge_setup::SAMPLE_TEST)),
+            (Box::from(temper_forge_setup::STARTER_PATH), temper_forge_setup::sample_workflow(b"temper-host").unwrap()),
+        ]
     );
-    assert_eq!(
-        object.tree.get(temper_forge_setup::SAMPLE_TEST_PATH).unwrap().as_ref(),
-        temper_forge_setup::SAMPLE_TEST
-    );
-    assert_eq!(
-        object.tree.get(temper_forge_setup::STARTER_PATH).unwrap().as_ref(),
-        temper_forge_setup::sample_workflow(b"temper-host").unwrap().as_ref()
-    );
-    assert!(object.tree.get(b"src/main.rs".as_slice()).is_none());
-    let mut commit = head;
-    for message in [b"Add .forgejo/workflows/ci.yml".as_slice(), b"Add test.sh", b"Add hello"] {
-        let object = forge.git.object(commit).unwrap();
-        assert_eq!(object.message.as_ref(), message);
-        assert_eq!(object.author.as_ref().unwrap().name.as_ref(), b"temper");
-        assert_eq!(object.author, object.committer);
-        commit = object.parent.unwrap();
-    }
-    let readme = forge.git.object(commit).unwrap();
-    assert_eq!(readme.tree.len(), 1);
-    assert_eq!(readme.tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# hello\n");
 }
 
 #[test]
 fn playground_takes_precedence_over_sample_in_create() {
-    let mut forge = Forge::new(false);
-    let mut service = configured(&forge);
+    let mut service = configured();
     ask_first(
         &mut service,
         91,
@@ -609,23 +683,20 @@ fn playground_takes_precedence_over_sample_in_create() {
             sample: true,
         },
     );
-    forge.settle(&mut service);
+    let mut player = Player::new();
+    player.settle(&mut service);
     let engine = service.engine.as_ref().unwrap();
     assert!(connected(engine), "{:?}", engine.domain.forge_connection(1));
-    let head = forge.git.branch(b"playground/widget", b"main").unwrap();
-    let object = forge.git.object(head).unwrap();
-    assert_eq!(object.tree.len(), 3);
-    assert_eq!(object.tree.get(b"README.md".as_slice()).unwrap().as_ref(), b"# widget\n");
     assert_eq!(
-        object.tree.get(temper_forge_setup::STARTER_PATH).unwrap().as_ref(),
-        temper_forge_setup::starter_workflow(b"temper-host").unwrap().as_ref()
+        create_files(&player, b"playground", b"widget").as_slice(),
+        &[
+            (
+                Box::from(temper_forge_setup::STARTER_PATH),
+                temper_forge_setup::starter_workflow(b"temper-host").unwrap()
+            ),
+            (Box::from(temper_forge_setup::PLAYGROUND_PATH), Box::from(temper_forge_setup::PLAYGROUND_MAIN)),
+        ]
     );
-    assert_eq!(
-        object.tree.get(temper_forge_setup::PLAYGROUND_PATH).unwrap().as_ref(),
-        temper_forge_setup::PLAYGROUND_MAIN
-    );
-    assert!(object.tree.get(temper_forge_setup::SAMPLE_HELLO_PATH).is_none());
-    assert!(object.tree.get(temper_forge_setup::SAMPLE_TEST_PATH).is_none());
 }
 
 #[path = "setup_making.rs"]
@@ -644,27 +715,22 @@ fn deferred_setups_connect_without_create_or_a_first_repository() {
             },
         ),
     ] {
-        let mut forge = Forge::new(false);
-        let mut service = configured(&forge);
+        let mut service = configured();
         let mut record = runtime_record(domain::Kind::Forgejo, domain::Mode::Owned);
         record.number = 1;
         let engine = service.engine.as_mut().unwrap();
         engine.step(root::Event::Forge(Box::new(domain::Event::Restore { record: domain::Stored::Forge(record) })));
         {
             ask_first(&mut service, 91, first.clone());
-            forge.settle(&mut service);
+            let mut player = Player::new();
+            player.settle(&mut service);
             let engine = service.engine.as_ref().unwrap();
             let row = engine.domain.forges().rows[0].clone();
             assert!(connected(engine));
             assert_eq!(row.first, None);
             assert_eq!(row.starts_with, starts_with);
             assert!(engine.setup.runs.is_empty());
-            for line in forge.requests.as_slice() {
-                assert!(
-                    !line.starts_with(b"POST /api/v1/orgs") && !line.starts_with(b"GET /api/v1/orgs/"),
-                    "no Create: {line:?}"
-                );
-            }
+            assert!(player.created().is_empty(), "no Create: {:?}", player.plans);
         }
     }
 }
@@ -864,7 +930,7 @@ fn start_owned(service: &mut crate::Service, forge: &Forge) {
     let mut out = Queue::with_capacity(3);
     engine.box_link.read(b"started 1\n", &mut out);
     crate::route::box_link::drain(engine, &mut out);
-    keep_access(&mut engine.store, forge);
+    keep_access_on(&mut engine.store, forge);
     let read = service.take_handover_read().expect("owned box handover");
     service.handover_read(1, read.run, Ok(Some(Secret::new(b"test-admin".as_slice().into()))));
 }

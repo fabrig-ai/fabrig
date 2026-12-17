@@ -307,6 +307,13 @@ pub enum Request {
         failure: host::Preparation,
         detail: Box<[u8]>,
     },
+    /// A repository's copy from its base failed and the repository was cloned instead: the
+    /// operator's note (domain/worker/checkouts-prepare.md, 1.1).
+    CopyFailed {
+        run: Token,
+        attempt: Token,
+        detail: Box<[u8]>,
+    },
     /// A results file was absent or malformed; content-free diagnostic.
     ResultsIgnored {
         owner: Token,

@@ -798,6 +798,9 @@ fn job_reason(answer: &host::JobEnding) -> Box<[u8]> {
 pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut checkout::Spec) -> bool {
     let Some(hosting) = domain.host.hosting(owner) else { return false };
     let Some(job) = domain.job_specs.get(&(hosting.run, hosting.attempt)) else { return false };
+    let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
+    // Only a close job's repository is copied from its base, as a run's is (domain/worker/jobs.md, 2, kind 4).
+    spec.bases = kind == JobKind(4);
     if let Some(own) = &job.own {
         let repository = spec.repositories.first_mut().expect("a built-in job has one repository");
         repository.start = match own {
@@ -823,7 +826,6 @@ pub(crate) fn checkout_spec(domain: &Domain, owner: Token, spec: &mut checkout::
         let repository = spec.repositories.first_mut().expect("a land job has one repository");
         repository.start = checkout::Start::Land;
     }
-    let kind = domain.job_evidence.get(&(hosting.run, hosting.attempt)).expect("job evidence").kind;
     let [repo] = spec.repositories.as_ref() else { return false };
     kind == JobKind(3) && repo.landing.is_none() && is_merge(&repo.start)
 }

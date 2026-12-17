@@ -1278,18 +1278,20 @@ fn the_engine_declares_the_close_kind_where_its_tasks_child_holds_it() {
     let finish = limits::finish_bound();
     let head = limits::head_bound();
     let land = limits::land_bound();
+    // The warm kind's bound (4,096 and 512) fits each of these (temper/docs/design/domain/forge/warm-jobs.md, 3).
+    let warm = limits::warm_bound();
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land, warm]);
     jig.core.tasks.spec_bytes = bound.spec - 1;
-    assert_eq!(limits::jobs(&jig).as_ref(), [merge, finish, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [merge, finish, head, warm]);
     jig.core.tasks.spec_bytes = bound.spec;
     jig.core.tasks.result_bytes = result - 1;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, head, warm]);
     jig.core.tasks.result_bytes = bound.result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [merge, head]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [merge, head, warm]);
     jig.core.tasks.result_bytes = result;
-    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land]);
+    assert_eq!(limits::jobs(&jig).as_ref(), [prepare, merge, bound, finish, head, land, warm]);
 }
 
 /// temper/docs/design/domain/worker/jobs.md.

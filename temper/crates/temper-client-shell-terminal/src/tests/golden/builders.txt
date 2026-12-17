@@ -28,6 +28,7 @@ local 2 places · no runs · in the box Down
 [19] Places for local: 2 (enter sends)
 [-] Change (disabled)
 w1 4 places · no runs · digest abababab… Down since 00:00
+o/r at 1a1a1a1a · failed at 0f0f0f0f 00:00: hook `.temper/hooks/warm`: ran past its 3600 s
 [20] Places for w1: 4 (enter sends)
 [-] Change (disabled)
 [21] Remove

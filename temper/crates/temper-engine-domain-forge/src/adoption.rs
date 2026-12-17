@@ -1382,7 +1382,19 @@ fn finish_adoption(
     }
     stored.contexts = contexts.into_boxed();
     let prior = d.repository(row.provider);
+    let watch_changed = match prior {
+        Some(prior) => prior.landing != stored.landing || prior.project != stored.project,
+        None => true,
+    };
+    if watch_changed && let Err(error) = crate::domain::admission::adoption(d, &env.limits, &stored) {
+        adopted(d, out, owner, Err(error));
+        return;
+    }
     let changed = prior != Some(&stored);
+    let branch_changed = match prior {
+        Some(prior) => prior.landing != stored.landing,
+        None => false,
+    };
     let replaced = owning_project(prior);
     if changed || row.role != Role::Context {
         let was_home = match d.repository(row.provider) {
@@ -1396,8 +1408,11 @@ fn finish_adoption(
             crate::repository_revision::provisional(d, row.provider, owner);
         }
         let project = stored.project;
+        if branch_changed {
+            crate::domain::warm::retarget(d, row.provider);
+        }
         d.repositories.insert(row.provider, Box::new(stored.clone())).expect("adoption capacity checked");
-        d.tier_ops.dirty |= !crate::tiers::configured_all(d, row.provider).is_empty();
+        d.tier_ops.dirty |= watch_changed;
         emit(out, Request::Save { read_afresh: None, release: None, record: Stored::Repository(stored) });
         if changed {
             mark_projects(replaced, project, out);
@@ -1527,6 +1542,7 @@ pub(crate) fn release(d: &mut Domain, env: &Env<Limits>, project: u32, out: &mut
                 Request::Save { read_afresh: None, release: None, record: Stored::Repository(row.as_ref().clone()) },
             );
             if let Some(inherited) = transferred {
+                d.tier_ops.dirty = true;
                 mark_projects(Some(project), inherited, out);
             }
             crate::domain::release::first_write(d);

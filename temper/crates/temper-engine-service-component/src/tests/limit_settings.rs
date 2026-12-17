@@ -59,6 +59,7 @@ fn opening(inputs: &LimitInputs, kept: Option<jig_protocol_store::Stores>) -> St
         secrets: skein_kv::Store::memory(&limits.secrets),
     });
     store.host.component = jig_protocol_store::Store::over(&checked, application, &[], kept);
+    store.prepared_schemas(fixtures::prepared_schemas());
     store.host.ask(jig_protocol_store::Request::Open {
         purpose: jig_protocol_store::Purpose::Serve,
         owner: Token::new(1),
@@ -186,7 +187,7 @@ fn repository(number: u32) -> forge::Stored {
     })
 }
 fn prepared(input: &LimitInputs, resolved: &crate::limit_settings::Resolved) -> crate::Service {
-    let start = startup::checked_start_with_resolved(
+    let mut start = startup::checked_start_with_resolved(
         &input.document,
         &input.directories,
         &input.files,
@@ -199,6 +200,7 @@ fn prepared(input: &LimitInputs, resolved: &crate::limit_settings::Resolved) -> 
     )
     .unwrap();
     assert_eq!(start.engine.store_limits, Some(resolved.store));
+    start.engine.schemas = fixtures::prepared_schemas();
     crate::Service::prepared(start.engine, &input.seeds, None, start.forges, start.io, None, None).unwrap()
 }
 

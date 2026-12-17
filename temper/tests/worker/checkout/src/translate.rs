@@ -11,6 +11,7 @@ use temper_fake_git::merge_kept;
 pub use temper_fake_git::tree::{links, mark_link};
 use temper_worker_domain_checkout::{
     FinishHook,
+    bases::Copies,
     git::{self as git_limits, Commit, Done, Fault, Missing, Op, Place, Trees},
     goal_plan::{Compare, Compared, Entry, Scan},
 };
@@ -75,6 +76,7 @@ pub fn workspace(op: &Op) -> Option<Token> {
         Op::Store { .. } | Op::Base { .. } => None,
         Op::Keep { workspace, .. } | Op::Make { workspace, .. } => Some(*workspace),
         Op::Clone { at, .. }
+        | Op::CopyBase { at, .. }
         | Op::Reds { at, .. }
         | Op::Reset { at, .. }
         | Op::Pack { at, .. }
@@ -85,7 +87,6 @@ pub fn workspace(op: &Op) -> Option<Token> {
         | Op::CheckOut { at, .. }
         | Op::Replay { at, .. }
         | Op::FinishHook { at, .. }
-        | Op::Look { at, .. }
         | Op::DiffPaths { at, .. }
         | Op::Tracked { at, .. }
         | Op::Message { at, .. }
@@ -130,9 +131,9 @@ pub fn identity(op: &Op) -> Option<u32> {
         | Op::Pack { .. }
         | Op::Point { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
@@ -171,13 +172,13 @@ pub fn remote(op: &Op) -> Option<&[u8]> {
         | Op::Pack { .. }
         | Op::Point { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::CheckOut { .. }
         | Op::Contents { .. }
         | Op::Replay { .. }
         | Op::Merge { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }
@@ -292,12 +293,6 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
             Done::Succeeded
         }
-        Op::Look { at, remote, store: _ } => {
-            let directory = path(&at);
-            Done::Looked {
-                holds: disk.content(&[directory.as_slice(), b"/.git/temper-remote"].concat()) == Some(remote.as_ref()),
-            }
-        }
         Op::Store { store, aside, remote, .. } => {
             if let Some(aside) = aside {
                 disk.remove(&store_path(aside));
@@ -311,13 +306,11 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
             Done::Succeeded
         }
+        Op::CopyBase { at, remote, store, head, by: Copies::Clone | Copies::Bytes } => {
+            bases::copy_workspace(disk, &at, &remote, store, head)
+        }
         Op::Clone { at, remote, store } => {
-            assert!(disk.exists(&dir(at.workspace)), "a workspace made before its clone");
-            let format = git::object_format(disk, &store_path(store));
-            git::init_with_format(disk, &path(&at), false, format);
-            let alternate = format!("../../../../../stores/{}/objects\n", store.raw());
-            disk.write(&[path(&at).as_slice(), b"/.git/objects/info/alternates"].concat(), alternate.as_bytes());
-            disk.write(&[path(&at).as_slice(), b"/.git/temper-remote"].concat(), &remote);
+            init_workspace_repository(disk, &at, &remote, store);
             Done::Succeeded
         }
         Op::Fetch { at, store, remote, want, into, identity: _, account: _ } => {
@@ -351,11 +344,22 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
                 Err(fault) => failed(&fault),
             }
         }
-        Op::CheckOut { at, commit, .. } => {
+        Op::CheckOut { at, commit, clean, keep_ignored, copied_index, .. } => {
             assert_cloned(disk, &at);
-            let checked_out = git::check_out(forge, disk, &path(&at), fake(commit));
-            checked_out.expect("a checkout is of a commit fetched into the repository");
-            machine::add_pack(disk, &[path(&at).as_slice(), b"/.git"].concat());
+            assert!(!copied_index || (clean && keep_ignored), "a copied index is refreshed after a clean checkout");
+            let repository = path(&at);
+            let git = [repository.as_slice(), b"/.git"].concat();
+            if clean && keep_ignored {
+                let previous = local_head(disk, &at, b"temper-head").map(fake);
+                let done = bases::check_out_workspace(forge, disk, &repository, fake(commit), previous, copied_index);
+                if done != Done::Succeeded {
+                    return done;
+                }
+            } else {
+                git::check_out(forge, disk, &repository, fake(commit))
+                    .expect("a checkout is of a commit fetched into the repository");
+            }
+            machine::add_pack(disk, &git);
             Done::Succeeded
         }
         Op::Commit { at, mut parent, mut merging, mut always, title, body, identity: _, snapshot, .. } => {
@@ -556,6 +560,16 @@ fn perform_unchecked(forge: &mut impl temper_fake_git::counts::Remote, disk: &mu
             }
         }
     }
+}
+
+fn init_workspace_repository(disk: &mut Checkout, at: &Place, remote: &[u8], store: Token) {
+    assert!(disk.exists(&dir(at.workspace)), "a workspace made before its repository");
+    let at = path(at);
+    let format = git::object_format(disk, &store_path(store));
+    git::init_with_format(disk, &at, false, format);
+    let alternate = format!("../../../../../stores/{}/objects\n", store.raw());
+    disk.write(&[at.as_slice(), b"/.git/objects/info/alternates"].concat(), alternate.as_bytes());
+    disk.write(&[at.as_slice(), b"/.git/temper-remote"].concat(), remote);
 }
 
 // Supplied ids in this model name fetched commits' trees. It has no

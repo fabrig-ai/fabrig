@@ -1,6 +1,10 @@
 //! UI storage and full pages measured on the counting allocator.
-use skein_heap::Meter;
+use skein_heap::{Meter, Span};
 use skein_lib::Queue;
+use skein_ui::phrases::{
+    Form, HoleKind, HoleShape, Language, Phrase, PhraseId, PhraseLimits, PhraseShape, Phrasebook, PluralClass,
+    PluralRule, Segment, SpanUnit, WallFormat,
+};
 use skein_ui::scene::{Anchor, Point, Scene};
 use skein_ui::{Builder, Limits, Node, Owner, Patch, Role, SlotRef, Style, View, markdown};
 use skein_ui_tests::full_page;
@@ -145,4 +149,63 @@ fn a_view_reserves_its_splice_room_once() {
         let splice = u64::from(limits.nodes) * u64::try_from(size_of::<Node>()).expect("node size fits");
         assert!(peak < splice, "view build {shown} reservation with slots: {peak} < {splice}");
     }
+}
+
+fn phrase_id(number: u16) -> PhraseId {
+    PhraseId { owner: Owner { number: 1 }, number }
+}
+
+fn phrase_language(count: u16, text: &[u8]) -> Language {
+    let phrases = (0..count)
+        .map(|number| Phrase {
+            id: phrase_id(number),
+            forms: Box::new([PluralClass::One, PluralClass::Other].map(|class| Form {
+                class,
+                segments: Box::new([
+                    Segment::Hole { index: 0, kind: HoleKind::Number },
+                    Segment::Text(text.into()),
+                    Segment::Hole { index: 1, kind: HoleKind::Name },
+                    Segment::Hole { index: 2, kind: HoleKind::Reference },
+                ]),
+            })),
+        })
+        .collect();
+    Language { plural: PluralRule::English, span_unit: SpanUnit::Seconds, wall: WallFormat::Clock, phrases }
+}
+
+fn phrasebook_clone_allocations(count: u16) -> u64 {
+    let shapes = (0..count)
+        .map(|number| PhraseShape {
+            id: phrase_id(number),
+            holes: Box::new([
+                HoleShape { kind: HoleKind::Number, bytes: 0 },
+                HoleShape { kind: HoleKind::Name, bytes: 8 },
+                HoleShape { kind: HoleKind::Reference, bytes: 8 },
+            ]),
+            plural: Some(0),
+        })
+        .collect();
+    let limits = PhraseLimits {
+        languages: 2,
+        phrases: u32::from(count),
+        holes: 3,
+        segments: 16 * u32::from(count),
+        text_bytes: 12 * u32::from(count),
+        hole_bytes: 8,
+    };
+    let languages = Box::new([phrase_language(count, b" by "), phrase_language(count, b": ")]);
+    let book = Phrasebook::load(shapes, languages, &limits).expect("both languages fill the book's limits");
+    let copy_span = Span::start();
+    let copy = book.clone();
+    let allocations = copy_span.made();
+    assert_eq!(copy.capacity(phrase_id(count - 1)), Some(40));
+    allocations
+}
+
+#[test]
+fn a_phrasebook_clone_allocates_a_fixed_handful_of_blocks() {
+    let small = phrasebook_clone_allocations(8);
+    let large = phrasebook_clone_allocations(512);
+    assert_eq!(small, large, "allocations for 8 and 512 phrases");
+    assert!(large <= 12, "a phrasebook copies at most twelve blocks: {large}");
 }

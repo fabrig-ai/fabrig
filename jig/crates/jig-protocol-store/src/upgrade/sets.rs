@@ -1,7 +1,7 @@
 //! Static owner data handed in by the shell (protocol/store/records.md, 3, and protocol/store/opening-owners.md, 1).
 use alloc::boxed::Box;
 use skein_codec::schema::{self, Schema};
-use skein_lib::{List, Set};
+use skein_lib::List;
 
 /// Whose levels the format row keeps, upstream first.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -97,23 +97,13 @@ impl OwnerSets {
     /// The shell can retain the result for `Store::prepared_schemas` (protocol/store/opening-owners.md, 1).
     #[must_use]
     pub fn prepare(&self) -> Box<[Schema]> {
-        let mut seen = Set::with_capacity(u32::MAX);
-        let mut prepared = List::uncapped();
+        let mut texts = List::uncapped();
         for set in self.sets {
             for family in set.families {
-                prepare_text(family.current, &mut seen, &mut prepared);
+                texts.push(family.current).expect("the binary's texts fit a u32 count");
             }
         }
-        prepared.into_boxed()
-    }
-}
-
-fn prepare_text(text: &'static str, seen: &mut Set<&'static str>, prepared: &mut List<Schema>) {
-    if !seen.insert(text).expect("the binary's distinct texts fit a u32 count") {
-        return;
-    }
-    if let Ok(schema) = schema::parse(text.as_bytes()) {
-        prepared.push(schema).expect("no more schemas than distinct texts");
+        schema::prepare(texts.as_slice())
     }
 }
 

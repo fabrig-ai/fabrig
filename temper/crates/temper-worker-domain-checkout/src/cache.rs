@@ -5,19 +5,17 @@
 //! held by one hold at a time, or idle. A prepare finds its workstream's
 //! workspace, if the cache has one that no hold holds; otherwise it takes a
 //! new one while there is room, and then evicts the least recently used idle
-//! workspace, made again, empty, unless workspace reuse is enabled and it can
-//! keep its clone. With reuse enabled and no saved start, a new workspace
-//! first looks at each repository on disk, which may survive a restart.
-//! A workspace is never removed from the cache once made:
-//! eviction gives it to another workstream,
+//! workspace, made again, empty. A workspace is never removed from the cache
+//! once made: eviction gives its slot to another workstream,
 //! so the cache holds at most `Limits::workspaces`, and a prepare that finds
 //! them all held is refused.
 //!
-//! Nothing local is authoritative: a workspace is reused for its own
-//! workstream, or kept across eviction with reuse enabled, only when it holds
-//! exactly the repositories the spec names (each by its directory and remote),
-//! all cloned; a prepare then fetches
-//! and checks each out afresh. Otherwise what it holds is not known (it is
+//! An ordinary cached workspace can be reused only by its own workstream,
+//! and only if it holds exactly the repositories the spec names (each by
+//! its directory and remote), all cloned. A prepare then fetches and
+//! checks each out afresh. Kept or held marks allow a cut run to take up
+//! its own workspace (domain/worker/checkouts.md, 26).
+//! When what the workspace holds is not known (it is
 //! being built, or an operation on it broke, ran out of time or was cancelled,
 //! so git may have left it damaged), and the next prepare makes it again,
 //! empty. A failure that leaves the disk as it was (the forge unreachable, or
@@ -80,6 +78,12 @@ pub struct Store {
     fetches: u32,
     base: Option<Base>,
     updating: bool,
+    /// Copies of the base in flight (domain/worker/bases.md, 4.1).
+    copies: u32,
+    /// The update whose move of the base waits or runs.
+    mover: Option<Id<Hold>>,
+    /// Holds whose copy of the base waits for that move.
+    copiers: Queue<Id<Hold>>,
 }
 
 /// The base placed beside this store (domain/worker/bases.md, section 2).
@@ -102,6 +106,17 @@ enum Making {
         owner: Id<Hold>,
     },
     Made,
+}
+
+/// How a copy of a base goes when it is asked (domain/worker/bases.md, 4.1).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Copying {
+    /// The repository has no base.
+    Without,
+    /// An update's move of the base waits or runs: the copy waits for it.
+    Wait,
+    /// The base in place, to copy.
+    Base(Base),
 }
 
 pub(crate) enum Claim {
@@ -149,7 +164,6 @@ pub(crate) struct Cache {
     /// Releases so far, which order the idle workspaces.
     releases: u64,
     next_token: u64,
-    reuse: bool,
     stores: Slab<Store>,
     updates: u32,
 }
@@ -247,18 +261,9 @@ impl Cache {
             idle: Map::with_capacity(workspaces),
             releases: 0,
             next_token: 0,
-            reuse: false,
             stores: Slab::with_capacity(stores),
             updates: 0,
         }
-    }
-
-    pub(crate) fn reuse_workspaces(&mut self) {
-        self.reuse = true;
-    }
-
-    pub(crate) const fn reuses_workspaces(&self) -> bool {
-        self.reuse
     }
 
     pub(crate) fn keep(&mut self, id: Id<Workspace>, mark: crate::git::Kept) {
@@ -376,11 +381,54 @@ impl Cache {
         Ok(Borrowed { store, token: entry.token })
     }
 
-    pub(crate) fn end_update(&mut self, store: Id<Store>) {
+    /// The copies that waited for the update's move, if it had one waiting or running.
+    pub(crate) fn end_update(&mut self, store: Id<Store>) -> Queue<Id<Hold>> {
         let entry = self.stores.get_mut(store).expect("the update borrows its store");
         assert!(entry.updating, "only one update can end");
         entry.updating = false;
+        entry.mover = None;
+        let copiers = mem::replace(&mut entry.copiers, Queue::uncapped());
         self.updates = self.updates.checked_sub(1).expect("an update returns its place once");
+        copiers
+    }
+
+    /// The update `id` moves the base of `store`: true if copies in flight make its move wait.
+    pub(crate) fn want_move(&mut self, store: Id<Store>, id: Id<Hold>) -> bool {
+        let entry = self.stores.get_mut(store).expect("the update borrows its store");
+        entry.mover = Some(id);
+        entry.copies > 0
+    }
+
+    /// The update's moves have ended: the copies that waited for them.
+    pub(crate) fn end_move(&mut self, store: Id<Store>) -> Queue<Id<Hold>> {
+        let entry = self.stores.get_mut(store).expect("the update borrows its store");
+        entry.mover = None;
+        mem::replace(&mut entry.copiers, Queue::uncapped())
+    }
+
+    /// How a copy of the base of `store` goes, asked now.
+    pub(crate) fn copying(&self, store: Id<Store>) -> Copying {
+        let entry = self.stores.get(store).expect("a hold borrows its store");
+        match entry.base {
+            None => Copying::Without,
+            Some(_) if entry.mover.is_some() => Copying::Wait,
+            Some(base) => Copying::Base(base),
+        }
+    }
+
+    pub(crate) fn wait_copy(&mut self, store: Id<Store>, hold: Id<Hold>) {
+        self.stores.get_mut(store).expect("a hold borrows its store").copiers.push(hold);
+    }
+
+    pub(crate) fn unwait_copy(&mut self, store: Id<Store>, hold: Id<Hold>) {
+        unqueue(&mut self.stores.get_mut(store).expect("a hold borrows its store").copiers, hold);
+    }
+
+    /// A copy ended: the update to resume if its move waited for the last one.
+    pub(crate) fn end_copy(&mut self, store: Id<Store>) -> Option<Id<Hold>> {
+        let entry = self.stores.get_mut(store).expect("a hold borrows its store");
+        entry.copies = entry.copies.checked_sub(1).expect("a copy ends once");
+        if entry.copies == 0 { entry.mover } else { None }
     }
 
     pub(crate) fn base(&self, store: Id<Store>) -> Option<Base> {
@@ -493,6 +541,9 @@ impl Cache {
                 fetches: 0,
                 base: None,
                 updating: false,
+                copies: 0,
+                mover: None,
+                copiers: Queue::uncapped(),
             })
             .expect("new remote room")
     }
@@ -700,19 +751,7 @@ impl Cache {
             let id = self.workspaces.insert(workspace).expect("checked for room above");
             let made = self.keys.insert(key, id).expect("a key for each workspace");
             assert!(made.is_none(), "a workstream has one workspace");
-            return Ok((
-                id,
-                if self.reuse
-                    && !files
-                    && !repositories.is_empty()
-                    && !has_copy(repositories)
-                    && !starts_saved(repositories)
-                {
-                    Cached::Looking
-                } else {
-                    Cached::New
-                },
-            ));
+            return Ok((id, Cached::New));
         }
         let Some((since, evicted)) = self.idle.first() else {
             return Err(Refusal::Full);
@@ -723,21 +762,12 @@ impl Cache {
         let workspace = self.workspaces.get_mut(id).expect("an idle workspace is of the cache");
         let gone = self.keys.remove(&*workspace.key);
         assert!(gone == Some(id), "a workspace is keyed by its workstream");
-        let kept = workspace.kept.is_none()
-            && workspace.documents.is_none()
-            && !workspace.files
-            && !files
-            && !repositories.is_empty()
-            && self.reuse
-            && !has_copy(repositories)
-            && !starts_saved(repositories)
-            && holds_exactly(&workspace.disk, repositories);
-        let disk = if kept { mem::replace(&mut workspace.disk, Disk::Unknown) } else { Disk::Unknown };
         *workspace = Workspace {
             key: copy_of(&key),
             token: workspace.token,
+            // Consume an evicted workspace's mark before making it again.
             kept: workspace.kept.take(),
-            disk,
+            disk: Disk::Unknown,
             used: Use::Held,
             borrowing: Box::new([]),
             documents: None,
@@ -745,17 +775,28 @@ impl Cache {
         };
         let made = self.keys.insert(key, id).expect("room for the key of the workspace evicted");
         assert!(made.is_none(), "a workstream has one workspace");
-        Ok((id, if kept { Cached::Kept } else { Cached::Evicted }))
+        Ok((id, Cached::Evicted))
     }
 
     /// The workspace `id` holds `repositories`, each cloned.
-    pub(crate) fn cloned(&mut self, id: Id<Workspace>, repositories: &[Repository], stores: &[Borrowed]) {
+    pub(crate) fn cloned(
+        &mut self,
+        id: Id<Workspace>,
+        repositories: &[Repository],
+        stores: &[Borrowed],
+        copied: &Map<u32, u32>,
+    ) {
         let workspace = self.workspaces.get_mut(id).expect("a hold's workspace is of the cache");
         let mut cloned = List::with_capacity(count(repositories.len()));
-        for (repository, borrowed) in repositories.iter().zip(stores) {
-            let pack_operations = match workspace.disk.repository(&repository.name) {
-                Some(clone) if clone.remote == repository.remote => clone.pack_operations,
-                Some(_) | None => 0,
+        for (place, (repository, borrowed)) in repositories.iter().zip(stores).enumerate() {
+            // A copy starts at its base's count (domain/worker/checkouts.md, section 4).
+            let pack_operations = if let Some(base) = copied.get(&count(place)) {
+                *base
+            } else {
+                match workspace.disk.repository(&repository.name) {
+                    Some(clone) if clone.remote == repository.remote => clone.pack_operations,
+                    Some(_) | None => 0,
+                }
             };
             cloned
                 .push(Cloned {
@@ -807,6 +848,10 @@ impl Cache {
                     clone.pack_operations = clone.pack_operations.saturating_add(1);
                 }
             }
+            Op::CopyBase { store, .. } => {
+                let entry = self.stores.get_mut(store_id(stores, *store)).expect("the hold borrows its store");
+                entry.copies = entry.copies.checked_add(1).expect("a copy is asked once for each hold");
+            }
             Op::Pack { at, store } => {
                 if let Some(store) = store {
                     self.reset_fetches(store_id(stores, *store));
@@ -820,7 +865,6 @@ impl Cache {
             | Op::Reds { .. }
             | Op::Make { .. }
             | Op::Store { .. }
-            | Op::Look { .. }
             | Op::Clone { .. }
             | Op::Point { .. }
             | Op::Create { .. }

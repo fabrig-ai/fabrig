@@ -2793,6 +2793,7 @@ fn home_domain(name: &str) -> Domain {
                     | w::Watch::Offers
                     | w::Watch::Chats(_)
                     | w::Watch::Copy(_)
+                    | w::Watch::Bases
                     | w::Watch::Findings(_) => {
                         continue;
                     }

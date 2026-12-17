@@ -91,6 +91,16 @@
   - **memory:** each owner's suite depends on `skein-codec-memory`
     (`skein/testing/skein-codec-memory`), with its counting allocator
     installed, so that a change to the harness reruns exactly its users.
+    Where the owner's suite reaches packages the check doesn't read, the
+    check sits in a package of its inputs alone, as temper's does
+    (`temper/docs/design/testing/README.md`, 5): its dependencies are the
+    generator and the runtime, this harness and the counting allocator,
+    the exports it reads, and each package holding a text it checks or
+    generating a codec it decodes. The gate runs the packages a change
+    touches and their direct dependents (`tools/pre-pr/design.md`, 3), so
+    a package that reads a text only through another's export is named
+    directly, and such a check runs when one of its inputs changes and on
+    no other change.
     This harness holds
     the choice of limits under the test's cap, the largest clamp
     `Limits::at_most` (`README.md`, section 4) fits under it, the family

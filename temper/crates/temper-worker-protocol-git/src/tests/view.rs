@@ -128,6 +128,7 @@ fn checkout_copies_in_chunks_by_rename_and_removes_absent_merge_state() {
         &mut s,
         git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: at(),
             commit: fixtures::COMMIT,
             clean: false,
@@ -287,6 +288,7 @@ fn a_failed_checkout_writes_no_view() {
         &mut s,
         git::Op::CheckOut {
             keep_ignored: false,
+            copied_index: false,
             at: at(),
             commit: fixtures::COMMIT,
             clean: true,

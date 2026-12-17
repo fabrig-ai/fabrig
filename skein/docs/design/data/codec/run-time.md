@@ -220,6 +220,46 @@ variant's.
   overflows. So a holder of another layout's text bounds that layout's
   values by its own limits: a field the text lacks counts nothing.
 
+### 1.4 Prepared once
+
+```rust
+pub fn prepare(texts: &[&str]) -> Box<[Schema]>;   // each distinct text parsed once, in the order given
+pub fn prepared<'a>(schemas: &'a [Schema], text: &[u8]) -> Option<&'a Schema>; // the one whose text is `text`
+impl Schema {
+    pub fn family_fingerprint(&self) -> Fingerprint; // `fingerprints().family()` (fingerprints.md, 1)
+}
+```
+
+- **A binary's constant texts, parsed once a process.** A holder that
+  reads the same texts many times (a shell starting a service, a test
+  kit building one per test) calls `prepare` once and keeps what it
+  returns, immutable, for its process; whatever reads a text then takes,
+  through `prepared`, the schema whose whole text equals that text byte
+  for byte, and parses a text none equals, as it would with none. Step
+  code holds no static (`skein/docs/foundation/programming-model.md`,
+  10.3): the holder is a shell or a test kit, and step code is handed
+  the schemas.
+- **What a text alone fixes, and nothing else.** A prepared schema is
+  its text's parse and its family fingerprint, computed once by
+  `prepare` and kept with it; `family_fingerprint` answers the kept one,
+  and computes it, as `fingerprints().family()` does, for a schema
+  `parse` made. A copy keeps it. A prepared schema holds no verdict of a
+  reader's, no limit and no other text, so every check a reader makes
+  over it runs as over a parse of its own and answers the same.
+- **Left out, not refused:** `prepare` leaves out a text that does not
+  parse and a repeat of one it holds, so a reader meets a malformed text
+  as its own parse does, refused at the same line with the same message
+  (1, *Refusals as before*).
+- **Matched by whole text,** never by family and version, so an altered
+  text never borrows another's tables or fingerprint. A slice holds each
+  text once, so `prepared` finds at most one.
+- **Tests,** step tests: `prepare` over texts with a repeat and one that
+  does not parse holds each other text once, in order; `prepared` finds
+  by whole text and misses a text one byte longer or one byte changed;
+  `family_fingerprint` equals `fingerprints().family()` for a prepared
+  schema, its copy and a parsed one, over every skein schema the
+  fingerprints' tests read (`fingerprints.md`, 1.3).
+
 ## 2. Generic values
 
 - **An index over the bytes.** A `Value` holds a record's bytes, moved

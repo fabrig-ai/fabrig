@@ -10,8 +10,19 @@ use temper_engine_service_vocabulary::store::OWNER_SETS;
 fn prepared_schemas_share_the_binary_texts_in_order() {
     let schemas = prepared_schemas();
     assert!(ptr::eq(schemas, prepared_schemas()), "opens share one schema slice");
-    let expected = OWNER_SETS.prepare();
-    assert!(schemas.iter().map(Schema::text).eq(expected.iter().map(Schema::text)));
+    let mut expected = Vec::new();
+    let texts = OWNER_SETS
+        .sets
+        .iter()
+        .flat_map(|set| set.families.iter().map(|family| family.current))
+        .chain(jig_protocol_worker_wire::TEXTS)
+        .chain([temper_protocol_worker_wire::wire::TEXT]);
+    for text in texts.map(str::as_bytes) {
+        if !expected.contains(&text) {
+            expected.push(text);
+        }
+    }
+    assert!(schemas.iter().map(Schema::text).eq(expected), "owner and wire texts in first-seen order");
 }
 
 fn assert_parameters(expected: &Parameters) {

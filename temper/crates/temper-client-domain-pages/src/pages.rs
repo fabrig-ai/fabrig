@@ -1897,7 +1897,9 @@ fn step_inner(
             Some(me) => me.deployment_role.is_some(),
             None => false,
         };
-    pages.builders.configure(role, &mut pages.next, out);
+    // Limits shares the deployment watch, but doesn't show worker bases.
+    let watch_bases = link == Link::Live && pages.address != Address::Limits;
+    pages.builders.configure(role, watch_bases, &mut pages.next, out);
     pages.told.configure(pages.told_open, pages.party, link, &mut pages.next, env.limits.forge, out);
     if let Some(page) = &mut pages.remembered {
         page.configure(accounts::current_me(client), &mut pages.next, out);
@@ -3611,7 +3613,7 @@ fn page_told(pages: &mut Pages, env: &Env<Limits>, client: &Client, told: Told, 
             || *handle == accounts::handle()
             || *handle == me_handle()
             || Some(*handle) == pages.accounts.deployment
-            || pages.builders.watches(*handle))
+            || pages.builders.watched(client, *handle, env.limits.forge))
     {
         return true;
     }

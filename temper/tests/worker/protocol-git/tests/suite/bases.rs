@@ -19,6 +19,11 @@ const ZERO: &[u8] = b"0000000000000000000000000000000000000000";
 const WHEN: u64 = 123;
 const CP: &[u8] = b"/bin/cp";
 const CP_FAILURE: &[u8] = b"cp: Operation not supported";
+const WORK: &[u8] = b"workspaces/7/specimen";
+const GITDIR: &[u8] = b"gitdirs/7/specimen";
+const WORKER_HEAD: &[u8] = b"gitdirs/7/specimen/HEAD";
+const VIEW_HEAD: &[u8] = b"workspaces/7/specimen/.git/HEAD";
+const VIEW_INDEX: &[u8] = b"workspaces/7/specimen/.git/index";
 
 type Tree = BTreeMap<Vec<u8>, Node>;
 
@@ -66,6 +71,10 @@ fn scenario(
     expected: Expected,
 ) -> Scenario {
     let op = git::Op::Base { at: bases::Place { base: BASE, git: None }, operation: Box::new(operation) };
+    git_scenario(op, invocations, expected)
+}
+
+fn git_scenario(op: git::Op, invocations: impl IntoIterator<Item = Invocation>, expected: Expected) -> Scenario {
     Scenario {
         identity: op.is_remote(),
         op,
@@ -400,6 +409,137 @@ fn base_copy_without_cp_returns_a_diagnostic_without_spawning_git() {
     assert_eq!(diagnostic.command(), Some(b"cp".as_slice()));
     assert_eq!(Some(diagnostic.output()), why);
     assert_eq!(outcome.spawns, 0);
+    world.shutdown();
+}
+
+fn workspace() -> git::Place {
+    git::Place { workspace: Token::new(7), repository: b"specimen".as_slice().into(), git: None }
+}
+
+const COPIED_OBJECTS: &[(&str, &[u8])] = &[
+    ("/objects/pack/pack-a.pack", b"pack"),
+    ("/objects/pack/pack-a.idx", b"pack index"),
+    ("/objects/pack/pack-a.promisor", b""),
+    ("/objects/01/loose", b"loose object"),
+];
+const BASE_INDEX: &[u8] = b"copied index";
+
+fn copy_base_disk() -> Tree {
+    let mut disk = rooted();
+    disk.extend(held_base("bases", HEX_ONE, WHEN));
+    for directory in ["/tree/.git", "/git/objects", "/git/objects/01", "/git/objects/info", "/git/objects/pack"] {
+        disk.insert(path("bases", directory), Node::Directory);
+    }
+    disk.insert(path("bases", "/tree/.git/config"), file(b"warm hook config"));
+    disk.insert(path("bases", "/git/index"), file(BASE_INDEX));
+    disk.insert(path("bases", "/git/objects/info/alternates"), file(b"../../../../stores/obsolete-store/objects\n"));
+    for (name, bytes) in COPIED_OBJECTS {
+        disk.insert(path("bases", &format!("/git{name}")), file(bytes));
+    }
+    for directory in [b"workspaces/7".as_slice(), WORK, b"gitdirs/7", GITDIR] {
+        disk.insert(directory.to_vec(), Node::Directory);
+    }
+    disk.insert(b"workspaces/7/specimen/stale".to_vec(), file(b"previous tree"));
+    disk.insert(b"gitdirs/7/specimen/stale".to_vec(), file(b"previous git directory"));
+    disk
+}
+
+#[test]
+fn copy_base_installs_the_tree_and_objects_before_detaching_head_and_building_the_view() {
+    let mut world = startup_with_cp(copy_base_disk(), 0, b"");
+    world.below.environments = Some(Vec::new());
+    let flag = b"--reflink=always";
+    let head = [HEX_ONE, b"\n"].concat();
+    let scenario = git_scenario(
+        git::Op::CopyBase { at: workspace(), remote: REMOTE.into(), store: BASE, head: ONE, by: bases::Copies::Clone },
+        [
+            Invocation::cp(CP, &[b"-a", flag, b"--", &path("bases", "/tree"), WORK], 0, b""),
+            git(b"rev-parse", b"sha1\n"),
+            git(b"init", b""),
+            Invocation::cp(
+                CP,
+                &[b"-a", flag, b"--", &path("bases", "/git/index"), &path("bases", "/git/objects"), GITDIR],
+                0,
+                b"",
+            ),
+            git(b"remote", b""),
+            git(b"update-ref", b"").writing(WORKER_HEAD, &head),
+            git(b"init", b""),
+        ],
+        success(),
+    );
+    let copied = run(&mut world, &scenario);
+    assert!(args(&world, 5).ends_with(&[b"update-ref", b"--no-deref", b"HEAD", HEX_ONE]));
+    expect_headers(&world, &[false; 7]);
+    expect_file(&copied.tree, b"workspaces/7/specimen/output", HEX_ONE);
+    expect_file(&copied.tree, WORKER_HEAD, &head);
+    expect_file(&copied.tree, fixtures::WORKER_INDEX, BASE_INDEX);
+    expect_file(&copied.tree, VIEW_HEAD, &head);
+    expect_file(&copied.tree, VIEW_INDEX, BASE_INDEX);
+    for (name, bytes) in COPIED_OBJECTS {
+        expect_file(&copied.tree, &option(GITDIR, name.as_bytes()), bytes);
+    }
+    let alternate = format!("../../../../stores/{}/objects\n", BASE.raw());
+    expect_file(&copied.tree, b"gitdirs/7/specimen/objects/info/alternates", alternate.as_bytes());
+    expect_file(
+        &copied.tree,
+        b"workspaces/7/specimen/.git/objects/info/alternates",
+        b"../../../../../gitdirs/7/specimen/objects\n",
+    );
+    for stale in
+        [b"workspaces/7/specimen/stale".as_slice(), b"gitdirs/7/specimen/stale", b"workspaces/7/specimen/.git/config"]
+    {
+        assert!(!copied.tree.contains_key(stale), "set aside {stale:?}");
+    }
+    world.shutdown();
+}
+
+#[test]
+fn copied_index_checkout_cleans_then_refreshes_before_publishing_the_view() {
+    let head = [HEX_TWO, b"\n"].concat();
+    let refreshed_index = b"index with refreshed stat";
+    let mut checkout = git_scenario(
+        git::Op::CheckOut {
+            at: workspace(),
+            commit: TWO,
+            clean: true,
+            keep_ignored: true,
+            copied_index: true,
+            identity: 1,
+            account: None,
+        },
+        [
+            git(b"checkout", b"").writing(WORKER_HEAD, &head),
+            git(b"clean", b""),
+            git(b"update-index", b"").writing(fixtures::WORKER_INDEX, refreshed_index),
+        ],
+        success(),
+    );
+    checkout.files = [
+        (b"workspaces/7".to_vec(), Node::Directory),
+        (WORK.to_vec(), Node::Directory),
+        (b"gitdirs/7".to_vec(), Node::Directory),
+        (GITDIR.to_vec(), Node::Directory),
+        (b"workspaces/7/specimen/.git".to_vec(), Node::Directory),
+        (WORKER_HEAD.to_vec(), file(&[HEX_ONE, b"\n"].concat())),
+        (fixtures::WORKER_INDEX.to_vec(), file(BASE_INDEX)),
+        (VIEW_INDEX.to_vec(), file(BASE_INDEX)),
+    ]
+    .into();
+    let mut world = start(rooted());
+    world.below.environments = Some(Vec::new());
+    let checked = run(&mut world, &checkout);
+    let checkout = args(&world, 0);
+    let clean = args(&world, 1);
+    let refresh = args(&world, 2);
+    assert!(clean.ends_with(&[b"clean", b"-ffdq"]));
+    assert!(refresh.ends_with(&[b"update-index", b"-q", b"--refresh"]));
+    for flag in [b"core.checkStat=minimal".as_slice(), b"core.trustctime=false"] {
+        assert!(checkout.contains(&flag) && !clean.contains(&flag) && !refresh.contains(&flag));
+    }
+    expect_headers(&world, &[true, false, false]);
+    expect_file(&checked.tree, VIEW_HEAD, &head);
+    expect_file(&checked.tree, VIEW_INDEX, refreshed_index);
     world.shutdown();
 }
 

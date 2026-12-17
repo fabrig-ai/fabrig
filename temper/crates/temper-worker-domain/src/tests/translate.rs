@@ -81,3 +81,9 @@ fn a_conflicted_preparation_is_permanent_with_its_resource_and_tag() {
         host::Preparation::Permanent { resource: Some(resource) }
     );
 }
+
+#[test]
+fn a_runs_checkout_spec_lets_its_repositories_be_copied_from_their_bases() {
+    let spec = crate::translate::spec(7, 7, 1, super::fixtures::items(&[b"work"]));
+    assert!(spec.bases);
+}

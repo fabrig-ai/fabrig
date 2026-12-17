@@ -504,9 +504,9 @@ fn rehearsal() -> Report {
 }
 
 pub(super) fn configured() -> Workers {
-    let jig = jig_protocol_worker_wire::spoken();
+    let jig = jig_protocol_worker_wire::spoken(&[]);
     let application =
-        temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS).expect("application");
+        temper_protocol_worker_wire::application(&temper_protocol_worker_wire::v1::CEILINGS, &[]).expect("application");
     Workers {
         defaults: List::from_boxed(Box::new([kept_worker(1, "w1", false), kept_worker(2, "w2", false)])),
         room: 4096,
@@ -706,7 +706,7 @@ fn drop_worker_fields(opening: &mut WorkerOpening, fields: &[(&str, &str)]) {
 }
 
 fn worker_layout_hex() -> String {
-    let layout = temper_protocol_worker_wire::wire::layout();
+    let layout = temper_protocol_worker_wire::wire::layout(&[]);
     let prefix = layout[..8].try_into().expect("eight layout bytes");
     format!("{:016x}", u64::from_be_bytes(prefix))
 }
@@ -719,7 +719,7 @@ fn a_worker_must_restart_if_its_layout_cannot_keep_a_job_spec() {
     assert_eq!(
         verdict(Some(kept()), Box::new([w1, opening("w2")])),
         format!(
-            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+            "temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial), 10 (land) and 11 (warm); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }
@@ -742,8 +742,9 @@ fn all_job_shortfalls_come_before_layout_gaps() {
              temper-box upgrade: worker w1 must restart: job kind 8 (publish ways): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 9 (trial): it runs none\n\
              temper-box upgrade: worker w1 must restart: job kind 10 (land): it runs none\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n\
-             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial) and 10 (land); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
+             temper-box upgrade: worker w1 must restart: job kind 11 (warm): it runs none\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire Repository.identity: field, sent in assignments and jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial), 10 (land) and 11 (warm); this binary's temper-worker-wire is at {hex}\n\
+             temper-box upgrade: worker w1 must restart: the worker's layout cannot keep temper-worker-wire JobSpec.request: field, sent in jobs of kinds 1 (prepare), 3 (merge), 4 (close), 5 (finish), 6 (head), 7 (write), 8 (publish ways), 9 (trial), 10 (land) and 11 (warm); this binary's temper-worker-wire is at {hex}\n{W2_STAYS}{NO}"
         )
     );
 }

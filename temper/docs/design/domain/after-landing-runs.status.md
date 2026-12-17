@@ -1,7 +1,6 @@
 # after-landing-runs: status
 
-2026-12-12. Where the tree's code lags or departs from [after-landing-runs.md](after-landing-runs.md).
-
+2026-12-17. Where the tree's code lags or departs from [after-landing-runs.md](after-landing-runs.md).
 
 - **Not yet:** 2, by plan `forge-polls-quiet`: a tier polls its run in
   flight every `poll`, not at the client's `poll_at`.

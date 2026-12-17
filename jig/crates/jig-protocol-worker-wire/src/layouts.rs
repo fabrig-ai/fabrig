@@ -153,6 +153,7 @@ pub struct Peer {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 struct Pass {
     value: Value,
     mode: Mode,
@@ -168,6 +169,7 @@ pub(crate) enum Value {
 }
 
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(PartialEq, Eq))]
 enum Passing {
     Same,
     Plan(Plan),
@@ -199,6 +201,11 @@ pub struct Sides<'a> {
 }
 
 impl Peer {
+    #[cfg(test)]
+    pub(crate) fn same_passes(&self, other: &Self) -> bool {
+        self.plans == other.plans
+    }
+
     /// Whether every wire is at the engine's layout.
     #[must_use]
     pub fn same(&self) -> bool {

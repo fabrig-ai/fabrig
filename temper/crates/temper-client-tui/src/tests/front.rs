@@ -460,6 +460,17 @@ fn stopping_log_bounds() {
 
 #[test]
 fn closed_notices_and_quit_questions_cut_only_the_chat_title() {
+    let mut limits = f::limits();
+    limits.client.domain.text = 256;
+    limits.client.domain.long_text = 256;
+    limits.client.domain.turn_text = 256;
+    let shared = temper_client_view_words::words::Words::english(
+        temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge),
+        limits.client.domain.text,
+        temper_client_view_words::words::Shell::Terminal,
+    )
+    .unwrap();
+    let words = crate::words::Words::english(shared, &limits).unwrap();
     for (title, cut) in [
         (
             b"abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd abcd"
@@ -471,17 +482,6 @@ fn closed_notices_and_quit_questions_cut_only_the_chat_title() {
             b"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx".as_slice(),
         ),
     ] {
-        let mut limits = f::limits();
-        limits.client.domain.text = 256;
-        limits.client.domain.long_text = 256;
-        limits.client.domain.turn_text = 256;
-        let shared = temper_client_view_words::words::Words::english(
-            temper_client_protocol_wire::number(temper_client_protocol_wire::Owner::Forge),
-            256,
-            temper_client_view_words::words::Shell::Terminal,
-        )
-        .unwrap();
-        let words = crate::words::Words::english(shared, &limits).unwrap();
         let notice = crate::Notice::Closed { task: 12, title: Some(title.into()) };
         let expected = skein_lib::bytes::concat(&[b"Closed T12", " · ".as_bytes(), cut]);
         assert_eq!(words.notice(&notice), expected);

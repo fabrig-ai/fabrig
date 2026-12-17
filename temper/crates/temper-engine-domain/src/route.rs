@@ -47,6 +47,7 @@ mod roots;
 pub(crate) mod see;
 mod seeds;
 pub(crate) mod settings_parts;
+pub(crate) mod warm_jobs;
 #[cfg(test)]
 pub(crate) use seeds::forge_reply as ask_seed_for_test;
 mod tools;
@@ -529,8 +530,10 @@ pub(crate) fn route_engine_requests(
                 forge_route::job_history::saved(domain, &record, job_answer);
                 if let core::Record::Tasks(tasks::Stored::Ended(row)) = &record {
                     flake_trials::ended(domain, env, decision, row);
+                    warm_jobs::ended(domain, env, row);
                 } else if let core::Record::Tasks(tasks::Stored::Live(row)) = &record {
                     flake_trials::backed_off(domain, env, decision, row);
+                    warm_jobs::live(domain, env, row);
                 }
                 if let core::Record::Core(core::CoreRecord::Call(row)) = &record {
                     let answer = forge_route::effect_answer(domain, row.key, &row.part);

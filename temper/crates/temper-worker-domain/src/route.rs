@@ -516,8 +516,8 @@ fn note_git(domain: &Domain, hold: Token, op: &checkout::git::Op, out: &mut Queu
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::Store { .. }
-        | Op::Look { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Point { .. }
         | Op::Create { .. }
         | Op::IsAncestor { .. }
@@ -591,6 +591,7 @@ fn from_checkout(domain: &mut Domain, env: &Env<Limits>, request: checkout::Requ
         }
         checkout::Request::PreMerge { client, hold, op } => jobs::pre_merge(domain, env, client, hold, op, out),
         checkout::Request::PreMergeNote { client, note } => jobs::pre_merge_note(domain, client, note, out),
+        checkout::Request::CopyFailed { client, detail } => workspace::copy_failed(domain, client, detail, out),
         checkout::Request::Cancel { owner } => out.push(Request::CancelIo { owner }),
     }
 }

@@ -123,6 +123,10 @@ pub(crate) fn name(repository: Repository, branch: &[u8]) -> Name {
     Name { forge: repository.forge, repository: repository.repository, what: What::Branch(path_parts(branch)) }
 }
 pub(crate) fn watched(d: &Domain) -> List<Name> {
+    watched_with(d, None)
+}
+
+pub(crate) fn watched_with(d: &Domain, replacement: Option<&crate::Repository>) -> List<Name> {
     let capacity = d.tiers.capacity().checked_add(d.holds.capacity()).expect("tier and goal watches");
     let mut names = List::with_capacity(
         capacity
@@ -131,20 +135,16 @@ pub(crate) fn watched(d: &Domain) -> List<Name> {
             .checked_add(d.follow_rows.capacity())
             .expect("follow watches"),
     );
-    for (repository, _) in &d.repositories {
-        if d.forge_ended(repository.forge) {
+    for (repository, row) in &d.repositories {
+        if let Some(replacement) = replacement
+            && replacement.provider == *repository
+        {
             continue;
         }
-        for tier in configured_all(d, *repository) {
-            if tier.follows == Follows::Goals {
-                goals::watches(d, *repository, &mut names);
-            } else if let Some(branch) = followed(d, *repository, tier) {
-                let name = name(*repository, &branch);
-                if !names.as_slice().contains(&name) {
-                    names.push(name).expect("one watch per tier");
-                }
-            }
-        }
+        repository_watches(d, row, &mut names);
+    }
+    if let Some(row) = replacement {
+        repository_watches(d, row, &mut names);
     }
     for (_, subscription) in &d.subscriptions {
         match &subscription.topic {
@@ -166,48 +166,32 @@ pub(crate) fn watched(d: &Domain) -> List<Name> {
     crate::follows::watches(d, &mut names);
     names
 }
-pub(crate) fn add_watches(
-    d: &Domain,
-    env: &Env<Limits>,
-    watches: &mut Map<skein_forge_client::Resource, skein_forge_client::Watch>,
-) -> bool {
-    for name in &watched(d) {
-        let Some(resource) = crate::domain::to_client(name, &env.limits) else { return false };
-        if !watches.contains_key(&resource)
-            && watches.insert(resource.clone(), skein_forge_client::Watch { resource, participating: false }).is_err()
-        {
-            return false;
+fn repository_watches(d: &Domain, row: &crate::Repository, names: &mut List<Name>) {
+    let repository = row.provider;
+    if d.forge_ended(repository.forge) {
+        return;
+    }
+    let Some(checks) = d.repository_gates(row.project, repository) else { return };
+    for tier in &checks.tiers {
+        let branch = match &tier.follows {
+            Follows::Goals => {
+                goals::watches(d, repository, names);
+                continue;
+            }
+            Follows::Landing => &row.landing,
+            Follows::Branch(branch) => branch,
+        };
+        let name = name(repository, branch);
+        if !names.as_slice().contains(&name) {
+            names.push(name).expect("one watch per tier");
         }
     }
-    true
 }
+
 pub(crate) fn watch(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     d.tier_ops.dirty = false;
     proofs::gone(d, env, out);
-    let mut watches = Map::with_capacity(env.limits.client.resources);
-    for (_, names) in &d.names {
-        for name in names {
-            if !d.forge_ended(name.forge)
-                && let Some(resource) = crate::domain::to_client(name, &env.limits)
-            {
-                let participating = crate::domain::participating(d, &resource);
-                watches
-                    .insert(resource.clone(), skein_forge_client::Watch { resource, participating })
-                    .expect("admitted watch set");
-            }
-        }
-    }
-    assert!(add_watches(d, env, &mut watches), "configured tier watches fit client resources");
-    let mut list = List::with_capacity(watches.len());
-    for (_, watch) in &watches {
-        list.push(watch.clone()).expect("counted watches");
-    }
-    crate::domain::child(
-        d,
-        env,
-        skein_forge_client::Event::Keep { owner: Token::new(1_u64 << 60), watches: list.into_boxed() },
-        out,
-    );
+    crate::domain::admission::refresh(d, env, out);
 }
 
 /// The tier definition includes what it follows; span and results do not change its key.

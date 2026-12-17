@@ -114,6 +114,7 @@ fn a_warm_checkout_resets_tracked_and_keeps_only_ignored_leftovers() {
             commit,
             clean: true,
             keep_ignored,
+            copied_index: false,
             identity: 1,
             account: None,
         });

@@ -43,6 +43,7 @@ pub use application::sign_in::{Endpoints, SignIn, url as sign_in_url};
 pub use application::{Forge, Identity, Transport, USER_BYTES, User};
 pub use checks::redirect_ports;
 use jig_protocol_config::{self as config, Path, Segment, read};
+use skein_codec::schema::Schema;
 use temper_engine_service::startup::{default_local_places, engine_limits, prepare_forges};
 pub use temper_engine_service::startup::{engine, engine_over, engine_with, fixed, fleet_grace, worker_fleet_grace};
 
@@ -876,8 +877,24 @@ pub fn checked_start_with(
     setup: Option<&temper_forge_setup::check::Checked>,
     given: &crate::stock::Given,
     git: Option<&[u8]>,
+    schemas: &'static [Schema],
 ) -> Result<CheckedStart, Problems> {
-    checked_start_over(document, directories, files, agent, seeds, forges, setup, given, git, None, None, None, None)
+    checked_start_over(
+        document,
+        directories,
+        files,
+        agent,
+        seeds,
+        forges,
+        setup,
+        given,
+        git,
+        None,
+        None,
+        None,
+        None,
+        schemas,
+    )
 }
 /// Check a start with a world's typed jig and temper limits instead of the stock.
 #[expect(
@@ -896,6 +913,7 @@ pub fn checked_start_with_limits(
     git: Option<&[u8]>,
     jig: &config::Limits,
     own: &crate::limits::Limits,
+    schemas: &'static [Schema],
 ) -> Result<CheckedStart, Problems> {
     checked_start_over(
         document,
@@ -911,6 +929,7 @@ pub fn checked_start_with_limits(
         None,
         None,
         None,
+        schemas,
     )
 }
 /// A settings-backed box checks its worker with the engine's resolved figures.
@@ -931,6 +950,7 @@ pub fn checked_start_with_resolved(
     git: Option<&[u8]>,
     part: Option<WorkerPart>,
     resolved: &Resolved,
+    schemas: &'static [Schema],
 ) -> Result<CheckedStart, Problems> {
     checked_start_over(
         document,
@@ -946,6 +966,7 @@ pub fn checked_start_with_resolved(
         Some(&resolved.temper),
         part,
         Some(&resolved.store),
+        schemas,
     )
 }
 #[expect(clippy::too_many_arguments, reason = "the box supplies its applied worker beside the checked engine inputs")]
@@ -961,7 +982,22 @@ fn checked_start_using(
     git: Option<&[u8]>,
     part: Option<WorkerPart>,
 ) -> Result<CheckedStart, Problems> {
-    checked_start_over(document, directories, files, agent, seeds, forges, setup, given, git, None, None, part, None)
+    checked_start_over(
+        document,
+        directories,
+        files,
+        agent,
+        seeds,
+        forges,
+        setup,
+        given,
+        git,
+        None,
+        None,
+        part,
+        None,
+        &[],
+    )
 }
 #[expect(
     clippy::too_many_arguments,
@@ -982,6 +1018,7 @@ fn checked_start_over(
     worker_limits: Option<&crate::limits::Limits>,
     part: Option<WorkerPart>,
     envelope: Option<&jig_protocol_store::Limits>,
+    schemas: &'static [Schema],
 ) -> Result<CheckedStart, Problems> {
     let sources = match agent {
         Some(agent) => temper_service_core::derived::Sources::agent(&agent.declaration()),
@@ -1098,7 +1135,8 @@ fn checked_start_over(
     }
     let not_set_up = List::with_capacity(0);
 
-    let worker = checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, cp)?;
+    let worker =
+        checked_worker(parsed.workers, parsed.application.workers, &parsed.engine, &shared, agent, cp, schemas)?;
 
     let store_limits = match envelope {
         Some(store) => *store,
@@ -1116,6 +1154,7 @@ fn checked_start_over(
     };
     let mut engine = settings::Engine {
         build: "",
+        schemas,
         landing_held: false,
         setups: Box::new([]),
         owned_forgejo: None,
@@ -1196,7 +1235,18 @@ fn checked_start(
     forges: List<crate::ForgeRuntime>,
     setup: Option<&temper_forge_setup::check::Checked>,
 ) -> Result<CheckedStart, Problems> {
-    checked_start_with(document, directories, files, agent, seeds, forges, setup, &crate::stock::Given::Stock, None)
+    checked_start_with(
+        document,
+        directories,
+        files,
+        agent,
+        seeds,
+        forges,
+        setup,
+        &crate::stock::Given::Stock,
+        None,
+        &[],
+    )
 }
 /// Check serve's configuration, building only the engine for an upgrade tool (protocol/binaries.md).
 pub fn restoring_with(
@@ -1209,7 +1259,7 @@ pub fn restoring_with(
     given: &crate::stock::Given,
 ) -> Result<Service, Problems> {
     let CheckedStart { engine, io, forges, .. } =
-        checked_start_with(document, directories, files, agent, seeds, List::with_capacity(0), None, given, None)?;
+        checked_start_with(document, directories, files, agent, seeds, List::with_capacity(0), None, given, None, &[])?;
     match Service::prepared(engine, seeds, accounts, forges, None, io, None, None, None) {
         Ok(service) => Ok(service),
         Err(found) => Err(Problems::jig(found, &Path::root())),
@@ -1261,6 +1311,7 @@ pub fn restoring_with_opening_limits(
         None,
         jig,
         own,
+        &[],
     )?;
     match Service::prepared(engine, seeds, accounts, forges, None, io, None, None, opening) {
         Ok(service) => Ok(service),
@@ -1269,6 +1320,7 @@ pub fn restoring_with_opening_limits(
 }
 
 /// Check the standalone document for an upgrade, returning only the engine adapter.
+#[expect(clippy::too_many_arguments, reason = "the upgrade entry carries its runtime facts beside the document")]
 pub fn restoring_engine_with(
     document: &[u8],
     directories: &config::Directories,
@@ -1277,9 +1329,20 @@ pub fn restoring_engine_with(
     seeds: &settings::Seeds,
     accounts: Option<AccountsRuntime>,
     given: &crate::stock::Given,
+    schemas: &'static [Schema],
 ) -> Result<temper_engine_service::Service, Problems> {
-    let CheckedStart { engine, io, forges, .. } =
-        checked_start_with(document, directories, files, agent, seeds, List::with_capacity(0), None, given, None)?;
+    let CheckedStart { engine, io, forges, .. } = checked_start_with(
+        document,
+        directories,
+        files,
+        agent,
+        seeds,
+        List::with_capacity(0),
+        None,
+        given,
+        None,
+        schemas,
+    )?;
     temper_engine_service::startup::restoring_prepared(engine, seeds, accounts, forges, io)
 }
 
@@ -1342,7 +1405,7 @@ pub fn with_setup_given(
     given: &crate::stock::Given,
     program_environment: Box<[u8]>,
 ) -> Result<Service, Problems> {
-    let checked = checked_start_with(document, directories, files, agent, seeds, forges, setup, given, None)?;
+    let checked = checked_start_with(document, directories, files, agent, seeds, forges, setup, given, None, &[])?;
     from_checked(checked, files, agent, seeds, accounts, runtime, box_line_bytes, program_login, program_environment)
 }
 /// Construct the box with its worker already composed from engine figures.
@@ -1448,6 +1511,7 @@ fn checked_worker(
     limits: &crate::worker_settings::Limits,
     agent: Option<&settings::Agent>,
     cp: Option<Box<[u8]>>,
+    schemas: &[Schema],
 ) -> Result<Option<(settings::Worker, crate::worker_settings::Prepared)>, Problems> {
     let mut problems = Problems::empty();
     if let Some(agent) = agent {
@@ -1460,7 +1524,7 @@ fn checked_worker(
         if !problems.is_empty() {
             return Err(problems);
         }
-        let prepared = match crate::worker_settings::prepare(&worker, agent, limits) {
+        let prepared = match crate::worker_settings::prepare(&worker, agent, limits, schemas) {
             Ok(prepared) => prepared.with_agents_environment(&own.environment),
             Err(found) => return Err(Problems::jig(found, &Path::root())),
         };
@@ -1488,8 +1552,9 @@ pub fn worker_alone(
     agent: &settings::Agent,
     runtime: WorkerRuntime,
     seed: u64,
+    schemas: &[Schema],
 ) -> Result<crate::worker_alone::Service, Problems> {
-    match worker::worker_alone(part, files, agent, runtime, seed) {
+    match worker::worker_alone(part, files, agent, runtime, seed, schemas) {
         Ok(service) => Ok(service),
         Err(found) => Err(problems::from_worker(found)),
     }

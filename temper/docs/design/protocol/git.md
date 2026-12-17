@@ -103,12 +103,12 @@ io                              processes (skein's `runtime/io/processes.md`) an
   ▲
 the worker's root directory     workers[].root
 ├── workspaces/<token>/         a workspace, named by the checkout's token in decimal
-│   └── <repository>/           a repository's work tree, side by side with the others; its .git the run's (4.13)
-├── gitdirs/<token>/<repository>/  the worker's git directory of that work tree, bare (4.2)
-├── stores/<token>/             a repository's store, bare, named by the store's token in decimal (4.11), kept across starts
+│   └── <repository>/           a repository's work tree, side by side with the others; its .git the run's (git-operations.md, 1.13)
+├── gitdirs/<token>/<repository>/  the worker's git directory of that work tree, bare (git-operations.md, 1.2)
+├── stores/<token>/             a repository's store, bare, named by the store's token in decimal (git-operations.md, 1.11), kept across starts
 ├── bases/<token>/              a repository's base, named by its store's token, kept across starts (git-bases.md)
 ├── warming/<token>/            a base being updated, moved into `bases` once whole (git-bases.md)
-├── making/<m>/                 a store being made, moved into `stores` once whole (4.11)
+├── making/<m>/                 a store being made, moved into `stores` once whole (git-operations.md, 1.11)
 ├── trash/<n>/                  what Make set aside, emptied by the sweep
 ├── home/                       git's HOME: empty, private
 └── agent/                      the agent's program and configuration, pinned at start (../domain/worker/agent-processes.md, section 1)
@@ -135,9 +135,11 @@ the worker's root directory     workers[].root
 - **The worker's root directory** is opened once at start by the
   worker's service and is the root every spawn and file operation
   resolves beneath (skein's `runtime/io/files.md`). At every start the
-  component renames `workspaces`, `gitdirs`, `making` and `home` into `trash` if they
-  exist, and makes them afresh, private (0o700), with `trash` and `stores`
-  if they are absent. `stores` stays: a cache whose loss costs only clones
+  component renames `making` and `home` into `trash` if they exist, and
+  each workspace in `workspaces` and git directory in `gitdirs` that no
+  `kept` or `held` mark names (`../domain/worker/checkouts.md`, section 26),
+  and makes what is absent afresh, private (0o700), with `trash` and
+  `stores`. `stores` stays: a cache whose loss costs only clones
   made again, so a restart finds each remote's store made
   (`../domain/worker/checkouts.md`), while what must survive is never on
   the worker (`../domain/worker/README.md`, section 1). A store half made
@@ -502,8 +504,8 @@ checks this document's contract:
   times. No credential is ever written. The recorder takes
   `--out temper/tests/worker/protocol-git`, where the machine world keeps
   the four files of each case under `transcripts/<case>/`. The facts this
-  document relies on, named in `git.md`, section 3, and `git-operations.md`,
-  section 1.8, are in `temper/tests/worker/protocol-git/facts.txt` with git's
+  document relies on, named in `git.md`, section 3, `git-operations.md`,
+  section 1.8, and `git-bases.md`, 2.9, are in `temper/tests/worker/protocol-git/facts.txt` with git's
   and Forgejo's versions. The transcripts are captured again when an
   invocation changes, or to move to another git.
 - **The git component's machine world,** `tests/worker/protocol-git`:

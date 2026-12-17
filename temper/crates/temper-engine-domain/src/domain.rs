@@ -133,6 +133,7 @@ pub struct Domain {
     pub(crate) run_workspaces: Map<(u64, Token), forge_route::WorkspacePlan>,
     pub(crate) waiting_workspaces: Map<u64, Box<jig_domain_contract::parts::Preparation>>,
     pub(crate) worker_admissions: Map<Token, crate::link::Worker>,
+    pub(crate) worker_hellos: Map<Token, crate::link::WarmHello>,
     pub(crate) claimed_runs: Map<u64, crate::link::Run>,
     pub(crate) reported_checks: Map<(u64, u64), Map<u64, u64>>,
     pub(crate) job_workspaces: Map<u64, crate::boundary::JobWorkspace>,
@@ -183,6 +184,7 @@ pub struct Domain {
     next_subscription_request: u64,
     pub(crate) forge_reading: Map<Token, (ReplyTo, CallKey, Repository, Option<Commit>)>,
     pub(crate) catch_up: temper_engine_domain_procedures::catch_up::Flights,
+    pub(crate) warm_jobs: crate::route::warm_jobs::Flights,
     pub(crate) flake_trials: crate::route::flake_trials::Flights,
     pub(crate) status_reading: temper_engine_domain_procedures::status::Reads,
     pub(crate) forge_left: Map<(u64, u64), Box<[forge::Pushed]>>,
@@ -503,6 +505,14 @@ impl Domain {
         crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
     }
 
+    /// Wake the subscribers of the deployment's worker bases after a warm entry's base or last failure changes.
+    pub fn mark_bases(&mut self) {
+        self.changed();
+        let mut subjects = List::with_capacity(1);
+        subjects.push(Token::new(crate::BASES_SUBJECT)).expect("one bases subject");
+        crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
+    }
+
     /// Routing capacities are fixed before the first input and priced by the service.
     pub fn connection_limits(&mut self, forges: u32, installations: u32) {
         self.changed();
@@ -703,6 +713,7 @@ impl Domain {
             run_workspaces: Map::with_capacity(limits.tasks.tasks),
             waiting_workspaces: Map::with_capacity(limits.tasks.tasks),
             worker_admissions: Map::with_capacity(limits.fleet.workers),
+            worker_hellos: Map::uncapped(),
             claimed_runs: Map::with_capacity(limits.tasks.tasks),
             reported_checks: Map::with_capacity(limits.tasks.tasks),
             job_workspaces: Map::with_capacity(limits.tasks.tasks),
@@ -755,6 +766,7 @@ impl Domain {
             next_subscription_request: 1,
             forge_reading: Map::with_capacity(limits.fleet.calls),
             catch_up: temper_engine_domain_procedures::catch_up::Flights::default(),
+            warm_jobs: crate::route::warm_jobs::Flights::new(),
             flake_trials: crate::route::flake_trials::Flights::default(),
             status_reading: temper_engine_domain_procedures::status::Reads::default(),
             forge_limit_holds: temper_engine_domain_procedures::limit_holds::Holds::new(limits.tasks.tasks),
@@ -1634,6 +1646,7 @@ fn released_into(
         | Delivery::Procedure { .. }
         | Delivery::Assigned { .. }
         | Delivery::Forges { .. }
+        | Delivery::Bases { .. }
         | Delivery::ForgeDocument { .. }
         | Delivery::Trials { .. }
         | Delivery::Ways { .. }

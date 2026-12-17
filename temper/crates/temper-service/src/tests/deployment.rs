@@ -25,6 +25,7 @@ fn the_deployment_command_is_published_only_by_a_standalone_start() {
             None,
             &document.jig,
             &document.own,
+            &[],
         )
         .unwrap();
         let service = crate::startup::from_checked(

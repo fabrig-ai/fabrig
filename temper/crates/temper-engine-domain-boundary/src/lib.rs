@@ -17,8 +17,8 @@ pub use admission::completes;
 pub use boundary::Request as Output;
 pub use boundary::*;
 pub use decision::{
-    Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, accept_routed, commit, committed,
-    fresh, resume,
+    BaseRow, Counters, Decision, Delivery, Journal, JournalOutput, Limits as JournalLimits, accept_routed, commit,
+    committed, fresh, resume,
 };
 pub use host::{
     AskHow, CallInput, HostDelivery, HostRequest, IncomingCall, StockKind, TakenFile, TakenStock, WaysAnswer,

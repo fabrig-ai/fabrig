@@ -1,10 +1,10 @@
 # The base's git and file operations
 
-The git component's operations on a repository's base (`../domain/worker/bases.md`), beside a checkout's (`git-operations.md`): what each runs and how it ends, the base's `head` file, the start's probe of how copies go, what the start keeps of `bases/` and `warming/`, and how a store set aside takes its base. Each invocation is shaped as `git.md`, section 3 shapes one, its environment `git.md`, section 5's and its process, deadline and cancel `git.md`, section 7's; each failure is classified by `git.md`, section 6.
+The git component's operations on a repository's base (`../domain/worker/bases.md`), beside a checkout's (`git-operations.md`): what each runs and how it ends, a run's repository copied from its base (2.9), the base's `head` file, the start's probe of how copies go, what the start keeps of `bases/` and `warming/`, and how a store set aside takes its base. Each invocation is shaped as `git.md`, section 3 shapes one, its environment `git.md`, section 5's and its process, deadline and cancel `git.md`, section 7's; each failure is classified by `git.md`, section 6.
 
 ## 1. Where they run
 
-- **The base being updated** is `warming/<token>`, the base in place `bases/<token>`, `<token>` its store's token in decimal (`git.md`, section 2). An update's operations name `warming/<token>`; only `Copy` reads `bases/<token>`, and only `Place` and `Retire` move it.
+- **The base being updated** is `warming/<token>`, the base in place `bases/<token>`, `<token>` its store's token in decimal (`git.md`, section 2). An update's operations name `warming/<token>`; only `Copy` and a workspace's `CopyBase` (2.9) read `bases/<token>`, and only `Place` and `Retire` move it.
 - **Named, never found,** as a checkout is (`git.md`, section 3): `--git-dir=warming/<token>/git` and `--work-tree=warming/<token>/tree`, and in the store `--git-dir=stores/<token>` alone.
 - **Two relative alternates:** `git/objects/info/alternates` holds `../../../../stores/<token>/objects`, and the view's `tree/.git/objects/info/alternates` holds `../../../git/objects`. `bases/<token>` and `warming/<token>` sit at the same depth, so a move keeps both reading.
 - **The view** is written as `git-operations.md`, 1.13 writes a checkout's, after each operation that writes the base's git directory (`Make`, `CheckOut`, `Check`), unless it ends failed, with the alternates above.
@@ -22,6 +22,7 @@ The git component's operations on a repository's base (`../domain/worker/bases.m
 | `Pack` | 1 to 4 | the disk's | `Succeeded` |
 | `Place` | a file's write and two renames | the disk's | `Succeeded` |
 | `Discard`, `Retire` | one or two renames | the disk's | `Succeeded` |
+| `CopyBase`, a workspace's | two `cp`, 4 invocations, renames, a file's write and the view | the disk's | `Succeeded` |
 
 `Look`, `CheckOut` and `Contents` name the repository's identity, its token reaching git as `git.md`, section 5 says; no other names one. Any of them may also end failed.
 
@@ -112,6 +113,48 @@ git diff-index -z --name-only --no-renames <head> --
 - **Retire:** `Rename` `bases/<token>`, then `warming/<token>`, to `trash/<n>`; each none is nothing to move.
 - **The sweep** is woken by each that moved something into `trash`, as at a `Make`'s end (`git-sweep.md`, section 4).
 
+### 2.9 CopyBase
+
+`CopyBase { at, remote, store, head, by }`: a run's or a close job's repository copied from its base, in `Clone`'s place (`git-operations.md`, 1.2; `../domain/worker/checkouts-prepare.md`, 1.1): its work tree, and its worker's git directory's index and objects, copied from `bases/<store>`, by clone or by bytes as `by` names (section 4); its worker's git directory otherwise `Clone`'s; its HEAD detached at `head`, the base's head, which the store holds under the base's reference (2.1). `<token>` and `<dir>` are `git-operations.md`, section 1's. It names no identity: nothing reaches the forge.
+
+1. `Rename` `workspaces/<token>/<dir>`, then `gitdirs/<token>/<dir>`, to `trash/<n>`; none is nothing to move. So a workstream's later hold copies afresh over its cached repository.
+2. At the worker's root, the tree, as `Copy` copies (2.2):
+   ```
+   cp -a --reflink=always -- bases/<store>/tree workspaces/<token>/<dir>      by clone
+   cp -a --reflink=never -- bases/<store>/tree workspaces/<token>/<dir>       by bytes
+   ```
+3. `Rename` `workspaces/<token>/<dir>/.git` to `trash/<n>`: it is the base's view, which the hook's git could write; the view (step 7) makes the run's afresh. None is nothing to move.
+4. `Clone`'s first two steps: the store's format, then `git init --quiet --bare --object-format=<format> -- gitdirs/<token>/<dir>`.
+5. At the worker's root, the base's index and objects, with the tree's flag:
+   ```
+   cp -a --reflink=always|never -- bases/<store>/git/index bases/<store>/git/objects gitdirs/<token>/<dir>
+   ```
+   the whole of `objects`, each pack with the files git keeps beside it (`.idx`, `.promisor` and the rest) and any loose object, into the directory `init` made.
+6. `Clone`'s third and fourth steps on its directory: the alternates written whole, after the copy, so they are the workspace's own, then `git remote add origin -- <url>`; then `git update-ref --no-deref HEAD <head>`, so HEAD is detached at the base's head, the commit the copied index is of.
+7. The view, made as `git-operations.md`, 1.13 makes one that is missing: the run's `.git` afresh, holding the copied index and HEAD.
+
+- **Exit 0 from each and the file operations done:** `Succeeded`. Any other exit, a signal, or a failed file operation is `Broken`, `cp`'s diagnostic its standard error's tail; with no `cp` (section 4) nothing is spawned, and it is `Broken`, `no cp on this machine`. Its deadline is the disk's, the local one (`git.md`, section 7).
+- **However it ends failed,** a time-out and a cancel among them, it then renames `workspaces/<token>/<dir>` and `gitdirs/<token>/<dir>` to `trash/<n>`, each where it exists, and wakes the sweep, so the hold's `Clone` finds neither (`../domain/worker/checkouts-prepare.md`, 1.1). A rename that fails there leaves the fault as it was.
+- **What it carries:** the base's index, which matches the base's tree by git's whole check (2.6), and every file's contents of the base's head that the base's git directory holds; the rest is in the store (2.5), which the workspace borrows as the base does. So the check out that follows, `CheckOut` with `copied_index` (2.10), writes only the files whose contents differ from its start's, and fetches only the contents its start adds. Copying the objects, rather than borrowing the base's through alternates, keeps the workspace whole when an update moves the base out from under it.
+- **Why the check out checks less:** a copy changes every file's inode and ctime and keeps its mtime and size, so git's default check would find every entry of the copied index changed by its stat, and a forced check out would rewrite every file, defeating the copy. `core.checkStat=minimal` and `core.trustctime=false` compare a file's whole-second mtime and size alone. It is safe for that one check out: the copy's files are exactly what the base's index says, which the base's update checked whole (2.6), and nothing else has written them. The refresh after it re-reads each file whose stat changed, about 7 s for fabrig's tree, once per hold, so the index records the copy's own stat, and every later git of the hold, a delivery's and a save's commit among them (`git-operations.md`, 1.7), and the run's through its view, checks as git does by default. No delivery rests on the reduced check.
+- **In order with the base's moves,** which the checkout keeps (`../domain/worker/bases.md`, 4.1): no `Place` or `Retire` of the base runs while a `CopyBase` reads it.
+- **Recorded against real git,** as a fact of `temper-git-transcripts` (`git.md`, section 9): after the copy, the seeded HEAD, the reduced check out and the refresh, an unchanged file keeps its mtime, a changed or deleted one is the start's, nothing is staged, `git status` is clean, and a commit after an edit made within the refresh's second holds the edit.
+
+### 2.10 A copied repository's check outs
+
+`CheckOut` (`git-operations.md`, 1.5) has one more field, `copied_index`, beside `clean` and `keep_ignored`, and false but here: true for the first check out of a repository `CopyBase` made, always asked with `clean` and `keep_ignored`, it runs:
+
+```
+git -c core.checkStat=minimal -c core.trustctime=false -c remote.origin.promisor=true checkout --force --detach <commit>     with the identity's header
+git clean -ffdq
+git update-index -q --refresh
+```
+
+then the view, as every `CheckOut`'s.
+
+- **The checkout** compares a copied file's whole-second mtime and size alone (2.9) and writes only the files whose contents differ from the index's; it fetches the contents it lacks as `git-operations.md`, 1.5 has it, and its failures are classified as there. **The clean** removes untracked files, which the base's tree may hold, and keeps those git's ignore rules match (`git-operations.md`, 1.16). **The refresh,** with git's default stat check, re-reads each file whose stat differs from the index and records its own; its exit 0 is `Succeeded`, any other `Broken`: a file still differing from the index after the check out is one the copy and the base's index disagree on, which the base's update rules out (2.6). A failure names the invocation it ended in, `checkout`, `clean` or `update-index`.
+- **Every later check out of the repository in its hold** is `CheckOut` with `keep_ignored` and without `copied_index`, so it keeps ignored files as a chat's copy's does (`git-operations.md`, 1.16), with git's default check, the index being the copy's own since the refresh.
+
 ## 3. The base's `head`
 
 `bases/<token>/head` says which head the base is at, its remote and when it was put in place:
@@ -130,7 +173,7 @@ temper-base 1
 
 - **`cp` is the machine's,** the first executable `cp` on the worker's own `PATH` at its start, run by that absolute path, as git is found where `temper.toml`'s `[programs]` names none (`configuration/file.md`, 3): no setting names it. It is run as git is: at the worker's root, in section 5's environment of `git.md`, a process group of its own, killed at its deadline or its cancel and waited for (`git.md`, section 7). None found, every copy is `Broken` (2.2).
 - **The probe,** once at the start, after the layout (section 5) and before the component says it has started: `warming/probe` written, one byte, then `cp --reflink=always -- warming/probe warming/probe-clone`, under the disk deadline. Exit 0 is `clone`. Anything else is `bytes`, its why the last line of `cp`'s standard error, as `cp: failed to clone 'warming/probe-clone' from 'warming/probe': Operation not supported`; no `cp`, or the probe's file not written, is `bytes` too, its why saying so. Both files then go to `trash`; a move that fails leaves its file, the answer stands, and the next start sets `warming` aside whole (section 5).
-- **Told once,** in the worker's log: `<binary> worker: copies by clone`, or `<binary> worker: copies by bytes: WHY`. The answer goes to the checkout with the kept bases (section 5), which names it in each `Copy`.
+- **Told once,** in the worker's log: `<binary> worker: copies by clone`, or `<binary> worker: copies by bytes: WHY`. The answer goes to the checkout with the kept bases (section 5), which names it in each `Copy` and `CopyBase`.
 
 ## 5. At the start
 
@@ -147,8 +190,9 @@ Beside what `git.md`, section 2 lays out at each start:
 
 ## 7. Tested
 
-- **In the git component's world** (`temper/tests/worker/protocol-git`), on scripted processes and file operations: each operation's invocations, file operations and readings, its failures and what it leaves; the start keeping a whole base, setting aside `warming` and each base that doesn't read whole; the probe's two answers and the flag each copy then names; and a store set aside taking its base.
-- **In the checkout world** (`temper/tests/worker/checkout`), on fake git and disk: the update's order and its ends (`../domain/worker/bases.md`, section 3), as the checkout asks these operations.
+- **In the git component's world** (`temper/tests/worker/protocol-git`), on scripted processes and file operations: each operation's invocations, file operations and readings, its failures and what it leaves, `CopyBase`'s set-aside after a failure among them; the start keeping a whole base, setting aside `warming` and each base that doesn't read whole; the probe's two answers and the flag each copy then names; and a store set aside taking its base.
+- **In the checkout world** (`temper/tests/worker/checkout`), on fake git and disk: the update's order and its ends (`../domain/worker/bases.md`, section 3), and a run's copies (`../domain/worker/checkouts-prepare.md`, 1.1) in order with them, as the checkout asks these operations.
+- **Against real git:** 2.9's fact, recorded by `temper-git-transcripts`.
 
 ## 8. Open questions
 

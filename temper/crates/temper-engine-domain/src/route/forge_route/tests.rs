@@ -4923,7 +4923,7 @@ fn the_job_root_names_the_declaration_the_engine_encodes() {
         v1::{self, Record},
         wire,
     };
-    let application = application(&v1::CEILINGS).expect("temper's application");
+    let application = application(&v1::CEILINGS, &[]).expect("temper's application");
     let mut found = None;
     for root in &application.roots {
         if root.carried == Carried::JobSpec {

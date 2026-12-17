@@ -616,6 +616,7 @@ impl Driver {
             | Delivery::Ways { .. }
             | Delivery::Approvals { .. }
             | Delivery::Forges { .. }
+            | Delivery::Bases { .. }
             | Delivery::SourceSignedOut { .. }
             | Delivery::Application { .. }
             | Delivery::Host(_)

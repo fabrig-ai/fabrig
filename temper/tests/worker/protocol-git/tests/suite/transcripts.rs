@@ -110,6 +110,21 @@ fn the_version_transcript_parses_as_at_least_two_forty_one() {
     }
 }
 #[test]
+fn the_copied_index_preserves_the_checkout_and_delivers_the_edit() {
+    let path = skein_scratch::paths::tree().join("tests/worker/protocol-git/facts.txt");
+    let facts = std::fs::read_to_string(path).expect("recorded git facts");
+    for name in [
+        "copy-keeps-unchanged-mtimes",
+        "copy-writes-changed-and-removes-deleted",
+        "copy-stages-nothing",
+        "copy-status-is-clean",
+        "copy-commits-an-edit-within-the-refresh-second",
+    ] {
+        assert!(facts.lines().any(|line| line.strip_prefix("holds ") == Some(name)), "{name} must hold:\n{facts}");
+    }
+}
+
+#[test]
 fn mutated_outputs_parse_to_none_never_to_another_value() {
     let mut mutations = transcripts::MutationBatch::default();
     for (case, expected) in FETCHES {
@@ -168,56 +183,7 @@ fn mutated_outputs_parse_to_none_never_to_another_value() {
 }
 
 #[test]
-fn origin_transcripts_prove_the_clone_url_and_the_look_terminals() {
-    use temper_worker_protocol_git::{
-        invocation::Command,
-        sequence::{self, Next},
-    };
-    let clone = transcripts::read("clone");
-    let args: Vec<_> = clone.argv.split(|byte| *byte == b'\n').collect();
-    let url = args.iter().position(|arg| *arg == b"--").map(|at| args[at + 1]).expect("clone remote");
-    let origin = transcripts::read("origin-matches");
-    assert_eq!(&*origin.stdout, [url, b"\n"].concat());
-    let at = git::Place { git: None, workspace: skein_lib::Token::new(1), repository: b"specimen".as_slice().into() };
-    let command = Command::Origin { directory: b"workspaces/1/specimen".as_slice().into() };
-    for (case, holds) in [("origin-matches", true), ("origin-no-repository", false), ("origin-no-remote", false)] {
-        let transcript = transcripts::read(case);
-        let op = git::Op::Look { at: at.clone(), remote: url.into(), store: skein_lib::Token::new(9) };
-        assert_eq!(
-            sequence::after(
-                &op,
-                &command,
-                transcript.exit,
-                &transcript.stdout,
-                &transcript.stderr,
-                0,
-                &temper_worker_protocol_git_world::fixtures::checkout()
-            ),
-            if case == "origin-no-repository" {
-                Next::Look { directory: b"workspaces/1/specimen".as_slice().into() }
-            } else {
-                Next::End(git::Done::Looked { holds })
-            },
-            "{case}"
-        );
-    }
-    let op = git::Op::Look {
-        at,
-        remote: b"https://other.example.test/specimen.git".as_slice().into(),
-        store: skein_lib::Token::new(9),
-    };
-    assert_eq!(
-        sequence::after(
-            &op,
-            &command,
-            origin.exit,
-            &origin.stdout,
-            &origin.stderr,
-            0,
-            &temper_worker_protocol_git_world::fixtures::checkout()
-        ),
-        Next::End(git::Done::Looked { holds: false })
-    );
+fn checkout_with_a_locked_index_fails_as_broken() {
     let locked = transcripts::read("checkout-index-locked");
     assert_eq!(locked.exit, 128);
     assert_eq!(output::classify(&locked.stderr, git::Kind::CheckOut), git::Fault::Broken);

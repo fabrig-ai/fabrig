@@ -70,7 +70,7 @@ Generated from temper-worker's table (`skein/docs/design/runtime/shell-table.md`
 - **Form:** RESERVE_BYTES,BYTES_PER_PLACE
 - **Absent:** Use the configured places.
 - Keep filesystem space for active work before admitting another checkout.
-- **Notes:** A standalone worker samples available bytes on its data filesystem. Each occupied place reserves a full allowance.
+- **Notes:** This budget samples free space on the worker's data filesystem and reserves a full allowance per occupied place. Each repository base takes about one full build's space; a byte copy takes its full size. XFS project quotas charge clones at their logical size, so a quota sized for physical use can refuse copies with ENOSPC long before the disk fills; the free-space budget works with clones.
 
 ### `LISTEN_FDS`
 
@@ -125,15 +125,6 @@ Generated from temper-worker's table (`skein/docs/design/runtime/shell-table.md`
 - **Notes:** Only absolute paths are used.
 
 ## Internal
-
-### `TEMPER_INTERNAL_WORKSPACE_REUSE`
-
-- **Set:** internal
-- **Reads**
-- **Form:** ANY
-- **Absent:** Start with fresh worker workspaces.
-- Reuse worker workspaces across restarts.
-- **Notes:** Any nonempty value enables reuse; an empty value leaves it off. Never a shipped default.
 
 ### `TEMPER_INTERNAL_DUMP_LLM`
 

@@ -118,7 +118,7 @@ fn worker_hello(
     .unwrap_or_else(|why| panic!("{label}: the engine's figures: {why}"));
     let agent =
         support::try_prepare_agent(bytes).unwrap_or_else(|why| panic!("{label}: the engine's figures: {why}")).agent;
-    let mut service = startup::worker_alone(part, &files, &agent, support::admission::worker_runtime(), 7)
+    let mut service = startup::worker_alone(part, &files, &agent, support::admission::worker_runtime(), 7, &[])
         .unwrap_or_else(|why| refused(label, &why));
     temper_worker_service::testing::startup_hello(&mut service)
         .unwrap_or_else(|| panic!("{label}: worker sent no hello"))

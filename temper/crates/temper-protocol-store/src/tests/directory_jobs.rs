@@ -16,6 +16,11 @@ use disk::Disk;
 
 pub(super) const SETS: OwnerSets =
     OwnerSets { sets: &[store::SKEIN_SET, store::SMITH_SET, jig_protocol_accounts::JIG_SET, crate::OWNER_SET] };
+fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| SETS.prepare())
+}
+
 pub(super) fn component(disk: &Disk, sets: OwnerSets) -> Store {
     let app = crate::application(&super::fixtures::LIMITS, disk.limits().core.tasks.spec_bytes).unwrap();
     let mut store = Store::on_directory(
@@ -25,6 +30,7 @@ pub(super) fn component(disk: &Disk, sets: OwnerSets) -> Store {
         disk.seeded(),
     );
     store.owner_sets(sets);
+    store.prepared_schemas(prepared_schemas());
     store
 }
 pub(super) fn header(number: u64) -> Record {

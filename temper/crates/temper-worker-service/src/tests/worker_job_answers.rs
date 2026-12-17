@@ -57,7 +57,6 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         Op::ChatFiles { .. } => unreachable!("this fixture has no chat files"),
         Op::Base { .. } => unreachable!("merge jobs do not update a base"),
         Op::Documents { .. } => unreachable!("merge job has no documents"),
-        Op::Look { .. } => Done::Looked { holds: false },
         Op::Fetch { want, .. } => Done::Fetched {
             commit: match want {
                 Want::Commit { commit } => commit,
@@ -95,6 +94,7 @@ fn merge_git(op: root::checkout::git::Op) -> root::checkout::git::Done {
         | Op::Keep { .. }
         | Op::Make { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Create { .. }
         | Op::CheckOut { .. }
         | Op::Contents { .. } => Done::Succeeded,
@@ -522,6 +522,20 @@ fn checkout_notes_keep_the_assignment_and_operation() {
         );
         assert!(worker.notes().is_empty(), "one note for each operation");
     }
+}
+
+/// temper/docs/design/domain/worker/checkouts-prepare.md, 1.1: a copy that failed and was cloned has a note by run and attempt.
+#[test]
+fn a_failed_copy_is_noted_with_its_run_attempt_and_detail() {
+    let (mut worker, _peer) = merge_worker();
+    worker.notes().clear();
+    let detail: Box<[u8]> = b"copy: Broken (workspace 3, repository 0 app, command cp)".as_slice().into();
+    worker.route(root::Request::CopyFailed { run: JOB, attempt: Token::new(2), detail: detail.clone() });
+    assert_eq!(
+        worker.notes().pop(),
+        Some(crate::worker_alone::Note::CopyFailed { run: JOB.raw(), attempt: 2, detail })
+    );
+    assert!(worker.notes().is_empty());
 }
 
 /// Both answer kinds use the wire's detail bound, keeping the host and stage.

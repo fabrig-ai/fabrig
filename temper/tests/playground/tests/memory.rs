@@ -15,24 +15,20 @@ static HEAP: skein_heap::Counting = skein_heap::Counting;
 const SEED: u64 = 7;
 const STARTUP_STEPS: u64 = 10_000;
 
-// The service's first-step held uses the status charter table in
-// temper/docs/development/playground-memory.md, plus a quarter. Its other
-// bounds use the 2026-11-29 startup store commits
-// table in temper/docs/development/playground-memory.md, each plus a quarter,
-// rounded up to two significant digits. The fake disk's start bound uses the 2026-12-06
-// "Chat cards at start" table. The schema cache bound uses the 2026-11-23
-// "Prepared schemas before start" table. The other nonservice
-// bounds keep the 2026-11-12 figures. Each uses a quarter's margin.
+// Service and schema bounds use "Prepared worker wires at start" in
+// temper/docs/development/playground-memory.md, plus a quarter without
+// loosening the start peak. The fake disk's start bound uses "Chat cards at
+// start"; the other nonservice bounds keep the 2026-11-12 figures.
 // Bounds follow process names, not admission order.
-const SERVICE_FIRST_STEP_HELD: i64 = 470_816 + 470_816 / 4;
-const SERVICE_FIRST_STEP_PEAK: i64 = 840_000;
+const SERVICE_FIRST_STEP_HELD: i64 = 342_278 + 342_278 / 4;
+const SERVICE_FIRST_STEP_PEAK: i64 = 645_495 + 645_495 / 4;
 const LLM_FIRST_STEP_HELD: i64 = 27_449 + 27_449 / 4;
 const LLM_FIRST_STEP_PEAK: i64 = 27_449 + 27_449 / 4;
 const FORGE_FIRST_STEP_HELD: i64 = 30_130 + 30_130 / 4;
 const FORGE_FIRST_STEP_PEAK: i64 = 30_130 + 30_130 / 4;
 const VISITOR_FIRST_STEP_HELD: i64 = 1_054 + 1_054 / 4;
 const VISITOR_FIRST_STEP_PEAK: i64 = 1_068 + 1_068 / 4;
-const SERVICE_START_HELD: i64 = 1_200_000;
+const SERVICE_START_HELD: i64 = 886_549 + 886_549 / 4;
 const SERVICE_START_PEAK: i64 = 1_700_000;
 const LLM_START_HELD: i64 = 28_185 + 28_185 / 4;
 const LLM_START_PEAK: i64 = 28_185 + 28_185 / 4;
@@ -49,7 +45,7 @@ const DISK_FIRST_STEP_RETAINED: i64 = 9_393 + 9_393 / 4;
 const FINDING_PROOFS_SCHEMA_GROWTH: i64 = 1_552;
 const DISK_START_RETAINED: i64 = 338_756 + 338_756 / 4 + FINDING_PROOFS_SCHEMA_GROWTH;
 const SHARED_FORGE_BEFORE_START_RETAINED: i64 = 7_061 + 7_061 / 4;
-const PREPARED_SCHEMAS_BEFORE_START_RETAINED: i64 = 665_749 + 665_749 / 4;
+const PREPARED_SCHEMAS_BEFORE_START_RETAINED: i64 = 897_313 + 897_313 / 4;
 
 fn within(process: &str, phase: &str, figure: &str, measured: i64, bound: i64) {
     assert!(measured <= bound, "{process}, {phase}: {figure} {measured} bytes exceeds bound {bound} bytes");

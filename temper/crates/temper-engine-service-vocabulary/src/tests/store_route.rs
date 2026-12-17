@@ -1174,6 +1174,7 @@ fn stored_window(transcript: Box<[u8]>, payload: u32) -> engine_store::Answer {
     let mut disk = Directory::new(&limits);
     let mut component = store::Store::on_directory(&checked, application, &[], disk.seeded());
     component.owner_sets(crate::store::OWNER_SETS);
+    component.prepared_schemas(fixtures::prepared_schemas());
     let owner = fixtures::OWNER;
     let mut events = Queue::uncapped();
     disk.request(

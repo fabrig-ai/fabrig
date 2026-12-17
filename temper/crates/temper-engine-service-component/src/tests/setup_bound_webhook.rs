@@ -1,13 +1,24 @@
 use super::*;
 use core::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+use skein_forge_setup::item::Item as I;
 
+/// The settings the host is built from carry the listener's bound address, never the requested port zero.
+fn assert_given_listener(engine: &crate::engine::Engine, expected: SocketAddr) {
+    let (settings, _) = engine.setup.pending.as_ref().expect("settings wait for the host");
+    let host::Kind::Forgejo(given) = &settings.forges.get(0).unwrap().kind else { panic!("Forgejo Given") };
+    assert_eq!(given.listener, Some(expected), "the host's Given holds the bound address");
+}
+
+// The hook's URL is the plan's work: skein-forge-setup's `hook_urls_are_written_for_loopback_v4_and_v6`
+// (reconcile tests) writes it from the Given's listener, and skein/tests/forge/setup's hooks stories make the hook
+// there. temper's part is the listener the Given holds once the bind is typed, and the reconcile it then starts.
 #[test]
 fn reconcile_hands_the_forge_the_bound_webhook_address_after_a_port_zero_bind() {
-    for (fake, bind_first, bound, url) in [
-        (false, false, SocketAddr::from((Ipv4Addr::LOCALHOST, 41733)), b"http://127.0.0.1:41733/hooks/1".as_slice()),
-        (true, true, SocketAddr::from((Ipv4Addr::LOCALHOST, 41733)), b"http://127.0.0.1:41733/hooks/1".as_slice()),
-        (false, true, SocketAddr::from((Ipv6Addr::LOCALHOST, 41733)), b"http://[::1]:41733/hooks/1".as_slice()),
-        (true, false, SocketAddr::from((Ipv6Addr::LOCALHOST, 41733)), b"http://[::1]:41733/hooks/1".as_slice()),
+    for (fake, bind_first, bound) in [
+        (false, false, SocketAddr::from((Ipv4Addr::LOCALHOST, 41733))),
+        (true, true, SocketAddr::from((Ipv4Addr::LOCALHOST, 41733))),
+        (false, true, SocketAddr::from((Ipv6Addr::LOCALHOST, 41733))),
+        (true, false, SocketAddr::from((Ipv6Addr::LOCALHOST, 41733))),
     ] {
         let mut config = local_config(true, fake);
         let mut requested = bound;
@@ -16,6 +27,7 @@ fn reconcile_hands_the_forge_the_bound_webhook_address_after_a_port_zero_bind() 
         let mut store = local_store(true);
         kept_record(&mut store, 1, Item::WebhookSecret, b"test-hook");
         let mut service = local_service(config, store);
+        Plays::script(&mut service);
         let engine = service.engine.as_mut().unwrap();
         // Answer the unrelated worker listener so the real engine pass has routing room.
         for _ in 0..engine.workers.host.io.len() {
@@ -41,6 +53,7 @@ fn reconcile_hands_the_forge_the_bound_webhook_address_after_a_port_zero_bind() 
             });
             crate::engine::forge_pass(engine);
             assert!(!engine.setup.waiting_for_webhooks, "bind before records reaches the staged settings");
+            assert_given_listener(engine, bound);
             assert!(engine.setup.component.is_none(), "the bind still waits for records");
         }
         load_records(engine);
@@ -54,16 +67,22 @@ fn reconcile_hands_the_forge_the_bound_webhook_address_after_a_port_zero_bind() 
                 addr: skein_io::Addr::Ip(bound),
             });
             crate::engine::forge_pass(engine);
+            assert_given_listener(engine, bound);
         }
         restore_local(&mut service);
-        let mut face = Face::new();
-        reconcile_to_repository(&mut service, &mut face);
-        face.reply(&mut service, br#"{"permission":"write","user":{"id":42,"login":"temper"}}"#);
-        local_sent(&mut service, &mut face, b"GET /api/v1/settings/api ");
-        face.reply(&mut service, br#"{"max_response_items":50,"default_paging_num":30}"#);
-        local_sent(&mut service, &mut face, b"/hooks?page=1&limit=32 ");
-        face.reply(&mut service, b"[]");
-        local_sent(&mut service, &mut face, b"POST /api/v1/repos/demo/widget/hooks ");
-        assert!(contains(&face.wire.received, url), "hook uses the typed bound address");
+        let (run, plan) = Plays::next(&mut service);
+        let host::Plan::Reconcile { forge: 1, adopted } = plan else { panic!("a reconcile: {plan:?}") };
+        assert_eq!(adopted.as_ref(), &[41], "the kept repository is reconciled");
+        // The plan reads the kept access, then the hook's secret once it reaches the repository.
+        for (item, kept) in [
+            (I::AdminToken, b"test-admin".as_slice()),
+            (I::ApiToken, b"test-api"),
+            (I::GitToken, b"test-git"),
+            (I::User, &42_u64.to_le_bytes()),
+            (I::WebhookSecret, b"test-hook"),
+        ] {
+            assert_eq!(Plays::read(&mut service, run, item).unwrap().expose(), kept, "{item:?}");
+        }
+        Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
     }
 }

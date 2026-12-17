@@ -107,7 +107,6 @@ pub(super) fn pushed(
         | Done::InvalidDocuments(_)
         | Done::Results { .. }
         | Done::Paths { .. }
-        | Done::Looked { .. }
         | Done::IsAncestor { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
@@ -133,7 +132,6 @@ pub(super) fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
@@ -167,7 +165,6 @@ pub(super) fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
@@ -209,7 +206,6 @@ pub(super) fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
@@ -241,7 +237,6 @@ pub(super) fn pushed(
             | Done::InvalidDocuments(_)
             | Done::Results { .. }
             | Done::Paths { .. }
-            | Done::Looked { .. }
             | Done::Message { .. }
             | Done::CommitMessages { .. }
             | Done::Replayed { .. }
@@ -271,7 +266,6 @@ pub(super) fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }
@@ -304,7 +298,6 @@ pub(super) fn pushed(
                 | Done::InvalidDocuments(_)
                 | Done::Results { .. }
                 | Done::Paths { .. }
-                | Done::Looked { .. }
                 | Done::IsAncestor { .. }
                 | Done::Message { .. }
                 | Done::CommitMessages { .. }

@@ -28,6 +28,7 @@ fn delivery_spec(remote: &[u8], push: &[u8], start: checkout::Start) -> checkout
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"delivery".as_slice().into(),
         repositories: Box::new([checkout::Repository {
             copy: false,
@@ -175,6 +176,7 @@ impl World {
             files: None,
             documents: None,
             rerun: None,
+            bases: false,
             key: b"view".as_slice().into(),
             repositories: Box::new([checkout::Repository {
                 copy: false,
@@ -467,6 +469,7 @@ impl World {
         assert_eq!(
             self.perform(git::Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: at.clone(),
                 commit: parent,
                 clean: true,
@@ -508,21 +511,7 @@ impl World {
     }
 
     fn perform(&self, op: git::Op) -> git::Done {
-        let looked_config = if let git::Op::Look { at, .. } = &op {
-            let path = self.root.join(OsStr::from_bytes(&invocation::place(at))).join(".git/config");
-            Some((path.clone(), fs::read(path).expect("kept config")))
-        } else {
-            None
-        };
-        let done = self.git.borrow_mut().perform(op, self.identity.clone());
-        if let Some((path, config)) = looked_config {
-            assert_eq!(
-                fs::read(path).expect("run config after Look"),
-                config,
-                "Look leaves the run's config unchanged"
-            );
-        }
-        done
+        self.git.borrow_mut().perform(op, self.identity.clone())
     }
 
     fn finish(&mut self, mut event: checkout::Event) -> checkout::Request {
@@ -893,158 +882,6 @@ fn a_gitdir_file_is_remade_without_touching_the_directory_it_names() {
     instance.stop().expect("stopped");
 }
 
-/// A kept one-directory checkout crosses the two-directory redeploy without
-/// trusting the configuration that is now the run's (checkouts.md, Two git directories).
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one real-git scenario seeds the kept checkout, holds it and delivers its files"
-)]
-fn a_kept_one_directory_checkout_is_taken_on_without_running_its_filters() {
-    let binary = temper_test_env::value(&temper_test_env::FORGEJO).expect("pinned Forgejo");
-    let forgejo = Forgejo::from_path(std::path::Path::new(&binary)).expect("Forgejo");
-    let scratch = skein_scratch::Scratch::new_in(&skein_scratch::paths::target_tmp(), "take-on-checkout");
-    let mut settings = Settings::small();
-    settings.actions = false;
-    let mut instance = forgejo.start(&scratch.path().join("forge"), &settings).expect("started");
-    let writer = instance.admin().clone();
-    let repository = instance.create_repository(&writer, "specimen", Init::Readme).expect("repository");
-    let remote: Box<[u8]> = format!("{}/{}/{}.git", instance.base(), writer.login, repository.name).into_bytes().into();
-    let root = scratch.path().join("worker");
-    fs::create_dir_all(&root).expect("worker root");
-    let mut world = World {
-        git: std::cell::RefCell::new(io::Driver::new(&root)),
-        root,
-        identity: Identity {
-            token: Secret::new(writer.token.value().as_bytes().into()),
-            login: writer.login.as_bytes().into(),
-            name: b"Writer".as_slice().into(),
-            email: b"writer@example.invalid".as_slice().into(),
-        },
-        domain: checkout::Domain::new(&LIMITS),
-        hold: None,
-        operations: Vec::new(),
-    };
-    world.domain.reuse_workspaces();
-    let store = store_token(&remote);
-    assert_eq!(
-        world.perform(git::Op::Store {
-            store,
-            aside: None,
-            remote: remote.clone(),
-            identity: 1,
-            account: None,
-            git: None,
-        }),
-        git::Done::Succeeded
-    );
-    let directory = "workspaces/0/specimen";
-    let work_tree = world.root.join(directory);
-    fs::create_dir_all(&work_tree).expect("kept work tree");
-    // These commands make the checkout the one-directory way, before planting
-    // the configuration. No worker command below discovers its directory here.
-    for args in [vec!["init", "--quiet"], vec!["remote", "add", "origin", std::str::from_utf8(&remote).expect("URL")]] {
-        let output = Command::new("/usr/bin/git")
-            .current_dir(&work_tree)
-            .env_clear()
-            .args(["--git-dir=.git", "--work-tree=."])
-            .args(args)
-            .output()
-            .expect("old checkout setup");
-        assert!(output.status.success(), "old checkout: {:?}", output.stderr);
-    }
-    fs::write(
-        work_tree.join(".git/objects/info/alternates"),
-        format!("../../../../../stores/{}/objects\n", store.raw()),
-    )
-    .expect("old alternates");
-    for args in [
-        vec!["fetch", "--quiet", "origin", "main"],
-        vec!["-c", "remote.origin.promisor=true", "checkout", "--quiet", "--detach", "FETCH_HEAD"],
-    ] {
-        let output = Command::new("/usr/bin/git")
-            .current_dir(&work_tree)
-            .env_clear()
-            .args(["--git-dir=.git", "--work-tree=."])
-            .args(args)
-            .output()
-            .expect("old checkout");
-        assert!(output.status.success(), "old checkout: {:?}", output.stderr);
-    }
-    let original = fs::read(work_tree.join("README.md")).expect("old checkout wrote README");
-    world.plant_run_drivers(directory);
-    // A new worker index must cause every tracked file to be written, even
-    // though the kept checkout's own index says that README is unchanged.
-    fs::write(work_tree.join("README.md"), b"dirty kept README\n").expect("dirty tracked file");
-    assert!(!world.root.join("gitdirs/0/specimen").exists());
-    let spec = checkout::Spec {
-        files: None,
-        documents: None,
-        rerun: None,
-        key: b"kept".as_slice().into(),
-        repositories: Box::new([checkout::Repository {
-            copy: false,
-            offer: None,
-            admit: false,
-            prefixes: Box::new([]),
-            name: b"specimen".as_slice().into(),
-            remote: remote.clone(),
-            git: None,
-            start: checkout::Start::Base { branch: b"main".as_slice().into() },
-            identity: 1,
-            account: None,
-            push: Some(b"change".as_slice().into()),
-            pin: None,
-            expected: None,
-            delivered: None,
-            landing: Some(b"main".as_slice().into()),
-            save: None,
-        }]),
-    };
-    assert!(matches!(world.finish(checkout::Event::Prepare { client: Token::new(1), spec }),
-        checkout::Request::Prepared { prepared: checkout::Prepared::Ready { workspace, .. }, .. } if workspace == Token::new(0)));
-    assert!(world.operations.contains(&git::Kind::Look));
-    assert!(!world.operations.contains(&git::Kind::Make));
-    assert!(!world.operations.contains(&git::Kind::Clone));
-    assert_eq!(fs::read(work_tree.join("README.md")).expect("fresh checkout"), original);
-    world.no_planted_program_ran();
-    fs::write(work_tree.join("delivered.txt"), b"work tree files\n").expect("run edit");
-    // The checkout removed the untracked attributes. Keep them for the delivery
-    // too, so staging files would run a planted clean driver if it read .git.
-    fs::write(work_tree.join(".gitattributes"), b"* filter=planted\n").expect("delivery attributes");
-    let answer = world.finish(checkout::Event::Push {
-        way: None,
-        hold: world.hold.expect("held"),
-        message: checkout::Message { title: b"Kept checkout".as_slice().into(), body: Box::default() },
-    });
-    let checkout::Request::Pushed { outcome: checkout::Outcome::Pushed { landings, .. }, .. } = answer else {
-        panic!("push: {answer:?}")
-    };
-    let [checkout::Landing::Landed { commit }] = landings.as_ref() else { panic!("landed: {landings:?}") };
-    assert_eq!(
-        world.perform(git::Op::Fetch {
-            at: git::Place { workspace: Token::new(0), repository: b"specimen".as_slice().into(), git: None },
-            store,
-            remote,
-            want: git::Want::Branch { branch: b"change".as_slice().into() },
-            into: git::Into::Fetched,
-            identity: 1,
-            account: None,
-        }),
-        git::Done::Fetched { commit: *commit }
-    );
-    let delivered = String::from_utf8(invocation::hex(*commit).into_vec()).expect("id");
-    for name in ["README.md", ".gitattributes", "delivered.txt"] {
-        assert_eq!(
-            world.inspect(directory, &["show", &format!("{delivered}:{name}")]).as_bytes(),
-            fs::read(work_tree.join(name)).expect("work tree file")
-        );
-    }
-    world.no_planted_program_ran();
-    world.git.borrow_mut().close();
-    instance.stop().expect("stopped");
-}
-
 #[test]
 #[expect(
     clippy::too_many_lines,
@@ -1102,6 +939,7 @@ fn a_merge_delivery_pages_past_the_bound_after_the_run_stages_two_files() {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"paged-merge".as_slice().into(),
         repositories: Box::new([checkout::Repository {
             copy: false,
@@ -1569,6 +1407,7 @@ fn documents_save_to_a_bare_remotes_full_ref_and_restore_an_ancestor() {
         files: None,
         key: b"documents".as_slice().into(),
         rerun: None,
+        bases: false,
         repositories: Box::new([]),
         documents: Some(Box::new(checkout::documents::Item {
             destination: None,

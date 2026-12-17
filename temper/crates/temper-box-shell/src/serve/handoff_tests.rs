@@ -82,6 +82,7 @@ impl BoxTurn {
         .expect("validated fake supervisor pipes");
         let (requests, answers) = inputs.pipes.expect("validated descriptors");
         let mut service = fixture_service(listen, seed, inputs);
+        service.prepared_schemas(temper_playground::programs::prepared_schemas());
         assert!(service.supervised_engine().is_none(), "startup secrets alone are not supervision");
         service.adopt_box(requests, answers, BOX_LINES).expect("adopt Box pipes");
         let store = sim.root(pid, Handle::new(disk.reopen_root(0).raw()));

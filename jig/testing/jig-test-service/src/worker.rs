@@ -115,7 +115,7 @@ impl Worker {
             secret: config::secret(secret.into()),
             application: jig_protocol_worker_wire::Application::opaque(List::with_capacity(0)),
         };
-        let spoken = jig_protocol_worker_wire::spoken();
+        let spoken = jig_protocol_worker_wire::spoken(&[]);
         let link = match schema {
             Some(schema) => link::Component::with_schema(&link_limits, spoken, credential, seed, schema),
             None => link::Component::new(&link_limits, spoken, credential, seed),

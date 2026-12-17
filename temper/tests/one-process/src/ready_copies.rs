@@ -256,6 +256,7 @@ fn service(inherited: &skein_world::Inherited, parameters: programs::Parameters)
         None,
         &document.jig,
         &document.limits,
+        crate::schemas::binary_schemas(),
     )
     .unwrap_or_else(|problems| panic!("{}", String::from_utf8_lossy(&temper_service::startup::lines(&problems))));
     let mut service = temper_service::startup::from_checked(

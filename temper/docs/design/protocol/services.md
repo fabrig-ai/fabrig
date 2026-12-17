@@ -453,8 +453,7 @@ says. Nothing crosses between them but bytes.
 
 - **Each test goes with what it exercises:** a half's own tests to its
   crate, the paired and supervision tests (`system`, the paired startup
-  checks, link room, the cross-half translations, workspace reuse's
-  forwarding) to `temper-service`, the shared arithmetic and shape cases
+  checks, link room, the cross-half translations) to `temper-service`, the shared arithmetic and shape cases
   to the core. A test that mixes moves in parts. Within the engine's
   half, each test goes to its piece (4.3).
 - **A worker's test that needs an engine's assignment** takes it from a

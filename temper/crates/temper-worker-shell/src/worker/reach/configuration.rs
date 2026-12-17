@@ -191,7 +191,7 @@ pub(super) fn command_bound(
     let scratch = root.len() + RUN_SUFFIX;
     let bytes = |name: &[u8], value: usize| name.len() + 1 + value + 4;
     let mut count = program.len() + 4 + 3 * 4 + arguments.iter().map(|arg| arg.len() + 4).sum::<usize>();
-    count += bytes(b"HOME", scratch) + bytes(b"TMPDIR", scratch) + bytes(b"SMITH_REACH", 1);
+    count += bytes(b"HOME", scratch) + bytes(b"TMPDIR", scratch) + bytes(b"SMITH_REACH", 1) + bytes(b"SHLVL", 1);
     if program_source {
         count += bytes(b"SMITH_PROGRAM_FILES", scratch);
     }
@@ -280,7 +280,7 @@ mod tests {
         let executable = b"/w/agent/temper";
         let dump = b"/diagnostics";
         let prep = |length| command_bound(root, executable, &[vec![b'a'; length].into_boxed_slice()], Some(dump), true);
-        let at_bound = Reach::COMMAND - 266;
+        let at_bound = Reach::COMMAND - 277;
         assert!(prep(at_bound).is_ok());
         assert_eq!(prep(at_bound + 1).unwrap_err(), "reach: a run may need 61441 command bytes, past skein's 61440");
         let program_specific = [vec![b'a'; at_bound + 1].into_boxed_slice()];

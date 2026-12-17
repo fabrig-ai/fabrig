@@ -45,6 +45,7 @@ enum Phase {
     Spawning { failed: bool, capture: Capture },
     Active(Child),
     Settled,
+    CopyCleanup,
 }
 /// The two output ceilings this invocation read as it was spawned
 /// (temper/docs/design/protocol/configuration/figures.md, 3.2).
@@ -113,10 +114,19 @@ impl Operation {
             phase: Phase::Settled,
         }
     }
+    pub fn settling_copy(&self) -> bool {
+        match self.phase {
+            Phase::CopyCleanup => true,
+            Phase::Waiting | Phase::Spawning { .. } | Phase::Active(_) | Phase::Settled => false,
+        }
+    }
+    pub fn settle_copy(&mut self) {
+        self.phase = Phase::CopyCleanup;
+    }
     pub fn waiting(&self) -> bool {
         match self.phase {
             Phase::Waiting => true,
-            Phase::Spawning { .. } | Phase::Active(_) | Phase::Settled => false,
+            Phase::Spawning { .. } | Phase::Active(_) | Phase::Settled | Phase::CopyCleanup => false,
         }
     }
     pub fn wait(&mut self, command: Command) {
@@ -283,7 +293,6 @@ impl Operation {
             | git::Done::Results { .. }
             | git::Done::Paths { .. }
             | git::Done::ParentUnreachable { .. }
-            | git::Done::Looked { .. }
             | git::Done::IsAncestor { .. }
             | git::Done::Message { .. }
             | git::Done::CommitMessages { .. }
@@ -348,7 +357,6 @@ impl Operation {
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
-            | Command::Origin { .. }
             | Command::CountObjects { .. }
             | Command::Repack { .. }
             | Command::Format
@@ -417,7 +425,6 @@ impl Operation {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Version
             | Command::CountObjects { .. }
             | Command::Repack { .. }
@@ -485,7 +492,6 @@ impl Operation {
             | Command::SnapshotReachable { .. }
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Version
             | Command::CountObjects { .. }
             | Command::Repack { .. }
@@ -536,6 +542,7 @@ impl Operation {
                 | git::Op::Keep { .. }
                 | git::Op::Make { .. }
                 | git::Op::Clone { .. }
+                | git::Op::CopyBase { .. }
                 | git::Op::Reds { .. }
                 | git::Op::Reset { .. }
                 | git::Op::Pack { .. }
@@ -548,7 +555,6 @@ impl Operation {
                 | git::Op::CheckOut { .. }
                 | git::Op::Replay { .. }
                 | git::Op::FinishHook { .. }
-                | git::Op::Look { .. }
                 | git::Op::DiffPaths { .. }
                 | git::Op::Tracked { .. }
                 | git::Op::Message { .. }
@@ -573,11 +579,11 @@ impl Operation {
         }
         match &self.phase {
             Phase::Active(child) => child.token == owner || child.pipes.contains(&Some(owner)),
-            Phase::Waiting | Phase::Spawning { .. } | Phase::Settled => false,
+            Phase::Waiting | Phase::Spawning { .. } | Phase::Settled | Phase::CopyCleanup => false,
         }
     }
     pub fn cancel(&mut self, fault: git::Fault, checkout: &checkout::Limits, out: &mut Outputs) {
-        if self.stop.is_some() && !self.aborted {
+        if self.settling_copy() || (self.stop.is_some() && !self.aborted) {
             return;
         }
         if fault == git::Fault::Cancelled
@@ -594,6 +600,8 @@ impl Operation {
                 }
                 Next::BaseMake
                 | Next::BaseCopy { .. }
+                | Next::CopyBase
+                | Next::CopyViewAside
                 | Next::BaseAlternates { .. }
                 | Next::BasePlace
                 | Next::BaseDiscard
@@ -605,7 +613,6 @@ impl Operation {
                 | Next::Reds { .. }
                 | Next::Run(_)
                 | Next::Snapshot { .. }
-                | Next::Look { .. }
                 | Next::ChatFiles
                 | Next::Keep
                 | Next::Make
@@ -624,7 +631,7 @@ impl Operation {
         }
         match &mut self.phase {
             Phase::Active(child) if !child.closing => child.close(self.aborted, stop_reason(self.stop), out),
-            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled => {}
+            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled | Phase::CopyCleanup => {}
         }
     }
     pub fn ready(&self, checkout: &checkout::Limits) -> Option<Next> {
@@ -632,7 +639,7 @@ impl Operation {
             Phase::Active(child) if child.exited.is_some() && child.outputs_ended() => {
                 Some(self.result(child, checkout))
             }
-            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled => None,
+            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled | Phase::CopyCleanup => None,
         }
     }
     #[expect(clippy::too_many_lines, reason = "the terminal stdout rules cover every command in one table")]
@@ -693,8 +700,8 @@ impl Operation {
                         git::Op::Store { .. }
                         | git::Op::Keep { .. }
                         | git::Op::Make { .. }
-                        | git::Op::Look { .. }
                         | git::Op::Clone { .. }
+                        | git::Op::CopyBase { .. }
                         | git::Op::Reds { .. }
                         | git::Op::Reset { .. }
                         | git::Op::Pack { .. }
@@ -744,13 +751,24 @@ impl Operation {
             // Staged::Unmerged only needs to know whether any entry is left.
             Command::Staged(crate::staged::Step::Unmerged)
             | Command::Base(
-                BaseCommand::Diff { .. } | BaseCommand::Refresh { .. } | BaseCommand::Copy { .. } | BaseCommand::Probe,
+                BaseCommand::Diff { .. }
+                | BaseCommand::Refresh { .. }
+                | BaseCommand::Copy { .. }
+                | BaseCommand::Workspace(
+                    invocation::WorkspaceCopy::Tree { .. } | invocation::WorkspaceCopy::Objects { .. },
+                )
+                | BaseCommand::Probe,
             )
             | Command::Merge { .. }
             | Command::MergeHistory { .. }
             | Command::TreeMerge(Tree::Merge { .. })
             | Command::Contents(Contents::Missing { .. } | Contents::Fetch { .. }) => false,
-            Command::Base(BaseCommand::Fetch { .. } | BaseCommand::Hook { .. } | BaseCommand::CheckOut { .. })
+            Command::Base(
+                BaseCommand::Fetch { .. }
+                | BaseCommand::Hook { .. }
+                | BaseCommand::CheckOut { .. }
+                | BaseCommand::Workspace(invocation::WorkspaceCopy::Head { .. } | invocation::WorkspaceCopy::Refresh),
+            )
             | Command::Reds(_)
             | Command::Staged(
                 crate::staged::Step::Scan { .. }
@@ -765,7 +783,6 @@ impl Operation {
             | Command::SnapshotCheck(_)
             | Command::SnapshotReset { .. }
             | Command::Version
-            | Command::Origin { .. }
             | Command::CountObjects { .. }
             | Command::Repack { .. }
             | Command::Format
@@ -914,7 +931,6 @@ impl Operation {
                 | invocation::SnapshotCheck::Changed { .. },
             )
             | Command::SnapshotReset { .. }
-            | Command::Origin { .. }
             | Command::Documents(_)
             | Command::Version
             | Command::CountObjects { .. }
@@ -964,6 +980,10 @@ impl Operation {
                 None
             }
             Phase::Settled => None,
+            Phase::CopyCleanup => {
+                self.phase = Phase::CopyCleanup;
+                None
+            }
         }
     }
     fn spawning(
@@ -1182,7 +1202,7 @@ impl Operation {
             {
                 output::version(child.stdout.as_bytes())
             }
-            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled => None,
+            Phase::Active(_) | Phase::Waiting | Phase::Spawning { .. } | Phase::Settled | Phase::CopyCleanup => None,
         }
     }
 }

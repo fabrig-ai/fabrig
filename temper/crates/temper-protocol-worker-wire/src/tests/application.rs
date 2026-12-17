@@ -2,18 +2,22 @@
 use super::fixtures;
 use crate::v1::Record;
 use crate::{v1, wire};
-use jig_protocol_worker_wire::Carried;
+use jig_protocol_worker_wire::{Carried, layouts::Plans};
 use skein_lib::List;
 
 #[test]
 fn the_application_speaks_its_current_wire() {
-    let application = crate::application(&fixtures::limits()).expect("application");
+    let application = crate::application(&fixtures::limits(), &[]).expect("application");
     let spoken = application.spoken.get(0).expect("the application's wire");
     assert_eq!(application.spoken.len(), 1);
-    assert_eq!(spoken, &crate::spoken());
+    let prepared = skein_codec::schema::prepare(&[wire::TEXT]);
+    assert_eq!(spoken, &crate::spoken(&[]));
+    assert_eq!(spoken, &crate::spoken(&prepared));
+    let prepared_application = crate::application(&fixtures::limits(), &prepared).expect("application");
+    assert_eq!(prepared_application.spoken, application.spoken);
     assert_eq!(
         (spoken.name, spoken.version, spoken.layout, spoken.text),
-        (wire::FAMILY, 12, wire::layout(), wire::TEXT)
+        (wire::FAMILY, 12, wire::layout(&[]), wire::TEXT)
     );
 }
 
@@ -59,7 +63,7 @@ fn payloads() -> [(Carried, &'static str, Box<[u8]>); 9] {
 
 #[test]
 fn the_roots_name_the_declarations_temper_encodes() {
-    let application = crate::application(&fixtures::limits()).unwrap();
+    let application = crate::application(&fixtures::limits(), &[]).unwrap();
     let schema = skein_codec::schema::parse(wire::TEXT.as_bytes()).unwrap();
     for (carried, declaration, bytes) in payloads() {
         let mut found = None;
@@ -83,11 +87,43 @@ fn the_roots_name_the_declarations_temper_encodes() {
 #[test]
 fn application_refuses_limits_past_the_wire_ceiling() {
     let mut limits = fixtures::limits();
-    limits.red_head = v1::CEILINGS.red_head;
-    crate::application(&limits).unwrap();
-    limits.red_head = v1::CEILINGS.red_head.checked_add(1).unwrap();
-    assert!(v1::check_limits(&limits).is_err());
-    assert_eq!(crate::application(&limits).err(), v1::check_limits(&limits).err());
+    let prepared = skein_codec::schema::prepare(&[wire::TEXT]);
+    for schemas in [&[][..], &*prepared] {
+        limits.red_head = v1::CEILINGS.red_head;
+        crate::application(&limits, schemas).unwrap();
+        limits.red_head = v1::CEILINGS.red_head.checked_add(1).unwrap();
+        let problem = v1::check_limits(&limits).expect_err("past the schema's ceiling");
+        assert_eq!(crate::application(&limits, schemas).err(), Some(problem));
+    }
+}
+
+fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    use skein_codec::schema::{self, Schema};
+    static SCHEMAS: std::sync::OnceLock<Box<[Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| schema::prepare(&[wire::TEXT]))
+}
+
+#[test]
+fn a_missing_application_root_is_refused_with_or_without_prepared_wires() {
+    let (missing, _) = wire::TEXT.split_once("record Saved {").expect("first unsupplied root");
+    for schemas in [prepared_schemas(), &[]] {
+        let app = crate::application(&fixtures::limits(), schemas).unwrap();
+        let Err(refusal) = Plans::new(&[missing], &app.roots, schemas) else { panic!("missing root accepted") };
+        assert_eq!(refusal.as_ref(), b"wire temper-worker-wire Saved: no plan from the worker: no such root at Saved",);
+    }
+}
+
+#[test]
+#[expect(clippy::disallowed_macros, reason = "the parser's line is rendered as part of the expected diagnostic")]
+fn a_shortened_engine_text_is_refused_with_or_without_prepared_wires() {
+    let (short, _) = wire::TEXT.rsplit_once('}').expect("last record's closing brace");
+    let error = skein_codec::schema::parse(short.as_bytes()).unwrap_err();
+    let expected = format!("the engine's wire text does not parse at line {}", error.line);
+    for schemas in [prepared_schemas(), &[]] {
+        let app = crate::application(&fixtures::limits(), schemas).unwrap();
+        let refusal = Plans::new(&[short], &app.roots, schemas).unwrap_err();
+        assert_eq!(refusal.as_ref(), expected.as_bytes());
+    }
 }
 
 fn peer(worker: &skein_codec::schema::Schema) -> jig_protocol_worker_wire::layouts::Peer {
@@ -98,9 +134,9 @@ fn peer_from(
     engine_text: &'static str,
     worker: &skein_codec::schema::Schema,
 ) -> jig_protocol_worker_wire::layouts::Peer {
-    use jig_protocol_worker_wire::layouts::{Plans, Theirs};
-    let app = crate::application(&fixtures::limits()).unwrap();
-    Plans::new(&[engine_text], &app.roots)
+    use jig_protocol_worker_wire::layouts::Theirs;
+    let app = crate::application(&fixtures::limits(), &[]).unwrap();
+    Plans::new(&[engine_text], &app.roots, &[])
         .unwrap()
         .judge(&[Theirs { name: wire::FAMILY, layout: worker.fingerprints().family().digest(), text: worker.text() }])
         .unwrap()
@@ -737,7 +773,7 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
         .replace(", guides: Guides, model: Model, output: Output", "")
         .replace(", model_given: ModelGiven, output_kept: OutputKept, output_busy: OutputBusy", "")
         .leak();
-    let app = crate::application(&fixtures::limits()).unwrap();
+    let app = crate::application(&fixtures::limits(), &[]).unwrap();
     let mut old_roots = List::with_capacity(8);
     for root in &app.roots {
         if root.carried != Carried::Guides {
@@ -761,7 +797,7 @@ fn the_guides_layouts_open_in_both_orders_and_leave_answers_unchanged() {
         ([jig::wire::TEXT, wire::TEXT], [old_jig, old_app], &app.roots),
     ] {
         let [worker_jig, worker_app] = worker.map(|text| parse(text.as_bytes()).unwrap());
-        let mut plans = Plans::new(&engine, roots).unwrap();
+        let mut plans = Plans::new(&engine, roots, &[]).unwrap();
         let mut peer = plans
             .judge(&[
                 Theirs {

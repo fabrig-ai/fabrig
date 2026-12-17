@@ -220,7 +220,7 @@ fn retained_turns_at_a_reconnect() -> (fixtures::WorkerStand, LinkPeer) {
     }
     // The shell takes the opening's diagnostics before the link steps again.
     while stand.worker.notes().pop().is_some() {}
-    let prefix = crate::worker_settings::prepare(&settings, &agent, &fixtures::worker_limits()).unwrap().prefix;
+    let prefix = crate::worker_settings::prepare(&settings, &agent, &fixtures::worker_limits(), &[]).unwrap().prefix;
     stand.worker.up(fixtures::NOW, io::Event::Closed { owner: Token::new(prefix) });
     stand.worker.iterate(fixtures::NOW, Wall::EPOCH);
     let at = stand.worker.next_deadline().expect("redial");

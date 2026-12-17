@@ -31,6 +31,8 @@ pub struct Store {
     #[cfg(test)]
     pub(crate) secret_requests: u32,
     #[cfg(test)]
+    pub(crate) schema_input: &'static [skein_codec::schema::Schema],
+    #[cfg(test)]
     pub(crate) fixture_admission: Option<Box<crate::tests::fixtures::StoreAdmission>>,
     // Keep the store's machines in place when the substrate moves to an engine.
     pub(crate) host: Box<Hosted>,
@@ -90,6 +92,8 @@ impl Store {
             #[cfg(test)]
             secret_requests: 0,
             #[cfg(test)]
+            schema_input: &[],
+            #[cfg(test)]
             fixture_admission: None,
             routes,
             routed: Queue::uncapped(),
@@ -123,6 +127,10 @@ impl Store {
     /// Supply parsed binary texts before opening the store. Only exact text matches are reused.
     pub fn prepared_schemas(&mut self, schemas: &'static [skein_codec::schema::Schema]) {
         self.host.component.prepared_schemas(schemas);
+        #[cfg(test)]
+        {
+            self.schema_input = schemas;
+        }
     }
     /// Whether the component has reported that its deployment opened.
     #[must_use]

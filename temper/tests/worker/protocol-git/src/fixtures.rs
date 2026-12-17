@@ -180,6 +180,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
             scenario(
                 git::Op::CheckOut {
                     keep_ignored: false,
+                    copied_index: false,
                     at: at(),
                     commit: ONE,
                     clean: true,
@@ -195,6 +196,7 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
             scenario(
                 git::Op::CheckOut {
                     keep_ignored: false,
+                    copied_index: false,
                     at: at(),
                     commit: ONE,
                     clean: false,
@@ -218,17 +220,6 @@ pub fn operations() -> Vec<(&'static str, Scenario)> {
         ("merging commit", commit(true)),
         ("push", push(false)),
         ("leased push", push(true)),
-        ("look", {
-            let transcript = crate::transcripts::read("origin-matches");
-            let remote = transcript.stdout.strip_suffix(b"\n").expect("origin URL").into();
-            let mut query = scenario(
-                git::Op::Look { at: git::Place { workspace: Token::new(1), ..at() }, remote, store: Token::new(9) },
-                &["origin-matches"],
-                Expected::done(git::Done::Looked { holds: true }),
-            );
-            query.identity = false;
-            query
-        }),
         ("read-message", {
             let mut query = scenario(
                 git::Op::Message { at: at(), commit: SEVEN },

@@ -110,6 +110,7 @@ Documents:
 - `status-agent.md`: the status agent, a person's brief, and the project's switch that turns it on.
 - `being-told.md`: devices, push, mail and the digest.
 - `follows.md`: following another project's branch.
+- `warm-jobs.md`: each landing branch followed, and a warm job sent to each worker at each move, with its catch-up, failures and the bases told.
 - `dependencies.md`: dependencies between projects.
 - `drafts.md`: landed drafts, retired, their rows kept until a store job drops them.
 - `reds.md`: a goal's reds.

@@ -161,6 +161,9 @@ pub fn note_line(binary: &str, note: service::Note) -> String {
         service::Note::Unprepared { run, attempt, failure, detail } => {
             run_detail_line(format!("{binary} worker: run {run} attempt {attempt} failed {failure:?}: "), &detail)
         }
+        service::Note::CopyFailed { run, attempt, detail } => {
+            run_detail_line(format!("{binary} worker: run {run} attempt {attempt} copy failed, cloned: "), &detail)
+        }
         service::Note::WorkerJob { run, attempt, kind, verb, ending, why } => {
             let verb = verb.escape_ascii();
             let prefix = format!("{binary} worker: run {run} attempt {attempt} job {kind} {verb} ");

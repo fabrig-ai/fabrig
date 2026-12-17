@@ -5,7 +5,6 @@
     reason = "routing tests inspect captured events and diagnostics"
 )]
 //! Replacement access and durable records (temper/docs/design/protocol/forge/engine.md, 2 and 6).
-use super::create_tests::Forge;
 use super::tokens_tests::{self as tokens, Tokens};
 use super::*;
 use temper_client_protocol_wire::v1 as w;
@@ -34,21 +33,23 @@ fn replace(service: &mut crate::Service, value: Secret) -> u64 {
     );
     number
 }
-fn connected_forgejo() -> (crate::Service, Box<[u8]>, Forge, Tokens, u64) {
-    let mut forge = Forge::new(false);
+fn connected_forgejo() -> (crate::Service, Box<[u8]>, Tokens, u64) {
     let old = Tokens::new(71);
-    let user = old.give(&mut forge, b"checked-user", false, false);
+    let user = 42;
     let (mut service, bearer) = tokens::owner();
+    service.engine.as_mut().unwrap().setup.script = Some(Queue::uncapped());
     tokens::http_connect(&mut service, &bearer, 1, true, old.bundle(true));
-    let _first = tokens::settle(&mut service, &mut forge, &old, true);
-    (service, bearer, forge, old, user)
+    let mut played = tokens::Played::new();
+    played.check(&mut service, &old, user, false);
+    played.connect(&mut service, &old);
+    (service, bearer, old, user)
 }
 fn http_replace(service: &mut crate::Service, bearer: &[u8], value: Secret) {
     let request = w::Request::Replace(w::Replace { forge: FORGE });
     fixtures::forge_connecting(service, bearer, 2, request, value);
 }
-fn observe_replace(trace: &mut tokens::Trace, engine: &crate::engine::Engine, new: &Tokens) {
-    trace.scan(engine, new);
+/// The next identity is present when Connect is handed down, and the old one until the carried rows erase.
+fn observe_replace(engine: &crate::engine::Engine, new: &Tokens) {
     if !engine.setup.erases.is_empty() {
         assert_eq!(engine.values.identities.newest(u32::from(FORGE)).unwrap().0, 1);
     }
@@ -64,82 +65,19 @@ fn observe_replace(trace: &mut tokens::Trace, engine: &crate::engine::Engine, ne
         assert!(auth.token.expose() == new.git.expose());
     }
 }
-// The live connection stays open while Check uses its own socket. Both faces hold
-// the same fixture accounts and issued credentials.
-fn replace_settle(
-    service: &mut crate::Service,
-    forge: &mut Forge,
-    check: &mut Forge,
-    new: &Tokens,
-    success: bool,
-) -> tokens::Trace {
-    let mut trace = tokens::Trace::new();
-    for tick in 1_u64..20_000 {
-        let engine = service.engine.as_mut().unwrap();
-        observe_replace(&mut trace, engine, new);
-        while engine.notes.pop().is_some() {}
-        while engine.setup.answers.pop().is_some() {}
-        engine.env.now = Time::from_nanos(tick.checked_mul(1_000_000).unwrap());
-        advance(engine);
-        observe_replace(&mut trace, engine, new);
-        engine.forge.iterate(engine.env.now, Wall::EPOCH);
-        let live = core::mem::replace(&mut engine.forge.io, Queue::uncapped());
-        check.turn_io(engine);
-        engine.forge.io = live;
-        let setup = core::mem::replace(&mut engine.setup.io, Queue::uncapped());
-        forge.turn_io(engine);
-        engine.setup.io = setup;
-        check.turn_server(engine);
-        forge.turn_server(engine);
-        for _ in 0_u32..4 {
-            observe_replace(&mut trace, engine, new);
-            crate::engine::answer(engine);
-            observe_replace(&mut trace, engine, new);
-            let mut held = core::mem::replace(&mut engine.store.host.above, Queue::uncapped());
-            crate::engine::iterate(engine, engine.env.now, Wall::EPOCH);
-            observe_replace(&mut trace, engine, new);
-            while let Some(event) = held.pop() {
-                engine.store.host.above.push(event);
-            }
-        }
-        check.service.reclaim();
-        forge.service.reclaim();
-        if engine.setup.public.is_empty() && engine.setup.runs.is_empty() && engine.setup.erases.is_empty() {
-            if success {
-                if engine.forge.starts.len() != 2
-                    || engine.domain.forge_connection(FORGE)
-                        != (domain::Connection::Connected {
-                            id: engine.workers.forges.get(FORGE).unwrap().user,
-                            login: b"checked-user".as_slice().into(),
-                        })
-                {
-                    continue;
-                }
-            } else if engine.domain.forges().rows[0].ended.is_none() {
-                continue;
-            }
-            return trace;
-        }
-    }
-    panic!("replacement did not settle");
-}
-fn checking(old: &Tokens, new: &Tokens, login: &[u8]) -> Forge {
-    let mut check = Forge::new(false);
-    old.give(&mut check, b"checked-user", false, false);
-    new.give(&mut check, login, false, false);
-    check
-}
 #[test]
 fn git_token_replacement_checks_kept_api_and_connects_again() {
-    let (mut service, bearer, mut forge, old, user) = connected_forgejo();
+    let (mut service, bearer, old, user) = connected_forgejo();
     let mut new = Tokens::new(72);
     new.api = old.api.clone();
-    new.give(&mut forge, b"checked-user", false, false);
     let bundle = records::encode_pasted(&[(Item::GitToken.code(), new.git.expose())]).unwrap();
     http_replace(&mut service, &bearer, bundle);
-    let mut check = checking(&old, &new, b"checked-user");
-    let trace = replace_settle(&mut service, &mut forge, &mut check, &new, true);
-    let order: Box<[_]> = trace.keeps.into_boxed().into_iter().map(|(_, number)| number).collect();
+    // The live connection stays open while the check runs.
+    let mut played = tokens::Played::new();
+    played.watch = Some(observe_replace);
+    played.check(&mut service, &new, user, true);
+    played.connect(&mut service, &new);
+    let order: Box<[_]> = played.trace.keeps.iter().map(|(_, number)| *number).collect();
     assert_eq!(order.as_ref(), &[records::number(FORGE, Item::GitToken), records::number(FORGE, Item::Origin)]);
     tokens::connected(&service, user, &new, 2);
     let engine = service.engine.as_ref().unwrap();
@@ -150,26 +88,29 @@ fn git_token_replacement_checks_kept_api_and_connects_again() {
 }
 #[test]
 fn stopped_forge_replacement_checks_both_tokens_and_reconnects() {
-    let (mut service, bearer, mut forge, old, user) = connected_forgejo();
-    tokens::stopped(&mut service, &mut forge, &old);
+    let (mut service, bearer, old, user) = connected_forgejo();
+    let mut played = tokens::Played::new();
+    tokens::stopped_played(&mut service, &old, &mut played);
     let new = Tokens::new(73);
-    new.give(&mut forge, b"checked-user", false, false);
     http_replace(&mut service, &bearer, new.bundle(true));
-    let trace = tokens::settle(&mut service, &mut forge, &new, true);
-    assert_eq!(trace.keeps.len(), TOKEN_WRITES);
+    let mut played = tokens::Played::new();
+    played.check(&mut service, &new, user, true);
+    played.connect(&mut service, &new);
+    assert_eq!(played.trace.keeps.len(), TOKEN_WRITES);
     tokens::connected(&service, user, &new, 2);
     tokens::erased(&mut service);
 }
 #[test]
 fn other_users_replacement_preserves_connected_access_and_records() {
-    let (mut service, bearer, mut forge, old, _) = connected_forgejo();
+    let (mut service, bearer, old, user) = connected_forgejo();
     let before = service.engine.as_ref().unwrap().domain.forge_connection(FORGE);
     let new = Tokens::new(74);
-    new.give(&mut forge, b"another-user", false, false);
     http_replace(&mut service, &bearer, new.bundle(true));
-    let mut check = checking(&old, &new, b"another-user");
-    let trace = replace_settle(&mut service, &mut forge, &mut check, &new, false);
-    assert!(trace.keeps.is_empty());
+    // The check's stop for tokens of a user other than the kept one (skein-forge-setup's Check).
+    let mut played = tokens::Played::new();
+    played.stop_check(&mut service, &new, user, b"api", reconcile::Why::OtherUser);
+    played.until(&mut service, &new, false);
+    assert!(played.trace.keeps.is_empty());
     let engine = service.engine.as_ref().unwrap();
     assert_eq!(engine.domain.forge_connection(FORGE), before);
     assert_eq!(
@@ -204,7 +145,7 @@ fn stopped_before_plan(service: &crate::Service, why: &[u8]) {
 }
 #[test]
 fn admin_and_secret_only_replacements_stop_before_any_plan() {
-    let (mut service, _, _, old, _) = connected_forgejo();
+    let (mut service, _, old, _) = connected_forgejo();
     for items in [&[(1, old.api.expose()), (2, old.api.expose())][..], &[(5, old.hook.expose())][..]] {
         let number = replace(&mut service, records::encode_pasted(items).unwrap());
         stopped_before_plan(&service, b"the pasted values are not a Forgejo's tokens");

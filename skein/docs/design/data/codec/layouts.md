@@ -377,8 +377,9 @@ Which cases the tests take is the code's. The step tests in
 the fuzzy suite of `skein-codec-tests` holds 2's round trip over the
 ordered pairs of `every`'s texts (`golden.md`, section 1), which keep
 their older versions as its pairs, and over pairs derived from them;
-`temper-codecs-world` derives every registered family's texts at the
-builds its deployed directories keep to the binary's.
+temper's codec sweeps (`temper/docs/design/testing/README.md`, 5)
+derive every registered family's texts at the builds their deployed
+directories keep to the binary's.
 
 ## 7. Open questions
 

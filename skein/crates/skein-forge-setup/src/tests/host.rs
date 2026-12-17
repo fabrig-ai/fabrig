@@ -1554,7 +1554,7 @@ fn tls_handshake_failure_answers_down_and_closes_for_both_dialects() {
 }
 
 #[test]
-fn an_ended_runs_settling_connection_keeps_its_slot_until_closed() {
+fn an_ended_runs_settling_connection_holds_the_next_send_until_closed() {
     use skein_lib::stream::{Down, Up};
     let mut l = limits();
     l.runs = 1;
@@ -1578,12 +1578,14 @@ fn an_ended_runs_settling_connection_keeps_its_slot_until_closed() {
     }
     assert_eq!(w.up.pop(), Some(stop(1, 1, Why::Refused(401))));
     assert_eq!(w.io.pop(), Some(skein_io::Request::Close { entity: owner }));
-    w.run(2, 2);
-    assert_eq!(w.up.pop(), Some(stop(2, 2, Why::Busy)));
-    assert!(w.io.is_empty());
-    w.event(skein_io::Event::Closed { owner });
+    // The plans admit the run; its send waits in the transport while the slot is held (4.3).
     w.run(2, 2);
     assert_eq!(w.up.pop(), Some(owner_read(2)));
+    w.answer(2, Answer::Read(Some(fixtures::secret(fixtures::ADMIN))));
+    assert!(w.io.is_empty(), "no second socket while the first settles");
+    w.event(skein_io::Event::Closed { owner });
+    let next = w.connect();
+    assert_ne!(next, owner);
 }
 #[test]
 fn abort_stops_each_run_down_at_once_and_says_closed_once_io_has_aborted_its_connection() {

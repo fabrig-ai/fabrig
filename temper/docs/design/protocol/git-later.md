@@ -63,7 +63,8 @@
   capturing again takes a pinned Forgejo and rewrites every case. Default: so,
   until an invocation changes or git moves (`git.md`, section 9).
 - **A clone that outlives its workstream.** `git.md`, section 3 turns off automatic
-  garbage collection and maintenance, which costs little while a new
-  workstream makes its workspace again. A clone kept past one
-  (`../domain/worker/checkouts.status.md`) gathers old objects until a make, and a
-  store gathers every fetch's for the worker's life (`../domain/worker/checkouts.md`, 30). Default: nothing collects them.
+  garbage collection and maintenance, which costs little while each hold
+  makes or copies its repositories again (`../domain/worker/checkouts-prepare.md`, 1.1). A
+  store gathers every fetch's for the worker's life (`../domain/worker/checkouts.md`, 30),
+  and a base's git directory the contents of each head it was warmed at,
+  which its copies carry (`git-bases.md`, 2.9). Default: nothing collects them.

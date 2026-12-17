@@ -127,6 +127,7 @@ pub use domain::handed_files::{
     closed_words as hand_closed_words,
 };
 pub use domain::make::{BOT_EMAIL, BOT_LOGIN};
+pub use domain::warm::{WarmFailure, WarmReport, WarmRow};
 #[expect(hidden_glob_reexports, reason = "the top keeps its module visibility around the shared vocabulary")]
 use temper_engine_domain_forge_vocabulary::effect_words;
 pub use temper_engine_domain_forge_vocabulary::effect_words::error_words as forge_error_words;

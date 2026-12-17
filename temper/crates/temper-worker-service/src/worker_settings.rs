@@ -3,6 +3,7 @@ use crate::settings;
 use alloc::boxed::Box;
 use jig_protocol_config::{self as config, Path, Problems, What};
 use jig_protocol_worker_link as link;
+use skein_codec::schema::Schema;
 use skein_io as io;
 use skein_lib::Token;
 use smith_host_protocol as host;
@@ -72,7 +73,12 @@ pub(crate) fn problem(member: &[u8], what: What) -> Problems {
 }
 
 /// Check the root, host adapter and link before any state is allocated.
-pub fn prepare(worker: &settings::Worker, agent: &Agent, own: &Limits) -> Result<Prepared, Problems> {
+pub fn prepare(
+    worker: &settings::Worker,
+    agent: &Agent,
+    own: &Limits,
+    schemas: &[Schema],
+) -> Result<Prepared, Problems> {
     if !io::valid(&worker.jig.limits.as_ref().expect("checked worker limits").io) {
         return Err(problem(b"limits", What::Bound));
     }
@@ -115,7 +121,7 @@ pub fn prepare(worker: &settings::Worker, agent: &Agent, own: &Limits) -> Result
     {
         return Err(problem(b"limits", What::Bound));
     }
-    let wires = wires(&payload).or(Err(problem(b"limits", What::Bound)))?;
+    let wires = wires(&payload, schemas).or(Err(problem(b"limits", What::Bound)))?;
     Ok(Prepared {
         root: domain_limits,
         link,
@@ -213,9 +219,9 @@ fn programs_valid(programs: &[settings::Program]) -> bool {
 }
 
 /// The worker's current texts and application roots, in opening order.
-pub(crate) fn wires(limits: &v1::Limits) -> Result<Wires, v1::Problem> {
-    let application = payload::application(limits)?;
-    Ok(Wires { jig: jig_protocol_worker_wire::spoken(), application })
+pub(crate) fn wires(limits: &v1::Limits, schemas: &[Schema]) -> Result<Wires, v1::Problem> {
+    let application = payload::application(limits, schemas)?;
+    Ok(Wires { jig: jig_protocol_worker_wire::spoken(schemas), application })
 }
 
 /// The application's wire is part of every worker's statement (protocol/wires.md, 4).

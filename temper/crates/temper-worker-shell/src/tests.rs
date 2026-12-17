@@ -54,17 +54,6 @@ fn the_dump_directory_is_set_by_a_value_and_made_absolute() {
 }
 
 #[test]
-fn workspace_reuse_reads_nonempty_values_from_the_given_environment() {
-    for (value, expected) in [(None, false), (Some("1"), true), (Some(""), false), (Some("on"), true)] {
-        let environment: Vec<_> = value
-            .into_iter()
-            .map(|value| (Box::from(b"TEMPER_INTERNAL_WORKSPACE_REUSE".as_slice()), Box::from(value.as_bytes())))
-            .collect();
-        assert_eq!(super::workspace_reuse(&environment), expected, "{value:?}");
-    }
-}
-
-#[test]
 fn arguments_and_environment_documents_are_the_worker_table() {
     use crate::WORKER;
 
