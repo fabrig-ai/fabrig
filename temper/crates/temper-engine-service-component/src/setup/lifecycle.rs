@@ -13,38 +13,17 @@ use temper_protocol_records::{self as records, Item};
 use temper_protocol_records_forge as forge_records;
 use temper_protocol_worker_wire::v1::Record;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(super) enum Kind {
-    Manifest,
-    Convert,
-    Paste,
-    Check,
-    Install,
-    Accept,
-    Reconcile,
-    LocalTakeOver,
-    LocalRemoval,
-    LocalReconcile,
-    LocalCreate,
-    AdminReconcile,
-    AdminCreate,
-    LocalConnect,
-    Adopt,
-    Follow,
-    Reachable,
-    Access,
-    Making,
-}
+pub(super) use temper_engine_domain_forge_setup::runs::{Kind, kind};
+/// What a run carries beside its forge, kind and origin, which the coordinator keeps.
 #[derive(Debug)]
-pub(super) struct Run {
+pub(super) struct RunExtra {
     pub(super) making: Option<domain::MakingKey>,
     pub(super) words: Option<Box<[u8]>>,
     pub(super) first: Option<Intent>,
     pub(super) previous: domain::Connection,
-    pub(super) forge: u16,
-    pub(super) kind: Kind,
-    pub(super) internal: bool,
 }
+pub(super) type Run = temper_engine_domain_forge_setup::runs::Run<RunExtra>;
+pub(super) type Runs = temper_engine_domain_forge_setup::runs::Runs<RunExtra>;
 #[derive(Debug)]
 pub(super) struct Adoption {
     pub(super) next: NonZeroU64,
@@ -185,7 +164,7 @@ impl Lifecycle {
             Some(Reconcile::GitHub) | None => None,
         }
     }
-    pub(super) fn ready(&self, runs: &Map<Token, Run>, limit: u32, domain: &root::Domain) -> bool {
+    pub(super) fn ready(&self, runs: &Runs, limit: u32, domain: &root::Domain) -> bool {
         for (forge, pending) in &self.reconcile {
             if domain.forge_ended(*forge) {
                 continue;
@@ -273,29 +252,10 @@ pub(crate) fn stopped_connection(engine: &mut crate::engine::Engine, forge: u16)
         engine.setup.lifecycle.reconcile.remove(&forge);
     }
 }
-pub(super) fn kind(plan: &host::Plan) -> Kind {
-    match plan {
-        host::Plan::Manifest { .. } => Kind::Manifest,
-        host::Plan::Convert { .. } => Kind::Convert,
-        host::Plan::Install { .. } => Kind::Install,
-        host::Plan::Accept { .. } => Kind::Accept,
-        host::Plan::Reconcile { .. } => Kind::Reconcile,
-        host::Plan::Adopt { repository, .. } => match repository {
-            host::Repository::Path { .. } => Kind::Access,
-            host::Repository::Id(_) => Kind::Adopt,
-        },
-        host::Plan::Create { .. } => Kind::LocalCreate,
-        host::Plan::Copy { .. } => Kind::Making,
-        host::Plan::Paste { .. } => Kind::Paste,
-        host::Plan::TakeOver { .. } => Kind::LocalTakeOver,
-        host::Plan::Check { .. } => Kind::Check,
-        host::Plan::Reachable { .. } | host::Plan::WelcomeRepository { .. } => Kind::Reachable,
-    }
-}
 pub(super) fn busy(engine: &crate::engine::Engine, forge: u16) -> bool {
     engine.setup.busy(forge)
 }
-fn running(runs: &Map<Token, Run>, forge: u16) -> bool {
+fn running(runs: &Runs, forge: u16) -> bool {
     for (_, run) in runs {
         if run.forge == forge && run.kind != Kind::Reachable {
             return true;
@@ -630,7 +590,7 @@ fn finish(engine: &mut crate::engine::Engine, token: Token, end: root::SetupEnd)
     let run = engine.setup.runs.remove(&token).expect("terminal setup run");
     let follow = run.kind == Kind::Follow;
     if run.kind == Kind::Convert {
-        state(engine, run.forge, run.previous);
+        state(engine, run.forge, run.extra.previous);
     }
     if run.internal {
         match end {
@@ -972,13 +932,15 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
                 .insert(
                     run,
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: *forge,
                         kind: Kind::Adopt,
                         internal: true,
-                        previous: domain::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: domain::Connection::NotConnected,
+                        },
                     },
                 )
                 .expect("admitted adoption");
@@ -1029,13 +991,15 @@ pub(super) fn advance(engine: &mut crate::engine::Engine) {
                 .insert(
                     run,
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: *forge,
                         kind: Kind::Reconcile,
                         internal: true,
-                        previous: domain::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: domain::Connection::NotConnected,
+                        },
                     },
                 )
                 .expect("admitted reconcile");
@@ -1162,13 +1126,15 @@ fn start_local(engine: &mut crate::engine::Engine, forge: u16) {
             .insert(
                 run,
                 Run {
-                    making: None,
-                    words: None,
-                    first: None,
                     forge,
                     kind: Kind::LocalTakeOver,
                     internal: true,
-                    previous: domain::Connection::NotConnected,
+                    extra: RunExtra {
+                        making: None,
+                        words: None,
+                        first: None,
+                        previous: domain::Connection::NotConnected,
+                    },
                 },
             )
             .expect("admitted local takeover");
@@ -1235,13 +1201,10 @@ fn reconcile_local(engine: &mut crate::engine::Engine, forge: u16) {
         .insert(
             run,
             Run {
-                making: None,
-                words: None,
-                first: None,
                 forge,
                 kind: Kind::LocalReconcile,
                 internal: true,
-                previous: domain::Connection::NotConnected,
+                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
             },
         )
         .expect("admitted local reconcile");
@@ -1327,13 +1290,15 @@ fn create_local(engine: &mut crate::engine::Engine, forge: u16) -> bool {
         .insert(
             run,
             Run {
-                making: None,
-                words: None,
-                first: Some(first),
                 forge,
                 kind: Kind::LocalCreate,
                 internal: true,
-                previous: domain::Connection::NotConnected,
+                extra: RunExtra {
+                    making: None,
+                    words: None,
+                    first: Some(first),
+                    previous: domain::Connection::NotConnected,
+                },
             },
         )
         .expect("reconcile released its run slot");
@@ -1345,7 +1310,7 @@ fn create_stopped(engine: &mut crate::engine::Engine, token: Token, failure: rec
     let run = engine.setup.runs.get_mut(&token).expect("stopped Create");
     let admin = run.kind == Kind::AdminCreate;
     let forge = run.forge;
-    let first = run.first.take().expect("Create retains the admitted names");
+    let first = run.extra.first.take().expect("Create retains the admitted names");
     let step = match failure.step {
         reconcile::Stage::Admin => domain::CreateStep::Admin,
         reconcile::Stage::Org => domain::CreateStep::Org,
@@ -1779,7 +1744,7 @@ fn keep_admin(engine: &mut crate::engine::Engine, run: Token) {
 fn admin_create(engine: &mut crate::engine::Engine, token: Token) {
     let run = engine.setup.runs.get_mut(&token).expect("admin reconcile waits for Origin");
     let forge = run.forge;
-    let Some(first) = &run.first else {
+    let Some(first) = &run.extra.first else {
         keep_admin(engine, token);
         return;
     };

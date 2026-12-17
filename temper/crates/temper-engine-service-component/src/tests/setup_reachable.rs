@@ -61,13 +61,15 @@ fn reachable_stages_github_pages_beside_a_writer_and_counts_both_against_runs() 
         .insert(
             Token::new(900),
             Run {
-                making: None,
-                words: None,
-                first: None,
                 forge: 1,
                 kind: Kind::Reconcile,
                 internal: true,
-                previous: domain::Connection::Connected { id: 9, login: b"bot".as_slice().into() },
+                extra: RunExtra {
+                    making: None,
+                    words: None,
+                    first: None,
+                    previous: domain::Connection::Connected { id: 9, login: b"bot".as_slice().into() },
+                },
             },
         )
         .unwrap();

@@ -1152,13 +1152,10 @@ fn a_managed_start_stop_names_repository_on_the_row_and_offers_connect() {
         .insert(
             run,
             Run {
-                making: None,
-                words: None,
-                first: None,
-                previous: domain::Connection::NotConnected,
                 forge: 1,
                 kind: Kind::LocalReconcile,
                 internal: true,
+                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
             },
         )
         .unwrap();

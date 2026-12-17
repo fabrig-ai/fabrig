@@ -1370,13 +1370,15 @@ fn local_stops_missing_busy_and_origin_mismatch_leave_the_other_forge_served() {
                 .insert(
                     Token::new(76),
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: 1,
                         kind: Kind::Adopt,
                         internal: true,
-                        previous: temper_engine_domain_forge::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: temper_engine_domain_forge::Connection::NotConnected,
+                        },
                     },
                 )
                 .unwrap();
@@ -1712,13 +1714,15 @@ fn takeover_stops_missing_and_busy_keep_the_handover_and_isolate_the_forge() {
                 .insert(
                     Token::new(76),
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: 1,
                         kind: Kind::Adopt,
                         internal: true,
-                        previous: temper_engine_domain_forge::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: temper_engine_domain_forge::Connection::NotConnected,
+                        },
                     },
                 )
                 .unwrap();
@@ -2329,20 +2333,22 @@ fn the_intent_comes_from_the_record_after_a_restart() {
                 .insert(
                     run,
                     Run {
-                        making: None,
-                        words: None,
-                        first: None,
                         forge: 2,
                         kind: Kind::LocalReconcile,
                         internal: true,
-                        previous: domain::Connection::NotConnected,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: domain::Connection::NotConnected,
+                        },
                     },
                 )
                 .unwrap();
             lifecycle::kept(engine, Purpose::LocalOrigin(run));
             let active = engine.setup.runs.first().unwrap().1;
             assert_eq!(active.kind, Kind::LocalCreate);
-            let first = active.first.as_ref().unwrap();
+            let first = active.extra.first.as_ref().unwrap();
             assert_eq!(first.org.as_ref(), b"kept-org");
             assert_eq!(first.repository.as_ref(), b"kept-repository");
             assert!(first.sample);

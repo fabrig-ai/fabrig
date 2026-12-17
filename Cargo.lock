@@ -7432,6 +7432,7 @@ dependencies = [
 name = "temper-engine-domain-forge-setup"
 version = "0.1.1"
 dependencies = [
+ "skein-forge-setup",
  "skein-lib",
 ]
 

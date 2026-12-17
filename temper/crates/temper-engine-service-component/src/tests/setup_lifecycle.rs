@@ -802,13 +802,10 @@ fn pending_reconcile_wakes_the_loop_only_when_a_run_slot_is_available() {
         .insert(
             token,
             Run {
-                making: None,
-                words: None,
-                first: None,
                 forge: 2,
                 kind: Kind::Install,
                 internal: false,
-                previous: domain::Connection::NotConnected,
+                extra: RunExtra { making: None, words: None, first: None, previous: domain::Connection::NotConnected },
             },
         )
         .unwrap();
@@ -1721,47 +1718,6 @@ fn a_setup_visit_for_a_busy_forge_waits_for_its_run_then_accepts() {
     status(&peer, b"303");
     assert!(contains(peer.received(), b"Location: /forges?from=manifest"));
 }
-// The forge's one run, as the engine's own reconcile (internal) or a run a person asked.
-fn running(service: &mut crate::Service, internal: bool) -> Token {
-    let token = Token::new(99);
-    let run = Run {
-        making: None,
-        words: None,
-        first: None,
-        forge: 1,
-        kind: Kind::Reconcile,
-        internal,
-        previous: domain::Connection::NotConnected,
-    };
-    service.engine.as_mut().unwrap().setup.runs.insert(token, run).unwrap();
-    token
-}
-fn install_answer(service: &mut crate::Service) -> Option<(domain::InstallAnswer, Option<Box<[u8]>>)> {
-    let engine = service.engine.as_mut().unwrap();
-    let mut found = None;
-    while let Some(event) = engine.events.pop() {
-        if let root::Event::Forge(event) = event
-            && let domain::Event::InstallAnswered { request, answer, stopped, .. } = *event
-        {
-            assert_eq!(request, Token::new(91));
-            found = Some((answer, stopped));
-        }
-    }
-    found
-}
-#[test]
-fn an_install_during_a_persons_run_answers_busy() {
-    let mut service = service(8, Duration::from_secs(3600));
-    app(&mut service);
-    running(&mut service, false);
-    public::install(service.engine.as_mut().unwrap(), 1, Token::new(91), None);
-    assert_eq!(
-        install_answer(&mut service),
-        Some((domain::InstallAnswer::Refused(domain::ForgeRefusal::Busy), None)),
-        "a person's run refuses an Install at once"
-    );
-    assert_eq!(service.engine.as_ref().unwrap().setup.links.counts().installs, 0);
-}
 #[test]
 fn pasted_app_key_form_and_401_failures_use_the_persons_words() {
     let mut service = service(8, Duration::from_secs(3600));
@@ -2017,17 +1973,6 @@ fn a_stateless_accept_answers_once_and_hands_down_the_set_only_after_done() {
         advance(service.engine.as_mut().unwrap());
     }
     assert_eq!(accept_answer(&mut service), None);
-}
-#[test]
-fn a_stateless_accept_during_any_run_answers_busy() {
-    for internal in [false, true] {
-        let mut service = service(8, Duration::from_secs(3600));
-        app(&mut service);
-        running(&mut service, internal);
-        public::accept(service.engine.as_mut().unwrap(), 1, Token::new(91), core::num::NonZeroU64::new(22).unwrap());
-        assert_eq!(accept_answer(&mut service), Some(domain::AcceptAnswer::Refused(domain::ForgeRefusal::Busy)));
-        assert!(service.engine.as_ref().unwrap().setup.public.is_empty());
-    }
 }
 #[test]
 fn a_stateless_accept_of_a_missing_installation_answers_not_found_without_handing_down_a_set() {

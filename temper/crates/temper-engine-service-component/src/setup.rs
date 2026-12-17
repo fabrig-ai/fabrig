@@ -10,7 +10,7 @@ mod runtime;
 mod settings;
 use alloc::boxed::Box;
 use jig_protocol_store::Event as StoreEvent;
-use lifecycle::{Kind, Purpose, Run};
+use lifecycle::{Kind, Purpose, Run, RunExtra, Runs};
 pub(crate) use runtime::keep;
 pub(crate) use settings::prepare;
 use skein_forge_setup::{host, reconcile};
@@ -18,6 +18,7 @@ use skein_lib::{CryptoRng, Duration, Env, Map, Queue, Secret, Time, Token, Wall}
 use temper_engine_domain as root;
 use temper_engine_domain_forge::{ForgeFull, ForgeTable};
 use temper_engine_domain_forge_setup::links::{Due, Limits as LinkLimits, Links};
+use temper_engine_domain_forge_setup::runs::{Admission, Facts, Refusal, admit};
 use temper_protocol_records::Item;
 
 /// Plans are staged in the protocol layer: the root names them, never their credentials.
@@ -34,7 +35,7 @@ pub(crate) struct Layer {
     served: Map<u16, host::Forge>,
     unserved: Map<u16, &'static [u8]>,
     pub(crate) staged: Map<Token, host::Plan>,
-    runs: Map<Token, Run>,
+    runs: Runs,
     public: Map<Token, public::Caller>,
     links: Links,
     pastes: Map<u64, u16>,
@@ -171,7 +172,7 @@ impl Layer {
             served,
             unserved: Map::with_capacity(limits.forges),
             staged: Map::with_capacity(limits.runs),
-            runs: Map::with_capacity(limits.runs),
+            runs: Runs::new(limits.runs),
             public: Map::with_capacity(limits.runs),
             links: Links::new(&LinkLimits { forges: limits.forges, states: limits.states, life }),
             pastes: Map::with_capacity(limits.forges),
@@ -279,44 +280,21 @@ impl Layer {
         forges.into_boxed()
     }
     fn run_full(&self) -> Option<ForgeFull> {
-        let figure = self.env.limits.runs;
-        if self.runs.len() == figure { Some(ForgeFull { table: ForgeTable::SetupRuns, figure }) } else { None }
+        match self.runs.full() {
+            Some(figure) => Some(ForgeFull { table: ForgeTable::SetupRuns, figure }),
+            None => None,
+        }
     }
     /// The forge's one run: a live run of it, or its removal (protocol/setup/owned.md, 5).
     pub(crate) fn busy(&self, forge: u16) -> bool {
-        if self.lifecycle.deleting.contains_key(&forge) {
-            return true;
-        }
-        for (_, run) in &self.runs {
-            if run.forge == forge && run.kind != Kind::Reachable {
-                return true;
-            }
-        }
-        false
+        self.runs.busy(forge, self.lifecycle.deleting.contains_key(&forge))
     }
     pub(super) fn reading(&self, forge: u16) -> bool {
-        for (_, run) in &self.runs {
-            if run.forge == forge && run.kind == Kind::Reachable {
-                return true;
-            }
-        }
-        false
+        self.runs.reading(forge)
     }
     /// Busy with the engine's own runs alone: the reconcile after a connect, at a start or on a hint.
     pub(super) fn busy_internally(&self, forge: u16) -> bool {
-        if self.lifecycle.deleting.contains_key(&forge) {
-            return false;
-        }
-        let mut any = false;
-        for (_, run) in &self.runs {
-            if run.forge == forge && run.kind != Kind::Reachable {
-                if !run.internal {
-                    return false;
-                }
-                any = true;
-            }
-        }
-        any
+        self.runs.busy_internally(forge, self.lifecycle.deleting.contains_key(&forge))
     }
     /// A served page stays available for reload, until its own clock/count evicts it.
     pub(crate) fn page(&self, forge: u16, state: &[u8], now: Time) -> Option<&[u8]> {
@@ -436,71 +414,93 @@ pub(crate) fn request(engine: &mut crate::engine::Engine, run: Token) {
 }
 pub(crate) fn request_plan(engine: &mut crate::engine::Engine, run: Token, plan: host::Plan) {
     let number = forge(&plan);
-    if engine.domain.forge_ended(number) {
-        ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: Box::from(b"forge ended".as_slice()) });
-    } else if engine.drain.is_some() || engine.setup.closing || engine.setup.component.is_none() {
-        ended(
+    let facts = Facts {
+        ended: engine.domain.forge_ended(number),
+        open: engine.drain.is_none() && !engine.setup.closing && engine.setup.component.is_some(),
+        waiting: engine.forge.github_waiting.contains_key(&number),
+        unreachable: engine.forge.unreachable(number).is_some(),
+        served: engine.setup.served.contains_key(&number),
+        holds_app: lifecycle::has_app(engine, number),
+        deleting: engine.setup.lifecycle.deleting.contains_key(&number),
+        held_room: engine.setup.links.has_room_for_install(),
+    };
+    match admit(&engine.setup.runs, &plan, &facts) {
+        Admission::Refuse(Refusal::Ended) => {
+            ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: Box::from(b"forge ended".as_slice()) });
+        }
+        Admission::Refuse(Refusal::NotRunning) => ended(
             engine,
             run,
             root::SetupEnd::Stopped { forge: number, reason: Box::from(b"setup host is not running".as_slice()) },
-        );
-    } else if let Some(waiting) = engine.forge.github_waiting.get_mut(&number) {
-        waiting.plans.push(crate::forge::github::Plan::Requested { run, plan });
-    } else if let Some(host) = engine.forge.unreachable(number) {
-        ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: crate::forge::unreachable_text(&host) });
-    } else if !engine.setup.served.contains_key(&number) {
-        let reason = match engine.setup.unserved.get(&number) {
-            Some(reason) => *reason,
-            None => b"setup host has no entry for this forge",
-        };
-        ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: Box::from(reason) });
-    } else if matches_app_plan(&plan) && lifecycle::has_app(engine, number) {
-        ended(
+        ),
+        Admission::Queue => {
+            let waiting = engine.forge.github_waiting.get_mut(&number).expect("waiting forge");
+            waiting.plans.push(crate::forge::github::Plan::Requested { run, plan });
+        }
+        Admission::Refuse(Refusal::Unreachable) => {
+            let host = engine.forge.unreachable(number).expect("unreachable forge");
+            ended(
+                engine,
+                run,
+                root::SetupEnd::Stopped { forge: number, reason: crate::forge::unreachable_text(&host) },
+            );
+        }
+        Admission::Refuse(Refusal::Unserved) => {
+            let reason = match engine.setup.unserved.get(&number) {
+                Some(reason) => *reason,
+                None => b"setup host has no entry for this forge",
+            };
+            ended(engine, run, root::SetupEnd::Stopped { forge: number, reason: Box::from(reason) });
+        }
+        Admission::Refuse(Refusal::HoldsApp) => ended(
             engine,
             run,
             root::SetupEnd::Stopped {
                 forge: number,
                 reason: Box::from(b"forge holds App records; Forget before making a new App".as_slice()),
             },
-        );
-    } else if is_install(&plan)
-        && engine.setup.busy_internally(number)
-        && engine.setup.links.hold_install(engine.env.now, run, number).is_ok()
-    {
-        // An Install's link writes nothing: it waits for the engine's own run, never a person's.
-    } else if plan_busy(engine, number, &plan) {
-        ended(
+        ),
+        Admission::Hold => {
+            // An Install's link writes nothing: it waits for the engine's own run, never a person's.
+            engine.setup.links.hold_install(engine.env.now, run, number).expect("held Install had room");
+        }
+        Admission::Refuse(Refusal::Busy) => ended(
             engine,
             run,
             root::SetupEnd::Stopped { forge: number, reason: Box::from(b"setup host: busy".as_slice()) },
-        );
-    } else if let Some(full) = engine.setup.run_full() {
-        let end = root::SetupEnd::Stopped { forge: number, reason: run_full_words(full.figure) };
-        if !public::ended(engine, run, &end, Some(full)) {
-            engine.events.push(root::Event::Setup { run, end });
+        ),
+        Admission::Refuse(Refusal::Full(figure)) => {
+            let full = ForgeFull { table: ForgeTable::SetupRuns, figure };
+            let end = root::SetupEnd::Stopped { forge: number, reason: run_full_words(figure) };
+            if !public::ended(engine, run, &end, Some(full)) {
+                engine.events.push(root::Event::Setup { run, end });
+            }
         }
-    } else {
-        let kind = lifecycle::kind(&plan);
-        engine
-            .setup
-            .runs
-            .insert(
-                run,
-                Run {
-                    making: None,
-                    words: None,
-                    first: None,
-                    forge: number,
-                    kind,
-                    internal: false,
-                    previous: engine.domain.forge_connection(number),
-                },
-            )
-            .expect("admitted host run");
-        if kind == Kind::Convert {
-            lifecycle::state(engine, number, temper_engine_domain_forge::Connection::Connecting);
+        Admission::Run => {
+            let kind = lifecycle::kind(&plan);
+            engine
+                .setup
+                .runs
+                .insert(
+                    run,
+                    Run {
+                        forge: number,
+                        kind,
+                        internal: false,
+                        extra: RunExtra {
+                            making: None,
+                            words: None,
+                            first: None,
+                            previous: engine.domain.forge_connection(number),
+                        },
+                    },
+                )
+                .expect("admitted host run");
+            if kind == Kind::Convert {
+                lifecycle::state(engine, number, temper_engine_domain_forge::Connection::Connecting);
+            }
+            run_plan(engine, run, plan);
         }
-        run_plan(engine, run, plan);
     }
 }
 /// Run each held Install whose forge is free, or end it busy past the state's life.
@@ -524,42 +524,6 @@ fn release(engine: &mut crate::engine::Engine) {
             }
             Due::Accept(_) | Due::Expired(_) => unreachable!("held Installs settle as Install or Busy"),
         }
-    }
-}
-fn plan_busy(engine: &crate::engine::Engine, forge: u16, plan: &host::Plan) -> bool {
-    if lifecycle::kind(plan) == Kind::Reachable { engine.setup.reading(forge) } else { engine.setup.busy(forge) }
-}
-fn is_install(plan: &host::Plan) -> bool {
-    match plan {
-        host::Plan::Install { .. } => true,
-        host::Plan::Manifest { .. }
-        | host::Plan::Convert { .. }
-        | host::Plan::Accept { .. }
-        | host::Plan::Reconcile { .. }
-        | host::Plan::Paste { .. }
-        | host::Plan::Check { .. }
-        | host::Plan::TakeOver { .. }
-        | host::Plan::Adopt { .. }
-        | host::Plan::Create { .. }
-        | host::Plan::Copy { .. }
-        | host::Plan::WelcomeRepository { .. }
-        | host::Plan::Reachable { .. } => false,
-    }
-}
-fn matches_app_plan(plan: &host::Plan) -> bool {
-    match plan {
-        host::Plan::Manifest { .. } | host::Plan::Convert { .. } => true,
-        host::Plan::Install { .. }
-        | host::Plan::Accept { .. }
-        | host::Plan::Reconcile { .. }
-        | host::Plan::Paste { .. }
-        | host::Plan::Check { .. }
-        | host::Plan::TakeOver { .. }
-        | host::Plan::Adopt { .. }
-        | host::Plan::Create { .. }
-        | host::Plan::Copy { .. }
-        | host::Plan::WelcomeRepository { .. }
-        | host::Plan::Reachable { .. } => false,
     }
 }
 pub(super) fn run_full_words(figure: u32) -> Box<[u8]> {

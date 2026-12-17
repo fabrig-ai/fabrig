@@ -139,13 +139,15 @@ fn held_row(service: &mut crate::Service) -> (Token, domain::MakingKey) {
         .insert(
             token,
             Run {
-                making: Some(key.clone()),
-                words: None,
-                first: None,
-                previous: engine.domain.forge_connection(FORGE),
                 forge: FORGE,
                 kind: Kind::Making,
                 internal: true,
+                extra: RunExtra {
+                    making: Some(key.clone()),
+                    words: None,
+                    first: None,
+                    previous: engine.domain.forge_connection(FORGE),
+                },
             },
         )
         .unwrap();
@@ -559,7 +561,7 @@ fn a_making_end_keeps_the_repository_and_default_branch() {
 
 fn run_for(engine: &crate::engine::Engine, key: &domain::MakingKey) -> Option<Token> {
     for (token, run) in &engine.setup.runs {
-        if run.making.as_ref() == Some(key) {
+        if run.extra.making.as_ref() == Some(key) {
             return Some(*token);
         }
     }

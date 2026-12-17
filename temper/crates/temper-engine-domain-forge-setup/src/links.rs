@@ -219,6 +219,12 @@ impl Links {
         self.waiting.try_push(visit)
     }
 
+    /// Whether an Install can be held.
+    #[must_use]
+    pub fn has_room_for_install(&self) -> bool {
+        self.held.room() > 0
+    }
+
     /// Hold an Install until the engine's own run ends; a full queue hands its run back.
     pub fn hold_install(&mut self, now: Time, run: Token, forge: u16) -> Result<(), Token> {
         let until = now.saturating_add(self.limits.life);
