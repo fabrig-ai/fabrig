@@ -22,11 +22,9 @@ python3 -I -B tools/citations/test_citations.py
 - **The full run** (`--all`) lists every broken citation; the count is to stay at zero. The
   landing's gate and the delivery check run it.
 - Both read committed trees through `git archive`: commit before checking.
-- **What is read:** every tree's `docs/`, the Markdown under `temper/crates/temper-docs/` (temper's
-  help pages and reference example, which that crate compiles in and exports:
-  `temper/docs/design/draft/archive/own-files.md`, 3.2) and `temper/crates/temper-qa-tool/setups/`
-  (`temper/docs/design/testing/qa/kinds.md`, 7), the root `DESIGN.md` and `CODING.md`, Markdown under `tools/`,
-  every `AGENTS.md` and `CLAUDE.md`, and the comments of `.rs .py .sh .toml .js` files.
+- **What is read:** the Markdown under each tree's `docs/` alone. Code, its comments and tests,
+  help pages, QA setups, the root documents, `AGENTS.md`, `CLAUDE.md` and the Markdown under
+  `tools/` are not read; a citation in a document may still name any tracked file as its target.
   Paths may lead up any number of directories (`../../a.md`);
   Markdown links may name any tracked file, with a query or anchor ignored when resolving it.
   Sections after a path include possessives followed by a comma or "section"
@@ -35,7 +33,7 @@ python3 -I -B tools/citations/test_citations.py
   Opening parentheses keep an explicit owner only directly after its possessive
   ("skein's (`forge/README.md`, section 5)"); intervening words end that ownership at "(".
   A list item's bold heading path ("- **`x.md`:**", "6. **x.md:**") is also a target for bare
-  sections throughout the item. Strings in code are test data, not citations. Left out:
+  sections throughout the item. Left out:
   everything under a tree's `docs/plan/`, whatever its extension (a runner's records of a
   change: a task spec cites what its task deletes), and
   `docs/development/` files dated in their name, which describe the tree at their date.
@@ -273,8 +271,8 @@ heading skein/docs/design/forge/markers.md 1: The markers
   document and N its number after section placement, before renumbering. Links' anchors
   follow both the title and the final number. Every text file written ends with one newline.
 - **New documents** made from sections require a `title` entry. Sources and destinations must
-  be where the checker reads documents: under one of the five trees' `docs/`, or under
-  `temper/crates/temper-docs/` or `temper/crates/temper-qa-tool/setups/` (above).
+  be under one of the five trees' `docs/`, or under
+  `temper/crates/temper-docs/` or `temper/crates/temper-qa-tool/setups/`.
   Missing sources, duplicate destinations and occupied
   destinations that are not moved away are errors. All map errors are listed before any
   change; an exception during application rolls back the operation. Document destinations

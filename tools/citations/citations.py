@@ -35,7 +35,8 @@ import tempfile
 
 TREES = ("temper", "smith", "skein", "jig", "hearth")
 PACKAGE_DOC_ROOTS = ("temper/crates/temper-docs/", "temper/crates/temper-qa-tool/setups/")
-DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES) + PACKAGE_DOC_ROOTS
+DOC_ROOTS = tuple(f"{tree}/docs/" for tree in TREES)  # what the checker reads
+MOVE_ROOTS = DOC_ROOTS + PACKAGE_DOC_ROOTS  # where move.py reads, rewrites and places documents
 CODE_EXT = (".rs", ".py", ".sh", ".toml", ".js")
 SLASH_COMMENTS = (".rs", ".js")
 ALLOW = "tools/citations/allow.txt"
@@ -172,8 +173,11 @@ def tree_of(rel):
     return first if first in TREES else None
 
 
-def walk(root, every_md=False):
-    """(relative path, is code) for citation sources, or every Markdown target when every_md."""
+def walk(root, every_md=False, docs_only=False):
+    """(relative path, is code) for citation sources, or every Markdown target when every_md.
+
+    The checker reads docs_only: Markdown under a tree's docs/. move.py rewrites more.
+    """
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in (".git", "target", "node_modules", ".claude")]
         rel_dir = os.path.relpath(dirpath, root)
@@ -183,6 +187,8 @@ def walk(root, every_md=False):
             parts = rel.split("/")
             if not every_md and parts[0] in TREES and parts[1:3] == ["docs", "plan"]:
                 continue
+            if docs_only and not (name.endswith(".md") and rel.startswith(DOC_ROOTS)):
+                continue
             if name.endswith(".md"):
                 if every_md:
                     yield rel, False
@@ -190,7 +196,7 @@ def walk(root, every_md=False):
                     yield rel, False
                 elif name in ("AGENTS.md", "CLAUDE.md") and "fixtures" not in parts:
                     yield rel, False
-                elif rel.startswith(DOC_ROOTS):
+                elif rel.startswith(MOVE_ROOTS):
                     if not (parts[1:3] == ["docs", "development"] and DATED.search(name)):
                         yield rel, False
             elif name.endswith(CODE_EXT) and not every_md:
@@ -370,7 +376,7 @@ def check(root, tracked):
     """Every broken citation under root: (kind, file, line, target, detail, context)."""
     tree = Tree(root, tracked)
     out = []
-    for rel, is_code in walk(root):
+    for rel, is_code in walk(root, docs_only=True):
         try:
             with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as fh:
                 text_all = fh.read()
@@ -736,7 +742,7 @@ def extract(rev, into, *, env=None):
     """Extract the checked contents of a commit and return all its tracked paths."""
     names = git("ls-tree", "-r", "--name-only", rev, env=env).splitlines()
     # git archive refuses a pathspec that matches nothing
-    present = [f":(glob)**/*{ext}" for ext in (".md",) + CODE_EXT if any(n.endswith(ext) for n in names)]
+    present = [":(glob)**/*.md"] if any(n.endswith(".md") for n in names) else []
     present += [name for name in (ALLOW, SIZED) if name in names]
     archive = git("archive", "--format=tar", rev, "--", *present, env=env, text=False)
     subprocess.run(("tar", "-x", "-C", into), input=archive, check=True)

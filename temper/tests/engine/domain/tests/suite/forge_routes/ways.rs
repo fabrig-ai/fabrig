@@ -326,6 +326,7 @@ fn configured_world_with_storage(defaults: &jig_domain_core::settings::Defaults,
         StoryLimits {
             settings_owner: Some(forge_top::user_key(1, OWNER)),
             forge_commits,
+            land_job: true,
             goal_closer: true,
             landing_deployment: Some(Box::new([engine::LandingRule {
                 sets: Box::new([]),
@@ -360,7 +361,13 @@ fn home(mut world: World) -> World {
     world.forge_reads = Some(Vec::new());
     world.work_answers = Some(Vec::new());
     let run_spend = test_access::core(world.root.test_engine()).authority.rules().maximum_run_spend;
-    hello_goal_worker(&mut world, Token::new(7), 0, run_spend, Box::new([]));
+    hello_goal_worker(
+        &mut world,
+        Token::new(7),
+        0,
+        run_spend,
+        Box::new([temper_engine_service_vocabulary::limits::land_bound()]),
+    );
     until(&mut world, "the initial home read", |world| {
         world.root.project_temper_revision(PROJECT).filter(|row| row.number > 0).map(|_| ())
     });
@@ -790,10 +797,22 @@ fn milestone(world: &mut World) {
         produce(world, child, &producer, &[(b"examples/second.md", b"A second clear example.\n")], raw::Check::Passed);
     // The milestone's change names no gate, and the explicit deployment gate covers only main.
     assert!(change_row(world, child).change.gates.is_empty());
+    // A change below a goal lands directly: the worker's land job pushes it, with no pull request.
+    let job = super::merge_job::next_job(world, child, false);
+    assert_eq!(job.kind.0, forge_top::LAND_KIND);
+    let request = forge_top::jobs::land_request(&job.spec).expect("commandless land request");
+    assert_eq!(request.branch.as_ref(), branch.as_bytes());
+    world.job_push(Token::new(7), &job, &request.branch, head, WRITER);
+    let answer = temper_protocol_worker_wire::v1::LandAnswer::Landed(temper_protocol_worker_wire::v1::Commit {
+        commit: translate::commit(head),
+    });
+    let result = temper_protocol_worker_wire::v1::Record::encode(&answer, &temper_protocol_worker_wire::v1::CEILINGS)
+        .expect("land answer");
+    super::merge_job::finish_job(world, &job, &result);
     landed(world, child);
     let row = change_row(world, child);
-    assert!(row.verdicts.is_empty() && row.delegate.is_none());
-    assert_eq!(row.ci.map(|ci| (ci.head, ci.status)), Some((translate::commit(head), Status::Passed)));
+    assert!(row.verdicts.is_empty());
+    assert!(row.ci.is_none(), "the goal branch's rule asks no CI of a direct landing");
     assert_eq!(world.assigned.len(), at, "the milestone's change lands without assigning a reviewer");
     let tip = goal_branch::branch_tip(world, branch.as_bytes());
     status(world, tip, raw::Check::Passed);

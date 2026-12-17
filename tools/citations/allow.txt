@@ -3,10 +3,8 @@
 # Data, examples and names quoted as such.
 temper/docs/development/acceptance.md CONTRIBUTING.md # a story repository's file, as data
 smith/docs/design/benchmarks/agents.md CODEX_HOME/AGENTS.md # codex-cli's file under CODEX_HOME, not a document here
-temper/crates/temper-engine-domain-forge-landing/src/tests/key.rs crates.md # a test's path, as data
 temper/docs/design/client/pages/settings-proposals.md process.md # a charter's document in an example, quoted
 temper/docs/design/domain/landing-proof.md crates/x/README.md # an ignored path, as an example
-temper/crates/temper-docs/help/landing.md crates/x/README.md # an ignored path, as an example
 temper/docs/design/testing/real-loop.md changes/1.md # the walk repository's file, as data
 temper/docs/design/draft/configuring.md process.md # a charter's document in an example, quoted
 temper/docs/design/draft/dashboards.md status-page.md # an adopted repository's document, the test's data
@@ -14,12 +12,6 @@ temper/docs/design/draft/external-agents.md SKILL.md # a coding agent's skill fi
 temper/docs/charters/stock/coordinator.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/design.md contracts.md # the goal's plan's file, at the path the goal's brief names
 temper/docs/charters/stock/designer.md contracts.md # the goal's plan's file, at the path the goal's brief names
-temper/crates/temper-protocol-ways/src/goals.rs goals.md # a chat's documents' file, named as data
-temper/crates/temper-protocol-ways/tests/goals.rs goals.md # a chat's documents' file, named as data
-temper/tests/engine/domain/tests/suite/forge_routes/work/copies/multiple.rs goals.md # a chat's documents' file, named as data
-temper/crates/temper-worker-domain/src/tests/reds/admission.rs goals.md # a chat's documents' file, named as data
-temper/crates/temper-qa-tool/setups/chat-documents-landed/README.md copy-plan.md # a chat's documents' file, named as data
-temper/crates/temper-qa-tool/setups/chat-documents-revise/README.md copy-plan.md # a chat's documents' file, named as data
 # History kept on purpose.
 temper/docs/design/draft/any-project.md temper/docs/charters/fabrig/goal.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
 temper/docs/design/draft/archive/panics.md temper/docs/charters/fabrig/implementer.md # the draft names the retired deployment overlay temper/docs/charters/fabrig/, removed 2026-11-30, not a current file
@@ -54,10 +46,6 @@ temper/docs/design/draft/archive/layouts-both-ways.md skein/docs/design/data/cod
 temper/docs/design/draft/archive/layouts-both-ways.md skein/docs/design/data/codec/patches.md # the retired patch machine's design, readable at the commit that removed it
 temper/docs/design/draft/store-shape.md skein/docs/design/data/codec/diff.md # the retired patch machine's design, readable at the commit that removed it
 # The citation README's examples of the forms it describes.
-tools/citations/README.md x.md # an example of a citation form, not a document
-tools/citations/README.md ../../a.md # an example of a relative citation path, not a document
-tools/citations/README.md tools/citations/README.md 10 # a section number in a parenthesised citation example
-tools/citations/README.md docs/a.md # an example of a refused citation
 temper/docs/design/client/pages/chat/document.md away-mode.md # a chat's document's name, an example
 temper/docs/design/client/pages/chats.md away-mode.md # a chat's document's name, an example
 temper/docs/design/client/pages/chat/document.md docs/design/draft/NAME.md # a chat's document's path in the project's repository, not this one
