@@ -151,22 +151,23 @@ class Citations(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"{DESIGN}/c.md:5: path gone.md", result.stdout)
 
-    def test_package_document_roots_are_read_but_other_crate_markdown_is_not(self):
-        pages = ["temper/crates/temper-docs/help/a.md", "temper/crates/temper-qa-tool/setups/a/README.md"]
+    def test_only_markdown_under_a_trees_docs_is_read(self):
         text = "# a\n\nSee `gone.md`.\n"
-        for page in pages:
-            self.write(page, text)
-        self.write("temper/crates/temper-qa-tool/README.md", text)
-        self.write("temper/crates/temper-x/README.md", text)
-        self.commit("add crate Markdown")
+        unread = ["temper/crates/temper-docs/help/a.md", "temper/crates/temper-qa-tool/setups/a/README.md",
+                  "temper/crates/temper-x/README.md", "DESIGN.md", "CODING.md", "AGENTS.md", "CLAUDE.md",
+                  "temper/AGENTS.md", "tools/t/README.md"]
+        for rel in unread:
+            self.write(rel, text)
+        self.write("skein/crates/k/src/lib.rs", "//! See gone.md.\n")
+        self.write("skein/crates/k/build.py", "# See gone.md.\n")
+        self.write(f"{TEMPER}/a.md", text)
+        self.commit("add Markdown and code")
 
         for args in (("--all",), ("--base", "HEAD~1")):
             with self.subTest(args=args):
                 result = self.run_check(*args)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                self.assertEqual(result.stdout.splitlines(), [
-                    f"{page}:3: path gone.md (rel-dead): See `gone.md`." for page in pages
-                ])
+                self.assertEqual(result.stdout.splitlines(), [f"{TEMPER}/a.md:3: path gone.md (rel-dead): See `gone.md`."])
 
     def test_temper_docs_resolves_by_root_and_tree_relative_paths(self):
         path = "crates/temper-docs/help/a.md"
@@ -389,19 +390,6 @@ class Citations(unittest.TestCase):
         result = self.since_base()
         self.assertEqual(result.returncode, 0, result.stdout)
 
-    def test_code_is_read_in_comments_only(self):
-        self.write("skein/crates/k/src/lib.rs",
-                   '//! The kit (skein/docs/design/a.md, 2.1).\n'
-                   'const FIXTURE: &str = "Missing changes/40.md";\n'
-                   'const URL: &str = r#"{"url":"http://host/raw/notes.md"}"#;\n'
-                   'fn f() {} // the rule is gone.md\'s\n')
-        self.commit("head")
-        result = self.since_base()
-        self.assertEqual(result.returncode, 1)
-        self.assertNotIn("changes/40.md", result.stdout)
-        self.assertNotIn("notes.md", result.stdout)
-        self.assertIn("skein/crates/k/src/lib.rs:4: path gone.md", result.stdout)
-
     def test_dates_and_rfcs_are_not_citations(self):
         self.write(f"{DESIGN}/c.md",
                    "# c\n\n## 1. One\n\nDecided with `a.md`, 2026-10-05; RFC 6749, section 5.1, allows it.\n")
@@ -473,16 +461,6 @@ class Citations(unittest.TestCase):
         self.assertIn(f"section {DESIGN}/a.md 9", result.stdout)
         self.assertNotIn("(outside)", result.stdout)
         self.assertEqual(len(result.stdout.splitlines()), 1, result.stdout)
-
-    def test_root_guides_and_tools_markdown_are_read(self):
-        for rel in ("DESIGN.md", "CODING.md", "tools/t/README.md"):
-            self.write(rel, "See `gone.md`.\n")
-        self.commit("head")
-        result = self.since_base()
-        self.assertEqual(result.returncode, 1)
-        for rel in ("DESIGN.md", "CODING.md", "tools/t/README.md"):
-            self.assertIn(f"{rel}:1: path gone.md", result.stdout)
-        self.assertEqual(len(result.stdout.splitlines()), 3, result.stdout)
 
     def test_plans_are_not_read(self):
         self.write("skein/docs/plan/p/tasks/t.md", "# t\n\nDelete `../../../design/a.md`, 2.1.\n")
