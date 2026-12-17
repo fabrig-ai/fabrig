@@ -237,7 +237,7 @@ fn any_deployment_role_can_watch_bases() {
         engine::try_step(&mut domain, &env, watch_subject(engine::BASES_SUBJECT)).unwrap();
         assert_eq!(
             settle(&mut domain, &env).as_ref(),
-            [Request::Party(PartyRequest::Deliver(Delivery::Bases { watcher: WATCHER }))],
+            [Request::Party(PartyRequest::Deliver(Delivery::Bases { watcher: WATCHER, rows: Box::default() }))],
             "deployment role {role:?}"
         );
     }

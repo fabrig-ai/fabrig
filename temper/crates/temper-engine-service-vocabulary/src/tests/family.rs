@@ -1401,7 +1401,7 @@ fn bases_watches_name_the_deployment_subject() {
 
 #[test]
 fn bases_deliveries_encode_an_empty_forge_document() {
-    let request = root::PartyRequest::Deliver(root::Delivery::Bases { watcher: WATCHER });
+    let request = root::PartyRequest::Deliver(root::Delivery::Bases { watcher: WATCHER, rows: Box::default() });
     let Some(kit::Event::Application(kit::FromApplication::Delivery { watcher, family, record })) =
         crate::clients::translation::to_component(request)
     else {
@@ -1410,6 +1410,49 @@ fn bases_deliveries_encode_an_empty_forge_document() {
     assert_eq!((watcher, family), (WATCHER, wire::FORGE));
     let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
     assert_eq!(document, w::Bases { bases: List::with_capacity(0), cut: false });
+}
+
+fn base_row(worker: u32) -> root::BaseRow {
+    root::BaseRow {
+        worker,
+        repository: b"org/repo".as_slice().into(),
+        head: Some([worker as u8; 32]),
+        failure: (worker % 2 == 0).then(|| forge::WarmFailure {
+            head: [9; 32],
+            at: skein_lib::Time::from_nanos(4_000),
+            words: b"exited 3".as_slice().into(),
+        }),
+    }
+}
+
+#[test]
+fn bases_encode_each_row_with_its_failure() {
+    let rows = [base_row(1), base_row(2)];
+    let record = family::bases(&rows, &w::CEILINGS).expect("encoded bases");
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert!(!document.cut);
+    let [first, second] = document.bases.as_slice() else { panic!("two rows") };
+    assert_eq!(
+        (first.worker, first.repository.as_ref(), first.head, first.failure.as_ref()),
+        (1, b"org/repo".as_slice(), Some([1; 32]), None)
+    );
+    assert_eq!(second.head, Some([2; 32]));
+    let failure = second.failure.as_ref().expect("worker 2's failure");
+    assert_eq!((failure.head, failure.at, failure.words.as_ref()), ([9; 32], 4_000, b"exited 3".as_slice()));
+}
+
+#[test]
+fn bases_past_the_ceiling_serve_the_first_rows_and_say_so() {
+    let room = w::CEILINGS.bases_bases;
+    let rows: Vec<root::BaseRow> = (1..=room + 1).map(base_row).collect();
+    let record = family::bases(&rows, &w::CEILINGS).expect("encoded bases");
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert_eq!(room, 1_024);
+    assert_eq!(document.bases.len(), 1_024);
+    assert_eq!(document.bases.as_slice().last().map(|row| row.worker), Some(room));
+    assert!(document.cut);
+    let record = family::bases(&rows[..1_024], &w::CEILINGS).expect("encoded bases");
+    assert!(!wire::decode_bases(&record, &w::CEILINGS).unwrap().cut, "the ceiling's own rows are not cut");
 }
 
 #[test]

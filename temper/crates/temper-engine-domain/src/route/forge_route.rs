@@ -3137,7 +3137,8 @@ fn outputs_judging(
             forge::Request::ReplayJudgement { task, replay, .. } => {
                 change_decision(domain, env, task, forge_change::Decision::Hold(replay.cause()));
             }
-            forge::Request::RelayRefusal { .. } | forge::Request::MarkedBases => {}
+            forge::Request::MarkedBases => domain.mark_bases(),
+            forge::Request::RelayRefusal { .. } => {}
             forge::Request::ChangeRelayStalled { task } => {
                 // This is a timer hold, not another chance to relay or take inbox words.
                 let end = change_holds::decision(

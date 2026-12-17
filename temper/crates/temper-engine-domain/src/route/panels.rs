@@ -129,7 +129,7 @@ pub(crate) fn document(
                 &env.limits,
                 if bases {
                     bases = false;
-                    Delivery::Bases { watcher }
+                    Delivery::Bases { watcher, rows: base_rows(domain) }
                 } else if let Some(document) = ways.take() {
                     Delivery::Ways { watcher, document: Box::new(document) }
                 } else if let Some(document) = approvals.take() {
@@ -268,4 +268,19 @@ fn trial_rows(domain: &Domain, limits: &Limits, person: u64) -> Box<[crate::Tria
         .expect("bounded trials document");
     }
     rows.into_boxed()
+}
+
+/// The warm entries as the deployment's worker bases serve them, by worker, then by repository.
+fn base_rows(domain: &Domain) -> Box<[crate::BaseRow]> {
+    let mut rows = alloc::vec::Vec::new();
+    for row in domain.forge.warm_rows().into_boxed() {
+        let Some(adoption) = domain.forge.repository(row.repository) else { continue };
+        rows.push(crate::BaseRow {
+            worker: row.worker,
+            repository: skein_lib::bytes::concat(&[&adoption.owner, b"/", &adoption.name]),
+            head: row.base,
+            failure: row.failure,
+        });
+    }
+    rows.into_boxed_slice()
 }

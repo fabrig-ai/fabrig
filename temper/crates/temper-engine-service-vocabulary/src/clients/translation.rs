@@ -137,10 +137,16 @@ fn delivered(delivery: root::Delivery) -> Option<kit::Event> {
         root::Delivery::Read { reply, answer } => Some(kit::Event::Read { reply, answer }),
         root::Delivery::Document { watcher, document } => Some(kit::Event::Delivery { watcher, document }),
         root::Delivery::WatchEnded { watcher, why } => Some(kit::Event::WatchEnded { watcher, why }),
-        root::Delivery::Bases { watcher } => {
+        root::Delivery::Bases { watcher, rows } => {
             use temper_client_protocol_wire as wire;
-            let record = wire::bases(&wire::v1::Bases { bases: skein_lib::List::with_capacity(0), cut: false });
-            Some(kit::Event::Application(kit::FromApplication::Delivery { watcher, family: wire::FORGE, record }))
+            match crate::family::bases(&rows, &wire::v1::CEILINGS) {
+                Some(record) => Some(kit::Event::Application(kit::FromApplication::Delivery {
+                    watcher,
+                    family: wire::FORGE,
+                    record,
+                })),
+                None => Some(kit::Event::Abort),
+            }
         }
 
         // Durable results are read through the core's existing documents and

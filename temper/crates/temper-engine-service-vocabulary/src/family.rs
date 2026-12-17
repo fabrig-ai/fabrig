@@ -1411,6 +1411,25 @@ pub fn forges(value: forge::Forges, linked: bool, playground_revision: u32, limi
     (w::Forges { forges, full, linked, playground_revision }).encode(limits).ok()
 }
 
+/// Encode the deployment's worker bases, the first `bases_bases` rows, and say whether more were cut
+/// (temper/docs/design/domain/forge/warm-jobs.md, 7).
+#[must_use]
+pub fn bases(rows: &[root::BaseRow], limits: &w::Limits) -> Option<Box<[u8]>> {
+    let room = skein_lib::usize_of(limits.bases_bases.min(w::CEILINGS.bases_bases));
+    let mut bases = List::with_capacity(limits.bases_bases);
+    for row in rows.iter().take(room) {
+        let failure = row.failure.as_ref().map(|failure| w::WarmFailed {
+            head: failure.head,
+            at: failure.at.as_nanos(),
+            words: failure.words.clone(),
+        });
+        bases
+            .push(w::WarmBase { worker: row.worker, repository: row.repository.clone(), head: row.head, failure })
+            .ok()?;
+    }
+    (w::Bases { bases, cut: rows.len() > room }).encode(limits).ok()
+}
+
 fn forge_row(row: forge::Row, limits: &w::Limits) -> Option<w::ForgeRow> {
     let ended = match row.ended {
         Some(why) => Some(w::ConnectStopped { why }),

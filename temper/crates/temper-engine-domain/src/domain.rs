@@ -505,6 +505,14 @@ impl Domain {
         crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
     }
 
+    /// Wake the subscribers of the deployment's worker bases after a warm entry's base or last failure changes.
+    pub fn mark_bases(&mut self) {
+        self.changed();
+        let mut subjects = List::with_capacity(1);
+        subjects.push(Token::new(crate::BASES_SUBJECT)).expect("one bases subject");
+        crate::route::forge_up(self, Up::Requests(requests::Up::Marked { subjects }));
+    }
+
     /// Routing capacities are fixed before the first input and priced by the service.
     pub fn connection_limits(&mut self, forges: u32, installations: u32) {
         self.changed();

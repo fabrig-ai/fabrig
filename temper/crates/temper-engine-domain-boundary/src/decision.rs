@@ -29,6 +29,16 @@ pub enum StartResume {
     ProjectCharters(Option<u32>),
 }
 
+/// One warm entry of the deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct BaseRow {
+    pub worker: u32,
+    /// The repository as it was adopted, `OWNER/NAME`.
+    pub repository: Box<[u8]>,
+    pub head: Option<[u8; 32]>,
+    pub failure: Option<temper_engine_domain_forge::WarmFailure>,
+}
+
 /// Owned root effects held after the decision they follow (domain/root.md, section 4). External notices have no acknowledgement of their own; web
 /// replies consume one reply destination. Internal fleet/load deliveries are
 /// resumed by the root and never passed to the protocol as child events.
@@ -123,6 +133,8 @@ pub enum Delivery {
     /// The deployment's worker bases (temper/docs/design/domain/forge/warm-jobs.md, 7).
     Bases {
         watcher: Token,
+        /// Each warm entry shown, by worker, then by repository.
+        rows: Box<[BaseRow]>,
     },
     SourceSignedOut {
         to: ReplyTo,

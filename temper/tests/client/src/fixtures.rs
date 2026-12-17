@@ -2110,6 +2110,89 @@ pub fn worker_settings_world(seed: u64) -> World<Temper, Joint> {
     world_with(seed, front)
 }
 
+/// Walking's worker, covering the warm kind, and the deployment's owner, with `acme/shop` adopted.
+/// The worker's warm jobs follow the landing branch as they do in the engine (warm-jobs.md, 2).
+#[must_use]
+pub fn warm_workers_world(seed: u64) -> World<Temper, Joint> {
+    use temper_engine_domain_world::{
+        forge_routes::{configure_change_job, fit_close_carriers},
+        store::Store,
+        walking,
+    };
+
+    const OWNERSHIPS: u32 = 2; // One person owns the project and the deployment.
+    let mut limits = crate::front::engine_limits();
+    limits.people.initial_owners = OWNERSHIPS;
+    let configs = std::array::from_fn(|_| {
+        let mut config = walking::config(seed);
+        config.core.connectors = Box::new([FORGE]);
+        for role in &mut config.core.seed_projects[0].policy.permissions {
+            role.connector = FORGE;
+        }
+        let owner = config.core.owners[0].clone();
+        config.core.owners = Box::new([owner.clone(), jig_domain_people::InitialOwner { project: 0, ..owner }]);
+        configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::warm_bound());
+        config
+    });
+    fit_close_carriers(&mut limits);
+    limits.tasks.parameters = limits.tasks.parameters.max(8); // The warm procedure names four.
+    let mut front = Joint::with_engine(seed, &domain_limits(), Store::with_limits(&limits), configs, &limits, 1);
+    adopt_current_home(&mut front);
+    world_with(seed, front)
+}
+
+/// The worker's new link names a base of `acme/shop` behind its landing branch, so the engine sends it
+/// a warm job at once; the job fails. Returns the worker's row as the engine keeps it.
+pub fn fail_warm_job(front: &mut Joint) -> temper_engine_domain_forge::WarmRow {
+    use jig_domain_host::{JobEnding, JobFailure, Work};
+    use temper_engine_domain_world::protocol;
+    const STALE: [u8; 32] = [0x1a; 32];
+    const DETAIL: &[u8] = b"hook `.temper/hooks/warm`: exited 3\nno space left";
+    let driver = &mut front.engine;
+    driver.send(protocol::lost(QUESTION_WORKER));
+    driver.settle();
+    let mut bounds = protocol::bounds();
+    bounds.message_bytes = driver.env.limits.tasks.message_bytes;
+    let mut hello = protocol::hello_with_jobs(
+        QUESTION_WORKER,
+        0,
+        1,
+        bounds,
+        Box::new([]),
+        Box::new([temper_engine_service_vocabulary::limits::warm_bound()]),
+    );
+    let engine::Event::Worker(engine::WorkerInput::Link { link, .. }) = &mut hello else {
+        unreachable!("worker hello")
+    };
+    let engine::Link::Hello { worker, hello: offered } = std::mem::replace(link, engine::Link::Lost) else {
+        unreachable!("worker hello")
+    };
+    let repository = skein_forge::api::Repository { forge: ADOPT_FORGE, repository: GOAL_REPOSITORY_ID };
+    *link = engine::Link::HelloWithBases { worker, hello: offered, bases: Box::new([(repository, STALE)]) };
+    driver.send(hello);
+    driver.settle();
+    let job = driver
+        .delivered
+        .iter()
+        .find_map(|delivery| match delivery {
+            engine::Delivery::AssignedJob { job, .. } => Some(job),
+            _ => None,
+        })
+        .expect("the stale base is sent a warm job");
+    let ending = JobEnding::Failed {
+        failure: JobFailure::Failed,
+        detail: DETAIL.into(),
+        work: Work { left: None, saved: None },
+    };
+    let answer = driver.protocol.answer_job(QUESTION_WORKER, job.run.raw(), job.attempt.raw(), ending);
+    driver.send(answer);
+    driver.settle();
+    let rows = driver.root.forge().warm_rows();
+    let [row] = rows.as_slice() else { panic!("one warm entry: {rows:?}") };
+    assert_eq!(row.base, Some(STALE));
+    row.clone()
+}
+
 /// Finish the chat's assigned run at the scripted spend, then close it to release its budget.
 pub fn finish_chat(front: &mut Joint, task: u64, spent: u64) {
     let attempt = front.hosted_attempt(task).expect("the chat reached its worker");

@@ -175,6 +175,8 @@ pub struct World {
     pub watch_refusals: Option<Vec<(Token, jig_domain_core::WatchRefusal)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
+    /// Delivered deployment worker bases, including updates to a live watch.
+    pub bases_documents: Vec<(Token, Box<[engine::BaseRow]>)>,
     /// Core query documents, including parts-watch updates.
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
@@ -535,7 +537,11 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
-fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits, bound: jig_domain_link::JobBound) {
+pub fn configure_change_job(
+    config: &mut engine::Config,
+    limits: &mut engine::Limits,
+    bound: jig_domain_link::JobBound,
+) {
     limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
     let result = limits.tasks.result_bytes.max(bound.result);
     let growth = result - limits.tasks.result_bytes;
@@ -572,7 +578,7 @@ fn configures_trial_jobs(config: &engine::Config) -> bool {
     config.core.jobs.iter().any(|bound| bound.kind.0 == forge_top::TRIAL_KIND)
 }
 
-fn fit_close_carriers(limits: &mut engine::Limits) {
+pub fn fit_close_carriers(limits: &mut engine::Limits) {
     let carrier = u32::try_from(engine::row_bound(limits).expect("close task row bound"))
         .expect("close task row fits a fixture carrier")
         .max(65_536);
@@ -2251,6 +2257,7 @@ impl World {
             watch_ends: None,
             watch_refusals: None,
             forges_documents: Vec::new(),
+            bases_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
             need_reads: Vec::new(),
@@ -3997,6 +4004,10 @@ impl World {
                         }
                     }
                     Delivery::Forges { watcher, forges, .. } => self.forges_documents.push((watcher, forges)),
+                    Delivery::Bases { watcher, rows } => {
+                        self.bases_documents.push((watcher, rows));
+                        self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+                    }
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },
                         ..
@@ -5799,6 +5810,22 @@ impl World {
             self.tick();
         }
         panic!("restart oracle party read did not answer");
+    }
+
+    /// Watch the deployment's worker bases as the signed-in person.
+    pub fn watch_bases(&mut self, watcher: Token) {
+        let connector = self.forge_connector();
+        self.send(engine::Event::Party(engine::PartyInput::Watch {
+            watcher,
+            sign_in: self.signed_in.expect("signed in"),
+            subject: jig_domain_core::documents::Watched::Application {
+                scope: jig_domain_people::ApplicationScope::Deployment,
+                connector,
+                subject: Token::new(engine::BASES_SUBJECT),
+            },
+            window: jig_domain_core::documents::Window { rows: 1, after: None },
+        }));
+        self.oracle_settle();
     }
 
     pub(crate) fn forge_connector(&self) -> u16 {

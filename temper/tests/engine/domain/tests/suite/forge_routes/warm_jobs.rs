@@ -1,8 +1,9 @@
 //! Warm jobs follow the landing branch (temper/docs/design/domain/forge/warm-jobs.md, 2–6 and 8).
 use super::*;
-use jig_domain_core::settings::WorkerSetting;
+use jig_domain_core::settings::{Edit, Item, Setting, WorkerSetting};
 use jig_domain_link::{JobAssignment, JobBound, JobKind};
 use skein_forge::api::{Commit, Repository};
+use temper_engine_domain_world::kinds;
 use temper_protocol_worker_wire::v1 as w;
 use w::Record as _;
 
@@ -287,4 +288,66 @@ fn a_job_out_at_a_restart_is_still_its_workers_and_none_is_sent_beside_it() {
     warmed(&mut world, &after[0].1, FIRST, second);
     assert_eq!(base_of(&world, FIRST), Some(second));
     assert!(take_jobs(&mut world).is_empty(), "the head did not move");
+}
+
+const WATCH: Token = Token::new(950);
+const NAME: &[u8] = b"org/repo";
+
+fn served(world: &World) -> Box<[engine::BaseRow]> {
+    world.bases_documents.iter().rev().find(|(watcher, _)| *watcher == WATCH).expect("a bases delivery").1.clone()
+}
+
+fn base_row(worker: u32, head: Option<Commit>, failure: Option<forge_top::WarmFailure>) -> engine::BaseRow {
+    engine::BaseRow { worker, repository: NAME.into(), head, failure }
+}
+
+#[test]
+fn the_subject_serves_each_workers_bases_and_is_marked_as_they_change() {
+    let mut world = world();
+    hello(&mut world, FIRST, true, &[]);
+    hello(&mut world, SECOND, true, &[]);
+    world.watch_bases(WATCH);
+    assert!(served(&world).is_empty(), "no entry has a base or a failure yet");
+
+    let second = move_main(&mut world, b"two");
+    let jobs = take_jobs(&mut world);
+    assert_eq!(workers_of(&jobs), [FIRST, SECOND]);
+    let (_, one, _) = jobs.iter().find(|(worker, ..)| *worker == FIRST).expect("worker 1's job");
+    let (_, two, _) = jobs.iter().find(|(worker, ..)| *worker == SECOND).expect("worker 2's job");
+
+    // Each change is delivered to the live watch, without a new one.
+    let before = world.bases_documents.len();
+    warmed(&mut world, one, FIRST, second);
+    assert!(world.bases_documents.len() > before, "the base's move marks the subject");
+    assert_eq!(*served(&world), [base_row(FIRST, Some(second), None)]);
+
+    failed(&mut world, two, SECOND, DETAIL);
+    let failure = failure_of(&world, SECOND).expect("worker 2's failure");
+    assert_eq!(failure.head, second);
+    let served = served(&world);
+    assert_eq!(served.len(), 2);
+    assert_eq!(served[0], base_row(FIRST, Some(second), None));
+    assert_eq!(served[1], base_row(SECOND, None, Some(failure.clone())));
+    assert_eq!(failure.words.as_ref(), WORDS);
+    assert_ne!(failure.at.as_nanos(), 0);
+}
+
+#[test]
+fn a_withdrawn_workers_rows_leave_the_next_delivery() {
+    let mut world = world();
+    let first = main_tip(&world);
+    hello(&mut world, FIRST, true, &[(forge_world::REPO, first)]);
+    hello(&mut world, SECOND, true, &[(forge_world::REPO, first)]);
+    world.watch_bases(WATCH);
+    assert_eq!(*served(&world), [base_row(FIRST, Some(first), None), base_row(SECOND, Some(first), None)]);
+
+    // A worker is withdrawn once its link is gone; the lost link keeps its rows.
+    world.send(protocol::lost(channel(SECOND)));
+    world.oracle_settle();
+    assert_eq!(served(&world).len(), 2);
+    let revision = world.root.settings_revision();
+    let item = Item { setting: Setting::Worker(SECOND), edit: Edit::Removed };
+    world.send(kinds::change(world.signed_in.expect("signed-in owner"), revision, 77, Box::new([item])));
+    world.oracle_settle();
+    assert_eq!(*served(&world), [base_row(FIRST, Some(first), None)]);
 }
