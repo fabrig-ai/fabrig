@@ -9,6 +9,7 @@ use super::{
 use crate::{Address, Domain, Event, Place, Request, pages::builders::Read};
 use jig_client::{Down, UnlinkedRequest, Watchable, contract as c};
 use skein_lib::{List, Queue, Token};
+use temper_client_protocol_wire::{self as wire, v1 as w};
 
 fn frame(role: Option<c::HeldRole>) -> c::WatchEvent {
     let c::WatchEvent::Delivered(c::Delivery::Me(mut me)) = fixtures::project_frame(fixtures::PARTY) else {
@@ -50,6 +51,26 @@ fn deployment_watch(out: &Queue<Request>) -> Option<Token> {
         | Request::Copy { .. }
         | Request::Fact { .. } => None,
     })
+}
+fn bases_watch(out: &Queue<Request>) -> Option<Token> {
+    let mut found = None;
+    for request in out {
+        if let Request::Unlinked {
+            request:
+                UnlinkedRequest::Down {
+                    down: Down::Open { watch, subject: Watchable::Family { scope, window, record }, .. },
+                },
+        } = request
+            && wire::decode_watching(&record.bytes, &w::CEILINGS) == Some(w::Watching { watch: w::Watch::Bases })
+        {
+            assert_eq!(*scope, c::Scope::Deployment);
+            assert_eq!(*window, c::Window { rows: 0, after: None });
+            assert_eq!((record.family, record.version), (wire::FORGE, wire::CLIENT_VERSION));
+            assert!(found.is_none(), "one bases watch");
+            found = Some(*watch);
+        }
+    }
+    found
 }
 fn closes(out: &Queue<Request>, watch: Token) -> bool {
     for request in out {
@@ -120,6 +141,91 @@ fn the_watch_opens_for_a_role_and_closes_on_leaving() {
         assert!(root.pages().builders().is_none());
     }
 }
+fn up(root: &mut Domain, up: Up) -> Queue<Request> {
+    event(root, Event::Client { event: jig_client::Event::Up { up } })
+}
+
+fn publish_bases(root: &mut Domain, watch: Token, bases: &w::Bases) {
+    up(
+        root,
+        Up::FamilyDelivered {
+            watch,
+            record: jig_client::Family {
+                family: wire::FORGE,
+                version: wire::CLIENT_VERSION,
+                bytes: wire::bases(bases),
+            },
+            digest: [1; 32],
+        },
+    );
+}
+
+#[test]
+fn bases_follow_the_workers_tab_for_each_deployment_role() {
+    let address = Address::Builders { project: fixtures::PROJECT };
+    let document = w::Bases {
+        bases: List::from_boxed(Box::new([w::WarmBase {
+            worker: 1,
+            repository: b"owner/name".as_slice().into(),
+            head: Some([2; 32]),
+            failure: Some(w::WarmFailed { head: [3; 32], at: 1, words: b"hook failed".as_slice().into() }),
+        }])),
+        cut: true,
+    };
+    for role in [None, Some(c::HeldRole::Owner), Some(c::HeldRole::Policy { role: 1 })] {
+        let mut root = crate::unlinked(&fixtures::limits(), fixtures::SEED);
+        let me = fixtures::start(&mut root, List::uncapped());
+        up(&mut root, Up::FamilyServed { family: wire::FORGE, served: true });
+        let before_me = event(&mut root, Event::Went { place: Place::Address(address.clone()) });
+        assert!(bases_watch(&before_me).is_none());
+        let opened = deliver(&mut root, me, frame(role));
+        assert!(root.pages().builders().unwrap().bases().is_none());
+        if role.is_none() {
+            assert!(deployment_watch(&opened).is_none());
+            assert!(bases_watch(&opened).is_none());
+            continue;
+        }
+        assert!(deployment_watch(&opened).is_some());
+        let watch = bases_watch(&opened).expect("the Workers tab watches bases alongside deployment");
+        let before = crate::shown(&root);
+        publish_bases(&mut root, watch, &document);
+        assert!(crate::shown(&root) > before, "a bases delivery redraws the tab");
+        assert_eq!(root.pages().builders().unwrap().bases(), Some(&document));
+
+        let same = event(&mut root, Event::Went { place: Place::Address(address.clone()) });
+        assert!(bases_watch(&same).is_none());
+        assert!(!closes(&same, watch));
+
+        let lost = deliver(&mut root, me, frame(None));
+        assert!(closes(&lost, watch));
+        assert!(root.pages().builders().unwrap().bases().is_none());
+        let restored = deliver(&mut root, me, frame(role));
+        let new_watch = bases_watch(&restored).expect("the restored role opens a new watch");
+        assert_ne!(watch, new_watch);
+        assert!(root.pages().builders().unwrap().bases().is_none());
+        publish_bases(&mut root, new_watch, &document);
+        assert_eq!(root.pages().builders().unwrap().bases(), Some(&document));
+
+        let limits = event(&mut root, Event::Went { place: Place::Address(Address::Limits) });
+        assert!(closes(&limits, new_watch));
+        assert!(deployment_watch(&limits).is_some());
+        assert!(bases_watch(&limits).is_none(), "Limits watches deployment but not bases");
+        assert!(root.pages().builders().unwrap().bases().is_none());
+
+        let returned = event(&mut root, Event::Went { place: Place::Address(address.clone()) });
+        let watch = bases_watch(&returned).expect("returning to Workers opens bases again");
+        assert!(root.pages().builders().unwrap().bases().is_none());
+        publish_bases(&mut root, watch, &document);
+        let before = crate::shown(&root);
+        up(&mut root, Up::WatchEnded { watch, end: c::WatchEnd::Closed });
+        assert!(crate::shown(&root) > before, "the ended watch redraws without bases");
+        assert!(root.pages().builders().unwrap().bases().is_none());
+
+        let unreadable = up(&mut root, Up::Unreadable);
+        assert!(bases_watch(&unreadable).is_none(), "an unreadable link does not reopen bases from its old role");
+    }
+}
+
 #[test]
 fn no_role_watches_nothing_and_reads_no_role() {
     for address in [Address::Builders { project: fixtures::PROJECT }, Address::Limits] {

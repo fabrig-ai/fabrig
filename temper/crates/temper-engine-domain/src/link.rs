@@ -8,7 +8,8 @@ use jig_domain_core as core;
 use jig_domain_core::engine::host as port;
 use jig_domain_core_vocabulary::tasks;
 use jig_domain_host as host;
-use skein_lib::Token;
+use skein_forge::api::{Commit, Repository};
+use skein_lib::{Queue, Token};
 use temper_engine_domain_forge as forge;
 use temper_engine_domain_procedures::worker_link;
 use temper_engine_domain_translate::job_history;
@@ -30,6 +31,13 @@ pub(crate) struct Run {
 pub(crate) struct Worker {
     pub position: u32,
     pub reply_bound: Option<u32>,
+}
+
+/// Application facts wait for the fleet's admission of this channel (domain/forge/warm-jobs.md, 3–4).
+#[derive(Hash, Debug)]
+pub(crate) struct WarmHello {
+    covers_kind: bool,
+    bases: Box<[(Repository, Commit)]>,
 }
 
 pub(crate) fn keep_run(domain: &mut Domain, task: u64, run: Run) {
@@ -87,27 +95,83 @@ fn current_review(domain: &Domain, task: u64, attempt: u64) -> bool {
 pub(crate) fn receive(domain: &mut Domain, channel: Token, link: Link) -> core::Event {
     let up = match link {
         Link::Mismatch => port::In::Mismatch,
-        Link::Hello { worker, hello } => port::In::Hello { worker, hello },
+        Link::Hello { worker, hello } => hello_input(domain, channel, worker, hello, Box::new([])),
+        Link::HelloWithBases { worker, hello, bases } => hello_input(domain, channel, worker, hello, bases),
         Link::Lost => {
-            let _retired = domain.worker_admissions.remove(&channel);
+            domain.worker_hellos.remove(&channel);
+            if let Some(worker) = domain.worker_admissions.remove(&channel)
+                && domain.worker_channel(worker.position).is_none()
+            {
+                domain.forge.warm_worker_lost(setting_number(worker.position));
+            }
             port::In::Lost
         }
         Link::Up { up: host::LinkUp::Model { run, attempt, call, model }, .. } => {
             port::In::Model { run, attempt, call, model }
         }
+        Link::Up { up: host::LinkUp::JobAnswer { run, attempt, answer }, parts }
+            if domain.is_warm_job_attempt(run.raw(), attempt.raw()) =>
+        {
+            let link = domain.decode_answer(run, attempt, port::Answer::Job(Box::new(answer)), parts);
+            let Link::Ended { ended, parts } = link else { unreachable!("decoded job answer") };
+            ended_input(domain, ended, parts)
+        }
         Link::Up { up, .. } => port::In::Up(up),
         Link::Decoded(input) => input,
-        Link::Ended { mut ended, parts } => {
-            let part = domain.fresh_part();
-            let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
-            let executor = attempt_executor(domain, task, attempt);
-            let answer = AnswerPart::stage(task, attempt, executor, &ended.answer, parts);
-            domain.answer_parts.insert(part, answer).expect("one part per answer");
-            ended.part = Some((Connector(domain.config.forge_connector), part));
-            port::In::Ended(ended)
-        }
+        Link::Ended { ended, parts } => ended_input(domain, ended, parts),
     };
     core::Event::Host(port::Channel(channel), up)
+}
+
+fn hello_input(
+    domain: &mut Domain,
+    channel: Token,
+    worker: u32,
+    hello: jig_domain_link::Hello,
+    bases: Box<[(Repository, Commit)]>,
+) -> port::In {
+    if !domain.worker_admissions.contains_key(&channel) && !domain.worker_hellos.contains_key(&channel) {
+        let covers_kind = if let Some(bound) = domain.config.warm_kind {
+            jig_domain_core_vocabulary::fleet::job_short(&hello.jobs, bound).is_none()
+        } else {
+            false
+        };
+        domain.worker_hellos.insert(channel, WarmHello { covers_kind, bases }).expect("one pending hello per channel");
+    }
+    port::In::Hello { worker, hello }
+}
+
+// Jig's Membership looks up a setting by its number minus one, including gaps.
+fn setting_number(position: u32) -> u32 {
+    position.checked_add(1).expect("admitted worker position")
+}
+
+fn admitted(domain: &mut Domain, channel: Token, position: u32) {
+    let worker = setting_number(position);
+    if let Some(hello) = domain.worker_hellos.remove(&channel)
+        && domain.warm_jobs.configured(worker)
+    {
+        let mut out = Queue::uncapped();
+        domain.forge.warm_worker_admitted(worker, hello.covers_kind, &hello.bases, &mut out);
+        if !out.is_empty() {
+            domain.work.push(Work::ForgeSettings(out));
+        }
+    }
+}
+
+fn ended_input(domain: &mut Domain, mut ended: Box<port::Ended>, parts: Parts) -> port::In {
+    let part = domain.fresh_part();
+    let (task, attempt) = (ended.run.raw(), ended.attempt.raw());
+    let executor = attempt_executor(domain, task, attempt);
+    let answer = AnswerPart::stage(task, attempt, executor, &ended.answer, parts);
+    domain.answer_parts.insert(part, answer).expect("one part per answer");
+    if domain.is_warm_job_attempt(task, attempt)
+        && let port::Answer::Job(answer) = &mut ended.answer
+    {
+        warm_failure::redact(answer);
+    }
+    ended.part = Some((Connector(domain.config.forge_connector), part));
+    port::In::Ended(ended)
 }
 
 pub(crate) fn now(domain: &mut Domain, env: &skein_lib::Env<crate::Limits>, channel: port::Channel, down: port::Down) {
@@ -200,6 +264,7 @@ pub(crate) fn delivery(
                     domain.worker_admissions.insert(channel, worker).expect("worker admission room").is_none(),
                     "each channel is admitted once"
                 );
+                admitted(domain, channel, admission.worker);
             }
             crate::Delivery::Link { channel, down }
         }
@@ -212,7 +277,10 @@ pub(crate) fn delivery(
         port::Down::PartBusy { run, attempt, part } => {
             crate::Delivery::PartBusy { channel, task: run.raw(), attempt: attempt.raw(), part }
         }
-        port::Down::Refuse { hello } => crate::Delivery::Refuse { channel, hello },
+        port::Down::Refuse { hello } => {
+            domain.worker_hellos.remove(&channel);
+            crate::Delivery::Refuse { channel, hello }
+        }
     }
 }
 
@@ -301,3 +369,4 @@ pub(crate) fn assignment(domain: &mut Domain, assignment: core::Assignment) -> c
 
 #[cfg(test)]
 mod tests;
+mod warm_failure;

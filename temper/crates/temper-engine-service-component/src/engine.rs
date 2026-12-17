@@ -250,6 +250,26 @@ impl Engine {
         }
     }
 
+    // Resolve remotes when the root can take the hello, after its adoptions have been restored.
+    pub(crate) fn worker_hello(&self, event: root::Event) -> root::Event {
+        if let root::Event::Worker(root::WorkerInput::Link { channel, link: root::Link::Hello { worker, mut hello } }) =
+            event
+        {
+            let bases = crate::translate::warm_bases(
+                &hello.application,
+                &self.domain,
+                &self.workers.forges,
+                &self.workers.encoding().limits,
+            );
+            hello.application = Box::new([]);
+            return root::Event::Worker(root::WorkerInput::Link {
+                channel,
+                link: root::Link::HelloWithBases { worker, hello, bases },
+            });
+        }
+        event
+    }
+
     pub(crate) fn worker_arrival(&self, event: root::Event) -> root::Event {
         let event = if let root::Event::Worker(root::WorkerInput::Link {
             channel,
@@ -306,6 +326,7 @@ impl Engine {
     }
 
     pub(crate) fn step(&mut self, event: root::Event) {
+        let event = self.worker_hello(event);
         self.restored_limit_revision();
         let event = match crate::limit_settings::admission::party(self.limits_in_force.as_deref(), event) {
             Ok(event) => event,

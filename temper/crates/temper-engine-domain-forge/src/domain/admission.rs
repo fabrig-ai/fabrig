@@ -72,21 +72,64 @@ pub(super) fn restore_names(d: &mut Domain, out: &mut Queue<Request>) {
     }
 }
 
-fn plan(d: &Domain, limits: &Limits, task: u64, resources: &[Name]) -> Result<Box<[Watch]>, Failed> {
+pub(super) fn plan(d: &Domain, limits: &Limits, task: u64, resources: &[Name]) -> Result<Box<[Watch]>, Failed> {
     let resource = resources.first();
     bound("forge.resources_per_task", limits.resources_per_task, resources.len(), resource)?;
     if !d.names.contains_key(&task) && task != u64::MAX {
         bound("forge.tasks", limits.tasks, skein_lib::usize_of(d.names.len()).saturating_add(1), resource)?;
     }
+    let mut watches = task_watches(d, limits, task)?;
+    add(d, limits, resources, &mut watches)?;
+    derived_watches(d, limits, None, &mut watches)?;
+    finish(watches, limits, resource)
+}
+
+fn task_watches(d: &Domain, limits: &Limits, except: u64) -> Result<Map<Resource, Watch>, Failed> {
     let mut watches = Map::uncapped();
     for (owner, names) in &d.names {
-        if *owner != task {
+        if *owner != except {
             add(d, limits, names, &mut watches)?;
         }
     }
-    add(d, limits, resources, &mut watches)?;
-    add(d, limits, crate::tiers::watched(d).as_slice(), &mut watches)?;
-    finish(watches, limits, resource)
+    Ok(watches)
+}
+
+fn derived_watches(
+    d: &Domain,
+    limits: &Limits,
+    replacement: Option<&crate::Repository>,
+    watches: &mut Map<Resource, Watch>,
+) -> Result<(), Failed> {
+    for name in &crate::tiers::watched_with(d, replacement) {
+        let Some(resource) = to_client(name, limits) else {
+            return Err((Some(name.clone()), RefusalCause::InvalidName));
+        };
+        add_watch(d, limits, name, resource, watches)?;
+    }
+    Ok(())
+}
+
+/// Check the union with the repository as it would be kept, not the branch an extra context asks for.
+pub(crate) fn adoption(d: &Domain, limits: &Limits, row: &crate::Repository) -> Result<(), Error> {
+    let result = adoption_watches(d, limits, row);
+    match result {
+        Ok(()) => Ok(()),
+        Err((_, RefusalCause::Limit { member, configured, needed })) => {
+            use skein_forge::api::{Bound, Excess};
+            let bound = if member == "forge.client.op_bytes" { Bound::OpBytes } else { Bound::Forge };
+            Err(Error::TooLarge(Excess::exact(bound, configured, needed)))
+        }
+        Err((_, RefusalCause::InvalidName)) => Err(Error::TooLarge(skein_forge::api::Excess::unnamed())),
+        Err((_, RefusalCause::Unadopted)) => Err(Error::Missing),
+        Err((_, RefusalCause::Backend(error))) => Err(error),
+    }
+}
+
+fn adoption_watches(d: &Domain, limits: &Limits, row: &crate::Repository) -> Result<(), Failed> {
+    let mut watches = task_watches(d, limits, u64::MAX)?;
+    derived_watches(d, limits, Some(row), &mut watches)?;
+    finish(watches, limits, None)?;
+    Ok(())
 }
 
 fn finish(watches: Map<Resource, Watch>, limits: &Limits, resource: Option<&Name>) -> Result<Box<[Watch]>, Failed> {
@@ -250,11 +293,8 @@ pub(super) fn landing_subscription_problem(
     let Some(name) = super::from_client(&resource, limits) else {
         return Err((None, RefusalCause::InvalidName));
     };
-    let mut watches = Map::uncapped();
-    for (_, names) in &d.names {
-        add(d, limits, names, &mut watches)?;
-    }
-    add(d, limits, crate::tiers::watched(d).as_slice(), &mut watches)?;
+    let mut watches = task_watches(d, limits, u64::MAX)?;
+    derived_watches(d, limits, None, &mut watches)?;
     add(d, limits, core::slice::from_ref(&name), &mut watches)?;
     finish(watches, limits, Some(&name))?;
     Ok(())
@@ -262,17 +302,28 @@ pub(super) fn landing_subscription_problem(
 
 fn add(d: &Domain, limits: &Limits, names: &[Name], watches: &mut Map<Resource, Watch>) -> Result<(), Failed> {
     for name in names {
-        validate(d, limits, name)?;
         if d.forge_ended(name.forge) || super::goal_run(d, name) {
             continue;
         }
+        validate(d, limits, name)?;
         let resource = to_client(name, limits).expect("validated name");
-        if let skein_forge_client::What::Branch(branch) = &resource.what {
-            bound("forge.client.op_bytes", limits.client.op_bytes, branch.len(), Some(name))?;
-        }
-        let participating = participating(d, &resource);
-        watches.insert(resource.clone(), Watch { resource, participating }).expect("internal watch set");
+        add_watch(d, limits, name, resource, watches)?;
     }
+    Ok(())
+}
+
+fn add_watch(
+    d: &Domain,
+    limits: &Limits,
+    name: &Name,
+    resource: Resource,
+    watches: &mut Map<Resource, Watch>,
+) -> Result<(), Failed> {
+    if let skein_forge_client::What::Branch(branch) = &resource.what {
+        bound("forge.client.op_bytes", limits.client.op_bytes, branch.len(), Some(name))?;
+    }
+    let participating = participating(d, &resource);
+    watches.insert(resource.clone(), Watch { resource, participating }).expect("internal watch set");
     Ok(())
 }
 
@@ -375,8 +426,7 @@ pub(super) fn fire(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) 
         Some(_) | None => return,
     }
     d.watch_due = None;
-    let watches = plan(d, &env.limits, u64::MAX, &[]).expect("retained names fit configured bounds");
-    child(d, env, skein_forge_client::Event::Keep { owner: Token::new(u64::MAX), watches }, out);
+    refresh(d, env, out);
 }
 
 pub(super) fn read_failed(
@@ -436,7 +486,11 @@ pub(super) fn read_failed(
 }
 
 /// Replace the full union without changing any task's names.
-pub(super) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    let watches = plan(d, &env.limits, u64::MAX, &[]).expect("a smaller watch union fits");
-    child(d, env, skein_forge_client::Event::Keep { owner: Token::new(u64::MAX), watches }, out);
+pub(crate) fn refresh(d: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
+    match plan(d, &env.limits, u64::MAX, &[]) {
+        Ok(watches) => child(d, env, skein_forge_client::Event::Keep { owner: Token::new(u64::MAX), watches }, out),
+        Err((resource, cause)) => {
+            emit(out, Request::ResourceRefused { task: u64::MAX, operation: b"watch resources", resource, cause });
+        }
+    }
 }

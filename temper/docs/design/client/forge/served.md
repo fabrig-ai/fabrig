@@ -28,6 +28,7 @@ and its hold (`README.md`, 2.5) follow.
 | the forge itself | the deployment's part | `../../domain/forge/keeping-up.md`, 4 |
 | the picker (`repositories.md`, 1) | temper's `Adopt` page, through the `Reachable` request (`../engine.md`) | `../../protocol/forge/README.md`, the setup's host's `Reachable`; `../../domain/forge/adoption.md` |
 | each forge's connection, its mode, installations and actions (`deployment.md`, `repositories.md`, 4) | temper's `Forges` page; the deployment's part | `../../protocol/forge/README.md`, at start, connecting at runtime, a forge stopped, GitHub's installations and the setup's host; `../../protocol/credentials.md`, the forges' records |
+| each worker's bases, each with its head and last failure | the Workers tab (`../pages/workers.md`, 1), from the subject `bases`, of the deployment's scope | `../../domain/forge/warm-jobs.md`, section 7 |
 | the browser's steps of a connect (1) | none of jig's: temper's routes on the clients' listener | `../../protocol/forge/README.md`, the setup's host |
 | a milestone's totals: its goals done, failed, closed and live, its end, its last landing and its spend | the project's read `Milestone` (`records.md`), for `temper ctl milestone show` and the pages' milestones | `../../domain/milestones.md`, sections 7 and 8 |
 | a public project's changes and landings, for a visitor (`README.md`, section 9) | jig's public reads, `PublicRead`, of the forge's public kinds | `../../domain/forge/change/README.md` and `../../domain/forge/queues.md`; `../../domain/landing.md`, section 14 |

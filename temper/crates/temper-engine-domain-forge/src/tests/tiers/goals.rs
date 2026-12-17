@@ -233,9 +233,8 @@ fn goal_watch_uses_only_the_repositories_matching_live_holds() {
     hold(&mut d, 3, b"temper/1/g4");
     hold(&mut d, 4, b"temper/4");
     assert_eq!(crate::tiers::watched(&d).as_slice(), &[name(BRANCH), name(OTHER_BRANCH)]);
-    let mut watches = skein_lib::Map::with_capacity(LIMITS.client.resources);
-    assert!(crate::tiers::add_watches(&d, &env(), &mut watches));
-    assert_eq!(watches.len(), 2);
+    crate::tiers::watch(&mut d, &env(), &mut Queue::uncapped());
+    assert_eq!(d.client.live_keys().len(), 2);
 }
 
 #[test]

@@ -1225,6 +1225,7 @@ impl World {
             | Delivery::Procedure { .. }
             | Delivery::Application { .. }
             | Delivery::Forges { .. }
+            | Delivery::Bases { .. }
             | Delivery::ForgeDocument { .. }
             | Delivery::Trials { .. }
             | Delivery::Ways { .. }

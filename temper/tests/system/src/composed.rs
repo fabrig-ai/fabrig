@@ -1822,6 +1822,7 @@ impl World {
             | Delivery::Host(_)
             | Delivery::Procedure { .. }
             | Delivery::Forges { .. }
+            | Delivery::Bases { .. }
             | Delivery::ForgeDocument { .. }
             | Delivery::Trials { .. }
             | Delivery::Ways { .. }

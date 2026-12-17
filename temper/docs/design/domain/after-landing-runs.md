@@ -85,6 +85,12 @@ branch text matches (2026-11-04).
   when that run ends, the next starts at the newest tip, if it moved
   since. The forge follows a branch for its tiers as long as one names
   it, whether or not a goal or a change follows it too.
+- **A landing branch's moves are its warm jobs' too:** each move the
+  forge hears of an adopted repository's landing branch, on the watch a
+  tier, a goal or a change keeps of it, is a move for its warm jobs
+  (`forge/warm-jobs.md`, section 2), which keep no watch of their own. A
+  move of a landing branch no tier follows starts no run, as section 1's
+  *A landing on a branch no tier follows* has it.
 - **A baseline's tip is read afresh** (section 1's start): a tier with
   no judged tip, no run in flight and no baseline asks the forge for its
   branch's head, a fresh read of the tier's own (skein's `Read::Branch`),

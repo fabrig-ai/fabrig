@@ -4199,6 +4199,17 @@ pub fn is_root_read(owner: Token) -> bool {
     owner.raw().checked_shr(59).expect("read range shift fits u64") == 0b0_0100
 }
 
+/// A warm job's selected worker, repository and landing tip
+/// (temper/docs/design/domain/forge/warm-jobs.md, sections 2–4).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WarmTarget {
+    pub worker: u32,
+    pub repository: skein_forge::api::Repository,
+    pub project: u32,
+    pub branch: Box<[u8]>,
+    pub head: skein_forge::api::Commit,
+}
+
 /// The connector's output to the root, including child API calls.
 /// Change decisions and stored records travel inline.
 #[derive(PartialEq, Eq, Hash, Debug)]
@@ -4273,6 +4284,10 @@ pub enum Request {
         number: u64,
         tip: skein_forge::api::Commit,
     },
+    /// Make the warm task. The forge keeps the flight until the root reports its end.
+    WarmJob(WarmTarget),
+    /// The deployment's warm rows changed.
+    MarkedBases,
     /// File a landing's red under `wait: cleared`, after its news (domain/red-findings.md, 2).
     FileRedFinding {
         task: u64,

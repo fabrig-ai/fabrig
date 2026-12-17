@@ -706,7 +706,7 @@ fn released(delivery: Delivery) -> crate::Released {
     released
 }
 
-fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
+pub(super) fn worker_hello(hosting: Box<[jig_domain_link::Hosting]>) -> jig_domain_link::Hello {
     jig_domain_link::Hello {
         fresh: false,
         application: Box::new([]),

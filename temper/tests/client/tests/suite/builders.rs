@@ -5,6 +5,7 @@ use jig_client_kit::harness::{ClientId, FrontFault};
 use skein_fake_person::{Face, Find, Found, Step, TreeFace};
 use skein_lib::Duration;
 use skein_ui::{Act, NodeId, Role};
+use std::fmt::Write as _;
 use temper_client_domain::{Address, pages::builders::Read};
 use temper_client_world::fixtures as f;
 
@@ -197,4 +198,31 @@ fn a_person_with_no_role_is_told_who_sees_them() {
     assert_eq!(root.pages().me(root.client()).unwrap().deployment_role, None);
     assert!(matches!(root.pages().builders().unwrap().read(root.client()), Read::NoRole));
     assert!(!world.tree(client).nodes().iter().any(|n| n.role == Role::Heading { level: 2 }));
+}
+
+/// The engine serves the subject `bases` from a worker's hello and a warm job it failed (temper/docs/design/client/pages/workers.md, 2).
+#[test]
+fn an_owner_reads_a_workers_base_and_its_last_failure() {
+    let mut world = f::warm_workers_world(f::SEED);
+    let row = f::fail_warm_job(world.front());
+    let failure = row.failure.expect("the warm job's failure");
+    assert_eq!(failure.words.as_ref(), b"hook `.temper/hooks/warm`: exited 3");
+    let hex = |head: &[u8; 32]| {
+        let mut text = String::new();
+        for byte in head.iter().take(4) {
+            write!(text, "{byte:02x}").expect("hex digits");
+        }
+        text
+    };
+    let line = format!(
+        "acme/shop at {} · failed at {} 00:00: hook `.temper/hooks/warm`: exited 3",
+        hex(&row.base.expect("the worker's base")),
+        hex(&failure.head)
+    );
+    let client = open_builders(&mut world);
+    follow(
+        &mut world,
+        client,
+        vec![see(Role::Heading { level: 2 }, "Workers · 1".as_bytes()), see(Role::Text, line.as_bytes())],
+    );
 }

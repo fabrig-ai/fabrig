@@ -229,6 +229,12 @@ pub enum Link {
         worker: u32,
         hello: jig_domain_link::Hello,
     },
+    /// A hello whose application record was read against the service's Git remotes.
+    HelloWithBases {
+        worker: u32,
+        hello: jig_domain_link::Hello,
+        bases: Box<[(skein_forge::api::Repository, skein_forge::api::Commit)]>,
+    },
     /// One hub record; temper's parts ride beside an answer and are empty otherwise.
     Up {
         up: host::LinkUp,
@@ -1131,6 +1137,7 @@ pub fn delivery_output(delivery: Delivery) -> Request {
         | Delivery::WorkerFigures { .. }
         | Delivery::PlaygroundNote { .. }
         | Delivery::Forges { .. }
+        | Delivery::Bases { .. }
         | Delivery::ForgeDocument { .. }
         | Delivery::Trials { .. }
         | Delivery::Ways { .. }

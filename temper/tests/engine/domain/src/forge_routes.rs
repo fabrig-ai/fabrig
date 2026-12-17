@@ -175,6 +175,8 @@ pub struct World {
     pub watch_refusals: Option<Vec<(Token, jig_domain_core::WatchRefusal)>>,
     /// Delivered deployment forge rows, including updates to a live watch.
     pub forges_documents: Vec<(Token, forge_top::Forges)>,
+    /// Delivered deployment worker bases, including updates to a live watch.
+    pub bases_documents: Vec<(Token, Box<[engine::BaseRow]>)>,
     /// Core query documents, including parts-watch updates.
     pub documents: Vec<(Token, jig_domain_core::documents::Document)>,
     /// Answers to milestone totals reads at the party boundary.
@@ -235,6 +237,8 @@ pub struct World {
     /// Assignments queued at the engine boundary, not yet received by a worker.
     pub held_assignments: Option<Vec<engine::Assignment>>,
     pub jobs: Vec<host::JobAssignment>,
+    /// The channel each job assignment was delivered on, by its run.
+    pub job_channels: std::collections::BTreeMap<u64, Token>,
     push_answers: BTreeMap<u64, host::AskAnswer>,
     pub job_workspaces: BTreeMap<u64, engine::ForgeWorkspace>,
     /// Inbox messages delivered after an assignment, as a real worker receives them.
@@ -374,6 +378,7 @@ pub struct StoryLimits {
     pub write_job: bool,
     pub publish_job: bool,
     pub trial_job: bool,
+    pub warm_job: bool,
     /// Expose the stock ways through the world's small scripted charters and templates.
     pub scripted_ways: bool,
     /// A scripted goal's method is present at the fake home's first revision.
@@ -424,6 +429,8 @@ pub struct StoryLimits {
     pub landings: Option<u32>,
     pub batch: Option<u16>,
     pub slots: Option<u32>,
+    /// How many workers the fleet configures.
+    pub workers: Option<u32>,
     pub tasks: Option<u32>,
     /// Cached party requests retained while a full live-task room is exercised.
     pub party_requests: Option<u32>,
@@ -530,7 +537,11 @@ fn declare_close_kind(config: &mut engine::Config, limits: &mut engine::Limits, 
     limits.documents = paths::document_limits(limits.documents, limits);
 }
 
-fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits, bound: jig_domain_link::JobBound) {
+pub fn configure_change_job(
+    config: &mut engine::Config,
+    limits: &mut engine::Limits,
+    bound: jig_domain_link::JobBound,
+) {
     limits.tasks.spec_bytes = limits.tasks.spec_bytes.max(bound.spec);
     let result = limits.tasks.result_bytes.max(bound.result);
     let growth = result - limits.tasks.result_bytes;
@@ -549,6 +560,9 @@ fn configure_change_job(config: &mut engine::Config, limits: &mut engine::Limits
     if bound.kind.0 == forge_top::TRIAL_KIND {
         extended.push(authority::Executor::Procedure(forge_top::FLAKE_TRIALS_CODE));
     }
+    if bound.kind.0 == forge_top::WARM_KIND {
+        extended.push(authority::Executor::Procedure(forge_top::WARM_CODE));
+    }
     let count = u32::try_from(extended.len()).expect("fixture executors");
     limits.tasks.executor_kinds = limits.tasks.executor_kinds.max(count);
     limits.authority.executors = limits.authority.executors.max(count);
@@ -564,7 +578,7 @@ fn configures_trial_jobs(config: &engine::Config) -> bool {
     config.core.jobs.iter().any(|bound| bound.kind.0 == forge_top::TRIAL_KIND)
 }
 
-fn fit_close_carriers(limits: &mut engine::Limits) {
+pub fn fit_close_carriers(limits: &mut engine::Limits) {
     let carrier = u32::try_from(engine::row_bound(limits).expect("close task row bound"))
         .expect("close task row fits a fixture carrier")
         .max(65_536);
@@ -1778,6 +1792,12 @@ impl World {
             if let Some(workers) = &timing.worker_settings {
                 config.core.defaults.workers.clone_from(workers);
             }
+            if let Some(workers) = timing.workers {
+                limits.fleet.configured_workers = workers;
+                limits.fleet.workers = workers;
+                limits.people.program_hosts = limits.people.program_hosts.max(workers + 1);
+                limits.accounts.program_hosts = limits.accounts.program_hosts.max(workers + 1);
+            }
             for worker in &mut config.core.defaults.workers {
                 worker.places = limits.fleet.slots;
             }
@@ -1919,7 +1939,13 @@ impl World {
         if timing.goal_question_room.is_some() {
             store_limits = question_codec(limits);
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
+        if timing.head_job
+            || timing.write_job
+            || timing.publish_job
+            || timing.trial_job
+            || timing.land_job
+            || timing.warm_job
+        {
             store_limits = *limits;
         }
         store_limits
@@ -2193,6 +2219,9 @@ impl World {
         if timing.trial_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
         }
+        if timing.warm_job {
+            configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::warm_bound());
+        }
         if timing.land_job {
             // Lost land answers exercise write readback, not a resubmitted lease.
             limits.tasks.retries.lost.retries = 0;
@@ -2211,7 +2240,13 @@ impl World {
                 temper_engine_service_vocabulary::limits::publish_ways_bound(),
             );
         }
-        if timing.head_job || timing.write_job || timing.publish_job || timing.trial_job || timing.land_job {
+        if timing.head_job
+            || timing.write_job
+            || timing.publish_job
+            || timing.trial_job
+            || timing.land_job
+            || timing.warm_job
+        {
             fit_close_carriers(&mut limits);
             // The job fixture opens from the same configuration as its cold root.
             bootstrap = if timing.write_job || timing.publish_job {
@@ -2256,6 +2291,7 @@ impl World {
             watch_ends: None,
             watch_refusals: None,
             forges_documents: Vec::new(),
+            bases_documents: Vec::new(),
             documents: Vec::new(),
             milestone_reads: Vec::new(),
             need_reads: Vec::new(),
@@ -2305,6 +2341,7 @@ impl World {
             assigned: Vec::new(),
             held_assignments: None,
             jobs: Vec::new(),
+            job_channels: std::collections::BTreeMap::new(),
             push_answers: BTreeMap::new(),
             job_workspaces: BTreeMap::new(),
             auto_prepare: turn,
@@ -3420,6 +3457,9 @@ impl World {
                     jobs.push(temper_engine_service_vocabulary::limits::trial_bound());
                     slots = self.env.limits.fleet.slots;
                 }
+                if self.restart_config.core.jobs.iter().any(|bound| bound.kind.0 == forge_top::WARM_KIND) {
+                    jobs.push(temper_engine_service_vocabulary::limits::warm_bound());
+                }
                 protocol::hello_with_jobs(Token::new(7), 0, slots, bounds, hosting, jobs.into_boxed_slice())
             };
             self.events.push_back(hello);
@@ -3921,7 +3961,8 @@ impl World {
                             self.assigned.push(*assignment);
                         }
                     }
-                    Delivery::AssignedJob { job, workspace, .. } => {
+                    Delivery::AssignedJob { job, workspace, channel } => {
+                        self.job_channels.insert(job.run.raw(), channel);
                         if let Some(workspace) = workspace {
                             self.job_workspaces.insert(job.run.raw(), workspace);
                         }
@@ -3997,6 +4038,10 @@ impl World {
                         }
                     }
                     Delivery::Forges { watcher, forges, .. } => self.forges_documents.push((watcher, forges)),
+                    Delivery::Bases { watcher, rows } => {
+                        self.bases_documents.push((watcher, rows));
+                        self.events.push_back(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
+                    }
                     Delivery::Link {
                         down: host::LinkDown::Relayed { call, answer: host::Relayed::Answer { error: true, text }, .. },
                         ..
@@ -5799,6 +5844,22 @@ impl World {
             self.tick();
         }
         panic!("restart oracle party read did not answer");
+    }
+
+    /// Watch the deployment's worker bases as the signed-in person.
+    pub fn watch_bases(&mut self, watcher: Token) {
+        let connector = self.forge_connector();
+        self.send(engine::Event::Party(engine::PartyInput::Watch {
+            watcher,
+            sign_in: self.signed_in.expect("signed in"),
+            subject: jig_domain_core::documents::Watched::Application {
+                scope: jig_domain_people::ApplicationScope::Deployment,
+                connector,
+                subject: Token::new(engine::BASES_SUBJECT),
+            },
+            window: jig_domain_core::documents::Window { rows: 1, after: None },
+        }));
+        self.oracle_settle();
     }
 
     pub(crate) fn forge_connector(&self) -> u16 {

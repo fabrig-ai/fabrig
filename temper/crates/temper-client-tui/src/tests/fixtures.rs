@@ -559,6 +559,7 @@ impl GoalCase {
                             wire::dismissals(&w::Dismissals { dismissed })
                         }
                         w::Watch::Change(_)
+                        | w::Watch::Bases
                         | w::Watch::Follows(_)
                         | w::Watch::Landing(_)
                         | w::Watch::Landings(_)

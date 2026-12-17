@@ -125,6 +125,7 @@ pub(crate) fn record(
                 mark_base(d, &name, out);
                 crate::change_history::pushed(d, env.wall, &name, commit, out);
             }
+            super::warm::observed(d, &name, commit, false, out);
             true
         }
         Err((name, _)) => {

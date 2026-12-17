@@ -24,6 +24,7 @@ fn largest_roots_stay_within_decoded_bounds() {
             FindingAnswer,
             Requesting,
             Forges,
+            Bases,
             SettingAnswer,
             ProposalItemsAnswer,
             CharterWords,

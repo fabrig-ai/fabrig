@@ -815,7 +815,7 @@ fn read_bound(d: &Domain, pending: &Making) -> Option<Wall> {
     super::outage::wall_bound(d, pending.name.forge, pending.since, d.landing.limits.waits.step)
 }
 
-pub(super) fn deadline(d: &Domain) -> Option<Time> {
+pub(crate) fn deadline(d: &Domain) -> Option<Time> {
     let mut next = None;
     for (_, pending) in &d.makings {
         next = skein_lib::earliest(next, pending.retry_at);

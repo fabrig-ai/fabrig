@@ -790,6 +790,11 @@ pub fn to_root(
                         connector: wire::FORGE,
                         subject: Token::new(0),
                     },
+                    w::Watch::Bases => jig_domain_core::documents::Watched::Application {
+                        scope: jig_domain_core::people::ApplicationScope::Deployment,
+                        connector: wire::FORGE,
+                        subject: Token::new(root::BASES_SUBJECT),
+                    },
                     w::Watch::Change(subject) if subject.task > 0 && subject.task < forge::copy_subject(0) => {
                         jig_domain_core::documents::Watched::Application {
                             scope,
@@ -1404,6 +1409,26 @@ pub fn forges(value: forge::Forges, linked: bool, playground_revision: u32, limi
         full.push(maps::full_table_to_record(&row)).ok()?;
     }
     (w::Forges { forges, full, linked, playground_revision }).encode(limits).ok()
+}
+
+/// Encode the deployment's worker bases, the first `bases_bases` rows, and say whether more were cut
+/// (temper/docs/design/domain/forge/warm-jobs.md, 7).
+#[must_use]
+pub fn bases(rows: &[root::BaseRow], limits: &w::Limits) -> Option<Box<[u8]>> {
+    let room = skein_lib::usize_of(limits.bases_bases.min(w::CEILINGS.bases_bases));
+    let mut bases = List::with_capacity(limits.bases_bases);
+    for row in rows.iter().take(room) {
+        let failure = match &row.failure {
+            Some(failure) => {
+                Some(w::WarmFailed { head: failure.head, at: failure.at.as_nanos(), words: failure.words.clone() })
+            }
+            None => None,
+        };
+        bases
+            .push(w::WarmBase { worker: row.worker, repository: row.repository.clone(), head: row.head, failure })
+            .ok()?;
+    }
+    (w::Bases { bases, cut: rows.len() > room }).encode(limits).ok()
 }
 
 fn forge_row(row: forge::Row, limits: &w::Limits) -> Option<w::ForgeRow> {

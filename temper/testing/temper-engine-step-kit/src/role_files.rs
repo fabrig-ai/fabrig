@@ -256,7 +256,7 @@ macro_rules! role_file_fixture {
             ) -> Option<people::ActKey> {
                 let before = revision(world).observed;
                 world.notice();
-                for _ in 0..16_u32 {
+                for _ in 0..64_u32 {
                     world.event(Event::Resume);
                     let saved = settle_watching(world, cut, fail_read, findings);
                     if saved.is_some() || revision(world).observed > before {

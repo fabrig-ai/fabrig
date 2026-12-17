@@ -1381,6 +1381,90 @@ fn forges_watches_name_the_deployment_subject() {
 }
 
 #[test]
+fn bases_watches_name_the_deployment_subject() {
+    let watching = w::Watching { watch: w::Watch::Bases };
+    let event = forge_exchange(watch_exchange(wire::FORGE, wire::CLIENT_VERSION, wire::watching(&watching))).unwrap();
+    let root::Event::Party(root::PartyInput::Watch { watcher, sign_in, subject, window }) = event else {
+        panic!("bases watch")
+    };
+    assert_eq!((watcher, sign_in), (WATCHER, 3));
+    assert_eq!(
+        subject,
+        jig_domain_core::documents::Watched::Application {
+            scope: people::ApplicationScope::Deployment,
+            connector: wire::FORGE,
+            subject: Token::new(root::BASES_SUBJECT),
+        }
+    );
+    assert_eq!(window, jig_domain_core::documents::Window { rows: 2, after: None });
+}
+
+#[test]
+fn bases_deliveries_encode_an_empty_forge_document() {
+    let request = root::PartyRequest::Deliver(root::Delivery::Bases { watcher: WATCHER, rows: Box::default() });
+    let Some(kit::Event::Application(kit::FromApplication::Delivery { watcher, family, record })) =
+        crate::clients::translation::to_component(request)
+    else {
+        panic!("bases delivery")
+    };
+    assert_eq!((watcher, family), (WATCHER, wire::FORGE));
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert_eq!(document, w::Bases { bases: List::with_capacity(0), cut: false });
+}
+
+fn base_row(worker: u32) -> root::BaseRow {
+    root::BaseRow {
+        worker,
+        repository: b"org/repo".as_slice().into(),
+        head: Some([u8::try_from(worker % 256).expect("a byte"); 32]),
+        failure: if worker % 2 == 0 {
+            Some(forge::WarmFailure {
+                head: [9; 32],
+                at: skein_lib::Time::from_nanos(4_000),
+                words: b"exited 3".as_slice().into(),
+            })
+        } else {
+            None
+        },
+    }
+}
+
+#[test]
+fn bases_encode_each_row_with_its_failure() {
+    let rows = [base_row(1), base_row(2)];
+    let record = family::bases(&rows, &w::CEILINGS).expect("encoded bases");
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert!(!document.cut);
+    let [first, second] = document.bases.as_slice() else { panic!("two rows") };
+    assert_eq!(
+        (first.worker, first.repository.as_ref(), first.head, first.failure.as_ref()),
+        (1, b"org/repo".as_slice(), Some([1; 32]), None)
+    );
+    assert_eq!(second.head, Some([2; 32]));
+    let failure = second.failure.as_ref().expect("worker 2's failure");
+    assert_eq!((failure.head, failure.at, failure.words.as_ref()), ([9; 32], 4_000, b"exited 3".as_slice()));
+}
+
+#[test]
+fn bases_past_the_ceiling_serve_the_first_rows_and_say_so() {
+    let room = w::CEILINGS.bases_bases;
+    let mut rows = List::with_capacity(room + 1);
+    for worker in 1..=room + 1 {
+        rows.push(base_row(worker)).expect("room for every row");
+    }
+    let rows = rows.into_boxed();
+    let record = family::bases(&rows, &w::CEILINGS).expect("encoded bases");
+    let document = wire::decode_bases(&record, &w::CEILINGS).unwrap();
+    assert_eq!(room, 1_024);
+    assert_eq!(document.bases.len(), 1_024);
+    let Some(last) = document.bases.as_slice().last() else { panic!("the last served row") };
+    assert_eq!(last.worker, room);
+    assert!(document.cut);
+    let record = family::bases(&rows[..1_024], &w::CEILINGS).expect("encoded bases");
+    assert!(!wire::decode_bases(&record, &w::CEILINGS).unwrap().cut, "the ceiling's own rows are not cut");
+}
+
+#[test]
 fn setup_outcomes_use_the_family_answer_including_unknown() {
     let jig = jig_protocol_config_fixtures::small().clients.wire;
     for (outcome, expected) in [

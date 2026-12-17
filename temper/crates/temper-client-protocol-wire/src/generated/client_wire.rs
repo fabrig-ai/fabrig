@@ -9,8 +9,8 @@ pub type Problem = skein_codec::Problem<Limits>;
 
 pub const VERSION: u16 = 47;
 pub const LAYOUT: [u8; 32] = [
-    0xea, 0x4a, 0xba, 0xee, 0x98, 0x5c, 0x06, 0xd9, 0x42, 0x4f, 0xc8, 0x0f, 0xd8, 0xc5, 0x1b, 0xd3, 0x6d, 0x5a, 0x17,
-    0x05, 0x38, 0x0f, 0xbb, 0x8f, 0xd7, 0x23, 0x06, 0xcd, 0x0d, 0x6f, 0xd1, 0x75,
+    0x27, 0xbb, 0x44, 0x28, 0xe9, 0xd2, 0x1b, 0xc2, 0x4e, 0x04, 0xe9, 0xb9, 0x51, 0x57, 0x44, 0x0b, 0x6a, 0x3b, 0x7b,
+    0x77, 0x17, 0x78, 0xf3, 0xf9, 0x73, 0x5c, 0xea, 0x42, 0x6c, 0x89, 0x61, 0x1c,
 ];
 
 // Limits: the owner's values, checked once against ceilings.
@@ -201,6 +201,9 @@ pub struct Limits {
     pub full_table_words: u32,
     pub forges_forges: u32,
     pub forges_full: u32,
+    pub warm_failed_words: u32,
+    pub warm_base_repository: u32,
+    pub bases_bases: u32,
     pub file_revision_commit: u32,
     pub file_refusal_commit_some: u32,
     pub file_refusal_words: u32,
@@ -745,6 +748,9 @@ pub const CEILINGS: Limits = Limits {
     full_table_words: 1_024,
     forges_forges: 16,
     forges_full: 2,
+    warm_failed_words: 512,
+    warm_base_repository: 1_024,
+    bases_bases: 1_024,
     file_revision_commit: 64,
     file_refusal_commit_some: 64,
     file_refusal_words: 1_024,
@@ -1289,6 +1295,9 @@ pub const LIMIT_NAMES: &[&str] = &[
     "full_table_words",
     "forges_forges",
     "forges_full",
+    "warm_failed_words",
+    "warm_base_repository",
+    "bases_bases",
     "file_revision_commit",
     "file_refusal_commit_some",
     "file_refusal_words",
@@ -1837,6 +1846,9 @@ impl Limits {
             self.full_table_words,
             self.forges_forges,
             self.forges_full,
+            self.warm_failed_words,
+            self.warm_base_repository,
+            self.bases_bases,
             self.file_revision_commit,
             self.file_refusal_commit_some,
             self.file_refusal_words,
@@ -2386,6 +2398,9 @@ impl Limits {
             full_table_words: self.full_table_words.min(most),
             forges_forges: self.forges_forges.min(most),
             forges_full: self.forges_full.min(most),
+            warm_failed_words: self.warm_failed_words.min(most),
+            warm_base_repository: self.warm_base_repository.min(most),
+            bases_bases: self.bases_bases.min(most),
             file_revision_commit: self.file_revision_commit.min(most),
             file_refusal_commit_some: self.file_refusal_commit_some.min(most),
             file_refusal_words: self.file_refusal_words.min(most),
@@ -2943,6 +2958,9 @@ const LIMIT_PATHS: &[Path] = &[
     paths::FULL_TABLE_WORDS,
     paths::FORGES_FORGES,
     paths::FORGES_FULL,
+    paths::WARM_FAILED_WORDS,
+    paths::WARM_BASE_REPOSITORY,
+    paths::BASES_BASES,
     paths::FILE_REVISION_COMMIT,
     paths::FILE_REFUSAL_COMMIT,
     paths::FILE_REFUSAL_WORDS,
@@ -4140,6 +4158,19 @@ pub mod paths {
     pub const FORGES_PLAYGROUND_REVISION: Path = Path::new("Forges.playground_revision");
     pub const FORGES_VERSION: Path = Path::new("Forges (version)");
     pub const FORGES_TAIL: Path = Path::new("Forges (tail)");
+    pub const WARM_FAILED_HEAD: Path = Path::new("WarmFailed.head");
+    pub const WARM_FAILED_AT: Path = Path::new("WarmFailed.at");
+    pub const WARM_FAILED_WORDS: Path = Path::new("WarmFailed.words");
+    pub const WARM_FAILED_TAIL: Path = Path::new("WarmFailed (tail)");
+    pub const WARM_BASE_WORKER: Path = Path::new("WarmBase.worker");
+    pub const WARM_BASE_REPOSITORY: Path = Path::new("WarmBase.repository");
+    pub const WARM_BASE_HEAD: Path = Path::new("WarmBase.head");
+    pub const WARM_BASE_FAILURE: Path = Path::new("WarmBase.failure");
+    pub const WARM_BASE_TAIL: Path = Path::new("WarmBase (tail)");
+    pub const BASES_BASES: Path = Path::new("Bases.bases");
+    pub const BASES_CUT: Path = Path::new("Bases.cut");
+    pub const BASES_VERSION: Path = Path::new("Bases (version)");
+    pub const BASES_TAIL: Path = Path::new("Bases (tail)");
     pub const SETTING_READ_KIND: Path = Path::new("SettingRead.kind");
     pub const SETTING_READ_SCOPE: Path = Path::new("SettingRead.scope");
     pub const SETTING_READ_NUMBER: Path = Path::new("SettingRead.number");
@@ -21670,6 +21701,185 @@ impl Record for Forges {
     }
 }
 
+// Type: WarmFailed.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WarmFailed {
+    pub head: [u8; 32],
+    pub at: u64,
+    pub words: Box<[u8]>,
+}
+
+// Record: WarmFailed.
+impl WarmFailed {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Scalar(8),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, warm_failed_words) },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 44;
+}
+
+impl Record for WarmFailed {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARM_FAILED_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmFailed")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmFailed")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::Fixed::<32>, &self.head, limits, out, paths::WARM_FAILED_HEAD)?;
+        field::write(field::U64, &self.at, limits, out, paths::WARM_FAILED_AT)?;
+        field::write(field::Bytes { limit: limits.warm_failed_words.min(CEILINGS.warm_failed_words) }, &self.words, limits, out, paths::WARM_FAILED_WORDS)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            head: field::read(field::Fixed::<32>, limits, reader, paths::WARM_FAILED_HEAD)?,
+            at: field::read(field::U64, limits, reader, paths::WARM_FAILED_AT)?,
+            words: field::read(field::Bytes { limit: limits.warm_failed_words.min(CEILINGS.warm_failed_words) }, limits, reader, paths::WARM_FAILED_WORDS)?,
+        })
+    }
+}
+
+// Type: WarmBase.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WarmBase {
+    pub worker: u32,
+    pub repository: Box<[u8]>,
+    pub head: Option<[u8; 32]>,
+    pub failure: Option<WarmFailed>,
+}
+
+// Record: WarmBase.
+impl WarmBase {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Scalar(4),
+        skein_codec::bounds::Node::Bytes { limit: core::mem::offset_of!(Limits, warm_base_repository) },
+        skein_codec::bounds::Node::Scalar(32),
+        skein_codec::bounds::Node::Option { item: 2 },
+        skein_codec::bounds::Node::Named("WarmFailed"),
+        skein_codec::bounds::Node::Option { item: 4 },
+        skein_codec::bounds::Node::Record { prefix: 0, fields: &[0, 1, 3, 5] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 86;
+}
+
+impl Record for WarmBase {
+    type Limits = Limits;
+    const TAIL: Path = paths::WARM_BASE_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmBase")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "WarmBase")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::write(field::U32, &self.worker, limits, out, paths::WARM_BASE_WORKER)?;
+        field::write(field::Bytes { limit: limits.warm_base_repository.min(CEILINGS.warm_base_repository) }, &self.repository, limits, out, paths::WARM_BASE_REPOSITORY)?;
+        field::write(field::Optional { item: field::Fixed::<32> }, &self.head, limits, out, paths::WARM_BASE_HEAD)?;
+        field::write(field::Optional { item: field::Nested }, &self.failure, limits, out, paths::WARM_BASE_FAILURE)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        Ok(Self {
+            worker: field::read(field::U32, limits, reader, paths::WARM_BASE_WORKER)?,
+            repository: field::read(field::Bytes { limit: limits.warm_base_repository.min(CEILINGS.warm_base_repository) }, limits, reader, paths::WARM_BASE_REPOSITORY)?,
+            head: field::read(field::Optional { item: field::Fixed::<32> }, limits, reader, paths::WARM_BASE_HEAD)?,
+            failure: field::read(field::Optional { item: field::Nested }, limits, reader, paths::WARM_BASE_FAILURE)?,
+        })
+    }
+}
+
+// Type: Bases.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Bases {
+    pub bases: List<WarmBase>,
+    pub cut: bool,
+}
+
+// Record: Bases.
+impl Bases {
+    const SHAPE: &'static [skein_codec::bounds::Node] = &[
+        skein_codec::bounds::Node::Named("WarmBase"),
+        skein_codec::bounds::Node::List { limit: core::mem::offset_of!(Limits, bases_bases), item: 0, size: size_of::<WarmBase>() },
+        skein_codec::bounds::Node::Scalar(1),
+        skein_codec::bounds::Node::Record { prefix: 2, fields: &[1, 2] },
+    ];
+
+    /// The record's encoded bound with every limit it reaches set to zero.
+    pub const ENCODED_AT_ZERO: u64 = 7;
+}
+
+impl Record for Bases {
+    type Limits = Limits;
+    const TAIL: Path = paths::BASES_TAIL;
+
+    fn encoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Bases")?.encoded)
+    }
+
+    fn decoded_bound(limits: &Limits) -> Option<u64> {
+        Some(skein_codec::bounds::declaration(DECLARATIONS, limits.values().as_slice(), CEILING_VALUES, "Bases")?.decoded)
+    }
+
+    #[cfg(debug_assertions)]
+    fn decode(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        let value = Self::read(limits, reader)?;
+        if !reader.is_empty() {
+            return Err(Self::TAIL.problem(skein_codec::Reason::Trailing));
+        }
+        Ok(value)
+    }
+
+    fn write(&self, limits: &Limits, out: &mut skein_lib::Writer) -> Result<(), Problem> {
+        field::put(out, &VERSION.to_be_bytes(), paths::BASES_VERSION)?;
+        field::write(field::Sequence { limit: limits.bases_bases.min(CEILINGS.bases_bases), minimum: 10, item: field::Nested }, &self.bases, limits, out, paths::BASES_BASES)?;
+        field::write(field::Boolean, &self.cut, limits, out, paths::BASES_CUT)?;
+        Ok(())
+    }
+
+    fn read(limits: &Limits, reader: &mut skein_lib::Reader<'_>) -> Result<Self, Problem> {
+        field::version(reader, VERSION, paths::BASES_VERSION)?;
+        Ok(Self {
+            bases: field::read(field::Sequence { limit: limits.bases_bases.min(CEILINGS.bases_bases), minimum: 10, item: field::Nested }, limits, reader, paths::BASES_BASES)?,
+            cut: field::read(field::Boolean, limits, reader, paths::BASES_CUT)?,
+        })
+    }
+}
+
 // Type: SettingRead.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SettingRead {
@@ -35893,6 +36103,7 @@ pub enum Watch {
     Copy(CopySubject),
     Offers,
     Chats(ChatsSubject),
+    Bases,
 }
 
 // Record: Watch.
@@ -35916,7 +36127,8 @@ impl Watch {
         skein_codec::bounds::Node::Named("CopySubject"),
         skein_codec::bounds::Node::Scalar(0),
         skein_codec::bounds::Node::Named("ChatsSubject"),
-        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] },
+        skein_codec::bounds::Node::Scalar(0),
+        skein_codec::bounds::Node::Enum { variants: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
     ];
 
     /// The record's encoded bound with every limit it reaches set to zero.
@@ -35964,6 +36176,7 @@ impl Record for Watch {
             Self::Copy(value) => { field::put(out, &[15], paths::WATCH_TAG)?; value.write(limits, out) },
             Self::Offers => field::put(out, &[16], paths::WATCH_TAG),
             Self::Chats(value) => { field::put(out, &[17], paths::WATCH_TAG)?; value.write(limits, out) },
+            Self::Bases => field::put(out, &[18], paths::WATCH_TAG),
         }
     }
 
@@ -35988,7 +36201,8 @@ impl Record for Watch {
             15 => Ok(Self::Copy(CopySubject::read(limits, reader)?)),
             16 => Ok(Self::Offers),
             17 => Ok(Self::Chats(ChatsSubject::read(limits, reader)?)),
-            18..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
+            18 => Ok(Self::Bases),
+            19..=u8::MAX => Err(Problem { path: paths::WATCH_TAG, reason: skein_codec::Reason::Tag }),
         }
     }
 }
@@ -50106,6 +50320,7 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "AttentionReds", nodes: AttentionReds::SHAPE },
     skein_codec::bounds::Declaration { name: "AttentionRepairing", nodes: AttentionRepairing::SHAPE },
     skein_codec::bounds::Declaration { name: "AuthorityHold", nodes: AuthorityHold::SHAPE },
+    skein_codec::bounds::Declaration { name: "Bases", nodes: Bases::SHAPE },
     skein_codec::bounds::Declaration { name: "BatchFile", nodes: BatchFile::SHAPE },
     skein_codec::bounds::Declaration { name: "BlameStrength", nodes: BlameStrength::SHAPE },
     skein_codec::bounds::Declaration { name: "BlamedGate", nodes: BlamedGate::SHAPE },
@@ -50741,6 +50956,8 @@ pub static DECLARATIONS: &[skein_codec::bounds::Declaration] = &[
     skein_codec::bounds::Declaration { name: "View", nodes: View::SHAPE },
     skein_codec::bounds::Declaration { name: "ViewAnswer", nodes: ViewAnswer::SHAPE },
     skein_codec::bounds::Declaration { name: "ViewRead", nodes: ViewRead::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmBase", nodes: WarmBase::SHAPE },
+    skein_codec::bounds::Declaration { name: "WarmFailed", nodes: WarmFailed::SHAPE },
     skein_codec::bounds::Declaration { name: "Watch", nodes: Watch::SHAPE },
     skein_codec::bounds::Declaration { name: "Watching", nodes: Watching::SHAPE },
     skein_codec::bounds::Declaration { name: "Way", nodes: Way::SHAPE },
@@ -50965,6 +51182,9 @@ static CEILING_VALUES: &[u32] = &[
     CEILINGS.full_table_words,
     CEILINGS.forges_forges,
     CEILINGS.forges_full,
+    CEILINGS.warm_failed_words,
+    CEILINGS.warm_base_repository,
+    CEILINGS.bases_bases,
     CEILINGS.file_revision_commit,
     CEILINGS.file_refusal_commit_some,
     CEILINGS.file_refusal_words,

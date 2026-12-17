@@ -28,6 +28,8 @@ fn assert_quiet(out: &[Request]) {
                     | Request::Save { record: Stored::Entry { .. }, .. }
                     | Request::TierDecision { entry: Some(_), .. }
                     | Request::TierRun { .. }
+                    | Request::WarmJob(_)
+                    | Request::MarkedBases
                     | Request::News { .. }
                     | Request::FileRedFinding { .. }
                     | Request::FileVerdict { .. }

@@ -745,6 +745,10 @@ pub enum Word {
     WorkerDuplicate,
     WorkerAddHelp,
     WorkerLinked,
+    WorkerBaseAt,
+    WorkerNoBase,
+    WorkerBaseFailed,
+    WorkerBasesCut,
 
     TeamRules,
     TeamChangeProposal,
@@ -3132,7 +3136,7 @@ pub const SCRIPTED_MODEL: &[u8] = b"demo";
 // The status agent proposal adds three phrases.
 // Browser timeline replaces the old launcher and step dialog.
 // To begin has two steps (client/pages/home-to-begin.md, 1).
-const PHRASES: u32 = 3737;
+const PHRASES: u32 = 3741;
 // Settings and Needs you include their literal phrases (client/pages/README.md, client/pages/settings.md, 2).
 // Overturn adds its button and three toast phrases (client/pages/README.md).
 // Start goal’s asking choice and the goal’s following word: six phrases (5.14, 5.8).
@@ -3174,10 +3178,10 @@ const PHRASES: u32 = 3737;
 // Project name refusals add seven literal segments.
 // The status agent proposal adds nine literal and hole segments.
 // The removed Home step and three-step line used six segments.
-const SEGMENTS: u32 = 7039;
+const SEGMENTS: u32 = 7055;
 // Literal bytes across every English phrase, at the larger shell vocabulary.
-const ENGLISH_BYTES: u32 = 85216;
-const ALL: [Word; 2930] = [
+const ENGLISH_BYTES: u32 = 85272;
+const ALL: [Word; 2934] = [
     Word::AttentionHeld,
     Word::AttentionHeldOnly,
     Word::AttentionCloseAgain,
@@ -3864,6 +3868,10 @@ const ALL: [Word; 2930] = [
     Word::WorkerDuplicate,
     Word::WorkerAddHelp,
     Word::WorkerLinked,
+    Word::WorkerBaseAt,
+    Word::WorkerNoBase,
+    Word::WorkerBaseFailed,
+    Word::WorkerBasesCut,
     Word::TeamRules,
     Word::TeamChangeProposal,
     Word::TeamWakes,
@@ -6744,6 +6752,10 @@ impl Word {
             Self::WorkerDuplicate => 9853,
             Self::WorkerAddHelp => 9854,
             Self::WorkerLinked => 9855,
+            Self::WorkerBaseAt => 9856,
+            Self::WorkerNoBase => 9857,
+            Self::WorkerBaseFailed => 9858,
+            Self::WorkerBasesCut => 9878,
 
             Self::TeamRules => 5131,
             Self::TeamChangeProposal => 5132,
@@ -9133,6 +9145,9 @@ const STOCK_CAPACITIES: (u32, u32, u32) = (4281, 6474, 266_404);
 // clock: 256 bytes holds its longest three-sentence explanation whole.
 const REFUSAL_BYTES: u32 = 256;
 const SET_UP_FAILURE_BYTES: u32 = temper_client_domain::forge::forges::FAILURE_BYTES;
+// A warm row's wire bytes may need UTF-8 replacement (client/pages/workers.md, 1).
+const BASE_REPOSITORY_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS.warm_base_repository.saturating_mul(3);
+const BASE_FAILURE_BYTES: u32 = temper_client_protocol_wire::v1::CEILINGS.warm_failed_words.saturating_mul(3);
 // Switcher paths join two Name holes, a slash, " +", and ten u32 digits (client/view-navigation.md, 1).
 fn switcher_repository_bytes(joined: u32) -> Result<u32, Invalid> {
     joined.checked_mul(2).ok_or(Invalid::Overflow)?.checked_add(13).ok_or(Invalid::Overflow)
@@ -9570,6 +9585,15 @@ const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
     }
     if word_in(number, &[Word::WorkerPlacesFor, Word::WorkerDuplicate, Word::WorkerLinked]) {
         return HoleBound::Fixed(jig_client::contract::PROGRAM_HOST_NAME);
+    }
+    if number == Word::WorkerBaseAt.number() {
+        return HoleBound::Fixed(if last { 8 } else { BASE_REPOSITORY_BYTES });
+    }
+    if number == Word::WorkerNoBase.number() {
+        return HoleBound::Fixed(BASE_REPOSITORY_BYTES);
+    }
+    if number == Word::WorkerBaseFailed.number() {
+        return HoleBound::Fixed(if last { BASE_FAILURE_BYTES } else { 64 });
     }
     if number == Word::AdminHost.number() {
         return HoleBound::Fixed(temper_client_domain::forge::change::ADDRESS_BYTES);
@@ -10050,6 +10074,8 @@ impl Words {
                 .max(temper_client_domain::forge::PLAYGROUND_WHY_BYTES)
                 .max(temper_client_domain::forge::OWNED_PASSWORD_BYTES)
                 .max(SET_UP_FAILURE_BYTES)
+                .max(BASE_REPOSITORY_BYTES)
+                .max(BASE_FAILURE_BYTES)
                 .max(temper_client_domain::forge::change::ADDRESS_BYTES)
                 .max(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch),
         };
@@ -10229,6 +10255,12 @@ impl Words {
     pub(crate) fn ordinary_capacity(&self) -> Option<u32> {
         if self.connector == self.capacity_connector { self.ordinary } else { self.walk_ordinary_capacity() }
     }
+    pub(crate) fn worker_base_capacity(&self) -> Option<u32> {
+        let book = self.book();
+        book.capacity(Word::WorkerBaseAt.id(self.connector))?
+            .max(book.capacity(Word::WorkerNoBase.id(self.connector))?)
+            .checked_add(book.capacity(Word::WorkerBaseFailed.id(self.connector))?)
+    }
     fn walk_ordinary_capacity(&self) -> Option<u32> {
         let mut most = 0;
         for word in ALL {
@@ -10236,6 +10268,7 @@ impl Words {
                 || word == Word::OfferWaits
                 || word == Word::WaysPushed
                 || word == Word::ChatTitle
+                || [Word::WorkerBaseAt, Word::WorkerNoBase, Word::WorkerBaseFailed].contains(&word)
                 || [Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut].contains(&word)
             {
                 continue;
@@ -12773,6 +12806,10 @@ const fn english(word: Word, shell: Shell) -> (&'static [&'static [u8]], &'stati
         Word::WorkerDuplicate => (&[b"", b" is already a worker."], &[Name]),
         Word::WorkerAddHelp => (&[b"Make its secret on the worker\xe2\x80\x99s machine; temper help server says how. A worker that\xe2\x80\x99s running links once it\xe2\x80\x99s added."], &[]),
         Word::WorkerLinked => (&[b"", b" is up: stop it first. Its runs end interrupted."], &[Name]),
+        Word::WorkerBaseAt => (&[b"", b" at ", b""], &[Name, Name]),
+        Word::WorkerNoBase => (&[b"", b", no base"], &[Name]),
+        Word::WorkerBaseFailed => (&[b" \xc2\xb7 failed at ", b" ", b": ", b""], &[Name, Name, Name]),
+        Word::WorkerBasesCut => (&[b"Some bases aren\xe2\x80\x99t shown."], &[]),
 
         Word::TeamRules => (&[b"Its rules \xc2\xb7 "], &[]),
         Word::TeamChangeProposal => (&[b"change by proposal"], &[]),
