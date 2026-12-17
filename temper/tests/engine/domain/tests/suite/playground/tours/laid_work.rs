@@ -44,6 +44,7 @@ struct Walk {
     demo: Demo,
     chat: u64,
     tour: &'static [u8],
+    armed: u32,
     repository: api::Repository,
     cursor: u64,
     translations: u64,
@@ -74,6 +75,7 @@ impl Walk {
         let started = driver.env.now;
         let sign_in = driver.session();
         apply(&mut driver, &demo, sign_in, laid::PROJECT, 109, 109, arm(laid::PROJECT, tour));
+        let armed = driver.root.playground_revision();
         let sent = driver.env.wall;
         let chat = chat_task(apply(
             &mut driver,
@@ -84,23 +86,37 @@ impl Walk {
             110,
             chat(laid::PROJECT, request, Box::new([])),
         ));
-        (
-            Self {
-                driver,
-                demo,
-                chat,
-                tour,
-                repository,
-                cursor,
-                translations,
-                started,
-                deadline: started.saturating_add(WALK),
-                sent,
-                reply_pace: Duration::ZERO,
-                review_cursor: false,
-            },
-            screenplay,
-        )
+        let mut walk = Self {
+            driver,
+            demo,
+            chat,
+            tour,
+            armed,
+            repository,
+            cursor,
+            translations,
+            started,
+            deadline: started.saturating_add(WALK),
+            sent,
+            reply_pace: Duration::ZERO,
+            review_cursor: false,
+        };
+        walk.reached(1, None);
+        (walk, screenplay)
+    }
+
+    // The tour stands at `step` on the page the person reads: bound to the chat, one revision past arming for
+    // each step, with its focus.
+    #[track_caller]
+    fn reached(&mut self, step: u8, focus: Option<client::TourFocus>) {
+        let sign_in = self.driver.session();
+        let page = read(&mut self.driver, &self.demo, sign_in).expect("running playground");
+        let tour = page.tours.into_iter().find(|row| row.name.as_ref() == self.tour).expect("armed tour");
+        assert!(tour.started);
+        assert_eq!(tour.chat, Some(self.chat));
+        let reached = tour.reached.expect("observed step");
+        assert_eq!((reached.step, reached.revision, reached.focus), (step, self.armed + u32::from(step), focus));
+        assert!(reached.since.expect("observation wall time") <= self.driver.env.wall.as_nanos());
     }
 
     fn make_and_accept_offer(&mut self, way: &[u8], title: &[u8], goals: worker::DeliveryGoals) -> (u64, Box<[u64]>) {
@@ -122,6 +138,7 @@ impl Walk {
             None,
         );
         let number = self.until("standing offer", |d| Some(d.root.forge().copy(chat)?.newest_for_way(way)?.number));
+        self.reached(2, Some(client::TourFocus::Offer { chat, offer: number }));
         assert!(self.driver.task(self.cursor).is_some(), "cursor work continues beside the tour");
         let sign_in = self.driver.session();
         let accepted = accept_offer(&mut self.driver, &self.demo, sign_in, 115, laid::PROJECT, chat, number);
@@ -319,6 +336,7 @@ fn review(d: &mut Driver, run: &engine::Assignment, code: u32, words: &[u8]) {
 fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
     let (mut walk, _) = Walk::ask(PAIR, ASK, Translations::Landed);
     let (task, _) = walk.make_and_accept_offer(b"change", GRID, worker::DeliveryGoals::None);
+    walk.reached(3, Some(client::TourFocus::ChatWork { task }));
     let producer = walk.assignment(task, PRODUCER);
     let first = walk.patch(&producer, GRID, &[(DRAG, CENTRE)]);
     walk.ci(task, first, Status::Passed);
@@ -327,6 +345,7 @@ fn pair_work_lands_the_review_fix_from_laid_whiteboard() {
     let repair = walk.assignment(task, PRODUCER);
     walk.patch(&repair, GRID, &[(DRAG, CORNER)]);
     walk.main_landing(task);
+    walk.reached(4, Some(client::TourFocus::ChatWork { task }));
     walk.elapsed("Pair on a change");
     // End the other review before the restart oracle compares the store with its cold read.
     walk.review_cursor = true;
@@ -398,9 +417,11 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         "chat parked for the person's answer: {:?}",
         walk.driver.task(walk.chat).map(|row| &row.phase)
     );
+    walk.reached(7, Some(client::TourFocus::Need { task: walk.chat, message: question }));
     let choice_at = walk.driver.env.wall;
     laid::answer_person_card(&mut walk.driver, 116, card, ANSWER.as_bytes());
     assert_eq!(walk.driver.env.wall, choice_at, "the person's answer takes no simulated time");
+    walk.reached(8, Some(work(&[milestone])));
     let chat = walk.chat;
     walk.until("the chat wakes with the person's answer", |d| running(d, chat).then_some(()));
     arrival::relay_answer(&mut walk.driver, chat, resolve, question, ANSWER);
@@ -412,6 +433,10 @@ fn answer_comments(walk: &mut Walk, milestone: u64, resolve: u64) -> u64 {
         .find(|word| word.kind == tasks::MessageKind::Answer { question })
         .expect("the goal was woken with the answer")
         .number
+}
+
+fn work(tasks: &[u64]) -> client::TourFocus {
+    client::TourFocus::Work { tasks: tasks.into() }
 }
 
 fn running(d: &Driver, task: u64) -> bool {
@@ -461,6 +486,7 @@ fn milestone_work(arrival: Translations) {
     walk.reply_pace = midpoint;
     let (milestone, goals) = walk.make_and_accept_offer(b"milestone", b"Comments on boards", plan);
     let [threads, pins, mentions, resolve] = *goals else { panic!("four offered goals: {goals:?}") };
+    walk.reached(3, Some(work(&[milestone])));
     walk.until("the independent threads goal runs", |d| running(d, threads).then_some(()));
     let change = walk.goal_change(
         threads,
@@ -492,14 +518,17 @@ fn milestone_work(arrival: Translations) {
         return;
     }
     walk.until("pins and mentions run side by side", |d| (running(d, pins) && running(d, mentions)).then_some(()));
+    walk.reached(4, Some(work(&[pins, mentions])));
 
     let title = b"Draw comment pins";
     let (change, run) = walk.start_goal_change(pins, 1, title);
     let failed = walk.patch(&run, title, &[(PIN_SOURCE, PIN_WRONG), RED]);
     walk.ci(change, failed, Status::Failed);
+    walk.reached(5, Some(client::TourFocus::FailedCheck { task: change }));
     let repair = walk.assignment(change, PRODUCER);
     let fixed = walk.patch(&repair, title, &[(PIN_SOURCE, PIN_FIXED), (RED.0, b"pass\n")]);
     walk.ci(change, fixed, Status::Passed);
+    walk.reached(6, Some(work(&[pins])));
     walk.land_goal(pins, change, None);
 
     walk.until("resolve goal starts after pins land", |d| running(d, resolve).then_some(()));
@@ -515,6 +544,7 @@ fn milestone_work(arrival: Translations) {
     walk.land_goal(resolve, change, Some(answer));
     // The milestone's end writes its report before the restart oracle compares the store with its cold read.
     walk.until("milestone ended", |d| d.root.forge().milestone(milestone)?.ended.as_ref().map(|_| ()));
+    walk.reached(9, Some(work(&[milestone])));
     assert_milestone_pace(&walk, &goals);
     walk.elapsed("Run a milestone");
     walk.main_landing(walk.cursor);
