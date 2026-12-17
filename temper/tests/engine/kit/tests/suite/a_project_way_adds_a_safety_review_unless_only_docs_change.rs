@@ -4,7 +4,7 @@
 //! landing of the way through a home editor's chat (the kit commits the files to main), the way policy's gate
 //! numbers and names, the floor review's charter words, the merge and repair counts, and the lens line of the
 //! safety run's words. It keeps what a person sees: the safety review is a child of the change for
-//! `src/example.rs` and of none for `docs/example.md`, both land, and the safety verdict does not stop them.
+//! a source file and of none for a docs file, both land, and the safety verdict does not stop them.
 use temper_engine_kit::{Act, Ask, D, Way, Who, deploy};
 
 const WAYS: &[u8] = br#"offer = ["second-opinion"]
