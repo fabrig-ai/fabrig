@@ -826,7 +826,9 @@ mod making_tests {
             result: 512,
             deadline: Duration::from_secs(600),
         };
-        assert_eq!(jobs(&settings).last(), Some(&expected));
+        // The warm kind (11) comes last where its bound fits (temper/docs/design/domain/forge/warm-jobs.md, 3).
+        assert_eq!(jobs(&settings).last(), Some(&warm_bound()));
+        assert_eq!(jobs(&settings).iter().rev().nth(1), Some(&expected));
         settings.core.tasks.spec_bytes = 4_095;
         assert!(head_jobs(&settings).is_empty());
         settings.core.tasks.spec_bytes = 4_096;
@@ -843,9 +845,10 @@ mod making_tests {
             settings.core.tasks.result_bytes = result;
             let declared = jobs(&settings);
             if admitted {
-                assert_eq!(declared.last(), Some(&publish_ways_bound()));
-                assert_eq!(declared.iter().rev().nth(1), Some(&expected));
-                assert_eq!(declared.iter().rev().nth(2), Some(&head_bound()));
+                assert_eq!(declared.last(), Some(&warm_bound()));
+                assert_eq!(declared.iter().rev().nth(1), Some(&publish_ways_bound()));
+                assert_eq!(declared.iter().rev().nth(2), Some(&expected));
+                assert_eq!(declared.iter().rev().nth(3), Some(&head_bound()));
                 assert_eq!(write_jobs(&settings).as_ref(), &[expected]);
             } else {
                 for bound in &declared {

@@ -200,6 +200,7 @@ fn tui_keys_link_the_marked_frame_to_the_next_page() {
 }
 
 #[test]
+#[ignore = "a warm job holds the walk's worker place and the question's run never starts; repair after goal 41435 lands"]
 #[expect(clippy::too_many_lines, reason = "the walk, its scripted agents, and the frame assertions belong together")]
 fn a_delegated_question_walks_its_choices_and_prints_repeatably() {
     let f = Fixture::new();

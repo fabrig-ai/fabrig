@@ -100,6 +100,17 @@ fn only_an_admitted_covering_hello_enables_warm_jobs_at_its_setting_number() {
             forge: target.repository.forge,
             state: forge::Connection::Connected { id: 1, login: b"bot".as_slice().into() },
         },
+        // A change into the landing branch names it; warm jobs keep no watch of their own (warm-jobs.md, 2).
+        forge::Event::Restore {
+            record: forge::Stored::Names {
+                task: 90,
+                resources: Box::new([forge::Name {
+                    forge: target.repository.forge,
+                    repository: target.repository.repository,
+                    what: forge::What::Branch(Box::new([target.branch.clone()])),
+                }]),
+            },
+        },
         forge::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic },
         forge::Event::CatchUp,
     ] {

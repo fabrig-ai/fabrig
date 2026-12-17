@@ -70,7 +70,10 @@ fn config(seed: u64) -> engine::Config {
     let mut config = super::agreement::config(seed);
     let mut jig = jig_protocol_config_fixtures::small();
     jig.core.tasks = temper_engine_domain_world::forge_routes::box_limits().tasks;
-    config.core.jobs = temper_engine_service_vocabulary::limits::jobs(&jig);
+    // The close story's worker runs no warm jobs; warm-jobs.md's are the engine world's (section 8).
+    let mut jobs = temper_engine_service_vocabulary::limits::jobs(&jig).into_vec();
+    jobs.retain(|bound| bound.kind.0 != temper_engine_domain_forge::WARM_KIND);
+    config.core.jobs = jobs.into_boxed_slice();
     let bound = temper_engine_service_vocabulary::limits::close_bound();
     assert!(config.core.jobs.contains(&bound));
     assert_eq!(bound.deadline, Duration::from_secs(86_400));
