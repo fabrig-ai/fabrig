@@ -38,6 +38,8 @@ pub struct Protocol {
     writes: u32,
     calls: u32,
     costs: u64,
+    /// Whether requests, answers and events are scanned for the API token as they pass.
+    watching: bool,
     secrets_kept: bool,
     item_pages: Vec<u64>,
     item_start: u64,
@@ -269,6 +271,7 @@ impl Protocol {
             writes: 0,
             calls: 0,
             costs: 0,
+            watching: true,
             secrets_kept: true,
             item_pages: Vec::new(),
             item_start: 0,
@@ -282,7 +285,20 @@ impl Protocol {
         world.accept_installations();
         world.event(top::Event::Restored { clock: skein_forge_client::RecoveryClock::Monotonic });
         world.connected();
+        world.watching = false;
         world
+    }
+    /// Scan everything that passes from now on for the API token, for `token_kept`.
+    ///
+    /// The scan formats each request, answer and event, so a world pays for it only when its
+    /// story asks. The startup, which every world runs, is always scanned.
+    pub fn watch_token(&mut self) {
+        self.watching = true;
+    }
+    fn scan(&mut self, value: &impl core::fmt::Debug) {
+        if self.watching {
+            self.secrets_kept &= fixtures::token_absent(value);
+        }
     }
     /// Routing reports the fake's access after each start (temper/docs/design/domain/forge/adoption-connection.md, 1).
     fn connected(&mut self) {
@@ -325,7 +341,7 @@ impl Protocol {
         .expect("configured connector")
     }
     pub fn event(&mut self, event: top::Event) {
-        self.secrets_kept &= fixtures::token_absent(&event);
+        self.scan(&event);
         top::step(&mut self.top, &self.env, event, &mut self.top_out);
         self.take_top();
         self.top.reclaim();
@@ -796,7 +812,7 @@ impl Protocol {
         let mut calls = List::with_capacity(self.top_out.len());
         let mut restart = None;
         while let Some(request) = self.top_out.pop() {
-            self.secrets_kept &= fixtures::token_absent(&request);
+            self.scan(&request);
             match request {
                 top::Request::JudgeChange { task } => {
                     self.top.judge_change(
@@ -1030,7 +1046,7 @@ impl Protocol {
                 *self.item_pages.last_mut().expect("listing pass") = pages;
             }
             self.costs += u64::from(answer.cost);
-            self.secrets_kept &= fixtures::token_absent(&answer);
+            self.scan(&answer);
             if generation == self.generation {
                 self.event(top::Event::Client(skein_forge_client::Event::Answered {
                     free: 0,
@@ -1110,6 +1126,7 @@ impl Protocol {
     }
     #[must_use]
     pub fn token_kept(&self) -> bool {
+        assert!(self.watching, "token_kept needs watch_token before the story it judges");
         self.secrets_kept && fixtures::token_absent(&self.joint.observations)
     }
 }

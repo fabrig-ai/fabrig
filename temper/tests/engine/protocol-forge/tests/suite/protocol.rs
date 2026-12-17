@@ -516,6 +516,7 @@ fn a_busy_pass_lists_at_most_changed_items_over_the_page_plus_one() {
 #[test]
 fn the_api_token_reaches_no_record_request_or_fact() {
     let mut world = Protocol::new(11);
+    world.watch_token();
     world.adopt();
     world.event(top::Event::Project { entry: 1, repository: REPO, view: fixtures::goal_view() });
     world.event(top::Event::Committed { entry: 1 });
