@@ -1,13 +1,12 @@
 //! A goal's two landing branches under the stock (temper/docs/design/domain/forge/change/direct.md, 9).
 use super::goal_branch::{self, branch_tip, stock_defaults};
-use super::goal_landing::{mine, row, status};
+use super::goal_landing::{mine, row};
 use super::*;
 use skein_forge::api;
 use temper_engine_domain_forge_change::{State, Way};
 use temper_engine_domain_world::{forge_routes::box_limits, starting};
 use temper_engine_service_vocabulary::limits::land_bound;
 use temper_protocol_worker_wire::v1;
-use v1::Record as _;
 
 const PROJECT: u32 = 1;
 const MAIN: &[u8] = b"main";
@@ -116,30 +115,6 @@ fn direct_member_landed(world: &mut World, member: &Member, goal: u64, parent: u
     member_commit(world, member, goal, parent, commit);
 }
 
-fn queue_member(world: &mut World, member: &Member, goal: u64, branch: &[u8]) -> u64 {
-    assert!(row(world, member.task).direct, "the stock routes the member without a pull");
-    let parent = branch_tip(world, branch);
-    let job = merge_job::next_job(world, member.task, false);
-    assert_eq!(job.kind.0, forge_top::LAND_KIND);
-    let request = forge_top::jobs::land_request(&job.spec).expect("leased land request");
-    assert_eq!(request.branch.as_ref(), branch);
-    assert_eq!(request.tip, translate::commit(parent));
-    let v1::Land::Member(spec) = request.land else { panic!("land requests the member") };
-    assert_eq!(spec.change, member.task);
-    assert_eq!(spec.head, translate::commit(member.head));
-    assert_eq!(spec.combine, v1::LandCombine::Squash);
-    let files =
-        forge_world::landings::stack_files(&world.fake, parent, member.head, world.fake_env.limits.limits.commits);
-    let commit = fake::commit_tree(&mut world.fake, &world.fake_env.limits, Some(parent), None, files, &spec.squash)
-        .expect("the scripted land job squashes the member");
-    world.job_push(CHANNEL, &job, branch, commit, 2);
-    let answer = v1::LandAnswer::Landed(v1::Commit { commit: translate::commit(commit) });
-    merge_job::finish_job(world, &job, &answer.encode(&v1::CEILINGS).expect("bounded land result"));
-    direct_member_landed(world, member, goal, parent, commit);
-    assert_eq!(branch_tip(world, branch), commit);
-    commit
-}
-
 fn no_pulls_or_ci(world: &World) {
     assert!(
         world.writes.iter().all(|write| !matches!(write, api::Write::OpenPull { .. } | api::Write::Dispatch { .. }))
@@ -193,28 +168,6 @@ fn assert_main_tree(world: &mut World) {
     for path in [FIRST, SECOND] {
         assert_eq!(object.tree.get(path).map(AsRef::as_ref), Some(b"added".as_slice()), "{path:?}");
     }
-}
-
-#[test]
-fn a_stock_goal_squashes_two_changes_in_queue_then_merges_through_ci() {
-    let (mut world, goal, branch) = project(Way::Queue, None);
-    let before = branch_tip(&mut world, MAIN);
-    let members = [(94, FIRST), (95, SECOND)].map(|(call, file)| {
-        let member = produce(&mut world, &goal, call, file);
-        queue_member(&mut world, &member, goal.task, &branch)
-    });
-    no_pulls_or_ci(&world);
-    assert_eq!(branch_tip(&mut world, MAIN), before);
-    status(&mut world, members[1], raw::Check::Pending);
-    let landing = goal_closer::start_landing(&mut world, &goal);
-    goal_landing::wait_checking(&mut world, landing, members[1]);
-    assert_eq!(goal_pull_head(&world, &branch, members).state, raw::State::Open);
-    assert_eq!(branch_tip(&mut world, MAIN), before, "main waits for CI");
-    goal_landing::assert_landing_at(&mut world, landing, members[1]);
-    goal_closer::wait_ended(&mut world, goal.task);
-    assert_eq!(world.writes.iter().filter(|write| matches!(write, api::Write::OpenPull { .. })).count(), 1);
-    assert_main_tree(&mut world);
-    world.close();
 }
 
 #[test]

@@ -1,16 +1,53 @@
 //! A direct landing made below its goal and refused for what the goal holds is held at once
 //! (temper/docs/design/domain/landing-forming.md, 3, *Refused below its goal*).
-use super::direct_funding::world;
-use super::direct_turn::{await_landing_end, candidate, land_job, landing, move_train, ready_change};
+use super::direct_change;
+use super::direct_turn::{await_landing_end, candidate, hello, land_job, landing, move_train, ready_change};
 use super::goal_branch::branch_tip;
 use super::goal_landing::{mine, row};
-use super::milestones::{ask, branch_milestone, goal_with_budget, goal_with_room};
+use super::milestones::{ask, branch_milestone, goal_with_budget, goal_with_room, method};
 use super::*;
 use jig_domain_contract::settings::Budgets;
-use temper_engine_domain_forge_change::State;
+use temper_engine_domain_forge_change::{State, Way};
 
+const BATCH: u16 = 2;
 const STEPS: u32 = 1000;
 const CHANGE: &[u8] = br#"{"words":"Add a file","landing":"goal"}"#;
+
+/// A milestone's world whose landing rule asks no pull request, so a goal's changes land directly.
+fn world() -> World {
+    let mut world = World::configured_limits(
+        true,
+        true,
+        true,
+        1200,
+        Gate::default(),
+        None,
+        goal_branch::with_goals(StoryLimits {
+            slots: Some(3),
+            spec_bytes: Some(1024),
+            delegation_depth: Some(5),
+            turn: true,
+            land_job: true,
+            goal_report_words: Some(512),
+            result_bytes: Some(512),
+            person_executor: true,
+            merge_kind: true,
+            merge_authority: true,
+            batch: Some(BATCH),
+            forge_branches: Some(8),
+            forge_commits: Some(48),
+            ..StoryLimits::default()
+        }),
+    )
+    .with_landing_deployment(Box::new([]));
+    let file = format!("{}batch = {BATCH}\n", direct_change::file(Way::Turn, false, false));
+    world.configure_home_landing_file(1, file.as_bytes());
+    let mut world = method(world);
+    let event = hello(&world);
+    world.send(event);
+    world.root.hold_landings(true);
+    world
+}
 
 /// The goal's task room is spent by its one change: its landing's make is refused `Tree`.
 fn refused_below_goal() -> (World, engine::Assignment, u64) {

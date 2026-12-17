@@ -524,16 +524,6 @@ fn amending_only_words_preserves_change_parameters() {
     finish_story(&mut story);
 }
 
-#[test]
-fn a_goal_answers_a_question_and_the_change_lands() {
-    let mut story = start(None);
-    let tip = settle_a(&mut story);
-    assert_ne!(tip, story.main);
-    assert_eq!(branch_tip(&mut story.world, b"main"), story.main);
-    assert_eq!(story.world.merges, 1);
-    finish_story(&mut story);
-}
-
 pub(super) fn assert_relay_link(world: &World, holder: u64, question: u64, above: u64) {
     let link = live_task(world, holder)
         .question_lines

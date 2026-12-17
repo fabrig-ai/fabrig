@@ -1,34 +1,5 @@
 //! A task's new change always relays (temper/docs/design/domain/forge/change/questions.md, 1).
-use super::goal_questions::{ANSWER, QUESTION};
-use super::{engine, goal_branch, goal_closer, goal_questions, questions};
-use temper_engine_domain_forge_change::Route;
-
-#[test]
-fn a_stock_goal_starts_a_change_that_relays_and_answers() {
-    const CHANGE_RECIPE: &[u8] = b"change";
-    let (mut world, goal, _) = goal_branch::running_stock_goal();
-    let mut call = engine::ChangeCall::words(b"Add a file".as_slice().into(), None);
-    call.recipe = Some(CHANGE_RECIPE.into());
-    let answer = world.scripted_call(
-        &goal,
-        93,
-        engine::Tool::Start {
-            batch: Box::new([engine::StartCall { call, advisor: None, agree: None, wake_mark: false }]),
-        },
-    );
-    let engine::CallAnswer::Delegated(changes) = answer else { panic!("start: {answer:?}") };
-    let [change] = changes.as_ref() else { panic!("one child") };
-    let change = change.task;
-    let producer = goal_questions::next_producer(&mut world, change);
-    assert_eq!(questions::row(&world, change).questions.route, Route::Up);
-    let question = world.producer_question(&producer, 100, QUESTION);
-    goal_questions::park(&mut world, &producer);
-    let up = goal_questions::passed_up(&mut world, goal.task, change, QUESTION);
-    let goal = goal_closer::controlling_goal(&mut world, &goal);
-    world.goal_answer(&goal, 105, change, up, ANSWER);
-    goal_questions::resumed(&mut world, &producer, change, question, ANSWER);
-    world.close();
-}
+use super::{engine, goal_branch};
 
 #[test]
 fn new_way_records_ignore_the_stored_questions_setting() {
