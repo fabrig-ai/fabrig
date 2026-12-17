@@ -892,7 +892,7 @@ mod tests {
     }
 
     #[test]
-    fn a_tls_close_without_room_returns_the_ended_runs_slot_within_its_bound() {
+    fn a_tls_close_without_room_returns_the_ended_runs_room_within_its_bound() {
         let mut world = tls_reply_world();
         // Stop granting write room once the peer has queued its reply.
         for _ in 0..1000 {
@@ -906,19 +906,17 @@ mod tests {
         world.settle();
         let [Heard::Stop { at: ended, .. }] = world.heard() else { panic!("reply ends the run") };
         let bound = Time::ZERO.saturating_add(*ended).saturating_add(world.env.limits.io.close_timeout);
+        // The plans admit the next run; its send waits in the transport while the room settles (README.md, 4.3).
         world.run(2);
         world.settle();
-        assert!(
-            matches!(world.heard().last(), Some(Heard::Stop { failure, .. }) if failure.why == skein_forge_setup::reconcile::Why::Busy)
-        );
+        assert_eq!(world.heard().len(), 1, "the next run is admitted, not refused");
         let deadline = world.host.next_deadline().expect("the link bounds its close");
         assert!(deadline <= bound);
         world.advance_to(Time::from_nanos(deadline.as_nanos() - 1));
         assert_eq!(world.aborts(), 0);
+        assert_eq!(world.connects().len(), 1, "no second socket while the first settles");
         world.advance_to(deadline);
-        assert_eq!(world.aborts(), 1);
-        assert!(world.peers.is_empty(), "the expired link close settled the socket");
-        world.run(2);
+        assert_eq!(world.aborts(), 1, "the expired link close settled the first socket");
         world.finish();
         assert!(matches!(world.heard().last(), Some(Heard::Done { run, .. }) if *run == Token::new(2)));
     }
