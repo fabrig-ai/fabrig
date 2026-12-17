@@ -409,9 +409,15 @@ impl Page {
     pub fn tui_wait(&mut self, text: &[u8], within: Duration) -> Result<(), Failed> {
         self.tui_start()?;
         let (now, _) = self.memory.clocks(self.browser);
+        // The frame changes only as the host hears a report: judge each of them once, not each slice.
+        let mut judged = None;
         self.until(now.saturating_add(within), |page| {
             let terminal = page.terminal.as_mut().expect("started");
             terminal.check()?;
+            if judged == Some(terminal.reports()) {
+                return Ok(None);
+            }
+            judged = Some(terminal.reports());
             let frame = terminal.frame().text();
             Ok(skein_lib::bytes::find(&frame, text).map(|_| ()))
         })
