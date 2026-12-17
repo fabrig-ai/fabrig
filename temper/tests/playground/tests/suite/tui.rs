@@ -10,6 +10,9 @@ use temper_client_walk_world::{
 use temper_playground::programs::Process;
 
 const WITHIN: Duration = Duration::from_secs(30);
+const LONG: Duration = Duration::from_secs(120);
+const WHITEBOARD_BOX: &str = "❯ What do you want to do in whiteboard?";
+const OLD_REQUEST: &str = "Snap shapes to a grid while dragging";
 const APPROVAL: &[u8] = b"then press Approve.";
 const LAUNCHPAD: &[u8] = b"Setting temper up makes your first project";
 const PROJECT_LAUNCHPAD: &[u8] = b"What do you want to do in ";
@@ -172,4 +175,89 @@ fn a_chat_reply_reaches_the_terminal_over_its_native_stream() {
         }),
         "the terminal carried OpenStream over the native transport"
     );
+}
+
+fn press(page: &mut Page, name: &[u8]) {
+    let button = page
+        .wait(&Find::exactly_named(Role::Button, name), Some(&Act::Press), LONG)
+        .unwrap_or_else(|why| panic!("{}: {why:?}", String::from_utf8_lossy(name)));
+    page.act(button, Act::Press).expect("press the visible control");
+}
+
+fn project(page: &Page) -> Option<u32> {
+    let Process::Service(service) = &page.world().processes()[0] else { panic!("the service is the first process") };
+    service.service.engine_domain()?.playground()?.project
+}
+
+fn terminal_connection(page: &Page) -> (usize, u64) {
+    page.world()
+        .processes()
+        .iter()
+        .enumerate()
+        .find_map(|(at, process)| match process {
+            Process::Other(Native::Terminal(connection)) => Some((at, connection.opened_streams())),
+            _ => None,
+        })
+        .expect("the terminal's connection")
+}
+
+/// Walk the terminal's tab ring back to Status.
+fn status(page: &mut Page) {
+    use temper_client_tui::{Event, Tab};
+
+    page.tui_wait(WHITEBOARD_BOX.as_bytes(), LONG).expect("the launchpad box");
+    for _ in 0..5 {
+        let next = page
+            .until(page.now().saturating_add(LONG), |page| {
+                let terminal = page.tui().expect("the terminal");
+                terminal.frame();
+                Ok(terminal.event_of(&Key::BackTab))
+            })
+            .expect("the launchpad can switch tabs");
+        page.tui_key(Key::BackTab).expect("previous launchpad tab");
+        if matches!(next, Event::Tab { tab: Tab::Status }) {
+            return;
+        }
+    }
+    panic!("the terminal's tab ring reaches Status");
+}
+
+#[test]
+fn a_terminal_follows_start_over_to_the_fresh_project_and_reopens_its_stream() {
+    let mut page = Page::start(facts::whiteboard(), b"whiteboard").expect("hosted Whiteboard");
+    approved_whiteboard(&mut page);
+    press(&mut page, b"Try the playground");
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, LONG).expect("the arrival guide");
+    let first = project(&page).expect("the adopted project");
+    super::wait_for_home_ways(&mut page, LONG);
+    // A chat of the old project, which the fresh launchpad must not carry.
+    press(&mut page, b"Start Pair on a change");
+    press(&mut page, b"Send it in a new chat");
+    page.wait(&Find::text(OLD_REQUEST.as_bytes()), None, LONG).expect("the old project's chat");
+    status(&mut page);
+    let (terminal, opened) = terminal_connection(&page);
+    assert!(opened > 0, "the native stream opened");
+    assert!(text(&mut page).contains("Chats 4"), "the old project's three laid chats and the new one");
+
+    press(&mut page, b"Start over");
+    page.until(page.now().saturating_add(LONG), |page| {
+        Ok((project(page).is_some_and(|now| now != first)).then_some(()))
+    })
+    .expect("Start over adopts a different project");
+    page.wait(&Find::exactly_named(Role::Dialog, b"This is the playground"), None, LONG).expect("the fresh guide");
+    status(&mut page);
+    let fresh = text(&mut page);
+    assert!(fresh.contains(WHITEBOARD_BOX), "the fresh launchpad has its empty box");
+    assert!(fresh.contains("Chats 3"), "only the fresh project's laid chats");
+    for old in ["Pair on a change", "Run a milestone", OLD_REQUEST] {
+        assert!(!fresh.contains(old), "the fresh launchpad doesn't show {old:?}");
+    }
+    let (again, reopened) = terminal_connection(&page);
+    assert_eq!(again, terminal, "the same terminal process is still open");
+    assert!(reopened > opened, "the terminal reopened its native stream after the second laying");
+}
+
+fn approved_whiteboard(page: &mut Page) {
+    awaiting(page);
+    page.tui_approve(LONG).expect("browser approves terminal");
 }

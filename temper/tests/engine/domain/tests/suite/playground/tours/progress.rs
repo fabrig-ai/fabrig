@@ -282,6 +282,43 @@ fn a_tour_follows_ci_on_the_goals_own_change() {
     end(&mut tour.driver, tour.person);
 }
 
+#[test]
+fn a_milestone_tour_reaches_its_accepted_milestone_before_two_goals_run_side_by_side() {
+    let mut tour = Tour::arm(MILESTONE, COMMENTS);
+    history::connect_worker(&mut tour.driver, SLOTS);
+    let goal = |name: &[u8], title: &[u8], after: &[&[u8]], line| worker::Goal {
+        name: name.into(),
+        title: title.into(),
+        after: skein_lib::List::from_boxed(after.iter().map(|name| Box::from(*name)).collect()),
+        budget: Some(20),
+        words: b"Place a pin in board coordinates.".as_slice().into(),
+        line,
+        budget_line: Some(line + 1),
+    };
+    let goals = [goal(b"pins", PINS, &[], 3), goal(b"mentions", MENTIONS, &[b"pins"], 8)];
+    history::commit_offer(
+        &mut tour.driver,
+        tour.chat,
+        worker::OfferFacts {
+            wake: false,
+            way: Some(MILESTONE.into()),
+            title: b"The offered milestone".as_slice().into(),
+            body: b"Two goals, the second after the first".as_slice().into(),
+            hook: None,
+            finish: worker::FinishHook::None,
+            goals: worker::DeliveryGoals::Read(worker::Goals { goals: skein_lib::List::from_boxed(Box::new(goals)) }),
+        },
+        None,
+    );
+    tour.reached(2, Some(client::TourFocus::Offer { chat: tour.chat, offer: OFFER }));
+    let (task, goals) = tour.accept(115, tour.chat);
+    let [pins, mentions] = *goals else { panic!("the fixture offered two goals") };
+    assert!(matches!(tour.driver.task(pins).expect("first goal").phase, tasks::Phase::Active(_)));
+    assert_eq!(tour.driver.task(mentions).expect("dependent goal").phase, tasks::Phase::Waiting);
+    tour.reached(3, Some(work(&[task])));
+    end(&mut tour.driver, tour.person);
+}
+
 fn repair_pins(d: &mut Driver, task: u64) -> api::Commit {
     let repair_task = *d.root.forge().change(task).expect("pins change").repair_tasks.last().expect("CI repair");
     let run = arrival::assignment(d, |assignment| assignment.task == repair_task);
