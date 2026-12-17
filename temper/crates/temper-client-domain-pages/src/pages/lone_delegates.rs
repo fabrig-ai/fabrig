@@ -67,7 +67,7 @@ pub(super) fn configure_home(root: &mut dyn Routing, env: &Env<Limits>) {
         return;
     }
     let client = root.client();
-    let signed_in = match client.link().state {
+    let signed_in = match client.link_state() {
         Link::Starting | Link::Live | Link::Offline => root.pages().me(client).is_some(),
         Link::SignedOut | Link::OutOfDate => false,
     };

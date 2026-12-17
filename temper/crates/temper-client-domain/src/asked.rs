@@ -9,7 +9,7 @@ pub enum State {
     NotAsked(jig_client::NotAsked),
 }
 pub(crate) fn ask(root: &mut Domain, env: &Env<Limits>, port: Option<u16>, out: &mut Queue<Request>) {
-    if root.client.link().state != jig_client::Link::SignedOut || root.asked == Some(State::Asking) {
+    if root.client.link_state() != jig_client::Link::SignedOut || root.asked == Some(State::Asking) {
         return;
     }
     root.asked_secret = None;
@@ -48,7 +48,7 @@ pub(crate) fn answered(root: &mut Domain, env: &Env<Limits>, answer: jig_client:
     }
 }
 pub(crate) fn granted(root: &mut Domain, env: &Env<Limits>, grant: Secret, out: &mut Queue<Request>) {
-    if root.unlinked || root.client.link().state != jig_client::Link::SignedOut {
+    if root.unlinked || root.client.link_state() != jig_client::Link::SignedOut {
         return;
     }
     match root.asked {
@@ -66,7 +66,7 @@ pub(crate) fn granted(root: &mut Domain, env: &Env<Limits>, grant: Secret, out: 
     }
 }
 pub(crate) fn progress(root: &mut Domain) {
-    if root.asked.is_some() && root.client.link().state != jig_client::Link::SignedOut {
+    if root.asked.is_some() && root.client.link_state() != jig_client::Link::SignedOut {
         root.asked_secret = None;
         root.asked_port = None;
         root.asked = None;

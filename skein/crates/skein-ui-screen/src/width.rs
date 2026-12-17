@@ -13,6 +13,11 @@ struct Range {
 #[must_use]
 pub fn width(glyph: char) -> u8 {
     let value = u32::from(glyph);
+    // The table starts above Latin text: a character before its first range is one cell, found without a search.
+    match table::RANGES.first() {
+        Some(range) if value >= range.first => {}
+        Some(_) | None => return 1,
+    }
     let mut ranges = table::RANGES;
     // Each step halves the remaining slice; usize::BITS bounds the search.
     for _step in 0..usize::BITS {

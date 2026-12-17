@@ -38,6 +38,20 @@ pub struct Frame {
     base: Paint,
 }
 
+/// Makes the list `count` copies of `item`: one is pushed and the filled part is doubled by block copies, so a
+/// row of cells costs a few copies and not one write for each cell.
+pub(crate) fn refill<T: Copy>(list: &mut List<T>, count: u32, item: T) {
+    list.clear();
+    if count == 0 {
+        return;
+    }
+    assert!(list.push(item).is_ok(), "a list of room for some items fits one");
+    while list.len() < count {
+        let step = list.len().min(count.saturating_sub(list.len()));
+        list.extend_from_within(0..step).expect("the copies fit the list's capacity");
+    }
+}
+
 impl Frame {
     #[must_use]
     pub fn new(most: Size) -> Frame {
@@ -62,9 +76,8 @@ impl Frame {
     /// Clears to `size` (at most `most`, each side), every cell `fill`; the cursor none.
     pub fn clear(&mut self, size: Size, fill: Cell) {
         self.size = Size { rows: size.rows.min(self.most.rows), columns: size.columns.min(self.most.columns) };
-        for cell in self.cells.iter_mut() {
-            *cell = fill;
-        }
+        let count = self.cells.len();
+        refill(&mut self.cells, count, fill);
         self.cursor = None;
         self.base = fill.paint;
     }

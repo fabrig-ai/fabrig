@@ -1059,7 +1059,7 @@ impl Chat {
             }
             self.ask_activity_or_catch_up(read, out);
         } else if let Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)) = page
-            && client.link().state == jig_client::Link::Starting
+            && client.link_state() == jig_client::Link::Starting
             && super::awaits_first_read(&self.thread)
         {
             let read = self.asking.asked().cloned();

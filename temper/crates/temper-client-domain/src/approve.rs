@@ -162,7 +162,7 @@ pub(crate) fn act(root: &mut Domain, act: Act) {
 }
 pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
     let Some(page) = &mut root.approval else { return };
-    match root.client.link().state {
+    match root.client.link_state() {
         jig_client::Link::SignedOut => {
             match page.state {
                 State::SignedIn | State::Refused | State::Expired | State::Used | State::Unknown | State::SignedOut => {

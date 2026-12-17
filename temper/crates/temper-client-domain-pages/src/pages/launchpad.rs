@@ -119,7 +119,7 @@ impl Kept {
             kept::published(&mut pages.kept_chats, chats, kept.project, client);
             chats.reconcile(client);
         }
-        if client.link().state == Link::Live
+        if client.link_state() == Link::Live
             && let Some(me) = me
         {
             kept.team.configure(

@@ -1186,7 +1186,7 @@ impl Task {
                 self.latest = Some(page);
             }
         } else if let Readout::Jig(c::ReadResult::None(c::ReadNone::SignedOut)) = page
-            && client.link().state == jig_client::Link::Starting
+            && client.link_state() == jig_client::Link::Starting
             && super::awaits_first_read(&self.thread)
             && self.latest.is_none()
         {

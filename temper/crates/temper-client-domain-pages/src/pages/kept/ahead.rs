@@ -277,7 +277,7 @@ pub fn read_ahead(root: &mut dyn Routing, env: &Env<Limits>) {
         return;
     }
     let client = root.client();
-    if client.link().state != Link::Live || client.reads_out() != 0 {
+    if client.link_state() != Link::Live || client.reads_out() != 0 {
         return;
     }
     let Address::Home { project } = *root.pages().address() else { return };

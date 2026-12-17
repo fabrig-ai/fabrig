@@ -984,7 +984,7 @@ impl Host {
         if self.closed
             || !self.local
             || self.note == Some(Note::SignedOut)
-            || self.root.client().link().state != Link::SignedOut
+            || self.root.client().link_state() != Link::SignedOut
         {
             return;
         }
@@ -1677,7 +1677,7 @@ impl Host {
             return;
         }
         let in_chat = matches!(self.root.pages().address(), Address::Chat { .. });
-        if tui::landing(&self.root) && (!in_chat || self.root.client().link().state == Link::SignedOut) {
+        if tui::landing(&self.root) && (!in_chat || self.root.client().link_state() == Link::SignedOut) {
             if let Some(event) = tui::landing_command(&self.root, self.state(), self.view.words(), &value) {
                 self.event(event, duties);
             } else {
@@ -2179,7 +2179,7 @@ impl Host {
         let pages = self.root.pages();
         let client = self.root.client();
         if let Address::Home { project } = pages.address() {
-            if matches!(client.link().state, Link::SignedOut | Link::OutOfDate) {
+            if matches!(client.link_state(), Link::SignedOut | Link::OutOfDate) {
                 return None;
             }
             pages.me(client)?.projects.iter().any(|row| row.project == *project).then_some(*project)
@@ -2193,7 +2193,7 @@ impl Host {
     }
 
     fn launchpad(&mut self, project: Option<u32>) {
-        if self.root.client().link().state == Link::Live
+        if self.root.client().link_state() == Link::Live
             && let Some(project) = project.or(self.root.pages().project())
             && let Some(me) = self.root.pages().me(self.root.client())
             && !me.projects.iter().any(|row| row.project == project)
@@ -2202,7 +2202,7 @@ impl Host {
             return;
         }
         if self.root.pages().address() == &(Address::Inbox { filter: Filter::ALL })
-            && self.root.client().link().state == Link::Live
+            && self.root.client().link_state() == Link::Live
             && let Some(me) = self.root.pages().me(self.root.client())
             && let Some(first) = me.projects.get(0)
         {
@@ -2297,7 +2297,7 @@ impl Host {
     }
 
     fn listener_wanted(&self) -> bool {
-        if self.closed || self.refused() || self.need.is_some() || self.root.client().link().state != Link::SignedOut {
+        if self.closed || self.refused() || self.need.is_some() || self.root.client().link_state() != Link::SignedOut {
             return false;
         }
         match self.listener {
@@ -2363,7 +2363,7 @@ impl Host {
         if self.closed || self.refused() || self.need.is_some() {
             return;
         }
-        if self.root.client().link().state == Link::SignedOut && self.asked_opening != Some(self.state().openings()) {
+        if self.root.client().link_state() == Link::SignedOut && self.asked_opening != Some(self.state().openings()) {
             self.ask(duties);
             self.route(duties);
         }
@@ -2430,7 +2430,7 @@ impl Host {
         if self.refused() {
             return;
         }
-        if local && self.root.client().link().state == Link::SignedOut {
+        if local && self.root.client().link_state() == Link::SignedOut {
             match self.root.client().link().not_signed_in {
                 Some(jig_client::NotSignedIn::LinkUsed | jig_client::NotSignedIn::LinkExpired) => self.again_local(),
                 Some(jig_client::NotSignedIn::NotReady | jig_client::NotSignedIn::Busy) if self.state().front() => {}

@@ -6,6 +6,7 @@ use skein_ui::highlight::{Class, Language, Lexer};
 use skein_ui::{EntryKind, Key, Node, Role, Tree};
 
 use super::{Info, look_paint, words};
+use crate::frame::refill;
 use crate::{Align, Anchor, Cell, Focus, Frame, Mark, Paint, Position, RegionLook, Theme, width};
 
 #[derive(Clone, Copy, Debug)]
@@ -132,6 +133,8 @@ pub(super) struct Canvas {
     columns: u16,
     base: Paint,
     viewport: Viewport,
+    // A row of blank cells in the base paint, copied over `cells` to reset them.
+    blank: List<Ink>,
     cells: List<Ink>,
     first: List<Ink>,
     first_len: u16,
@@ -172,16 +175,15 @@ struct LineWidth {
 
 impl Canvas {
     pub fn new(columns: u16, base: Paint, viewport: Viewport, nodes: u32) -> Self {
-        let mut cells = List::with_capacity(u32::from(columns));
-        let mut first = List::with_capacity(u32::from(columns));
-        for _column in 0..columns {
-            cells.push(Ink::blank(base)).expect("one cell per column");
-            first.push(Ink::blank(base)).expect("one cell per column");
-        }
+        let mut blank = List::with_capacity(u32::from(columns));
+        refill(&mut blank, u32::from(columns), Ink::blank(base));
+        let cells = blank.clone();
+        let first = blank.clone();
         Self {
             columns,
             base,
             viewport,
+            blank,
             cells,
             first,
             first_len: 0,
@@ -661,9 +663,7 @@ impl Canvas {
         }
     }
     fn reset(&mut self) {
-        for cell in self.cells.iter_mut() {
-            *cell = Ink::blank(self.base);
-        }
+        self.cells.clone_from(&self.blank);
         for edge in &self.edges {
             for column in edge.left..edge.right {
                 if let Some(cell) = self.cells.get_mut(u32::from(column)) {
@@ -715,14 +715,18 @@ impl Canvas {
                 *saved = *cell;
             }
         }
-        for (column, ink) in (0..self.columns).zip(self.cells.iter()) {
+        // A row holding any focused cell takes the focus once, however many of its cells are focused.
+        for ink in &self.cells {
             if ink.focused {
                 self.focused = Some(match self.focused {
                     Some((first, end)) => (first, end.max(self.row.saturating_add(1))),
                     None => (self.row, self.row.saturating_add(1)),
                 });
+                break;
             }
-            if visible && self.viewport.draw {
+        }
+        if visible && self.viewport.draw {
+            for (column, ink) in (0..self.columns).zip(self.cells.iter()) {
                 self.put(frame, Position { row: screen_row, column }, ink.cell);
                 if ink.caret {
                     frame.set_cursor(Some(Position {

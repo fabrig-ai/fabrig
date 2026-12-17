@@ -86,7 +86,7 @@ pub(super) fn read_end(client: &Client, page: &Readout) -> ReadEnd {
     }
 }
 pub(super) fn signed_out(client: &Client) -> ReadEnd {
-    match client.link().state {
+    match client.link_state() {
         jig_client::Link::SignedOut => ReadEnd::SignedOut,
         jig_client::Link::Starting | jig_client::Link::Live | jig_client::Link::Offline => ReadEnd::SignIn,
         jig_client::Link::OutOfDate => ReadEnd::NotServed,

@@ -429,6 +429,11 @@ impl Client {
     pub fn pending(&self, key: Key) -> Option<Pending> {
         self.domain.pending(key)
     }
+    /// The link's state alone: [`Self::link`] also walks the watches for what a caller of the state never reads.
+    #[must_use]
+    pub fn link_state(&self) -> Link {
+        self.domain.link()
+    }
     #[must_use]
     pub fn link(&self) -> LinkView<'_> {
         LinkView {

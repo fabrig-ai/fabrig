@@ -158,7 +158,7 @@ pub(super) fn leaving(pages: &Pages, client: &Client, limits: KeptChats) -> Opti
     if limits.windows == 0 || limits.bytes == 0 || limits.leaving == 0 {
         return None;
     }
-    if let Link::SignedOut | Link::OutOfDate = client.link().state {
+    if let Link::SignedOut | Link::OutOfDate = client.link_state() {
         return None;
     }
     let chat = pages.chat.as_ref()?;

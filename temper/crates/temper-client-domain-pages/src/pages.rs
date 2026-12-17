@@ -1164,7 +1164,7 @@ fn step_inner(
         pages.accounts.added = None;
         pages.accounts.added_from_connect = false;
     }
-    let mut link = client.link().state;
+    let mut link = client.link_state();
     let mut redraw = true;
     let returning = match &event {
         Event::Returned { .. } => true,
@@ -1463,7 +1463,7 @@ fn step_inner(
             }
         }
         Event::Act { act: Act::MoreWaits } => {
-            if client.link().state == Link::Live
+            if client.link_state() == Link::Live
                 && let Some(page) = &mut pages.waits
             {
                 page.more(&mut pages.next, out);
@@ -1482,7 +1482,7 @@ fn step_inner(
             }
         }
         Event::Act { act: Act::MoreEndedWork { project } } => {
-            if pages.project == Some(project) && client.link().state == Link::Live {
+            if pages.project == Some(project) && client.link_state() == Link::Live {
                 if pages.address == (Address::WorkOverview { project })
                     && let Some(roots) = &mut pages.work_roots
                 {
@@ -1825,7 +1825,7 @@ fn step_inner(
                 // Successful sign-in can tell SignedOut then Starting in one step.
                 // The installed credential, rather than that intermediate tell,
                 // decides whether a cancelled read may be asked again.
-                task.link(client.link().state);
+                task.link(client.link_state());
             }
             link_changed(pages, &env.limits, link, out);
         }
@@ -1907,7 +1907,7 @@ fn step_inner(
     if let Some(members) = &mut pages.members {
         members.configure(accounts::current_me(client), &mut pages.next, out);
     }
-    if pages.roles_open && client.link().state != Link::SignedOut && client.link().state != Link::OutOfDate {
+    if pages.roles_open && client.link_state() != Link::SignedOut && client.link_state() != Link::OutOfDate {
         pages.roles.configure(&pages.address, client, env.limits.forge, &mut pages.next, out);
     } else {
         pages.roles.leave(out);
@@ -1918,9 +1918,9 @@ fn step_inner(
         pages.next = pages.next.max(chats.goals.number.checked_add(1).expect("chat handles fit"));
     }
     limit_settings::configure(pages, client, env.now, &env.limits, out);
-    if !pages.team_open || client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
+    if !pages.team_open || client.link_state() == Link::SignedOut || client.link_state() == Link::OutOfDate {
         pages.team.leave(out);
-    } else if client.link().state == Link::Live {
+    } else if client.link_state() == Link::Live {
         let you = match pages.me(client) {
             Some(me) => me.party.number,
             None => 0,
@@ -1928,7 +1928,7 @@ fn step_inner(
         pages.team.configure(&pages.address, pages.launchpad, you, env, client, &mut pages.next, out);
     }
     if let Some(page) = &mut pages.waits
-        && client.link().state == Link::Live
+        && client.link_state() == Link::Live
         && let Some(reader) = client.link().party
     {
         page.configure(reader, &mut pages.next, out);
@@ -2050,7 +2050,7 @@ fn step_inner(
         false
     };
     if me.is_some()
-        && client.link().state == Link::Live
+        && client.link_state() == Link::Live
         && let Some(changes) = &mut pages.changes
     {
         changes.configure(&mut pages.next, env.limits.forge, out);
@@ -2681,7 +2681,7 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     collect_page_handles(pages);
     first_home::fire(pages, env, client, out);
     decided::fire(pages, client, env.wall, out);
-    fire_live_lists(pages, env, client, client.link().state, out);
+    fire_live_lists(pages, env, client, client.link_state(), out);
     if let Some(ways) = &mut pages.project_ways {
         ways.fire(client, &mut pages.next, env, out);
     }
@@ -2692,7 +2692,7 @@ pub fn fire(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Que
     }
     pages.team.fire(env.now, out);
     if let Some(kept) = &mut pages.kept_launchpad {
-        kept.fire(env.now, client.link().state, &mut pages.next, out);
+        kept.fire(env.now, client.link_state(), &mut pages.next, out);
     }
     if let Some(page) = &mut pages.tasks {
         page.fire(env.now, &mut pages.next, out);
@@ -4432,7 +4432,7 @@ fn returned(pages: &mut Pages, client: &Client, out: &mut Queue<Request>) {
 
 fn configure_piece(pages: &mut Pages, env: &Env<Limits>, client: &Client, out: &mut Queue<Request>) {
     let Address::Work { task } = pages.address else { return };
-    if client.link().state == Link::SignedOut || client.link().state == Link::OutOfDate {
+    if client.link_state() == Link::SignedOut || client.link_state() == Link::OutOfDate {
         return;
     }
     if pages.piece.is_none() {

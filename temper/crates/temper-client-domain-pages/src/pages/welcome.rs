@@ -282,7 +282,7 @@ pub struct Observation {
 
 #[must_use]
 pub fn observing(root: &dyn Root, shown: Option<&forges::Row>) -> Option<Observation> {
-    if root.client().link().state != jig_client::Link::Live
+    if root.client().link_state() != jig_client::Link::Live
         || root.client().document(forges::handle())?.state != State::Live
     {
         return None;

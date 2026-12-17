@@ -1310,7 +1310,7 @@ fn project_look(root: &mut dyn Routing, env: &Env<crate::Limits>) {
     if root.pages().hidden {
         return;
     }
-    match root.client().link().state {
+    match root.client().link_state() {
         jig_client::Link::SignedOut | jig_client::Link::OutOfDate => return,
         jig_client::Link::Starting | jig_client::Link::Live | jig_client::Link::Offline => {}
     }

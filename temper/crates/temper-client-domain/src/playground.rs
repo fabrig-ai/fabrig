@@ -266,7 +266,7 @@ fn visible(root: &mut Domain, open: bool) {
 fn arm(root: &mut Domain, env: &Env<Limits>, scope: Scope, name: Box<[u8]>, out: &mut Queue<Request>) {
     if !root.pages.launchpad_enabled()
         || root.pages.address() != &(Address::Home { project: scope.project })
-        || root.client.link().state != Link::Live
+        || root.client.link_state() != Link::Live
     {
         return;
     }
@@ -345,7 +345,7 @@ pub(crate) fn navigated(root: &mut Domain) {
 }
 
 pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Request>) {
-    if root.signed_out || root.client.link().state == Link::SignedOut {
+    if root.signed_out || root.client.link_state() == Link::SignedOut {
         root.playground.setup = Setup::Idle;
         discard(root);
         return;
