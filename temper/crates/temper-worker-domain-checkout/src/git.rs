@@ -113,18 +113,19 @@ pub enum Op {
         account: Option<u64>,
         git: Option<Box<[u8]>>,
     },
-    /// Whether the worker's directory holds remote, taking on a kept work tree from its store if needed.
-    /// Local; ends Looked.
-    Look {
-        at: Place,
-        remote: Box<[u8]>,
-        store: Token,
-    },
     /// Make an empty repository borrowing its store, without reaching the forge.
     Clone {
         at: Place,
         remote: Box<[u8]>,
         store: Token,
+    },
+    /// Copy a repository from its base without reaching the forge (protocol/git-bases.md, 2.9).
+    CopyBase {
+        at: Place,
+        remote: Box<[u8]>,
+        store: Token,
+        head: Commit,
+        by: bases::Copies,
     },
     /// Fetch `want` into the store and point the repository at it. Ends
     /// in `Fetched`, or fails `Missing` if the forge has no such branch or
@@ -180,6 +181,7 @@ pub enum Op {
         commit: Commit,
         clean: bool,
         keep_ignored: bool,
+        copied_index: bool,
         identity: u32,
         account: Option<u64>,
     },
@@ -425,10 +427,6 @@ pub enum Done {
         files: Box<[Box<[u8]>]>,
         goal_plan: Option<crate::goal_plan::Why>,
     },
-    /// The directory holds the requested remote.
-    Looked {
-        holds: bool,
-    },
     /// The standalone local ancestry query.
     IsAncestor {
         contains: bool,
@@ -578,9 +576,9 @@ pub enum Kind {
     Reset,
     Reds,
     Store,
-    Look,
     Make,
     Clone,
+    CopyBase,
     Fetch,
     Counts,
     Point,
@@ -616,8 +614,8 @@ impl Op {
             Op::Reds { .. } => Kind::Reds,
             Op::Store { .. } => Kind::Store,
             Op::Make { .. } => Kind::Make,
-            Op::Look { .. } => Kind::Look,
             Op::Clone { .. } => Kind::Clone,
+            Op::CopyBase { .. } => Kind::CopyBase,
             Op::Fetch { .. } => Kind::Fetch,
             Op::Counts { .. } => Kind::Counts,
             Op::Point { .. } => Kind::Point,
@@ -668,7 +666,7 @@ impl Op {
             | Op::Pack { .. }
             | Op::Point { .. }
             | Op::Clone { .. }
-            | Op::Look { .. }
+            | Op::CopyBase { .. }
             | Op::Message { .. }
             | Op::CommitMessages { .. }
             | Op::Brings { .. }

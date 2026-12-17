@@ -10,6 +10,10 @@
 use skein_lib::{Duration, RequestLimits};
 use skein_tls::client as tls;
 use temper_client_domain as client;
+use temper_client_view::{
+    Limits as View,
+    words::{Shell, Words},
+};
 /// Concurrent HTTP exchanges, beside the event stream.
 pub const EXCHANGES: u32 = 8;
 /// Each exchange's deadline, including a quiet engine.
@@ -121,20 +125,22 @@ pub fn native() -> Limits {
 }
 /// Checked words and the view bounds used at construction and accounting.
 #[must_use]
-pub fn view(limits: &Limits) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
-    view_for(limits, temper_client_view::words::Shell::Terminal)
+pub fn view(limits: &Limits) -> Option<(View, Words)> {
+    load_view(limits, Shell::Terminal)
 }
-fn view_for(
-    limits: &Limits,
-    surface: temper_client_view::words::Shell,
-) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
-    let words = temper_client_view::words::Words::english(
-        temper_client_protocol_wire::FORGE,
-        limits.client.client.domain.text,
-        surface,
-    )
-    .ok()?;
-    let view = temper_client_view::Limits::of(&limits.client, &words)?;
+
+/// The view bounds for words already loaded for this connector, text bound and shell.
+#[must_use]
+pub fn view_for(limits: &Limits, surface: Shell, words: &Words) -> Option<View> {
+    if !words.loaded_for(temper_client_protocol_wire::FORGE, limits.client.client.domain.text, surface) {
+        return None;
+    }
+    View::of(&limits.client, words)
+}
+
+fn load_view(limits: &Limits, surface: Shell) -> Option<(View, Words)> {
+    let words = Words::english(temper_client_protocol_wire::FORGE, limits.client.client.domain.text, surface).ok()?;
+    let view = view_for(limits, surface, &words)?;
     Some((view, words))
 }
 /// Refuses unusable client/view limits, overflowing transport counts and incompatible io bounds.
@@ -144,17 +150,14 @@ pub fn valid(limits: &Limits) -> bool {
 }
 /// Keep the checked view and words when the native bounds are usable.
 #[must_use]
-pub fn checked(limits: &Limits) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
-    checked_for_view(limits, temper_client_view::words::Shell::Terminal)
+pub fn checked(limits: &Limits) -> Option<(View, Words)> {
+    checked_for_view(limits, Shell::Terminal)
 }
-pub(crate) fn checked_for_view(
-    limits: &Limits,
-    surface: temper_client_view::words::Shell,
-) -> Option<(temper_client_view::Limits, temper_client_view::words::Words)> {
+pub(crate) fn checked_for_view(limits: &Limits, surface: Shell) -> Option<(View, Words)> {
     if !transport_valid(limits) {
         return None;
     }
-    view_for(limits, surface)
+    load_view(limits, surface)
 }
 fn transport_valid(limits: &Limits) -> bool {
     if limits.connections.exchanges != EXCHANGES

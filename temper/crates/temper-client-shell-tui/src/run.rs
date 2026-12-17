@@ -78,7 +78,7 @@ pub struct Settings {
     pub files: Option<Fd>,
     pub depth: Depth,
     pub size: Size,
-    pub limits: limits::Limits,
+    pub limits: limits::Checked,
     pub opener: Option<Opener>,
     pub record: Option<Fd>,
     /// How to fetch and start the box.
@@ -86,10 +86,11 @@ pub struct Settings {
 }
 
 impl Settings {
-    fn host(&self, seed: u64) -> host::Host {
-        let settings =
-            host::Settings { limits: self.limits.clone(), download_directory: self.download_directory.is_some() };
-        host::Host::new(&settings, seed, Time::ZERO, Wall::EPOCH)
+    fn host(bounds: limits::Checked, download_directory: bool, seed: u64) -> (host::Host, limits::Limits) {
+        let (limits, words) = bounds.into_parts();
+        let settings = host::Settings { limits, download_directory };
+        let host = host::Host::with_checked_words(&settings, words, seed, Time::ZERO, Wall::EPOCH);
+        (host, settings.limits)
     }
 }
 
@@ -199,15 +200,15 @@ impl Run {
         output: Fd,
         signals: Fd,
     ) -> Result<Run, Fd> {
-        let host = settings.host(seed);
-        let terminal_settings = limits::terminal(&settings.limits, settings.depth, settings.scheme.is_some());
+        let (host, bounds) = Settings::host(settings.limits, settings.download_directory.is_some(), seed);
+        let terminal_settings = limits::terminal(&bounds, settings.depth, settings.scheme.is_some());
         let mut shell = jig_client_shell_native::Shell::new(jig_client_shell_native::Settings {
             mapping: jig_client_protocol_http::Mapping::with_page(b"/jig", temper_client_domain::sign_in::LINK_PAGE)
                 .expect("temper mapping"),
             engine: settings.engine,
             directory: settings.directory.clone(),
-            limits: settings.limits.native.connections,
-            io: settings.limits.native.io,
+            limits: bounds.native.connections,
+            io: bounds.native.io,
         });
         shell.adopt(root, user, seed);
         let mut terminal = Terminal::new(terminal_settings, settings.size).expect("checked terminal settings and size");
@@ -1634,6 +1635,16 @@ mod tests {
         let address = origin();
         let Origin::Http(socket) = address else { panic!("plain origin") };
         run_settings(jig_client_shell_native::Engine::Plain(io::Addr::Ip(socket)), address)
+    }
+
+    #[test]
+    fn the_run_gives_the_host_the_words_its_stock_limits_were_checked_with() {
+        let mut settings = settings();
+        let zone = 90;
+        settings.limits = limits::Checked::stock_with_zone(zone);
+        let run =
+            Run::new(settings, Fd::new(3), 1000, 7, Fd::new(0), Fd::new(1), Fd::new(4)).expect("synthetic descriptors");
+        assert_eq!(run.host.view_words().zone_minutes, zone);
     }
 
     #[test]

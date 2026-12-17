@@ -21,6 +21,7 @@ pub enum Command {
     Refresh { head: git::Commit },
     Diff { head: git::Commit },
     Copy { base: Token, by: bases::Copies },
+    Workspace(crate::workspace_copy::Command),
     Probe,
 }
 
@@ -33,6 +34,7 @@ impl Command {
             Self::Refresh { .. } => b"update-index",
             Self::Diff { .. } => b"diff-index",
             Self::Copy { .. } | Self::Probe => b"cp",
+            Self::Workspace(step) => step.word(),
         }
     }
 
@@ -40,22 +42,31 @@ impl Command {
         match self {
             Self::Fetch { .. } => Some(git::Kind::Fetch),
             Self::CheckOut { .. } => Some(git::Kind::CheckOut),
-            Self::Hook { .. } | Self::Refresh { .. } | Self::Diff { .. } | Self::Copy { .. } | Self::Probe => None,
+            Self::Hook { .. }
+            | Self::Refresh { .. }
+            | Self::Diff { .. }
+            | Self::Copy { .. }
+            | Self::Workspace(_)
+            | Self::Probe => None,
         }
     }
 
     pub(crate) const fn delimiter(&self) -> u8 {
         match self {
             Self::Hook { .. } | Self::Diff { .. } => 0,
-            Self::Fetch { .. } | Self::CheckOut { .. } | Self::Refresh { .. } | Self::Copy { .. } | Self::Probe => {
-                b'\n'
-            }
+            Self::Fetch { .. }
+            | Self::CheckOut { .. }
+            | Self::Refresh { .. }
+            | Self::Copy { .. }
+            | Self::Workspace(_)
+            | Self::Probe => b'\n',
         }
     }
 
     pub(crate) const fn is_cp(&self) -> bool {
         match self {
             Self::Copy { .. } | Self::Probe => true,
+            Self::Workspace(step) => step.is_cp(),
             Self::Fetch { .. }
             | Self::Hook { .. }
             | Self::CheckOut { .. }
@@ -66,19 +77,8 @@ impl Command {
 
     pub(crate) fn cp_arguments(&self) -> Option<Box<[Box<[u8]>]>> {
         match *self {
-            Self::Copy { base, by } => {
-                let flag = match by {
-                    bases::Copies::Clone => b"--reflink=always".as_slice(),
-                    bases::Copies::Bytes => b"--reflink=never".as_slice(),
-                };
-                Some(Box::new([
-                    Box::from(b"-a".as_slice()),
-                    Box::from(flag),
-                    Box::from(b"--".as_slice()),
-                    paths::kept_dir(base),
-                    paths::directory(base),
-                ]))
-            }
+            Self::Copy { base, by } => Some(copy_arguments(by, &[&paths::kept_dir(base), &paths::directory(base)])),
+            Self::Workspace(ref step) => step.cp_arguments(),
             Self::Probe => Some(Box::new([
                 Box::from(b"--reflink=always".as_slice()),
                 Box::from(b"--".as_slice()),
@@ -106,8 +106,20 @@ impl Command {
                 words(out, &[b"diff-index", b"-z", b"--name-only", b"--no-renames", &hex(*head), b"--"]);
             }
             Self::Copy { .. } | Self::Probe => unreachable!("cp has its own argument vector"),
+            Self::Workspace(step) => step.git_arguments(out),
         }
     }
+}
+
+pub(crate) fn copy_arguments(by: bases::Copies, paths: &[&[u8]]) -> Box<[Box<[u8]>]> {
+    let flag = match by {
+        bases::Copies::Clone => b"--reflink=always".as_slice(),
+        bases::Copies::Bytes => b"--reflink=never".as_slice(),
+    };
+    let mut out = List::with_capacity(6);
+    invocation::words(&mut out, &[b"-a", flag, b"--"]);
+    invocation::words(&mut out, paths);
+    out.into_boxed()
 }
 
 pub(crate) fn first(at: &bases::Place, operation: &bases::Operation) -> Next {
@@ -171,6 +183,7 @@ pub(crate) fn after(
             }
             git::Fault::Broken
         }
+        Command::Workspace(_) => unreachable!("workspace copy has its own sequence"),
         Command::Copy { .. } if code == 0 => return Next::End(git::Done::Succeeded),
         Command::Hook { .. } | Command::Refresh { .. } | Command::Diff { .. } | Command::Copy { .. } => {
             git::Fault::Broken

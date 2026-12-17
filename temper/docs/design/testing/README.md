@@ -113,7 +113,8 @@ the agent's tools and checks, and the engine's store.
 
 ```
 crates/*/src/tests.rs               step tests
-tests/codecs                        temper-codecs-world: codec values, stored layouts and foreign document decoders
+tests/codecs                        temper-codecs-world: codec values, the store's cards, protection and queue, and foreign document decoders
+tests/codec-sweeps                  temper-codec-sweeps-world: the codecs' sweeps over constants, the largest values' memory and the deployed layouts' guard (../protocol/floor.md, 6), in a package whose dependencies are their inputs alone (skein's data/codec/golden.md, 1, memory)
 bin/temper-box/tests/domain          step and domain checks over values: profiles composed in memory and admitted, the kit's harness checks, the relay's framing, the landing kit's decisions, scripted openings and client-tool reads (box/README.md, 2)
 bin/temper-box/tests/system          the live profiles' settings through the client's world joined to the engine (box/README.md, 2.7)
 bin/temper-box/tests/suite           what only real files, sockets, locks, children and shipped wiring show (box/README.md, 4)

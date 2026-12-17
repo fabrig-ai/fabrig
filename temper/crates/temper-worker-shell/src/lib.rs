@@ -16,21 +16,6 @@ pub mod program_login;
 pub mod worker;
 pub use program_login::PROGRAM_LOGIN;
 
-/// The worker's workspace reuse switch (temper/docs/design/cli/README.md, 8).
-pub const INTERNAL_WORKSPACE_REUSE: skein_shell::Variable = skein_shell::Variable {
-    name: "TEMPER_INTERNAL_WORKSPACE_REUSE",
-    set: skein_shell::Set::Internal,
-    form: "ANY",
-    way: skein_shell::Way::Reads,
-    line: "Reuse worker workspaces across restarts.",
-    absent: "Start with fresh worker workspaces.",
-    notes: "Any nonempty value enables reuse; an empty value leaves it off. Never a shipped default.",
-};
-
-#[must_use]
-pub fn workspace_reuse(environment: &[EnvironmentEntry]) -> bool {
-    INTERNAL_WORKSPACE_REUSE.value(environment).is_some()
-}
 /// Where a worker's agents keep each model request (temper/docs/design/draft/dogfood-hacks.md, 2.13).
 #[must_use]
 pub fn dump_llm(environment: &[EnvironmentEntry]) -> Option<PathBuf> {

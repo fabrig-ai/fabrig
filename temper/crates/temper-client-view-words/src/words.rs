@@ -9131,10 +9131,16 @@ pub struct Words {
     /// The checked joined bound of ordinary Name holes.
     pub name_bytes: u32,
     capacity_connector: u16,
+    capacity_shell: Shell,
+    capacity_names: u32,
     ordinary: Option<u32>,
     classes: Option<u32>,
     follows: Option<u32>,
 }
+// The shipped receiving text bound in both shells (temper/docs/design/client/view.md, 4).
+const STOCK_TEXT: u32 = 512;
+const STOCK_CAPACITIES: (u32, u32, u32) = (4281, 6474, 266_404);
+
 // A refusal joins only this closed vocabulary, bounded numbers and a calendar
 // clock: 256 bytes holds its longest three-sentence explanation whole.
 const REFUSAL_BYTES: u32 = 256;
@@ -9181,136 +9187,233 @@ const WAIT_TAG_BYTES: u32 = 3 + WAIT_TAG_NAME_BYTES;
 /// A task chip's title is a full document text (jig/docs/design/protocol/client/wire.md, 1).
 pub const CHAT_TITLE_BYTES: u32 = jig_client_protocol_wire::CEILINGS.document_text_bytes;
 
+// The part of a hole's bound that is fixed by its declaration, not by receiving.text.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum HoleBound {
+    Fixed(u32),
+    Joined,
+    AtLeast(u32),
+    Half,
+    Follow,
+    Switcher,
+    ShownModel { names: u8, suffix: u8 },
+    Overflow,
+}
+
+impl HoleBound {
+    const fn fixed(bytes: Option<u32>) -> Self {
+        match bytes {
+            Some(bytes) => Self::Fixed(bytes),
+            None => Self::Overflow,
+        }
+    }
+
+    fn bytes(self, joined: u32) -> Result<u32, Invalid> {
+        match self {
+            Self::Fixed(bytes) => Ok(bytes),
+            Self::Joined => Ok(joined),
+            Self::AtLeast(minimum) => Ok(joined.max(minimum)),
+            Self::Half => Ok(joined.div_euclid(2)),
+            Self::Follow => follow_bytes(joined),
+            Self::Switcher => switcher_repository_bytes(joined),
+            Self::ShownModel { names, suffix } => joined
+                .min(MODEL_SHOWN)
+                .checked_mul(u32::from(names))
+                .ok_or(Invalid::Overflow)?
+                .checked_add(u32::from(suffix))
+                .ok_or(Invalid::Overflow),
+            Self::Overflow => Err(Invalid::Overflow),
+        }
+    }
+}
+
+fn follow_bytes(joined: u32) -> Result<u32, Invalid> {
+    let bounds = temper_client_protocol_wire::v1::CEILINGS;
+    let paths = bounds
+        .follow_source_paths_item
+        .checked_add(4)
+        .ok_or(Invalid::Overflow)?
+        .checked_mul(bounds.follow_source_paths)
+        .ok_or(Invalid::Overflow)?;
+    let tiers = bounds
+        .card_name
+        .checked_add(bounds.fact_value)
+        .ok_or(Invalid::Overflow)?
+        .checked_add(5)
+        .ok_or(Invalid::Overflow)?
+        .checked_mul(bounds.branch_path_stops)
+        .ok_or(Invalid::Overflow)?;
+    let branch = bounds.follow_view_source.checked_add(bounds.follow_view_source_branch).ok_or(Invalid::Overflow)?;
+    joined
+        .max(paths)
+        .max(tiers)
+        .max(branch)
+        .max(bounds.follow_check_workflow)
+        .max(bounds.follow_view_stopped_some)
+        .checked_add(32)
+        .ok_or(Invalid::Overflow)
+}
+
+const fn max_bound(a: u32, b: u32) -> u32 {
+    if a >= b { a } else { b }
+}
+
+// Word numbers are unique within the declarations in either shell.
+const fn word_in(number: u16, mut words: &[Word]) -> bool {
+    while let Some((word, rest)) = words.split_first() {
+        if number == word.number() {
+            return true;
+        }
+        words = rest;
+    }
+    false
+}
+
 #[expect(clippy::too_many_lines, reason = "one table prices each phrase-specific input bound")]
-fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32, Invalid> {
-    if kind == HoleKind::Name {
-        if word == Word::ChatTitle {
-            return Ok(CHAT_TITLE_BYTES);
+const fn hole_bound(number: u16, kind: HoleKind, last: bool) -> HoleBound {
+    let (name, reference) = match kind {
+        HoleKind::Name => (true, false),
+        HoleKind::Reference => (false, true),
+        HoleKind::Number
+        | HoleKind::WideNumber
+        | HoleKind::Amount
+        | HoleKind::Span
+        | HoleKind::Wall
+        | HoleKind::Date
+        | HoleKind::Moment => (false, false),
+    };
+    if name {
+        if number == Word::ChatTitle.number() {
+            return HoleBound::Fixed(CHAT_TITLE_BYTES);
         }
-        if word == Word::WaitOne {
+        if number == Word::WaitOne.number() {
             // As for the terminal's Title slot: the receiving text bound.
-            return Ok(joined.div_euclid(2));
+            return HoleBound::Half;
         }
-        if word == Word::ChatWaitTag {
-            return Ok(WAIT_TAG_BYTES);
+        if number == Word::ChatWaitTag.number() {
+            return HoleBound::Fixed(WAIT_TAG_BYTES);
         }
-        if word == Word::WaitTagA || word == Word::WaitTagAn {
-            return Ok(WAIT_TAG_NAME_BYTES);
+        if number == Word::WaitTagA.number() || number == Word::WaitTagAn.number() {
+            return HoleBound::Fixed(WAIT_TAG_NAME_BYTES);
         }
     }
-    if [Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch].contains(&word) {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
+    if word_in(number, &[Word::PieceLandedOn, Word::PieceConflictBranch, Word::PieceResolvedBranch]) {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.history_destination_branch);
     }
-    if kind == HoleKind::Name && [Word::NeedFromOf, Word::NeedAskerWhyAlways, Word::NeedAskerQuote].contains(&word) {
-        return Ok(9); // milestone is the longest task kind
+    if name && word_in(number, &[Word::NeedFromOf, Word::NeedAskerWhyAlways, Word::NeedAskerQuote]) {
+        return HoleBound::Fixed(9); // milestone is the longest task kind
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundStart {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    if name && number == Word::PlaygroundStart.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && (word == Word::PlaygroundPanelForTour || word == Word::PlaygroundUnfoldTour) {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
+    if name && (number == Word::PlaygroundPanelForTour.number() || number == Word::PlaygroundUnfoldTour.number()) {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.playground_tour_title);
     }
-    if kind == HoleKind::Name && word == Word::PlaygroundLookDetail {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.tour_look_words);
+    if name && number == Word::PlaygroundLookDetail.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.tour_look_words);
     }
-    if kind == HoleKind::Reference && word == Word::PlaygroundTerminal {
-        return Ok(6); // temper
+    if reference && number == Word::PlaygroundTerminal.number() {
+        return HoleBound::Fixed(6); // temper
     }
-    if kind == HoleKind::Name && (word == Word::CatalogueCleanNote || word == Word::CatalogueEditedNote) {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
+    if name && (number == Word::CatalogueCleanNote.number() || number == Word::CatalogueEditedNote.number()) {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.branch_path_repository_some);
     }
-    if word == Word::NeedPathAsks {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
+    if number == Word::NeedPathAsks.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.reach_set_name);
     }
     // Output process labels keep the wire's 256-byte bound independently of receiving.text.
-    if kind == HoleKind::Name && (word == Word::OutputOf || (word == Word::OutputRow && !last)) {
-        return Ok(256);
+    if name && (number == Word::OutputOf.number() || (number == Word::OutputRow.number() && !last)) {
+        return HoleBound::Fixed(256);
     }
-    if kind == HoleKind::Name
-        && [Word::OutputRow, Word::OutputEnd, Word::OutputGap, Word::OutputRunningSince].contains(&word)
-    {
-        return Ok(64);
+    if name && word_in(number, &[Word::OutputRow, Word::OutputEnd, Word::OutputGap, Word::OutputRunningSince]) {
+        return HoleBound::Fixed(64);
     }
     // The field is a schema path, not limited by the client's display-name setting.
-    if word == Word::PartTooLargeReason && kind == HoleKind::Name {
-        return Ok(joined.max(256));
+    if number == Word::PartTooLargeReason.number() && name {
+        return HoleBound::AtLeast(256);
     }
     // The branch slots hold the full wire name after UTF-8 replacement. The
     // same bound also covers the joined name room for the project slot.
-    if word == Word::WaysPushed && kind == HoleKind::Name {
-        let branch =
-            temper_client_protocol_wire::v1::CEILINGS.ways_pushed_branch.checked_mul(3).ok_or(Invalid::Overflow)?;
-        return Ok(joined.max(branch));
+    if number == Word::WaysPushed.number() && name {
+        return match temper_client_protocol_wire::v1::CEILINGS.ways_pushed_branch.checked_mul(3) {
+            Some(branch) => HoleBound::AtLeast(branch),
+            None => HoleBound::Overflow,
+        };
     }
     // The failed end's diagnostic has its own wire bound (jig/docs/design/protocol/client/wire.md, 1).
-    if word == Word::RunEndedUnreadableWhy && kind == HoleKind::Name {
-        return Ok(128);
+    if number == Word::RunEndedUnreadableWhy.number() && name {
+        return HoleBound::Fixed(128);
     }
-    if kind == HoleKind::Name {
-        if word == Word::RunPausedAt {
-            return Ok(run_end::LIMIT_LABEL_BYTES);
+    if name {
+        if number == Word::RunPausedAt.number() {
+            return HoleBound::Fixed(run_end::LIMIT_LABEL_BYTES);
         }
-        if word == Word::RunCutNamed || word == Word::RunCutMore {
-            return Ok(run_end::DESCRIPTION_BYTES);
+        if number == Word::RunCutNamed.number() || number == Word::RunCutMore.number() {
+            return HoleBound::Fixed(run_end::DESCRIPTION_BYTES);
         }
     }
     // A forge hold's cause can carry the panel's full authority reason.
-    if word == Word::AttentionHeld && kind == HoleKind::Name && last {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
+    if number == Word::AttentionHeld.number() && name && last {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.authority_hold_reason);
     }
     // The deferral's reason has its own wire bound, not the view's name bound.
-    if word == Word::WaitDeferred && kind == HoleKind::Name && last {
-        return Ok(200);
+    if number == Word::WaitDeferred.number() && name && last {
+        return HoleBound::Fixed(200);
     }
     // Home's landed count is a number word or a decimal u64 (client/pages/home.md, 1.1).
-    if (word == Word::HomeSittingLandedMany
-        || word == Word::HomeBriefLandedMany
-        || (word == Word::HomeReadLandedMany && !last))
-        && kind == HoleKind::Name
+    if (number == Word::HomeSittingLandedMany.number()
+        || number == Word::HomeBriefLandedMany.number()
+        || (number == Word::HomeReadLandedMany.number() && !last))
+        && name
     {
-        return Ok(20);
+        return HoleBound::Fixed(20);
     }
     // A goal's reds retain wire-bounded titles, tiers and drop reasons (client/pages/goal.md, 2).
-    if kind == HoleKind::Name {
+    if name {
         let bounds = temper_client_protocol_wire::v1::CEILINGS;
-        if word == Word::GoalRedLine {
+        if number == Word::GoalRedLine.number() {
             return if last {
-                bounds.finding_row_reason_some.checked_add(9).ok_or(Invalid::Overflow)
+                HoleBound::fixed(bounds.finding_row_reason_some.checked_add(9))
             } else {
-                bounds.finding_row_title.checked_add(3).ok_or(Invalid::Overflow)
+                HoleBound::fixed(bounds.finding_row_title.checked_add(3))
             };
         }
-        if word == Word::GoalRedDropped {
-            return Ok(bounds.finding_row_reason_some);
+        if number == Word::GoalRedDropped.number() {
+            return HoleBound::Fixed(bounds.finding_row_reason_some);
         }
-        if word == Word::GoalRedCleared {
-            return Ok(bounds.finding_clearing_tier);
+        if number == Word::GoalRedCleared.number() {
+            return HoleBound::Fixed(bounds.finding_clearing_tier);
         }
     }
-    if word == Word::StockAt {
-        return Ok(12);
+    if number == Word::StockAt.number() {
+        return HoleBound::Fixed(12);
     }
-    if word == Word::StockLine && !last {
+    if number == Word::StockLine.number() && !last {
         // The fault keeps the wire's whole words. The other holes are the project name and the short commit clause.
         let wire = temper_client_protocol_wire::v1::CEILINGS;
-        return Ok(joined.max(wire.stock_need_words).max(wire.file_refusal_words));
+        return HoleBound::AtLeast(max_bound(wire.stock_need_words, wire.file_refusal_words));
     }
-    if [Word::RoleFileDidNotStart, Word::RoleFileDidNotChange, Word::RoleFileDidNotEnd].contains(&word) {
+    if word_in(number, &[Word::RoleFileDidNotStart, Word::RoleFileDidNotChange, Word::RoleFileDidNotEnd]) {
         let wire = temper_client_protocol_wire::v1::CEILINGS;
-        return Ok(if last { wire.role_file_need_words } else { wire.role_file_need_path.max(12) });
+        return HoleBound::Fixed(if last {
+            wire.role_file_need_words
+        } else {
+            max_bound(wire.role_file_need_path, 12)
+        });
     }
     // Repository files retain the wire-bound refusal words; commits are shown short.
-    if [
-        Word::HowFileTaken,
-        Word::HowFileUnderLimits,
-        Word::HowFileRefused,
-        Word::HowFileNotTaken,
-        Word::HowFileNotTakenUnknown,
-    ]
-    .contains(&word)
-    {
-        return Ok(
-            if last && [Word::HowFileRefused, Word::HowFileNotTaken, Word::HowFileNotTakenUnknown].contains(&word) {
+    if word_in(
+        number,
+        &[
+            Word::HowFileTaken,
+            Word::HowFileUnderLimits,
+            Word::HowFileRefused,
+            Word::HowFileNotTaken,
+            Word::HowFileNotTakenUnknown,
+        ],
+    ) {
+        return HoleBound::Fixed(
+            if last && word_in(number, &[Word::HowFileRefused, Word::HowFileNotTaken, Word::HowFileNotTakenUnknown]) {
                 temper_client_protocol_wire::v1::CEILINGS.file_refusal_words
             } else {
                 12
@@ -9318,309 +9421,348 @@ fn hole_bytes(word: Word, kind: HoleKind, last: bool, joined: u32) -> Result<u32
         );
     }
     // Limit names and reasons have wire bounds independent of the client's ordinary text projection.
-    if word == Word::LimitsSetting && kind == HoleKind::Name {
-        return Ok(if last { 120 } else { 13 });
+    if number == Word::LimitsSetting.number() && name {
+        return HoleBound::Fixed(if last { 120 } else { 13 });
     }
-    if (word == Word::NeedsLimit || word == Word::NeedsLimitRaise) && kind == HoleKind::Name {
-        return Ok(64);
+    if (number == Word::NeedsLimit.number() || number == Word::NeedsLimitRaise.number()) && name {
+        return HoleBound::Fixed(64);
     }
     // Sixteen area names and Anything else, joined in a role's card head (team.md, 1).
-    if word == Word::TeamOwnsSince {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS
-            .area_row_name
-            .saturating_add(2)
-            .saturating_mul(temper_client_protocol_wire::v1::CEILINGS.findings_areas)
-            .saturating_add(19)
-            .max(joined));
+    if number == Word::TeamOwnsSince.number() {
+        return HoleBound::AtLeast(
+            temper_client_protocol_wire::v1::CEILINGS
+                .area_row_name
+                .saturating_add(2)
+                .saturating_mul(temper_client_protocol_wire::v1::CEILINGS.findings_areas)
+                .saturating_add(19),
+        );
     }
-    if [Word::TeamAreaLede, Word::TeamHands, Word::TeamHand, Word::TeamInRole].contains(&word) {
-        return Ok(joined.max(262));
+    if word_in(number, &[Word::TeamAreaLede, Word::TeamHands, Word::TeamHand, Word::TeamInRole]) {
+        return HoleBound::AtLeast(262);
     }
-    if word == Word::AllHomeFollowChip {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.follow_view_source);
+    if number == Word::AllHomeFollowChip.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.follow_view_source);
     }
-    if FOLLOW_WORDS.contains(&word) {
-        let bounds = temper_client_protocol_wire::v1::CEILINGS;
-        let paths = bounds
-            .follow_source_paths_item
-            .checked_add(4)
-            .ok_or(Invalid::Overflow)?
-            .checked_mul(bounds.follow_source_paths)
-            .ok_or(Invalid::Overflow)?;
-        let tiers = bounds
-            .card_name
-            .checked_add(bounds.fact_value)
-            .ok_or(Invalid::Overflow)?
-            .checked_add(5)
-            .ok_or(Invalid::Overflow)?
-            .checked_mul(bounds.branch_path_stops)
-            .ok_or(Invalid::Overflow)?;
-        let branch =
-            bounds.follow_view_source.checked_add(bounds.follow_view_source_branch).ok_or(Invalid::Overflow)?;
-        return joined
-            .max(paths)
-            .max(tiers)
-            .max(branch)
-            .max(bounds.follow_check_workflow)
-            .max(bounds.follow_view_stopped_some)
-            .checked_add(32)
-            .ok_or(Invalid::Overflow);
+    if word_in(number, &FOLLOW_WORDS) {
+        return HoleBound::Follow;
     }
-    if [Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut].contains(&word) {
-        return Ok(CLASSES_OBJECTS_BYTES);
+    if word_in(number, &[Word::ClassesDecide, Word::ClassesAsk, Word::ClassesAskAway, Word::HowReachAwayBut]) {
+        return HoleBound::Fixed(CLASSES_OBJECTS_BYTES);
     }
-    if word == Word::ApprovalSets {
-        return Ok(APPROVAL_SET_NAMES_BYTES);
+    if number == Word::ApprovalSets.number() {
+        return HoleBound::Fixed(APPROVAL_SET_NAMES_BYTES);
     }
-    if word == Word::FollowNeedEnded {
-        return temper_client_protocol_wire::v1::CEILINGS.follow_need_words.checked_add(1).ok_or(Invalid::Overflow);
+    if number == Word::FollowNeedEnded.number() {
+        return HoleBound::fixed(temper_client_protocol_wire::v1::CEILINGS.follow_need_words.checked_add(1));
     }
-    if word == Word::FollowNeedCommands {
+    if number == Word::FollowNeedCommands.number() {
         // The skip command holds two decimal u32s, 64 hex digits and its fixed words.
-        return Ok(133);
+        return HoleBound::Fixed(133);
     }
-    if word == Word::FollowNeedQuestion {
-        return Ok(12);
+    if number == Word::FollowNeedQuestion.number() {
+        return HoleBound::Fixed(12);
     }
-    if word == Word::HomeAskLine && !last {
-        return Ok(joined.max(temper_client_protocol_wire::v1::CEILINGS.follow_need_title));
+    if number == Word::HomeAskLine.number() && !last {
+        return HoleBound::AtLeast(temper_client_protocol_wire::v1::CEILINGS.follow_need_title);
     }
     // Eight 64-byte names, conjunctions and the count of others; both parts fit together.
-    if [
-        Word::ApprovalJoin,
-        Word::ApprovalAnd,
-        Word::ApprovalOr,
-        Word::ApprovalSigned,
-        Word::ApprovalCanGive,
-        Word::ApprovalWhoBoth,
-        Word::ApprovalWhoEnd,
-    ]
-    .contains(&word)
-    {
-        return Ok(1280);
+    if word_in(
+        number,
+        &[
+            Word::ApprovalJoin,
+            Word::ApprovalAnd,
+            Word::ApprovalOr,
+            Word::ApprovalSigned,
+            Word::ApprovalCanGive,
+            Word::ApprovalWhoBoth,
+            Word::ApprovalWhoEnd,
+        ],
+    ) {
+        return HoleBound::Fixed(1280);
     }
-    if word == Word::ClassesSet {
-        return Ok(if last { 490 } else { 40 });
+    if number == Word::ClassesSet.number() {
+        return HoleBound::Fixed(if last { 490 } else { 40 });
     }
-    if word == Word::ViewAsking || word == Word::ViewFailed {
-        return Ok(512);
+    if number == Word::ViewAsking.number() || number == Word::ViewFailed.number() {
+        return HoleBound::Fixed(512);
     }
-    if word == Word::ViewPath || word == Word::ViewRepositoryPath {
-        return Ok(if last && word == Word::ViewRepositoryPath { 2048 } else { 1024 });
+    if number == Word::ViewPath.number() || number == Word::ViewRepositoryPath.number() {
+        return HoleBound::Fixed(if last && number == Word::ViewRepositoryPath.number() { 2048 } else { 1024 });
     }
-    if word == Word::SettingsProposalTitle {
-        return Ok(SETTINGS_PROJECT_NAMES_BYTES);
+    if number == Word::SettingsProposalTitle.number() {
+        return HoleBound::Fixed(SETTINGS_PROJECT_NAMES_BYTES);
     }
     // A work argument admits 256 bytes plus a from-line suffix and its number (3.5).
-    if kind == HoleKind::Name
-        && [
-            Word::WorkReadArgument,
-            Word::WorkListedArgument,
-            Word::WorkWroteArgument,
-            Word::WorkEditedArgument,
-            Word::WorkRemovedArgument,
-            Word::WorkSearchedArgument,
-            Word::WorkRanArgument,
-            Word::WorkListing,
-            Word::WorkWriting,
-            Word::WorkEditing,
-            Word::WorkRemoving,
-            Word::WorkSearchingFiles,
-            Word::WorkRunning,
-            Word::WorkReadPage,
-            Word::WorkSearched,
-            Word::WorkChecked,
-            Word::WorkReading,
-            Word::WorkSearching,
-            Word::WorkChecking,
-            Word::WorkFromLine,
-            Word::WorkFailedOut,
-            Word::WorkRepeated,
-            Word::WorkNumber,
-        ]
-        .contains(&word)
+    if name
+        && word_in(
+            number,
+            &[
+                Word::WorkReadArgument,
+                Word::WorkListedArgument,
+                Word::WorkWroteArgument,
+                Word::WorkEditedArgument,
+                Word::WorkRemovedArgument,
+                Word::WorkSearchedArgument,
+                Word::WorkRanArgument,
+                Word::WorkListing,
+                Word::WorkWriting,
+                Word::WorkEditing,
+                Word::WorkRemoving,
+                Word::WorkSearchingFiles,
+                Word::WorkRunning,
+                Word::WorkReadPage,
+                Word::WorkSearched,
+                Word::WorkChecked,
+                Word::WorkReading,
+                Word::WorkSearching,
+                Word::WorkChecking,
+                Word::WorkFromLine,
+                Word::WorkFailedOut,
+                Word::WorkRepeated,
+                Word::WorkNumber,
+            ],
+        )
     {
-        return Ok(288);
+        return HoleBound::Fixed(288);
     }
     // The toast wraps the outgoing choice or the reply label (3.5).
-    if word == Word::ToastAnswered {
-        return temper_client_protocol_wire::CUE_BYTES.checked_add(14).ok_or(Invalid::Overflow);
+    if number == Word::ToastAnswered.number() {
+        return HoleBound::fixed(temper_client_protocol_wire::CUE_BYTES.checked_add(14));
     }
-    if word == Word::ToastAnswerRefused {
-        return Ok(240); // 60 characters, at most four bytes each.
+    if number == Word::ToastAnswerRefused.number() {
+        return HoleBound::Fixed(240); // 60 characters, at most four bytes each.
     }
-    if word == Word::AnsweredReply {
-        return Ok(temper_client_protocol_wire::CUE_BYTES);
+    if number == Word::AnsweredReply.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::CUE_BYTES);
     }
     // Changes names the wire's complete branch (client/forge/records.md, 9).
-    if [Word::ChangesRed, Word::ChangesIntoBranch].contains(&word) || word == Word::ChangesMoved && !last {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
+    if word_in(number, &[Word::ChangesRed, Word::ChangesIntoBranch]) || number == Word::ChangesMoved.number() && !last {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.changes_panel_landing);
     }
-    if word == Word::ChangesCheckingHint {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.changes_queue_branch);
+    if number == Word::ChangesCheckingHint.number() {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.changes_queue_branch);
     }
 
     // Offer text keeps the whole wire value, including any UTF-8 replacements.
     let copies = temper_client_protocol_wire::v1::CEILINGS;
-    if word == Word::OfferWaits {
-        return Ok(copies.standing_offer_prompt_some.saturating_mul(3));
+    if number == Word::OfferWaits.number() {
+        return HoleBound::Fixed(copies.standing_offer_prompt_some.saturating_mul(3));
     }
-    if (word == Word::OfferLanded || word == Word::OfferThisWork) && kind == HoleKind::Name {
-        return Ok(copies.standing_offer_title.saturating_mul(3));
+    if (number == Word::OfferLanded.number() || number == Word::OfferThisWork.number()) && name {
+        return HoleBound::Fixed(copies.standing_offer_title.saturating_mul(3));
     }
-    if word == Word::OfferStarted && kind == HoleKind::Name
-        || last && [Word::OfferWayNotExit, Word::OfferRecipeChanged, Word::OfferDelegateNotAccepted].contains(&word)
+    if number == Word::OfferStarted.number() && name
+        || last && word_in(number, &[Word::OfferWayNotExit, Word::OfferRecipeChanged, Word::OfferDelegateNotAccepted])
     {
-        return Ok(copies.chat_exit_headline.max(copies.chat_exit_name).saturating_mul(3));
+        return HoleBound::Fixed(max_bound(copies.chat_exit_headline, copies.chat_exit_name).saturating_mul(3));
     }
 
-    if word == Word::HomeTilePhasePair {
-        return Ok(18); // "waiting " and a u32 count.
+    if number == Word::HomeTilePhasePair.number() {
+        return HoleBound::Fixed(18); // "waiting " and a u32 count.
     }
 
     // The branch is a wire name; the activity and its short span are closed words (client/pages/home.md, 1.1).
-    if word == Word::HomeTileMovedNow || word == Word::HomeTileMoved && !last {
-        return Ok(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
+    if number == Word::HomeTileMovedNow.number() || number == Word::HomeTileMoved.number() && !last {
+        return HoleBound::Fixed(temper_client_protocol_wire::v1::CEILINGS.project_status_branch);
     }
-    if [Word::HomeTileActivitySpan, Word::HomeTileChecksRunning].contains(&word) {
-        return Ok(12); // "ending round", "gate running", or a short span.
+    if word_in(number, &[Word::HomeTileActivitySpan, Word::HomeTileChecksRunning]) {
+        return HoleBound::Fixed(12); // "ending round", "gate running", or a short span.
     }
 
     // Copy titles retain every 100-byte org, slash, 100-byte name, comma and space (3.5).
-    if word == Word::HomeCopiesIn && !last {
-        return temper_client_protocol_wire::FIRST_COPIES.checked_mul(203).ok_or(Invalid::Overflow);
+    if number == Word::HomeCopiesIn.number() && !last {
+        return HoleBound::fixed(temper_client_protocol_wire::FIRST_COPIES.checked_mul(203));
     }
-    if word == Word::HomeCopyOffer
-        || word == Word::HomeCopyIn && !last
-        || word == Word::HomeCopying
-        || word == Word::HomeMaking
+    if number == Word::HomeCopyOffer.number()
+        || number == Word::HomeCopyIn.number() && !last
+        || number == Word::HomeCopying.number()
+        || number == Word::HomeMaking.number()
     {
-        return Ok(joined.max(512));
+        return HoleBound::AtLeast(512);
     }
-    if word == Word::SwitcherRow && last {
-        return switcher_repository_bytes(joined);
+    if number == Word::SwitcherRow.number() && last {
+        return HoleBound::Switcher;
     }
-    if [Word::WorkerPlacesFor, Word::WorkerDuplicate, Word::WorkerLinked].contains(&word) {
-        return Ok(jig_client::contract::PROGRAM_HOST_NAME);
+    if word_in(number, &[Word::WorkerPlacesFor, Word::WorkerDuplicate, Word::WorkerLinked]) {
+        return HoleBound::Fixed(jig_client::contract::PROGRAM_HOST_NAME);
     }
-    if word == Word::WorkerBaseAt {
-        return Ok(if last { 8 } else { BASE_REPOSITORY_BYTES });
+    if number == Word::WorkerBaseAt.number() {
+        return HoleBound::Fixed(if last { 8 } else { BASE_REPOSITORY_BYTES });
     }
-    if word == Word::WorkerNoBase {
-        return Ok(BASE_REPOSITORY_BYTES);
+    if number == Word::WorkerNoBase.number() {
+        return HoleBound::Fixed(BASE_REPOSITORY_BYTES);
     }
-    if word == Word::WorkerBaseFailed {
-        return Ok(if last { BASE_FAILURE_BYTES } else { 64 });
+    if number == Word::WorkerBaseFailed.number() {
+        return HoleBound::Fixed(if last { BASE_FAILURE_BYTES } else { 64 });
     }
-    if word == Word::AdminHost {
-        return Ok(temper_client_domain::forge::change::ADDRESS_BYTES);
+    if number == Word::AdminHost.number() {
+        return HoleBound::Fixed(temper_client_domain::forge::change::ADDRESS_BYTES);
     }
-    if word == Word::SignInForgeAt || word == Word::AuthorizeContinuing || word == Word::SignInSignedOut {
-        return Ok(joined.max(300));
-    }
-    if [
-        Word::ForgeFetchFailed,
-        Word::ForgePrepareFailed,
-        Word::ForgeRunFailed,
-        Word::ForgeConnectFailed,
-        Word::ForgeSetupFailed,
-    ]
-    .contains(&word)
+    if number == Word::SignInForgeAt.number()
+        || number == Word::AuthorizeContinuing.number()
+        || number == Word::SignInSignedOut.number()
     {
-        return Ok(SET_UP_FAILURE_BYTES);
+        return HoleBound::AtLeast(300);
+    }
+    if word_in(
+        number,
+        &[
+            Word::ForgeFetchFailed,
+            Word::ForgePrepareFailed,
+            Word::ForgeRunFailed,
+            Word::ForgeConnectFailed,
+            Word::ForgeSetupFailed,
+        ],
+    ) {
+        return HoleBound::Fixed(SET_UP_FAILURE_BYTES);
     }
     // Bound clauses hold grouped u64 figures, charter names and a clock, independent of document text (5.5).
-    if kind == HoleKind::Name
-        && [
-            Word::BoundTurns,
-            Word::BoundTime,
-            Word::BoundWaiting,
-            Word::BoundChecks,
-            Word::BoundWindow,
-            Word::BoundOutput,
-            Word::BoundSpend,
-            Word::BoundMessage,
-            Word::BoundInbox,
-            Word::BoundUnacknowledged,
-            Word::BoundLargest,
-            Word::BoundQuickest,
-            Word::BoundRefusedAt,
-            Word::BoundTakes,
-        ]
-        .contains(&word)
+    if name
+        && word_in(
+            number,
+            &[
+                Word::BoundTurns,
+                Word::BoundTime,
+                Word::BoundWaiting,
+                Word::BoundChecks,
+                Word::BoundWindow,
+                Word::BoundOutput,
+                Word::BoundSpend,
+                Word::BoundMessage,
+                Word::BoundInbox,
+                Word::BoundUnacknowledged,
+                Word::BoundLargest,
+                Word::BoundQuickest,
+                Word::BoundRefusedAt,
+                Word::BoundTakes,
+            ],
+        )
     {
-        return Ok(32);
+        return HoleBound::Fixed(32);
     }
-    if word == Word::PlaygroundGroupFailed {
-        return Ok(temper_client_domain::forge::PLAYGROUND_WHY_BYTES);
+    if number == Word::PlaygroundGroupFailed.number() {
+        return HoleBound::Fixed(temper_client_domain::forge::PLAYGROUND_WHY_BYTES);
     }
-    if kind == HoleKind::Name
-        && (word == Word::RefusalSentences
-            || word == Word::WaitRefused
-            || word == Word::BoundWorker
-            || word == Word::BoundEngine)
+    if name
+        && (number == Word::RefusalSentences.number()
+            || number == Word::WaitRefused.number()
+            || number == Word::BoundWorker.number()
+            || number == Word::BoundEngine.number())
     {
-        return Ok(REFUSAL_BYTES);
+        return HoleBound::Fixed(REFUSAL_BYTES);
     }
-    if word == Word::PlaygroundRepository
-        || word == Word::ForgePlaygroundSummary
-        || word == Word::PlaygroundAdoptionFailed
+    if number == Word::PlaygroundRepository.number()
+        || number == Word::ForgePlaygroundSummary.number()
+        || number == Word::PlaygroundAdoptionFailed.number()
     {
-        return Ok(temper_client_domain::forge::PLAYGROUND_FIELD_BYTES);
+        return HoleBound::Fixed(temper_client_domain::forge::PLAYGROUND_FIELD_BYTES);
     }
-    if word == Word::BylineTask && kind == HoleKind::Name {
+    if number == Word::BylineTask.number() && name {
         // Two shown names, the Anthropic prefix, and the effort separator.
-        let names = joined.min(MODEL_SHOWN).checked_mul(2).ok_or(Invalid::Overflow)?;
-        return names.checked_add(12).ok_or(Invalid::Overflow);
+        return HoleBound::ShownModel { names: 2, suffix: 12 };
     }
-    let model_name = joined.min(MODEL_SHOWN);
-    if word == Word::ModelChanged && kind == HoleKind::Name {
+    if number == Word::ModelChanged.number() && name {
         // Four shown names, the Claude prefix and three UTF-8 separators.
-        return model_name.checked_mul(4).ok_or(Invalid::Overflow)?.checked_add(19).ok_or(Invalid::Overflow);
+        return HoleBound::ShownModel { names: 4, suffix: 19 };
     }
-    if word == Word::ModelEffort {
+    if number == Word::ModelEffort.number() {
         // The closed line prefixes an Anthropic shown name with "Claude ".
-        return model_name.checked_add(7).ok_or(Invalid::Overflow);
+        return HoleBound::ShownModel { names: 1, suffix: 7 };
     }
-    if last && [Word::UsingModel, Word::UsingKey, Word::UsingPlan, Word::UsingProgram].contains(&word) {
-        let doubled = model_name.checked_mul(2).ok_or(Invalid::Overflow)?;
-        return doubled.checked_add(3).ok_or(Invalid::Overflow);
+    if last && word_in(number, &[Word::UsingModel, Word::UsingKey, Word::UsingPlan, Word::UsingProgram]) {
+        return HoleBound::ShownModel { names: 2, suffix: 3 };
     }
-    if kind == HoleKind::Name
-        && [
-            Word::FindingFrom,
-            Word::FindingFacts,
-            Word::FindingHanded,
-            Word::FindingNotYours,
-            Word::FindingNoAreaRefused,
-            Word::FindingNoSuchArea,
-        ]
-        .contains(&word)
+    if name
+        && word_in(
+            number,
+            &[
+                Word::FindingFrom,
+                Word::FindingFacts,
+                Word::FindingHanded,
+                Word::FindingNotYours,
+                Word::FindingNoAreaRefused,
+                Word::FindingNoSuchArea,
+            ],
+        )
     {
         // A refusal names sixteen 32-byte areas, separated by comma-space.
-        return Ok(joined.max(542));
+        return HoleBound::AtLeast(542);
     }
-    Ok(if kind == HoleKind::Name || kind == HoleKind::Reference { joined } else { 0 })
+    if name || reference { HoleBound::Joined } else { HoleBound::Fixed(0) }
 }
-// The closed words, number and segment kinds do not depend on the client's
-// connector or text limit. Only the owned forms and their hole bounds do.
+// The closed words, numbers, segment kinds and bound rules do not depend on
+// the client's connector or text limit. The rules price the owned holes at load.
 #[derive(Clone, Copy)]
 struct Declaration {
     word: Word,
     number: u16,
     literals: &'static [&'static [u8]],
     kinds: &'static [HoleKind],
+    bounds: [HoleBound; 4],
+}
+
+const fn declared_bounds(number: u16, mut kinds: &[HoleKind]) -> [HoleBound; 4] {
+    let mut bounds = [HoleBound::Fixed(0); 4];
+    let mut slots: &mut [HoleBound] = &mut bounds;
+    while let Some((&kind, rest)) = kinds.split_first() {
+        let (bound, next) = slots.split_first_mut().expect("at most four holes per English declaration");
+        *bound = hole_bound(number, kind, rest.is_empty());
+        kinds = rest;
+        slots = next;
+    }
+    bounds
+}
+
+// Start each language with an ordered run so loading can merge it with the other vocabularies.
+#[expect(clippy::indexing_slicing, reason = "each merge stays within two adjacent, clamped runs")]
+const fn declaration_words() -> [Word; ALL.len()] {
+    let mut words = ALL;
+    let mut merged = ALL;
+    let mut width = 1_usize;
+    while width < words.len() {
+        let mut start = 0_usize;
+        while start < words.len() {
+            let middle = run_end(start, width, words.len());
+            let end = run_end(middle, width, words.len());
+            let mut left = start;
+            let mut right = middle;
+            let mut out = start;
+            while out < end {
+                if left < middle && (right == end || words[left].number() <= words[right].number()) {
+                    merged[out] = words[left];
+                    left = left.saturating_add(1);
+                } else {
+                    merged[out] = words[right];
+                    right = right.saturating_add(1);
+                }
+                out = out.saturating_add(1);
+            }
+            start = end;
+        }
+        core::mem::swap(&mut words, &mut merged);
+        width = width.saturating_mul(2);
+    }
+    words
+}
+
+const fn run_end(start: usize, width: usize, len: usize) -> usize {
+    let end = start.saturating_add(width);
+    if end <= len { end } else { len }
 }
 
 #[expect(clippy::indexing_slicing, reason = "const traversal uses the same array length for the input and output")]
 #[expect(clippy::large_stack_arrays, reason = "this function builds the static tables at compile time")]
 const fn declarations(shell: Shell) -> [Declaration; ALL.len()] {
-    let mut table = [Declaration { word: Word::ViewAsking, number: 0, literals: &[], kinds: &[] }; ALL.len()];
+    const ORDERED: [Word; ALL.len()] = declaration_words();
+    const EMPTY: Declaration =
+        Declaration { word: Word::ViewAsking, number: 0, literals: &[], kinds: &[], bounds: [HoleBound::Fixed(0); 4] };
+    let mut table = [EMPTY; ALL.len()];
     let mut index = 0_usize;
     while index < ALL.len() {
-        let word = ALL[index];
+        let word = ORDERED[index];
         let (literals, kinds) = english(word, shell);
-        table[index] = Declaration { word, number: word.number(), literals, kinds };
+        let number = word.number();
+        table[index] = Declaration { word, number, literals, kinds, bounds: declared_bounds(number, kinds) };
         index = index.checked_add(1).expect("the declaration index is in bounds");
     }
     table
@@ -9645,6 +9787,70 @@ fn english_declarations_are_shared_for_each_shell() {
     }
 }
 
+#[cfg(test)]
+#[test]
+fn english_declarations_start_with_the_whole_numbered_vocabulary_in_order() {
+    let mut expected = ALL.map(Word::number);
+    expected.sort_unstable();
+    for shell in [Shell::Browser, Shell::Terminal] {
+        let actual = declaration_table(shell).map(|declaration| declaration.number);
+        assert_eq!(actual, expected);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn cached_english_hole_bounds_match_declarations() {
+    const FOLLOW_EDGE: u32 = u32::MAX - 32;
+    const SWITCHER_EDGE: u32 = (u32::MAX - 13) / 2;
+    let cases = [
+        (Word::OutputRow, 0, 513, Ok(256)),
+        (Word::OutputRow, 1, 513, Ok(64)),
+        (Word::ChangesMoved, 1, 513, Ok(513)),
+        (Word::PlaygroundTerminal, 0, 513, Ok(6)),
+        (Word::CloseGrace, 0, 513, Ok(0)),
+        (Word::WaitOne, 0, 513, Ok(256)),
+        (Word::TeamAreaLede, 0, 261, Ok(262)),
+        (Word::TeamAreaLede, 0, 263, Ok(263)),
+        (Word::BylineTask, 1, MODEL_SHOWN - 1, Ok(522)),
+        (Word::BylineTask, 1, MODEL_SHOWN + 1, Ok(524)),
+        (Word::HowFollowMain, 3, FOLLOW_EDGE, Ok(u32::MAX)),
+        (Word::HowFollowMain, 3, FOLLOW_EDGE + 1, Err(Invalid::Overflow)),
+        (Word::SwitcherRow, 1, SWITCHER_EDGE, Ok(u32::MAX)),
+        (Word::SwitcherRow, 1, SWITCHER_EDGE + 1, Err(Invalid::Overflow)),
+    ];
+    for shell in [Shell::Browser, Shell::Terminal] {
+        let table = declaration_table(shell);
+        for declaration in table {
+            for (index, &kind) in declaration.kinds.iter().enumerate() {
+                let cached = declaration.bounds.get(index).expect("bound for each hole");
+                let last = index.checked_add(1) == Some(declaration.kinds.len());
+                assert_eq!(
+                    *cached,
+                    hole_bound(declaration.number, kind, last),
+                    "{shell:?} {:?} {index}",
+                    declaration.word
+                );
+            }
+        }
+        for (word, index, joined, expected) in cases {
+            let mut declaration = None;
+            for candidate in table {
+                if candidate.word == word {
+                    declaration = Some(candidate);
+                    break;
+                }
+            }
+            let declaration = declaration.expect("English word");
+            assert_eq!(
+                declaration.bounds.get(index).expect("English hole").bytes(joined),
+                expected,
+                "{shell:?} {word:?} {index}, joined {joined}"
+            );
+        }
+    }
+}
+
 fn english_language(
     connector: u16,
     text: u32,
@@ -9657,32 +9863,45 @@ fn english_language(
     let capacity = PHRASES.checked_add(64).expect("declaration headroom");
     #[cfg(not(test))]
     let capacity = PHRASES;
-    let mut shapes = List::with_capacity(capacity);
-    let mut phrases = List::with_capacity(capacity);
-    for &Declaration { word, number, literals, kinds } in declaration_table(shell) {
+    let mut shapes = List::allocated(capacity);
+    let mut phrases = List::allocated(capacity);
+    for &Declaration { word, number, literals, kinds, bounds } in declaration_table(shell) {
+        let id = phrase_id(number, connector);
+        let plural = if word == Word::WaitingForDelegates || word == Word::ChatDelegates { Some(0) } else { None };
+        if plural.is_none()
+            && kinds.is_empty()
+            && let [literal] = literals
+        {
+            shapes.push(PhraseShape { id, holes: Box::new([]), plural }).expect("closed shapes fit");
+            phrases
+                .push(Phrase {
+                    id,
+                    forms: Box::new([Form {
+                        class: PluralClass::Other,
+                        segments: Box::new([Segment::Text(copy_of(literal))]),
+                    }]),
+                })
+                .expect("closed phrases fit");
+            continue;
+        }
         let kinds_len = u32::try_from(kinds.len()).expect("closed English holes");
         let literals_len = u32::try_from(literals.len()).expect("closed English literals");
-        let mut holes = List::with_capacity(kinds_len);
-        let mut segments = List::with_capacity(literals_len.checked_add(kinds_len).expect("closed English segments"));
+        let mut holes = List::allocated(kinds_len);
+        let mut segments = List::allocated(literals_len.checked_add(kinds_len).expect("closed English segments"));
         for (index, literal) in literals.iter().enumerate() {
             segments.push(Segment::Text(copy_of(literal))).expect("closed English segments fit");
             if let Some(kind) = kinds.get(index) {
-                holes
-                    .push(HoleShape {
-                        kind: *kind,
-                        bytes: hole_bytes(word, *kind, index.checked_add(1) == Some(kinds.len()), joined)?,
-                    })
-                    .expect("four holes fit");
+                let bound = bounds.get(index).expect("each declared hole has a bound");
+                let bytes = bound.bytes(joined)?;
+                holes.push(HoleShape { kind: *kind, bytes }).expect("four holes fit");
                 segments
                     .push(Segment::Hole { index: u16::try_from(index).expect("four hole indices fit"), kind: *kind })
                     .expect("closed segments fit");
             }
         }
-        let id = phrase_id(number, connector);
-        let plural = if word == Word::WaitingForDelegates || word == Word::ChatDelegates { Some(0) } else { None };
         shapes.push(PhraseShape { id, holes: holes.into_boxed(), plural }).expect("closed shapes fit");
         let other = Form { class: PluralClass::Other, segments: segments.into_boxed() };
-        let forms: Box<[Form]> = if word == Word::WaitingForDelegates || word == Word::ChatDelegates {
+        let forms: Box<[Form]> = if plural.is_some() {
             Box::new([
                 Form {
                     class: PluralClass::One,
@@ -9844,7 +10063,7 @@ impl Words {
             text_bytes: ENGLISH_BYTES,
             // Whole playground requests keep their supplied bound.
             hole_bytes: joined
-                .max(hole_bytes(Word::HowFollowMain, HoleKind::Name, false, joined)?)
+                .max(follow_bytes(joined)?)
                 .max(switcher_repository_bytes(joined)?)
                 .max(SETTINGS_PROJECT_NAMES_BYTES)
                 .max(CLASSES_OBJECTS_BYTES)
@@ -9869,15 +10088,40 @@ impl Words {
             connector,
             name_bytes: joined,
             capacity_connector: connector,
+            capacity_shell: shell,
+            capacity_names: joined,
             ordinary: None,
             classes: None,
             follows: None,
         };
-        words.ordinary = words.walk_ordinary_capacity();
-        words.classes = words.walk_classes_capacity();
-        words.follows = words.walk_follows_capacity();
+        if connector == temper_client_protocol_wire::FORGE && text == STOCK_TEXT {
+            // Both stock books have these maxima. Loading above still checks every declaration and form.
+            let (ordinary, classes, follows) = STOCK_CAPACITIES;
+            words.ordinary = Some(ordinary);
+            words.classes = Some(classes);
+            words.follows = Some(follows);
+        } else {
+            words.walk_capacities();
+        }
         Ok(words)
     }
+
+    pub(crate) fn walk_capacities(&mut self) {
+        self.ordinary = self.walk_ordinary_capacity();
+        self.classes = self.walk_classes_capacity();
+        self.follows = self.walk_follows_capacity();
+    }
+    /// Whether this vocabulary was loaded for these inputs and still names the same bounds and shell.
+    #[must_use]
+    pub fn loaded_for(&self, connector: u16, text: u32, shell: Shell) -> bool {
+        self.capacity_connector == connector
+            && self.connector == connector
+            && self.capacity_shell == shell
+            && self.shell == shell
+            && self.capacity_names.div_euclid(2) == text
+            && self.name_bytes == self.capacity_names
+    }
+
     /// The checked vocabulary; its capacities remain valid while words are reused.
     #[must_use]
     pub const fn book(&self) -> &Phrasebook {

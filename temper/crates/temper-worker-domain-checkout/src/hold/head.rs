@@ -165,7 +165,6 @@ pub(super) fn after(holding: &mut Holding, repository: u32, step: Step, done: Do
         | Done::Replayed { .. }
         | Done::FinishHook { .. }
         | Done::ParentUnreachable { .. }
-        | Done::Looked { .. }
         | Done::Message { .. }
         | Done::CommitMessages { .. }
         | Done::Brings { .. }

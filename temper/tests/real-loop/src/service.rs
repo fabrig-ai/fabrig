@@ -708,7 +708,7 @@ impl Host for ServiceHost {
                     temper_service_shell::read_files(core::mem::take(&mut part.files), skein_shell::effective_user())
                         .expect("worker files");
                 self.fetch = Some(
-                    temper_worker_service::fetch::Fetch::new(&part.worker, &files, fixtures::SEED)
+                    temper_worker_service::fetch::Fetch::new(&part.worker, &files, fixtures::SEED, &[])
                         .expect("figures fetch"),
                 );
             } else {

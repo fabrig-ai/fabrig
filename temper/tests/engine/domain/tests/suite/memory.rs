@@ -3,7 +3,7 @@ use skein_world::domain::heap::Meter;
 use temper_engine_domain::{
     self as root, Counters, Decision, Delivery, Journal, JournalOutput as Output, Record, TurnRecord, Write,
 };
-use temper_engine_domain_world::store::{HEADER, LIMITS};
+use temper_engine_domain_world::store::{HEADER, LIMITS, prepared_schemas};
 
 // Measured peak: 1,480 bytes; 25% headroom, rounded up to two significant digits.
 const PARTIAL_LOAD_HEAP_CEILING: u64 = 1_900;
@@ -301,6 +301,7 @@ fn real_root_state_and_complete_walking_handoffs_fit_the_declared_counted_bound(
     use temper_engine_domain_world::walking::{Settings, World, limits};
     let limits = limits();
     let bound = WALKING_HEAP_CEILING;
+    let _ = prepared_schemas();
     for settings in [Settings::calm(73), Settings::terminal(74)] {
         let meter = Meter::new();
         meter.start();
@@ -322,6 +323,7 @@ fn held_reasons_history_queries_and_real_escalation_handoffs_fit_counted_root_me
     use temper_engine_domain_world::{escalation, escalation_referee::Story};
     let limits = escalation::limits();
     let bound = ESCALATION_HEAP_CEILING;
+    let _ = prepared_schemas();
     for story in [Story::Release, Story::PassRelease, Story::RaceReject] {
         let meter = Meter::new();
         meter.start();
@@ -348,6 +350,7 @@ fn candidate_rosters_waiting_snapshots_keyed_history_and_recovery_fit_counted_me
     use temper_engine_domain_world::roles::{Base, Settings, limits, reroute_replayed};
     let limits = limits();
     let bound = ROLE_RECOVERY_HEAP_CEILING;
+    let _ = prepared_schemas();
     let meter = Meter::new();
     meter.start();
     let world = reroute_replayed(

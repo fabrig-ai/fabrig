@@ -311,6 +311,7 @@ mod tests {
             Some(b"/usr/bin/git"),
             &configuration.jig,
             &configuration.limits,
+            &[],
         )
         .and_then(|checked| {
             startup::from_checked(

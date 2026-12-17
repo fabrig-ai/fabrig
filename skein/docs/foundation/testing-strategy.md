@@ -679,10 +679,16 @@ each dependency update. A per-crate override
 (`[profile.dev.package.<crate>]`) is allowed for one hot leaf crate
 alone: a profile must show a cost no test can avoid, and the user
 signs it off; a comment beside the override
-cites both. Dependencies carry no debug information in dev and test
-builds (`[profile.dev.package."*"]`, the user, 10-25): that halves the
-test executables and changes no test's speed or result, and only a
-backtrace through a dependency loses its line numbers.
+cites both. Dev and test builds carry no debug information and no
+symbols (`[profile.dev]`'s `debug = false` and `strip = "symbols"`;
+dependencies since the user's 10-25, every crate since the user's
+12-16): a test executable, linked anew in every target directory,
+keeps its code and data alone, about half its size, and no test's
+speed or result changes. A panic's report still names its file, line
+and column; a backtrace shows addresses alone. A profile, never a
+routine step, is taken on a build made for it, with
+`CARGO_PROFILE_DEV_DEBUG=line-tables-only` and
+`CARGO_PROFILE_DEV_STRIP=none`.
 
 A fuzzy test lives beside its world and uses that world's settings,
 random ones included. When a fuzzy seed fails, at the gate or in a

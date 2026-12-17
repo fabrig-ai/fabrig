@@ -1,6 +1,7 @@
 //! A worker's start: a worker alone's whole, and what a standalone start's worker takes (protocol/binaries.md, 5, and protocol/cluster.md, 1).
 mod reach;
 use crate::{agent, path};
+use skein_codec::schema::{self, Schema};
 use skein_io::kernel::{Fd, Stat};
 use std::{
     fs,
@@ -10,10 +11,21 @@ use std::{
         fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
     },
     path::Path,
+    sync::OnceLock,
 };
 use temper_service_shell::jig_directories;
 use temper_shell::directories::{Directories, EnvironmentEntry, private_root_with};
 use temper_worker_service as service;
+
+// The figures opening and the ensuing worker speak these same texts (protocol/wires.md, 4).
+fn prepared_schemas() -> &'static [Schema] {
+    static SCHEMAS: OnceLock<Box<[Schema]>> = OnceLock::new();
+    SCHEMAS.get_or_init(|| {
+        let [worker, pieces, charter, transcript] = jig_protocol_worker_wire::TEXTS;
+        schema::prepare(&[worker, pieces, charter, transcript, temper_protocol_worker_wire::wire::TEXT])
+    })
+}
+
 /// Prepare a worker's own directories and program sources, with no deployment.
 pub fn alone(
     directories: &Directories,
@@ -36,7 +48,7 @@ pub(crate) fn alone_with_programs(
     inputs(&mut part, directories, &std::env::current_exe().map_err(|why| why.to_string())?)?;
     let files = temper_service_shell::read_files(core::mem::take(&mut part.files), skein_shell::effective_user())?;
     let seed = skein_shell::seed().map_err(|errno| format!("random seed: errno {errno}"))?;
-    let fetch = service::fetch::Fetch::new(&part.worker, &files, seed).map_err(|why| {
+    let fetch = service::fetch::Fetch::new(&part.worker, &files, seed, prepared_schemas()).map_err(|why| {
         String::from_utf8_lossy(&service::startup::lines(&service::startup::Problems::jig(
             why,
             &jig_protocol_config::Path::root(),
@@ -135,12 +147,11 @@ fn from_figures_with_programs(
     )?;
     runtime.reach =
         prepare_reach(&part, &runtime, &prepared, directories, programs, sources.dump.as_deref(), None, owned);
-    let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed)
-        .map_err(|why| String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned())?;
+    let mut service = service::startup::worker_alone(part, files, &prepared.agent, runtime, seed, prepared_schemas())
+        .map_err(|why| {
+        String::from_utf8_lossy(&temper_service_core::startup::problems::lines(&why)).into_owned()
+    })?;
     service.start_memlock(prepared.memlock(service.operations()));
-    if sources.reuse {
-        service.reuse_workspaces();
-    }
     if let Some(directory) = sources.dump {
         service.dump_llm(&directory);
     }
@@ -317,10 +328,9 @@ fn pin_configuration(copy: &Path, configuration: &[u8]) -> Result<(), String> {
     file.set_permissions(fs::Permissions::from_mode(0o600)).map_err(|why| format!("{}: {why}", copy.display()))
 }
 
-/// Resources and switches the caller installs on its own service.
+/// Resources and the model request dump directory the caller installs on its service.
 pub struct Sources {
     pub resources: Option<service::program_sources::Resources>,
-    pub reuse: bool,
     pub dump: Option<Box<[u8]>>,
 }
 pub fn sources(
@@ -366,7 +376,6 @@ fn source_inputs_with(
     open_parent: bool,
     place: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<Sources, String> {
-    let reuse = crate::workspace_reuse(environment);
     let dump = crate::dump_llm(environment).map(|directory| directory.as_os_str().as_bytes().into());
     let resources = if let Some(program) = agent.programs.first() {
         if agent::launcher(path(&program.directory)).as_deref() == Some(path(&program.path)) {
@@ -386,7 +395,7 @@ fn source_inputs_with(
     } else {
         None
     };
-    Ok(Sources { resources, reuse, dump })
+    Ok(Sources { resources, dump })
 }
 
 /// Machine-only checks before the opening. No agent document is read.

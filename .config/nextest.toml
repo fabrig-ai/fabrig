@@ -111,6 +111,7 @@ default-filter = """
       | test(=playground::whiteboard::whiteboard_start_acts_then_lays_its_arrival)
       | test(=playground::whiteboard_continues::whiteboard_started_cursor_fix_lands_after_its_laid_ci)
       | test(=playground::whiteboard::whiteboard_opens_at_its_arrival)
+      | test(=playground::whiteboard::kept::whiteboard_laid_image_matches_fresh_laying)
       | test(=playground::whiteboard::whiteboard_store_and_forge_agree)
       | test(=playground::whiteboard::whiteboard_laying_timing)
       | test(=playground::whiteboard_continues::whiteboard_answers_the_question_lands_the_goal_and_runs_its_dependent)

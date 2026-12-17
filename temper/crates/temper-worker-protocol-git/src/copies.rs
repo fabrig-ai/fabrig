@@ -90,7 +90,13 @@ pub(crate) fn after(op: &git::Op, ran: &invocation::Command, code: u8, stdout: &
     Some(match command {
         // A cut replay may leave metadata. Quit without resetting the freshly
         // checked-out head. Git exits 128 when there is no replay to quit.
-        Command::Clean if code == 0 => Next::End(git::Done::Succeeded),
+        Command::Clean if code == 0 => {
+            if let git::Op::CheckOut { copied_index: true, .. } = op {
+                crate::workspace_copy::run(invocation::WorkspaceCopy::Refresh)
+            } else {
+                Next::End(git::Done::Succeeded)
+            }
+        }
         Command::Quit if code == 0 || code == 128 => {
             let git::Op::Replay { from, onto, .. } = op else { unreachable!("replay operation") };
             run(Command::Replay { from: *from, onto: *onto })

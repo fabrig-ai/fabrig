@@ -52,7 +52,7 @@ impl World {
         }
         let tokens = Tokens { listeners: 1, connections: 2 };
         let config = room::config();
-        let mut host = Workers::new(&config, tokens, application, &limits).expect("workers host");
+        let mut host = Workers::new(&config, tokens, application, &limits, &[]).expect("workers host");
         let io::Request::Listen { owner, addr } = host.io.pop().expect("listener") else { panic!("listen") };
         let schema = crate::limits::schema(&limits).expect("channel schema");
         let peer_limits = crate::limits::channel(&limits).expect("channel limits");

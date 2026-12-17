@@ -305,7 +305,7 @@ fn classify_failure(tail: &[u8], cut: u64, kind: git::Kind) -> Result<(), git::F
         | git::Kind::Pack
         | git::Kind::Point
         | git::Kind::Clone
-        | git::Kind::Look
+        | git::Kind::CopyBase
         | git::Kind::DiffPaths
         | git::Kind::Message
         | git::Kind::Brings

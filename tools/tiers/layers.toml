@@ -226,6 +226,7 @@ layers = ["step", "domain", "system", "machine", "protocol", "io", "simulated", 
 "temper-client-world::bounds" = "system" # Engine and client protocol against the shipped presets.
 "temper-client-world::live_text" = "system"
 "temper-client-world::suite" = "system"
+"temper-codec-sweeps-world::suite" = "step"
 "temper-codecs-world::suite" = "step"
 "temper-config-shell::real" = "real-loop" # The host name from the shell and the Linux kernel.
 "temper-conformance-world::suite" = "domain" # Engine root on crash harness; workers and peers faked.

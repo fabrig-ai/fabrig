@@ -22,7 +22,7 @@ pub fn layouts() -> wire::Layouts {
         let schema = skein_codec::schema::parse(TEXT.as_bytes()).expect("the embedded local store schema is valid");
         schema.fingerprints().family().digest()
     };
-    let transcript = smith_transcript::wire::layout();
+    let transcript = smith_transcript::wire::layout(&[]);
     wire::Layouts { store, transcript }
 }
 

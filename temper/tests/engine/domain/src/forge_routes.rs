@@ -1967,6 +1967,57 @@ impl World {
         if layout.matches(limits) { Store::with_layout(layout, true) } else { Store::with_limits(limits) }
     }
 
+    /// The stock change world's restart inputs without bootstrapping its store or peers.
+    #[must_use]
+    pub fn stock_restart_inputs(
+        defaults: &jig_domain_core::settings::Defaults,
+        model: &engine::Model,
+        limits: &engine::Limits,
+    ) -> (engine::Config, engine::Limits) {
+        let timing = StoryLimits::default();
+        let stock = Some((defaults, model, Some(limits)));
+        let ([(_, mut limits), (mut config, _)], _) = Self::configurations(
+            true,
+            true,
+            paths::Gate { agent: true, ..paths::Gate::default() },
+            None,
+            &timing,
+            stock,
+            &[],
+        );
+        Self::fit_fixture_limits(&mut limits, true, None, &timing, stock);
+        declare_forge_settings(&mut config, &limits);
+        (config, limits)
+    }
+
+    fn fit_fixture_limits(
+        limits: &mut engine::Limits,
+        with_change: bool,
+        documents: Option<jig_domain_core::documents::DocumentLimits>,
+        timing: &StoryLimits,
+        stock: Option<(&jig_domain_core::settings::Defaults, &engine::Model, Option<&engine::Limits>)>,
+    ) {
+        let StoryLimits { tasks, slots, landing_members, .. } = *timing;
+        // Match production's derived document bounds to the admitted authorities.
+        limits.documents = paths::document_limits(documents.unwrap_or(limits.documents), limits);
+        // Keep each forge scenario's complete decision in one journal cohort.
+        limits.journal.writes = if stock.is_some_and(|(_, _, deployment)| deployment.is_some()) {
+            DEPLOYMENT_FORGE_WRITES
+        } else if stock.is_some() {
+            STOCK_FORGE_WRITES
+        } else if tasks == Some(8) {
+            journal::TREE_WRITES
+        } else if !with_change {
+            journal::WALKING_WRITES
+        } else if landing_members == Some(0) {
+            EMPTY_LANDING_WRITES
+        } else if slots == Some(8) {
+            EIGHT_SLOT_FORGE_WRITES
+        } else {
+            CHANGE_WRITES
+        };
+    }
+
     #[expect(
         clippy::too_many_arguments,
         clippy::too_many_lines,
@@ -1985,7 +2036,7 @@ impl World {
     ) -> Self {
         let ([(mut bootstrap, mut limits), (mut config, _)], landing_files) =
             Self::configurations(with_read, with_change, gate, documents, timing, stock, charter_documents);
-        let StoryLimits { turn, tier, across, library_gate_latency, tasks, landing_members, slots, .. } = *timing;
+        let StoryLimits { turn, tier, across, library_gate_latency, landing_members, .. } = *timing;
         let mut fake_config = forge_world::fake_config();
         fake_config.limits.repositories = timing.forge_peer_repositories.unwrap_or(2);
         if let Some(commits) = timing.forge_commits {
@@ -2164,24 +2215,7 @@ impl World {
             }
         }
         let fake_env = Env { now: Time::ZERO, wall: Wall::EPOCH, limits: fake_config };
-        // Match production's derived document bounds to the admitted authorities.
-        limits.documents = paths::document_limits(documents.unwrap_or(limits.documents), &limits);
-        // Keep each forge scenario's complete decision in one journal cohort.
-        limits.journal.writes = if stock.is_some_and(|(_, _, deployment)| deployment.is_some()) {
-            DEPLOYMENT_FORGE_WRITES
-        } else if stock.is_some() {
-            STOCK_FORGE_WRITES
-        } else if tasks == Some(8) {
-            journal::TREE_WRITES
-        } else if !with_change {
-            journal::WALKING_WRITES
-        } else if landing_members == Some(0) {
-            EMPTY_LANDING_WRITES
-        } else if slots == Some(8) {
-            EIGHT_SLOT_FORGE_WRITES
-        } else {
-            CHANGE_WRITES
-        };
+        Self::fit_fixture_limits(&mut limits, with_change, documents, timing, stock);
         if timing.trial_job {
             configure_change_job(&mut config, &mut limits, temper_engine_service_vocabulary::limits::trial_bound());
         }

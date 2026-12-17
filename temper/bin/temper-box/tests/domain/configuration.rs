@@ -193,6 +193,7 @@ fn the_process_document_holds_the_agent_after_the_store_restores_stock() {
         None,
         &temper_service::stock::Given::Stock,
         None,
+        &[],
     )
     .unwrap_or_else(|why| panic!("{}", String::from_utf8_lossy(&startup::lines(&why))));
     let core = checked.engine_mut().jig.limits.core;

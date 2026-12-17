@@ -38,7 +38,7 @@ const SETTINGS: &[&[u8]] = &[
 ];
 const ID: &[u8] = b"abababababababababababababababababababab";
 #[expect(clippy::too_many_lines, reason = "the argument table covers both fetch destinations")]
-fn rows() -> [(Command, &'static [&'static [u8]]); 35] {
+fn rows() -> [(Command, &'static [&'static [u8]]); 34] {
     let remote: Box<[u8]> = Box::from(fixtures::REMOTE);
     let branch: Box<[u8]> = Box::from(&b"temper/7"[..]);
     let commit = fixtures::COMMIT;
@@ -91,10 +91,6 @@ fn rows() -> [(Command, &'static [&'static [u8]]); 35] {
         ),
         (Command::UpdateRef { into: git::Into::Fetched, commit }, &[b"update-ref", b"refs/temper/fetched", ID]),
         (Command::Version, &[b"version"]),
-        (
-            Command::Origin { directory: Box::from(&b"gitdirs/0/fabrig"[..]) },
-            &[b"--git-dir=gitdirs/0/fabrig", b"config", b"--local", b"--get", b"remote.origin.url"],
-        ),
         (
             Command::Clone { directory: Box::from(&b"app"[..]), format: invocation::Format::Sha1, bare: false },
             &[b"init", b"--quiet", b"--object-format=sha1", b"--", b"app"],
@@ -287,7 +283,7 @@ fn each_command_s_arguments_are_git_md_s_vector() {
             tail
         };
         let directories: &[&[u8]] = match command {
-            Command::Version | Command::Clone { .. } | Command::Store { .. } | Command::Origin { .. } => &[],
+            Command::Version | Command::Clone { .. } | Command::Store { .. } => &[],
             Command::Base(_) => unreachable!("base commands are tested in the base argument table"),
             Command::Documents(_)
             | Command::CountObjects { store: Some(_) }
@@ -491,14 +487,9 @@ fn a_commit_is_authored_and_committed_as_the_identity() {
 #[test]
 fn an_operation_naming_no_identity_commits_as_the_placeholder() {
     let identity = fixtures::identity();
-    for kind in [
-        Some(git::Kind::Look),
-        Some(git::Kind::Clone),
-        None,
-        Some(git::Kind::Make),
-        Some(git::Kind::IsAncestor),
-        Some(git::Kind::Message),
-    ] {
+    for kind in
+        [Some(git::Kind::Clone), None, Some(git::Kind::Make), Some(git::Kind::IsAncestor), Some(git::Kind::Message)]
+    {
         let environment = invocation::environment(fixtures::HOME, kind, None);
         let expected = [
             b"HOME=/srv/worker/home".as_slice(),

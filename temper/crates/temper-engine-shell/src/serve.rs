@@ -14,6 +14,13 @@ pub mod bundle;
 mod google_runtime;
 pub mod printed;
 const CONFIG_BYTES: u32 = 1_048_576;
+/// Share the binary's parsed store texts across shell openings (protocol/floor.md, 3).
+#[must_use]
+pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(service::store::prepare_schemas)
+}
+
 /// Words needed by program-login on this deployment (temper/docs/design/client/forge/records.md).
 #[must_use]
 pub fn program_environment(
@@ -237,6 +244,7 @@ fn prepare_given(
         start.engine.jig.projects = projects.into();
     }
     start.engine.build = build_name;
+    start.engine.schemas = prepared_schemas();
     start.engine.program_environment =
         program_environment(directories, environment, working, &printed::running_word(environment));
     let mut service =

@@ -3,10 +3,11 @@
 //! Each phrase's capacity is the longest form in any loaded language with
 //! every hole at its bound. Saying allocates its measured final bytes, within
 //! that capacity, and preserves reference spans for the owner's semantic builder.
+//! A loaded book owns flat blocks of plain data, with one allocation to copy each nonempty block.
 //! No domain vocabulary, platform language or application is known here.
 
 use alloc::boxed::Box;
-use skein_lib::{Decimal, Duration, List, Map, Wall, WideDecimal, Writer, usize_of};
+use skein_lib::{Decimal, Duration, List, Wall, WideDecimal, Writer, usize_of};
 
 /// A phrase in an owner's closed vocabulary.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -17,6 +18,13 @@ pub struct PhraseId {
 impl PhraseId {
     fn key(self) -> u64 {
         u64::from(self.owner.number).checked_shl(16).expect("u32 owner and u16 phrase fit u64") | u64::from(self.number)
+    }
+    fn from_key(key: u64) -> Self {
+        let owner = key.checked_shr(16).expect("an id has 16 phrase bits");
+        Self {
+            owner: crate::tree::Owner { number: u32::try_from(owner).expect("the key starts with a u32 owner") },
+            number: u16::try_from(key & u64::from(u16::MAX)).expect("the key ends with a u16 phrase"),
+        }
     }
 }
 /// The declared type of a phrase's hole.
@@ -206,18 +214,51 @@ pub enum Invalid {
     /// Typed values do not fit the phrase's shape.
     Values { id: PhraseId },
 }
-#[derive(Clone, Debug)]
-struct Capacity {
-    id: PhraseId,
-    bytes: u32,
+#[derive(Clone, Copy, Debug)]
+struct Block {
+    start: u32,
+    end: u32,
+}
+impl Block {
+    const EMPTY: Self = Self { start: 0, end: 0 };
+
+    fn bounds(self) -> core::ops::Range<usize> {
+        usize_of(self.start)..usize_of(self.end)
+    }
+}
+#[derive(Clone, Copy, Debug)]
+struct Declaration {
+    holes: Block,
+    plural: Option<u16>,
+    capacity: u32,
+}
+#[derive(Clone, Copy, Debug)]
+struct Presentation {
+    plural: PluralRule,
+    span_unit: SpanUnit,
+    wall: WallFormat,
+}
+#[derive(Clone, Copy, Debug)]
+struct Forms {
+    one: Block,
+    other: Block,
+}
+#[derive(Clone, Copy, Debug)]
+enum PackedSegment {
+    Text(Block),
+    Hole { index: u16, kind: HoleKind },
 }
 /// Checked language data and the capacities shared across its languages.
 #[derive(Clone, Debug)]
 pub struct Phrasebook {
     ids: Box<[u64]>,
-    shapes: Box<[PhraseShape]>,
-    languages: Box<[Language]>,
-    capacities: List<Capacity>,
+    declarations: Box<[Declaration]>,
+    holes: Box<[HoleShape]>,
+    languages: Box<[Presentation]>,
+    // In sorted id order, with an entry for each language in its input order.
+    forms: Box<[Forms]>,
+    segments: Box<[PackedSegment]>,
+    text: Box<[u8]>,
     limits: PhraseLimits,
 }
 /// A reference's name span in the saying, for the caller's binding table.
@@ -237,8 +278,8 @@ pub struct Saying {
 impl Phrasebook {
     /// Take bounded language data only after its whole shape has been checked.
     pub fn load(
-        mut shapes: Box<[PhraseShape]>,
-        mut languages: Box<[Language]>,
+        shapes: Box<[PhraseShape]>,
+        languages: Box<[Language]>,
         limits: &PhraseLimits,
     ) -> Result<Phrasebook, Invalid> {
         if shapes.len() > usize_of(limits.phrases)
@@ -249,10 +290,11 @@ impl Phrasebook {
         }
         // Only ids order declarations: duplicate ids are refused before their
         // holes or forms are checked.
-        let ordered = ordered_shapes(shapes)?;
-        shapes = ordered.shapes;
-        let mut ids = List::with_capacity(limits.phrases);
-        for shape in &shapes {
+        let order = declaration_order(&shapes)?;
+        let count = u32::try_from(shapes.len()).expect("shapes fit their u32 limit");
+        let mut ids = List::allocated(count);
+        for position in &order {
+            let shape = shapes.get(usize_of(*position)).expect("the declaration order names a shape");
             ids.push(shape.id.key()).expect("declared shapes fit their limit");
             if shape.holes.len() > usize::from(limits.holes) {
                 return Err(Invalid::Limit);
@@ -272,45 +314,28 @@ impl Phrasebook {
         let ids = ids.into_boxed();
         let mut segments = 0_u32;
         let mut text = 0_u32;
-        for language in &mut languages {
+        let mut checked = List::allocated(u32::try_from(languages.len()).expect("languages fit their u16 limit"));
+        for mut language in languages {
             if language.phrases.len() > usize_of(limits.phrases) {
                 return Err(Invalid::Limit);
             }
-            if has_declaration_order(&shapes, &ordered.positions, &language.phrases) {
-                let phrases = core::mem::replace(&mut language.phrases, Box::new([]));
-                language.phrases = ordered_phrases(phrases, &ordered.positions);
-            } else {
+            let aligned = declarations_match(&shapes, &language.phrases);
+            if !aligned {
                 language.phrases.sort_unstable();
+                check_phrase_ids(&ids, &language.phrases)?;
             }
-            for pair in language.phrases.windows(2) {
-                let earlier = pair.first().expect("window has two phrases");
-                let later = pair.last().expect("window has two phrases");
-                if earlier.id == later.id {
-                    return Err(Invalid::Duplicate { id: later.id });
-                }
-            }
-            if language.phrases.len() != shapes.len() {
-                let mut supplied = List::with_capacity(limits.phrases);
-                for words in &language.phrases {
-                    supplied.push(words.id.key()).expect("language phrases fit their limit");
-                }
-                for shape in &shapes {
-                    if supplied.as_slice().binary_search(&shape.id.key()).is_err() {
-                        return Err(Invalid::Missing { id: shape.id });
-                    }
-                }
-                return Err(Invalid::Limit);
-            }
-            for (position, words) in language.phrases.iter().enumerate() {
-                let index = if ids.get(position) == Some(&words.id.key()) {
-                    position
+            let language = CheckedLanguage { language, aligned };
+            for (index, position) in order.iter().enumerate() {
+                let words = language.phrase(index, *position);
+                let position = if aligned || ids.get(index) == Some(&words.id.key()) {
+                    *position
                 } else {
                     let Ok(index) = ids.binary_search(&words.id.key()) else {
                         return Err(Invalid::Unknown { id: words.id });
                     };
-                    index
+                    *order.get(index).expect("ids and positions have the same order")
                 };
-                let shape = shapes.get(index).expect("id table has the shapes' order");
+                let shape = shapes.get(usize_of(position)).expect("the declaration order names a shape");
                 check_forms(shape, words)?;
                 for form in &words.forms {
                     for segment in &form.segments {
@@ -324,23 +349,12 @@ impl Phrasebook {
                     }
                 }
             }
+            checked.push(language).expect("one checked entry for each language");
         }
         if segments > limits.segments || text > limits.text_bytes {
             return Err(Invalid::Limit);
         }
-        let mut capacities = List::with_capacity(limits.phrases);
-        for (index, shape) in shapes.iter().enumerate() {
-            let mut bytes = 0_u32;
-            for language in &languages {
-                let words = language.phrases.get(index).expect("every sorted phrase was checked");
-                for form in &words.forms {
-                    bytes = bytes.max(form_capacity(shape, language, form)?);
-                }
-            }
-            capacities.push(Capacity { id: shape.id, bytes }).expect("declared phrases fit their limit");
-        }
-        let book = Phrasebook { ids, shapes, languages, capacities, limits: *limits };
-        Ok(book)
+        pack(ids, &shapes, &order, checked.as_slice(), segments, text, *limits)
     }
     /// The checked loading envelope, for a composing root to price its words.
     #[must_use]
@@ -351,21 +365,20 @@ impl Phrasebook {
     #[must_use]
     pub fn capacity(&self, id: PhraseId) -> Option<u32> {
         let index = self.ids.binary_search(&id.key()).ok()?;
-        let capacity = self.capacities.get(u32::try_from(index).expect("phrase index fits its u32 bound"))?;
-        assert!(capacity.id == id, "capacity has the id table's order");
-        Some(capacity.bytes)
+        let declared = self.declarations.get(index).expect("declarations have the id table's order");
+        Some(declared.capacity)
     }
     /// Say typed facts in a selected loaded language, with measured bounded bytes.
     pub fn say(&self, language: u16, id: PhraseId, values: &[Hole]) -> Result<Saying, Invalid> {
         let Ok(index) = self.ids.binary_search(&id.key()) else {
             return Err(Invalid::Unknown { id });
         };
-        let shape = self.shapes.get(index).expect("id table has the shapes' order");
-        if values.len() != shape.holes.len() {
+        let declared = self.declarations.get(index).expect("declarations have the id table's order");
+        let holes = self.holes.get(declared.holes.bounds()).expect("declaration's packed holes");
+        if values.len() != holes.len() {
             return Err(Invalid::Values { id });
         }
-        for (index, value) in values.iter().enumerate() {
-            let declared = shape.holes.get(index).expect("value count equals shape count");
+        for (declared, value) in holes.iter().zip(values) {
             if !value.has_kind(declared.kind) {
                 return Err(Invalid::Values { id });
             }
@@ -378,54 +391,43 @@ impl Phrasebook {
                 Hole::Number(_) | Hole::WideNumber(_) | Hole::Amount(_) | Hole::Span(_) | Hole::Wall(_) => {}
             }
         }
-        let language = self.languages.get(usize::from(language)).ok_or(Invalid::Language)?;
-        let class = match shape.plural {
-            Some(index) => {
-                let count = match values.get(usize::from(index)).expect("plural index was checked") {
-                    Hole::Number(count) => *count,
-                    Hole::WideNumber(_)
-                    | Hole::Amount(_)
-                    | Hole::Span(_)
-                    | Hole::Wall(_)
-                    | Hole::Name(_)
-                    | Hole::Reference { .. } => {
-                        return Err(Invalid::Values { id });
-                    }
-                };
-                match language.plural {
-                    PluralRule::English => {
-                        if count == 1 {
-                            PluralClass::One
-                        } else {
-                            PluralClass::Other
-                        }
-                    }
-                }
-            }
-            None => PluralClass::Other,
+        let language = usize::from(language);
+        let presentation = *self.languages.get(language).ok_or(Invalid::Language)?;
+        let class = select_class(id, declared.plural, presentation.plural, values)?;
+        let entry = index
+            .checked_mul(self.languages.len())
+            .expect("phrase's form row fits")
+            .checked_add(language)
+            .expect("language's form entry fits");
+        let forms = self.forms.get(entry).expect("every phrase was packed for each language");
+        let form = match class {
+            PluralClass::One => forms.one,
+            PluralClass::Other => forms.other,
         };
-        let words = language.phrases.get(index).expect("every sorted phrase was checked");
-        let form = form(words, class).expect("every required form was checked");
+        let segments = self.segments.get(form.bounds()).expect("form's packed segments");
         let mut size = 0_u32;
-        for segment in &form.segments {
+        for segment in segments {
             let bytes = match segment {
-                Segment::Text(bytes) => crate::tree::length(bytes),
-                Segment::Hole { index, kind } => {
-                    measure(values.get(usize::from(*index)).expect("hole was checked"), *kind, language)
+                PackedSegment::Text(block) => block.end.checked_sub(block.start).expect("literal range is ordered"),
+                PackedSegment::Hole { index, kind } => {
+                    measure(values.get(usize::from(*index)).expect("hole was checked"), *kind, presentation)
                 }
             };
             size = size.checked_add(bytes).ok_or(Invalid::Overflow)?;
         }
-        assert!(size <= self.capacity(id).expect("phrase capacity was checked"), "saying fits its loaded capacity");
+        assert!(size <= declared.capacity, "saying fits its loaded capacity");
         let mut writer = Writer::new(usize_of(size));
         let mut references = List::with_capacity(u32::try_from(values.len()).expect("hole count fits u32"));
-        for segment in &form.segments {
+        for segment in segments {
             match segment {
-                Segment::Text(bytes) => writer.put(bytes).expect("literal fits the measured saying"),
-                Segment::Hole { index, kind } => {
+                PackedSegment::Text(block) => {
+                    let bytes = self.text.get(block.bounds()).expect("segment's packed literal");
+                    writer.put(bytes).expect("literal fits the measured saying");
+                }
+                PackedSegment::Hole { index, kind } => {
                     let value = values.get(usize::from(*index)).expect("hole was checked");
                     let start = u32::try_from(writer.written()).expect("saying size fits u32");
-                    write(value, *kind, language, &mut writer);
+                    write(value, *kind, presentation, &mut writer);
                     match value {
                         Hole::Reference { number, .. } => {
                             let end = u32::try_from(writer.written()).expect("saying size fits u32");
@@ -448,6 +450,118 @@ impl Phrasebook {
     }
 }
 
+#[expect(
+    clippy::disallowed_types,
+    reason = "the flat form table is allocated once at the checked phrase-language product, which can exceed u32"
+)]
+fn pack(
+    ids: Box<[u64]>,
+    shapes: &[PhraseShape],
+    order: &[u32],
+    languages: &[CheckedLanguage],
+    segment_count: u32,
+    text_bytes: u32,
+    limits: PhraseLimits,
+) -> Result<Phrasebook, Invalid> {
+    use alloc::vec::Vec;
+
+    let form_count = shapes.len().checked_mul(languages.len()).ok_or(Invalid::Overflow)?;
+    if core::alloc::Layout::array::<Forms>(form_count).is_err() {
+        return Err(Invalid::Overflow);
+    }
+    let mut forms = Vec::with_capacity(form_count);
+    let mut declarations = List::allocated(u32::try_from(shapes.len()).expect("shapes fit their u32 limit"));
+    let mut presentations = List::allocated(u32::try_from(languages.len()).expect("languages fit their u16 limit"));
+    let mut segments = List::allocated(segment_count);
+    let mut text = Writer::new(usize_of(text_bytes));
+    let mut hole_count = 0_u32;
+    for shape in shapes {
+        let count = u32::try_from(shape.holes.len()).expect("holes fit their u16 limit");
+        hole_count = hole_count.checked_add(count).expect("each declared hole has a checked segment");
+    }
+    let mut holes = List::allocated(hole_count);
+    for checked in languages {
+        let Language { plural, span_unit, wall, .. } = checked.language;
+        let presentation = Presentation { plural, span_unit, wall };
+        presentations.push(presentation).expect("one presentation per language");
+    }
+    for (index, position) in order.iter().enumerate() {
+        let shape = shapes.get(usize_of(*position)).expect("the declaration order names a shape");
+        let start = holes.len();
+        for hole in &shape.holes {
+            holes.push(*hole).expect("room for every declared hole");
+        }
+        let hole_block = Block { start, end: holes.len() };
+        let mut capacity = 0;
+        for language in languages {
+            let phrase = language.phrase(index, *position);
+            let mut ranges = Forms { one: Block::EMPTY, other: Block::EMPTY };
+            for form in &phrase.forms {
+                capacity = capacity.max(form_capacity(shape, &language.language, form)?);
+                let block = pack_form(form, &mut segments, &mut text);
+                match form.class {
+                    PluralClass::One => ranges.one = block,
+                    PluralClass::Other => ranges.other = block,
+                }
+            }
+            forms.push(ranges);
+        }
+        let declared = Declaration { holes: hole_block, plural: shape.plural, capacity };
+        declarations.push(declared).expect("one declaration per shape");
+    }
+    Ok(Phrasebook {
+        ids,
+        declarations: declarations.into_boxed(),
+        holes: holes.into_boxed(),
+        languages: presentations.into_boxed(),
+        forms: forms.into_boxed_slice(),
+        segments: segments.into_boxed(),
+        text: text.finish(),
+        limits,
+    })
+}
+
+fn pack_form(form: &Form, segments: &mut List<PackedSegment>, text: &mut Writer) -> Block {
+    let start = segments.len();
+    for segment in &form.segments {
+        let packed = match segment {
+            Segment::Text(bytes) => {
+                let start = u32::try_from(text.written()).expect("literal byte total was checked");
+                text.put(bytes).expect("room for every checked literal");
+                let end = u32::try_from(text.written()).expect("literal byte total was checked");
+                PackedSegment::Text(Block { start, end })
+            }
+            Segment::Hole { index, kind } => PackedSegment::Hole { index: *index, kind: *kind },
+        };
+        segments.push(packed).expect("room for every checked segment");
+    }
+    Block { start, end: segments.len() }
+}
+
+fn select_class(id: PhraseId, plural: Option<u16>, rule: PluralRule, values: &[Hole]) -> Result<PluralClass, Invalid> {
+    let Some(index) = plural else {
+        return Ok(PluralClass::Other);
+    };
+    let count = match values.get(usize::from(index)).expect("plural index was checked") {
+        Hole::Number(count) => *count,
+        Hole::WideNumber(_)
+        | Hole::Amount(_)
+        | Hole::Span(_)
+        | Hole::Wall(_)
+        | Hole::Name(_)
+        | Hole::Reference { .. } => return Err(Invalid::Values { id }),
+    };
+    match rule {
+        PluralRule::English => {
+            if count == 1 {
+                Ok(PluralClass::One)
+            } else {
+                Ok(PluralClass::Other)
+            }
+        }
+    }
+}
+
 #[expect(clippy::manual_find, reason = "step code uses bounded loops, not iterator closures")]
 fn form(phrase: &Phrase, class: PluralClass) -> Option<&Form> {
     for form in &phrase.forms {
@@ -457,74 +571,80 @@ fn form(phrase: &Phrase, class: PluralClass) -> Option<&Form> {
     }
     None
 }
-// A language given in its declarations' order uses the same permutation.
-// Differently ordered languages keep their independent id sort.
-struct ShapeOrder {
-    shapes: Box<[PhraseShape]>,
-    positions: Box<[u32]>,
+// Traverse a matching language in id order without moving any of its forms.
+// A different source order requires its own sort.
+#[derive(Debug)]
+struct CheckedLanguage {
+    language: Language,
+    aligned: bool,
 }
-fn ordered_shapes(shapes: Box<[PhraseShape]>) -> Result<ShapeOrder, Invalid> {
+impl CheckedLanguage {
+    fn phrase(&self, index: usize, position: u32) -> &Phrase {
+        let source = if self.aligned { usize_of(position) } else { index };
+        self.language.phrases.get(source).expect("every declaration has a phrase")
+    }
+}
+
+#[expect(clippy::stable_sort_primitive, reason = "the stable sort merges ordered runs in phrase tables")]
+fn declaration_order(shapes: &[PhraseShape]) -> Result<Box<[u32]>, Invalid> {
     let count = u32::try_from(shapes.len()).expect("shapes fit their u32 limit");
-    let mut order = Map::with_capacity(count);
-    let mut source = List::with_capacity(count);
-    let mut duplicate: Option<PhraseId> = None;
-    for (index, shape) in shapes.into_iter().enumerate() {
+    let mut order = List::allocated(count);
+    for (index, shape) in shapes.iter().enumerate() {
         let position = u32::try_from(index).expect("shape index fits its u32 limit");
-        let replaced = order.insert(shape.id.key(), position).expect("at most one key per shape");
-        if replaced.is_some() {
-            duplicate = Some(match duplicate {
-                Some(id) => id.min(shape.id),
-                None => shape.id,
-            });
+        let id = u128::from(shape.id.key()).checked_shl(32).expect("phrase ids fit above the position");
+        order.push(id | u128::from(position)).expect("one position per shape");
+    }
+    let mut order = order.into_boxed();
+    order.sort();
+    let mut previous = None;
+    let mut positions = List::allocated(count);
+    for entry in order {
+        let id = entry.checked_shr(32).expect("the high bits hold the id");
+        let position = u32::try_from(entry & u128::from(u32::MAX)).expect("the low bits hold the position");
+        if previous == Some(id) {
+            let shape = shapes.get(usize_of(position)).expect("source position was enumerated");
+            return Err(Invalid::Duplicate { id: shape.id });
         }
-        source.push(Some(shape)).expect("one source per shape");
+        previous = Some(id);
+        positions.push(position).expect("one position per shape");
     }
-    if let Some(id) = duplicate {
-        return Err(Invalid::Duplicate { id });
-    }
-    let mut sorted = List::with_capacity(count);
-    let mut positions = List::with_capacity(count);
-    for (_key, position) in &order {
-        let shape = source
-            .get_mut(*position)
-            .expect("source position was enumerated")
-            .take()
-            .expect("each source position occurs once");
-        sorted.push(shape).expect("one result per shape");
-        positions.push(*position).expect("one position per shape");
-    }
-    Ok(ShapeOrder { shapes: sorted.into_boxed(), positions: positions.into_boxed() })
+    Ok(positions.into_boxed())
 }
-fn has_declaration_order(shapes: &[PhraseShape], positions: &[u32], phrases: &[Phrase]) -> bool {
-    if phrases.len() != shapes.len() {
+
+fn declarations_match(shapes: &[PhraseShape], phrases: &[Phrase]) -> bool {
+    if shapes.len() != phrases.len() {
         return false;
     }
-    for (shape, position) in shapes.iter().zip(positions) {
-        let Some(phrase) = phrases.get(usize_of(*position)) else {
-            return false;
-        };
-        if phrase.id != shape.id {
+    for (shape, phrase) in shapes.iter().zip(phrases) {
+        if shape.id != phrase.id {
             return false;
         }
     }
     true
 }
-fn ordered_phrases(phrases: Box<[Phrase]>, positions: &[u32]) -> Box<[Phrase]> {
-    let count = u32::try_from(phrases.len()).expect("phrases fit their u32 limit");
-    let mut source = List::with_capacity(count);
-    for phrase in phrases {
-        source.push(Some(phrase)).expect("one source per phrase");
+
+fn check_phrase_ids(ids: &[u64], phrases: &[Phrase]) -> Result<(), Invalid> {
+    for pair in phrases.windows(2) {
+        let earlier = pair.first().expect("window has two phrases");
+        let later = pair.last().expect("window has two phrases");
+        if earlier.id == later.id {
+            return Err(Invalid::Duplicate { id: later.id });
+        }
     }
-    let mut sorted = List::with_capacity(count);
-    for position in positions {
-        let phrase = source
-            .get_mut(*position)
-            .expect("source position was enumerated")
-            .take()
-            .expect("each source position occurs once");
-        sorted.push(phrase).expect("one result per phrase");
+    if phrases.len() != ids.len() {
+        let count = u32::try_from(phrases.len()).expect("phrases fit their u32 limit");
+        let mut supplied = List::allocated(count);
+        for words in phrases {
+            supplied.push(words.id.key()).expect("language phrases fit their limit");
+        }
+        for id in ids {
+            if supplied.as_slice().binary_search(id).is_err() {
+                return Err(Invalid::Missing { id: PhraseId::from_key(*id) });
+            }
+        }
+        return Err(Invalid::Limit);
     }
-    sorted.into_boxed()
+    Ok(())
 }
 fn check_forms(shape: &PhraseShape, words: &Phrase) -> Result<(), Invalid> {
     let needed = if shape.plural.is_some() { 2 } else { 1 };
@@ -603,7 +723,7 @@ fn form_capacity(shape: &PhraseShape, language: &Language, form: &Form) -> Resul
     }
     Ok(capacity)
 }
-fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
+fn measure(hole: &Hole, kind: HoleKind, language: Presentation) -> u32 {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => width(*value),
         Hole::WideNumber(value) => crate::tree::length(WideDecimal::of(*value).as_bytes()),
@@ -633,7 +753,7 @@ fn measure(hole: &Hole, kind: HoleKind, language: &Language) -> u32 {
 fn decimal(value: u64, writer: &mut Writer) {
     writer.put(Decimal::of(value).as_bytes()).expect("decimal fits the measured saying");
 }
-fn write(hole: &Hole, kind: HoleKind, language: &Language, writer: &mut Writer) {
+fn write(hole: &Hole, kind: HoleKind, language: Presentation, writer: &mut Writer) {
     match hole {
         Hole::Number(value) | Hole::Amount(value) => decimal(*value, writer),
         Hole::WideNumber(value) => {

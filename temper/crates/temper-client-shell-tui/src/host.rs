@@ -301,6 +301,11 @@ impl Host {
         Self::with_checked_words(settings, words, seed, now, wall)
     }
 
+    #[cfg(test)]
+    pub(crate) const fn view_words(&self) -> &temper_client_view::words::Words {
+        self.view.words().view()
+    }
+
     /// The words have passed the native and TUI capacity checks with these settings.
     pub(crate) fn with_checked_words(
         settings: &Settings,
@@ -343,7 +348,10 @@ impl Host {
             behind_change: Vec::new(),
             deleted: Box::default(),
             undo: undo::History::default(),
+            #[cfg(not(test))]
             frame: Frame::new(limits.most),
+            #[cfg(test)]
+            frame: crate::testing::blank_frame(limits.most),
             #[cfg(test)]
             built_for: 0,
             #[cfg(test)]

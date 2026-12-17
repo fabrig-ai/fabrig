@@ -330,7 +330,7 @@ fn workers(
         };
         let statement = statement(opening);
         if let Err(unfit) =
-            judge(&configured.spoken, &configured.roots, configured.room, &configured.limits, &statement)
+            judge(&configured.spoken, &configured.roots, configured.room, &configured.limits, &statement, &[])
         {
             allowed = false;
             let (kind, words) = match unfit {
@@ -373,7 +373,7 @@ fn worker_work(
             .expect("string write");
         }
     }
-    let gaps = gaps(&configured.spoken, &configured.roots, &configured.limits, wires)
+    let gaps = gaps(&configured.spoken, &configured.roots, &configured.limits, wires, &[])
         .expect("the opening's judge already accepted the same wires");
     if !gaps.is_empty() {
         let kinds = job_kinds(&configured.jobs);

@@ -2194,8 +2194,8 @@ fn the_binary_gives_the_forges_stock_at_every_start() {
                 rule: settings::LandingRule {
                     sets: Box::new([]),
                     pattern: forge::GatePattern {
-                        segments: Box::new([b"branch".as_slice().into(), b"temper".as_slice().into()]),
-                        last: forge::GateLast::Open(Box::default()),
+                        segments: Box::new([b"branch".as_slice().into()]),
+                        last: forge::GateLast::Open(b"temper".as_slice().into()),
                     },
                     enforce: true,
                     ci: false,

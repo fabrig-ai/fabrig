@@ -1,5 +1,5 @@
 //! The worker's capture and dispatch (temper/docs/design/cli/README.md, 3, 4 and 7.2).
-use crate::{INTERNAL_WORKSPACE_REUSE, PROGRAM_LOGIN};
+use crate::PROGRAM_LOGIN;
 use skein_io::kernel::Exit;
 use skein_shell::{Argument, Command, Reach, Reached, Set, Table};
 use std::{ffi::OsStr, os::unix::ffi::OsStrExt, path::PathBuf, process::ExitCode};
@@ -23,7 +23,6 @@ pub const WORKER: Table = Table {
         &environment::CLOSE_RESULT_BYTES,
         &environment::CLOSE_OUTDATED,
         &temper_service_shell::DISK_BUDGET,
-        &INTERNAL_WORKSPACE_REUSE,
         &environment::INTERNAL_DUMP_LLM,
         &temper_shell::environment::INTERNAL_COMMIT,
         &temper_service_shell::WAIT_CHECK,

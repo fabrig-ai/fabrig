@@ -39,6 +39,13 @@ pub fn engine_jig() -> jig_protocol_config::Engine {
     jig
 }
 
+/// The fixture binary's owner texts, reused by each typed engine and direct store open.
+#[must_use]
+pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(temper_engine_service::store::prepare_schemas)
+}
+
 #[must_use]
 pub fn engine_with(jig: jig_protocol_config::Engine) -> settings::Engine {
     // This typed fixture reaches the core's start; policy 1 includes the train’s merge grants with the standing charter executors.
@@ -48,6 +55,7 @@ pub fn engine_with(jig: jig_protocol_config::Engine) -> settings::Engine {
     let connector = *jig.connectors.first().expect("engine fixture values fit their declared bounds");
     settings::Engine {
         build: "",
+        schemas: prepared_schemas(),
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,

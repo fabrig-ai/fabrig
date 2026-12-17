@@ -61,13 +61,14 @@ impl Peer {
         };
         let worker = link::Component::new(
             &worker_limits,
-            wire::spoken(),
+            wire::spoken(&[]),
             link::Credential {
                 opening,
                 name: b"worker-a".as_slice().into(),
                 secret: Secret::new(WORKER_SECRET.into()),
                 application: temper_protocol_worker_wire::application(
                     &crate::translate::limits(&settings.limits).unwrap(),
+                    &[],
                 )
                 .unwrap(),
             },

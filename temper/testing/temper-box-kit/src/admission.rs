@@ -35,6 +35,7 @@ pub fn startup_over(
         None,
         &configuration.jig,
         &configuration.limits,
+        &[],
     )
     .map_err(|why| text(&why))?;
     construct_over(checked, files, agent, &seeds, given)

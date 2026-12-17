@@ -41,8 +41,9 @@ impl Opening {
             component: Component::new(
                 limits,
                 Box::new([]),
-                wire::spoken(),
+                wire::spoken(&[]),
                 wire::Application::opaque(fixtures::application()),
+                &[],
             )
             .expect("component before its table"),
             peer,

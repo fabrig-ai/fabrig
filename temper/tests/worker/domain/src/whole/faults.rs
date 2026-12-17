@@ -56,6 +56,7 @@ impl Faults {
             op,
             Op::Store { .. }
                 | Op::Clone { .. }
+                | Op::CopyBase { .. }
                 | Op::Fetch { .. }
                 | Op::Counts { .. }
                 | Op::Point { .. }

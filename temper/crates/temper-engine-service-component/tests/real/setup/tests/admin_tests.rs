@@ -10,6 +10,11 @@ use temper_engine_domain as root;
 use temper_engine_service_component::{limits, settings, store::Store};
 use temper_protocol_records::{self as records, Item};
 
+fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(temper_engine_service_component::store::prepare_schemas)
+}
+
 fn new_store() -> Store {
     let jig = jig_protocol_config_fixtures::small();
     let mut own = temper_limits_fixtures::small();
@@ -83,6 +88,7 @@ fn admin_record_files_and_directories_are_owner_only() {
     let scratch = skein_scratch::Scratch::new_in(&std::env::current_dir().unwrap(), "admin-record-modes");
     std::fs::set_permissions(scratch.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
     let mut store = new_store();
+    store.prepared_schemas(prepared_schemas());
     let fd = skein_shell::open_root(scratch.path()).unwrap();
     store.adopt(fd, skein_shell::effective_user()).unwrap();
     let mut kernel =

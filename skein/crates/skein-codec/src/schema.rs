@@ -1,7 +1,7 @@
 //! Bounded schema tables and layout checks (data/codec/run-time.md, section 1).
 
 use alloc::boxed::Box;
-use skein_lib::{List, bytes, usize_of};
+use skein_lib::{List, Set, bytes, usize_of};
 
 pub(crate) mod constant;
 mod fingerprint;
@@ -314,6 +314,7 @@ pub struct Schema {
     text: Box<[u8]>,
     family: Span,
     version: u16,
+    prepared_family: Option<Fingerprint>,
     declarations: List<Declaration>,
     fields: List<Field>,
     tombstones: List<(FieldIx, u32)>,
@@ -530,6 +531,36 @@ pub fn parse(text: &[u8]) -> Result<Schema, SchemaError> {
     layout::check(&mut parsed, text)?;
     metadata::check(&mut parsed.schema)?;
     Ok(parsed.schema.fitted())
+}
+
+/// Parses each distinct text in order and keeps its family fingerprint (data/codec/run-time.md, 1.4).
+/// Malformed texts are left for readers to refuse with their own parse.
+#[must_use]
+pub fn prepare(texts: &[&str]) -> Box<[Schema]> {
+    let capacity = u32::try_from(texts.len()).expect("the binary's texts fit a u32 count");
+    let mut schemas = List::with_capacity(capacity);
+    let mut seen = Set::with_capacity(capacity);
+    for &text in texts {
+        if seen.insert(text).expect("no more distinct texts than inputs")
+            && let Ok(mut schema) = parse(text.as_bytes())
+        {
+            schema.prepared_family = Some(schema.family_fingerprint());
+            schemas.push(schema).expect("no more prepared schemas than inputs");
+        }
+    }
+    schemas.into_boxed()
+}
+
+/// Finds a supplied schema by its whole text (data/codec/run-time.md, 1.4).
+#[must_use]
+#[expect(clippy::manual_find, reason = "step code uses no closures")]
+pub fn prepared<'a>(schemas: &'a [Schema], text: &[u8]) -> Option<&'a Schema> {
+    for schema in schemas {
+        if schema.text() == text {
+            return Some(schema);
+        }
+    }
+    None
 }
 
 fn spelled(text: &[u8], span: Span) -> &[u8] {

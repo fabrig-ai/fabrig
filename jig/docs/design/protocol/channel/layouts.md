@@ -131,7 +131,8 @@ at another layout whose value types' plans all keep (skein's
   depends on its two texts, not
   their fingerprints alone (skein's `data/codec/layouts.md`, 1), so a
   fleet on one build derives once, and a worker of another text derives
-  its own. The engine parses its own texts when the service builds.
+  its own. The engine reads its own texts when the service builds, from
+  the schemas its shell prepared once a process (7).
 - **Each channel holds its plans** and one `Workspace` fitted to all of
   them (skein's `data/codec/layouts.md`, 3 and 4), so that no pass
   allocates; a workspace that cannot be fitted refuses the opening as a
@@ -362,6 +363,24 @@ pub fn written() -> List<Written>; // jig's own entries, for its four wires: non
 pub fn convert(mode: Mode, from: &Side<'_>, to: &Side<'_>, value: &[u8], out: &mut Buffer)
     -> Result<(), Refusal>;   // jig's written converters (skein's data/codec/layouts.md, 4): none today
 
+// Schemas prepared once a process (below); `Schema` is skein_codec::schema::Schema
+pub const TEXTS: [&str; 4];   // jig's four current texts, in `spoken`'s order
+pub fn spoken(prepared: &[Schema]) -> List<Spoken>;
+pub fn schema_and_spoken(limits: &v22::Limits, prepared: &[Schema])
+    -> Result<(skein_channel::Schema, List<Spoken>), Overflow>;
+// each wire crate's `wire` module: jig's, smith-channel's and its pieces', smith-charter's,
+// smith-transcript's, temper's
+pub fn layout(prepared: &[Schema]) -> [u8; 32];
+impl layouts::Plans {
+    pub fn new(texts: &[&'static str], roots: &List<Root>, prepared: &'static [Schema])
+        -> Result<Plans, Box<[u8]>>;
+    pub fn with_written(texts: &[&'static str], roots: &List<Root>, written: &List<Written>,
+        prepared: &'static [Schema]) -> Result<Plans, Box<[u8]>>;
+}
+// jig_protocol_engine_workers: the same last parameter, `prepared: &'static [Schema]`, on
+// `PreparedWires::new`, `Component::new` and `with_schema`, `host::Workers::new` and
+// `with_schema`, `judge` and `gaps`
+
 // jig_protocol_engine_workers::host
 pub enum Output { /* ... */ Convert } // a value waits for its written converter (6)
 pub struct Converting<'a> {
@@ -378,11 +397,32 @@ impl Workers {
 }
 ```
 
-- **A `Spoken` is its crate's current text:** `jig_protocol_worker_wire::spoken()`
+- **A `Spoken` is its crate's current text:** `jig_protocol_worker_wire::spoken`
   gives jig's four, `jig-worker-wire`, `smith-pieces`, `smith-charter`
   and `smith-transcript`, each from its crate's embedded text, their
-  layouts computed from the texts when the service builds (temper's
+  layouts its crate's `wire::layout`, read when the service builds (temper's
   `testing/checks.md`, 1). An application gives its own the same way.
+- **Schemas prepared once a process** (skein's
+  `skein/docs/design/data/codec/run-time.md`, 1.4), as a store's open
+  takes them (`jig/docs/design/protocol/store/opening-owners.md`, 1): each function above
+  that reads the engine's or a side's own texts takes the schemas its
+  shell or test kit prepared from the binary's constant texts, `&[]`
+  where it has none. It reads a text from the one whose whole text
+  equals it, in place and never copied, so an engine's plans hold no
+  parse of their own, and that text's layout is the schema's family
+  fingerprint; it parses a text none equals, as with none. A shell
+  prepares jig's four from `TEXTS` and its application's beside them,
+  in one slice with its store's texts where it keeps a store.
+- **What stays at run time:** every check over what the texts alone do
+  not fix, as with none: the application's roots and written entries
+  against the engine's texts (`Unusable`, above), the kinds' table and
+  each bound under the configured limits (`wires.md`, 4), and each
+  worker's text, parsed and checked at its opening (3), never taken from
+  the prepared ones. So an engine given prepared schemas refuses what
+  one given none refuses, with the same words: an engine text that does
+  not parse (`the engine's wire text does not parse at line N`), a root
+  of an unspoken wire or of a declaration its text lacks, a written
+  entry stated twice, a limit the kinds' table does not fit.
 - **Both components take the application** where they did, and check
   its roots when they are made: a root naming a wire with no `Spoken`,
   or a declaration that wire's text lacks, refuses the component's
@@ -445,6 +485,15 @@ Focused and fuzzy alone; a story through temper's parts is temper's
   through the world's service; a value the converter refuses is refused
   as a plan's refusal is (5.1, 5.3); a channel's later sends wait behind
   a held one, in order; another channel goes on meanwhile.
+- **Prepared and fresh** (7), at the wire crate and the components:
+  given prepared schemas of the current texts, the spoken wires, each
+  wire's layout and the plans equal those given none, and the plans
+  parse no prepared text (a count of the engine texts parsed, for the
+  tests); with them and without, the same refusal, words for words, of
+  an engine text that does not parse, a root of an unspoken wire or a
+  missing declaration, a written entry stated twice, and limits the
+  kinds' table does not fit; a worker's text at another layout parsed
+  and judged as with none.
 - **The gaps** (5.4), at the wire crate: none at the same layout; none
   for a derived text that only adds; one for a field the derived text
   lacks, a kind the engine always sends that it lacks, and a narrowed

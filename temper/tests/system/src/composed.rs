@@ -2287,6 +2287,7 @@ impl World {
             | worker::Request::AgentNoRoom { .. }
             | worker::Request::AgentStopped { .. }
             | worker::Request::Unprepared { .. }
+            | worker::Request::CopyFailed { .. }
             | worker::Request::FenceRefused { .. }
             | worker::Request::PreMergeNote { .. }
             | worker::Request::ResultsIgnored { .. } => {}
@@ -2693,10 +2694,10 @@ fn forge_operation(mut op: worker::checkout::git::Op, git_base: &[u8]) -> worker
         | Op::Point { .. }
         | Op::Keep { .. }
         | Op::Make { .. }
+        | Op::CopyBase { .. }
         | Op::Replay { .. }
         | Op::FinishHook { .. }
         | Op::CheckOut { .. }
-        | Op::Look { .. }
         | Op::DiffPaths { .. }
         | Op::Tracked { .. }
         | Op::Message { .. }

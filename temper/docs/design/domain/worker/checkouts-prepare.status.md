@@ -1,6 +1,6 @@
 # checkouts-prepare: status
 
-2026-11-24. Where the tree's code lags or departs from [checkouts-prepare.md](checkouts-prepare.md).
+2026-12-16. Where the tree's code lags or departs from [checkouts-prepare.md](checkouts-prepare.md).
 
 - **Not yet:** 1: a missing base branch fails the
   preparation; the checkout creates it from the default branch for a

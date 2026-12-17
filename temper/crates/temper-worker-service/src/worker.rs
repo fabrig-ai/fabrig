@@ -185,7 +185,7 @@ impl Worker {
         if runtime.path.len() > WORKER_PATH_BYTES {
             return Err(problem(b"root", What::Bound));
         }
-        let prepared = worker_settings::prepare(settings, agent, limits)?;
+        let prepared = worker_settings::prepare(settings, agent, limits, &[])?;
         Self::prepared(settings, agent, limits, files, runtime, seed, prepared)
     }
 
@@ -362,11 +362,6 @@ impl Worker {
             self.notes.push(Note::FiguresWaiting { figures: plan.waiting.into_boxed() });
         }
     }
-    pub fn reuse_workspaces(&mut self) {
-        self.root.reuse_workspaces();
-        self.git.component.keep_workspaces();
-    }
-
     /// Give each agent the dump directory (temper/docs/design/draft/dogfood-hacks.md, 2.13).
     pub fn dump_llm(&mut self, directory: &[u8]) {
         self.environment = Box::new([skein_lib::bytes::concat(&[b"TEMPER_INTERNAL_DUMP_LLM=", directory])]);
@@ -412,11 +407,6 @@ impl Worker {
     #[must_use]
     pub const fn git_ready(&self) -> bool {
         self.git.ready
-    }
-    /// Whether shutdown keeps the worker's checkouts.
-    #[must_use]
-    pub fn keeps_workspaces(&self) -> bool {
-        self.git.component.keeps_workspaces()
     }
     /// The link's ordered entrances awaiting the worker root.
     pub fn engine_events(&mut self) -> &mut Queue<root::Event> {
@@ -1072,6 +1062,13 @@ impl Worker {
             }
             root::Request::Unprepared { run, attempt, failure, detail } => {
                 self.note_unprepared(run, attempt, failure, &detail);
+            }
+            root::Request::CopyFailed { run, attempt, detail } => {
+                self.notes.push(crate::worker_alone::Note::CopyFailed {
+                    run: run.raw(),
+                    attempt: attempt.raw(),
+                    detail,
+                });
             }
             root::Request::ResultsIgnored { owner, tag, reason } => {
                 self.notes.push(crate::worker_alone::Note::ResultsIgnored { owner: owner.raw(), tag, reason });
@@ -2060,8 +2057,8 @@ mod prepared_tests {
         let agent = fixtures::worker_agent();
         let limits = fixtures::worker_limits();
         let files = fixtures::worker_files();
-        let mut prepared = crate::worker_settings::prepare(&settings, &agent, &limits).expect("prepared bounds");
-        assert_eq!(prepared.wires.jig, wire::spoken());
+        let mut prepared = crate::worker_settings::prepare(&settings, &agent, &limits, &[]).expect("prepared bounds");
+        assert_eq!(prepared.wires.jig, wire::spoken(&[]));
         // A distinct equivalent text proves construction uses the prepared description, not a fresh one.
         let application = prepared.wires.application.spoken.get_mut(0).expect("application wire");
         application.text = format!("{SCHEMA}\n").leak();
@@ -2110,7 +2107,7 @@ mod prepared_tests {
         let agent = fixtures::worker_agent();
         let limits = fixtures::worker_limits();
         let files = fixtures::worker_files();
-        let prepared = crate::worker_settings::prepare(&settings, &agent, &limits).expect("prepared bounds");
+        let prepared = crate::worker_settings::prepare(&settings, &agent, &limits, &[]).expect("prepared bounds");
         let bodies = jig_protocol_worker_wire::sizes::limits(&prepared.link.sizes).expect("codec limits");
         assert_eq!(prepared.schema, jig_protocol_worker_wire::schema(&bodies).expect("channel table"));
         let link_limits = prepared.link;
@@ -2123,7 +2120,7 @@ mod prepared_tests {
         let expected = opening(&mut new, &link_limits, &table);
         assert_eq!(opening(&mut worker, &link_limits, &table), expected);
 
-        let mut prepared = crate::worker_settings::prepare(&settings, &agent, &limits).expect("prepared bounds");
+        let mut prepared = crate::worker_settings::prepare(&settings, &agent, &limits, &[]).expect("prepared bounds");
         for kind in prepared.schema.kinds.iter_mut() {
             if kind.direction == skein_channel::Direction::FromResponder {
                 kind.largest = kind.largest.checked_sub(1).expect("nonempty body");

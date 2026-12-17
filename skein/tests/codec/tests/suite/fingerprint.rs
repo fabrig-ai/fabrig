@@ -10,7 +10,7 @@ mod tests {
         reprint::{renamed, reprint, reprint_metadata},
     };
     use core::fmt::Write;
-    use skein_codec::schema::{DeclIx, Schema, parse};
+    use skein_codec::schema::{DeclIx, Schema, parse, prepare, prepared};
 
     const EVERY_V1: &str = include_str!("../../schema/every-v1.schema");
 
@@ -50,6 +50,21 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn prepared_family_fingerprints_are_the_parsed_fingerprints() {
+        let shipped = shipped_schemas();
+        let texts: Vec<_> = shipped.iter().map(|&(_, text)| text).chain([EVERY_V1]).collect();
+        let schemas = prepare(&texts);
+        for (name, text) in shipped.into_iter().chain([("every-v1", EVERY_V1)]) {
+            let fresh = shipped_schema(name, text);
+            let kept = prepared(&schemas, text.as_bytes()).expect("shipped schema is prepared");
+            let expected = fresh.fingerprints().family();
+            assert_eq!(fresh.family_fingerprint(), expected, "{name}: parsed");
+            assert_eq!(kept.family_fingerprint(), expected, "{name}: prepared");
+            assert_eq!(kept.clone().family_fingerprint(), expected, "{name}: cloned");
         }
     }
 

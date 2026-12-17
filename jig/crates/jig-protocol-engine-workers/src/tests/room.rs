@@ -85,8 +85,9 @@ fn the_room_holds_control_and_every_non_start_frame() {
             let component = Component::new(
                 &limits,
                 fixtures::workers(),
-                jig_protocol_worker_wire::spoken(),
+                jig_protocol_worker_wire::spoken(&[]),
                 jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+                &[],
             )
             .is_ok();
             let host = host::Workers::new(
@@ -94,6 +95,7 @@ fn the_room_holds_control_and_every_non_start_frame() {
                 host::Tokens { listeners: 1, connections: 2 },
                 jig_protocol_worker_wire::Application::opaque(fixtures::application()),
                 &limits,
+                &[],
             );
             if (valid, component, host.is_ok()) != (accepted, accepted, accepted) {
                 failures.push(format!(
@@ -112,6 +114,7 @@ fn retiming_the_host_reaches_its_component_without_io() {
         host::Tokens { listeners: 1, connections: 2 },
         wire::Application::opaque(fixtures::application()),
         &fixtures::LIMITS,
+        &[],
     )
     .expect("host");
     let timers = crate::Timers {
@@ -157,8 +160,9 @@ fn a_resumed_start_is_fitted_to_the_engines_room() {
     let mut component = Component::new(
         &limits,
         fixtures::workers(),
-        jig_protocol_worker_wire::spoken(),
+        jig_protocol_worker_wire::spoken(&[]),
         jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+        &[],
     )
     .expect("engine limits");
     let connection = Token::new(100);
@@ -207,8 +211,9 @@ fn an_unencodable_job_is_answered_with_bounded_words() {
         let mut component = Component::new(
             &limits,
             fixtures::workers(),
-            jig_protocol_worker_wire::spoken(),
+            jig_protocol_worker_wire::spoken(&[]),
             jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+            &[],
         )
         .expect("limits");
         let connection = Token::new(100);
@@ -247,8 +252,9 @@ fn a_channels_closed_entrance_answers_the_current_record_once() {
         let mut component = Component::new(
             &limits,
             fixtures::workers(),
-            jig_protocol_worker_wire::spoken(),
+            jig_protocol_worker_wire::spoken(&[]),
             jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+            &[],
         )
         .expect("limits");
         let connection = Token::new(100);

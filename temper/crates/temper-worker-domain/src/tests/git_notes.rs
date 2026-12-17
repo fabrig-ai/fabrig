@@ -21,7 +21,6 @@ fn note(job: Option<JobKind>, repository: &[u8], what: Git) -> Request {
 fn prepare_done(op: &Op) -> Done {
     match op {
         Op::Fetch { .. } => Done::Fetched { commit: COMMIT },
-        Op::Look { .. } => Done::Looked { holds: false },
         Op::Pack { .. }
         | Op::Reds { .. }
         | Op::Reset { .. }
@@ -29,6 +28,7 @@ fn prepare_done(op: &Op) -> Done {
         | Op::Make { .. }
         | Op::Store { .. }
         | Op::Clone { .. }
+        | Op::CopyBase { .. }
         | Op::Point { .. }
         | Op::Counts { .. }
         | Op::Create { .. }
@@ -117,6 +117,7 @@ fn prepared(job: Option<JobKind>) -> (Harness, Token, Box<[Request]>) {
             | Request::AgentNoRoom { .. }
             | Request::AgentStopped { .. }
             | Request::Unprepared { .. }
+            | Request::CopyFailed { .. }
             | Request::FenceRefused { .. }
             | Request::ResultsIgnored { .. }
             | Request::RedsAsk { .. }
@@ -203,6 +204,7 @@ fn a_prepared_hold_notes_counts_fetch_and_check_out_before_forwarding_io() {
         (
             Op::CheckOut {
                 keep_ignored: false,
+                copied_index: false,
                 at: at.clone(),
                 commit: COMMIT,
                 clean: true,

@@ -26,6 +26,7 @@ fn open(disk: &mut Disk) -> Store {
         local_secret: None,
     };
     let mut store = Store::new(&root, &limits, &[], &seeds);
+    store.prepared_schemas(temper_playground::programs::prepared_schemas());
     let root = disk.root(0);
     store.adopt(root, USER).expect("adopt deployment root");
     let Event::Opened { last, pending, .. } = disk.event(&mut store) else { panic!("fixture store opened") };

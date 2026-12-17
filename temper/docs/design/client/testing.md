@@ -101,6 +101,13 @@ own tests:
   of the forge's family both ways, a change's panel's watch to the root
   with its scope, and its document encoded with the pull request's
   address on a GitHub forge, on a Forgejo and with no `web`.
+- **What the step fixtures build:** the view's, the TUI's and the shell
+  TUI's fixtures load each shell's English words once per process, for
+  their stock limits, and give each view its own copy (`view.md`, 1); a
+  test, and each row of a table, builds its own root and view, never its
+  words. A test of other limits loads the words those limits give. Each
+  test stays within the step guide, 40 ms
+  (`skein/docs/foundation/testing-strategy.md`, 8).
 
 ## 2. Welcome and account pages
 

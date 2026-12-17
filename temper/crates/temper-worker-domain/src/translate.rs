@@ -20,7 +20,9 @@ pub(crate) const SAVED: &[u8] = checkout::SAVED;
 
 /// The checkout's spec for a run's workspace: keyed by the workstream, the
 /// holding task's number in eight big-endian bytes; the same repositories, in
-/// the same order, each reached as its identity.
+/// the same order, each reached as its identity. A run's repositories may be
+/// copied from their bases; a job's spec says so by its kind
+/// ([`crate::jobs::checkout_spec`]).
 #[expect(clippy::manual_map, reason = "step code translates the optional item without Option::map")]
 pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Workspace) -> checkout::Spec {
     let wire::Workspace { rerun, repositories, documents, files, .. } = workspace;
@@ -53,6 +55,7 @@ pub(crate) fn spec(workstream: u64, task: u64, run: u64, workspace: wire::Worksp
         repositories: specs.into_boxed(),
         documents,
         files,
+        bases: true,
     }
 }
 

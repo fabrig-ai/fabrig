@@ -51,7 +51,7 @@ impl Channel {
             busy: Duration::from_millis(100),
         };
         let secret = b"reader-secret".as_slice();
-        let application = payload::application(&fixtures::wire_limits()).unwrap();
+        let application = payload::application(&fixtures::wire_limits(), &[]).unwrap();
         let engine = engine::Component::new(
             &limits,
             Box::new([engine::Worker {
@@ -61,18 +61,19 @@ impl Channel {
                 digest: Some(skein_lib::sha256::digest(secret)),
                 withdrawn: false,
             }]),
-            jig_protocol_worker_wire::spoken(),
+            jig_protocol_worker_wire::spoken(&[]),
             application,
+            &[],
         )
         .unwrap();
         let worker = worker::Component::new(
             &worker_limits,
-            jig_protocol_worker_wire::spoken(),
+            jig_protocol_worker_wire::spoken(&[]),
             worker::Credential {
                 opening: jig_protocol_worker_wire::Opening::Link,
                 name: b"reader".as_slice().into(),
                 secret: Secret::new(secret.into()),
-                application: payload::application(&v1::CEILINGS).unwrap(),
+                application: payload::application(&v1::CEILINGS, &[]).unwrap(),
             },
             7,
         )

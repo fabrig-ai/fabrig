@@ -2,6 +2,15 @@ use super::fixtures::{self, APPLICATION_VERSION, WORKER_A};
 use crate::opening::{Verdict, same};
 use jig_protocol_worker_wire as wire;
 use jig_protocol_worker_wire::Reason;
+use skein_codec::schema::{self, Schema};
+
+fn prepared_schemas() -> &'static [Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| {
+        let [worker, pieces, charter, transcript] = wire::TEXTS;
+        schema::prepare(&[worker, pieces, charter, transcript, fixtures::APPLICATION_TEXT])
+    })
+}
 
 fn refusal(verdict: Verdict) -> (Option<u32>, Reason, Box<[u8]>) {
     let Verdict::Refuse { worker, reason, text } = verdict else { panic!("refusal") };
@@ -10,16 +19,25 @@ fn refusal(verdict: Verdict) -> (Option<u32>, Reason, Box<[u8]>) {
 
 #[test]
 fn an_engine_rejects_a_root_of_an_unspoken_wire_or_missing_declaration() {
-    for (name, declaration) in [("unspoken", "Test"), ("test-worker-wire", "Missing")] {
-        let mut application = wire::Application::opaque(fixtures::application());
-        application
-            .roots
-            .push(wire::Root { carried: wire::Carried::Items, wire: name, declaration })
-            .expect("one root");
-        assert_eq!(
-            crate::Component::new(&fixtures::LIMITS, fixtures::workers(), wire::spoken(), application).err(),
-            Some(crate::Unusable::Application),
-        );
+    for prepared in [&[][..], prepared_schemas()] {
+        for (name, declaration) in [("unspoken", "Test"), ("test-worker-wire", "Missing")] {
+            let mut application = wire::Application::opaque(fixtures::application());
+            application
+                .roots
+                .push(wire::Root { carried: wire::Carried::Items, wire: name, declaration })
+                .expect("one root");
+            assert_eq!(
+                crate::Component::new(
+                    &fixtures::LIMITS,
+                    fixtures::workers(),
+                    wire::spoken(prepared),
+                    application,
+                    prepared
+                )
+                .err(),
+                Some(crate::Unusable::Application),
+            );
+        }
     }
 }
 
@@ -56,8 +74,9 @@ fn the_current_table_admits_numbers_and_in_process_workers() {
     let mut component = Component::new(
         &fixtures::LIMITS,
         Box::new([]),
-        wire::spoken(),
+        wire::spoken(&[]),
         wire::Application::opaque(fixtures::application()),
+        &[],
     )
     .expect("empty admission table");
     let first = fixtures::credential(WORKER_A, fixtures::SECRET_A, APPLICATION_VERSION);
@@ -90,8 +109,9 @@ fn worker_names_are_bounded_independently_of_channels() {
     let result = crate::Component::new(
         &limits,
         fixtures::workers(),
-        jig_protocol_worker_wire::spoken(),
+        jig_protocol_worker_wire::spoken(&[]),
         jig_protocol_worker_wire::Application::opaque(fixtures::application()),
+        &[],
     );
     assert_eq!(result.err(), Some(crate::Unusable::Workers));
 }
@@ -111,14 +131,23 @@ fn a_configured_worker_authenticates_with_its_secret() {
 fn written_entries_must_name_a_spoken_declaration_and_be_unique_at_a_layout() {
     use skein_lib::List;
     let good = wire::Written { wire: "test-worker-wire", declaration: "Test", layout: [5; 32] };
-    for (entries, accepted) in [
-        (List::from_boxed(Box::new([wire::Written { wire: "unspoken", ..good }])), false),
-        (List::from_boxed(Box::new([wire::Written { declaration: "Missing", ..good }])), false),
-        (List::from_boxed(Box::new([good, good])), false),
-        (List::from_boxed(Box::new([good, wire::Written { layout: [6; 32], ..good }])), true),
-    ] {
-        let application = wire::Application { written: entries, ..wire::Application::opaque(fixtures::application()) };
-        let result = crate::Component::new(&fixtures::LIMITS, fixtures::workers(), wire::spoken(), application);
-        assert_eq!(result.err(), if accepted { None } else { Some(crate::Unusable::Application) });
+    for prepared in [&[][..], prepared_schemas()] {
+        for (entries, accepted) in [
+            (List::from_boxed(Box::new([wire::Written { wire: "unspoken", ..good }])), false),
+            (List::from_boxed(Box::new([wire::Written { declaration: "Missing", ..good }])), false),
+            (List::from_boxed(Box::new([good, good])), false),
+            (List::from_boxed(Box::new([good, wire::Written { layout: [6; 32], ..good }])), true),
+        ] {
+            let application =
+                wire::Application { written: entries, ..wire::Application::opaque(fixtures::application()) };
+            let result = crate::Component::new(
+                &fixtures::LIMITS,
+                fixtures::workers(),
+                wire::spoken(prepared),
+                application,
+                prepared,
+            );
+            assert_eq!(result.err(), if accepted { None } else { Some(crate::Unusable::Application) });
+        }
     }
 }

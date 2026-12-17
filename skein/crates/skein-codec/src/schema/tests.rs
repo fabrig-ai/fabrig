@@ -5,6 +5,7 @@
 
 use super::{
     DeclIx, Expected, FieldIx, Held, MAX_DECLARATIONS, MAX_TEXT, SchemaError, Span, Type, TypeIx, Wrong, parse,
+    prepare, prepared,
 };
 
 use core::fmt::Write;
@@ -16,6 +17,22 @@ const NAMED: &[u8] = b"family f 1 record R { a: text 64 b: list 4 text 16 }";
 const NESTED: &[u8] = b"family f 1 record HTTPValue { x: option list 3 option bytes 32 y: secret 64 } enum E { none value: HTTPValue } versioned record Top { e: E }";
 const CHAIN: &str = "family f 1\nversioned record A { a: u16 b: bytes 3 }\nenum E { a: A, empty }\nrecord R { chain: list 2 option list 3 A e: E fixed: fixed 5 }";
 const SCALARS: &[u8] = b"family f 1 record R { a: u8 b: u16 c: u32 d: u64 e: bool f: duration g: fixed 7 h: bytes 9 i: secret 9 j: text 9 }";
+
+#[test]
+fn prepared_texts_keep_input_order_and_match_exact_bytes() {
+    const A: &str = "family f 1 record R { a: u8 }";
+    const B: &str = "family g 1 record S { b: u16 }";
+    const C: &str = "family h 1 record T { c: u32 }";
+    const CUT_SHORT: &str = "family f 1 record R {";
+    let schemas = prepare(&[A, B, A, CUT_SHORT, C]);
+    let [a, b, c] = schemas.as_ref() else { unreachable!("only the three valid distinct schemas are kept") };
+    for (schema, text) in [(a, A), (b, B), (c, C)] {
+        assert_eq!(schema.text(), text.as_bytes());
+        assert!(core::ptr::eq(prepared(&schemas, text.as_bytes()).expect("whole text is kept"), schema));
+    }
+    assert!(prepared(&schemas, b"family f 1 record R { a: u8 }\n").is_none());
+    assert!(prepared(&schemas, b"family f 1 record R { b: u8 }").is_none());
+}
 
 #[test]
 fn a_cloned_schema_preserves_its_tables_and_root_layout() {

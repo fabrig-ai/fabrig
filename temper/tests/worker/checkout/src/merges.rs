@@ -209,7 +209,7 @@ impl World {
                         assert!(terminal.replace(answer).is_none(), "one terminal per caller operation");
                     }
                     Request::Warmed { .. } | Request::Placed { .. } => panic!("merge stories run no base updates"),
-                    Request::PreMerge { .. } | Request::PreMergeNote { .. } => {
+                    Request::PreMerge { .. } | Request::PreMergeNote { .. } | Request::CopyFailed { .. } => {
                         panic!("ordinary prepares never probe a hook")
                     }
                     Request::Results { .. } | Request::ResultsEnd { .. } | Request::Cancel { .. } => {
@@ -314,6 +314,7 @@ impl World {
             | Request::Released { .. }
             | Request::PreMerge { .. }
             | Request::PreMergeNote { .. }
+            | Request::CopyFailed { .. }
             | Request::Warmed { .. }
             | Request::Placed { .. }
             | Request::Io { .. }
@@ -327,6 +328,7 @@ fn merge_spec(world: &World, case: Case) -> Spec {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -534,6 +536,7 @@ pub fn replaced_pin(case: PinCase) {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"merge".as_slice().into(),
         repositories: Box::new([repository]),
     };
@@ -637,6 +640,7 @@ pub fn resolution_conflict(pushed: bool) {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"resolution".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -851,6 +855,7 @@ fn resume_saved_work(world: &mut World, workspace: Token) {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"merge".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -896,6 +901,7 @@ pub fn retry_existing_change(movement: Option<bool>, ambiguous: bool) {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"retry".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -978,6 +984,7 @@ fn heads_spec(heads: &[u64]) -> Spec {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"heads".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -1146,6 +1153,7 @@ pub fn goal_later_run(case: Case) {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"goal".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,
@@ -1266,6 +1274,7 @@ fn design_spec(tip: u64) -> Spec {
         files: None,
         documents: None,
         rerun: None,
+        bases: false,
         key: b"design".as_slice().into(),
         repositories: Box::new([Repository {
             copy: false,

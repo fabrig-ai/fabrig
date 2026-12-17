@@ -136,17 +136,15 @@ impl ForgeStand {
         Self::with_setup_and_config(setups, config)
     }
 
-    /// Use the fake's configuration for a fixture that keeps a whole history.
-    #[must_use]
-    pub fn with_setup_and_config(setups: Box<[raw::Setup]>, mut config: fake::Config) -> ForgeStand {
+    fn setup_config(setups: &[raw::Setup], mut config: fake::Config) -> fake::Config {
         config.limits.repositories = u32::try_from(setups.len()).expect("bounded repositories");
         // The fake holds owner/repository as one name; callers can supply long
         // names to exercise the real root's independent field admission limits.
-        for setup in &setups {
+        for setup in setups {
             config.limits.name_bytes =
                 config.limits.name_bytes.max(u32::try_from(setup.name.len()).expect("fixture name"));
         }
-        for setup in &setups {
+        for setup in setups {
             // A story can seed a method and still push one additional file.
             let files = u32::try_from(setup.tree.len()).expect("bounded fixture tree");
             config.limits.files = config.limits.files.max(files.saturating_add(1));
@@ -157,6 +155,13 @@ impl ForgeStand {
         }
         config.latency_min = skein_lib::Duration::ZERO;
         config.latency_max = skein_lib::Duration::ZERO;
+        config
+    }
+
+    /// Use the fake's configuration for a fixture that keeps a whole history.
+    #[must_use]
+    pub fn with_setup_and_config(setups: Box<[raw::Setup]>, config: fake::Config) -> ForgeStand {
+        let config = Self::setup_config(&setups, config);
         let mut domain = fake::Domain::new(&config, 71);
         let mut names = std::collections::BTreeMap::new();
         for setup in setups {
@@ -172,14 +177,36 @@ impl ForgeStand {
             }
             assert!(names.insert(id, name).is_none());
         }
+        Self::over(domain, config, names, Wall::EPOCH)
+    }
+
+    /// Open a fixture's forge image under the same stand bounds as its laying.
+    pub fn from_image(
+        setups: &[raw::Setup],
+        config: fake::Config,
+        wall: Wall,
+        bytes: &[u8],
+    ) -> Result<ForgeStand, fake::image::Refusal> {
+        let config = Self::setup_config(setups, config);
+        let domain = fake::Domain::from_image(&config, bytes)?;
+        let names = setups.iter().map(|setup| (setup.id, setup.name.clone())).collect();
+        Ok(Self::over(domain, config, names, wall))
+    }
+
+    fn over(
+        domain: fake::Domain,
+        config: fake::Config,
+        repositories: std::collections::BTreeMap<u32, Box<[u8]>>,
+        wall: Wall,
+    ) -> ForgeStand {
         ForgeStand {
             forge: 1,
             domain,
-            env: Env { now: Time::ZERO, wall: Wall::EPOCH, limits: config },
+            env: Env { now: Time::ZERO, wall, limits: config },
             out: Queue::uncapped(),
             pending: std::collections::BTreeMap::new(),
             limits: crate::fixtures::forge_limits().forge.client,
-            repositories: names,
+            repositories,
             hooks: false,
             calls: 0,
             writes: 0,

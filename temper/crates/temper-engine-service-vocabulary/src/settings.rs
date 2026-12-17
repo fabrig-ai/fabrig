@@ -102,6 +102,8 @@ pub struct Setup {
 pub struct Engine {
     /// The composing binary's build name, not read from the deployment document.
     pub build: &'static str,
+    /// The composing binary's parsed texts, not read from the deployment document.
+    pub schemas: &'static [skein_codec::schema::Schema],
     pub landing_held: bool,
     /// Checked receiving agent reply allowance; none when no local agent is configured.
     pub host_reply_bytes: Option<u32>,
