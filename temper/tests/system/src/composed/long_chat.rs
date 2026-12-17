@@ -31,6 +31,16 @@ fn window_config(seed: u64) -> engine::Config {
     config
 }
 
+fn reply() -> Vec<u8> {
+    vec![b'x'; 48 * 1024]
+}
+
+fn recovery_script() -> super::Script {
+    let mut script = text_script(ANSWER);
+    script.cue = INSTRUCTIONS.into();
+    script
+}
+
 fn limits(limits: &mut engine::Limits) {
     limits.journal.transcript_bytes = HISTORY_BYTES;
     limits.journal.run_bytes = 8192;
@@ -47,25 +57,45 @@ impl World {
     /// Mode 0 bounds engine resume bytes, 1 bounds worker decoding, and 2
     /// bounds Smith history admission after restarting both roots.
     pub fn recover_long_chat(mode: u8) {
-        // Repeated real activations retain over a MiB of valid turns: the
-        // system tier joins history decoding, worker classification and recovery.
-        let reply = vec![b'x'; 48 * 1024];
+        let reply = reply();
         let mut world = Self::long_chat(mode, &reply);
-        world.run();
+        world.replay_long_chat(&reply);
+        world.recover_description(mode);
+    }
+
+    /// Modes 1 and 2 build their history on one configuration: the exchanges
+    /// run once, and mode 2 recovers from a copy of the world made before mode 1's recovery.
+    pub fn recover_long_chat_pair() {
+        let reply = reply();
+        let mut world = Self::long_chat(1, &reply);
+        world.replay_long_chat(&reply);
+        let mut copy = world.restarted_copy(&reply);
+        copy.assert_long_chat();
+        world.recover_description(1);
+        copy.recover_description(2);
+    }
+
+    /// Repeated real activations retain over a MiB of valid turns: the
+    /// system tier joins history decoding, worker classification and recovery.
+    fn replay_long_chat(&mut self, reply: &[u8]) {
+        self.run();
         for number in 1..EXCHANGES {
-            let proposal = world.pending_configuration();
-            world.lanes[0].process.resume(exchange(&world.restart_config, &reply, u32::from(number) + 1));
-            world.act(
+            let proposal = self.pending_configuration();
+            self.lanes[0].process.resume(exchange(&self.restart_config, reply, u32::from(number) + 1));
+            self.act(
                 parties::Ask::Decision { proposer: parties::Proposer::Task(1), proposal, accept: true },
                 [number; 16],
             );
-            world.run();
+            self.run();
         }
-        let bytes: usize = world.store.rows.values().filter_map(transcript_bytes).sum();
+        self.assert_long_chat();
+    }
+
+    fn assert_long_chat(&self) {
+        let bytes: usize = self.store.rows.values().filter_map(transcript_bytes).sum();
         assert!(bytes > 1_053_156, "valid saved turns cross the observed correlation: {bytes}");
-        assert_eq!(world.observed.assignments, usize::from(EXCHANGES));
-        assert_eq!(world.long_task().tries(), tasks::Tries::NONE, "these claims are not lost");
-        world.recover_description(mode);
+        assert_eq!(self.observed.assignments, usize::from(EXCHANGES));
+        assert_eq!(self.long_task().tries(), tasks::Tries::NONE, "these claims are not lost");
     }
 
     fn long_chat(mode: u8, reply: &[u8]) -> Self {
@@ -91,19 +121,45 @@ impl World {
         world
     }
 
+    /// The world as it stands once both roots restart from this one's committed history.
+    /// The root and the worker are no part of the copy: neither can be cloned, and a restart
+    /// builds both anew. The copy keeps what outlives a restart: the durable store, the
+    /// clocks, the person and what the world has seen, with the parked process resumed to
+    /// the recovery's script. Mode 2 is the recovery that restarts, so it recovers from this.
+    fn restarted_copy(&self, reply: &[u8]) -> Self {
+        assert!(self.store.idle(), "copy between committed activations");
+        assert!(self.finding.is_none() && self.replay.is_none() && self.walk.is_none());
+        let mut copy = Self::long_chat(2, reply);
+        copy.store = self.store.fork();
+        copy.env.now = self.env.now;
+        copy.env.wall = self.env.wall;
+        copy.iteration = self.iteration;
+        copy.checks = self.checks.clone();
+        copy.ends = self.ends.clone();
+        copy.party = self.party.clone();
+        copy.observed = self.observed.clone();
+        copy.adoption = self.adoption;
+        let (lane, own) = (&self.lanes[0], &mut copy.lanes[0]);
+        own.worker_env.now = lane.worker_env.now;
+        own.worker_env.wall = lane.worker_env.wall;
+        own.disk = lane.disk.clone();
+        own.assignment.clone_from(&lane.assignment);
+        own.process = lane.process.resumed(recovery_script());
+        own.process.history_messages = Some(8);
+        copy.restart_long_chat();
+        copy
+    }
+
     fn recover_description(&mut self, mode: u8) {
         match mode {
-            0 => {}
+            // Mode 2's copy restarted and resumed when it was made (`restarted_copy`).
+            0 | 2 => {}
             1 => self.lanes[0].worker_env.limits.agent.transcript_bytes = 32768,
-            2 => {
-                self.restart_long_chat();
-                self.lanes[0].process.history_messages = Some(8);
-            }
             _ => panic!("unknown history boundary"),
         }
-        let mut script = text_script(ANSWER);
-        script.cue = INSTRUCTIONS.into();
-        self.lanes[0].process.resume(script);
+        if mode != 2 {
+            self.lanes[0].process.resume(recovery_script());
+        }
         self.act(parties::Ask::Say { task: parties::Task::Last, words: DESCRIPTION.into(), release: None }, [80; 16]);
         for _ in 0..20000 {
             self.tick();

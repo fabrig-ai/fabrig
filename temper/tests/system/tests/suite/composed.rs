@@ -767,9 +767,9 @@ fn assert_unfinished_reads(agent: &smith_agent_world::World<temper_system_world:
 
 #[test]
 fn a_long_chat_recovers_from_unusable_resume_history() {
-    for mode in [0, 1, 2] {
-        World::recover_long_chat(mode);
-    }
+    World::recover_long_chat(0);
+    // Modes 1 and 2 share one history; mode 2 recovers from a copy of the world.
+    World::recover_long_chat_pair();
 }
 
 #[test]

@@ -39,7 +39,7 @@ struct Moment {
     step: u64,
 }
 
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 struct Named {
     task: u64,
     expect: Expect,
@@ -49,7 +49,7 @@ struct Named {
 }
 
 /// Reads only committed rows, the clock and the driver's readiness observation.
-#[derive(Hash, Debug)]
+#[derive(Clone, Hash, Debug)]
 pub struct Ends {
     seed: u64,
     opening: Bound,
