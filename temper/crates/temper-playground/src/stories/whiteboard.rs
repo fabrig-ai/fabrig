@@ -3,7 +3,7 @@ use crate::{Fakes, Links, Start, documents, stories, story};
 use core::net::SocketAddr;
 use serde_json::{Value, json};
 use skein_lib::Wall;
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::OnceLock};
 use temper_fake::{
     forge, llm,
     whiteboard::{self, Screenplay},
@@ -11,9 +11,16 @@ use temper_fake::{
 
 const KEY_FILE: &str = "/setup/llm.key";
 
+/// The checked screenplay, expanded once per process: it is a constant, and each start, reseed and
+/// restart of a numbered forge reads it again.
+pub(crate) fn screenplay() -> &'static Screenplay {
+    static SCREENPLAY: OnceLock<Screenplay> = OnceLock::new();
+    SCREENPLAY.get_or_init(|| whiteboard::load().expect("checked Whiteboard screenplay"))
+}
+
 pub(super) fn configuration(bytes: &[u8]) -> documents::Configuration {
-    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
-    let (deployment, _) = configure(bytes, &screenplay);
+    let screenplay = screenplay();
+    let (deployment, _) = configure(bytes, screenplay);
     deployment
 }
 
@@ -51,12 +58,12 @@ fn configure(bytes: &[u8], screenplay: &Screenplay) -> (documents::Configuration
 }
 
 pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) -> Start {
-    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
-    let (mut deployment, llm) = configure(bytes, &screenplay);
+    let screenplay = screenplay();
+    let (mut deployment, llm) = configure(bytes, screenplay);
     deployment.forge = address;
     let path = story::handover_path(&deployment, screenplay.story());
     let admin_token = [b"/setup/".as_slice(), &path].concat();
-    let (transport, peer) = forge_peer(&deployment, &screenplay, &admin_token, seed, None);
+    let (transport, peer) = forge_peer(&deployment, screenplay, &admin_token, seed, None);
     let seeds = documents::seeds(seed);
     // One model connection per agent, beside the engine's catalogue and Ask calls.
     let model_connections = deployment.limits.checkout.workspaces.checked_add(2).expect("Whiteboard model connections");
@@ -70,8 +77,8 @@ pub(super) fn start(bytes: &[u8], seed: u64, wall: Wall, address: SocketAddr) ->
 #[must_use]
 pub fn restart_forge(handover: &[u8]) -> skein_fake_peers::forge::Peer {
     let parameters = crate::programs::parameters();
-    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
-    forge_peer(&parameters.deployment, &screenplay, handover, parameters.seed, Some(parameters.forge)).1
+    let screenplay = screenplay();
+    forge_peer(&parameters.deployment, screenplay, handover, parameters.seed, Some(parameters.forge)).1
 }
 
 fn forge_peer(
@@ -114,7 +121,7 @@ fn forge_peer(
 
 /// A new start gets the same repository seed, not the previous project's history.
 pub(crate) fn reseed(parameters: &crate::programs::Parameters, forge: &mut skein_fake_peers::forge::Forge) {
-    let screenplay = whiteboard::load().expect("checked Whiteboard screenplay");
+    let screenplay = screenplay();
     let address = parameters.deployment.forge;
     let document = screenplay.forge(address, b"/setup/admin_token").expect("checked Whiteboard forge");
     *forge = document.seed_with_limits(documents::seeds(parameters.seed).forge, forge.config.limits).0;

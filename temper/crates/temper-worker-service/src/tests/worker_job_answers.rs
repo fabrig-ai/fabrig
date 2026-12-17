@@ -264,6 +264,7 @@ fn merge_worker_with_details() -> (Worker, fixtures::worker_peers::LinkPeer) {
             agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        fixtures::schemas(),
     )
     .expect("worker settings fit");
     for _ in 0_u16..1000 {

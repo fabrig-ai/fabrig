@@ -7,6 +7,7 @@ fn stories_through_cut_streams_answer_each_call_once() {
     let faults = Faults { reset: 20, drop: 20, server_error: 20 };
     for seed in 0..16 {
         let mut world = Protocol::cutting(seed, 100, faults);
+        world.watch_token();
         world.adopt();
         world.event(top::Event::Project { entry: 1, repository: REPO, view: fixtures::goal_view() });
         world.event(top::Event::Committed { entry: 1 });

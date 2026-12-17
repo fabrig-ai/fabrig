@@ -100,7 +100,7 @@ pub fn checked_start(
         None,
         &input.jig,
         &input.own,
-        super::link_setup::prepared_schemas(),
+        temper_worker_service_fixtures::schemas(),
     )?;
     Ok(checked)
 }
@@ -388,7 +388,7 @@ pub fn start_with(
         None,
         &document.jig,
         &document.own,
-        super::link_setup::prepared_schemas(),
+        temper_worker_service_fixtures::schemas(),
     )?;
     crate::startup::from_checked(checked, files, Some(agent), seeds, accounts, Some(runtime), None, None, Box::new([]))
 }

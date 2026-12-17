@@ -131,6 +131,9 @@ pub struct Settings {
     pub races: u32,
     /// Whether the scripted parent retains drained facts; false drains without a sink.
     pub drain_facts: bool,
+    /// Whether the world renders its replay trace, each request and event as text. A world
+    /// whose caller never reads [`World::trace`] sets false and pays for none of it.
+    pub trace: bool,
 }
 
 impl Settings {
@@ -160,6 +163,7 @@ impl Settings {
             cancel_at: None,
             races: 0,
             drain_facts: true,
+            trace: true,
         }
     }
 }
@@ -1051,7 +1055,9 @@ impl<B: Backend> World<B> {
                 self.record_entrance(crate::orders::Entrance::Fire, mark);
             }
             while let Some(request) = self.stage.out.pop() {
-                self.trace.log(self.now, format_args!("agent -> {:?}", trace::Outgoing(&request)));
+                if self.settings.trace {
+                    self.trace.log(self.now, format_args!("agent -> {:?}", trace::Outgoing(&request)));
+                }
                 self.request(request);
             }
             let lower_immediate = self.advance_provider();
@@ -1106,6 +1112,9 @@ impl<B: Backend> World<B> {
     }
 
     fn log_event(&mut self, event: &mut Event) {
+        if !self.settings.trace {
+            return;
+        }
         let saved =
             if let Event::Start(smith_domain::Start { transcript, .. }) = event { transcript.clone() } else { None };
         let mut lengths = Vec::new();

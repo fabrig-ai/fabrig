@@ -54,7 +54,7 @@ pub(in crate::tests) fn call(number: u64, tool: &[u8], input: &[u8], failed: boo
 pub(in crate::tests) fn turn(blocks: &[c::Block]) -> c::DecodedActivityLine {
     let mut turn = jig_client_protocol_link::translate::pages::activity_page(
         jig_client_test_records::decoded_activity_record(),
-        &link(),
+        link(),
     )
     .unwrap()
     .rows
@@ -105,12 +105,13 @@ pub(in crate::tests) fn chat_event_under(root: &mut Domain, event: Event, limits
     d::step(root, &Env { now: Time::ZERO, wall: f::NOW, limits: *limits }, event, &mut out);
     out
 }
-fn link() -> jig_client_protocol_link::Limits {
-    jig_client_protocol_link::Limits::new(chat_limits().client.domain, 8).unwrap()
+fn link() -> &'static jig_client_protocol_link::Limits {
+    static LINK: std::sync::OnceLock<jig_client_protocol_link::Limits> = std::sync::OnceLock::new();
+    LINK.get_or_init(|| jig_client_protocol_link::Limits::new(chat_limits().client.domain, 8).unwrap())
 }
 pub(in crate::tests) fn task() -> c::Task {
     let mut task =
-        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link()).unwrap();
+        jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), link()).unwrap();
     task.project = 1;
     task.chip.task = TASK;
     task.chip.title = c::DocumentText::complete(text(REQUEST));
@@ -492,7 +493,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
     }
     run.call.clone_from(&input.current);
     run.background.clone_from(&input.background);
-    let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
+    let run = jig_client_protocol_link::translate::live::run_state(run, link()).unwrap();
     let mut activity_answered = false;
     let mut watches = Watches {
         activity: None,
@@ -514,7 +515,7 @@ pub(in crate::tests) fn root_watching(input: &Input, limits: &d::Limits) -> (Dom
             } if input.proposal => {
                 let mut proposal = jig_client_protocol_link::translate::objects::proposal(
                     jig_client_test_records::pending_proposal_record(),
-                    &link(),
+                    link(),
                 )
                 .unwrap();
                 proposal.project = 1;
@@ -934,7 +935,7 @@ pub(in crate::tests) fn run_state_event(
     run.attempt = Some(ATTEMPT);
     run.committed_turn = 0;
     run.call = call;
-    let run = jig_client_protocol_link::translate::live::run_state(run, &link()).unwrap();
+    let run = jig_client_protocol_link::translate::live::run_state(run, link()).unwrap();
     Event::Client {
         event: jig_client::Event::Up {
             up: jig_client::Up::Watched {
@@ -946,7 +947,7 @@ pub(in crate::tests) fn run_state_event(
 }
 
 pub(in crate::tests) fn streamed_text(watch: skein_lib::Token, writing: jig_client_protocol_wire::RunText) -> Event {
-    let text = jig_client_protocol_link::translate::live::run_text(writing, &link()).unwrap();
+    let text = jig_client_protocol_link::translate::live::run_text(writing, link()).unwrap();
     Event::Client {
         event: jig_client::Event::Up {
             up: jig_client::Up::Watched { watch, event: c::WatchEvent::Delivered(c::Delivery::Run(Box::new(text))) },

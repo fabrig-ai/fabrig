@@ -184,8 +184,7 @@ fn a_box_takes_payload_from_the_agents_setting_over_the_limit_floor() {
         );
         pinned["programs"] =
             serde_json::json!({"claude_code":{"path":"/fixture/claude","directory":"/fixture/programs"}});
-        let agent =
-            fixtures::parsed_agent(smith_agent_shell::config::parse(&serde_json::to_vec(&pinned).unwrap()).unwrap());
+        let agent = fixtures::parsed_agent(temper_agent_fixtures::parse_agent(&serde_json::to_vec(&pinned).unwrap()));
         let checked = startup::checked_start_with_worker(
             &document,
             &directories,

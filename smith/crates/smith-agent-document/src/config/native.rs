@@ -207,6 +207,50 @@ pub(super) fn endpoint_trust(
     trust_sources(&sources, errors, roots)
 }
 
+/// Trust already loaded in one resolution, by what named it: endpoints that name the same trust share its roots,
+/// and the machine's bundle is read and decoded once for them.
+#[derive(Default)]
+pub(super) struct Loaded {
+    #[cfg(unix)]
+    configs: Vec<(Named, tls::Config)>,
+}
+
+#[cfg(unix)]
+type Named = (Option<String>, Option<(bool, Vec<String>, Vec<String>)>);
+
+impl Loaded {
+    #[cfg(unix)]
+    pub(super) fn endpoint_trust(
+        &mut self,
+        der: Option<&str>,
+        document: Option<&TrustDocument>,
+        errors: &mut dyn Write,
+        roots: &mut RootReader<'_>,
+    ) -> Result<tls::Config, ConfigurationRefusal> {
+        let named: Named = (
+            der.map(str::to_owned),
+            document.map(|document| (document.system, document.der.clone(), document.pem.clone())),
+        );
+        if let Some((_, config)) = self.configs.iter().find(|(loaded, _)| *loaded == named) {
+            return Ok(config.clone());
+        }
+        let config = endpoint_trust(der, document, errors, roots)?;
+        self.configs.push((named, config.clone()));
+        Ok(config)
+    }
+
+    #[cfg(not(unix))]
+    #[expect(clippy::unused_self, reason = "a shell without native trust loads none to share")]
+    pub(super) fn endpoint_trust(
+        &mut self,
+        der: Option<&str>,
+        document: Option<&TrustDocument>,
+        errors: &mut dyn Write,
+    ) -> Result<skein_tls::Config, ConfigurationRefusal> {
+        endpoint_trust(der, document, errors)
+    }
+}
+
 #[cfg(not(unix))]
 pub(super) fn endpoint_trust(
     _der: Option<&str>,

@@ -807,7 +807,7 @@ fn in_group(item: &c::ReviewItem, index: usize, reading: &Reading, follows: bool
         }
         let mut enforced = proposed.clone();
         enforced.instructions = now.instructions.clone();
-        enforced.documents = now.documents.clone();
+        enforced.documents.clone_from(&now.documents);
         return &enforced != now;
     }
     // Adding, removing or an unavailable value needs both aspects reviewed.

@@ -223,8 +223,8 @@ fn draft(before: &c::Authority, original: &c::Authority, left: u64, case: u8) ->
         1 => draft.spend += left + 1,
         2 => draft.spend = 80,
         3 => draft.deadline = None,
-        4 => draft.grants = original.grants.clone(),
-        5 => draft.delegation.kinds = original.delegation.kinds.clone(),
+        4 => draft.grants.clone_from(&original.grants),
+        5 => draft.delegation.kinds.clone_from(&original.delegation.kinds),
         6 => {
             draft.tools = 0;
             draft.grants = List::with_capacity(0);

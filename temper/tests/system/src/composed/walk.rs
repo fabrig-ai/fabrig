@@ -151,7 +151,7 @@ wakes = ["words", "questions", "results"]
             window: documents::Window { rows: 32, after: None },
         }));
         for _ in 0..super::STEPS {
-            self.tick();
+            self.wait_tick();
             let walk = self.walk.as_mut().expect("recorded walk");
             if walk.tree_closed {
                 walk.tree_closed = false;

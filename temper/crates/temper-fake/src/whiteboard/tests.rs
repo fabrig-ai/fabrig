@@ -6,8 +6,9 @@
     reason = "ordinary test notation and owned JSON assertions"
 )]
 #![expect(clippy::default_numeric_fallback, reason = "tool input JSON numbers are not Rust arithmetic units")]
-use super::{Screenplay, WHITEBOARD, expand, load};
+use super::{SCRIPT_COUNT, Screenplay, WHITEBOARD, expand, load};
 use crate::{forge, llm};
+use jig_protocol_config::Path;
 use serde_json::{Value, json};
 use skein_fake_forge_domain::{self as fake, api as f};
 use skein_fake_llm_domain::{self as model, api as m};
@@ -21,6 +22,14 @@ const REPO: &[u8] = b"playground/whiteboard";
 const MAIN: &[u8] = b"main";
 const FORGE_SEED: u64 = 13;
 const CONFIG: &[u8] = br#"{"listen":{"socket":"127.0.0.1:0"},"key":"/whiteboard/model-key","tls":null,"models":[{"name":"demo","window":1048576,"output":8192}],"cued":[],"asked":[],"otherwise":[],"pace":{"reply_ms":1200}}"#;
+
+#[test]
+fn the_scripts_a_screenplay_keeps_are_what_decoding_its_text_gives() {
+    let story = load().expect("Whiteboard");
+    let again = llm::embedded_scripts(story.scripts(), &Path::root().member(b"again"), SCRIPT_COUNT).expect("scripts");
+    // The scripts, their input rules and their pace: all that admitting the text decoded.
+    assert_eq!(format!("{:?}", story.decode_scripts()), format!("{:?}", again));
+}
 
 pub(super) fn document(story: &Screenplay) -> llm::Document {
     llm::Document::decode_with_scripts(CONFIG, Some(story.scripts())).expect("browser document").with_strict(true)

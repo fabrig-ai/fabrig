@@ -98,6 +98,13 @@ impl Fixture {
         found
     }
 
+    fn inspect_kept(&self, kept: &mut temper_worker_inspect::Disk) -> Inspection {
+        let mut found = temper_worker_inspect::inspection();
+        temper_worker_inspect::inspect_checkout(&self.domain, &self.env.limits, &mut found);
+        temper_worker_inspect::inspect_disk_kept(kept, &self.domain, &self.env.limits, &self.disk, &mut found);
+        found
+    }
+
     fn moment(&self) -> Moment {
         Moment { seed: 17, at: self.env.now, iteration: 4 }
     }
@@ -338,4 +345,42 @@ fn scratch_finds_a_repository_without_a_cached_workspace() {
         assert!(finding.contains("the workspace's release, or its slot's next taking"), "{finding}");
         f.disk.remove(&path);
     }
+}
+
+#[test]
+fn a_kept_disk_inspects_as_a_fresh_one_while_the_disk_changes() {
+    let mut f = Fixture::new(1);
+    let mut kept = temper_worker_inspect::Disk::default();
+    let agree = |f: &Fixture, kept: &mut temper_worker_inspect::Disk, step: &str| {
+        let (fresh, again) = (f.inspect(), f.inspect_kept(kept));
+        for name in ["per-run scratch", "Git stores' packs", "git's locks"] {
+            assert_eq!(table(&fresh, name), table(&again, name), "{step}: {name}");
+        }
+    };
+    agree(&f, &mut kept, "an empty disk");
+    f.prepare(b"first");
+    f.settle();
+    agree(&f, &mut kept, "a prepared workspace");
+    let workspace = f.domain.held().iter().next().expect("hold").1.workspace().expect("workspace hold");
+    let store = f.domain.stores().iter().next().expect("store").1.token();
+    let index = [layout::path(workspace, b"app"), b"/.git/index.lock".to_vec()].concat();
+    let reference =
+        [layout::store_path(store), format!("/refs/temper/{}/fetched.lock", workspace.raw()).into_bytes()].concat();
+    f.disk.write(&index, b"lock");
+    agree(&f, &mut kept, "a workspace lock");
+    // A path replaced by another leaves the files as many as they were.
+    f.disk.remove(&index);
+    f.disk.write(&reference, b"lock");
+    agree(&f, &mut kept, "a store lock instead");
+    f.disk.write(&reference, b"held longer");
+    agree(&f, &mut kept, "the same paths with other contents");
+    f.disk.write(&index, b"lock");
+    for n in 0..76 {
+        f.disk.write(&[layout::store_path(store), format!("/objects/pack/pack-{n}.pack").into_bytes()].concat(), b"p");
+    }
+    agree(&f, &mut kept, "packs past the packing count");
+    f.disk.remove(&reference);
+    f.prepare(b"second");
+    f.settle();
+    agree(&f, &mut kept, "another workspace");
 }

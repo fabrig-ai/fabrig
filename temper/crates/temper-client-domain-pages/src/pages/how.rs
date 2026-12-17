@@ -111,7 +111,7 @@ pub fn facts(root: &dyn Root, project: u32) -> Facts {
                 State::Loading => Read::Reading,
                 State::Ended => Read::Ended,
                 State::Shown(panel) => {
-                    path_rules = panel.rules.rows.clone();
+                    path_rules.clone_from(&panel.rules.rows);
                     classes = pages.address() == &(Address::Settings { project }) && ways.classes().is_some();
                     Read::Shown
                 }

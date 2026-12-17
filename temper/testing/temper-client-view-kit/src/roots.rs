@@ -1310,7 +1310,7 @@ pub fn playground_kept_root() -> temper_client_domain::Domain {
     let mut doc = temper_client_domain::pages::accounts::document(root.client()).unwrap().clone();
     let mut rows = List::with_capacity(2);
     let mut other = doc.accounts.get(1).unwrap().clone();
-    other.sources = doc.accounts.get(0).unwrap().sources.clone();
+    other.sources.clone_from(&doc.accounts.get(0).unwrap().sources);
     other.sources.get_mut(0).unwrap().kind = c::AccountKind::Key;
     rows.push(other).unwrap();
     rows.push(doc.accounts.get(0).unwrap().clone()).unwrap();

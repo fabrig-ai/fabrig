@@ -67,8 +67,13 @@ pub(crate) fn check_over_for(
         Checked { limits: setup_limits, fetch_bytes, setup: temper_forge_setup::Setup { entries: Box::new([]) } };
     let mut problems = temper_service::startup::Problems::empty();
     let facts = temper_fake::demo::Facts { llm: &named.llm, listeners: &listeners, directories };
-    let demo = temper_fake::demo::read_for(&facts, screenplay)
-        .map_err(|why| String::from_utf8_lossy(&why.line()).into_owned())?;
+    let documents = match screenplay {
+        temper_fake::demo::Playground::Whiteboard => {
+            temper_fake::demo::Documents::Whiteboard(crate::scripted::whiteboard().map_err(|why| line(&why))?)
+        }
+        temper_fake::demo::Playground::Widget => temper_fake::demo::Documents::Widget,
+    };
+    let demo = temper_fake::demo::read_with(&facts, documents).map_err(|why| line(&why))?;
     if let Some(demo) = &demo {
         temper_service::startup::redirect_ports(
             &named.redirects,
@@ -98,6 +103,10 @@ pub fn check(bytes: &[u8], directories: &config::Directories) -> Result<Deployme
         Box::new([temper_service::stock::scripted(crate::scripted::PREFERRED)]),
     );
     check_with(bytes, directories, &given)
+}
+
+fn line(why: &temper_fake::Refusal) -> String {
+    String::from_utf8_lossy(&why.line()).into_owned()
 }
 
 fn box_limits(overrides: &[(Box<[u8]>, u64)]) -> Result<temper_box_machine::limits::Limits, String> {

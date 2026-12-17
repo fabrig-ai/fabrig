@@ -67,7 +67,9 @@ fn a_worker_alone_with_the_owned_examples_worker_fits_one_ring() {
         part.limits,
     );
     supplied.files = part.files;
-    let service = crate::startup::worker_alone(supplied, &files, &agent, fixtures::worker_runtime(), 7, &[]).unwrap();
+    let service =
+        crate::startup::worker_alone(supplied, &files, &agent, fixtures::worker_runtime(), 7, fixtures::schemas())
+            .unwrap();
     assert!(service.operations() <= IORING_MAX_ENTRIES);
     assert_eq!(service.operations(), operations, "the start's check and the ring agree");
 }
@@ -86,7 +88,7 @@ fn a_worker_alone_applies_its_names_without_engine_range_checks() {
         &fixtures::startup_agent(),
         fixtures::worker_runtime(),
         7,
-        &[],
+        fixtures::schemas(),
     )
     .unwrap();
     assert_eq!(service.worker.env.limits.checkout.conflicts, 7);

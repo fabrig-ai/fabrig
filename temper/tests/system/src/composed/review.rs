@@ -177,7 +177,7 @@ impl World {
     /// Drive to a review assignment, or a terminal change hold/landing.
     pub fn until_review_or_terminal(&mut self, after: u64) {
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if self.lanes[0].assignment.as_ref().is_some_and(|assignment| {
                 assignment.task > after && matches!(assignment.run.contract, tasks::Contract::Verdict { .. })
             }) {

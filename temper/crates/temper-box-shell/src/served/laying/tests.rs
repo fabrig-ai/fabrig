@@ -25,7 +25,7 @@ fn widget_laying_seeds_the_repository_its_serve_asks_for() {
 
 fn laid(place: &path::Path) -> (Domain, Config, Laid) {
     let (mut domain, limits) = seed(place, machine(), Playground::Whiteboard).expect("stock fake's domain");
-    let screenplay = temper_fake::whiteboard::load().expect("Whiteboard");
+    let screenplay = crate::scripted::whiteboard().expect("Whiteboard");
     let main = domain.branch(REPOSITORY, b"main");
     let deployment = Counters::bootstrap([1; 16], Budgets::Off).deployment();
     let numbers = laying::number(screenplay.arrival(), &deployment);

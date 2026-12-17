@@ -4,6 +4,10 @@ use alloc::boxed::Box;
 
 pub const DIALECT: u32 = 3;
 use jig_domain_link::{Bounds, EndpointBound};
+/// The largest frame the fixture agent's host sends: its start frame and the 8-byte header. Measuring it
+/// walks every message kind's bound, as much as a worker's whole construction, so it is a constant here
+/// and a test holds it (`the_fixture_agents_output_bound_is_the_hosts_largest_frame`).
+pub const AGENT_OUTPUT_BYTES: u32 = 1_048_584;
 #[expect(clippy::unwrap_used, reason = "the fixture constructs a single named endpoint and its bounds")]
 #[must_use]
 pub fn agent(run_limits: smith_domain_run::Limits) -> settings::Agent {
@@ -73,7 +77,7 @@ pub fn agent(run_limits: smith_domain_run::Limits) -> settings::Agent {
         start_bytes: 1_048_576,
         calls: 1,
     };
-    limits.channel.output_bytes = smith_host_protocol::output_bytes(&limits).expect("host frames");
+    limits.channel.output_bytes = AGENT_OUTPUT_BYTES;
     settings::Agent {
         run_limits,
         tool_payload: 2048,

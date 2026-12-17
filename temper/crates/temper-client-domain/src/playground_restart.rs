@@ -118,7 +118,7 @@ impl Domain {
         let Intent::Replacement { party: Some(party), stage: Stage::SigningIn } = self.playground_restart.intent else {
             return;
         };
-        if self.client.link().state == Link::Live && same_person(self, party) {
+        if self.client.link_state() == Link::Live && same_person(self, party) {
             self.playground_restart.set(Intent::Replacement { party: Some(party), stage: Stage::ReadyToStart });
             progress(self, env, out);
         }
@@ -133,7 +133,7 @@ pub(crate) fn parked(root: &Domain) -> bool {
 }
 
 pub(crate) fn begin(root: &mut Domain, env: &Env<Limits>, party: u64, old: u32, out: &mut Queue<Request>) {
-    if root.client.link().state != Link::Live || !same_person(root, party) || root.pages.launchpad_enabled() {
+    if root.client.link_state() != Link::Live || !same_person(root, party) || root.pages.launchpad_enabled() {
         return;
     }
     let intent = Intent::Hosted { party, old, stage: Stage::Ending };
@@ -159,7 +159,7 @@ pub(crate) fn retry(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Reques
         Intent::Hosted { party, .. } | Intent::Replacement { party: Some(party), .. } => party,
         Intent::Idle | Intent::Replacement { party: None, .. } => return,
     };
-    if root.client.link().state != Link::Live || !same_person(root, party) {
+    if root.client.link_state() != Link::Live || !same_person(root, party) {
         return;
     }
     if intent.stage() == Some(Stage::EndFailed) {
@@ -232,7 +232,7 @@ pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
             return;
         }
     };
-    if root.client.link().state != Link::Live || !same_person(root, party) {
+    if root.client.link_state() != Link::Live || !same_person(root, party) {
         return;
     }
     match stage {

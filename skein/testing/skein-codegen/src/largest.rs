@@ -69,16 +69,38 @@ pub fn largest(schema: &Schema, declaration: &str, limits: &[u32]) -> Result<Vec
 /// Returns an error for an unknown declaration, a wrong number of limits, or a
 /// limit above its schema ceiling. The schema must have been validated by [`crate::parse`].
 pub fn largest_variants(schema: &Schema, declaration: &str, limits: &[u32]) -> Result<Vec<Vec<u8>>, Error> {
-    let context = Context::new(schema);
-    let mut builder = Builder::new(&context, declaration, limits)?;
-    match context.declaration(declaration) {
-        Declaration::Record(record) => Ok(vec![builder.record(record)]),
-        Declaration::Enum(enumeration) => Ok(enumeration
-            .variants
-            .iter()
-            .enumerate()
-            .map(|(index, variant)| builder.variant(index, variant))
-            .collect()),
+    Largest::new(schema).variants(declaration, limits)
+}
+
+/// A schema's analysis made once, for the largest encodings of many of its roots.
+/// [`largest_variants`] analyses its schema anew at each call.
+#[derive(Debug)]
+pub struct Largest<'a> {
+    context: Context<'a>,
+}
+
+impl<'a> Largest<'a> {
+    /// Analyse a schema validated by [`crate::parse`].
+    #[must_use]
+    pub fn new(schema: &'a Schema) -> Self {
+        Self { context: Context::new(schema) }
+    }
+
+    /// [`largest_variants`] of this schema's declaration.
+    ///
+    /// # Errors
+    /// The same as [`largest_variants`].
+    pub fn variants(&self, declaration: &str, limits: &[u32]) -> Result<Vec<Vec<u8>>, Error> {
+        let mut builder = Builder::new(&self.context, declaration, limits)?;
+        match self.context.declaration(declaration) {
+            Declaration::Record(record) => Ok(vec![builder.record(record)]),
+            Declaration::Enum(enumeration) => Ok(enumeration
+                .variants
+                .iter()
+                .enumerate()
+                .map(|(index, variant)| builder.variant(index, variant))
+                .collect()),
+        }
     }
 }
 

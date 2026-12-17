@@ -276,7 +276,7 @@ impl World {
             {
                 self.jump(Duration::from_secs(1));
             }
-            self.tick();
+            self.wait_tick();
             let Some(job) = self.merge_story().job else { continue };
             if let Some((ending, _)) = self.job_outcome(job)
                 && (matches!(ending, tasks::End::Failed(_))
@@ -304,7 +304,7 @@ impl World {
             // Hold the first producer's answer while the independent change
             // moves its landing branch on the released worker.
             for _ in 0..STEPS {
-                self.tick();
+                self.wait_tick();
                 if self.merge_story().held.is_some() {
                     break;
                 }

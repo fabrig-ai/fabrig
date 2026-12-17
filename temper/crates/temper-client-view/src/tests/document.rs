@@ -31,7 +31,7 @@ fn root(body: Option<&[u8]>, mode: Mode, outcomes: &[&str]) -> d::Domain {
 }
 
 fn view(root: &d::Domain, shell: Shell) -> crate::View {
-    let words = crate::words::Words::english(f::FORGE, 512, shell).unwrap();
+    let words = f::english_at(512, shell);
     let limits = limits();
     let bounds = crate::Limits::of(&limits, &words).unwrap();
     let mut view = crate::View::new(&bounds, &limits, words, f::FORGE);

@@ -103,7 +103,7 @@ impl World {
             kinds: Box::new([]),
         }));
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if !self.committing()
                 && self.store.rows.values().any(|row| {
                     matches!(

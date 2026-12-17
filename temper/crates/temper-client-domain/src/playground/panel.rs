@@ -225,7 +225,7 @@ fn move_at(tour: &forge::PlaygroundTour) -> Option<Move> {
 
 fn offered(root: &Domain, tour: &forge::PlaygroundTour) -> Option<(Move, bool)> {
     let panel = panel(root)?;
-    if root.client.link().state != Link::Live || panel.flight.is_some() || !verified_page(root) {
+    if root.client.link_state() != Link::Live || panel.flight.is_some() || !verified_page(root) {
         return None;
     }
     let action = move_at(tour)?;
@@ -426,7 +426,7 @@ fn need_address(root: &Domain, filter: address::Filter, task: u64, message: u64)
 }
 
 fn progress_need(root: &mut Domain, filter: address::Filter, task: u64, message: u64, out: &mut Queue<Request>) {
-    if root.pages.address() != &(Address::Inbox { filter }) || root.client.link().state != Link::Live {
+    if root.pages.address() != &(Address::Inbox { filter }) || root.client.link_state() != Link::Live {
         return;
     }
     let Some(panel) = panel(root) else { return };
@@ -466,7 +466,7 @@ pub(super) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
     if let Some(tour) = displayed(root, step)
         && move_at(tour) == Some(Move::Offer { chat, offer })
     {
-        if root.pages.address() != &(Address::Chat { task: chat }) || root.client.link().state != Link::Live {
+        if root.pages.address() != &(Address::Chat { task: chat }) || root.client.link_state() != Link::Live {
             return;
         }
     } else {

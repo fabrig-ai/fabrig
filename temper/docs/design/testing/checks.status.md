@@ -1,16 +1,18 @@
 # checks: status
 
-2026-12-16. Where the tree's code lags or departs from [checks.md](checks.md).
+2026-12-17. Where the tree's code lags or departs from [checks.md](checks.md).
 
 Section 6.1's engine adapter is `engine-checks.md`'s; the worker's
 adapter is `worker.status.md`'s.
 
 
 
-- **Not yet:** 1: about 60 of the engine component's tests drive HTTP
-  where it is not what they check, the setup tests the most of them, signing
-  an owner in and scripting a forge's REST bytes
-  (`../draft/fast-focused.md`, 4.3).
+- **Not yet:** 1: the engine component's HTTP peer fixture reaches 123 of
+  its tests on 12-17, many where HTTP is not what they check, the setup
+  tests the most of them, signing an owner in and scripting a forge's REST
+  bytes (`../draft/fast-focused.md`, 4.3). Together the HTTP peer, a forge
+  over HTTP and the owner's sign-in are about 6 G of the binary's 170.2 G;
+  its cost sits in starts and their stores.
 
 - **Not yet:** 6.2: no check holds the 3.3 failure table's rows for runs
   outside the system world's account case (6.3) and the composed

@@ -463,7 +463,7 @@ impl World {
     /// Wait at an event-controlled hold until the run watch has this prefix.
     pub fn until_reply(&mut self, expected: &[u8]) {
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if self.run_watch.as_ref().expect("a run watch").text == expected {
                 return;
             }
@@ -691,6 +691,26 @@ impl World {
         self.root.reclaim();
     }
 
+    /// One step of a loop that waits for something to happen: the next grid tick, or, where
+    /// the whole world is frozen until a deadline, the grid tick at that deadline, as
+    /// `landing_tick` takes it. A loop that counts ticks keeps `tick`.
+    pub(crate) fn wait_tick(&mut self) {
+        let until = self.landing_patience();
+        self.landing_tick(until);
+    }
+
+    /// `wait_tick`, a finding returned.
+    fn try_wait_tick(&mut self) -> Result<(), String> {
+        let until = self.landing_patience();
+        self.try_landing_tick(until).map(drop)
+    }
+
+    /// How many iterations the world has driven.
+    #[must_use]
+    pub fn iterations(&self) -> u64 {
+        self.iteration
+    }
+
     /// Drive one domain iteration and the independently observed IO terminals.
     pub fn tick(&mut self) {
         self.try_tick().unwrap_or_else(|finding| panic!("{finding}"));
@@ -864,9 +884,14 @@ impl World {
     /// Wait for a landing story on the same grid, without driving a frozen world
     /// once per millisecond. `try_move_to` still visits retained check bounds.
     fn landing_tick(&mut self, until: Time) -> bool {
+        self.try_landing_tick(until).unwrap_or_else(|finding| panic!("{finding}"))
+    }
+
+    /// `landing_tick`, a store refusal or referee finding returned.
+    fn try_landing_tick(&mut self, until: Time) -> Result<bool, String> {
         let now = self.env.now;
         if now >= until {
-            return false;
+            return Ok(false);
         }
         let mut next = now.saturating_add(TICK).min(until);
         if self.opened
@@ -894,8 +919,8 @@ impl World {
             let ticks = wake.saturating_since(now).as_nanos().div_ceil(TICK.as_nanos()).max(1);
             next = now.saturating_add(Duration::from_nanos(ticks.saturating_mul(TICK.as_nanos()))).min(until);
         }
-        self.try_move_to(next).and_then(|()| self.tick_at_now()).unwrap_or_else(|finding| panic!("{finding}"));
-        true
+        self.try_move_to(next).and_then(|()| self.tick_at_now())?;
+        Ok(true)
     }
 
     /// Jump controlled time through the engine's retained bounds.
@@ -923,11 +948,7 @@ impl World {
     /// Advance controlled time, driving both roots and the process at each tick.
     pub fn advance(&mut self, duration: Duration) {
         let until = self.env.now.saturating_add(duration);
-        while self.env.now < until {
-            self.try_move_to(until.min(self.env.now.saturating_add(TICK)))
-                .and_then(|()| self.tick_at_now())
-                .unwrap_or_else(|finding| panic!("{finding}"));
-        }
+        while self.landing_tick(until) {}
     }
 
     /// The deployment's first period and its git identity's credential, from
@@ -977,7 +998,7 @@ impl World {
     /// Run with the first referee finding returned for the check's own tests.
     pub fn try_run(&mut self) -> Result<(), String> {
         for _ in 0..STEPS {
-            self.try_tick()?;
+            self.try_wait_tick()?;
             if self.lanes[0].process.answered.is_some()
                 && self.party.quiescent()
                 && self.observed.answers != 0
@@ -994,13 +1015,13 @@ impl World {
         let result = self.ends.close(self.env.now, &self.store);
         self.keep_finding(result)?;
         self.keep_finding(Err(format!(
-            "composed run did not settle: {:?}; answered={:?}; adoption={:?}; party={:?}; task={:?}; agent_tail={:?}",
+            "composed run did not settle: {:?}; answered={:?}; adoption={:?}; party={:?}; task={:?}; agent_prompts={:?}",
             self.observed,
             self.lanes[0].process.answered,
             self.adoption,
             self.party.replies,
             self.lanes[0].assignment.as_ref().map(|assignment| assignment.task),
-            (!self.lanes[0].process.prepared()).then(|| self.agent().trace().iter().rev().take(8).collect::<Vec<_>>())
+            (!self.lanes[0].process.prepared()).then(|| self.agent().prompts().len())
         )))
     }
 
@@ -1045,7 +1066,7 @@ impl World {
     /// Wait until the process receives the first Smith host operation.
     pub fn until_call(&mut self) {
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if self.lanes[0].process.called() {
                 return;
             }
@@ -2526,7 +2547,7 @@ impl World {
             {
                 self.jump(Duration::from_secs(1));
             }
-            self.tick();
+            self.wait_tick();
             let head = self.forge.branch(b"org/repo", base).expect("goal branch stays live");
             if head != before {
                 return head;
@@ -2541,7 +2562,7 @@ impl World {
             if self.store.rows.contains_key(&ended) {
                 break;
             }
-            self.tick();
+            self.wait_tick();
         }
         assert!(self.store.rows.contains_key(&ended), "the independent change has released its holds before answering");
         let key = Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Live(2)));

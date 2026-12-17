@@ -4,6 +4,7 @@ use alloc::collections::BTreeMap;
 
 use crate::{Declaration, Schema, Type, emit_limits};
 
+#[derive(Debug)]
 pub(crate) struct Context<'a> {
     pub(crate) declarations: &'a [Declaration],
     pub(crate) version: u16,

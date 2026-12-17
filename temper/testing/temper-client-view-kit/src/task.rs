@@ -9,8 +9,7 @@ pub fn document() -> c::Task {
     let mut record = jig_client_test_records::task_record();
     record.chip = jig_client_test_records::owner_waiting_chip_record();
     let record = record;
-    let link = jig_client_protocol_link::Limits::new(limits().client.domain, EXCHANGES).expect("link");
-    let mut task = jig_client_protocol_link::translate::documents::task(record, &link).expect("task");
+    let mut task = jig_client_protocol_link::translate::documents::task(record, link_limits()).expect("task");
     let c::ChipPhaseFacts { phase, .. } = task.chip.details.as_mut();
     *phase = c::ChipPhase::Active(c::RunStage::Idle);
     task.budget.numbers.spent = SPENT;

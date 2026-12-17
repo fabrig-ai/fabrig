@@ -104,7 +104,7 @@ impl World {
             read: Box::new(read),
         }));
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if let Some(answer) = self.notes.read.take() {
                 return answer;
             }
@@ -138,7 +138,7 @@ impl World {
             kinds: Box::new([]),
         }));
         for _ in 0..10000 {
-            self.tick();
+            self.wait_tick();
             if let Some(answer) = self.notes.answer.take() {
                 return answer;
             }

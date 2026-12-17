@@ -290,7 +290,10 @@ Every world checks what the strategy lists (testing-strategy.md, section
   compacts, reads jobs to their end, and opens and closes
   conversations.
 - **Replay** compares traces, and digests of the state once skein's
-  harness takes them.
+  harness takes them. A world whose caller reads no trace, as the
+  composed system world's agents are, sets `Settings::trace` false and
+  renders none: a trace spells each request and event, a prompt byte by
+  byte, and costs more than the steps it records.
 - **The teardown invariant,** inherited from skein's world harness: a
   world that ends by itself ends with no deadline firing after the last
   word, other than io's close and retry deadlines (testing-strategy.md,

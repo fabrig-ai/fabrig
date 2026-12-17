@@ -7,8 +7,37 @@ use temper_client_protocol_wire::v1::Record;
 use temper_config_shell::Programs;
 
 pub mod providers;
+
+/// An agent's configuration as the shell resolves it, with the TLS kit's root answering for the machine's
+/// bundle: the stock figures name TLS endpoints, and reading and decoding the host's certificate bundle (a
+/// quarter of a billion instructions a call, and the host's own bytes) tells a test nothing about the figures.
+///
+/// # Panics
+/// Where the configuration does not decode or resolve.
+#[must_use]
+pub fn parse_agent(bytes: &[u8]) -> smith_agent_shell::config::Configuration {
+    smith_agent_shell::config::decode(bytes)
+        .expect("fixture configuration decodes")
+        .resolve_with_roots(&mut std::io::sink(), |_, _| {
+            Ok(skein_shell::Roots {
+                certificates: Box::new([Box::from(skein_tls_kit::pki::ROOT)]),
+                path: "/fixture/roots.pem".into(),
+                other_blocks: 0,
+                malformed: 0,
+            })
+        })
+        .expect("fixture configuration resolves")
+}
+/// The stock agent's figures, read from the stock's own writer once a process for each shape: a start
+/// that takes it clones the value rather than parse the init document and the stock providers again.
 #[must_use]
 pub fn stock(boxed: bool) -> Value {
+    static PLAIN: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    static BOXED: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    let held = if boxed { &BOXED } else { &PLAIN };
+    held.get_or_init(|| written_stock(boxed)).clone()
+}
+fn written_stock(boxed: bool) -> Value {
     let mut document: Value = serde_json::from_slice(&temper_config_shell::init_document(boxed)).expect("init start");
     document["engine"]["clients"]["provider"] = Value::Null;
     let mut agent = given_values(

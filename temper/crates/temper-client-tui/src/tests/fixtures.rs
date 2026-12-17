@@ -217,6 +217,11 @@ pub fn words() -> crate::words::Words {
         })
         .clone()
 }
+/// The link's limits for the fixtures' records, built once per process.
+pub fn link_limits() -> &'static jig_client_protocol_link::Limits {
+    static LINK: std::sync::OnceLock<jig_client_protocol_link::Limits> = std::sync::OnceLock::new();
+    LINK.get_or_init(|| jig_client_protocol_link::Limits::new(limits().client.domain, 8).expect("link limits"))
+}
 pub fn view() -> crate::View {
     view_of(words())
 }
@@ -450,10 +455,9 @@ impl GoalCase {
             },
         );
         append(&mut out, client(&mut root, jig_client::Event::Up { up: Up::Served { served: true } }));
-        let link = jig_client_protocol_link::Limits::new(limits().client.domain, 8).unwrap();
+        let link = link_limits();
         let mut task =
-            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), &link)
-                .unwrap();
+            jig_client_protocol_link::translate::documents::task(jig_client_test_records::task_record(), link).unwrap();
         task.chip.task = 9;
         task.project = 1;
         task.label = 7;

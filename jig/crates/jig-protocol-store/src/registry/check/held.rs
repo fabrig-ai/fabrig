@@ -5,7 +5,7 @@ use crate::{JobLayout, OwnerSets, Unplanned, ValueType};
 use alloc::boxed::Box;
 use skein_codec::{
     layout::{Underived, Why, Workspace},
-    schema::Span,
+    schema::{Schema, Span},
 };
 use skein_lib::{List, Map};
 
@@ -29,7 +29,16 @@ impl HeldLayouts {
     /// Check the binary texts once. If they fail, each declared row is refused.
     #[must_use]
     pub fn new(sets: &OwnerSets) -> Self {
+        Self::with_prepared(sets, &[])
+    }
+
+    /// [`Self::new`] reading each text some supplied schema equals byte for byte from it
+    /// and parsing the rest, as an open does (protocol/store/opening-owners.md, 1). The
+    /// schemas hold no verdict: a judge given them answers as one given none.
+    #[must_use]
+    pub fn with_prepared(sets: &OwnerSets, prepared: &'static [Schema]) -> Self {
         let mut layouts = Layouts::new();
+        layouts.prepared_schemas = prepared;
         let binary = texts::Binary::new(sets, &mut layouts).ok();
         Self { sets: *sets, layouts, binary, kept: Map::uncapped() }
     }

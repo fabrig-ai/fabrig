@@ -306,7 +306,7 @@ fn the_session_heading_keeps_its_name_and_shows_the_title_in_the_browser() {
                     },
                 );
             }
-            let words = crate::words::Words::english(fixtures::FORGE, domain.client.domain.text, shell).unwrap();
+            let words = fixtures::english_at(domain.client.domain.text, shell);
             let bounds = crate::Limits::of(&domain, &words).unwrap();
             let mut view = crate::View::new(&bounds, &domain, words, fixtures::FORGE);
             let tree = fixtures::build(&mut view, &root);
@@ -2048,7 +2048,7 @@ fn a_whole_markdown_turn_builds_and_prints_at_the_shells_limits() {
     );
     deliver_chat(&mut root, watch.unwrap(), c::Delivery::Task(Box::new(asking_task())));
     for shell in [crate::words::Shell::Browser, crate::words::Shell::Terminal] {
-        let words = crate::words::Words::english(fixtures::FORGE, domain.client.domain.text, shell).unwrap();
+        let words = fixtures::english_at(domain.client.domain.text, shell);
         let bounds = crate::Limits::of(&domain, &words).unwrap();
         let mut view = crate::View::new(&bounds, &domain, words, fixtures::FORGE);
         let tree = fixtures::build(&mut view, &root);
@@ -2407,7 +2407,7 @@ pub(super) fn assert_long_line(
     bytes: &[u8],
 ) {
     for shell in [crate::words::Shell::Browser, crate::words::Shell::Terminal] {
-        let words = crate::words::Words::english(fixtures::FORGE, domain.client.domain.text, shell).unwrap();
+        let words = fixtures::english_at(domain.client.domain.text, shell);
         let bounds = crate::Limits::of(domain, &words).unwrap();
         let mut view = crate::View::new(&bounds, domain, words, fixtures::FORGE);
         let tree = fixtures::build(&mut view, root);

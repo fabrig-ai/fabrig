@@ -55,10 +55,9 @@ fn text(bytes: &[u8]) -> c::DocumentText {
     c::DocumentText::complete(c::Text::new(bytes.into(), 64).unwrap())
 }
 fn project(cut: bool) -> c::Project {
-    let limits = f::domain_limits();
-    let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
+    let link = f::link_limits();
     let mut doc =
-        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), &link)
+        jig_client_protocol_link::translate::documents::project(jig_client_test_records::owner_project_record(), link)
             .unwrap();
     doc.number = f::PROJECT;
     doc.members = List::uncapped();
@@ -77,11 +76,10 @@ fn project(cut: bool) -> c::Project {
     doc
 }
 fn deployment(mark: u64, cut: bool) -> c::Deployment {
-    let limits = f::domain_limits();
-    let link = jig_client_protocol_link::Limits::new(limits.client.domain, limits.client.exchanges).unwrap();
+    let link = f::link_limits();
     let mut doc = jig_client_protocol_link::translate::documents::deployment(
         jig_client_test_records::deployment_rows_record(),
-        &link,
+        link,
     )
     .unwrap();
     doc.tasks = c::Capacity { used: 3, limit: 20 };

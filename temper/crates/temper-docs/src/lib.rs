@@ -811,7 +811,18 @@ fn section_end(text: &str, from: usize) -> usize {
 }
 
 fn contains(text: &str, word: &[u8]) -> bool {
-    for window in text.as_bytes().windows(word.len()) {
+    // Only a byte that folds to the word's first can start a match, so whole windows are compared
+    // there alone, not at each byte of the corpus.
+    let Some(first) = word.first() else { return false };
+    let first = first.to_ascii_lowercase();
+    let bytes = text.as_bytes();
+    for (at, byte) in bytes.iter().enumerate() {
+        if byte.to_ascii_lowercase() != first {
+            continue;
+        }
+        // A start whose window passes the end has no later start that fits.
+        let Some(end) = at.checked_add(word.len()) else { return false };
+        let Some(window) = bytes.get(at..end) else { return false };
         if window.eq_ignore_ascii_case(word) {
             return true;
         }

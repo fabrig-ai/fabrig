@@ -25,6 +25,8 @@ pub struct Screenplay {
     repository: forge::Repository,
     arrival: Seed,
     scripts: Box<[u8]>,
+    // What admitting `scripts` decoded; each reader takes a copy instead of decoding the bytes again.
+    decoded: llm::EmbeddedScripts,
 }
 
 /// Expand and admit both documents before offering the story to a composition.
@@ -35,7 +37,7 @@ pub fn load() -> Result<Screenplay, Refusal> {
 fn expand(bytes: &[u8]) -> Result<Screenplay, Refusal> {
     let source = source::read(bytes)?;
     let scripts = model::expand(&source)?;
-    llm::embedded_scripts(&scripts, &Path::root().member(b"whiteboard"), SCRIPT_COUNT)?;
+    let decoded = llm::embedded_scripts(&scripts, &Path::root().member(b"whiteboard"), SCRIPT_COUNT)?;
     // Listener and token path belong to the host. Admit the repository now, too.
     let doc = forge_document(
         &source.story,
@@ -51,6 +53,7 @@ fn expand(bytes: &[u8]) -> Result<Screenplay, Refusal> {
         repository: repo.clone(),
         arrival: source.arrival,
         scripts,
+        decoded,
     })
 }
 
@@ -65,8 +68,9 @@ impl Screenplay {
         &self.scripts
     }
 
-    pub(crate) fn decode_scripts(&self, path: &Path) -> Result<llm::EmbeddedScripts, Refusal> {
-        llm::embedded_scripts(self.scripts(), path, SCRIPT_COUNT)
+    /// The admitted scripts, which no path can refuse a second time.
+    pub(crate) fn decode_scripts(&self) -> llm::EmbeddedScripts {
+        self.decoded.clone()
     }
 
     #[must_use]

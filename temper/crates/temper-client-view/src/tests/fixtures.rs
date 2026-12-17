@@ -88,7 +88,7 @@ pub fn sign_in_view(
 ) -> crate::View {
     let domain = domain_limits();
     let limits = crate::Limits { tree: tree_limits() };
-    let words = crate::words::Words::english(FORGE, domain.client.domain.text, shell).unwrap();
+    let words = english_at(domain.client.domain.text, shell);
     let mut view = crate::View::with_sign_in(&limits, &domain, words, FORGE, ways);
     build(&mut view, root);
     view

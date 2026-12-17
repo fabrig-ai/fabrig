@@ -11,6 +11,8 @@ pub(super) struct Scratch {
     jig: Inspection,
     links: Inspection,
     worker: Inspection,
+    /// What each lane's disk paths say, as of the last quiet point.
+    disks: Vec<temper_worker_inspect::Disk>,
     hubs: Vec<Inspection>,
     smiths: Vec<Inspection>,
     smith_count: usize,
@@ -23,6 +25,7 @@ impl Default for Scratch {
             jig: Inspection::new("jig", jig_inspect::KINDS),
             links: Inspection::new("links", &[]),
             worker: temper_worker_inspect::inspection(),
+            disks: Vec::new(),
             hubs: Vec::new(),
             smiths: Vec::new(),
             smith_count: 0,
@@ -37,13 +40,20 @@ impl Scratch {
         self.links.reset();
         world.inspect_links(&mut self.links);
         self.hubs.resize_with(world.lanes.len(), || Inspection::new("jig host", &[]));
+        self.disks.resize_with(world.lanes.len(), Default::default);
         self.smith_count = 0;
-        for (lane, hub) in world.lanes.iter().zip(&mut self.hubs) {
+        for ((lane, hub), kept) in world.lanes.iter().zip(&mut self.hubs).zip(&mut self.disks) {
             hub.reset();
             jig_inspect::host(lane.worker.host(), hub);
             // Checkout tokens are local to each lane. No checkout wait names a waiter outside its worker.
             self.worker.reset();
-            temper_worker_inspect::inspect(&lane.worker, &lane.worker_env.limits, &lane.disk, &mut self.worker);
+            temper_worker_inspect::inspect_kept(
+                &lane.worker,
+                &lane.worker_env.limits,
+                &lane.disk,
+                kept,
+                &mut self.worker,
+            );
             shared(&self.worker, moment)?;
         }
         for process in world.lanes.iter().map(|lane| &lane.process).chain(world.parked.values()) {

@@ -85,7 +85,7 @@ pub(crate) fn event(root: &mut Domain, env: &Env<Limits>, event: Event, out: &mu
             if let Some(with) = with {
                 client(root, env, jig_client::Event::SignIn { with }, out);
             }
-            told(root, env, jig_client::Told::Link { link: root.client.link().state }, out);
+            told(root, env, jig_client::Told::Link { link: root.client.link_state() }, out);
             pages(root, env, crate::pages::Event::Started, out);
             went(root, env, Place::Address(address), false, out);
         }
@@ -716,7 +716,7 @@ fn forge_playground(root: &mut Domain, env: &Env<Limits>, told: &jig_client::Tol
     };
     let consumed = forge::deployment::told(&mut root.forge, told, env.limits.forge, &mut child)
         || crate::playground::told(root, env, told, out)
-        || forge::playground::cancelled_read(&mut root.forge, told, root.client.link().state)
+        || forge::playground::cancelled_read(&mut root.forge, told, root.client.link_state())
         || forge::playground::told(&mut root.forge, told, env.now, env.limits.forge, &mut child);
     route_forge(root, env, &mut child, out);
     // A playground answer can arrive after the page and account watch. Way resolution

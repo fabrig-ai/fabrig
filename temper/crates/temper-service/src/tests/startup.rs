@@ -758,6 +758,7 @@ fn a_worker_secret_at_its_bound_excludes_its_final_newline() {
         &settings::Files { entries },
         fixtures::worker_runtime(),
         7,
+        temper_worker_service_fixtures::schemas(),
     );
     assert!(made.is_ok(), "four secret bytes plus their final newline fit four");
 }

@@ -267,7 +267,23 @@ pub use link_setup::{
     DIALECT, ENGINE, assignment_with_settings, encoding, forges, parse_engine, parse_engine_over, repository,
     small_model, wire_limits, worker_runtime,
 };
-pub(crate) use temper_service_link_fixtures::link_setup;
+/// The link fixtures' typed settings, with the binary's owner texts taken from the domain world's kit: it
+/// prepares them once a process for the stores it opens, so a test that reaches both pays for one set.
+pub(crate) mod link_setup {
+    pub use temper_service_link_fixtures::link_setup::*;
+
+    #[must_use]
+    pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
+        temper_engine_domain_world::store::prepared_schemas()
+    }
+
+    /// The settings with the owner texts prepared, for a test that opens a store.
+    #[must_use]
+    pub fn prepared(mut settings: crate::settings::Engine) -> crate::settings::Engine {
+        settings.schemas = prepared_schemas();
+        settings
+    }
+}
 
 pub fn engine() -> settings::Engine {
     static ENGINE_SETTINGS: std::sync::OnceLock<jig_protocol_config::Engine> = std::sync::OnceLock::new();
@@ -408,7 +424,7 @@ pub(super) fn start_with_worker(
     two_forges: bool,
     under_box: bool,
 ) -> crate::Service {
-    start_configured_worker(engine(), projects, stored, worker, two_forges, under_box)
+    start_configured_worker(link_setup::prepared(engine()), projects, stored, worker, two_forges, under_box)
 }
 
 #[expect(clippy::too_many_lines, reason = "the fixture joins the configured worker, store and kept forge records")]
@@ -754,7 +770,7 @@ pub fn unopened_store() -> crate::store::Store {
     let profile = crate::store::limits(&root, &root.forge, &settings.jig.limits.store).unwrap();
     let models = jig_protocol_config::core(&settings.jig, [7; 16], 7).settings.models;
     let mut store = crate::store::Store::new(&root, &profile, &models, &seeds());
-    store.prepared_schemas(settings.schemas);
+    store.prepared_schemas(link_setup::prepared_schemas());
     store
 }
 

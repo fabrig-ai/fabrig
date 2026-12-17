@@ -312,6 +312,41 @@ fn resolving_takes_supplied_roots_and_refusals() {
     assert!(errors.is_empty(), "neither the valid root nor the read refusal writes to the operator: {errors:?}");
 }
 
+#[cfg(unix)]
+#[test]
+fn endpoints_naming_the_same_trust_read_its_roots_once() {
+    use skein_shell::{Roots, Trust};
+    use std::path::Path;
+
+    let mut document = shaped_document();
+    let first = document["endpoints"][0].clone();
+    let endpoints = [(0, "one.der"), (1, "one.der"), (2, "two.der")].map(|(number, root)| {
+        let mut endpoint = first.clone();
+        endpoint["name"] = format!("tls-{number}").into();
+        endpoint["number"] = number.into();
+        endpoint["transport"] = "tls".into();
+        endpoint["server_name"] = "example.test".into();
+        endpoint["trust_der"] = root.into();
+        endpoint
+    });
+    document["endpoints"] = endpoints.to_vec().into();
+    let mut read = Vec::new();
+    super::decode(&serde_json::to_vec(&document).expect("configuration JSON"))
+        .expect("pure decode")
+        .resolve_with_roots(&mut Vec::new(), |source, _bounds| {
+            read.push(format!("{source:?}"));
+            Ok(Roots {
+                certificates: Box::new([Box::from(ROOT)]),
+                path: Path::new("one.der").into(),
+                other_blocks: 0,
+                malformed: 0,
+            })
+        })
+        .expect("three endpoints resolve");
+    let named = ["one.der", "two.der"].map(|root| format!("{:?}", Trust::Der(root.into())));
+    assert_eq!(read, named, "one read for each trust named");
+}
+
 #[test]
 fn resolving_says_nothing_of_well_formed_roots() {
     let scratch = skein_scratch::Scratch::new("smith-well-formed-trust");

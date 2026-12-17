@@ -71,7 +71,7 @@ pub(crate) fn progress(root: &mut Domain, env: &Env<Limits>, out: &mut Queue<Req
     if page.state != State::Waiting || root.authorizing == Flight::Pending {
         return;
     }
-    match root.client.link().state {
+    match root.client.link_state() {
         Link::SignedOut => {
             page.state = signed_out(&page.query);
             changed(root);

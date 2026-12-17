@@ -25,7 +25,7 @@ use std::{
 use temper_engine_domain_forge::playground_story::Story;
 use temper_fake::{
     credential::{self, credential},
-    demo, forge, limits, llm, oauth, whiteboard,
+    demo, forge, limits, llm, oauth,
 };
 
 pub const LLM_SETTINGS: Settings = Settings {
@@ -398,7 +398,7 @@ fn forge_document(
         }
         Source::Setup { directories, forge } => {
             let screenplay = match playground {
-                demo::Playground::Whiteboard => Some(whiteboard::load().map_err(|why| refusal_line(&why))?),
+                demo::Playground::Whiteboard => Some(crate::scripted::whiteboard().map_err(|why| refusal_line(&why))?),
                 demo::Playground::Widget => None,
             };
             let widget;
@@ -481,7 +481,13 @@ fn llm_configuration_at(
             };
             running.models = temper_service::stock::models(&running);
             let dirs = jig_directories(directories);
-            let demo = demo::read_for(&demo::Facts { llm: &running, listeners: &[], directories: &dirs }, playground)
+            let documents = match playground {
+                demo::Playground::Whiteboard => {
+                    demo::Documents::Whiteboard(crate::scripted::whiteboard().map_err(|why| refusal_line(&why))?)
+                }
+                demo::Playground::Widget => demo::Documents::Widget,
+            };
+            let demo = demo::read_with(&demo::Facts { llm: &running, listeners: &[], directories: &dirs }, documents)
                 .map_err(|why| refusal_line(&why))?
                 .expect("the box's scripted provider");
             let path = super::path(demo.llm().key());

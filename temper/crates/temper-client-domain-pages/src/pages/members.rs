@@ -29,7 +29,7 @@ impl Members {
     pub(super) fn configure(&mut self, me: Option<&c::Me>, next: &mut u64, out: &mut Queue<Request>) {
         let Some(me) = me else { return };
         if self.projects != me.projects {
-            self.projects = me.projects.clone();
+            self.projects.clone_from(&me.projects);
             self.reads.clear();
             for _project in &self.projects {
                 self.reads.push(Read::Unread).expect("uncapped project outcomes");

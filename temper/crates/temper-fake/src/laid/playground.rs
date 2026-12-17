@@ -5,6 +5,7 @@ use crate::{
     whiteboard::{self, Screenplay},
 };
 use alloc::boxed::Box;
+use core::ops::Deref;
 use jig_domain_core_vocabulary::numbers::Deployment;
 use jig_protocol_config::Path;
 use skein_fake_forge_domain::{Config, Domain, api as raw};
@@ -24,10 +25,35 @@ pub fn playground(
     site: Site,
     now: Wall,
 ) -> Result<Laid, Refusal> {
-    if site.owner.as_ref() == b"playground" && site.name.as_ref() == b"widget" {
+    if is_widget(&site) {
         return widget(domain, env, deployment, site, now);
     }
-    let mut laying = Playground::new(*deployment, site, now);
+    run(Playground::new(*deployment, site, now), domain, env)
+}
+
+/// `playground` from a screenplay the caller already holds: the same `Laid` for the same deployment, site and
+/// time, without expanding the constant Whiteboard again. The Widget fixture takes no screenplay.
+pub fn playground_from(
+    screenplay: &Screenplay,
+    domain: &mut Domain,
+    env: &Env<Config>,
+    deployment: &Deployment,
+    site: Site,
+    now: Wall,
+) -> Result<Laid, Refusal> {
+    if is_widget(&site) {
+        return widget(domain, env, deployment, site, now);
+    }
+    run(Playground::from_screenplay(screenplay, *deployment, site, now), domain, env)
+}
+
+/// Whether the site is the explicit Widget fixture, which is laid with no screenplay.
+#[must_use]
+pub fn is_widget(site: &Site) -> bool {
+    site.owner.as_ref() == b"playground" && site.name.as_ref() == b"widget"
+}
+
+fn run(mut laying: Playground<'_>, domain: &mut Domain, env: &Env<Config>) -> Result<Laid, Refusal> {
     for _ in 0..Playground::STEPS {
         if let Some(laid) = laying.advance(domain, env)? {
             return Ok(laid);
@@ -57,17 +83,34 @@ fn widget(
 /// The same steps used by `playground`, exposed for the service's timing diagnostic.
 #[doc(hidden)]
 #[derive(Debug)]
-pub struct Playground {
+pub struct Playground<'a> {
     now: Wall,
-    step: Option<Step>,
+    step: Option<Step<'a>>,
+}
+
+/// The screenplay a laying reads: expanded by its own first layer, or held by the caller.
+#[derive(Debug)]
+enum Held<'a> {
+    Expanded(Box<Screenplay>),
+    Lent(&'a Screenplay),
+}
+
+impl Deref for Held<'_> {
+    type Target = Screenplay;
+    fn deref(&self) -> &Screenplay {
+        match self {
+            Self::Expanded(screenplay) => screenplay,
+            Self::Lent(screenplay) => screenplay,
+        }
+    }
 }
 
 #[derive(Debug)]
-enum Step {
+enum Step<'a> {
     Expand { deployment: Deployment, site: Box<Site> },
-    Number { screenplay: Box<Screenplay>, deployment: Deployment, site: Box<Site> },
-    Forge { screenplay: Box<Screenplay>, numbers: Numbers, site: Box<Site> },
-    Conversations { screenplay: Box<Screenplay>, numbers: Numbers, forged: Forged, model: transcript::Model },
+    Number { screenplay: Held<'a>, deployment: Deployment, site: Box<Site> },
+    Forge { screenplay: Held<'a>, numbers: Numbers, site: Box<Site> },
+    Conversations { screenplay: Held<'a>, numbers: Numbers, forged: Forged, model: transcript::Model },
     Rows { seed: Box<Seed>, numbers: Numbers, forged: Forged },
 }
 
@@ -81,12 +124,22 @@ pub enum Layer {
     Rows,
 }
 
-impl Playground {
-    const STEPS: u8 = 5;
-
+impl Playground<'static> {
+    /// A laying that expands the Whiteboard screenplay as its first layer.
     #[must_use]
     pub fn new(deployment: Deployment, site: Site, now: Wall) -> Self {
         Self { now, step: Some(Step::Expand { deployment, site: Box::new(site) }) }
+    }
+}
+
+impl<'a> Playground<'a> {
+    const STEPS: u8 = 5;
+
+    /// A laying from a screenplay the caller holds, which starts at numbering: no expansion layer.
+    #[must_use]
+    pub fn from_screenplay(screenplay: &'a Screenplay, deployment: Deployment, site: Site, now: Wall) -> Self {
+        let step = Step::Number { screenplay: Held::Lent(screenplay), deployment, site: Box::new(site) };
+        Self { now, step: Some(step) }
     }
 
     #[must_use]
@@ -104,7 +157,7 @@ impl Playground {
         let Some(step) = self.step.take() else { return Ok(None) };
         let step = match step {
             Step::Expand { deployment, site } => {
-                Step::Number { screenplay: Box::new(whiteboard::load()?), deployment, site }
+                Step::Number { screenplay: Held::Expanded(Box::new(whiteboard::load()?)), deployment, site }
             }
             Step::Number { screenplay, deployment, site } => {
                 let numbers = laying::number(screenplay.arrival(), &deployment);

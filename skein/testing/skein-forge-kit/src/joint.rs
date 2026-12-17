@@ -65,10 +65,21 @@ pub struct Joint {
     pub request_heads: Vec<skein_http::server::Call>,
     /// Component events as emitted, before the driver's dispatch.
     pub events: Vec<String>,
+    /// Whether `events` is filled: formatting an event prints the rows of its answer, so a world that
+    /// never reads `events` records nothing.
+    pub record: Record,
     // Forge identities whose public start boundaries tag first-byte writes.
     forges: Vec<u16>,
     pub connected: u64,
     pub closed: bool,
+}
+/// What a joint keeps of the component's events.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Record {
+    /// Each event, formatted, in `Joint::events`.
+    Events,
+    /// None: the joint's own fields still hold what the story reads.
+    Nothing,
 }
 impl Joint {
     #[must_use]
@@ -224,6 +235,7 @@ impl Joint {
             lines: Vec::new(),
             request_heads: Vec::new(),
             events: Vec::new(),
+            record: Record::Events,
             forges,
             connected: 0,
             closed: false,
@@ -425,7 +437,9 @@ impl Joint {
     }
     fn component_events(&mut self) {
         while let Some(event) = self.above.pop() {
-            self.events.push(format!("{event:?}"));
+            if self.record == Record::Events {
+                self.events.push(format!("{event:?}"));
+            }
             match event {
                 Event::Answered(answer) => {
                     assert!(self.answers.insert(answer.call.raw(), answer).is_none(), "one answer per call");
@@ -547,9 +561,15 @@ impl Joint {
                             self.starts.written += 1;
                         }
                     }
-                    for (at, line) in peer.pipe.request_lines().iter().enumerate() {
+                    // Earlier lines are complete; only the last observed line can gain bytes.
+                    let mut first = peer.line_indices.len();
+                    if peer.line_indices.last().is_some_and(|index| !self.lines[*index].ends_with(b"\r\n")) {
+                        first -= 1;
+                    }
+                    for (at, line) in peer.pipe.request_lines().iter().enumerate().skip(first) {
                         if let Some(index) = peer.line_indices.get(at) {
-                            self.lines[*index].clone_from(line);
+                            let saved = &mut self.lines[*index];
+                            saved.extend_from_slice(&line[saved.len()..]);
                         } else {
                             peer.line_indices.push(self.lines.len());
                             self.lines.push(line.clone());
@@ -701,7 +721,9 @@ impl Joint {
         }
         self.component = component;
         while let Some(event) = self.above.pop() {
-            self.events.push(format!("{event:?}"));
+            if self.record == Record::Events {
+                self.events.push(format!("{event:?}"));
+            }
         }
         while self.below.pop().is_some() {}
         self.component.begin(&self.env, &mut self.above, &mut self.below);

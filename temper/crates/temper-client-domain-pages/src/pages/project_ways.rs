@@ -167,7 +167,7 @@ impl Watch {
     }
 
     fn wanted(&self, client: &Client) -> bool {
-        if let jig_client::Link::SignedOut | jig_client::Link::OutOfDate = client.link().state {
+        if let jig_client::Link::SignedOut | jig_client::Link::OutOfDate = client.link_state() {
             return false;
         }
         match accounts::current_me(client) {

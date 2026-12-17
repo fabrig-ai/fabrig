@@ -231,6 +231,12 @@ impl<T: Clone> Clone for List<T> {
         items.extend_from_slice(&self.items);
         List { items, capacity: self.capacity }
     }
+
+    /// Takes the other list's items into this list's buffer, which a list of the same length reuses as it is.
+    fn clone_from(&mut self, source: &List<T>) {
+        self.items.clone_from(&source.items);
+        self.capacity = source.capacity;
+    }
 }
 
 impl<T: PartialEq> PartialEq for List<T> {

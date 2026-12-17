@@ -22,7 +22,7 @@ fn deliver(root: &mut d::Domain, watch: Token, value: c::Delivery) -> Queue<d::R
     )
 }
 fn at(root: &d::Domain, shell: Shell, wall: Wall) -> crate::View {
-    let words = crate::words::Words::english(f::FORGE, 512, shell).unwrap();
+    let words = f::english_at(512, shell);
     let limits = limits();
     let bounds = crate::Limits::of(&limits, &words).unwrap();
     let mut view = crate::View::new(&bounds, &limits, words, f::FORGE);

@@ -96,12 +96,14 @@ fn environment_text_bound_names_the_entry() {
     // Exercise the entry reader's bound independently of the whole file's byte bound.
     for member in ["name", "value"] {
         for length in [1_048_576, 1_048_577] {
-            let mut entry = serde_json::json!({"name":"B","value":"two"});
-            entry[member] = "x".repeat(length).into();
-            let input = serde_json::to_vec(
-                &serde_json::json!({"application":{"environment":[{"name":"A","value":"one"},entry]}}),
+            // The same bytes serde_json writes for the entry, spelled directly: serializing a value this long
+            // through its tree costs more than the reader under test.
+            let long = "x".repeat(length);
+            let (name, value) = if member == "name" { (long.as_str(), "two") } else { ("B", long.as_str()) };
+            let input = format!(
+                r#"{{"application":{{"environment":[{{"name":"A","value":"one"}},{{"name":"{name}","value":"{value}"}}]}}}}"#
             )
-            .unwrap();
+            .into_bytes();
             let document = config::document(
                 &input,
                 &config::DocumentLimits { bytes: u32::try_from(input.len()).unwrap(), tokens: 128, depth: 8 },

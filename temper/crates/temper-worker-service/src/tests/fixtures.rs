@@ -9,6 +9,19 @@ pub fn agent() -> settings::Agent {
 }
 pub use worker::*;
 pub use worker_git::*;
+/// The worker's wire texts, prepared once a process (temper/docs/design/protocol/floor.md, 3): each worker a test
+/// builds takes them, where it would parse and fingerprint the same five texts again.
+pub fn schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| {
+        let mut texts = skein_lib::List::uncapped();
+        for text in jig_protocol_worker_wire::TEXTS {
+            texts.push(text).expect("the worker's texts fit a u32 count");
+        }
+        texts.push(temper_protocol_worker_wire::wire::TEXT).expect("the worker's texts fit a u32 count");
+        skein_codec::schema::prepare(texts.as_slice())
+    })
+}
 pub fn wire_limits() -> temper_protocol_worker_wire::v1::Limits {
     crate::worker_settings::payload_limits(&worker_limits()).unwrap()
 }

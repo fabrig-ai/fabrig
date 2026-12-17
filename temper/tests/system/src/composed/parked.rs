@@ -66,7 +66,7 @@ impl World {
             let spawns = self.observed.spawns;
             self.answer_producer_question();
             for _ in 0..super::STEPS {
-                self.tick();
+                self.wait_tick();
                 if self.assignment().task == PRODUCER
                     && self.assignment().attempt > attempt
                     && self.observed.spawns > spawns

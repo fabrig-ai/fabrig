@@ -354,10 +354,11 @@ impl Decoded {
         lookup: impl FnOnce(Option<&[u8]>) -> Option<std::path::PathBuf>,
         #[cfg(unix)] mut roots: native::RootReader<'_>,
     ) -> Result<Configuration, ConfigurationRefusal> {
+        let mut loaded = native::Loaded::default();
         self.resolve_with_trust(
             native::resolve,
             |der, trust| {
-                native::endpoint_trust(
+                loaded.endpoint_trust(
                     der,
                     trust,
                     errors,

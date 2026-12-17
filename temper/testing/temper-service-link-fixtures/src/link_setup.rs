@@ -46,6 +46,8 @@ pub fn prepared_schemas() -> &'static [skein_codec::schema::Schema] {
     SCHEMAS.get_or_init(temper_engine_service::store::prepare_schemas)
 }
 
+/// Typed settings that carry no prepared texts: preparing them costs a quarter of a billion instructions,
+/// so a test that starts nothing never pays it, and one that does sets `schemas` from `prepared_schemas`.
 #[must_use]
 pub fn engine_with(jig: jig_protocol_config::Engine) -> settings::Engine {
     // This typed fixture reaches the core's start; policy 1 includes the train’s merge grants with the standing charter executors.
@@ -55,7 +57,7 @@ pub fn engine_with(jig: jig_protocol_config::Engine) -> settings::Engine {
     let connector = *jig.connectors.first().expect("engine fixture values fit their declared bounds");
     settings::Engine {
         build: "",
-        schemas: prepared_schemas(),
+        schemas: &[],
         store_limits: None,
         kinds: crate::stock::kinds(&root, connector),
         period_span: crate::stock::PERIOD_SPAN,

@@ -339,7 +339,7 @@ impl Tasks {
     pub(super) fn configure(&mut self, env: &Env<Limits>, client: &Client, next: &mut u64, out: &mut Queue<Request>) {
         self.now = env.now;
         let reconnected = !self.online;
-        self.online = client.link().state == Link::Live;
+        self.online = client.link_state() == Link::Live;
         if !self.online {
             return;
         }
@@ -405,7 +405,7 @@ impl Tasks {
         next: &mut u64,
         out: &mut Queue<Request>,
     ) -> bool {
-        self.online = client.link().state == Link::Live;
+        self.online = client.link_state() == Link::Live;
         self.now = env.now;
         let clock = RowClock::new(env.wall, env.now);
         match told {

@@ -67,11 +67,26 @@ pub fn use_derived(document: &mut temper_playground::documents::Configuration) {
 const NATIVE_HTTP_CALLS: u32 = 10;
 #[must_use]
 pub fn documents(directory: &Path, program: &str) -> (Vec<u8>, Vec<u8>) {
-    let (agent, value) = typed_documents(directory, program);
-    (agent, serde_json::to_vec(&value).expect("deployment JSON"))
+    let (agent, value) = agent_and_document(directory, program);
+    (serde_json::to_vec(&agent).expect("agent JSON"), serde_json::to_vec(&value).expect("deployment JSON"))
 }
 #[must_use]
-pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_playground::documents::Configuration) {
+pub fn typed_documents(directory: &Path, program: &str) -> (Vec<u8>, temper_playground::documents::Configuration) {
+    let (agent, mut value) = agent_and_document(directory, program);
+    value.jig_over_all([
+        ("hub.run_calls", agent["profile"]["declared"]["calls_per_response"].as_u64().expect("agent calls")),
+        ("hub.inbox", agent["profile"]["policy"]["inbox"].as_u64().expect("agent inbox")),
+    ]);
+    use_derived(&mut value);
+    turn_bounds::apply(&mut value, turn_bounds::turn_body(&agent));
+    (serde_json::to_vec(&agent).expect("agent JSON"), value)
+}
+
+// The agent and the deployment document, which the figures that follow in `typed_documents` leave as they are.
+fn agent_and_document(
+    directory: &Path,
+    _program: &str,
+) -> (serde_json::Value, temper_playground::documents::Configuration) {
     let (charters, executors) = stock::counts();
     let file = file();
     let mut value = temper_playground::documents::Configuration::from_jig(
@@ -79,47 +94,43 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     );
     value.document = start(&file, Shape::Standalone);
     use_stock(&mut value);
-    // A Create member owns stock's fourteen grants and eighteen executors, plus its words.
-    value.jig_over("people.amendment_bytes", 2048);
-    value.jig_over("tasks.inbox_bytes", 4096);
-    value.jig_over("tasks.run_inbox", 8);
-    value.jig_over("tasks.run_inbox", 8);
-    value.jig_over("hub.inbox", 8);
-    value.jig_over("hub.held", 8);
-    value.jig_over("tasks.result_bytes", 512);
-    value.jig_over("hub.accounts", 4);
-    value.jig_over("hub.held", 8);
-    value.jig_over("fleet.slots", 4);
-    value.jig_over("tasks.charters", charters);
-    value.jig_over("core.templates", 7);
-    value.jig_over("authority.executors", executors);
-    value.jig_over("tasks.executor_kinds", executors);
-    value.jig_over("authority.grants", 16);
-    // A chat copies stock policy 1's fourteen grants into its task authority.
-    value.jig_over("tasks.authority_grants", 16);
-    // Fourteen literal "forge" segments need seventy bytes, beyond the kit fixture's 64.
-    value.jig_over("tasks.authority_bytes", 128);
-    value.jig_over("notes.scopes", 32);
-    value.jig_over("core.policy_bytes", 8192);
-    value.jig_over("core.load_slots", 8);
-    value.jig_over("documents.rows", 2);
-    // The creation offer carries nine stock charters and four procedures.
-    value.jig_over("documents.lines", 12);
-    value.jig_over("documents.text_bytes", 128);
-    value.jig_over("people.sign_ins", 2);
-    for name in ["clients.streams", "clients_http.streams"] {
-        value.jig_over(name, 2);
-    }
-    for name in ["clients.streams", "clients_http.streams"] {
-        value.jig_over(name, 2);
-    }
-    for name in ["clients.exchanges", "clients_http.calls"] {
-        value.jig_over(name, NATIVE_HTTP_CALLS);
-    }
-    // Projects 0 and 1, and the one forge-setup makes for the first repository.
-    value.jig_over("people.projects", 3);
-    value.jig_over("authority.projects", 3);
-    value.jig_over("tasks.funders", 4);
+    // Every figure is given, then resolved once: the list reads none between them.
+    value.jig_over_all([
+        // A Create member owns stock's fourteen grants and eighteen executors, plus its words.
+        ("people.amendment_bytes", 2048),
+        ("tasks.inbox_bytes", 4096),
+        ("tasks.run_inbox", 8),
+        ("hub.inbox", 8),
+        ("hub.held", 8),
+        ("tasks.result_bytes", 512),
+        ("hub.accounts", 4),
+        ("fleet.slots", 4),
+        ("tasks.charters", charters),
+        ("core.templates", 7),
+        ("authority.executors", executors),
+        ("tasks.executor_kinds", executors),
+        ("authority.grants", 16),
+        // A chat copies stock policy 1's fourteen grants into its task authority.
+        ("tasks.authority_grants", 16),
+        // Fourteen literal "forge" segments need seventy bytes, beyond the kit fixture's 64.
+        ("tasks.authority_bytes", 128),
+        ("notes.scopes", 32),
+        ("core.policy_bytes", 8192),
+        ("core.load_slots", 8),
+        ("documents.rows", 2),
+        // The creation offer carries nine stock charters and four procedures.
+        ("documents.lines", 12),
+        ("documents.text_bytes", 128),
+        ("people.sign_ins", 2),
+        ("clients.streams", 2),
+        ("clients_http.streams", 2),
+        ("clients.exchanges", u64::from(NATIVE_HTTP_CALLS)),
+        ("clients_http.calls", u64::from(NATIVE_HTTP_CALLS)),
+        // Projects 0 and 1, and the one forge-setup makes for the first repository.
+        ("people.projects", 3),
+        ("authority.projects", 3),
+        ("tasks.funders", 4),
+    ]);
     value.temper_over("forge.client.answer_bytes", 65_536_u64);
     value.temper_over("forge.client.op_bytes", 512_u64);
     value.temper_over("forge_component.body_bytes", 16_384_u64);
@@ -139,11 +150,7 @@ pub fn typed_documents(directory: &Path, _program: &str) -> (Vec<u8>, temper_pla
     // Keep the fixture's deadlines while taking the store's default agent figures.
     agent["profile"]["policy"]["check_timeout"] = 60_000.into();
     agent["endpoints"][0]["limits"]["idle"] = 30_000.into();
-    value.jig_over("hub.run_calls", agent["profile"]["declared"]["calls_per_response"].as_u64().expect("agent calls"));
-    value.jig_over("hub.inbox", agent["profile"]["policy"]["inbox"].as_u64().expect("agent inbox"));
-    use_derived(&mut value);
-    turn_bounds::apply(&mut value, turn_bounds::turn_body(&agent));
-    (serde_json::to_vec(&agent).expect("agent JSON"), value)
+    (agent, value)
 }
 
 /// Keep a copied fixture's startup members and use temper's stock settings.
@@ -153,13 +160,15 @@ pub fn use_stock(value: &mut temper_playground::documents::Configuration) {
         value["engine"].as_object_mut().expect("engine object").remove(member);
     }
     temper_playground::documents::settings::strip_models(value);
-    value.jig_over("authority.roles", 4);
-    value.jig_over("core.run_bytes", 36_864);
-    value.jig_over("tasks.charters", charters);
-    value.jig_over("core.templates", 7);
-    value.jig_over("authority.executors", executors);
-    value.jig_over("tasks.executor_kinds", executors);
-    value.jig_over("documents.lines", 12);
+    value.jig_over_all([
+        ("authority.roles", 4),
+        ("core.run_bytes", 36_864),
+        ("tasks.charters", charters),
+        ("core.templates", 7),
+        ("authority.executors", executors),
+        ("tasks.executor_kinds", executors),
+        ("documents.lines", 12),
+    ]);
 }
 
 /// The cluster's engine figures; workers receive them from their engine.

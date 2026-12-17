@@ -516,6 +516,7 @@ fn a_busy_pass_lists_at_most_changed_items_over_the_page_plus_one() {
 #[test]
 fn the_api_token_reaches_no_record_request_or_fact() {
     let mut world = Protocol::new(11);
+    world.watch_token();
     world.adopt();
     world.event(top::Event::Project { entry: 1, repository: REPO, view: fixtures::goal_view() });
     world.event(top::Event::Committed { entry: 1 });
@@ -958,13 +959,47 @@ fn branch_name(branch: &[u8]) -> top::Name {
 }
 
 fn request_routes(world: &Protocol, since: Wall, until: Wall) -> std::collections::BTreeMap<String, u64> {
-    let mut routes = std::collections::BTreeMap::new();
-    for (_, line) in world.requests().filter(|(at, _)| *at >= since && *at < until) {
-        let line = String::from_utf8_lossy(line);
-        let route = line.split(" HTTP/").next().expect("HTTP request").split('?').next().expect("target");
-        *routes.entry(route.to_owned()).or_default() += 1;
+    Timeline::of(world).routes(since, until)
+}
+
+/// A world's requests by route and send time, each parsed once, for a story that counts many windows.
+struct Timeline {
+    names: Vec<String>,
+    requests: Vec<(Wall, usize)>,
+}
+
+impl Timeline {
+    fn of(world: &Protocol) -> Self {
+        let mut names: Vec<String> = Vec::new();
+        let mut requests = Vec::new();
+        for (at, line) in world.requests() {
+            let line = String::from_utf8_lossy(line);
+            let route = line.split(" HTTP/").next().expect("HTTP request").split('?').next().expect("target");
+            let id = names.iter().position(|name| name == route).unwrap_or_else(|| {
+                names.push(route.to_owned());
+                names.len() - 1
+            });
+            requests.push((at, id));
+        }
+        Self { names, requests }
     }
-    routes
+
+    /// The requests sent at or after `since` and before `until`, by route.
+    fn routes(&self, since: Wall, until: Wall) -> std::collections::BTreeMap<String, u64> {
+        // The world records requests in the order of its clock.
+        let first = self.requests.partition_point(|(at, _)| *at < since);
+        let last = self.requests.partition_point(|(at, _)| *at < until).max(first);
+        let mut counts = vec![0_u64; self.names.len()];
+        for (_, id) in &self.requests[first..last] {
+            counts[*id] += 1;
+        }
+        self.names
+            .iter()
+            .zip(counts)
+            .filter(|(_, count)| *count > 0)
+            .map(|(name, count)| (name.clone(), count))
+            .collect()
+    }
 }
 
 // A minute at the fastest shipped paces, plus the finite opening reads:
@@ -1072,12 +1107,13 @@ fn a_github_change_waits_out_a_ninety_second_ci_and_merges_on_its_verdict() {
         }
     }
     let end = Wall::from_nanos(world.wall().as_nanos() + 1);
-    let routes = request_routes(&world, pushed, end);
-    let all = request_routes(&world, Wall::from_nanos(0), end);
+    let timeline = Timeline::of(&world);
+    let routes = timeline.routes(pushed, end);
+    let all = timeline.routes(Wall::from_nanos(0), end);
     eprintln!(
         "90s CI: elapsed={}s, pending routes={:?}, all routes={all:?}",
         (world.wall().as_nanos() - pushed.as_nanos()) / 1_000_000_000,
-        request_routes(&world, pushed, verdict)
+        timeline.routes(pushed, verdict)
     );
     let opening = world
         .requests()
@@ -1085,13 +1121,13 @@ fn a_github_change_waits_out_a_ninety_second_ci_and_merges_on_its_verdict() {
         .expect("pull opened");
     eprintln!(
         "phases: before pull={:?}; verdict through merge={:?}",
-        request_routes(&world, Wall::from_nanos(0), opening),
-        request_routes(&world, verdict, end)
+        timeline.routes(Wall::from_nanos(0), opening),
+        timeline.routes(verdict, end)
     );
     for offset in 0..=30 {
         let since = Wall::from_nanos(pushed.as_nanos() + Duration::from_secs(offset).as_nanos());
         let until = Wall::from_nanos(since.as_nanos() + Duration::from_secs(60).as_nanos());
-        let minute = request_routes(&world, since, until);
+        let minute = timeline.routes(since, until);
         let app = minute.get("GET /app/hook/deliveries").copied().unwrap_or(0);
         let installation: u64 = minute.values().sum::<u64>() - app;
         assert!(

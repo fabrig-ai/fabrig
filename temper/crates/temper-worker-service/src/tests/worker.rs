@@ -422,6 +422,7 @@ fn a_one_argument_agent_lists_with_its_configuration_alone() {
             agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        fixtures::schemas(),
     )
     .unwrap();
     worker
@@ -483,6 +484,7 @@ fn reads_without_a_usable_launch_or_grant_fail_without_io() {
                 agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
             },
             7,
+            fixtures::schemas(),
         )
         .unwrap();
         worker
@@ -525,6 +527,7 @@ fn a_worker_s_secret_is_read_and_checked_at_its_path() {
                 agent: fixtures::pinned_agent(settings.jig.agent.as_ref().expect("checked worker agent")),
             },
             7,
+            fixtures::schemas(),
         )
         .unwrap_err();
         assert_eq!(
@@ -907,7 +910,9 @@ fn key_values_reach_smith_at_their_bound_and_fit_the_workers_memory() {
     let agent = fixtures::worker_agent();
     let limits = fixtures::worker_limits();
     let files = fixtures::worker_files();
-    let mut worker = crate::Worker::new(&settings, &agent, &limits, &files, fixtures::worker_runtime(), 7).unwrap();
+    let mut worker =
+        crate::Worker::new(&settings, &agent, &limits, &files, fixtures::worker_runtime(), 7, fixtures::schemas())
+            .unwrap();
     for generation in [2, 3] {
         worker
             .values
@@ -1063,7 +1068,7 @@ pub(super) fn alone_service() -> crate::worker_alone::Service {
         &fixtures::startup_agent(),
         fixtures::worker_runtime(),
         7,
-        &[],
+        fixtures::schemas(),
     )
     .expect("worker alone prepared")
 }

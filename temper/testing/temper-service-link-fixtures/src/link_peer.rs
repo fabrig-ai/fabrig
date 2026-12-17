@@ -47,7 +47,7 @@ impl LinkPeer {
         agent: &crate::settings::Agent,
         own: &worker_settings::Limits,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own, crate::link_setup::prepared_schemas())
+        let prepared = worker_settings::prepare(settings, agent, own, temper_worker_service_fixtures::schemas())
             .expect("channel fixture values and demands fit their bounds");
         let limits = engine_link::Limits {
             room: settings.jig.limits.as_ref().expect("checked worker limits").io.largest_room(),
@@ -62,20 +62,16 @@ impl LinkPeer {
             silence: prepared.link.silence,
             stall: prepared.link.stall,
         };
-        Self::with_engine_limits(settings, agent, own, &limits, 65536, u32::MAX)
+        Self::with_engine_limits(settings, &limits, 65536, u32::MAX)
     }
     /// Stock composition with the engine's own sizes and a stream that grants no room past its cap.
     #[must_use]
     pub fn with_engine_limits(
         settings: &crate::settings::Worker,
-        agent: &crate::settings::Agent,
-        own: &worker_settings::Limits,
         limits: &engine_link::Limits,
         pipe: u32,
         room: u32,
     ) -> Self {
-        let prepared = worker_settings::prepare(settings, agent, own, crate::link_setup::prepared_schemas())
-            .expect("channel fixture values and demands fit their bounds");
         Self {
             now: fixtures::NOW,
             received: 0,
@@ -97,15 +93,15 @@ impl LinkPeer {
                             .expect("channel fixture values and demands fit their bounds"),
                     )),
                 }]),
-                jig_protocol_worker_wire::spoken(&[]),
+                jig_protocol_worker_wire::spoken(temper_worker_service_fixtures::schemas()),
                 {
                     let mut wires = List::with_capacity(1);
                     wires
-                        .push(temper_protocol_worker_wire::spoken(&[]))
+                        .push(temper_protocol_worker_wire::spoken(temper_worker_service_fixtures::schemas()))
                         .expect("channel fixture values and demands fit their bounds");
                     jig_protocol_worker_wire::Application::opaque(wires)
                 },
-                &[],
+                temper_worker_service_fixtures::schemas(),
             )
             .expect("channel fixture values and demands fit their bounds"),
             out: Queue::with_capacity(64),
@@ -113,7 +109,7 @@ impl LinkPeer {
             worker_bytes: Intake::with_capacity(pipe),
             engine_read: None,
             worker_read: None,
-            owner: Token::new(prepared.prefix),
+            owner: Token::new(temper_worker_service::tokens::worker(0).expect("the first worker has a token")),
         }
     }
     pub fn open(&mut self, worker: &mut crate::Worker) {

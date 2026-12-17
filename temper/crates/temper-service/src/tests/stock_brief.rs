@@ -590,6 +590,7 @@ fn measure_worker() {
             agent: fixtures::pinned_agent(worker.jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        temper_worker_service_fixtures::schemas(),
     )
     .unwrap();
     let measured = meter.end();

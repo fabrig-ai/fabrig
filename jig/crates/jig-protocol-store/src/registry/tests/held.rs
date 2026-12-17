@@ -226,3 +226,35 @@ fn a_judge_parses_each_text_once_across_rows() {
     }
     assert_counts(&[DEFAULTED, HOLDER, CHILD_DEFAULTED, OLD, CHILD], 5);
 }
+
+#[test]
+fn a_judge_given_schemas_parses_only_the_texts_they_lack() {
+    use HeldLayout::Planned;
+    static PREPARED: std::sync::OnceLock<Box<[schema::Schema]>> = std::sync::OnceLock::new();
+    const SETS: OwnerSets = OwnerSets {
+        sets: &[OwnerSet {
+            families: &[
+                KeptFamily { current: DEFAULTED, ..CORE_FAMILY },
+                HOLDER_FAMILY,
+                KeptFamily { current: CHILD_DEFAULTED, ..CHILD_FAMILY },
+            ],
+            ..SET
+        }],
+    };
+    let rows = [
+        map(DEFAULTED, Ok(Planned)),
+        map(OLD, Ok(Planned)),
+        log(Ok(Planned)),
+        holder(CHILD, Ok(Planned)),
+        holder(CHILD_DEFAULTED, Ok(Planned)),
+        holder(MALFORMED, Err(Unplanned::Text)),
+    ];
+    let prepared = PREPARED.get_or_init(|| schema::prepare(&[DEFAULTED, HOLDER, CHILD_DEFAULTED, OLD]));
+    counting::reset();
+    let mut judge = HeldLayouts::with_prepared(&SETS, prepared);
+    for (index, row) in rows.iter().enumerate() {
+        assert_verdict(&mut judge, index, row, "prepared");
+    }
+    // CHILD is no supplied schema's text, and MALFORMED is no text at all: each is parsed, as without them.
+    assert_counts(&[CHILD, MALFORMED], 5);
+}

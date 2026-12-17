@@ -45,7 +45,7 @@ impl Inbox {
         self.launchpad_total = Some(inbox.cached_needs);
         self.known = true;
         self.answered[0] = true;
-        self.rows = inbox.needs.clone();
+        self.rows.clone_from(&inbox.needs);
         let mut cursors = Set::with_capacity(inbox.needs.len());
         for row in &inbox.needs {
             cursors.insert(row.cursor).expect("launchpad cursors fit");

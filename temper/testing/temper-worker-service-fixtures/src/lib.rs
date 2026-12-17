@@ -211,6 +211,21 @@ pub fn pinned_agent(agent: &jig_protocol_config::Agent) -> jig_protocol_config::
 pub const WORKER_SECRET: &[u8] = b"worker-secret-value";
 pub const NOW: skein_lib::Time = skein_lib::Time::ZERO;
 
+/// The worker's wire texts, prepared once a process (temper/docs/design/protocol/floor.md, 3): each worker a test
+/// builds takes them, where it would parse and fingerprint the same five texts again.
+#[must_use]
+pub fn schemas() -> &'static [skein_codec::schema::Schema] {
+    static SCHEMAS: std::sync::OnceLock<Box<[skein_codec::schema::Schema]>> = std::sync::OnceLock::new();
+    SCHEMAS.get_or_init(|| {
+        let mut texts = skein_lib::List::uncapped();
+        for text in jig_protocol_worker_wire::TEXTS {
+            texts.push(text).expect("the worker's texts fit a u32 count");
+        }
+        texts.push(temper_protocol_worker_wire::wire::TEXT).expect("the worker's texts fit a u32 count");
+        skein_codec::schema::prepare(texts.as_slice())
+    })
+}
+
 #[must_use]
 pub fn worker() -> temper_worker_service::Worker {
     temper_worker_service::Worker::new(
@@ -225,6 +240,7 @@ pub fn worker() -> temper_worker_service::Worker {
             agent: pinned_agent(worker_settings().jig.agent.as_ref().expect("checked worker agent")),
         },
         7,
+        schemas(),
     )
     .expect("worker settings fit")
 }

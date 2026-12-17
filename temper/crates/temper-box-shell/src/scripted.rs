@@ -15,6 +15,17 @@ pub const ADDRESS: &[u8] = LISTENER.name.as_bytes();
 pub(crate) const PREFERRED: SocketAddr =
     SocketAddr::V4(std::net::SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 8370));
 
+/// The Whiteboard screenplay, expanded and admitted once for the process: it is built from embedded bytes alone,
+/// so each start of a box, and each check of one, reads the same checked value.
+pub(crate) fn whiteboard() -> Result<&'static temper_fake::whiteboard::Screenplay, temper_fake::Refusal> {
+    static SCREENPLAY: std::sync::OnceLock<temper_fake::whiteboard::Screenplay> = std::sync::OnceLock::new();
+    if let Some(screenplay) = SCREENPLAY.get() {
+        return Ok(screenplay);
+    }
+    let loaded = temper_fake::whiteboard::load()?;
+    Ok(SCREENPLAY.get_or_init(|| loaded))
+}
+
 pub fn choose() -> Result<TcpListener, String> {
     TcpListener::bind(PREFERRED)
         .or_else(|_| TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)))

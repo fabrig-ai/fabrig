@@ -71,7 +71,7 @@ fn act(root: &mut d::Domain, act: Act) {
     f::root_event(root, Event::Act { action: Action::Pages(act) });
 }
 pub(super) fn view(root: &d::Domain, shell: Shell) -> crate::View {
-    view_with_words(root, Words::english(f::FORGE, 512, shell).unwrap())
+    view_with_words(root, f::english_at(512, shell))
 }
 fn view_with_words(root: &d::Domain, words: Words) -> crate::View {
     let mut limits = f::domain_limits();
@@ -457,7 +457,7 @@ fn the_running_line_stands_while_the_reply_is_written_without_browser_dots() {
 #[expect(clippy::too_many_lines, reason = "the offered commands, choice lists and notes are rows of one view table")]
 fn the_commands_list_what_the_page_offers() {
     use terminal::{Act as T, Command as C};
-    let mut vocabulary = Words::english(f::FORGE, 512, Shell::Browser).unwrap();
+    let mut vocabulary = f::english_at(512, Shell::Browser);
     let (mut root, _, task_watch) = f::terminal::command_root_with_watches(0);
     let model = root.pages().me(root.client()).unwrap().projects.get(0).unwrap().models.get(0).unwrap().clone();
     for (state, words, expected) in [

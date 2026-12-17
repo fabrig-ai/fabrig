@@ -52,7 +52,7 @@ fn chat_with_ways(turns: Vec<Turn>, request: &[u8], ways: fn(&mut World)) -> Wor
 #[cfg(test)]
 fn finish_chat(world: &mut World) {
     for _ in 0..10000 {
-        world.tick();
+        world.wait_tick();
         if world.observed.gone == 1 {
             let answer = world.agent().answer();
             assert!(matches!(answer, smith_domain_run::Answer::Parked { .. }), "{answer:?}");
@@ -269,7 +269,7 @@ fn accept_change(world: &mut World) {
         if world.observed.gone != 0 {
             break;
         }
-        world.tick();
+        world.wait_tick();
     }
     assert_eq!(world.observed.gone, 1, "the offering turn parked");
     assert_eq!(world.accept_offer(1, 200), 2);
@@ -285,7 +285,7 @@ fn landing_report(world: &mut World) -> String {
         {
             world.jump(super::Duration::from_secs(1));
         }
-        world.tick();
+        world.wait_tick();
         let key = engine::Key::Core(jig_domain_core::Key::Tasks(tasks::Key::Ended(2)));
         if let Some(engine::Record::Core(jig_domain_core::Record::Tasks(tasks::Stored::Ended(row)))) =
             world.store.rows.get(&key)
@@ -366,7 +366,7 @@ pub fn assert_committed_landing_reply() {
     // Look at the reporting activation's query while its reply is still absent from the store.
     let mut heard = false;
     for _ in 0..super::STEPS {
-        world.tick();
+        world.wait_tick();
         let assigned = world.assignment();
         if assigned.task == CHAT && !world.lanes[0].process.prepared() {
             if world.store.rows.values().any(|row| {
@@ -517,7 +517,7 @@ fn reporting_prompt(world: &mut World) {
     // Deliberately script the observed false reply: the oracle is the supplied instructions and evidence.
     begin_reporting(world, text_script(FALSE_EXECUTION));
     for _ in 0..10000 {
-        world.tick();
+        world.wait_tick();
         if world.assignment().task == 1 && world.observed.gone == 3 {
             return;
         }

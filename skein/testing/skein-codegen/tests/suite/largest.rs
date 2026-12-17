@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod tests {
-    use skein_codegen::{Schema, largest, largest_variants, parse, roots};
+    use skein_codegen::{Largest, Schema, largest, largest_variants, parse, roots};
 
     #[test]
     fn roots_follow_wire_references_but_not_held_contents() {
@@ -120,6 +120,22 @@ mod tests {
         let variants = largest_variants(&schema, "Root", &[2, 3]).expect("one record");
         assert_eq!(variants, [b"\0\x07\x02\0\0\0\x03\xff\xff\xff\xff\xff\xff"]);
         assert_eq!(variants, [largest(&schema, "Root", &[2, 3]).expect("largest record")]);
+    }
+
+    #[test]
+    fn one_analysis_serves_each_root_as_largest_variants_does() {
+        let schema = variant_schema();
+        let analysis = Largest::new(&schema);
+        for (declaration, limits) in [("Choice", [2, 3]), ("Root", [2, 3]), ("Choice", [1, 9]), ("Short", [4, 1])] {
+            assert_eq!(
+                analysis.variants(declaration, &limits).ok(),
+                largest_variants(&schema, declaration, &limits).ok(),
+                "{declaration} at {limits:?}"
+            );
+        }
+        assert!(analysis.variants("Absent", &[1, 1]).expect_err("unknown declaration").message.contains("Absent"));
+        assert!(analysis.variants("Choice", &[1]).expect_err("limit count").message.contains("expected 2 limits"));
+        assert!(analysis.variants("Choice", &[1, 10]).expect_err("above ceiling").message.contains("ceiling 9"));
     }
 
     #[test]

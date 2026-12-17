@@ -1276,10 +1276,10 @@ fn welcome_prints_and_heals_the_owner_deployment_refusal() {
     let forge = row(w::Kind::Forgejo, connected());
     let playground = Some(forge.number);
     let (mut root, watches) = welcome_read_with_watches(&[forge], true, Some(accounts(true)), playground);
-    let bounds = jig_client_protocol_link::Limits::new(f::limits().client.domain, 8).unwrap();
+    let bounds = f::link_limits();
     let deployment = jig_client_protocol_link::translate::documents::deployment(
         jig_client_test_records::owner_deployment_record(),
-        &bounds,
+        bounds,
     )
     .unwrap();
     welcome_model_refusal(

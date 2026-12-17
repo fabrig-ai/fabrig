@@ -26,7 +26,13 @@
   12-17. Left: the GitHub setup tests, the lifecycle tests and setup's takeover stories, which still script a
   forge; the owner's sign-in over HTTP in fixtures; the shared per-test engine startup; the other areas
   (limit settings, stop); and `temper-service`'s and `temper-worker-service`'s tests. The tests still driving
-  HTTP are counted in `temper/docs/design/testing/checks.status.md`.
+  HTTP are counted in `temper/docs/design/testing/checks.status.md`. On 12-17 the binary held 737 tests, not
+  4.3's 689, at 170.2 G one-process (each test alone: median 454 M, 649 past 40 ms). The HTTP peer, a forge
+  over HTTP and the owner's sign-in are about 6 G of it, not 4.2's 44 G; the cost sits in the first start's
+  store (30.7 G), the engine's start (22.7 G), restarts to ready (18.7 G) and the limit-settings tests
+  (24.7 G). A kit built once a process lowers the binary's process figure but not a test's alone figure,
+  which pays its process's setup in full; a test that opens a store pays skein's owner-text prepare (about
+  255 M) and its process start alone, past 40 ms whatever its kit does.
 - **Design lags:** 4.4: `temper/docs/design/client/view.md`, 1 has each view own its phrasebook; a copy made
   cheaper keeps it, and sharing words between views would change it, the view's owner's call.
 - **Design lags:** 4.7: `temper/docs/design/protocol/setup/playground-laying.md`, 6 checks the laying by laying

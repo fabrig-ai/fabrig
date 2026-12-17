@@ -297,8 +297,8 @@ fn visible_project(pages: &Pages) -> Option<u32> {
 
 fn in_project(pages: &Pages, client: &Client, project: u32) -> bool {
     if pages.project != Some(project)
-        || client.link().state == Link::SignedOut
-        || client.link().state == Link::OutOfDate
+        || client.link_state() == Link::SignedOut
+        || client.link_state() == Link::OutOfDate
     {
         return false;
     }

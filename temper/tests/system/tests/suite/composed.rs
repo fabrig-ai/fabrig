@@ -857,3 +857,17 @@ fn assert_forge_read_feedback(world: &World, refused: bool) {
 fn a_chat_commits_its_reply_after_hearing_the_landed_result() {
     temper_system_world::composed::assert_committed_landing_reply();
 }
+
+#[test]
+fn advancing_a_frozen_world_visits_its_deadlines_and_not_every_millisecond() {
+    use skein_lib::Duration;
+
+    let mut world = World::open_chat(917, text_script(b"Hello there."));
+    world.run();
+    let idle = world.assignment().run.policy.waiting;
+    let before = world.iterations();
+    world.advance(idle.saturating_add(Duration::from_secs(1)));
+    let visited = world.iterations() - before;
+    assert!(visited < 100, "an idle world at rest is driven at its deadlines: {visited} iterations");
+    assert_eq!(world.observed.assignments, 1, "idle time starts no new attempt");
+}

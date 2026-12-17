@@ -8,6 +8,10 @@ use temper_engine_domain_forge_change as change;
 use temper_engine_forge_world::{changes::change_row, translate::commit};
 use temper_engine_protocol_forge_world::{fixtures::GITHUB, protocol::Protocol};
 
+// The two stories that wait an hour for a verdict they find within the next two minutes poll their client and
+// delivery log every ninety seconds: their assertions read the hour, the verdict and the landing, never a poll.
+const IDLE_POLL: Duration = Duration::from_secs(90);
+
 fn step(world: &mut Protocol, entry: u64, delegate: change::Status) -> change::Decision {
     // Public admission recipe: protocol.rs's change_step / opened_change_in.
     world.take_seen();
@@ -322,7 +326,8 @@ fn pending_pull_survives_token_renewal() {
     let mut limits = temper_engine_forge_world::LIMITS;
     // Deliberate long-stall story; shipped silent-CI stall remains 1800 s.
     limits.change_policy.stall = Duration::from_secs(7200);
-    let mut world = Protocol::github_with_limits(748, delayed_checks(3601), &limits);
+    let mut world = Protocol::github_idling(748, delayed_checks(3601), &limits, IDLE_POLL);
+    world.watch_token();
     checking(&mut world);
     world.take_seen();
     world.run_for(3720);
@@ -381,6 +386,7 @@ fn pushed_change_requests_its_pull_once() {
 fn direct_landing_finish_and_two_writes() {
     // QA: domain/forge/effects.md, 1, domain/forge/change/README.md, 2, domain/forge/change/gates.md, 2; protocol/forge/README.md 9; Q8.
     let mut world = Protocol::github(742);
+    world.watch_token();
     opened(&mut world);
     let finishes = scheduled_landing(&mut world, 2, 30);
     landed_once(&world, &finishes, 2);
@@ -392,6 +398,7 @@ fn the_app_bot_merges_its_one_pull_at_the_checked_head() {
     const README: &[u8] = b"README.md";
     const EDITED: &[u8] = b"# app\nChanged by temper.\n";
     let mut world = Protocol::github(742);
+    world.watch_token();
     prepared_with_file(&mut world, README, EDITED);
     open_prepared(&mut world);
     let finishes = scheduled_landing(&mut world, 2, 30);
@@ -527,6 +534,7 @@ fn conflicting_update_requests_resolution_without_merge() {
 fn update_conflict_resolved_then_merged() {
     // QA: domain/forge/change/README.md, 2, domain/forge/change/repairs.md, domain/forge/updates.md, 1; Q3.
     let mut world = Protocol::github(744);
+    world.watch_token();
     let entry = conflicting_update(&mut world);
     let resolver = (52, 1);
     world.resolve(resolver, b"temper/51", b"resolved both edits");
@@ -547,7 +555,8 @@ fn pending_ci_across_token_hour_completes_on_fresh_token() {
     // Explicitly extend this story's stall; do not claim silent CI may wait
     // out an hour under the shipped 1800 s policy.
     limits.change_policy.stall = Duration::from_secs(7200);
-    let mut world = Protocol::github_with_limits(745, delayed_checks(3601), &limits);
+    let mut world = Protocol::github_idling(745, delayed_checks(3601), &limits, IDLE_POLL);
+    world.watch_token();
     opened(&mut world);
     let before = mints(&world);
     let opened_at = world.wall();
@@ -575,6 +584,7 @@ fn pending_ci_across_token_hour_completes_on_fresh_token() {
 fn restart_after_merge_before_read_never_merges_twice() {
     // QA: domain/forge/effects.md 1, 2; protocol/forge/README.md 9; Q5.
     let mut world = Protocol::github(746);
+    world.watch_token();
     opened(&mut world);
     world.cut_after_next_merge();
     let mut requested = false;
