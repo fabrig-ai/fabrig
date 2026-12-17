@@ -3493,6 +3493,12 @@ pub enum Event {
         branch: Box<[u8]>,
         cause: Option<FormingRefusal>,
     },
+    /// Hold each ready change a train refused below its goal would have taken, at once
+    /// (temper/docs/design/domain/landing-forming.md, 3, *Refused below its goal*).
+    HoldRefusedMembers {
+        changes: Box<[u64]>,
+        words: Box<[u8]>,
+    },
     /// An uncommitted merge waits for authority: give up its number, not the turn.
     DeferLandingMerge {
         task: u64,

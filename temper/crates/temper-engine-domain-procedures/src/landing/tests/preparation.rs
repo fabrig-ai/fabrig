@@ -40,6 +40,7 @@ fn turn_landing() -> (forge::Domain, Env<Limits>, forge::LandingRow, Tasks) {
         },
         seed,
         None,
+        jig_domain_contract::settings::Budgets::On,
     )
     .expect("a seeded landing row");
     (forge, env, formed.row, jig)

@@ -7,6 +7,7 @@ use jig_core_world::{
     world::{Setup, World, fixture},
 };
 use jig_domain_contract as jig;
+use jig_domain_contract::settings::Budgets;
 use jig_domain_core::{self as core, documents as d, reads};
 use jig_domain_notes as notes;
 use jig_domain_tasks as tasks;
@@ -750,7 +751,7 @@ mod gathering {
             b"application work",
         );
         let mut make = seed
-            .delegate(gathering, &context, CONNECTOR, PROCEDURE, child.spec, child.contract)
+            .delegate(gathering, &context, CONNECTOR, PROCEDURE, child.spec, child.contract, Budgets::On)
             .expect("application delegate");
         let jig::procedures::Up::MakeApplicationDelegate { reply, .. } = &mut make else { panic!("a seeded delegate") };
         *reply = None;

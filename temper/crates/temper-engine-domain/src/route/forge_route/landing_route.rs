@@ -125,8 +125,15 @@ pub(super) fn seeded(
     seed: procedures::RepairSeed,
     delegation: Option<&procedures::DelegationContext>,
 ) -> bool {
-    let Some(formed) = forming::seeded(&domain.forge, domain.config.forge_connector, env, form, seed, delegation)
-    else {
+    let Some(formed) = forming::seeded(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        form,
+        seed,
+        delegation,
+        domain.deployment().budgets,
+    ) else {
         return false;
     };
     let task = formed.row.landing.task;
@@ -182,8 +189,11 @@ pub(crate) fn admission(
         }
         return;
     }
-    let (event, fact) = forming::refused(&domain.forge, env, repository, row, why);
+    let (event, hold, fact) = forming::refused(&domain.forge, env, repository, row, why);
     super::super::forge_event(domain, env, decision, event);
+    if let Some(hold) = hold {
+        super::super::forge_event(domain, env, decision, hold);
+    }
     if let Some(fact) = fact {
         super::super::diagnostics::emit(domain, fact);
     }

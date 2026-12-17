@@ -133,8 +133,16 @@ fn make(
     context: &procedures::DelegationContext,
     seed: procedures::RepairSeed,
 ) -> Result<procedures::Up, &'static [u8]> {
-    let (mut event, number, root) =
-        catch_up::draft(&domain.forge, domain.config.forge_connector, env, target, commit, context, seed)?;
+    let (mut event, number, root) = catch_up::draft(
+        &domain.forge,
+        domain.config.forge_connector,
+        env,
+        target,
+        commit,
+        context,
+        seed,
+        domain.deployment().budgets,
+    )?;
     let batch = match &mut event {
         procedures::Up::MakeApplicationDelegate { batch, .. } => batch,
         procedures::Up::Seed { .. }

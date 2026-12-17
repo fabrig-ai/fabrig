@@ -1,6 +1,6 @@
 # authority-budgets: status
 
-2026-12-13. Where the tree's code lags or departs from [authority-budgets.md](authority-budgets.md).
+2026-12-17. Where the tree's code lags or departs from [authority-budgets.md](authority-budgets.md).
 
 
 

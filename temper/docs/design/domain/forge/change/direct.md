@@ -190,7 +190,20 @@ producing ─► gating ─► queued ─► first ─► landing ─► landed
   an ancestor holds it, and the goal holds its branch, so the goal's
   hold covers the land job's push. It is funded and escalates as the
   goal's other children do, as a direct change's land job is under the
-  queue. A direct landing into a branch no task holds takes that
+  queue:
+  - *its spend* is the landing seed's budget, cut to what the goal has
+    left (its budget less what it and its tree spent and what it has
+    reserved), drawn from the goal as its changes' are. With the
+    deployment's budgets off (jig's `domain/authority-budgets.md`, 2,
+    *What off stops*), nothing refuses it for spend: a goal that holds
+    no budget of its own, a milestone's goal, makes it with nothing, as
+    it makes its changes. With budgets on, a goal with nothing left is
+    refused `Funding`, as a change it made would be;
+  - *a make its goal refuses*, for its funding (`Funding`), its task room
+    (`Tree`) or its depth (`Depth`), won't pass until the goal is
+    widened, so its members are held at once
+    (`../../landing-forming.md`, 3), each hold escalating to the goal.
+  A direct landing into a branch no task holds takes that
   branch's hold itself, as it holds its members' branches. A landing
   asking a pull request stays the deployment's, as today.
 - **Its turn** (`../../landing-turn.md`, 1) moves the branch by the land

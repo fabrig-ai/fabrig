@@ -65,6 +65,7 @@ pub fn completes(event: &Event) -> bool {
             | forge::Event::OrderLanding { .. }
             | forge::Event::Landing { .. }
             | forge::Event::TrainRefusal { .. }
+            | forge::Event::HoldRefusedMembers { .. }
             | forge::Event::VetoLanding { .. }
             | forge::Event::DeferLandingMerge { .. }
             | forge::Event::StepLanding { .. }

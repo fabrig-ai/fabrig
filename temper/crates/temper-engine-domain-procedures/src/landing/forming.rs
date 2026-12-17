@@ -2,6 +2,7 @@
 use super::{Box, Env, Limits, List, forge, landing, tasks};
 use forge::routing::{append, branch_what, tree_branch, write_holding};
 use jig_domain_contract::procedures;
+use jig_domain_contract::settings::Budgets;
 use skein_forge::api::Repository;
 use temper_engine_domain_boundary::Fact;
 
@@ -172,6 +173,7 @@ pub fn seeded(
     form: Form,
     seed: procedures::RepairSeed,
     delegation: Option<&procedures::DelegationContext>,
+    budgets: Budgets,
 ) -> Option<Seeded> {
     let Form { project, task, mut members, words, branch, mode } = form;
     let number = seed.number();
@@ -246,7 +248,7 @@ pub fn seeded(
     let holdings = holdings.into_boxed();
     let make = if let Some(owner) = owner {
         if let Some(context) = delegation {
-            goal_delegate(seed, context, connector, owner, spec, contract, holdings)
+            goal_delegate(seed, context, connector, owner, spec, contract, holdings, budgets)
         } else {
             Err(tasks::Refusal::Unknown)
         }
@@ -262,6 +264,7 @@ pub fn seeded(
     Some(Seeded { row, names: names.into_boxed(), take, make })
 }
 
+#[expect(clippy::too_many_arguments, reason = "the seed binds the goal's delegate, holdings and current enforcement")]
 fn goal_delegate(
     seed: procedures::RepairSeed,
     context: &procedures::DelegationContext,
@@ -270,9 +273,10 @@ fn goal_delegate(
     spec: tasks::Spec,
     contract: tasks::Contract,
     holdings: Box<[tasks::Holding]>,
+    budgets: Budgets,
 ) -> Result<procedures::Up, tasks::Refusal> {
     let mut policy = seed.authority.clone();
-    let mut make = seed.delegate(owner, context, connector, LANDING_CODE, spec, contract)?;
+    let mut make = seed.delegate(owner, context, connector, LANDING_CODE, spec, contract, budgets)?;
     let procedures::Up::MakeApplicationDelegate { batch, .. } = &mut make else { unreachable!("seeded delegate") };
     let task = batch.first_mut().expect("one seeded landing");
     task.holdings = holdings;
@@ -291,8 +295,9 @@ pub fn refused(
     repository: Repository,
     row: forge::LandingRow,
     why: Option<tasks::Refusal>,
-) -> (forge::Event, Option<Fact>) {
+) -> (forge::Event, Option<forge::Event>, Option<Fact>) {
     let words = super::refusal_words(why);
+    let held = held_below_goal(forge, env, &row, why);
     let number = row.landing.task;
     let branch = row.landing.branch;
     let log = match forge.forming_refusal(repository, &branch) {
@@ -320,8 +325,42 @@ pub fn refused(
     } else {
         None
     };
+    let mut members_hold = None;
+    if held {
+        let mut changes = List::with_capacity(env.limits.forge.landing_members);
+        for member in &row.landing.members {
+            changes.push(member.change).expect("bounded landing members");
+        }
+        let make = skein_lib::Decimal::of(number);
+        let words = skein_lib::bytes::concat(&[
+            b"landing ",
+            make.as_bytes(),
+            b" into ",
+            &branch,
+            b" not formed: its goal refused its make: ",
+            words,
+        ]);
+        members_hold = Some(forge::Event::HoldRefusedMembers { changes: changes.into_boxed(), words });
+    }
     let event = forge::Event::TrainRefusal { repository, branch, cause: Some(cause) };
-    (event, fact)
+    (event, members_hold, fact)
+}
+
+/// A direct landing made below its goal that jig refused for what only the goal's widening
+/// frees: its funding, task room or depth (landing-forming.md, 3, *Refused below its goal*).
+fn held_below_goal(
+    forge: &forge::Domain,
+    env: &Env<Limits>,
+    row: &forge::LandingRow,
+    why: Option<tasks::Refusal>,
+) -> bool {
+    let (true, Some(tasks::Refusal::Funding | tasks::Refusal::Tree | tasks::Refusal::Depth)) = (row.direct, why) else {
+        return false;
+    };
+    let Some(first) = row.landing.members.first() else { return false };
+    let Some(what) = branch_what(&row.landing.branch, env.limits.forge.name_bytes) else { return false };
+    let name = forge::Name { forge: first.repository.forge, repository: first.repository.repository, what };
+    forge.is_goal_branch(&name)
 }
 
 #[must_use]

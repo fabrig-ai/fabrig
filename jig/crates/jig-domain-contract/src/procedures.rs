@@ -810,6 +810,9 @@ impl RepairSeed {
 
     /// Root-made procedure delegate, checking its requester's room, depth and funding,
     /// without requiring an agent-selectable delegation kind (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+    /// Its spend is the seed's budget cut to what the requester has left; a spend of 0 is
+    /// refused `Funding` only with budgets on (jig/docs/design/domain/authority-budgets.md, 2).
+    #[expect(clippy::too_many_arguments, reason = "the seed binds the delegate, its code and current enforcement")]
     pub fn delegate(
         self,
         task: u64,
@@ -818,6 +821,7 @@ impl RepairSeed {
         code: u32,
         spec: Spec,
         contract: Contract,
+        budgets: Budgets,
     ) -> Result<Up, TaskRefusal> {
         if context.tasks_left == 0 {
             return Err(TaskRefusal::Tree);
@@ -832,7 +836,7 @@ impl RepairSeed {
                 .saturating_sub(context.numbers.spent_below)
                 .saturating_sub(context.numbers.reserved),
         );
-        if authority.budget.spend == 0 {
+        if budgets == Budgets::On && authority.budget.spend == 0 {
             return Err(TaskRefusal::Funding);
         }
         Ok(Up::MakeApplicationDelegate {
