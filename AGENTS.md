@@ -14,7 +14,7 @@ Two files beside this one hold what some work needs; whoever does that work read
 - **Dependencies point one way:** skein names none of smith, jig, temper or hearth; smith names neither jig nor temper; jig never names temper; hearth names skein alone, and nothing names hearth. A missing generic mechanism goes into skein before its smith, jig or hearth consumer. A gate step checks it.
 - **fabrig names no tool, machine, session or repository of whoever runs its development;** `tests/boundary/tests/repository/outward.rs` checks it.
 - **The code's rules are skein's:** `skein/docs/foundation/programming-model.md` and `testing-strategy.md`, section 1 first, a later section when the work touches it; `notes.md` beside them holds the reasons. Depart only with a reason written in the design or the commit.
-- **The design is the contract:** each tree's `docs/design/`, cited by path from the repository root and section (`skein/docs/design/runtime/lib-containers.md, 1`), and written from the tree's drafts. Read the sections your work cites; a status file beside each document (`skein/docs/design/runtime/lib-containers.status.md`) says where the code lags or departs.
+- **Design maps, code decides:** each tree's `docs/design/` describes the system at a high level: what each area is for, its main types and files, its invariants and open questions. Read the map of the area you work in. The code and its tests are the contract; code doesn't cite design documents by path or section, and a new piece of work needs no draft or status file.
 - **On a doubt, stop and ask**; never improvise across a boundary.
 
 ## 2. Security
