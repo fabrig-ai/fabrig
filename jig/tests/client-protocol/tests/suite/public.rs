@@ -1,4 +1,4 @@
-//! Public HTTP integration (jig/docs/design/protocol/client/public-reads.md).
+//! Public HTTP integration.
 use jig_client_protocol_wire::Record as _;
 use jig_client_protocol_wire::public_v1;
 use jig_client_protocol_world::public;

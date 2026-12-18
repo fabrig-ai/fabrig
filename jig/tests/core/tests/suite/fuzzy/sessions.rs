@@ -1,4 +1,4 @@
-//! Wake times and cold restores do not extend standing sessions (standing.md, 5).
+//! Wake times and cold restores do not extend standing sessions.
 use crate::sessions::{claimed_at, consume_and_park, ends, gap, opened, restart, say};
 use jig_core_world::{fixtures, fixtures::live_row, world::World};
 use jig_domain_core as core;

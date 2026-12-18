@@ -1,4 +1,4 @@
-//! Open and finite runs after the same committed turn (domain/tasks/lifecycle-endings.md, 2).
+//! Open and finite runs after the same committed turn.
 use jig_domain_tasks::{
     self as tasks, Accepted, Active, Amendment, Cancel, Closing, End, EndKind, EndedBy, Ending, Event, Executor, Flags,
     Hold, InvalidResult, Key, Line, MessageKind, Models, New, Operation, Party, PersonAddress, Phase, Problem, Refusal,
@@ -431,7 +431,7 @@ fn an_open_runs_recheck_goes_due_without_a_try() {
     run_ended(&w, ATTEMPT, EndKind::Refused);
 }
 
-/// A worker stop has its own end, keeps the committed turn, and wakes again at the window (executors.md, 6).
+/// A worker stop has its own end, keeps the committed turn, and wakes again at the window.
 #[test]
 fn an_open_runs_suspended_end_keeps_its_worker_and_committed_turn() {
     const CHAT: u64 = 1;

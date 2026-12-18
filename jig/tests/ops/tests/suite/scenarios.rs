@@ -1,4 +1,4 @@
-//! Every shared scenario is run or reported by name (domain/testing.md, 5).
+//! Every shared scenario is run or reported by name.
 use jig_conformance::{
     Cut,
     scenarios::{self, Scenario},

@@ -1,4 +1,4 @@
-//! The shared question reminder pace (jig/docs/design/domain/tasks/holdings.md, 6).
+//! The shared question reminder pace.
 use super::*;
 use skein_lib::Duration;
 

@@ -1,4 +1,4 @@
-//! Ordinary window selection on committed files and logs (jig/docs/design/protocol/store/transcripts.md, 3 and 6).
+//! Ordinary window selection on committed files and logs.
 use jig_domain_core::TurnRecord;
 use jig_protocol_store::{Event, Request, TranscriptRead, WindowPage};
 use jig_protocol_store_kit::fixture_turn;

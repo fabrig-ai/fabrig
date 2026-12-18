@@ -1,4 +1,4 @@
-//! Project visibility records (jig/docs/design/domain/people/public-reading.md, 2 and 8).
+//! Project visibility records.
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{List, Reader, Writer};

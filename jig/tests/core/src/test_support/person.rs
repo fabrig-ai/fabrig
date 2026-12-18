@@ -1,4 +1,4 @@
-//! Person-task policy shared by memory and disk stories (jig/docs/design/domain/testing.md, 9).
+//! Person-task policy shared by memory and disk stories.
 use jig_domain_authority as authority;
 use jig_test_domain as root;
 use skein_lib::Queue;

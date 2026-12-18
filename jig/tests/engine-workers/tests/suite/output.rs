@@ -1,4 +1,4 @@
-//! Process output on the engine's worker channel (protocol/channel/output.md, 2 and 6).
+//! Process output on the engine's worker channel.
 use jig_domain_host as host;
 use jig_domain_link as link;
 use jig_engine_workers_world::{World, fixtures};

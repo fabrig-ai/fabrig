@@ -1,4 +1,4 @@
-//! A kept restart word holds claims, not channels (domain/engine/fleet.md).
+//! A kept restart word holds claims, not channels.
 use jig_domain_fleet::{self as fleet, Event, Request};
 use jig_domain_link::{Hello, Hosting, Phase};
 use skein_lib::{Duration, Env, Queue, ReplyTo, Time, Token, Wall};

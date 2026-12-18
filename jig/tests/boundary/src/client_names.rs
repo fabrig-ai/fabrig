@@ -1,4 +1,4 @@
-//! The client crate prefix from jig/docs/design/crate-names.md, section 1.
+//! The client crate prefix.
 
 use crate::{
     Files,

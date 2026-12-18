@@ -1,4 +1,4 @@
-//! Gatherings wait for their requester's word, never a step (tasks/gatherings.md, 2–5).
+//! Gatherings wait for their requester's word, never a step.
 use jig_domain_tasks::{self as t, Event, Executor, Funder, Party, Phase, TaskResult};
 use jig_tasks_world::{LIMITS, PERSON, PERSON_PARTY, Reply, World, response, task};
 use skein_lib::Wall;

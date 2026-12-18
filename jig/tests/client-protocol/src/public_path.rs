@@ -1,5 +1,4 @@
-//! Canonical public targets over seeded bytes
-//! (jig/docs/design/protocol/client/default-http.md, 5 and jig/docs/design/protocol/client/public-reads.md).
+//! Canonical public targets over seeded bytes.
 use jig_client_protocol_http::{PublicPath, public_target};
 use jig_protocol_engine_clients::PublicRead;
 use jig_protocol_engine_clients_http::public_path;

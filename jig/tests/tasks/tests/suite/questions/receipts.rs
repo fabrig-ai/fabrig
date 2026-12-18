@@ -1,4 +1,4 @@
-//! Hearing a question at its current holding (jig/docs/design/domain/tasks/holdings.md, 4 and 9).
+//! Hearing a question at its current holding.
 use super::*;
 
 const CLAIMED_AT: Wall = Wall::from_nanos(5_000_000_000);

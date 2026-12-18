@@ -1,5 +1,5 @@
 //! The worker's actual agent pipe bytes, decoded independently of its root.
-//! Agent ACKs attest hub retention, not engine durability (domain/hosts/hub.md, 4).
+//! Agent ACKs attest hub retention, not engine durability.
 use jig_channel_kit::world::store::Store;
 use jig_conformance::referee::Observed;
 use jig_domain_core::{CoreKey, CoreRecord, Key, Record};
@@ -11,7 +11,7 @@ use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 const CHAT: u64 = 1;
 
-/// The single chat's first durable claim names its conversation (jig/docs/design/protocol/channel/README.md, 6).
+/// The single chat's first durable claim names its conversation.
 #[derive(Clone, Copy)]
 pub(crate) struct Claim {
     first: u64,

@@ -386,7 +386,7 @@ pub(crate) fn scan(path: &Path, source: &str, words: &[String], mode: Scan<'_>) 
             let approval_input_bound = name == "CODE_TYPED_BYTES"
                 && (path.ends_with("crates/jig-client-protocol-wire/src/approval.rs")
                     || path.ends_with("crates/jig-client-protocol-wire/src/lib.rs"));
-            // ApprovalKind's code-entry kind is fixed by protocol/client/sign-in.md.
+            // ApprovalKind's code-entry kind is fixed by the sign-in's protocol.
             let approval_kind = (name == "Typed"
                 && source[..start].strip_suffix("ApprovalKind::").is_some_and(|prefix| {
                     prefix.chars().next_back().is_none_or(|ch| !(ch.is_alphanumeric() || ch == '_'))

@@ -1,4 +1,4 @@
-//! Owner joins count decoded records (protocol/store/loads.md, 3).
+//! Owner joins count decoded records.
 
 use jig_domain_core::engine::store as engine_store;
 use jig_domain_core::test_access;

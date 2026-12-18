@@ -1,5 +1,5 @@
-//! Openings belong to the last start and are reported only by rehearsal (protocol/store/records.md, 3).
-//! The rehearsal also decodes the registry's rows (protocol/store/layouts.md, 3).
+//! Openings belong to the last start and are reported only by rehearsal.
+//! The rehearsal also decodes the registry's rows.
 use jig_protocol_store::{
     Event, KeptOpening, OpenedTerm, OpenedWire, OwnerSet, OwnerSets, Request, WorkerOpening, Write,
 };

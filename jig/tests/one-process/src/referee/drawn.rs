@@ -1,5 +1,4 @@
-//! Evidence from the fake provider's last conversation and the final durable turn
-//! (jig/docs/design/protocol/service-testing.md, 1).
+//! Evidence from the fake provider's last conversation and the final durable turn.
 use crate::fixtures::drawn::{DELEGATE, NEVER_ISSUED, ROUNDS};
 use jig_channel_kit::world::store::Store;
 use jig_domain_core::{CoreRecord, Record};

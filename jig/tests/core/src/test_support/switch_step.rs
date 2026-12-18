@@ -1,4 +1,4 @@
-//! Start phases and durable wires shared by memory and disk stories (jig/docs/design/domain/testing.md, 9).
+//! Start phases and durable wires shared by memory and disk stories.
 use crate::world::World;
 use jig_domain_core as core;
 use jig_test_domain as root;

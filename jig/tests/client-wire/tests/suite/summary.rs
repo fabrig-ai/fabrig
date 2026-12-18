@@ -1,4 +1,4 @@
-//! The whole census has no window on the wire (jig/docs/design/domain/engine/views.md, 7).
+//! The whole census has no window on the wire.
 
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_lib::{Buffer, List, Reader};

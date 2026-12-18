@@ -1,4 +1,4 @@
-//! Ops's root and connector bindings for jig's conformance loop (domain/testing.md, 5).
+//! Ops's root and connector bindings for jig's conformance loop.
 mod application;
 pub(crate) mod config;
 pub use config::chat;
@@ -99,7 +99,7 @@ impl Config {
     }
 
     /// The joint client story's finite recovery profile. Its owner deadline
-    /// remains committed before every attempt (domain/connectors-effects.md, 1.3).
+    /// remains committed before every attempt.
     #[must_use]
     pub fn client_recovery(mut self) -> Self {
         self.limits.infrastructure.retry_after_seconds = 1;

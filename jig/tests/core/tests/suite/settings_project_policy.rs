@@ -1,4 +1,4 @@
-//! A project's policy beside deployment settings (jig/docs/design/domain/engine/settings.md, 2, and jig/docs/design/domain/engine/settings-proposals.md, 1).
+//! A project's policy beside deployment settings.
 use crate::settings_support::*;
 use jig_core_world::fixtures::PROJECT;
 use jig_core_world::fixtures::accepted;

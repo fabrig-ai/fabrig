@@ -1,4 +1,4 @@
-//! A run records its own directing words by a decided act (domain/tasks/inbox.md, 1).
+//! A run records its own directing words by a decided act.
 use jig_core_world::{fixtures, stories::per_wake, world::World};
 use jig_domain_authority as authority;
 use jig_domain_contract::ops;

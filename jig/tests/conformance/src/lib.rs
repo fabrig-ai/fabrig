@@ -1,4 +1,4 @@
-//! The testing application adapter (`domain/testing.md`, 5). Its peers report
+//! The testing application adapter. Its peers report
 //! outside observations; the conformance harness owns the engine and store.
 #![forbid(unsafe_code)]
 use core::engine::store as engine_store;

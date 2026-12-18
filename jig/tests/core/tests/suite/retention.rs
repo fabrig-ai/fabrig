@@ -1,4 +1,4 @@
-//! Ended work goes in stages, through the real store (protocol/store/retention.md, 6).
+//! Ended work goes in stages, through the real store.
 use crate::read_support::request;
 use jig_core_world::{
     fixtures::PARTY,
@@ -527,7 +527,7 @@ fn restart_makes_retention_due_at_once_then_arms_an_hour_after_completion() {
     at(&mut w, &record, 15);
     w.restart(4006, false);
     let (now, wall) = w.clocks();
-    // domain/testing-fakes.md 1.2: restart settles after firing the due retention pass.
+    // Restart settles after firing the due retention pass.
     assert!(!places(&mut w, record.number));
     assert_ne!(engine::due(w.domain.engine(), now, wall, Admit::All), Some(core::Timer::Retention));
     pass(&mut w);

@@ -1,4 +1,4 @@
-//! An Open conversation and a Finite report task resume alike; only the next finish differs (domain/tasks/lifecycle-holds.md, 1, and domain/tasks/lifecycle.md, 7, and domain/tasks/lifecycle-endings.md, 1–2 and domain/tasks/holds.md, 7 and domain/tasks/changes.md and domain/tasks/messages.md and domain/tasks/proposals.md).
+//! An Open conversation and a Finite report task resume alike; only the next finish differs.
 use super::*;
 use jig_domain_tasks::{self as tasks, Class, EscalationDecision, EscalationHolder, Operation, Release, ReplyHint};
 use skein_lib::{List, ReplyTo};

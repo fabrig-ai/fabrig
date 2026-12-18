@@ -1,4 +1,4 @@
-//! Connector holding reminders and deferrals (jig/docs/design/domain/tasks/holdings.md, 6 and 8).
+//! Connector holding reminders and deferrals.
 use super::*;
 use tasks::{Active, DeferUntil, DeferralRefusal, MessageKind, Phase};
 

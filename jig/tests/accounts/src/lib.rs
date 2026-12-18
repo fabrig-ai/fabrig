@@ -1,5 +1,4 @@
 //! Tiny world scripting the accounts component on the driver's terms.
-//! Fixtures and acts follow jig/docs/design/domain/accounts.md, sections 3 and 5.
 use jig_domain_accounts::{
     self as accounts, Answer, Domain, Ended, Event, Fact, Holder, Key, Kind, Limits, Offers, Provider, Providers,
     Refusal, Request, Stored, ToComponent,
@@ -37,7 +36,7 @@ pub struct World {
     pub domain: Domain,
     pub limits: Limits,
     pub now: Time,
-    /// The wall clock the child sees, for what the store keeps (domain/engine/decisions.md, 1.4).
+    /// The wall clock the child sees, for what the store keeps.
     pub wall: Wall,
 }
 impl Default for World {

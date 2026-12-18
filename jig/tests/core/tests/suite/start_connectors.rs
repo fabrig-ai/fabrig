@@ -1,4 +1,4 @@
-//! Engine starts and connector recovery (jig/docs/design/domain/engine/restart.md, 4).
+//! Engine starts and connector recovery.
 
 use jig_core_world::world::Setup;
 use jig_core_world::world::World;

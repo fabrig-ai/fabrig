@@ -1,6 +1,6 @@
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
-// Person stories on the joint boundary (jig/docs/design/client/domain/testing.md, 5).
+// Person stories on the joint boundary.
 use jig_client_world::{Settings, World, joint::Joint, stories};
 fn joint(
     facts: jig_client_world::stories::shared::b_seed::Facts,

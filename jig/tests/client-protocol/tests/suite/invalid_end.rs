@@ -1,4 +1,4 @@
-//! Run ends through server bytes and the client link (protocol/client/wire.md, 1).
+//! Run ends through server bytes and the client link.
 use jig_client::contract as c;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

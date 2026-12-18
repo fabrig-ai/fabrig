@@ -1,4 +1,4 @@
-//! Work invariants over interleaved decisions (jig/docs/design/domain/tasks/recipes.md, 9).
+//! Work invariants over interleaved decisions.
 use jig_domain_tasks::recipes::Edge;
 use jig_domain_tasks::{
     self as tasks, Cancel, Event, Funder, Key, New, Party, Recipe, RecipeCharter, RecipeExecutor, RecipeTemplate,

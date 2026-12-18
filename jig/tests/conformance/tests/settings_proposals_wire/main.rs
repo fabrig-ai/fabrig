@@ -1,4 +1,4 @@
-//! Settings proposal admission on the client's wire (`client/domain/contract/requests.md`, 2).
+//! Settings proposal admission on the client's wire.
 
 use jig_client_protocol_wire::Record as _;
 use jig_client_test_values as client_values;

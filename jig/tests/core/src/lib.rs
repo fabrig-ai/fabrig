@@ -1,4 +1,4 @@
-//! The core's scripted domain world (`domain/engine/world.md`, section 1).
+//! The core's scripted domain world.
 
 #![forbid(unsafe_code)]
 

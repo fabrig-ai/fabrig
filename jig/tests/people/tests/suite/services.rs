@@ -1,4 +1,4 @@
-//! Service reissue and its durable decision (domain/people/acts.md, 1).
+//! Service reissue and its durable decision.
 use jig_domain_people::{DEPLOYMENT, Entry, EntryKind, Holding, InitialOwner, Key, Outcome, Reply, Role, Stored, Whom};
 use jig_people_world::{
     Settings, World,

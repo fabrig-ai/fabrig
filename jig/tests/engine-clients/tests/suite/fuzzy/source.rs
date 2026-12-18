@@ -1,4 +1,4 @@
-//! Hostile proxy fields (jig/docs/design/protocol/client/default-http.md, 3).
+//! Hostile proxy fields.
 use jig_protocol_engine_clients::{FromTransport, Message, Via};
 use jig_protocol_engine_clients_http::{Event, Limits, Mount, Request, Settings};
 use skein_http::{

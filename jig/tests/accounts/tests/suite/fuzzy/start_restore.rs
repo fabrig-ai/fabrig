@@ -1,4 +1,4 @@
-//! Writer snapshots read back through the cold reader (domain/engine/world.md, 1).
+//! Writer snapshots read back through the cold reader.
 use skein_world::{
     sweep::{Case, cases},
     this_test,

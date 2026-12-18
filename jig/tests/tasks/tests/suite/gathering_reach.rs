@@ -1,4 +1,4 @@
-//! Steering through a live gathering (jig/docs/design/domain/tasks/gatherings.md, 6).
+//! Steering through a live gathering.
 use super::{child, finish, gathering, recipe, work};
 use crate::questions::message;
 use jig_domain_tasks::{self as t, Event, Funder, Party, Refusal};

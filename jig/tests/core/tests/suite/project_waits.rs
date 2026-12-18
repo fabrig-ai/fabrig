@@ -1,4 +1,4 @@
-//! Live wait windows and their durable release (jig/docs/design/client/domain/contract/reads.md, 1.2).
+//! Live wait windows and their durable release.
 use jig_core_world::fixtures::{PARTY, ask_as, delegate, live_row, member, second_party, sign_in};
 use jig_core_world::reads::{Parties, ask, latest};
 use jig_core_world::world::{Cut, Setup, World};

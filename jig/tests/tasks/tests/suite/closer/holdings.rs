@@ -1,4 +1,4 @@
-//! A connector's holding can outlive the run that makes its closer (jig/docs/design/domain/tasks/lifecycle-endings.md, 3).
+//! A connector's holding can outlive the run that makes its closer.
 use super::{TASK, WORK, fence, live_closer, member, report, result_step, working};
 use jig_domain_contract::topics::HoldingNews;
 use jig_domain_tasks as tasks;
@@ -10,7 +10,7 @@ const SUBJECT: &[u8] = b"review";
 const GENERATION: u64 = 7;
 const FIRST: u64 = 1;
 const AFTER_EARLY_REMINDER: u64 = FIRST + 1;
-const PACE: Duration = Duration::from_secs(30 * 60); // holdings.md, 6
+const PACE: Duration = Duration::from_secs(30 * 60);
 const REMINDER_RUN_BUDGET: u64 = 10; // Part of the unspent allotment reserved by the closer.
 const WATCHED: u64 = 3; // A live task outside TASK's delegate tree.
 const REQUESTER: u64 = 100;

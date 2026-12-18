@@ -168,9 +168,7 @@ impl World {
                 }
                 Request::Client { .. } => order.push("transport"),
                 Request::Unlinked { .. } => {
-                    unreachable!(
-                        "a linked root asks no unlinked request (jig's client/domain/client/vocabulary.md, 1.4)"
-                    )
+                    unreachable!("a linked root asks no unlinked request")
                 }
                 Request::Show { .. } => order.push("show"),
                 Request::SignIn { .. }

@@ -1,10 +1,10 @@
-//! Kit independence (jig/docs/design/rails.md, 1.6).
+//! Kit independence.
 
 use super::Inventory;
 use crate::manifest::workspace::Package;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-// Kits by design, whatever their names say (jig/docs/design/domain/testing-fakes.md, 1).
+// Kits by design, whatever their names say.
 const WORLD_KITS: [&str; 2] = ["skein-world", "smith-agent-process-world"];
 
 pub(crate) fn world_breaches(packages: &[Package]) -> Vec<String> {

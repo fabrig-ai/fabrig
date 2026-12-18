@@ -1,4 +1,4 @@
-//! Simulated disk cuts, generations and owner-set fixtures (jig/docs/design/domain/testing.md, 9).
+//! Simulated disk cuts, generations and owner-set fixtures.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

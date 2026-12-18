@@ -1,4 +1,4 @@
-//! A provider's list meets accounts, settings and the commit barrier (domain/engine/settings-catalogue.md, 2).
+//! A provider's list meets accounts, settings and the commit barrier.
 use crate::settings_support::*;
 use jig_core_world::{
     Fault,

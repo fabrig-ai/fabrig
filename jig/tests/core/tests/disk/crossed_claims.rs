@@ -1,4 +1,4 @@
-//! domain/engine/executors-transcripts.md, 1: a crossed live claim is settled before retrying.
+//! A crossed live claim is settled before retrying.
 
 use crate::closed_proofs;
 use jig_core_world::world::Setup;
@@ -176,7 +176,7 @@ fn a_crossed_successor_before_its_first_turn_starts_fresh_without_a_tail() {
     world.advance(Duration::from_millis(100));
     closed_proofs::fresh_because(&world, None);
     assert!(closed_proofs::proof(&world).attempt > attempt);
-    // domain/engine/README.md, 10's default: no current window was committed by the
+    // By default no current window was committed by the
     // intervening fresh attempt, so its successor loses the old tail.
     assert_eq!(closed_proofs::tail(&world), None);
 }

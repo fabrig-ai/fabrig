@@ -1,4 +1,4 @@
-//! Forced results and their offer fence (jig/docs/design/domain/tasks/messages.md, 3 and 6).
+//! Forced results and their offer fence.
 use super::closer::{TASK, WORK, fence, finish, record_failure, report, working_with_members};
 use jig_domain_tasks::{
     self as tasks, Active, Amend, Amendment, End, Event, Party, Phase, Reasons, Refusal, ResultsWake,

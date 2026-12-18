@@ -1,4 +1,4 @@
-//! Live timers leave operations in flight alone (protocol/channel/figures.md, 3 and 7).
+//! Live timers leave operations in flight alone.
 use jig_engine_workers_world::{World, fixtures as f};
 use jig_protocol_engine_workers::{Event, Loss, Request, Timers};
 use skein_lib::{Duration, Token};

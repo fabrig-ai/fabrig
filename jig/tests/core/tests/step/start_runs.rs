@@ -1,4 +1,4 @@
-//! Decision opening gates stale listings when the start opens (domain/engine/restart.md, domain/engine/fleet.md).
+//! Decision opening gates stale listings when the start opens.
 use jig_core_kit::fixtures::start::Start;
 use jig_domain_core::engine::{Peer, host};
 use jig_domain_core::test_access;

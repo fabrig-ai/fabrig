@@ -53,7 +53,7 @@ const REPORT_ROLE: u32 = 7;
 const RECIPIENTS: [PersonAddress; 2] = [PersonAddress::Person(RECIPIENT), PersonAddress::Role(REPORT_ROLE)];
 const REPORT_TASK: u64 = 7;
 const SIBLING: u64 = 6;
-// jig's people design (section 7) sets the floor; this world leaves room above it.
+// jig's people design sets the floor; this world leaves room above it.
 const FLOOR: u32 = 256;
 const REPORT_LIMITS: tasks::Limits = tasks::Limits { result_bytes: FLOOR * 2, ..LIMITS };
 const REPORT_TOO_LARGE: u32 = REPORT_LIMITS.result_bytes + 1;

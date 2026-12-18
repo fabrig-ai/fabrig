@@ -1,4 +1,4 @@
-//! Conversations that answer their own questions and make cards (jig/docs/design/domain/people/cards.md, 2–5).
+//! Conversations that answer their own questions and make cards.
 use super::procedure_steps::decide;
 use super::read_support::request;
 use super::reads::{

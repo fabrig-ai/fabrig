@@ -1,4 +1,4 @@
-//! The word is gated by the admitted channel (protocol/channel/restart.md, 3).
+//! The word is gated by the admitted channel.
 use jig_domain_host::{LinkDown, ModelAnswer};
 use jig_engine_workers_world::{World, fixtures};
 use jig_protocol_engine_workers::{Event, Request};

@@ -1,4 +1,4 @@
-//! The worlds' own worker, on a value-level channel (jig/docs/design/examples.md, 4 and 10).
+//! The worlds' own worker, on a value-level channel.
 use crate::protocol::host::HostOutput;
 use jig_domain_core as core;
 use jig_domain_core::engine::host::{Answer, Channel, Ended, In};

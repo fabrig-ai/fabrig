@@ -239,7 +239,7 @@ fn a_stale_link_recounts_at_restart_instead_of_its_old_bound() {
 
 fn restore_timed_redeferral(tree: &mut QuestionTree, at: Wall) {
     // Reuse a numbered condition to model a stored `at` from a build that
-    // admitted it (jig/docs/design/domain/tasks/deferrals.md, 3).
+    // admitted it.
     defer_in_reading_turn(tree, tasks::DeferUntil::Task { task: tree.first.0 }, (4, 0));
     let mut row = live_row(&tree.world, tree.first.0).clone();
     let line = row.question_lines.iter_mut().find(|line| line.message == tree.question).expect("first position");

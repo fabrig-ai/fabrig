@@ -1,5 +1,4 @@
-//! Referee controls over observations, without a world
-//! (jig/docs/design/domain/testing.md, 9).
+//! Referee controls over observations, without a world.
 use jig_client_world::harness::*;
 use skein_lib::{Duration, Time, Token};
 use skein_ui::{NodeId, Tree};

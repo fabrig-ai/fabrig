@@ -363,7 +363,7 @@ fn a_live_credential_keeps_the_sign_in_without_minting_and_spends_the_link() {
 #[test]
 fn a_held_credential_answered_with_another_sign_in_draws_a_token() {
     const NEW_SIGN_IN: u64 = fixtures::FIRST_SIGN_IN + 1;
-    // A credential carries an eight-byte sign-in number and 32 drawn bytes (protocol/client/sign-in.md).
+    // A credential carries an eight-byte sign-in number and 32 drawn bytes.
     const TOKEN_BYTES: usize = 40;
     let mut peer = peer();
     let bearer = fixtures::signed_in(&mut peer);
@@ -734,7 +734,7 @@ fn only_the_replacement_service_credential_signs_in_after_reissue() {
     use jig_domain_people as p;
     use jig_protocol_engine_clients::SecretOwner;
     const SERVICE: u64 = 9;
-    // The service's number and 32 random bytes (protocol/client/sign-in.md).
+    // The service's number and 32 random bytes.
     const SERVICE_CREDENTIAL_BYTES: usize = 40;
     let mut old_token = [7; SERVICE_CREDENTIAL_BYTES];
     old_token[..size_of::<u64>()].copy_from_slice(&SERVICE.to_be_bytes());
@@ -778,7 +778,7 @@ fn only_the_replacement_service_credential_signs_in_after_reissue() {
     assert_eq!(identity.key.subject.as_ref(), SERVICE.to_be_bytes());
 }
 
-// The in-memory history's bound (jig/docs/design/protocol/client/sign-in.md).
+// The in-memory history's bound.
 const REMEMBERED_LINKS: u32 = 8;
 #[test]
 fn a_link_that_cannot_sign_in_answers_why() {

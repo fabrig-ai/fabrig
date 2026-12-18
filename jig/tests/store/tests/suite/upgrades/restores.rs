@@ -1,4 +1,4 @@
-//! Selected restores keep their obligations over a job-made copy (protocol/store/opening.md, 2).
+//! Selected restores keep their obligations over a job-made copy.
 use jig_protocol_store::{Check, OpenRefusal};
 use jig_store_world::{
     root,

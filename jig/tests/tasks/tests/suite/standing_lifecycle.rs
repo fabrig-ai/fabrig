@@ -1,4 +1,4 @@
-//! A standing agent waits and only cancellation ends it (tasks/standing.md, section 2).
+//! A standing agent waits and only cancellation ends it.
 use jig_domain_tasks::{
     self as tasks, Accepted, Active, Cause, End, EndKind, Ending, Event, Funder, Key, Line, MessageKind, Party, Phase,
     Reasons, Request, ResultFollowups, Stored, TaskResult, Tries, Word,

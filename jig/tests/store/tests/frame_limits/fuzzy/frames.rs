@@ -1,4 +1,4 @@
-//! Public decode against fixture bytes (`jig/docs/design/domain/testing-workloads.md`, 7).
+//! Public decode against fixture bytes.
 use crate::frame_reads;
 use frame_reads::{decode, turn};
 use jig_test_layouts::frames;

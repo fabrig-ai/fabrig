@@ -145,7 +145,7 @@ fn a_chat_past_the_resume_limit_starts_fresh() {
 
 // The reference root asks resume_bytes (256), below the store page bound.
 const WINDOW_ROOM: usize = 256;
-// Fixed turn metadata with read=None, plus the 12-byte frame wrapper (protocol/store/transcripts.md, 6).
+// Fixed turn metadata with read=None, plus the 12-byte frame wrapper.
 const WINDOW_FRAME_FIELDS: usize = 56;
 // A protocol rendering need not retain opaque replay bytes; ten text bytes per turn
 // leaves both neighbours and the cut marker within the fixture's 128-byte tail.
@@ -1110,7 +1110,7 @@ fn hold_after_invalid_starts<'a>(world: &'a mut World, why: &[u8]) -> &'a tasks:
     row
 }
 
-/// jig/docs/design/domain/hosts/hub.md, 3: an invalid start names what was wrong.
+/// An invalid start names what was wrong.
 #[test]
 fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
     let mut world = World::new(Setup { seed: 144, ..Setup::default() });
@@ -1123,7 +1123,7 @@ fn an_invalid_starts_reason_reaches_its_permanent_failure_hold() {
     assert_eq!(**source, tasks::HoldSource::Preparation { words: Box::from(why.as_slice()) });
 }
 
-/// jig/docs/design/domain/hosts/charters.md, 4: a missing ripgrep reason survives in the hold.
+/// A missing ripgrep reason survives in the hold.
 #[test]
 fn a_ripgrep_start_refusal_remains_visible_on_its_hold() {
     const WHY: &[u8] = b"ripgrep (rg) not found on the agents' PATH or at /usr/bin/rg; list and search need it";
@@ -1689,7 +1689,7 @@ fn named_model_failures_retry_and_hold_with_only_the_calls_words() {
         let hold = document.hold.as_ref().expect("model failure hold");
         assert_eq!(hold.reason, tasks::Hold::Failures(class));
         // A hold explains the class, its start and its way out, but only
-        // the structured model failure supplies its source (lifecycle-holds.md, 3).
+        // the structured model failure supplies its source.
         let words = std::str::from_utf8(words).expect("fixture words");
         let expected = format!(
             "It ran out of tries for {class_word} failures: {words}. Held since 1970-01-01T00:00Z. \

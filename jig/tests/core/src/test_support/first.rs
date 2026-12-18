@@ -1,4 +1,4 @@
-//! Direct Core starts shared by step inputs and domain fixtures (jig/docs/design/domain/testing.md, 9).
+//! Direct Core starts shared by step inputs and domain fixtures.
 use jig_domain_contract::{
     Connector, Declaration,
     effects::{EffectForm, EffectKind, Recovery},

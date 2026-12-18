@@ -1,6 +1,4 @@
-//! Orders at the client's application, transport and store boundaries
-//! (jig/docs/design/client/domain/client/README.md, 3 and jig/docs/design/client/domain/client/requests.md and jig/docs/design/client/domain/client/README.md, 6, and jig/docs/design/client/domain/client/small-store.md, 1;
-//! jig/docs/design/client/domain/root.md, 3 and 5).
+//! Orders at the client's application, transport and store boundaries.
 mod world;
 
 use jig_client::{Asker, Event, Handle, Key, Link, Readout, Told, contract as c};

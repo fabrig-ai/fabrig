@@ -1,4 +1,4 @@
-//! Store step checks without a simulated machine (domain/testing.md, 9).
+//! Store step checks without a simulated machine.
 #[global_allocator]
 static HEAP: skein_heap::Counting = skein_heap::Counting;
 
@@ -13,7 +13,7 @@ mod fuzzy {
     mod frames;
 }
 
-// The world profiles admit fixture frames (protocol/store/transcripts.md, 6).
+// The world profiles admit fixture frames.
 #[test]
 fn world_read_room_admits_fixture_frames() {
     const FIXTURE_FRAME: u64 = 130;

@@ -1,4 +1,4 @@
-//! The delegate's withheld wait (jig/docs/design/domain/testing-cells.md, 5).
+//! The delegate's withheld wait.
 use jig_channel_kit::fixtures as channel;
 use skein_fake_llm_domain::{
     Domain,

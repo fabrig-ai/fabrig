@@ -1,5 +1,5 @@
 //! Every creation call is decided within its report wait, even over a full
-//! table and interleaved connector traffic (jig/docs/design/domain/tasks/holds.md, 2).
+//! table and interleaved connector traffic.
 use jig_core_world::{
     faults::plan_fixture,
     world::{Setup, World},

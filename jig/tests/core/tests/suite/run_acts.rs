@@ -1,4 +1,4 @@
-//! The two entrances of a run's act (jig/docs/design/domain/operations.md, 1 and 3).
+//! The two entrances of a run's act.
 use crate::settings_support::{proposing_run, read, run_charter};
 use jig_core_world::{
     fixtures,

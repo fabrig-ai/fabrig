@@ -1,4 +1,4 @@
-//! Deletion progress and retained project keys (jig/docs/design/domain/people/acts.md, 2).
+//! Deletion progress and retained project keys.
 use jig_domain_contract::{
     Connector,
     ops::{Act, Actor, Op},

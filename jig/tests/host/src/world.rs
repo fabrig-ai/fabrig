@@ -721,7 +721,7 @@ impl World {
                 | LinkDown::SignOut { .. }
                 | LinkDown::Message { .. }
                 | LinkDown::Grant { .. }
-                // jig/docs/design/domain/hosts/hub.md, 7, Paused over the link.
+                // Paused over the link.
                 | LinkDown::Pause { .. }
                 | LinkDown::Cancel { .. }
                 | LinkDown::Asked { .. }
@@ -856,7 +856,7 @@ impl World {
             }
             Request::Up(
                 LinkUp::ListRead { .. }
-                // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                // A paused worker leaves placement too.
                 | LinkUp::Guides { .. }
                 | LinkUp::Paused { .. }
                 | LinkUp::UsageRead { .. }
@@ -945,7 +945,7 @@ impl World {
             }
             Request::Up(
                 LinkUp::ListRead { .. }
-                // jig/docs/design/domain/engine/fleet.md, A paused worker leaves placement too.
+                // A paused worker leaves placement too.
                 | LinkUp::Guides { .. }
                 | LinkUp::Paused { .. }
                 | LinkUp::UsageRead { .. }

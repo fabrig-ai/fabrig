@@ -1,4 +1,4 @@
-//! Core stories over the in-memory store (jig/docs/design/domain/testing.md, 4 and 9).
+//! Core stories over the in-memory store.
 #[global_allocator]
 static HEAP: skein_world::domain::heap::Counting = skein_world::domain::heap::Counting;
 

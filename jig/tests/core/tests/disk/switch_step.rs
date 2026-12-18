@@ -1,4 +1,4 @@
-//! The start's switch and mark follow durable restores (domain/engine/restart.md).
+//! The start's switch and mark follow durable restores.
 
 use jig_core_world::fixtures::PROJECT;
 use jig_core_world::world::Setup;
@@ -20,7 +20,7 @@ const WIRES: &[Wire] = &[Wire { name: "channel", version: 3 }, Wire { name: "fix
 fn before() -> World {
     let mut world = World::new(Setup { seed: f::SEED, owner_sets: f::SETS, ..Setup::default() });
     // Establish the recovered source bytes before comparing generations: a
-    // normal open may trim a log's unused tail during recovery (protocol/store/opening.md, 1).
+    // normal open may trim a log's unused tail during recovery.
     world.store.crash(f::SEED).expect("crash readback");
     world
 }

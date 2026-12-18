@@ -1,4 +1,4 @@
-//! Pause records keep their generated fixed-rule values (protocol/channel/pause.md; engine/workers.md, 7).
+//! Pause records keep their generated fixed-rule values.
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_lib::Reader;
 

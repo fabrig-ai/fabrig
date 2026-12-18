@@ -1,4 +1,4 @@
-//! Parts wait for the owner's durable acknowledgement (channel/records.md, 5).
+//! Parts wait for the owner's durable acknowledgement.
 use jig_domain_host as host;
 use jig_engine_workers_world::{World, fixtures};
 use jig_protocol_engine_workers::{Event, Request};

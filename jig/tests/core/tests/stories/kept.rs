@@ -1,5 +1,5 @@
-//! Kept-task stories at the core's public entrances (domain/engine/world.md, section 1;
-//! domain/tasks/lifecycle-endings.md, section 1). Assertions observe durable rows and party deliveries.
+//! Kept-task stories at the core's public entrances. Assertions observe durable
+//! rows and party deliveries.
 use super::*;
 use jig_core_world::world::Setup;
 use jig_domain_contract::ops;

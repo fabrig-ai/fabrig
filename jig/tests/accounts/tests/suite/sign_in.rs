@@ -1,4 +1,4 @@
-//! A party's sign-in and sign-out as accounts.md, 3.3 and section 5 have them: decided by the
+//! A party's sign-in and sign-out: decided by the
 //! child, asked of the component, each change saved or erased in the step that makes it.
 use jig_accounts_world::{
     ALICE, BOB, PROVIDER, World, account, answer, commit, provider, providers, refused, save, source, want,
@@ -341,7 +341,7 @@ fn a_close_cancels_each_account_sign_in_and_answers_it_closing_before_its_visit(
     }
 }
 
-/// Reports and source removal keep one bounded facts record (domain/accounts-lists.md, 1).
+/// Reports and source removal keep one bounded facts record.
 #[test]
 #[expect(clippy::too_many_lines, reason = "one report table checks the bounded record and its writes together")]
 fn reports_keep_only_what_the_provider_says() {

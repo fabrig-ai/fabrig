@@ -1,4 +1,4 @@
-//! Restart predicates from jig/docs/design/domain/connectors.md, section 14.
+//! Restart predicates.
 
 use jig_domain_core::test_access;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

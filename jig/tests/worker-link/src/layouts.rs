@@ -1,4 +1,4 @@
-//! A worker codec behind the derived layouts (jig/docs/design/protocol/channel/layouts.md, 8).
+//! A worker codec behind the derived layouts.
 use jig_protocol_worker_wire::{self as wire, Application, Carried, Root, Spoken, v22 as w};
 use skein_channel::{Control, Frame, Term};
 use skein_codec::{
@@ -108,7 +108,7 @@ pub fn worker_wires(profile: Profile) -> List<Spoken> {
             "jig-worker-wire" => spoken(&texts.frames),
             "smith-charter" => spoken(&texts.charter),
             "smith-transcript" => spoken(&texts.transcript),
-            // The opening requires smith-pieces unchanged (wires.md, 3).
+            // The opening requires smith-pieces unchanged.
             "smith-pieces" => current.clone(),
             _ => panic!("unknown jig wire"),
         };

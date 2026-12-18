@@ -1,4 +1,4 @@
-//! Commit selection shared by memory and disk cuts (jig/docs/design/domain/testing.md, 9).
+//! Commit selection shared by memory and disk cuts.
 use crate::world::World;
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;

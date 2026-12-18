@@ -1,4 +1,4 @@
-//! Stopped-deployment tools over fixture sets (protocol/store/opening-rehearsal.md 1).
+//! Stopped-deployment tools over fixture sets.
 use jig_protocol_store::{
     BackRefusal, Event, KeptMap, KeptWire, OpenRefusal, Owner, OwnerSets, Request, Undecoded, Wire, Write,
 };
@@ -215,8 +215,7 @@ pub(crate) enum WiresOutcome {
     Durable,
 }
 
-/// Power loss at the wires' commit keeps going back open or closes it durably
-/// (protocol/store/opening.md 2, step 8; domain/testing.md 9).
+/// Power loss at the wires' commit keeps going back open or closes it durably.
 pub(crate) fn wires_cuts(cuts: &[u32]) -> Vec<WiresOutcome> {
     use std::io::{Read, Seek, Write as _};
     let (mut world, last) = wires_start();

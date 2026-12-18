@@ -540,7 +540,7 @@ fn a_refused_key_ask_returns_its_carried_value_unused() {
 }
 #[test]
 fn a_full_key_table_reaches_an_open_accounts_watch() {
-    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component (protocol/llm.md, 5.1).
+    const DRIVER_ACCOUNTS: u32 = 16; // Figure sent by the accounts component.
     let mut world = signing(169);
     world.client_peer = Some(jig_core_world::client_peer::ClientPeer::default());
     let sign_in = world.sign_in.expect("signed in");

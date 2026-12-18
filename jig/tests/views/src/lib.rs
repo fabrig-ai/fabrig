@@ -1,4 +1,4 @@
-//! A parent and scripted watchers for the views child (domain/engine/views.md).
+//! A parent and scripted watchers for the views child.
 
 pub mod referee;
 pub mod world;

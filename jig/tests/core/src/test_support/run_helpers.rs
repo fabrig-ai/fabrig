@@ -1,4 +1,4 @@
-//! Worker greetings and transcript-tail reads shared by memory and owner-set stories (jig/docs/design/domain/testing.md, 9).
+//! Worker greetings and transcript-tail reads shared by memory and owner-set stories.
 use crate::world::World;
 use jig_domain_link::{Hello, Hosting};
 use jig_test_domain as root;

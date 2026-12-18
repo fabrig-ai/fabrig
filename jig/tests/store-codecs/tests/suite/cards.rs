@@ -1,4 +1,4 @@
-//! The application card's task and call rows (jig/docs/design/domain/people/cards.md, 6).
+//! The application card's task and call rows.
 use jig_domain_core as core;
 use jig_domain_tasks as tasks;
 use jig_protocol_store::{codec, tasks_v13 as wire};

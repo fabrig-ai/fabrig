@@ -1,4 +1,4 @@
-//! The two independent incident journeys of pages.md, section 10.
+//! Two independent incident journeys.
 use jig_client_domain::contract::*;
 use jig_client_scripted_engine::{Change, Rows, Source};
 use jig_client_test_domain::{Address as RootAddress, family};

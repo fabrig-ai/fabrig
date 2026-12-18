@@ -5,7 +5,7 @@ use jig_protocol_worker_wire as wire;
 use jig_protocol_worker_wire::Record;
 use jig_worker_link_world::{World, fixtures};
 use skein_lib::{List, Reader, Writer};
-// jig/docs/design/protocol/channel/records.md, 1 bounds a login email in bytes.
+// The channel's records bound a login email in bytes.
 const EMAIL_BYTES: usize = 255;
 
 fn world() -> World {
