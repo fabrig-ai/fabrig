@@ -1,0 +1,75 @@
+# jig's domain: unbuilt
+
+What the domain's old documents, their status files and the account-facts draft asked for that the code does not build, one item a line, with the document it came from.
+
+- The engine's own slots as a worker in the engine's process: an application's engine-slots root hosting runs with `jig-domain-host` and smith's `smith-inline-agent`, which hands up the tools begun with their calls; no application links `smith-inline-agent` (the domain README and its status file).
+- An LLM account's plan used as a fact the application shows (the accounts document's status file).
+- A sign-in answer retained by its request's key that names a visit address the restart killed: the people child keeps `AccountSignInStarted` with its address, and a retry after a restart is answered with it as it stands (the accounts document's status file).
+- Facts of kinds 3 to 6 about an account (its plan, its workspace, its subscription's renewal and its end): registered with their audiences in `jig-domain-accounts`, but nothing reports them (the account-facts draft and its status file; accounts-lists).
+- Money among what a provider says about an account, credits or a balance, as a new value shape (the account-facts draft).
+- Choosing among accounts by their usage headroom, now that usage windows are kept (the account-facts draft).
+- A walk on a real box with one account, unedited, run on the first-usable-model rule, as the request `first-usable-model` of 2026-11-06 asks; temper's stories hold the rule only with a simulated plan sign-in (accounts-uses' status file).
+- A standing task's renewal refused when the funders table has no room to archive its old allotment; today it leaves the allotment in place and returns without a refusal (authority-budgets' status file).
+- A run short of its budget waiting while something may still free one, such as a live delegate's unspent reservation; the core holds its task for its budget at once, delegating or not (authority-checks' status file).
+- The application credentials table refusing a new number past its bound (`accounts.credentials`), naming the table and its limit; today the number is dropped with neither a grant nor a refusal, while a held number can still be renewed (authority-checks' status file).
+- A proposal that widens a task's models: an LLM choice naming a model beyond its task's authority is refused, naming the model, and is not answered propose (authority-checks).
+- A party's delegate beneath a task, beyond what that task has left, made as a proposal; today it is refused, naming what it lacked, with no proposal (authority-checks).
+- A projection's or a release's failure for good, kept durably as news (connectors-effects' status file).
+- A time bound on a procedure waiting for room in `tasks.tasks` or `tasks.project_tasks` (connectors-procedures' status file).
+- Every effect of a procedure's step made within the step's one decision; a step's envelope carries operations, notices and its end, but no effects (connectors-procedures' status file).
+- A procedure told to drain (connectors-procedures' status file).
+- The engine asserting that a public document's ask was answered within its decision, as it does for every judgement; the core's judgements leave `parts::Ask::Public` out of the asks they wait for (the connectors document's status file).
+- One form per operation: the people child's own copies of a batch's member, an amendment and a note's place merged into the tasks' and the notes' values (operations).
+- One set of reasons for a refusal: a party's lacks and a run's merged, once both clients read the same (operations).
+- One name for an act's scope, with a sweep renaming `ApplicationScope` for every act (operations).
+- The application's own starts, a person's task in no project and a recurring procedure, made as the deployment's acts, and its own reads of notes as the deployment's reads; they still cross the application's port as records of their own (operations).
+- The brief and notes worlds checking the heap at each iteration, as every world must; they install the counting allocator but step without the check (the testing document's status file).
+- The focused stray-cleanup story in the store world cutting first at the first `Change::Remove`, as the design names it, not at a `Change::Make` (the testing document's status file).
+- Core-world stories that call `broken()` to opt out of the restart oracle, most for a claim the start settles changing a task's chip, acts or run settings, others for a pending person proposal's `needs` or `Deployment.messages` moving on a retried deadline, brought under the oracle; and the core world's `world` and `direct` drivers running it (the testing document's status file).
+- Tests placed by their layer: the client-protocol world's step tests, and its byte and protocol stories, still share one binary placed `simulated`; the channel world's step tests share one placed `simulated`; the ops world's domain stories share one placed `protocol` (the testing document's status file).
+- `ops`'s worlds on jig's store component rather than `jig-fake-store` (testing-fakes' status file).
+- A world names its parties, projects, tasks and connectors once, as the `debt-24` request asks: `jig/tests/core/tests/suite/stories.rs`'s `PROJECT`, `jig/tests/accounts/tests/suite/terms.rs`'s `PARTY`, `jig-client-kit`'s `stories/shared/b_held.rs`'s `OWNER` and `jig/tests/engine-clients/tests/requests/full.rs`'s `PARTY` name a fixture of their world or kit again, and two core files and the conformance world keep their own wrappers of `ask` (testing-fakes' status file).
+- The `debt-25` request's three jig items ending with about 200 fewer test lines; they fell 181 while debt item D035's own tasks rose 34 (testing-fakes' status file).
+- Step crates' case tables and the two named-people tables running each case under `catch_unwind` and collecting the failures; fuzzy sweeps, the core's scenarios, the tasks kit's story and the host world catching a panic to add the seed, choices or trace's tail; the conformance harness and world catching to add context. jig's clippy settings now forbid catching a panic (testing-fakes' status file).
+- The conformance observer panicking on its referee's error, the client's world asserting its referee's findings at once with no entry point returning them, and the host's refusal referee and turn engine asserting; each still returns its finding (testing-fakes' status file).
+- jig's domain step tests triggering the assertions of start order, routing and their constructors' limits (testing-fakes' status file).
+- `jig-client-wire-world`'s and `jig-client-protocol-world`'s public sweeps writing each case's whole input before running it, not the case and its length (testing-fakes' status file).
+- The open problems S15, P77, P76, P93, P98 and P82's residual, fixed by the provider failures work: their core-world scenarios stay ignored and their faults excluded in `jig_core_kit::open` (testing-fakes).
+- The cells of parks against wakes that no held seed reaches, configured in a sweep a campaign runs; and a driver in jig's core world for them, once a fake run there holds smith's states (testing-cells).
+- A comparison of a run with restarts and one without, over the core world's workload, beside the conformance world's referee (testing-workloads).
+- Question: whether a party's retained requests and the deployment's acted records are reshaped into stored acts, a written job of the store; they keep people-v17's `StoredAnswer` and `StoredActed`, by the requester's choice of 2026-11-30, until the user's word (operations and its status file).
+- Question: where a plan, a workspace, a renewal or an end comes from for each provider; the user was still deciding at the request `account-email` of 2026-11-06 (the account-facts draft's status file; accounts). Default: nothing says them.
+- Question: finer refusals for a key's add or replace and a sign-in's start or finish, each cause with its own reason and next step for a client. Default: the one refusal, not offered (accounts).
+- Question: whether a store from when Create recorded a task's default, which reads as a named choice, is migrated. Default: no migration before v0.1.0 (accounts).
+- Question: whether picking the model a task given no choice already shows pins it. Default: it sends no change, and the task stays free (accounts).
+- Question: whether a provider's opaque replay (encrypted reasoning, thinking signatures) is accepted from another account of the same LLM provider. Default: dropped, until a capture shows it is accepted (accounts).
+- Question: a sign-in's redirect relayed by a client, for an engine on another machine. Default: the engine's machine (accounts).
+- Question: whether every owner in the deployment's roles decides for the deployment's accounts, not only the first owners its configuration names. Default: the first owners (accounts).
+- Question: whether a recurring template's occurrence whose account no longer serves is refused rather than made to wait. Default: made, its run waiting (accounts).
+- Question: `Domain::select`'s arguments, a public seam past clippy's count. Default: as it stands, until its signature changes for another reason (accounts).
+- Question: whether the rule that a host keeping a person's program logins takes only that person's runs goes once a run's process tree is contained from the programs directory, or stays for a program's own tools. Default: it holds (accounts).
+- Question: what OpenAI counts as an open-source project for Sign in with ChatGPT (providers).
+- Question: whether unattended agents may run on a person's plan; neither provider's documents settle it (providers).
+- Question: whether an application spawning the person's own, unmodified, signed-in `claude -p` is Anthropic's carve-out for Claude Code, and whether its developers then need Anthropic's Commercial Terms (providers).
+- Question: whether OpenAI's Go plan counts beside Plus and Pro (providers).
+- Question: which of a party's several terminals a program login asks. Default: the newest (terminal-login).
+- Question: a terminal offered on another machine than the host's, which the engine cannot check. Default: the host's check then says not signed in (terminal-login).
+- Question: the deployment's unit of spend, and whether spend per period has a window that rolls or resets (authority).
+- Question: costs over time, such as an environment kept past what its effect was priced for (authority).
+- Question: whether reads within a project need grants, or are the project's for any of its tasks (authority).
+- Question: whether a holder may give a delegate the right to decide some proposals from below it (authority).
+- Question: whether a delegating task's run whose half is above the deployment's minimum but short of the run's reserve takes what the task has left (authority).
+- Question: agents as identities that serve many tasks, such as a service's standing operator. Default: a long-lived task serves in their place (model).
+- Question: procedures written by agents. Default: procedures are Rust, owned by connectors or the core (model).
+- Question: what wakes a task, and whether a cheap model triages news before a coordinator wakes. Default: tuned from use (model; connectors).
+- Question: scaling the engine out beyond one per deployment (model).
+- Question: an event's variants holding named structs rather than loose fields. Default: as they stand, until a debt item names them (model).
+- Question: generating a root's boilerplate rather than copying it from `ops`. Default: copied (root).
+- Question: connectors added without a build, such as one whose behaviour is data (connectors).
+- Question: how fresh each kind of observed requirement must be by default, before a policy says (connectors).
+- Question: how many cuts the focused suite takes per scenario, and which (testing).
+- Question: whether the harness reports which of the root's routes a suite never exercised (testing).
+- Question: fewer snapshot copies in conformance observations, which needs an ownership design keeping every referee check (testing).
+- Question: which further world-cost repairs bring the focused suite within its CPU budgets by layer, read from the queue's whole-suite figures after landing (testing and its status file).
+- Question: the name of smith's world kit, `smith-agent-process-world`. Default: as it stands, until a debt item of smith's names it (testing).
+- Question: whether the fleet's due tasks, the views' watchers, placed holds, inboxes and the people's flights join the inspection, and the tasks, people and conformance worlds call it. Default: not until a finding needs them (testing).
