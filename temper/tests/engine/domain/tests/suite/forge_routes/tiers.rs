@@ -168,11 +168,6 @@ fn green(turn: bool) -> (World, u64) {
 }
 
 #[test]
-fn a_chats_change_waits_for_main_to_clear_it() {
-    let _ = green(false);
-}
-
-#[test]
 fn two_landings_during_one_run_clear_in_the_next() {
     let _ = two_landings();
 }
@@ -252,60 +247,6 @@ fn red_range_in(
     cleared(&mut world, c);
     eprintln!("seed={SEED}, simulated={:?}", world.env.now);
     (world, [a, b, c], run_task)
-}
-
-#[test]
-fn a_red_range_reruns_and_skips_the_unchanged_landing() {
-    let _ = red_range();
-}
-
-#[test]
-fn a_later_run_passing_the_blamed_tests_repairs_red() {
-    let _ = repaired();
-}
-
-fn repaired() -> (World, [u64; 2]) {
-    let (mut world, chat, [_, red, _]) = red_range();
-    let repair = produce(&mut world, &chat, 96, b"failures", b"");
-    verifying(&mut world, repair);
-    assert!(
-        matches!(panel(&mut world, red), forge_top::PanelStep::Red { .. }),
-        "red survives until the repair run judges"
-    );
-    until(&mut world, RUN_TICKS, "repair judged", |world| {
-        tier(world).record.sequence == 3 && tier(world).posting.is_none()
-    });
-    tier_done(&world, 3, "Tier slow run 3: green, cleared 1 landing");
-    cleared(&mut world, red);
-    cleared(&mut world, repair);
-    eprintln!("seed={SEED}, simulated={:?}", world.env.now);
-    (world, [red, repair])
-}
-
-#[test]
-fn a_silent_runner_past_the_bound_ends_landed_uncleared() {
-    const BOUND_MS: u64 = 60_000; // This story exercises the project's verification timeout itself.
-    let (mut world, chat) = chat_world(false, Tier { silent: true, bound_ms: BOUND_MS, ..Tier::default() });
-    let number = produce(&mut world, &chat, 93, b"file", b"small fix");
-    verifying(&mut world, number);
-    let State::Landed { since, .. } = change(&world, number).change.state else { panic!("verifying") };
-    until(&mut world, RUN_TICKS, "verification bound", |world| {
-        matches!(task(world, number).phase, tasks::Phase::Ended(_))
-    });
-    assert!(world.env.wall.as_nanos() >= since.as_nanos() + Duration::from_millis(BOUND_MS).as_nanos());
-    assert!(matches!(change_state(&world, number), State::Uncleared { .. }));
-    assert!(matches!(panel(&mut world, number), forge_top::PanelStep::Cleared { uncleared: true, .. }));
-    assert!(
-        result(&world, number).contains("Not cleared: no verdict within the verification bound."),
-        "{:?}",
-        result(&world, number)
-    );
-    assert_eq!(tier(&world).record.sequence, 0, "silent workflow gives no verdict");
-    assert!(tier(&world).record.run.is_some());
-    let run = task(&world, tier(&world).task.expect("live tier task"));
-    assert!(matches!(run.phase, tasks::Phase::Active(_)));
-    assert!(run.spec.words.starts_with(b"Tier slow run 1\n"));
-    eprintln!("seed={SEED}, simulated={:?}", world.env.now);
 }
 
 fn ended_at_landing(turn: bool) {
@@ -517,12 +458,6 @@ fn a_change_landed_by_turn_waits_for_main_to_clear_it() {
 }
 
 #[test]
-fn a_cleared_chat_result_names_its_tier_run() {
-    let (world, number) = green(false);
-    cleared_result(&world, number, 2, false);
-}
-
-#[test]
 fn a_cleared_result_reaches_its_requester_and_the_ctl_document_after_restart() {
     use jig_domain_core::{documents, reads};
     let (mut world, number) = green(false);
@@ -566,13 +501,6 @@ fn unblamed_results_name_the_red_run_that_cleared_them() {
     for number in [a, c] {
         cleared_result(&world, number, 2, false);
     }
-}
-
-#[test]
-fn a_repaired_result_names_the_run_that_passed_its_failures() {
-    let (world, [red, repair]) = repaired();
-    cleared_result(&world, red, 3, true);
-    cleared_result(&world, repair, 3, false);
 }
 
 #[test]

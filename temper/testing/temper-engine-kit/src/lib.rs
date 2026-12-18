@@ -35,6 +35,7 @@ mod making;
 mod palette;
 mod questions;
 mod script;
+mod tiers;
 mod words;
 
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
@@ -52,6 +53,7 @@ pub use temper_engine_domain_forge::{
     AdminStop, AdoptionRefusal, ApplicationOutcome, Connection, ForgeRefusal, MakeAnswer, MakeFailure, MakeRefusal,
     MakingState, ReachableAnswer, SetUpAnswer,
 };
+pub use tiers::{FAILING, PASSING, TierRun, deploy_silent_tier, deploy_tiered};
 
 /// The home repository of the seed project.
 const HOME_REPOSITORY: &str = "org/repo";
