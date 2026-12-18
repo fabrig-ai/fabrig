@@ -51,8 +51,6 @@ mod github_connect;
 mod live_text;
 mod question;
 mod task_pages;
-mod welcome_edges;
-mod welcome_m3_owned;
 
 mod person_task_tools;
 mod service_party;

@@ -146,6 +146,10 @@ pub fn decision(root: &dyn Root) -> Option<FirstRun> {
         Forges::Ended => None,
         Forges::Rows(rows) => Some(rows),
     };
+    if me.deployment_role != Some(jig_client::contract::HeldRole::Owner) {
+        // The forges are not theirs to set up: the model alone decides.
+        return Some(if model { FirstRun::Whole } else { FirstRun::Empty });
+    }
     let mut kept = false;
     let mut connected = false;
     if let Some(rows) = rows {
