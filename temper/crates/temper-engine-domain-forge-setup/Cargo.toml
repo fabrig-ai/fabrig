@@ -10,10 +10,15 @@ publish.workspace = true
 [dependencies]
 skein-forge.workspace = true
 skein-forge-setup.workspace = true
+skein-io.workspace = true
 skein-lib.workspace = true
 temper-engine-domain-boundary.workspace = true
 temper-engine-domain-forge-vocabulary.workspace = true
 temper-protocol-records.workspace = true
+temper-protocol-records-forge.workspace = true
+
+[dev-dependencies]
+skein-forge-connection.workspace = true
 
 [lints]
 workspace = true

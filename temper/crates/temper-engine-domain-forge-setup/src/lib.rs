@@ -14,6 +14,7 @@ pub mod forgejo;
 pub mod github;
 pub mod installations;
 pub mod links;
+pub mod local;
 pub mod reading;
 pub mod runs;
 pub mod setup;

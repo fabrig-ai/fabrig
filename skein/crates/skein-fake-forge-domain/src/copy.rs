@@ -16,9 +16,24 @@ pub(crate) fn start(
     owner: &[u8],
     name: &[u8],
 ) -> Result<(Id<Repository>, Id<Repository>, Answer), Error> {
+    admit(domain, env, source, user, owner, name, true)
+}
+
+/// As `start`, for a source anyone may read when `private` is false: `user` need not hold read on it.
+pub(crate) fn admit(
+    domain: &mut Domain,
+    env: &Env<Config>,
+    source: &[u8],
+    user: u64,
+    owner: &[u8],
+    name: &[u8],
+    private: bool,
+) -> Result<(Id<Repository>, Id<Repository>, Answer), Error> {
     let source = *domain.names.get(source).ok_or(Error::Missing(What::Repository))?;
     let stored = domain.repositories.get(source).expect("named source");
-    stored.require(user, Permission::Read)?;
+    if private {
+        stored.require(user, Permission::Read)?;
+    }
     let limits = &env.limits.limits;
     fits(owner, limits.name_bytes)?;
     fits(name, limits.name_bytes)?;
@@ -81,9 +96,15 @@ pub(crate) fn fill(domain: &mut Domain, source: Id<Repository>, destination: Id<
 
 /// Keeps the slot for alarms and drops its public name.
 pub(crate) fn delete(domain: &mut Domain, id: Id<Repository>, user: u64) -> Result<Answer, Error> {
-    let stored = domain.repositories.get_mut(id).expect("named repository");
+    let stored = domain.repositories.get(id).expect("named repository");
     stored.require(user, Permission::Admin)?;
+    drop_name(domain, id);
+    Ok(Answer::Done)
+}
+
+/// Retires the slot and frees its name, whoever asks.
+pub(crate) fn drop_name(domain: &mut Domain, id: Id<Repository>) {
+    let stored = domain.repositories.get_mut(id).expect("named repository");
     stored.gone = true;
     domain.names.remove(&*stored.name);
-    Ok(Answer::Done)
 }

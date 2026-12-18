@@ -1,5 +1,5 @@
 //! The connector's making rows run on the setup host (temper/docs/design/protocol/setup/owned-repositories.md, 2).
-use super::lifecycle::{Kind, Run, RunExtra, Runs};
+use super::lifecycle::{Kind, Run, RunExtra};
 use alloc::boxed::Box;
 use skein_forge_setup::{host, reconcile};
 use skein_lib::{Secret, Token};
@@ -55,14 +55,6 @@ pub(super) fn retry(engine: &mut crate::engine::Engine, forge: u16) -> bool {
     let plan = engine.setup.staged.remove(&token).expect("waiting making plan");
     super::run_plan(engine, token, plan);
     true
-}
-pub(super) fn running(runs: &Runs, forge: u16) -> bool {
-    for (_, run) in runs {
-        if run.forge == forge && run.kind == Kind::Making {
-            return true;
-        }
-    }
-    false
 }
 pub(super) fn pull(engine: &mut crate::engine::Engine, forge: u16) -> bool {
     if !available(engine, forge) {

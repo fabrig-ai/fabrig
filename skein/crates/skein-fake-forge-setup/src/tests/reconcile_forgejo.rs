@@ -193,22 +193,10 @@ fn a_check_with_the_written_tokens_names_the_bot() {
 }
 
 #[test]
-fn a_forgejo_forge_plays_no_take_over_or_copy_yet() {
+fn a_forgejo_forge_plays_no_github_plan() {
     let mut world = world();
     let admin = fail(Stage::Admin, b"kit-admin", Why::Unexpected);
-    let plans = [
-        Plan::TakeOver { forge: FORGE, admin_token: Secret::new(b"root-api".as_slice().into()) },
-        Plan::Copy {
-            forge: FORGE,
-            org: b"acme".as_slice().into(),
-            repository: b"app".as_slice().into(),
-            from: b"x/y".as_slice().into(),
-            files: Box::new([]),
-        },
-    ];
-    for plan in plans {
-        assert_eq!(stopped(world.play(plan)), admin);
-    }
+    assert_eq!(stopped(world.play(Plan::Install { forge: FORGE })), admin);
     assert_eq!(world.domain.user_named(b"kit"), None, "nothing was made");
 }
 
@@ -226,6 +214,7 @@ fn every_request_checks_its_caller_as_forgejo_does() {
     };
     let login: Box<[u8]> = b"ann".as_slice().into();
     let page = Page { page: None, limit: None };
+    let at = skein_forge::forgejo::request::Repo { owner: b"ai".as_slice().into(), name: b"kit".as_slice().into() };
     let admin_only = [
         Request::CreateUser {
             login: b"x".as_slice().into(),
@@ -238,6 +227,8 @@ fn every_request_checks_its_caller_as_forgejo_does() {
         Request::CreateToken { login: login.clone(), name: b"n".as_slice().into(), scopes: Box::new([]) },
         Request::DeleteToken { login: login.clone(), id: 1 },
         Request::CreateOrg { person: login.clone(), name: b"o".as_slice().into() },
+        Request::Migrate { at: at.clone(), from: b"https://x.invalid/a/b".as_slice().into() },
+        Request::DeleteRepository { at },
     ];
     for request in admin_only {
         assert_eq!(ask(request.clone(), b"ann-api"), Reply::Status(403), "{request:?}");

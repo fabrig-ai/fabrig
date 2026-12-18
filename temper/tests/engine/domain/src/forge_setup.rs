@@ -268,6 +268,7 @@ fn facts(world: &World) -> Facts {
                 .into_iter()
                 .any(|item| github.record(number, item).is_some()),
             mark,
+            local: None,
         };
         forges.insert(number, fact).expect("one fact per forge");
     }
@@ -336,7 +337,12 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.setup.records.insert((forge, item.code()), value.expose().to_vec());
             todo.push_back(Event::Kept { keep });
         }
-        Request::TokenRemoved { .. } | Request::Note(_) => {}
+        // The world plays no owned, managed or fake start: its forges are connected, or connect by an admin's token.
+        Request::TokenRemoved { .. }
+        | Request::Note(_)
+        | Request::ReadHandover { .. }
+        | Request::RemoveHandover { .. }
+        | Request::AfterReconcile { .. } => {}
     }
 }
 

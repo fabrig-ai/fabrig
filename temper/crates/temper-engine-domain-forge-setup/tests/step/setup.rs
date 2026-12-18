@@ -55,6 +55,7 @@ fn forge() -> Forge {
         accepted: Box::new([]),
         holds_app: false,
         mark: false,
+        local: None,
     }
 }
 
@@ -100,7 +101,11 @@ fn name(request: &Request) -> &'static str {
         Request::Browser { .. } => "browser",
         Request::Note(Note::ForgeLacking { .. }) => "lacking",
         Request::Note(Note::BoxLink { .. }) => "box link",
-        Request::Note(Note::ForgeSetupStopped { .. }) => "setup stopped",
+        Request::Note(Note::ForgeSetupStopped { .. } | Note::LocalStopped { .. }) => "setup stopped",
+        Request::Note(Note::ForgeNotConnected { .. }) => "not connected",
+        Request::ReadHandover { .. } => "read handover",
+        Request::RemoveHandover { .. } => "remove handover",
+        Request::AfterReconcile { .. } => "after reconcile",
         Request::Forge(event) => match event.as_ref() {
             vocabulary::Event::ConnectAnswered { answer: ConnectAnswer::Connecting, .. } => "connecting",
             vocabulary::Event::ConnectAnswered { answer: ConnectAnswer::Link(_), .. } => "link",

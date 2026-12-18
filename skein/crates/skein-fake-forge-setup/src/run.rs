@@ -3,6 +3,7 @@ use alloc::boxed::Box;
 use skein_forge_setup::{
     adopt::{self as forgejo_adopt, Adopt},
     check::{self as forgejo_check, Check},
+    copy::{self as forgejo_copy, Copy},
     create::{self as forgejo_create, Create},
     github::{
         accept::{self, Accept},
@@ -17,6 +18,7 @@ use skein_forge_setup::{
     item::{self, Bounds, Item},
     plan::{Event, Need},
     reconcile::{self as forgejo_reconcile, Reconcile as ForgejoReconcile},
+    take_over::{self, TakeOver},
 };
 use skein_lib::Queue;
 
@@ -38,6 +40,10 @@ pub(crate) enum Machine {
     Adopt(Box<Adopt>),
     /// A Forgejo's Create.
     Create(Box<Create>),
+    /// A Forgejo's `TakeOver`.
+    TakeOver(Box<TakeOver>),
+    /// A Forgejo's Copy.
+    Copy(Box<Copy>),
 }
 impl Machine {
     pub(crate) fn step(&mut self, event: Event, out: &mut Queue<Need>) {
@@ -53,6 +59,8 @@ impl Machine {
             Self::ForgejoReconcile(machine) => forgejo_reconcile::step(machine, event, out),
             Self::Adopt(machine) => forgejo_adopt::step(machine, event, out),
             Self::Create(machine) => forgejo_create::step(machine, event, out),
+            Self::TakeOver(machine) => take_over::step(machine, event, out),
+            Self::Copy(machine) => forgejo_copy::step(machine, event, out),
         }
     }
 }

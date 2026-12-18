@@ -8,6 +8,7 @@ use crate::forgejo;
 use crate::github::{self, Effect, Finished, Mark, OriginFor};
 use crate::installations::{self, Change, Installations, Next, Told};
 use crate::links::{self, BUSY_WHY, Due, Links, REQUEST_WHY, Visit as Waiting};
+use crate::local::{self, Local, Unread};
 use crate::reading;
 use crate::runs::{self, Extra, Kind, Run, Runs};
 use alloc::boxed::Box;
@@ -68,6 +69,8 @@ pub struct Forge {
     pub holds_app: bool,
     /// The kept App id and made mark are both valid and equal.
     pub mark: bool,
+    /// What the forge's records and the root say to its start, when it has one and its step is due; none else.
+    pub local: Option<local::LocalFact>,
 }
 
 /// What a step reads: the facts of the forges that are configured, and of the engine.
@@ -218,6 +221,34 @@ pub enum Event {
         id: u64,
         account: (u64, Box<[u8]>),
     },
+    /// A forge with a start of its own is kept: it replaces the one it had.
+    LocalKept {
+        forge: u16,
+        local: Local,
+    },
+    /// The box has restored: the starts waiting on it may go.
+    Restored,
+    /// The box asks the forge to start: the handover file is read again.
+    LocalStarted {
+        forge: u16,
+    },
+    /// The handover file's read ends: its value, none when there is no file, or why it is unreadable.
+    HandoverRead {
+        forge: u16,
+        run: Token,
+        result: Result<Option<Secret>, Unread>,
+    },
+    /// The handover file's removal ends.
+    HandoverRemoved {
+        forge: u16,
+        run: Token,
+        result: Result<(), i32>,
+    },
+    /// A start-time adoption of the routing's stopped.
+    LocalStopped {
+        forge: u16,
+        stop: local::Stop,
+    },
     /// Time passes: links expire and what the forges are due starts.
     Tick,
     /// The forge is removed.
@@ -235,6 +266,10 @@ pub enum Note {
     BoxLink { line: Box<[u8]> },
     /// A plan of the coordinator's stopped at the stage.
     ForgeSetupStopped { number: u16, plan: Plan, stage: Stage, why: Why },
+    /// A forge's start stopped.
+    LocalStopped { number: u16, stop: local::Stop },
+    /// A forge's records are not this forge's, or cannot be read.
+    ForgeNotConnected { number: u16, why: temper_protocol_records_forge::NotConnected },
 }
 
 /// The plan a stop note names.
@@ -244,6 +279,10 @@ pub enum Plan {
     Create,
     /// A person's adoption access check.
     Adopt,
+    /// A start's `TakeOver`.
+    TakeOver,
+    /// A start's Reconcile.
+    Reconcile,
 }
 
 /// What the routing does, in the order given.
@@ -293,6 +332,20 @@ pub enum Request {
         installation: u64,
     },
     Forge(Box<forge::Event>),
+    /// Read the forge's handover file, then say `HandoverRead`.
+    ReadHandover {
+        forge: u16,
+        run: Token,
+    },
+    /// Remove the forge's handover file, then say `HandoverRemoved`.
+    RemoveHandover {
+        forge: u16,
+        run: Token,
+    },
+    /// The start's Reconcile is kept: the first repository and the adoptions are the routing's.
+    AfterReconcile {
+        forge: u16,
+    },
     /// A run's end no caller of the coordinator waits on: the root's, or the routing's own caller's.
     Setup {
         run: Token,
@@ -368,7 +421,7 @@ type Names = (Box<[u8]>, Box<[u8]>);
 
 /// A keep the routing has yet to answer.
 #[derive(Debug)]
-enum Keep {
+pub(crate) enum Keep {
     Origin {
         forge: u16,
         run: Token,
@@ -397,6 +450,11 @@ enum Keep {
         forge: u16,
         run: Token,
     },
+    /// The origin of a start's Reconcile.
+    LocalOrigin {
+        forge: u16,
+        run: Token,
+    },
     Deleted {
         forge: u16,
     },
@@ -406,11 +464,12 @@ enum Keep {
 /// on the store, and the names of its runs.
 #[derive(Debug)]
 pub struct Setup {
-    runs: Runs<Extra>,
+    pub(crate) runs: Runs<Extra>,
     links: Links,
     installations: Installations,
     callers: Map<Token, Caller>,
     keeps: Map<u64, Keep>,
+    pub(crate) locals: Map<u16, Local>,
     next_keep: u64,
     next_run: u64,
     tag: u64,
@@ -439,6 +498,7 @@ impl Setup {
             installations: Installations::new(limits.forges, limits.installations),
             callers: Map::with_capacity(limits.runs),
             keeps: Map::with_capacity(limits.runs.checked_add(limits.forges).expect("setup keeps")),
+            locals: Map::with_capacity(limits.forges),
             next_keep: 1,
             next_run: 1,
             tag: limits.tag,
@@ -516,6 +576,7 @@ impl Setup {
         }
         self.links.close();
         self.callers = Map::with_capacity(self.callers.capacity());
+        self.locals = Map::with_capacity(self.locals.capacity());
     }
 
     /// The first moment the coordinator needs a step again.
@@ -565,6 +626,12 @@ impl Setup {
                 self.installations.account(forge, id, account, &mut told);
                 tell(&mut told, out);
             }
+            Event::LocalKept { forge, local } => self.local_kept(forge, local),
+            Event::Restored => self.restored(),
+            Event::LocalStarted { forge } => self.local_started(facts, forge, out),
+            Event::HandoverRead { forge, run, result } => self.handover_read(forge, run, result),
+            Event::HandoverRemoved { forge, run, result } => self.handover_removed(forge, run, result),
+            Event::LocalStopped { forge, stop } => self.local_stopped(facts, forge, stop, out),
             Event::Tick => self.tick(facts, out),
             Event::Forget { forge } => self.forget(forge),
         }
@@ -1084,6 +1151,10 @@ impl Setup {
                 return;
             }
         };
+        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile {
+            self.local_done(token, number, &outcome, out);
+            return;
+        }
         if self.admin_run(token) {
             self.admin_done(token, number, outcome, out);
             return;
@@ -1169,7 +1240,7 @@ impl Setup {
         true
     }
 
-    fn keep(&mut self, keep: Keep) -> u64 {
+    pub(crate) fn keep(&mut self, keep: Keep) -> u64 {
         let number = self.next_keep;
         self.next_keep = self.next_keep.checked_add(1).expect("setup keep names");
         self.keeps.insert(number, keep).expect("bounded setup keeps");
@@ -1199,6 +1270,10 @@ impl Setup {
         let (number, kind) = (run.forge, run.kind);
         if flag(facts.forges.get(&number), |fact| fact.ended) {
             self.refused(facts, token, number, Box::from(ENDED), out);
+            return;
+        }
+        if kind == Kind::LocalTakeOver || kind == Kind::LocalReconcile {
+            self.local_run_stopped(facts, token, &failure, out);
             return;
         }
         if self.admin_run(token) {
@@ -1508,6 +1583,7 @@ impl Setup {
                     self.finish(facts, run, SetupEnd::Done { forge, outcome: SetupOutcome::Done }, out);
                 }
             }
+            Keep::LocalOrigin { forge, run } => self.local_origin_kept(facts, forge, run, out),
             Keep::Deleted { forge } => {
                 self.installations.rewritten(forge);
                 self.hand_down(facts, forge, out);
@@ -1537,6 +1613,7 @@ impl Setup {
         if !facts.open || !facts.advancing {
             return;
         }
+        self.tick_locals(facts, out);
         for (number, fact) in &facts.forges {
             if !fact.github || fact.ended || out.room() < 4 || self.busy(*number) {
                 continue;
@@ -1596,6 +1673,7 @@ impl Setup {
 
     fn forget(&mut self, forge: u16) {
         self.installations.forget(forge);
+        self.locals.remove(&forge);
         for run in self.links.forget(forge) {
             self.callers.remove(&run);
         }
@@ -1653,13 +1731,14 @@ impl Keep {
             | Self::Checked { forge, .. }
             | Self::AdminOrigin { forge, .. }
             | Self::AdminToken { forge, .. }
+            | Self::LocalOrigin { forge, .. }
             | Self::Deleted { forge } => *forge,
         }
     }
 }
 
 /// A yes or no of the forge's facts; a forge without facts says no.
-fn flag(fact: Option<&Forge>, read: fn(&Forge) -> bool) -> bool {
+pub(crate) fn flag(fact: Option<&Forge>, read: fn(&Forge) -> bool) -> bool {
     match fact {
         Some(fact) => read(fact),
         None => false,
@@ -1758,7 +1837,7 @@ fn join(parts: &[&[u8]]) -> Box<[u8]> {
 }
 
 /// The words of a stop, cut to 256 bytes at a character boundary.
-fn bounded_reason(text: &[u8]) -> Box<[u8]> {
+pub(crate) fn bounded_reason(text: &[u8]) -> Box<[u8]> {
     Box::from(skein_lib::bytes::utf8_prefix(text, STOP_BYTES))
 }
 

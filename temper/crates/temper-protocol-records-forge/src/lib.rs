@@ -124,7 +124,7 @@ impl ForgeRows {
         self.get(item) != Err(NotConnected::Incomplete)
     }
 }
-#[derive(PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub enum NotConnected {
     /// Start could not resolve this host; an operator diagnostic, never a wire value.
     Unreachable {

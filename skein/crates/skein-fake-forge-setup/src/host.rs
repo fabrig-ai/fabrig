@@ -11,6 +11,7 @@ use skein_forge::github::setup::{self, Access};
 use skein_forge_setup::{
     adopt::Adopt,
     check::Check,
+    copy::Copy,
     create::Create,
     github::{
         accept::Accept, convert::Convert, given::Given, install::Install, limits::STATE_LIFE_MAX, manifest::Manifest,
@@ -20,6 +21,7 @@ use skein_forge_setup::{
     item::{self, Bounds},
     plan::{self, Failure, Need as Planned, Stage, Why},
     reconcile::Reconcile as ForgejoReconcile,
+    take_over::TakeOver,
 };
 use skein_lib::{Env, List, Map, Queue, Rng, Secret, Time, Token, bytes};
 
@@ -195,7 +197,7 @@ impl FakeHost {
             return;
         };
         let Some(given) = forge.github() else {
-            // A Forgejo forge plays its Check, Reconcile, Adopt and Create; its other plans are not played here yet.
+            // A Forgejo forge plays its own plans; a GitHub plan on it stops `Unexpected`.
             let subject = match forge.forgejo() {
                 Some(given) => given.admin_name.clone(),
                 None => name.into(),
@@ -243,8 +245,8 @@ impl FakeHost {
         busy
     }
 
-    /// A Forgejo forge's plan: its Check, Reconcile, Adopt and Create are played; any other stops
-    /// `Unexpected` at its admin.
+    /// A Forgejo forge's plan: its Check, Reconcile, `TakeOver`, Adopt, Create and Copy are played; a
+    /// GitHub plan stops `Unexpected` at its admin.
     fn start_forgejo(
         &mut self,
         env: &Env<host::Limits>,
@@ -300,9 +302,29 @@ impl FakeHost {
                 };
                 Machine::Create(Box::new(machine))
             }
-            Plan::TakeOver { .. }
-            | Plan::Copy { .. }
-            | Plan::Reachable { .. }
+            Plan::TakeOver { admin_token, .. } => {
+                let made = match forgejo_of(self.configured(number)) {
+                    Some(given) => TakeOver::new(given, admin_token).ok(),
+                    None => None,
+                };
+                let Some(machine) = made else {
+                    up.push(Event::Stop { run: token, failure: unexpected });
+                    return;
+                };
+                Machine::TakeOver(Box::new(machine))
+            }
+            Plan::Copy { org, repository, from, files, .. } => {
+                let made = match forgejo_of(self.configured(number)) {
+                    Some(given) => Copy::new(given, org, repository, from, files).ok(),
+                    None => None,
+                };
+                let Some(machine) = made else {
+                    up.push(Event::Stop { run: token, failure: unexpected });
+                    return;
+                };
+                Machine::Copy(Box::new(machine))
+            }
+            Plan::Reachable { .. }
             | Plan::WelcomeRepository { .. }
             | Plan::Manifest { .. }
             | Plan::Convert { .. }

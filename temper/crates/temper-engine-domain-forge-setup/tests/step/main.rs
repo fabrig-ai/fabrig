@@ -14,6 +14,8 @@ mod installations;
 #[cfg(test)]
 mod links;
 #[cfg(test)]
+mod local;
+#[cfg(test)]
 mod reading;
 #[cfg(test)]
 mod runs;

@@ -43,6 +43,7 @@ fn forge(accepted: &[u64]) -> Forge {
         accepted: Box::from(accepted),
         holds_app: false,
         mark: false,
+        local: None,
     }
 }
 

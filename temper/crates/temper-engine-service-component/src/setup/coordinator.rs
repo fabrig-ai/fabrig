@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use skein_forge_connection as connection;
 use skein_lib::{Map, Queue};
 use temper_engine_domain as root;
+use temper_engine_domain_forge_setup::local::{Admin, LocalFact, Stop};
 use temper_engine_domain_forge_setup::setup::{Event, Facts, Forge, Note, Plan, Request};
 use temper_protocol_records::Item;
 use temper_protocol_records_forge as forge_records;
@@ -33,6 +34,7 @@ pub(super) fn facts(engine: &Engine) -> Facts {
             accepted: lifecycle::accepted(engine, *number),
             holds_app: lifecycle::has_app(engine, *number),
             mark: lifecycle::app_mark(engine, *number).kept,
+            local: local_fact(engine, *number),
         };
         forges.insert(*number, fact).expect("one fact per configured forge");
     }
@@ -42,6 +44,53 @@ pub(super) fn facts(engine: &Engine) -> Facts {
         figure: engine.setup.env.limits.runs,
         forges,
     }
+}
+
+/// A forge with a start of its own is kept: the coordinator keeps the start, replacing the one it had.
+pub(super) fn local_kept(layer: &mut super::Layer, forge: u16, local: temper_engine_domain_forge_setup::local::Local) {
+    let facts = Facts { open: false, advancing: false, figure: layer.env.limits.runs, forges: Map::with_capacity(0) };
+    layer.core.step(layer.env.now, &facts, Event::LocalKept { forge, local }, &mut Queue::with_capacity(0));
+}
+
+/// What a forge's start reads, when its step is due: its records and the root's adoptions.
+fn local_fact(engine: &Engine, forge: u16) -> Option<LocalFact> {
+    if !engine.setup.core.local_due(forge) {
+        return None;
+    }
+    let config = lifecycle::configured(engine, forge)?;
+    let adopted = engine.domain.adopted_ids(forge);
+    let missing = LocalFact { admin: Admin::Missing, origin: None, adopted: adopted.clone() };
+    let Some(rows) = engine.forge_records.rows.forge(forge) else { return Some(missing) };
+    if !rows.has(Item::AdminToken) {
+        return Some(missing);
+    }
+    let valid = match rows.get(Item::AdminToken) {
+        Ok(bytes) => skein_forge_setup::item::fits(
+            skein_forge_setup::item::Item::AdminToken,
+            bytes,
+            &engine.forge_records.bounds,
+        ),
+        Err(_) => false,
+    };
+    if !valid {
+        return Some(LocalFact { admin: Admin::Unreadable, ..missing });
+    }
+    let expected = forge_records::origin(connection::settings::Kind::Forgejo, &config.api);
+    let mut origin = None;
+    if rows.has(Item::Origin) {
+        let found = match rows.get(Item::Origin) {
+            Ok(bytes) => forge_records::Origin::decode(bytes).ok(),
+            Err(_) => None,
+        };
+        origin = match found {
+            Some(found) if found != expected => {
+                Some(forge_records::NotConnected::OtherForge { kind: found.kind, api: found.api })
+            }
+            None => Some(forge_records::NotConnected::Unreadable),
+            Some(_) => None,
+        };
+    }
+    Some(LocalFact { admin: Admin::Valid, origin, adopted })
 }
 
 /// Step the coordinator on the engine's facts, then do what it answers.
@@ -72,7 +121,10 @@ pub(super) fn tick(engine: &mut Engine, advancing: bool) {
         Some(at) => at <= now,
         None => false,
     };
-    let wanted = advancing && engine.end.is_none() && !engine.setup.core.installations().pending().is_empty();
+    let wanted = advancing
+        && engine.end.is_none()
+        && (!engine.setup.core.installations().pending().is_empty()
+            || engine.setup.lifecycle.locals_due(&engine.setup.core, &engine.domain));
     if !due && !wanted && !engine.setup.waiting_ready() {
         return;
     }
@@ -85,6 +137,7 @@ pub(super) fn tick(engine: &mut Engine, advancing: bool) {
 fn perform(engine: &mut Engine, request: Request) {
     match request {
         Request::Run { run, plan } => {
+            local_adopted(engine, &plan);
             link_paste(engine, run, &plan);
             if let skein_forge_setup::host::Plan::Convert { forge, .. } = &plan {
                 converting(engine, run, *forge);
@@ -133,6 +186,21 @@ fn perform(engine: &mut Engine, request: Request) {
             engine.forge.down(connection::Request::Installations { forge, accepted });
         }
         Request::TokenRemoved { forge, installation } => crate::forge::tokens::removed(engine, forge, installation),
+        Request::ReadHandover { forge, run } => {
+            if let Some(local) = engine.setup.lifecycle.local_mut(forge) {
+                local.reading = Some(run);
+            }
+        }
+        Request::RemoveHandover { forge, run } => {
+            if let Some(local) = engine.setup.lifecycle.local_mut(forge) {
+                local.removing = Some(run);
+            }
+        }
+        Request::AfterReconcile { forge } => {
+            if !lifecycle::create_local(engine, forge) {
+                lifecycle::adopt_local(engine, forge);
+            }
+        }
         Request::Forge(event) => {
             carried(engine, &event);
             engine.events.push(root::Event::Forge(event));
@@ -142,21 +210,66 @@ fn perform(engine: &mut Engine, request: Request) {
                 engine.events.push(root::Event::Setup { run, end });
             }
         }
-        Request::Note(Note::ForgeLacking { number, names }) => {
+        Request::Note(note) => noted(engine, note),
+        Request::Browser { call, answer } => super::routes::browser(engine, call, answer),
+    }
+}
+
+/// What the coordinator notes, as the shell takes it.
+fn noted(engine: &mut Engine, note: Note) {
+    match note {
+        Note::ForgeLacking { number, names } => {
             engine.notes.push(crate::Note::ForgeLacking { number, names: super::diagnostics::names(&names) });
         }
-        Request::Note(Note::BoxLink { line }) => engine.notes.push(crate::Note::BoxLink { line }),
-        Request::Note(Note::ForgeSetupStopped { number, plan, stage, why }) => {
-            let plan = match plan {
-                Plan::Create => crate::SetupPlan::Create,
-                Plan::Adopt => crate::SetupPlan::Adopt,
-            };
+        Note::BoxLink { line } => engine.notes.push(crate::Note::BoxLink { line }),
+        Note::ForgeSetupStopped { number, plan, stage, why } => {
             engine.notes.push(crate::Note::ForgeSetupStopped {
                 number,
-                why: crate::SetupStopped::Stopped { plan, step: crate::SetupStep { stage, why } },
+                why: crate::SetupStopped::Stopped { plan: setup_plan(plan), step: crate::SetupStep { stage, why } },
             });
         }
-        Request::Browser { call, answer } => super::routes::browser(engine, call, answer),
+        Note::LocalStopped { number, stop } => {
+            let path = match engine.setup.lifecycle.local(number) {
+                Some(local) => local.path.clone(),
+                None => Box::new([]),
+            };
+            let why = match stop {
+                Stop::NotPrepared => crate::SetupStopped::NotPrepared,
+                Stop::Stopped { plan, stage, why } => {
+                    crate::SetupStopped::Stopped { plan: setup_plan(plan), step: crate::SetupStep { stage, why } }
+                }
+                Stop::Missing => crate::SetupStopped::Missing,
+                Stop::Busy => crate::SetupStopped::Busy,
+                Stop::Full(full) => crate::SetupStopped::Full(full),
+                Stop::Removal { errno } => crate::SetupStopped::Removal { path, errno },
+                Stop::Unreadable { why } => crate::SetupStopped::Unreadable { path, why },
+            };
+            engine.notes.push(crate::Note::ForgeSetupStopped { number, why });
+        }
+        Note::ForgeNotConnected { number, why } => {
+            engine.notes.push(crate::Note::ForgeNotConnected { number, why });
+        }
+    }
+}
+
+const fn setup_plan(plan: Plan) -> crate::SetupPlan {
+    match plan {
+        Plan::Create => crate::SetupPlan::Create,
+        Plan::Adopt => crate::SetupPlan::Adopt,
+        Plan::TakeOver => crate::SetupPlan::TakeOver,
+        Plan::Reconcile => crate::SetupPlan::Reconcile,
+    }
+}
+
+/// The ids a local start's Reconcile keeps were checked at their entrance.
+fn local_adopted(engine: &Engine, plan: &skein_forge_setup::host::Plan) {
+    if let skein_forge_setup::host::Plan::Reconcile { forge, adopted } = plan
+        && let Some(local) = engine.setup.lifecycle.local(*forge)
+    {
+        assert!(
+            skein_forge_setup::given::check_adopted(adopted, &local.limits).is_ok(),
+            "restored adopted ids are checked at their entrance"
+        );
     }
 }
 

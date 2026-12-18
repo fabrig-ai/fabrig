@@ -4,6 +4,7 @@ use alloc::boxed::Box;
 use skein_forge_setup::host;
 use skein_lib::{List, Map, Secret};
 use temper_engine_domain_forge::{self as domain, ForgeRecord, playground_story::Story};
+use temper_engine_domain_forge_setup::local;
 use temper_forge_setup::setup;
 
 pub(super) struct Runtime {
@@ -217,23 +218,9 @@ impl Runtime {
         entry: &setup::Entry,
         address: skein_io::Addr,
         restored: bool,
-    ) -> lifecycle::Local {
-        lifecycle::Local {
-            source: if record.mode == domain::Mode::Managed {
-                lifecycle::Source::Managed
-            } else {
-                lifecycle::Source::Prepared
-            },
-            first: intent(record.first.as_ref()),
-            first_source: if record.first.is_some() {
-                lifecycle::IntentSource::Record
-            } else {
-                lifecycle::IntentSource::Request
-            },
-            repositories: match &entry.mode {
-                setup::Mode::Fake(fake) => skein_lib::len_u64(fake.repositories.len()),
-                setup::Mode::Owned(_) | setup::Mode::Managed { .. } => 0,
-            },
+    ) -> (lifecycle::Local, local::Local) {
+        let start = local::Local {
+            source: if record.mode == domain::Mode::Managed { local::Source::Managed } else { local::Source::Prepared },
             // A newly asked owned group is prepared only at the box's started.
             // Initial restores and fake groups still read at their own start.
             pending: !restored || record.mode != domain::Mode::Owned,
@@ -244,9 +231,30 @@ impl Runtime {
                     Some(temper_forge_setup::setup_file::SetupFile::Owned(owned)) => owned.sign_in.is_some(),
                     Some(temper_forge_setup::setup_file::SetupFile::Fake(_)) | None => false,
                 } {
-                lifecycle::ReadAgain::AfterReconcile
+                local::ReadAgain::AfterReconcile
             } else {
-                lifecycle::ReadAgain::No
+                local::ReadAgain::No
+            },
+            handover: None,
+            file: local::FileStep::Idle,
+            trigger: if record.mode == domain::Mode::Fake {
+                local::Trigger::StartFake
+            } else if record.asked {
+                local::Trigger::StartAsked
+            } else {
+                local::Trigger::Start
+            },
+        };
+        let config = lifecycle::Local {
+            first: intent(record.first.as_ref()),
+            first_source: if record.first.is_some() {
+                lifecycle::IntentSource::Record
+            } else {
+                lifecycle::IntentSource::Request
+            },
+            repositories: match &entry.mode {
+                setup::Mode::Fake(fake) => skein_lib::len_u64(fake.repositories.len()),
+                setup::Mode::Owned(_) | setup::Mode::Managed { .. } => 0,
             },
             limits: {
                 let mut limits = self.limits.setup.plan();
@@ -262,18 +270,12 @@ impl Runtime {
                 login: record.bot.login.clone(),
                 author: crate::settings::Author { name: record.bot.name.clone(), email: record.bot.email.clone() },
             },
-            handover: None,
             path: temper_forge_setup::place::Place { directory: entry.directory.clone(), user: Box::new([]) }
                 .path(temper_forge_setup::place::File::AdminToken),
-            file: lifecycle::FileStep::Idle,
-            trigger: if record.mode == domain::Mode::Fake {
-                lifecycle::Trigger::StartFake
-            } else if record.asked {
-                lifecycle::Trigger::StartAsked
-            } else {
-                lifecycle::Trigger::Start
-            },
-        }
+            reading: None,
+            removing: None,
+        };
+        (config, start)
     }
 }
 #[expect(clippy::disallowed_methods, reason = "setup protocol interprets a checked numeric API host")]
@@ -385,8 +387,9 @@ pub(super) fn keep_layer(
     }
     if !layer.lifecycle.reconcile.contains_key(&record.number) {
         match local {
-            Some(local) => {
-                layer.lifecycle.reconcile.insert(record.number, local).expect("one lifecycle per forge");
+            Some((config, start)) => {
+                layer.lifecycle.reconcile.insert(record.number, config).expect("one lifecycle per forge");
+                super::coordinator::local_kept(layer, record.number, start);
             }
             None if record.kind == domain::Kind::GitHub && !document => {
                 layer.core.installations_mut().connected(record.number);
