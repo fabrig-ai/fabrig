@@ -1,4 +1,4 @@
-//! The seventeen filters of hearth/docs/design/protocol/format/templates.md, 5; all results are charged before allocation.
+//! The seventeen template filters; all results are charged before allocation.
 use super::{
     Budget, ELEMENT, Evaluator, FaultKind, Missing, Operand, Value, Written, escape, lookup,
     walk::{self, View},

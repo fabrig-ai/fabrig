@@ -1,4 +1,4 @@
-//! Live declarations (hearth/docs/design/protocol/format/tasks-live.md, 1).
+//! Live declarations.
 use super::secrets::{fault, formed, required};
 use crate::{
     entries::Located,

@@ -1,4 +1,4 @@
-//! Resolution and layer keys (hearth/docs/design/domain/render/spec.md, 1.5, 2.1).
+//! Resolution and layer keys.
 use crate::parts::{Spec, packages::Inputs};
 pub use hearth_domain_render_vocabulary::keys::{Keys, Resolution};
 use hearth_lib::{encode::Digest, hash::H};

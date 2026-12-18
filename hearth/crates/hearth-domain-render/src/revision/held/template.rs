@@ -1,4 +1,4 @@
-//! Compiled text and names: 32 bytes per instruction/operation and 4 per line (2.3).
+//! Compiled text and names: 32 bytes per instruction/operation and 4 per line.
 use crate::evaluate::{
     ELEMENT, Expression, Op,
     template::{Does, Instruction, Names, Template},

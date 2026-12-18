@@ -1,4 +1,4 @@
-//! A document model independent of the render domain (hearth/docs/design/protocol/format/README.md, 2.2).
+//! A document model independent of the render domain.
 use hearth_domain_render::{
     compose::{Composed, Composite},
     revision::{self, Position},
@@ -21,7 +21,7 @@ pub fn object(entries: &[(&str, Json)]) -> Json {
 pub fn string(text: &str) -> Json {
     Json::String(text.to_owned())
 }
-/// Small branching keeps the depth-eight sweep within 30.3's budget.
+/// Small branching keeps the depth-eight sweep within the merge properties' budget.
 pub const WIDTH: u64 = 3;
 #[must_use]
 pub fn generate(rng: &mut Rng, depth: u32) -> Json {

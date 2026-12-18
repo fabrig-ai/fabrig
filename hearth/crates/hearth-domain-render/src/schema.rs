@@ -1,4 +1,4 @@
-//! Declared schemas, defaults and target settings (hearth/docs/design/protocol/format/schema.md, 1).
+//! Declared schemas, defaults and target settings.
 mod debian;
 pub(crate) mod forms;
 pub(crate) mod references;

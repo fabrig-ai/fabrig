@@ -1,4 +1,4 @@
-//! The seventeen filters of hearth/docs/design/protocol/format/templates.md, 5.
+//! The seventeen template filters.
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Filter {
@@ -21,7 +21,7 @@ pub enum Filter {
     Dirname,
 }
 impl Filter {
-    /// The arguments popped after the input (hearth/docs/design/protocol/format/templates.md, 5).
+    /// The arguments popped after the input.
     #[must_use]
     pub const fn arity(self) -> u32 {
         match self {

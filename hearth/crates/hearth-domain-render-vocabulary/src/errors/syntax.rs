@@ -1,4 +1,4 @@
-//! Template syntax faults (hearth/docs/design/protocol/format/templates.md, 2 to 5).
+//! Template syntax faults.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Syntax {
     TooLong,

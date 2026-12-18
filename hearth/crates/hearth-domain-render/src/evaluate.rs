@@ -1,5 +1,4 @@
-//! A bounded postfix value stack (hearth/docs/design/domain/render/crates.md, 1.3; hearth/docs/design/protocol/format/templates.md, 4
-//! to 7).
+//! A bounded postfix value stack.
 pub use hearth_domain_render_vocabulary::evaluate::FaultKind;
 pub mod context;
 mod escape;
@@ -54,7 +53,7 @@ impl Evaluator<'_> {
             nesting: limits.nesting,
             walk_depth: limits.depth.saturating_add(limits.nesting),
             branches: Stack::with_capacity(limits.nesting),
-            // Five roots, each within the 64 MiB validated-input bound (hearth/docs/design/domain/render/README.md, 2.3).
+            // Five roots, each within the 64 MiB validated-input bound.
             walk_steps: limits
                 .made
                 .saturating_add(limits.validated.saturating_mul(5))

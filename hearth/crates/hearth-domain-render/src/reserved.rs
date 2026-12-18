@@ -1,4 +1,4 @@
-//! Refuse reserved entries before kinds validate them (hearth/docs/design/protocol/format/tasks-reserved.md, 1).
+//! Refuse reserved entries before kinds validate them.
 mod live;
 mod owners;
 mod paths;

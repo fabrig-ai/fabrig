@@ -1,4 +1,4 @@
-//! Declared script files (hearth/docs/design/protocol/format/tasks.md, 8); software content belongs to its pass.
+//! Declared script files; software content belongs to its pass.
 use crate::{
     errors::{Error, Place, Repository, repository_at},
     revision::{self, declaration::Declaration},

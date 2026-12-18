@@ -1,5 +1,4 @@
-//! Conditions before concrete entries (hearth/docs/design/protocol/format/tasks.md, 9;
-//! hearth/docs/design/domain/render/README.md, 3.5).
+//! Conditions before concrete entries.
 use crate::{
     errors::{Guard, Kind},
     evaluate::{self, Bindings, Budget, Context, Evaluator},

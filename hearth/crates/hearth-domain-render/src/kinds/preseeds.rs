@@ -1,4 +1,4 @@
-//! A single debconf answer and an initramfs module (hearth/docs/design/protocol/format/tasks.md, 3, 4).
+//! A single debconf answer and an initramfs module.
 use crate::{
     entries::Concrete,
     errors::{Format, Schema},

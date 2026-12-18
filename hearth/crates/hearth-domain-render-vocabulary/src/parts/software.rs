@@ -1,4 +1,4 @@
-//! Software downloads and scripts; fetch hints stay outside the digest (hearth/docs/design/domain/render/spec.md, 1.2).
+//! Software downloads and scripts; fetch hints stay outside the digest.
 pub use super::config::Script;
 use alloc::boxed::Box;
 use hearth_lib::encode::Digest;
@@ -31,7 +31,7 @@ pub struct Change {
     pub downloads: Box<[DownloadKeyed]>,
     pub scripts: Option<super::config::ScriptsChange>,
 }
-/// Keyed changes (hearth/docs/design/domain/render/diff.md, 1.1).
+/// Keyed changes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum DownloadKeyed {
     Added { key: Box<[u8]>, value: Download },

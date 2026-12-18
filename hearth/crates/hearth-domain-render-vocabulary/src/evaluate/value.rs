@@ -1,4 +1,4 @@
-//! Validated values (hearth/docs/design/protocol/format/schema.md, 1.2).
+//! Validated values.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Value {

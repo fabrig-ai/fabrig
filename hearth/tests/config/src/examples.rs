@@ -1,4 +1,4 @@
-//! hearth/docs/design/protocol/format/README.md's nine complete configuration examples.
+//! The configuration format's nine complete examples.
 #[derive(Clone, Copy, Debug)]
 pub struct Example {
     pub name: &'static str,
@@ -19,7 +19,7 @@ pub fn all() -> &'static [Example] {
     ]
 }
 
-/// A task example from hearth/docs/design/protocol/format/README.md.
+/// A task example from the configuration format.
 #[must_use]
 pub fn task(name: &str) -> Example {
     for example in TASKS {

@@ -1,4 +1,4 @@
-//! Reviewed repository goldens and independently written file witnesses (hearth/docs/design/domain/render/README.md, 6.2).
+//! Reviewed repository goldens and independently written file witnesses.
 pub use hearth_test_fixtures::golden::directory;
 use std::{
     ffi::OsStr,

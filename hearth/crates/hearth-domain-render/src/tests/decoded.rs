@@ -5,7 +5,7 @@ struct TemplateBytes {
     name: &'static [u8],
     bytes: u64,
 }
-// Two instructions, one operation, and both occurrences of the name (2.3).
+// Two instructions, one operation, and both occurrences of the name.
 const TEMPLATES: &[TemplateBytes] = &[
     TemplateBytes { text: b"abc", name: b"x", bytes: 101 },
     TemplateBytes { text: b"abcdef", name: b"xyz", bytes: 108 },

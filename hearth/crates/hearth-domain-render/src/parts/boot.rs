@@ -1,4 +1,4 @@
-//! Boot parameters and mutability (hearth/docs/design/domain/render/spec.md, 1.3).
+//! Boot parameters and mutability.
 use crate::{
     entries::Expansion,
     errors::Error,

@@ -1,4 +1,4 @@
-//! Live paths and their ordered consumers (hearth/docs/design/domain/render/spec.md, 1.4).
+//! Live paths and their ordered consumers.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Live {
@@ -39,7 +39,7 @@ impl Action {
 pub struct Change {
     pub paths: Box<[ConsumersKeyed]>,
 }
-/// Keyed changes (hearth/docs/design/domain/render/diff.md, 1.1).
+/// Keyed changes.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ConsumersKeyed {
     Added { key: Box<[u8]>, value: Box<[Consumer]> },

@@ -1,4 +1,4 @@
-//! The independent engine adapter and the differences listed by hearth/docs/design/domain/render/README.md, 6.5.
+//! The independent engine adapter and its known differences from render's engine.
 use hearth_domain_render::{
     evaluate::{self, Operand, Value as HearthValue},
     limits,

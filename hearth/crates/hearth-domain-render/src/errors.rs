@@ -1,4 +1,4 @@
-//! Decode errors retain their revision places (hearth/docs/design/domain/render/errors.md, 1).
+//! Decode errors retain their revision places.
 use crate::revision::{self, Position};
 pub use crate::vocabulary::Class;
 use alloc::boxed::Box;
@@ -37,7 +37,7 @@ fn second(path: &[u8], position: Option<Position>) -> Option<Place> {
 }
 mod held;
 
-/// The key of the first error excluded from the ordered prefix (7.1).
+/// The key of the first error excluded from the ordered prefix.
 #[derive(Debug, Hash)]
 struct Order {
     unplaced: bool,
@@ -45,7 +45,7 @@ struct Order {
     position: (u32, u32),
     target: Option<Box<[u8]>>,
 }
-/// The longest ordered prefix within both of hearth/docs/design/domain/render/errors.md, 1's bounds.
+/// The longest ordered prefix within both of the retained errors' bounds.
 #[derive(Debug, Hash)]
 pub struct Collector {
     kept: skein_lib::List<Error>,

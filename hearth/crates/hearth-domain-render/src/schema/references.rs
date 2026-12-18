@@ -1,4 +1,4 @@
-//! Static references in every expression, including untaken branches (hearth/docs/design/protocol/format/schema.md, 1.4).
+//! Static references in every expression, including untaken branches.
 use super::Fault;
 use crate::{
     errors::{Root, Schema},

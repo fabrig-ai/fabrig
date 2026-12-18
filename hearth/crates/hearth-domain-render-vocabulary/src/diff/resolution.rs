@@ -1,4 +1,4 @@
-//! Recorded closures compared by name, then architecture (hearth/docs/design/domain/store/records.md, 4).
+//! Recorded closures compared by name, then architecture.
 use alloc::boxed::Box;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum ResolutionChange {

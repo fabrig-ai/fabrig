@@ -1,4 +1,4 @@
-//! The static file tree's canonical record (hearth/docs/design/domain/render/spec.md, 1.2).
+//! The static file tree's canonical record.
 use crate::revision::Mode;
 use alloc::boxed::Box;
 pub use hearth_domain_render_vocabulary::parts::config::{

@@ -1,4 +1,4 @@
-//! Held value bytes, alike for composed and validated settings (hearth/docs/design/domain/render/README.md, 2.3).
+//! Held value bytes, alike for composed and validated settings.
 use crate::{
     compose::{Composed, Composite, Pair},
     evaluate::{ELEMENT, Entry, Value},
