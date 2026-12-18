@@ -27,6 +27,7 @@ mod catch_up;
 mod ci;
 mod close;
 mod conflict;
+mod deps;
 mod direct;
 mod documents;
 mod early;
