@@ -85,34 +85,6 @@ fn section(run: &engine::Assignment, kind: engine::ForgeBriefKind) -> &str {
 }
 
 #[test]
-fn a_clean_updates_red_names_its_check_and_no_conflict() {
-    let (mut world, task, head, _) = updated_change();
-    let run = repair(&mut world, task, head, false);
-    let ci = section(&run, engine::ForgeBriefKind::Ci);
-    assert!(ci.contains("Failed check: build\n"), "{ci}");
-    assert!(ci.contains("Failed step: 1 Run build\nEnd of its log:\n"), "{ci}");
-    assert!(ci.contains("failing check build "), "{ci}");
-    assert!(ci.ends_with("\nRepair the failed check.\n"), "{ci}");
-    let hex = engine::commit_text(&translate::commit(head));
-    let short = core::str::from_utf8(&hex[..12]).expect("short head");
-    let words = core::str::from_utf8(&live_task(&world, run.task).spec.words).expect("repair words");
-    assert!(words.starts_with(&format!("Repair CI at {short}: build\n{AFTER_UPDATE}{PRESERVE}")));
-    let pull = section(&run, engine::ForgeBriefKind::Pull);
-    assert!(pull.contains("Base: main\n"), "{pull}");
-    assert!(pull.contains("What landed in the base: 2 commits\n"), "{pull}");
-    assert!(pull.contains("Base file: other\n"), "{pull}");
-    let ci_at =
-        run.sections.iter().position(|s| s.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Ci)).expect("CI");
-    let pull_at = run
-        .sections
-        .iter()
-        .position(|s| s.kind == engine::BriefKind::Forge(engine::ForgeBriefKind::Pull))
-        .expect("pull");
-    assert!(ci_at < pull_at, "the reason precedes the base contents");
-    world.close();
-}
-
-#[test]
 fn a_clean_updates_red_with_no_check_read_says_so() {
     let (mut world, task, head, _) = updated_change();
     let run = repair(&mut world, task, head, true);

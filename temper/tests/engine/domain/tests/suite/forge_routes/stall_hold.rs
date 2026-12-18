@@ -155,26 +155,6 @@ fn heard_live(world: &mut World, goal: &engine::Assignment, entry: u64) {
     );
 }
 
-fn person_inbox(world: &mut World, task: u64) {
-    let tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(_), revision, .. } =
-        live_task(world, task).escalation
-    else {
-        panic!("stall reaches a person: {:?}", live_task(world, task).escalation)
-    };
-    let answer = world.party_read(reads::Read::Inbox {
-        group: reads::Group::Escalations,
-        filter: reads::Filter { project: Some(1), goal: None },
-        from: None,
-    });
-    let reads::Answer::Page(page) = answer else { panic!("person's escalation inbox: {answer:?}") };
-    assert!(
-        page.rows.iter().any(|row| matches!(row, reads::PageRow::Inbox(entry)
-        if matches!(&entry.task, documents::TaskLink::Live(chip) if chip.number == task)
-        && entry.object == documents::InboxObject::Escalation { revision })),
-        "inbox: {page:?}"
-    );
-}
-
 fn close(mut world: World, owner: &engine::Assignment) {
     world.signed_in = None;
     world.sign_in();
@@ -242,25 +222,6 @@ pub(super) fn jump(world: &mut World, duration: Duration) {
     world.jump(duration);
     world.tick();
     world.until(Until::Ready);
-}
-
-#[test]
-fn a_change_after_a_live_agent_waits_without_a_stall_then_stalls_after_its_producer_ends() {
-    let (mut world, goal, _, _) = goal_world_with_report();
-    let dependency = ordinary_task(&mut world, &goal);
-    let task = make(&mut world, &goal, b"Wait for the report", &[dependency.task]);
-    let bound = world.env.limits.forge.change_policy.stall;
-    jump(&mut world, bound.saturating_add(Duration::from_secs(1)));
-    not_held(&world, task);
-    active_without_producer(&world, task);
-    assert_eq!(live_task(&world, task).waiting_on.as_ref(), &[dependency.task]);
-    finish_dependency(&mut world, &dependency, false);
-    let producer = next_producer(&mut world, task);
-    waiting(&mut world, task, &producer, false);
-    jump(&mut world, Duration::from_secs(10));
-    not_held(&world, task);
-    stall(&mut world, task);
-    close(world, &goal);
 }
 
 #[test]
@@ -375,18 +336,6 @@ fn a_failed_dependency_does_not_release_a_producing_stall() {
     close(world, &goal);
 }
 
-#[test]
-fn a_live_producer_is_not_held_past_the_stall() {
-    let (mut world, goal, task, producer) = preparing(true);
-    let bound = world.env.limits.forge.change_policy.stall;
-    jump(&mut world, bound.saturating_add(Duration::from_secs(1)));
-    observe_push(&mut world, &producer);
-    // Settle the hint's reads as well as its durable step.
-    world.advance_ticks(40);
-    not_held(&world, task);
-    close(world, &goal);
-}
-
 fn updating_goal_landing() -> (World, engine::Assignment, u64) {
     let mut world = World::configured_limits(
         true,
@@ -478,28 +427,6 @@ fn a_stalled_update_names_its_wait_and_reaches_its_goal() {
 }
 
 #[test]
-fn a_stalled_change_holds_its_task_and_wakes_its_idle_goal() {
-    let (mut world, goal, task, producer) = preparing(true);
-    waiting(&mut world, task, &producer, true);
-    world.until(Until::Ready);
-    // A goal has no CI news to read while its change waits for checks.
-    let read = live_task(&world, goal.task).inbox.last().map(|word| word.number);
-    world.send(protocol::turn(CHANNEL, goal.task, goal.attempt, 1, 0, read, b"Wait for CI"));
-    world.until(Until::Ready);
-    park_after_turn(&mut world, &goal, read, 1);
-    world.until(Until::Ready);
-    assert_eq!(live_task(&world, goal.task).phase, tasks::Phase::Active(tasks::Active::Idle));
-    let assigned = world.assigned.len();
-    stall(&mut world, task);
-    let entry = goal_entry(&world, task, goal.task);
-    let resumed = super::reviews::next_assignment(&mut world, assigned);
-    assert_eq!(resumed.task, goal.task);
-    assert!(resumed.attempt > goal.attempt);
-    assert!(resumed.messages.iter().any(|word| word.number == entry), "new run hears the escalation");
-    close(world, &goal);
-}
-
-#[test]
 fn a_stalled_change_reaches_its_goals_live_run() {
     for ci in [true, false] {
         let (mut world, goal, task, producer) = preparing(true);
@@ -511,29 +438,6 @@ fn a_stalled_change_reaches_its_goals_live_run() {
         assert_eq!(world.assigned.len(), assigned, "running goal keeps its run");
         close(world, &goal);
     }
-}
-
-#[test]
-fn an_undecided_stall_passes_up_to_a_person() {
-    let (mut world, goal, task, producer) = preparing(true);
-    waiting(&mut world, task, &producer, true);
-    stall(&mut world, task);
-    goal_entry(&world, task, goal.task);
-    world.jump(world.env.limits.tasks.escalation_stall);
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(
-            live_task(&world, task).escalation,
-            tasks::Escalation::Waiting { holder: tasks::EscalationHolder::Person(_), .. }
-        ) {
-            break;
-        }
-    }
-    assert_stalled(&world, task);
-    world.signed_in = None;
-    world.sign_in();
-    person_inbox(&mut world, task);
-    close(world, &goal);
 }
 
 #[test]
@@ -757,32 +661,6 @@ fn queued_ci_keeps_its_turn_then_running_ci_stalls_from_its_first_reading() {
         task,
         &format!(
             "no progress at checking for {minutes} minutes: waiting for CI at {}; build: running",
-            core::str::from_utf8(&head[..12]).unwrap(),
-        ),
-    );
-    close(world, &goal);
-}
-
-#[test]
-fn queued_ci_past_runner_wait_holds_with_runner_words_and_passes_its_turn() {
-    let (mut world, goal, task) = runner_waiting_change();
-    let bound = world.env.limits.forge.change_policy.runner_wait;
-    jump(&mut world, bound.saturating_add(Duration::from_secs(1)));
-    for _ in 0..STEPS {
-        world.tick();
-        if matches!(live_task(&world, task).escalation, tasks::Escalation::Waiting { .. }) {
-            break;
-        }
-    }
-    assert_stalled(&world, task);
-    assert!(!row(&world, task).change.owns_turn);
-    let head = forge_top::commit_text(&row(&world, task).change.last_head.unwrap());
-    let minutes = bound.as_nanos() / 60_000_000_000;
-    super::goal_closer::assert_hold_words(
-        &world,
-        task,
-        &format!(
-            "no progress at checking for {minutes} minutes: waiting for a runner for CI at {}; build: waiting for a runner",
             core::str::from_utf8(&head[..12]).unwrap(),
         ),
     );

@@ -349,7 +349,7 @@ impl D {
     }
 
     /// An act of the owner in the project `task` runs in, and the wait for its outcome.
-    fn act_on(&mut self, task: u64, op: Op) {
+    pub(crate) fn act_on(&mut self, task: u64, op: Op) {
         let project = self.projects.get(&task).copied().unwrap_or(HOME);
         let key = self.next_key();
         let before = self.world.web_replies.len();

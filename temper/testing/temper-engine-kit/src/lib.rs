@@ -20,6 +20,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 
 mod agents;
 mod approval;
+mod cancel;
 mod ci;
 mod conflict;
 mod forgejo;
@@ -81,6 +82,8 @@ pub struct D {
     failing: Vec<(u64, u32)>,
     /// The heads CI failed.
     failed: Vec<u64>,
+    /// The tasks whose next heads wait for a runner.
+    queued: Vec<u64>,
     /// The stock role a project charter acts by, as (charter, role).
     roles: Vec<(&'static str, &'static str)>,
 }
@@ -242,6 +245,7 @@ impl D {
             asked: Vec::new(),
             failing: Vec::new(),
             failed: Vec::new(),
+            queued: Vec::new(),
             roles: Vec::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));
