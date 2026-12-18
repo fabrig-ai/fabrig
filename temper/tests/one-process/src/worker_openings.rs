@@ -13,7 +13,8 @@ thread_local! { static STATE: RefCell<State> = RefCell::new(State::default()); }
 pub(crate) fn active() -> bool {
     STATE.with(|state| state.borrow().active)
 }
-fn at_current_layouts(run: impl FnOnce()) {
+/// Run with the worker-link checks on: no attempt or opening refused, the opening logged, each task's tries.
+pub fn at_current_layouts(run: impl FnOnce()) {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {
@@ -81,12 +82,4 @@ pub(crate) fn tasks(store: &Store) -> Result<(), String> {
 /// A goal's change lands, with a message and an answered host call in its running run.
 pub fn goal() {
     at_current_layouts(crate::fixtures::core_after_project::goal_over_worker_link);
-}
-/// Checkout uses the initial identity; delivery uses its mid-run renewal.
-pub fn renewal() {
-    at_current_layouts(|| {
-        let counts = crate::m15::delivery();
-        assert_eq!(counts.tokens, 4);
-        assert_eq!(counts.checkpoints, 5);
-    });
 }

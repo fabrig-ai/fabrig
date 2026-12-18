@@ -10,7 +10,11 @@ fn refused_and_replayed_pastes_keep_fake_issued_keys_off_public_surfaces() {
 
 #[test]
 fn whole_run_and_renewal_scan_every_fake_issued_token_byte() {
-    let counts = temper_one_process_world::m15::delivery();
+    let mut counts = None;
+    temper_one_process_world::worker_openings::at_current_layouts(|| {
+        counts = Some(temper_one_process_world::m15::delivery());
+    });
+    let counts = counts.expect("the run ran");
     assert_eq!(counts.tokens, 4);
     assert_eq!(counts.checkpoints, 5);
     assert!(counts.contexts >= 5);
