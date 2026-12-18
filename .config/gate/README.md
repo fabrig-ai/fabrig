@@ -157,8 +157,7 @@ an `all of them` command to rerun with `--keep-going`.
 Each list has one entry per line; `#` starts a comment line.
 
 - **Packages read by path:** a package reads its own files and what the
-  packages it depends on export
-  (`temper/docs/design/draft/archive/own-files.md`, 2), so the packages a change reaches
+  packages it depends on export, so the packages a change reaches
   through code are the ones it can break. A test that compares a file no
   dependency brings it is that file's path reader, named on its line of
   `read-by-tests.txt` (below), and the packages a change reaches include each
