@@ -734,7 +734,7 @@ pub fn source(home: &forge::Repository, commit: &[u8; 32]) -> Box<[u8]> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Catalog, default, method, offerings};
+    use super::{Catalog, Refusal, default, follow_change, method, offerings};
     use alloc::boxed::Box;
     use temper_engine_domain_forge_vocabulary::{CopyExitTake, DotTemperFile, DotTemperRevision};
 
@@ -819,5 +819,35 @@ mod tests {
     fn the_stock_default_is_change() {
         let selected = default(&Catalog::Stock).expect("stock catalogue reads").expect("stock offers a direct start");
         assert_eq!(selected.name.as_ref(), b"change");
+    }
+
+    #[test]
+    fn a_follow_refuses_unoffered_agent_landing_and_agent_default_ways() {
+        const AGENT: &[u8] = b"way `goal` starts with an agent; a follow's changes start a way whose start is a change";
+        const GOAL: &[u8] = b"headline = 'Investigate'\nstart = 'look'\n[tasks.look]\nexecutor = { agent = 'port' }\n";
+        let words = |refusal: Result<method::Way, Refusal>| {
+            let Err(Refusal::Words(words)) = refusal else { panic!("a refusal in words") };
+            words
+        };
+        for (name, expected) in [
+            (
+                b"fast".as_slice(),
+                b"way `fast` isn't offered in project 2; it offers change, goal, milestone".as_slice(),
+            ),
+            (b"goal", AGENT),
+            (b"land", b"way `land` takes a diff; this start supplies no code"),
+        ] {
+            let refused = words(follow_change(b"project 2", &Catalog::Stock, Some(name)));
+            assert_eq!(refused.as_ref(), expected);
+        }
+        let row = revision(Box::new([DotTemperFile {
+            path: b".temper/ways/goal.toml".as_slice().into(),
+            bytes: GOAL.into(),
+        }]));
+        let offered =
+            Box::new(method::read_ways_toml(b"offer = ['goal']\ndefault = 'goal'\n").expect("valid catalogue"));
+        let catalog = Catalog::Own { ways: offered, row: &row, source: Box::default() };
+        let refused = words(follow_change(b"project 2", &catalog, None));
+        assert_eq!(refused.as_ref(), AGENT);
     }
 }
