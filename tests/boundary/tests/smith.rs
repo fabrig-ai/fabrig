@@ -1,4 +1,4 @@
-//! Scratch-tree tests for the authored benchmark guard rule (tools/repository-step/design.md, 3).
+//! Scratch-tree tests for the authored benchmark guard rule.
 
 use fabrig_boundary::smith::authored_guard_breaches;
 use fabrig_boundary::snapshot::Snapshot;

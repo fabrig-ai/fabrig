@@ -1,4 +1,4 @@
-//! The repository step's jig checks (tools/repository-step/design.md, 2).
+//! The repository step's jig checks.
 
 use jig_boundary::{
     Files,

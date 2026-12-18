@@ -1,4 +1,4 @@
-//! Reads outside a package's directory (tools/repository-step/design.md, 4).
+//! Reads outside a package's directory.
 
 use std::{
     collections::{BTreeMap, BTreeSet},

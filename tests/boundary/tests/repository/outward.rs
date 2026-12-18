@@ -5,7 +5,6 @@
 //! and other untracked build output are never listed. A symlink's text is its
 //! target's path, as git stores it.
 //!
-//! The list, matching, left-out paths and verdict are tools/outward/design.md, 2–4.
 //! Names live in tools/outward/names.txt, which both this test and the build-free
 //! text check read. The list, this file and the fixture tests spell names.
 //!

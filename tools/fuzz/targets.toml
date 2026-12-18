@@ -1,4 +1,4 @@
-# tools/fuzz/design.md, 3. Only reviewed local fixture files.
+# Only reviewed local fixture files.
 # Omit the captured forge response, forge API responses and SDK requests,
 # and the transcript with a non-fixture Host. The ordinary suites are unchanged.
 

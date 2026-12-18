@@ -1,4 +1,0 @@
-title temper/docs/design/protocol/ways-toml.md: `ways.toml`'s defaults
-temper/docs/design/protocol/way-file.md 6 -> temper/docs/design/protocol/ways-toml.md 1
-title temper/docs/design/protocol/way-reader.md: A way's one reader
-temper/docs/design/protocol/way-file.md 7 -> temper/docs/design/protocol/way-reader.md 1

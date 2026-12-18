@@ -1,6 +1,6 @@
-//! Every `clippy.toml` bans catching a panic (tools/lints/design.md, 4).
-//! Every package and `clippy.toml` of the four trees is a definition's copy (section 5).
-//! The per-file count of catches only falls (section 7).
+//! Every `clippy.toml` bans catching a panic.
+//! Every package and `clippy.toml` of the four trees is a definition's copy.
+//! The per-file count of catches only falls.
 //! These checks and the count's regression tests run on every change.
 
 use std::path::Path;

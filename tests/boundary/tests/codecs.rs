@@ -1,4 +1,4 @@
-//! Codec crate dependencies and one version per family (tools/crates/design.md, 2.2 and 3.2).
+//! Codec crate dependencies and one version per family.
 //! Cargo metadata selects workspace packages and their normal dependencies under
 //! every target. Packages holding generated records depend on no workspace crate
 //! but skein-lib, skein-codec and the recorded allowances. Glue alone is free.

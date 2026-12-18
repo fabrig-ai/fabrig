@@ -1,4 +1,4 @@
-//! The repository step's hearth checks (tools/repository-step/design.md, 3).
+//! The repository step's hearth checks.
 
 use fabrig_boundary::decoders::{self, DOMAIN_REFERENCES, ROWS};
 

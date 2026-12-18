@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report per-test and per-pair CPU accounting (tools/tiers/design.md, 7)."""
+"""Report per-test and per-pair CPU accounting."""
 import argparse
 import os
 from pathlib import Path

@@ -1,8 +1,8 @@
-//! Files compiled by several test binaries of one package (tools/crates/design.md, 3.2).
-//! Test binaries are exactly the targets with `test = true`; each tree reads by
-//! section 2.1's rules. Exceptions cover a package's files at or below a path,
+//! Files compiled by several test binaries of one package.
+//! Test binaries are exactly the targets with `test = true`; each tree is read
+//! by the module-tree rules. Exceptions cover a package's files at or below a path,
 //! and fail when they cover no shared file. Unreadable sources always fail.
-//! One reader serves every target of the run (tools/crates/design.md, 3).
+//! One reader serves every target of the run.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

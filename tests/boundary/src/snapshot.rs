@@ -1,4 +1,4 @@
-//! One process's repository reads (tools/repository-step/design.md, 2.1).
+//! One process's repository reads.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;

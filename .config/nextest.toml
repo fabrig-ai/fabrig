@@ -1364,9 +1364,9 @@ slow-timeout = { period = "2000ms" }
 platform = 'cfg(target_os = "macos")'
 slow-timeout = { period = "12s" }
 
-# After landing, what the gate ran and runs no more (the user, 12-01; tools/tiers/layers.md, 9.4): fuzzy-TREE, the
+# After landing, what the gate ran and runs no more (the user, 12-01; tools/tiers/README.md): fuzzy-TREE, the
 # fuzzy suite as the gate ran it, and worlds-TREE, the worlds the focused profile leaves out. Each is a pair as
-# real-TREE is (9.2), with its own report and the macOS overrides that double its Linux slow periods.
+# real-TREE is, with its own report and the macOS overrides that double its Linux slow periods.
 
 [profile.fuzzy-skein]
 junit = { path = "junit.xml" }

@@ -1,5 +1,5 @@
-//! Code finds its paths when it runs (tools/repository-step/design.md, 3).
-//! Kits find binaries without the caller's Cargo variables (tools/crates/design.md, 3.2).
+//! Code finds its paths when it runs.
+//! Kits find binaries without the caller's Cargo variables.
 //! Codec golden bytes stay with every (skein/docs/design/data/codec/golden.md, 1).
 
 use std::{collections::BTreeSet, path::Path};

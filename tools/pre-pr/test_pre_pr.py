@@ -469,17 +469,15 @@ class Delivery(unittest.TestCase):
                     self.assertEqual([error['name'] for error in errors], [expected])
                     self.assertEqual(PRE.outcome(PRE.failure_groups(errors)), 'refused')
 
-    def test_citations_receives_the_check_base(self):
-        for completed_goal, base_id, mark_args in ((False, 'base', ['--mark-base', 'base']),
-                                                   (True, 'base', ['--mark-base', 'base']),
-                                                   (False, None, [])):
+    def test_citations_checks_the_tree_without_a_base(self):
+        for completed_goal, base_id in ((False, 'base'), (True, 'base'), (False, None)):
             with self.subTest(completed_goal=completed_goal, base_id=base_id), \
                  mock.patch.object(PRE, 'run', return_value=(0, '')) as run, \
                  mock.patch.object(PRE, 'outward', return_value=(0, [])):
                 PRE.workspace_checks(self.root, ['skein/docs/design/c.md'], 'tree', self.env, [], {},
                                      completed_goal=completed_goal, base_id=base_id)
                 run.assert_called_once_with(['python3', '-I', '-B', 'tools/citations/citations.py',
-                                             '--all', '--head', 'tree', *mark_args], self.root,
+                                             '--all', '--head', 'tree'], self.root,
                                             dict(self.env, GIT_ALLOW_PROTOCOL=''), stdout=True)
 
     def test_rustfmt_reports_a_relative_location_and_a_repair(self):
@@ -932,6 +930,63 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'base tree/target/.warm-fresh').is_file())
 
+    def close_hook(self, code, *, refusal=False, job_exists=True):
+        checkout = self.root / 'goal tree'
+        if not checkout.exists():
+            script = checkout / '.temper/hooks/close'
+            script.parent.mkdir(parents=True)
+            shutil.copy2(HERE.parents[1] / '.temper/hooks/close', script)
+            check = checkout / 'tools/pre-pr/pre_pr.py'
+            check.parent.mkdir(parents=True)
+            check.write_text('''import json, os, sys
+from pathlib import Path
+Path(os.environ['TRACE']).write_text(json.dumps([os.getcwd(), sys.argv[1:]]))
+code = int(os.environ['CHECK_EXIT'])
+if code == 3:
+    (Path(os.environ['TEMPER_JOB']) / 'result.json').write_text('{"refused":"by the check"}\\n')
+sys.exit(code)
+''')
+            status = checkout / 'tools/example/plan.status.md'
+            status.parent.mkdir(parents=True)
+            status.write_bytes(b'- **Not yet:** 3: built [in flight: change 9].\n')
+            with mock.patch.object(subprocess, 'Popen', POPEN):
+                for args in (['init', '-q'], ['add', '-A'], ['-c', 'user.name=t', '-c', 'user.email=t@t',
+                                                             'commit', '-qm', 'goal']):
+                    subprocess.run(['git', *args], cwd=checkout, check=True, capture_output=True)
+        job = self.root / f'job-{code}-{refusal}'
+        if job_exists:
+            job.mkdir()
+            (job / 'request.json').write_text('{"version":1,"goal":7,"changes":[{"task":9,"landed":true}]}')
+        trace = self.root / f'trace-{code}-{refusal}'
+        env = {'PATH': os.environ.get('PATH', os.defpath), 'TEMPER_JOB': str(job), 'TRACE': str(trace),
+               'CHECK_EXIT': str(code), **({'TEMPER_CLOSE_REFUSAL': '3'} if refusal else {})}
+        with mock.patch.object(subprocess, 'Popen', POPEN):
+            result = subprocess.run([checkout / '.temper/hooks/close', 'close', job / 'request.json'],
+                                    cwd=job if job_exists else self.root, env=env, capture_output=True, timeout=10)
+            changed = subprocess.run(['git', 'status', '--porcelain'], cwd=checkout, check=True,
+                                     capture_output=True).stdout
+        status = (checkout / 'tools/example/plan.status.md').read_bytes()
+        self.assertEqual((status, changed), (b'- **Not yet:** 3: built [in flight: change 9].\n', b''))
+        ran = json.loads(trace.read_text()) if trace.exists() else None
+        written = (job / 'result.json').read_bytes() if (job / 'result.json').exists() else None
+        return result, ran, written, str(checkout.resolve())
+
+    def test_close_hook_runs_the_check_and_settles_no_status(self):
+        settled = b'{"settled":[]}\n'
+        for code, refusal, written in [(0, False, settled), (1, False, None), (0, True, settled), (1, True, None),
+                                       (2, True, None), (3, True, b'{"refused":"by the check"}\n')]:
+            with self.subTest(code=code, refusal=refusal):
+                result, ran, result_bytes, checkout = self.close_hook(code, refusal=refusal)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(ran, [checkout, ['--close']])
+                if written is not None:
+                    self.assertEqual(result_bytes, written)
+
+    def test_close_hook_that_cannot_write_its_result_fails_without_checking(self):
+        result, ran, _, _ = self.close_hook(0, job_exists=False)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIsNone(ran)
+
     def test_changed_python_module_runs_its_sibling_suite_once(self):
         directory = self.root / 'tools/example'
         directory.mkdir(parents=True)
@@ -1288,21 +1343,20 @@ class Changes(unittest.TestCase):
         self.assertEqual(PRE.changed_paths(self.root, self.env, 'HEAD'), ['gone.md', 'new.md', 'staged.rs', 'unstaged.md'])
         self.assertEqual((self.root / '.git/index').read_bytes(), index)
 
-    def test_delivery_checks_the_mark_in_seeded_and_fresh_snapshots(self):
+    def test_delivery_checks_the_map_budget_in_seeded_and_fresh_snapshots(self):
         script = 'tools/citations/citations.py'
         (self.root / script).parent.mkdir(parents=True)
         (self.root / script).write_bytes((HERE.parents[1] / script).read_bytes())
-        (self.root / script).with_name('sized.txt').write_text('skein\n')
-        (self.root / 'DESIGN.md').write_text('# Design\n\n## 2. Shape\n')
-        name = 'skein/docs/design/c.md'
+        (self.root / script).with_name('converted.txt').write_text('skein\n')
+        name = 'skein/docs/design/c/README.md'
         document = self.root / name
         document.parent.mkdir(parents=True)
-        document.write_text('x' * 48_000)
+        document.write_text('x' * 8_000)
         self.git('add', '-A')
         self.git('commit', '-qm', 'design base')
         base = self.git('rev-parse', 'HEAD')
         self.git('update-ref', 'refs/temper/landing', base)
-        document.write_text('x' * 49_153)
+        document.write_text('x' * 8_193)
 
         def local_process(args, **options):
             if args[0] == 'git':
@@ -1324,7 +1378,7 @@ class Changes(unittest.TestCase):
                 out.seek(0)
                 log = out.read()
                 self.assertIn('pre-pr: citations: failed,', log)
-                self.assertIn(f'{name}: size 49,153 bytes, past the 49,152-byte mark, at or under it at {base}:', log)
+                self.assertIn(f'{name}: size 8,193 bytes, over its 8,192-byte map budget:', log)
             receipt = json.loads((self.root / 'target/temper/pre-pr-light-failures.json').read_bytes())
             self.assertEqual((receipt['base'], receipt['verdict']), (base, 'refused'))
             finding, = receipt['failures']
@@ -1418,6 +1472,16 @@ class Changes(unittest.TestCase):
         side = self.git('commit-tree', 'HEAD^{tree}', '-p', 'HEAD', '-m', 'goal change')
         self.git('merge', '-q', '--no-ff', '-m', 'Land goal', '-m', f'Goal: {goal}', side)
         return self.git('rev-parse', 'HEAD')
+
+    def test_only_a_version_1_close_request_names_the_goal(self):
+        self.assertEqual(PRE.close_request_goal(b'{"version":1,"goal":9,"changes":[{"task":4,"landed":false}]}'), 9)
+        for request in (b'not json', b'\xff', b'[]', b'{"version":2,"goal":9,"changes":[]}',
+                        b'{"version":1,"goal":0,"changes":[]}', b'{"version":1,"goal":true,"changes":[]}',
+                        b'{"version":1,"goal":9,"changes":{}}', b'{"version":1,"goal":9,"changes":[],"more":1}',
+                        b'{"version":1,"goal":9,"changes":[{"task":4,"landed":1}]}',
+                        b'{"version":1,"goal":9,"changes":[{"task":4,"landed":true},{"task":4,"landed":false}]}'):
+            with self.subTest(request=request):
+                self.assertIsNone(PRE.close_request_goal(request))
 
     def close_job(self):
         job = self.root.parent / 'job'
@@ -2138,7 +2202,7 @@ class Changes(unittest.TestCase):
 
 class RustcDiagnostics(unittest.TestCase):
     def test_rustc_searches_only_three_lines_before_a_separator(self):
-        # The arrow must fall within the three lines allowed by design section 6.
+        # The arrow must fall within the three lines allowed.
         cases = [('note\nmore note\n   --> here.rs:1:2\n    --> later.rs:1:1\n', 'here.rs:1:2'),
                  ('note\nmore note\nyet more note\n   --> later.rs:1:1\n', None),
                  (' \n   --> later.rs:1:1\n', None),
@@ -2570,7 +2634,7 @@ class CloseBudgets(unittest.TestCase):
                 self.assertEqual(PRE.finish(tree, base, errors, self.root, env, 'close', (), [head], counts_ref=counts), 3)
                 self.assertEqual(err.getvalue(), hold)
                 text = summary.getvalue()
-                self.assertLessEqual(len(text.encode()), 8192)  # Design section 6's summary cap.
+                self.assertLessEqual(len(text.encode()), 8192)  # The summary's cap.
                 self.assertTrue(text.endswith(names[0] + '\n' + errors[0]['log'] + '\n'.join(names[1:]) + '\n' + hold))
                 self.assertEqual(text.encode()[-128:], hold.encode())
                 result = (self.root / 'result.json').read_bytes()
@@ -2806,7 +2870,7 @@ class Gate(unittest.TestCase):
         self.assertEqual(GATE.HOOKS, PRE.HOOKS)
         self.assertEqual(GATE.route({'.temper/hooks/deliver', 'src/lib.rs'}), 'mixed')
         self.assertEqual(GATE.route({'docs/guide.md'}), 'classify')
-        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/close/README.md'}), 'tooling')
+        self.assertEqual(GATE.route({'tools/tiers/cpu.py', 'tools/tiers/one-process', 'tools/tiers/README.md'}), 'tooling')
         for product in ('tools/tiers/budgets.toml', 'tools/tiers/fixtures/one-process/tests.rs'):
             self.assertEqual(GATE.route({'tools/tiers/cpu.py', product}), 'classify', product)
 

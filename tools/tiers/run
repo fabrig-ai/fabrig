@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a tree's slow tier with its prerequisites (tools/tiers/design.md)."""
+"""Run a tree's slow tier with its prerequisites."""
 
 import argparse
 from contextlib import contextmanager
@@ -22,7 +22,7 @@ class FailedStep(Exception):
 
 
 def command_prefix(env):
-    """TIERS_WRAPPER, split on spaces (tools/tiers/design.md, 3); empty when unset."""
+    """TIERS_WRAPPER, split on spaces; empty when unset."""
     return env.get("TIERS_WRAPPER", "").split()
 
 
@@ -32,7 +32,7 @@ HOLD_EXIT_S = 10
 
 @contextmanager
 def hold(prefix, name, cwd, env, *, output=None):
-    """One outermost entry point's build-directory hold (design.md, 3)."""
+    """One outermost entry point's build-directory hold."""
     process = None
     try:
         if prefix:
@@ -133,7 +133,7 @@ def build(name, arguments, env):
 
 
 def bundle_entry(tree):
-    """The tree's table in the bundle list (tools/tiers/design.md, 2.2)."""
+    """The tree's table in the bundle list."""
     path = Path("tools/tiers/bundles.toml")
     try:
         with path.open("rb") as source:
@@ -370,7 +370,7 @@ def main(argv=None):
                         "tools/tiers/cpu-wrapper.c", "-o", str(wrapper)], env)
             if code:
                 raise FailedStep(f"CPU wrapper: exit {code}")
-        # A build alone takes no run's flag (tools/tiers/design.md, 1).
+        # A build alone takes no run's flag.
         run_flags = [] if "--no-run" in extra else ["--no-fail-fast"]
         selection = [*package_arguments(package_map[profile]), "--profile", profile,
                      *run_flags, *extra]

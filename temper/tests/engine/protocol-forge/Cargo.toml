@@ -39,7 +39,7 @@ temper-limits-fixtures.workspace = true
 temper-test-env.workspace = true
 temper-engine-service-vocabulary.workspace = true
 
-[lints.rust] # harness: tools/lints/design.md, 2.2
+[lints.rust] # harness
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

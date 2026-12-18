@@ -17,7 +17,7 @@ skein-shell.workspace = true
 
 # No build dependencies: the script runs cargo for the module and the bundler (client/web/bundle.md, 1).
 
-[lints.rust] # binary: tools/lints/design.md, 2.2
+[lints.rust] # binary
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

@@ -1,4 +1,4 @@
-//! Every test binary's layer, by rule or by table (tools/tiers/layers.md, 7).
+//! Every test binary's layer, by rule or by table.
 
 use std::path::Path;
 

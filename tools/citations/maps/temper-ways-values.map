@@ -1,5 +1,0 @@
-# ways/README.md at the 48 KB mark: its values in four layers and its standing roles, each a concept of its own, move to documents of their own (DESIGN.md, 2).
-title temper/docs/design/domain/ways/values.md: A way's values in four layers
-temper/docs/design/domain/ways/README.md 3 -> temper/docs/design/domain/ways/values.md 1
-title temper/docs/design/domain/ways/roles.md: A standing role's ways
-temper/docs/design/domain/ways/README.md 10 -> temper/docs/design/domain/ways/roles.md 1

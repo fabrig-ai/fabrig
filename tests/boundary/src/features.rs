@@ -1,4 +1,4 @@
-//! Rules for workspace feature unification (tools/crates/design.md, 3.3).
+//! Rules for workspace feature unification.
 
 use std::collections::{BTreeMap, BTreeSet};
 

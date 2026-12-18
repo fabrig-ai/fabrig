@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline collector checks with private native fixtures (design.md, 7.4)."""
+"""Offline collector checks with private native fixtures."""
 
 import contextlib
 import copy
@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 CPU = runpy.run_path(str(HERE / 'cpu.py'))
 REPAIR_LINE = CPU['REPAIR_LINE']
 
-# Recorded from nextest's cancellation output (tools/tiers/design.md, 7.4).
+# Recorded from nextest's cancellation output.
 GLOBAL_TIMEOUT_LINE = '  Cancelling due to global timeout: 1 test still running\n'
 
 
@@ -78,7 +78,7 @@ NO_INSTRUCTION_BUDGET = dict(instructions_ceiling=None, instructions_budget=None
 
 
 class OneProcessTests(unittest.TestCase):
-    """One-process result and caller contracts (design.md, 10.2 and 11.9)."""
+    """One-process result and caller contracts."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(dir=HERE.parents[1], prefix='tiers-one-summary-')
@@ -537,7 +537,7 @@ class OneProcessTests(unittest.TestCase):
                 self.assertEqual([r['over'] for r in result['layers']], [False, False, False, True, False, False, False])
                 line = 'layer over budget: temper default io: 0.50 CPU s, no budget'
                 self.assertEqual(result['over_budget'], [line + '\n' + REPAIR_LINE] if gate else [])
-                self.assertEqual(result['warnings'], ['unplaced: pkg::suite has no layer (tools/tiers/layers.md)',
+                self.assertEqual(result['warnings'], ['unplaced: pkg::suite has no layer',
                                                      *([] if gate else [line])])
                 self.assertIsNone(result['layers'][5]['budget_s'])
                 self.assertIsNone(result['layers'][5]['reference_s'])
@@ -552,7 +552,7 @@ class OneProcessTests(unittest.TestCase):
                                                ceiling_s=None, budget_s=None, main_budget_s=None, lowest_s=None,
                                                main_over=False, grew=[], ideal_s=None, reference_s=None, over=False, **NO_INSTRUCTION_BUDGET)])
         self.assertEqual(result['trees'], [dict(tree=None, cpu_s=1.5, main_s=None, instructions=None, main_instructions=None, ceiling_s=None, budget_s=None, ideal_s=None)])
-        self.assertEqual(result['warnings'], ['unplaced: pkg::suite has no layer (tools/tiers/layers.md)'])
+        self.assertEqual(result['warnings'], ['unplaced: pkg::suite has no layer'])
         self.assertEqual(result['over_budget'], [])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
@@ -2520,7 +2520,7 @@ class CollectorTests(unittest.TestCase):
                                       budget_s=None, ideal_s=None, reference_s=None, instructions=None, over=False))
         self.assertEqual((unplaced_row['layer'], unplaced_row['cpu_s'], unplaced_row['over']), (None, 1.5, False))
         warning = 'layer over budget: skein real real-loop: 12.50 CPU s, budget 10 s'
-        self.assertEqual(result['warnings'], [f'unplaced: {unknown} has no layer (tools/tiers/layers.md)', warning])
+        self.assertEqual(result['warnings'], [f'unplaced: {unknown} has no layer', warning])
         self.assertEqual(result['trees'], [])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
@@ -2545,7 +2545,7 @@ class CollectorTests(unittest.TestCase):
         absent = CPU['summary'](self.directory, limits, layers=layers)
         self.assertEqual(len(absent['layers']), 1)
         self.assertIsNone(absent['layers'][0]['layer'])
-        self.assertEqual(absent['warnings'], [f'unplaced: {binary} has no layer (tools/tiers/layers.md)'
+        self.assertEqual(absent['warnings'], [f'unplaced: {binary} has no layer'
                                               for binary in (end, loop, unknown)])
 
         run['profile'] = 'browser-skein'
@@ -2590,7 +2590,7 @@ class CollectorTests(unittest.TestCase):
                                     budget_s=None, ideal_s=None, reference_s=None, instructions=None, over=False))
         self.assertIsNone(unplaced['layer'])
         warning = 'layer over budget: temper campaign domain: 12.50 CPU s, budget 7 s'
-        self.assertEqual(result['warnings'], [f'unplaced: {unknown} has no layer (tools/tiers/layers.md)', warning])
+        self.assertEqual(result['warnings'], [f'unplaced: {unknown} has no layer', warning])
         self.assertEqual(result['trees'], [])
         self.assertEqual(result['over_budget'], [])
         self.assertEqual(result['verdict'], 'no budget set')

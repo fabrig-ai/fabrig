@@ -1,4 +1,4 @@
-"""Time builds and score first-parent landings (tools/crates/design.md, 4)."""
+"""Time builds and score first-parent landings."""
 import argparse
 from collections import deque
 from datetime import datetime, timezone

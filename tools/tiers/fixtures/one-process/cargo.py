@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""Offline nextest build and listing, and Cargo metadata (tools/tiers/design.md, 11.10)."""
+"""Offline nextest build and listing, and Cargo metadata."""
 import json
 import os
 from pathlib import Path

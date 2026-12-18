@@ -1,4 +1,4 @@
-//! GitHub's conformance names the facts its design relies on (tools/repository-step/design.md, 3).
+//! GitHub's conformance names the facts its design relies on.
 
 use std::collections::BTreeSet;
 

@@ -1,4 +1,4 @@
-//! Compare GitHub's fact list with its conformance cases (tools/repository-step/design.md, 3).
+//! Compare GitHub's fact list with its conformance cases.
 
 use super::support;
 use fabrig_boundary::github::check_fact_names;

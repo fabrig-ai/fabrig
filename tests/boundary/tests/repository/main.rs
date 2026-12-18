@@ -1,4 +1,4 @@
-//! The repository step: the one program that checks the real repository (tools/repository-step/design.md).
+//! The repository step: the one program that checks the real repository.
 
 mod binaries;
 mod check_counts;

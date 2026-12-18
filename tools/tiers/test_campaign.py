@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline checks for the fresh-seed command (tools/tiers/campaign.md, 9)."""
+"""Offline checks for the fresh-seed command."""
 
 import json
 import os
@@ -224,7 +224,7 @@ auto_reap = ["fuzzy::numbered"]
         refusals = [
             (('other',), 'invalid choice'), (('temper', '--rounds', '0'), 'positive integer'),
             (('temper', '--rounds', 'x'), 'invalid int'),
-            (('skein',), 'no campaign pair for skein (tools/tiers/layers.md, 9.3)'),
+            (('skein',), 'no campaign pair for skein'),
             (('temper', '--out', str(self.out)), 'empty directory'),
         ]
         refusals.extend((('temper', '--seed', seed), 'sixteen hex digits') for seed in

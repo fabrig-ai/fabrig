@@ -1,5 +1,5 @@
-# Package sets generated from workspace nextest JSON listings; see design.md, 6.
-# Native binary prerequisites are surveyed separately; see design.md, 2.1.
+# Package sets generated from workspace nextest JSON listings.
+# Native binary prerequisites are surveyed separately.
 
 browser-jig = [
     "jig-client-browser-world",

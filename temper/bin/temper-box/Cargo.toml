@@ -147,7 +147,7 @@ temper-protocol-temper-dir = { path = "../../crates/temper-protocol-temper-dir" 
 [target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies]
 rustls-std.workspace = true
 
-[lints.rust] # binary: tools/lints/design.md, 2.2
+[lints.rust] # binary
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

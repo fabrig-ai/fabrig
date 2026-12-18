@@ -1,4 +1,4 @@
-//! The repository step's `generated_tests` checks (tools/repository-step/design.md, 2).
+//! The repository step's `generated_tests` checks.
 
 use fabrig_boundary::generated_tests::{Exception, library, scan};
 

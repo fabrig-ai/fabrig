@@ -1,4 +1,4 @@
-//! Fixture tests for the outward scan (tools/outward/design.md, 5).
+//! Fixture tests for the outward scan.
 
 use std::collections::BTreeMap;
 

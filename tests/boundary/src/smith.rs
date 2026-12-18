@@ -1,4 +1,4 @@
-//! Authored benchmark guards name smith's packages (tools/repository-step/design.md, 3).
+//! Authored benchmark guards name smith's packages.
 
 use std::collections::BTreeSet;
 use std::path::Path;

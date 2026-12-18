@@ -162,8 +162,8 @@ where
     members(root)?.iter().map(|directory| member(directory, manifest(directory)?.as_ref(), &inherited)).collect()
 }
 
-/// Direct workspace dependencies outside the repository step's kit
-/// (tools/repository-step/design.md, 3), including every kind and target.
+/// Direct workspace dependencies outside the repository step's kit,
+/// including every kind and target.
 ///
 /// # Errors
 /// Returns a diagnostic for unreadable Cargo metadata or a missing step package.
@@ -206,7 +206,7 @@ pub fn step_dependency_breaches(metadata: &str) -> Result<Vec<String>, String> {
             && let Some(&name) = directories.get(Path::new(path))
             && !KIT.contains(&name)
         {
-            breaches.insert(format!("{STEP} depends on {name}, outside its kit (tools/repository-step/design.md, 3)"));
+            breaches.insert(format!("{STEP} depends on {name}, outside its kit"));
         }
     }
     Ok(breaches.into_iter().collect())

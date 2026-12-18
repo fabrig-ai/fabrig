@@ -1,5 +1,5 @@
 #define _GNU_SOURCE
-/* Force reuse of a published basename: tools/tiers/design.md, 7.4. */
+/* Force reuse of a published basename. */
 #include <fcntl.h>
 #include <stdbool.h>
 #include <string.h>

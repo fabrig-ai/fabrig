@@ -24,7 +24,7 @@ skein-ui-example-server.workspace = true
 skein-ui-example-shell-web.workspace = true
 skein-deflate.workspace = true
 
-[lints.rust] # harness: tools/lints/design.md, 2.2
+[lints.rust] # harness
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

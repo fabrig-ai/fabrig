@@ -369,10 +369,10 @@ otherwise.
    names a path or inherits, `workspace = true`: one with neither, a
    bare version among them, is a finding. Section 3's other rules for
    external crates are checked with the crate graph's checks
-   (`tools/crates/design.md`, 3.3).
+   (`tools/crates/README.md`).
 4. **Environment access:** clippy's `disallowed-methods` in every
    variant of `tools/lints/` lists section 6's functions
-   (`../../../tools/lints/design.md`, 4). Each read says why with a
+   (`../../../tools/lints/cli.md`). Each read says why with a
    scoped `expect` whose reason starts with what it is: the binary's
    capture, a build script, a test harness, or the round or milestone
    that removes it. smith's own clippy configurations, outside

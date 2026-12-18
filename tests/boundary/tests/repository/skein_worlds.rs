@@ -1,4 +1,4 @@
-//! The repository step's `skein_worlds` checks (tools/repository-step/design.md, 2).
+//! The repository step's `skein_worlds` checks.
 
 use fabrig_boundary::skein_worlds::{packages, walk, world_edges};
 

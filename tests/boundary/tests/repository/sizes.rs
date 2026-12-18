@@ -1,4 +1,4 @@
-//! The repository step's sizes checks (tools/repository-step/design.md, 2).
+//! The repository step's sizes checks.
 
 use fabrig_boundary::sizes::{Exception, findings, measure, packages};
 
@@ -19,14 +19,8 @@ const EXCEPTIONS: &[Exception] = &[
         what: "temper-client-domain",
         until: "the workers page's bases move to a crate of their own (temper/docs/design/client/pages/workers.md)",
     },
-    Exception {
-        what: "jig-client-protocol-wire client",
-        until: "a crate of its own for public (tools/crates/design.md, 5)",
-    },
-    Exception {
-        what: "temper-client-protocol-wire client_wire",
-        until: "a crate of its own for public (tools/crates/design.md, 5)",
-    },
+    Exception { what: "jig-client-protocol-wire client", until: "a crate of its own for public" },
+    Exception { what: "temper-client-protocol-wire client_wire", until: "a crate of its own for public" },
 ];
 
 #[test]

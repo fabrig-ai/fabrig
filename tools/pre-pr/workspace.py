@@ -39,7 +39,7 @@ def test_target_flags(target):
 
 
 def path_readers(paths, packages, declarations):
-    """Resolve every matching binary id to a test target (tools/pre-pr/design.md, 3)."""
+    """Resolve every matching binary id to a test target."""
     readers = defaultdict(set)
     for line, glob, binaries in declarations:
         if not binaries or not any(fnmatch.fnmatchcase(path, glob) for path in paths):

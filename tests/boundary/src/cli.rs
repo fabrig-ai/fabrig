@@ -1,5 +1,5 @@
 //! Rules for binary layout, plumbing and manifests (skein/docs/foundation/cli.md, 2, 3 and 9),
-//! and the gate on jig's core access (tools/repository-step/design.md, 3).
+//! and the gate on jig's core access.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};

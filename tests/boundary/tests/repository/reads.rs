@@ -1,4 +1,4 @@
-//! The repository step's reads check (tools/repository-step/design.md, 4).
+//! The repository step's reads check.
 
 use std::path::Path;
 

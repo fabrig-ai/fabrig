@@ -2,7 +2,7 @@
 //! (skein/docs/design/ui/web/testing.md, 1). The check reads `.config/nextest.toml`'s
 //! `[profile.NAME]` headers and every `--profile NAME` in the listed trees' `*.sh`. A
 //! `--profile` with no name after it is a failure, never a skip. Each profile's own
-//! wall is three times the gate's (`tools/tiers/design.md`, 11.7). Every profile doubles
+//! wall is three times the gate's. Every profile doubles
 //! its slow timeouts on macOS; only the helper's `browser-temper` global timeout
 //! exceeds the root profile's (`temper/docs/design/testing/macos.md`, 7).
 

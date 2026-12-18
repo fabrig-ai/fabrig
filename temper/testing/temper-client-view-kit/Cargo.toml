@@ -27,7 +27,7 @@ temper-docs.workspace = true
 temper-fixtures.workspace = true
 temper-protocol-reaches = { path = "../../crates/temper-protocol-reaches" }
 
-[lints.rust] # harness: tools/lints/design.md, 2.2
+[lints.rust] # harness
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

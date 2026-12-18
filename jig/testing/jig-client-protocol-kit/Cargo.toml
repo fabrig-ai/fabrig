@@ -53,7 +53,7 @@ jig-client-shell-native.workspace = true
 jig-client-kit.workspace = true
 jig-core-kit.workspace = true
 
-[lints.rust] # harness: tools/lints/design.md, 2.2
+[lints.rust] # harness
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

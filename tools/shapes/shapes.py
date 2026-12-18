@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare deployment completion shapes with world samples (tools/shapes/design.md)."""
+"""Compare deployment completion shapes with world samples."""
 import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -192,7 +192,7 @@ def world_streams(path):
 
 
 def world_samples(text, path, vocabulary):
-    """Read complete header/shape groups from one text stream (design, 2.3)."""
+    """Read complete header/shape groups from one text stream."""
     pending = None
     for lineno, line in enumerate(text.split('\n'), 1):
         header = line.startswith('fuzzy shapes:')
@@ -398,7 +398,7 @@ def activity(command, task, incomplete):
 
 
 def part_text(part):
-    """Turn parts in ctl JSON carry their omitted byte count (design, 3.1)."""
+    """Turn parts in ctl JSON carry their omitted byte count."""
     if isinstance(part, dict) and part.get('from') == 0 and part.get('bytes_left') == 0:
         text = part.get('text')
         if isinstance(text, str):

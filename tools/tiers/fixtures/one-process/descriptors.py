@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I -B
-"""A child's standard descriptors alone (tools/tiers/design.md, 11.4)."""
+"""A child's standard descriptors alone."""
 import os
 import sys
 

@@ -1,4 +1,4 @@
-//! Native libtest behaviours for tools/tiers/design.md, 11.10.
+//! Native libtest behaviours.
 use std::time::Duration;
 use std::sync::atomic::{AtomicBool, Ordering};
 

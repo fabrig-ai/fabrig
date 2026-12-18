@@ -47,7 +47,7 @@ jig-test-domain = { path = "../../testing/jig-test-domain" }
 name = "protocol"
 path = "tests/suite/protocol.rs"
 
-[lints.rust] # harness: tools/lints/design.md, 2.2
+[lints.rust] # harness
 unsafe_code = "forbid"
 elided_lifetimes_in_paths = "deny"
 unused_must_use = "deny"

@@ -1,4 +1,4 @@
-//! An order-dependent failure for tools/tiers/design.md, 11.6.
+//! An order-dependent failure.
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static SET: AtomicBool = AtomicBool::new(false);

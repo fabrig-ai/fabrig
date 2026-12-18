@@ -1,4 +1,4 @@
-//! The repository step's smith benchmark guard check (tools/repository-step/design.md, 3).
+//! The repository step's smith benchmark guard check.
 
 use fabrig_boundary::smith;
 

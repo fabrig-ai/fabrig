@@ -1,4 +1,4 @@
-# clippy variant: step (tools/lints/design.md, 4).
+# clippy variant: step.
 # What the step crates may not use: skein/docs/foundation/programming-model.md, 10.
 #
 # Applies to every crate below this directory that has no clippy.toml of its

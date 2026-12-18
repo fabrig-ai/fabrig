@@ -1,4 +1,4 @@
-//! Rules shared by the outward scan and its fixtures (tools/outward/design.md, 2–4).
+//! Rules shared by the outward scan and its fixtures.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;

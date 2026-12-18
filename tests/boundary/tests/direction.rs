@@ -38,7 +38,7 @@ fn the_step_may_name_only_kit_members_directly() {
         })));
         assert_eq!(
             step_dependency_breaches(&metadata).expect("disallowed metadata reads"),
-            ["fabrig-boundary depends on temper-x, outside its kit (tools/repository-step/design.md, 3)"],
+            ["fabrig-boundary depends on temper-x, outside its kit"],
         );
     }
 }

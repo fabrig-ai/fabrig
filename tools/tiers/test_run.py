@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline checks for tools/tiers/run (design.md, 5)."""
+"""Offline checks for tools/tiers/run."""
 
 import contextlib
 import io

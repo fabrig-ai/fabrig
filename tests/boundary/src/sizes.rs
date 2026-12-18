@@ -1,4 +1,4 @@
-//! Library and generated-family sizes (tools/crates/design.md, 2 and 3.1).
+//! Library and generated-family sizes.
 //! Cargo metadata selects workspace libraries. A lexical module-tree scan reads
 //! their sources, including cfg(test), path attributes and source includes.
 //! Libraries outside generated record code are bounded at 60,000 lines; families

@@ -1,4 +1,4 @@
-"""Read and write main's published window of instruction counts (tools/tiers/budgets.md, 7.1)."""
+"""Read and write main's published window of instruction counts."""
 
 import argparse
 import json
@@ -77,7 +77,7 @@ def allowance(count, credit=0, accepted=None):
 
 def export(ledgers, commits, profiles):
     """counts.json's object and allowances.tsv's text from main's ledgers by profile, main's last
-    commits oldest first, and the gate's profiles of main's budgets file (tools/tiers/budgets.md, 7.1)."""
+    commits oldest first, and the gate's profiles of main's budgets file."""
     window = set(commits)
     data = {'version': 1, 'commits': list(commits), 'profiles': {}}
     for profile in ('default', 'fuzzy'):
@@ -115,8 +115,7 @@ def export(ledgers, commits, profiles):
 
 def main(arguments):
     parser = argparse.ArgumentParser(prog='tools/tiers/counts.py', description=(
-        "Write main's counts.json and allowances.tsv into OUT, from the checkout root "
-        '(tools/tiers/budgets.md, 7.1).'))
+        "Write main's counts.json and allowances.tsv into OUT, from the checkout root."))
     commands = parser.add_subparsers(dest='command', required=True)
     write = commands.add_parser('export')
     write.add_argument('--ledger', action='append', default=[], metavar='PROFILE=PATH', required=True)
