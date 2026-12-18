@@ -1,4 +1,4 @@
-//! Task process pages, committed records and the live frontier (jig/docs/design/client/domain/contract/output.md, 3–6).
+//! Task process pages, committed records and the live frontier.
 use super::{Cursor, Text};
 use alloc::boxed::Box;
 use skein_lib::{List, Wall};

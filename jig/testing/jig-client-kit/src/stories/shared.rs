@@ -1,4 +1,4 @@
-//! Person stories shared by all fronts (jig/docs/design/client/domain/testing.md, 4–5).
+//! Person stories shared by all fronts.
 use crate::{Front, PROJECT, SIGNING_PARTY, Test, Until, World, harness::Seed};
 use skein_fake_person::{Find, Step};
 use skein_lib::Duration;

@@ -1,4 +1,4 @@
-//! Only supplied authority facts are said; client/domain/contract/answers.md, 1.
+//! Only supplied authority facts are said.
 use super::Words;
 use crate::words::phrases::jig::JigPhrase;
 use jig_client::contract::Lacking;

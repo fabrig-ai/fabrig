@@ -1,4 +1,4 @@
-//! Closed owner budget/ledger sayings (client/domain/view.md, section 7).
+//! Closed owner budget/ledger sayings.
 //! IDs 6000..6012 are independent of the shared Funder sayings.
 use crate::Owner;
 use alloc::boxed::Box;

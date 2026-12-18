@@ -1,4 +1,4 @@
-//! Wire projections of owner activity facts (client/domain/testing.md, 4).
+//! Wire projections of owner activity facts.
 use super::super::{bytes, c, list, w};
 use super::{wire_failure_tries, wire_hold_failure, wire_requester, wire_result_field};
 fn session_end(value: c::SessionEnd) -> w::SessionEnd {

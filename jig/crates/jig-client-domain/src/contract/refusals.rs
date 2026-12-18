@@ -1,4 +1,4 @@
-//! Durable refusals with facts, never phrases; client/domain/contract/answers.md, 1.
+//! Durable refusals with facts, never phrases.
 //! These are final answers; busy and signed out are envelopes below this vocabulary.
 use super::{AdmissionLimit, ChipExecutor, Ending, HoldReason, Revision};
 use alloc::boxed::Box;
@@ -32,7 +32,7 @@ pub enum Lacking {
     Funding,
     Tool,
     Scope,
-    /// A model the request names is beyond authority (domain/authority.md, sections 3 and 5).
+    /// A model the request names is beyond authority.
     Models,
     Reference,
     ResourceAccess,
@@ -76,7 +76,7 @@ pub enum Lacking {
     },
 }
 
-/// The owner of a placed hold (client/domain/contract/documents.md, 6).
+/// The owner of a placed hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HoldOwner {
     Party { person: u64 },
@@ -119,7 +119,7 @@ pub enum CurrentHold {
 /// Sparse engine hold facts; absent words, clocks and parts stay absent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HoldCategory {
-    /// A configured bound refused the run's model call (domain/hosts/hub.md, 3).
+    /// A configured bound refused the run's model call.
     Exceeded(Exceeded),
     Failures {
         class: HoldFailure,
@@ -141,7 +141,7 @@ pub enum HoldCategory {
     Budget,
     Deadline,
     HoldsWaited,
-    /// Joining a queue would close a circle of waits (domain/tasks/holds.md, 7).
+    /// Joining a queue would close a circle of waits.
     Circle,
     Waited,
     ResourceUnavailable,
@@ -213,11 +213,11 @@ pub enum Refusal {
         question: u64,
         by: QuestionAnswerer,
     },
-    /// The named worker has no admitted channel (domain/engine/workers.md, 5).
+    /// The named worker has no admitted channel.
     Unlinked {
         worker: u32,
     },
-    /// No delegate joins a concluded gathering (domain/tasks/gatherings.md, 3).
+    /// No delegate joins a concluded gathering.
     Concluded {
         at: Wall,
     },
@@ -226,17 +226,17 @@ pub enum Refusal {
         setting: super::Setting,
         why: super::Text,
     },
-    /// A finish refused while the sign-in may still wait (accounts.md, section 5).
+    /// A finish refused while the sign-in may still wait.
     SignInRedirect {
         why: SignInRedirectWhy,
     },
     Stale(super::RefusalStale),
-    /// The revision left the history (domain/engine/settings.md, 10).
+    /// The revision left the history.
     Forgotten {
         oldest: u32,
     },
     Full(super::RefusalFull),
-    /// An account move refused (client/domain/contract/answers.md, 1).
+    /// An account move refused.
     AccountMove {
         why: AccountMoveWhy,
     },
@@ -297,11 +297,11 @@ pub enum Refusal {
     },
     /// No visible object with that name.
     Unknown,
-    /// Another project holds this name, or a program source's name a declaration gives is taken (domain/accounts-sources.md, 1).
+    /// Another project holds this name, or a program source's name a declaration gives is taken.
     NameTaken,
     /// The deployment does not offer this act.
     NotOffered,
-    /// No terminal is offered for a program login (domain/terminal-login.md, 5).
+    /// No terminal is offered for a program login.
     NoTerminal,
     LoginUnderWay,
     NotLending,
@@ -368,7 +368,7 @@ pub enum Bound {
     Output,
 }
 
-/// Why an account move was refused (client/domain/contract/answers.md, 1).
+/// Why an account move was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AccountMoveWhy {
     NotSignedIn,
@@ -378,7 +378,7 @@ pub enum AccountMoveWhy {
     Moving,
 }
 
-/// Why a finish was refused (client/domain/contract/answers.md, section 1).
+/// Why a finish was refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SignInRedirectWhy {
     /// No sign-in of this party's waits for its redirect under that number.
@@ -391,7 +391,7 @@ pub enum SignInRedirectWhy {
     TooMany,
 }
 
-/// The holder of a ceiling a policy edit passes (jig/docs/design/domain/authority.md, 6).
+/// The holder of a ceiling a policy edit passes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CeilingHolder {
     Rules,

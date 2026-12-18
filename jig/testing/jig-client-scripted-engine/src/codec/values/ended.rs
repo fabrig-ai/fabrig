@@ -1,4 +1,4 @@
-//! Wire projections of owner ended facts (client/domain/testing.md, 4).
+//! Wire projections of owner ended facts.
 use super::super::{bytes, c, list, pieces, w};
 use super::{
     wire_activity_line, wire_authority, wire_executor, wire_funder, wire_hold_line, wire_message_proposal_kind,

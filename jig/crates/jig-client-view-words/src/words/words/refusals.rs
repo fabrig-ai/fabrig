@@ -1,4 +1,4 @@
-//! Durable engine categories and complete refusal facts; client/domain/contract/answers.md, 1.
+//! Durable engine categories and complete refusal facts.
 use super::Words;
 use crate::words::phrases::jig::JigPhrase;
 use jig_client::contract::{AdmissionLimit, CurrentHold, HeldRole, Limit, Malformed, Moved, NameRule, Refusal};

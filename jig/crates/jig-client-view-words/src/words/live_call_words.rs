@@ -1,4 +1,4 @@
-//! Neutral controls for provisional raw input; client/domain/view.md, 7 and 9.
+//! Neutral controls for provisional raw input.
 //! IDs 6800–6802 keep raw byte display outside bounded name holes.
 use crate::Owner;
 use alloc::boxed::Box;

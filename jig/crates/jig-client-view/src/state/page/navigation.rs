@@ -1,7 +1,7 @@
 //! Application-chosen navigation and home, kept within a fixed entry count.
 //! Entries keep only addresses and opaque application numbers; application page
 //! contents belong to their owner. The latest frame decides availability, without
-//! interpreting roles. See client/domain/pages.md, 2, and root.md, 5–6.
+//! interpreting roles.
 use crate::state::address::{Address, Place};
 use jig_client::contract::{Me, PartyKind};
 use skein_lib::List;

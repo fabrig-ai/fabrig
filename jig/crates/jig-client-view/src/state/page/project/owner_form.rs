@@ -1,4 +1,4 @@
-//! Whole supplied settings baselines and one keyed edit; pages.md, 6.5.
+//! Whole supplied settings baselines and one keyed edit.
 //! This form never computes policy. Only explicit offered requests are eligible.
 use crate::{
     Request, Ui,

@@ -1,5 +1,5 @@
-//! Source-faithful standalone chip metadata (client/domain/objects.md, 3;
-//! view.md, 7 and 10). Borrowed normal Words supply every label; opaque
+//! Source-faithful standalone chip metadata.
+//! Borrowed normal Words supply every label; opaque
 //! channel identity is retained by the contract and never turned into a number.
 use crate::JigBindings;
 use crate::words::Words;

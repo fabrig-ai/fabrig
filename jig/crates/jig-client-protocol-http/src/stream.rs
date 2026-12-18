@@ -1,4 +1,4 @@
-//! Incremental SSE and canonical base64 framing (protocol/client/wire.md, 2, and protocol/client/README.md, 5).
+//! Incremental SSE and canonical base64 framing.
 use crate::{Limits, generated::client};
 use jig_client_protocol_link::{Heard, Streamed};
 use jig_client_protocol_wire::Record as _;

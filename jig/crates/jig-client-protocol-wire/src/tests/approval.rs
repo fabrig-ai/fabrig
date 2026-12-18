@@ -1,4 +1,4 @@
-//! Approval codes and secret prints (jig/docs/design/protocol/client/sign-in.md).
+//! Approval codes and secret prints.
 use crate::Record as _;
 use crate::{ApprovalAsked, ApprovalCode, ApprovalSignIn, CEILINGS};
 use alloc::fmt::format;

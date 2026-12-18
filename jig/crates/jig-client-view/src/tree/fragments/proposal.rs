@@ -1,5 +1,5 @@
-//! Whole pending proposal presentation (client/domain/objects.md, 2 and 4;
-//! view.md, 7 and 10). Funding and proposed contexts are supplied facts.
+//! Whole pending proposal presentation.
+//! Funding and proposed contexts are supplied facts.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::proposal_words::ProposalPhrase as P;

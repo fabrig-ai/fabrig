@@ -1,4 +1,4 @@
-//! Wire projections of common facts (client/domain/testing.md, 4).
+//! Wire projections of common facts.
 use super::super::{bytes, c, facts, w};
 use super::wire_pattern;
 pub(in crate::codec) fn wire_proposal_key(value: &c::ProposalKey) -> w::ProposalKey {

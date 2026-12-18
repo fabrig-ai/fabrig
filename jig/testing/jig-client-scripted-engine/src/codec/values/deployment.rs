@@ -1,4 +1,4 @@
-//! Wire projections of owner deployment facts (client/domain/testing.md, 4).
+//! Wire projections of owner deployment facts.
 use super::super::{bytes, c, facts, list, pieces, try_pieces, w};
 use super::wire_account_list;
 use super::{

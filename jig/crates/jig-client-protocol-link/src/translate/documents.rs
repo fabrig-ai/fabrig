@@ -1,4 +1,4 @@
-//! Whole document decoding (protocol/client/wire.md, 1; client/domain/contract/documents.md and client/domain/contract/reads.md, 1, and client/domain/contract/watches.md, 1).
+//! Whole document decoding.
 use super::{Undecodable, classify, piece_problem, too_large};
 use crate::Limits;
 use alloc::boxed::Box;

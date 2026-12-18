@@ -1,4 +1,4 @@
-//! Lent-terminal account forms at the client boundary (domain/terminal-login.md, 5).
+//! Lent-terminal account forms at the client boundary.
 use super::{c, fixtures, translate, w};
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Reader, Writer};

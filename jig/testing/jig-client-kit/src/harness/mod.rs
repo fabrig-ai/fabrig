@@ -1,4 +1,4 @@
-//! Shell duties and the reusable application/front boundaries (testing.md, 4).
+//! Shell duties and the reusable application/front boundaries.
 mod faults;
 mod observation;
 pub use faults::Fault;

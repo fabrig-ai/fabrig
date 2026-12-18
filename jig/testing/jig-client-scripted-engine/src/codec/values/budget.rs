@@ -1,4 +1,4 @@
-//! Wire projections of owner budget facts (client/domain/testing.md, 4).
+//! Wire projections of owner budget facts.
 use super::super::{c, w};
 use super::wire_funder;
 pub(in crate::codec) fn wire_budget(value: &c::Budget) -> w::Budget {

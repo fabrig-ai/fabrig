@@ -1,4 +1,4 @@
-//! jig's optional reference UI on the public client (jig/docs/design/client/domain/view.md, 1).
+//! jig's optional reference UI on the public client.
 //! Holds presentation state, builds semantic trees and routes acts through bindings,
 //! with default pages composed from jig's parts on skein-ui.
 
@@ -13,7 +13,7 @@ pub use jig_client_view_codec::SCHEMA;
 mod binding;
 pub mod boundary;
 mod generated {
-    //! Stored reference UI records (jig/docs/design/client/domain/view-state.md, 8).
+    //! Stored reference UI records.
     #[rustfmt::skip]
     #[expect(clippy::trivially_copy_pass_by_ref, reason = "maps to-record functions borrow domain values uniformly")]
     pub(crate) mod records;
@@ -22,14 +22,14 @@ mod generated {
 
 use jig_client_view_words::owner;
 pub mod sizes {
-    //! Tree envelopes (jig/docs/design/client/domain/view.md, 10, and jig/docs/design/client/domain/view-state.md, 9).
+    //! Tree envelopes.
     pub mod limits;
-    #[expect(clippy::module_inception, reason = "sizes.rs keeps its role inside the sizes namespace (view.md, 2)")]
+    #[expect(clippy::module_inception, reason = "sizes.rs keeps its role inside the sizes namespace")]
     pub(crate) mod sizes;
 }
 
 pub mod state {
-    //! The reference UI's state (jig/docs/design/client/domain/view-state.md).
+    //! The reference UI's state.
     pub mod action;
     pub(crate) mod activity;
     pub(crate) mod acts;
@@ -53,7 +53,7 @@ pub mod state {
 }
 
 pub mod tree {
-    //! Node builders (jig/docs/design/client/domain/view.md, 4).
+    //! Node builders.
     pub mod cards;
     pub(crate) mod confirmation;
     pub mod fragments;

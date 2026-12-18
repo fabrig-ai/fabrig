@@ -1,4 +1,4 @@
-//! Ordered recursive fact tables (protocol/client/wire.md, 1).
+//! Ordered recursive fact tables.
 use super::{c, problem, try_pieces, values, w};
 pub(super) struct Facts {
     rows: Vec<Option<w::Fact>>,

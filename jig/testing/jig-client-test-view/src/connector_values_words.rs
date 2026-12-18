@@ -1,4 +1,4 @@
-//! Checked selected-language words for whole owner values (view.md, 7).
+//! Checked selected-language words for whole owner values.
 //! Application-side IDs 6600–6699, coordinated with the other suppliers.
 use alloc::boxed::Box;
 use jig_client_view::Owner;

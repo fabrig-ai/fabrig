@@ -1,5 +1,5 @@
 //! Calls share one chip watch for their named tasks, independently of immutable
-//! object reads and the page header's task watch. See client/domain/objects.md, 10.
+//! object reads and the page header's task watch.
 use crate::{Request, Ui};
 use jig_client::contract::{Limit, ObjectKey, Subject};
 use skein_lib::{Env, List, Queue};

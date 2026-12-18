@@ -1,4 +1,4 @@
-//! Seeded project responses use the contract carried by the request (jig/docs/design/client/domain/testing.md, 4).
+//! Seeded project responses use the contract carried by the request.
 use crate::Scripted;
 use jig_client_domain::contract as c;
 use jig_client_scripted_engine::{Change, Rule};

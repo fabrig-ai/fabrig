@@ -1,6 +1,6 @@
 //! Goal board ordering and its one page form confirmation. Admission is an
 //! engine fact; comparing budget to the party pool only explains that a goal
-//! would be proposed, never admits it. See client/domain/pages.md, 6.2.
+//! would be proposed, never admits it.
 //!
 //! | Form | Event | Next | Emits |
 //! |---|---|---|---|

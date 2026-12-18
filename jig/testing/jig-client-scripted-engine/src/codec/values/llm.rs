@@ -1,4 +1,4 @@
-//! Wire projections of llm facts (client/domain/testing.md, 4).
+//! Wire projections of llm facts.
 use super::super::{bytes, c, list, w};
 use super::{
     wire_account_use, wire_agent_shortfall, wire_document_text, wire_hello_refusal, wire_host_kind,

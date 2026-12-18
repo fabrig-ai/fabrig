@@ -1,4 +1,4 @@
-//! Wire projections of owner wake facts (client/domain/testing.md, 4).
+//! Wire projections of owner wake facts.
 use super::super::{c, list, w};
 pub(in crate::codec) fn wire_wake_policy(value: &c::WakePolicy) -> w::WakePolicy {
     w::WakePolicy {

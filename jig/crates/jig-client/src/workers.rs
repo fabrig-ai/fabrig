@@ -1,4 +1,4 @@
-//! Worker pause requests (jig/docs/design/domain/engine/workers.md, 5).
+//! Worker pause requests.
 use crate::{
     Ask, Event, Key,
     contract::{self, WorkerPauseMode},

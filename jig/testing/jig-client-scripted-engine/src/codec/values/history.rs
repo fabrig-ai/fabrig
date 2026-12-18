@@ -1,4 +1,4 @@
-//! Wire projections of owner history facts (client/domain/testing.md, 4).
+//! Wire projections of owner history facts.
 use super::super::{c, list, try_pieces, w};
 use super::{
     wire_address_change, wire_amendment_state, wire_authority_document, wire_document_text, wire_message_proposal_kind,

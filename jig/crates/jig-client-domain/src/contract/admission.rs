@@ -1,6 +1,5 @@
 //! Compare concrete drafts with the engine's numbers and lists.
 //! The engine owns authorization; no role or policy is interpreted here.
-//! See client/domain/pages.md, 6.2, and objects.md, 11.
 use super::{
     Admission, Amendment, Authority, AuthorityDocument, Beyond, Bounds, Executor, Grant, Pattern, PatternEnd, Refusal,
 };
@@ -157,7 +156,7 @@ fn kind_at_most(connector: u16, needed: u16, given: u16, order: &[super::KindImp
     }
     false
 }
-// domain/authority.md, sections4–5: literal segment inclusion, with no path joining.
+// Literal segment inclusion, with no path joining.
 fn pattern_at_most(draft: &Pattern, given: &Pattern) -> bool {
     match &given.last {
         PatternEnd::Exact(last) => match &draft.last {

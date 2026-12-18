@@ -1,7 +1,5 @@
 //! Deployment-owned hosts, accounts and bounded diagnostics.
 //! Core-owned facts; connector diagnostics are supplied independently.
-//! client/domain/contract/documents.md and client/domain/contract/watches.md, 1.1;
-//! client/domain/pages.md, 7.
 use super::{AdmissionLimit, Chip, Funder, Proposer, Requester, SeenThrough, TaskLink};
 use alloc::boxed::Box;
 use skein_lib::{Duration, List, Wall};
@@ -48,13 +46,13 @@ pub struct Deployment {
     pub readiness_cut: bool,
 }
 
-/// Census bounds (client/domain/contract/documents.md, 1).
+/// Census bounds.
 pub const CENSUS_ROWS: usize = 129;
 pub const CENSUS_PREFIX: usize = 8;
 pub const CENSUS_NAME: usize = 48;
 pub const CENSUS_HEADS: usize = 8;
 
-/// Last store report (protocol/store/growth.md, 1.3; client/domain/contract/documents.md, 1).
+/// Last store report.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct StoreCensus {
     pub commit: u64,
@@ -79,7 +77,7 @@ pub struct CensusHead {
     pub rows: u64,
 }
 
-/// Store map bytes at the last commit answer and its admission mark (protocol/store/growth.md, 1.2).
+/// Store map bytes at the last commit answer and its admission mark.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct StoreFill {
     pub bytes: u64,
@@ -622,14 +620,14 @@ pub struct ProgramHost {
     pub cut: bool,
 }
 
-/// Required and offered amounts, durations in milliseconds (client/domain/contract/documents.md, 1).
+/// Required and offered amounts, durations in milliseconds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Figures {
     pub required: u64,
     pub offered: u64,
 }
 
-/// Every worker setting and its volatile link state (jig/docs/design/domain/engine/workers.md, 6).
+/// Every worker setting and its volatile link state.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WorkerState {
     pub number: u32,
@@ -642,7 +640,7 @@ pub struct WorkerState {
     pub pause: WorkerPause,
 }
 
-/// Client names for the channel pause (domain/engine/workers.md, 5–6).
+/// Client names for the channel pause.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum WorkerPauseMode {
     Resume,

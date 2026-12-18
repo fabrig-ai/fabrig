@@ -1,4 +1,4 @@
-//! One proposal is shown across inboxes and conversations (jig/docs/design/client/domain/testing.md, 4–6).
+//! One proposal is shown across inboxes and conversations.
 use super::a_person::{finish, sign_in, sign_in_if_needed};
 use crate::{ClientId, Fault, Front, Test, World, harness::Seed};
 use jig_client_test_domain::Address as RootAddress;

@@ -1,5 +1,4 @@
-//! Rendered inbox navigation through the shell's codec
-//! (jig/docs/design/client/domain/testing.md, 4).
+//! Rendered inbox navigation through the shell's codec.
 use super::{ClientId, Until, World};
 use crate::{PARTY, PROJECT, Scripted, TASK, Test, stories, test::list};
 use jig_client::contract::{InboxGroup, InboxReadGroup, ObjectKey, Read, ReadValue};

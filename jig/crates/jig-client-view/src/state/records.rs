@@ -1,4 +1,4 @@
-//! The reference UI's own small-store records (client/domain/view-state.md, 8).
+//! The reference UI's own small-store records.
 use crate::generated::{records as map, records_v1 as w};
 use crate::state::address::Address;
 use alloc::boxed::Box;

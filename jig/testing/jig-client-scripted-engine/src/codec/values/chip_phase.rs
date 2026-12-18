@@ -1,4 +1,4 @@
-//! Wire projections of chip phase facts (client/domain/testing.md, 4).
+//! Wire projections of chip phase facts.
 use super::super::{c, list, w};
 use super::{wire_closing_stage, wire_hold_category, wire_person_address, wire_run_stage};
 pub(in crate::codec) fn wire_chip_phase(value: &c::ChipPhase) -> w::ChipPhase {

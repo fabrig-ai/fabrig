@@ -1,5 +1,5 @@
-//! Presentation of committed owner results (client/domain/contract/answers.md, 1;
-//! client/domain/view.md, 7). Reads supplied facts only: no request, current
+//! Presentation of committed owner results.
+//! Reads supplied facts only: no request, current
 //! object, name lookup or explanation is used to fill a missing fact.
 use crate::words::Words;
 use crate::words::outcome_words as owner_outcome_words;

@@ -1,4 +1,4 @@
-//! Starting facts for project and conversation stories (jig/docs/design/client/domain/testing.md, 4–5).
+//! Starting facts for project and conversation stories.
 use crate::{Scripted, joint::engine::Driver};
 use jig_client_domain::contract as c;
 use jig_client_scripted_engine::{Change, Rows, Source};

@@ -1,11 +1,11 @@
-//! Each visible act is one ask; client/domain/contract/requests.md, 2, and client/domain/contract/answers.md, 1.
+//! Each visible act is one ask.
 //! Requests carry jig facts alone and their outcomes are durable.
-//! Adoption uses the connector's application request (client/domain/pages.md, 6.5).
+//! Adoption uses the connector's application request.
 use super::{Decision, HeldRole, NoteScope, ProposalKey, Refusal, Revision, Text};
 use alloc::boxed::Box;
 use skein_lib::{Duration, List};
 
-/// A person destination change names the independent person-task revision (domain/tasks/changes.md).
+/// A person destination change names the independent person-task revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct AddressChange {
     pub revision: Revision,
@@ -29,7 +29,7 @@ pub struct Amendment {
     pub addressed: Option<AddressChange>,
     pub spec: Option<super::Specification>,
     pub wake: Option<super::WakePolicy>,
-    /// Replaces the whole list: new names add dependencies, omitted names remove them (domain/tasks/changes.md).
+    /// Replaces the whole list: new names add dependencies, omitted names remove them.
     pub dependencies: Option<List<u64>>,
     pub authority: Option<super::Authority>,
     pub instructions: Option<Text>,
@@ -91,7 +91,7 @@ pub enum Ask {
         worker: u32,
         mode: super::WorkerPauseMode,
     },
-    /// Conclude a gathering (jig/docs/design/domain/tasks/gatherings.md, 3).
+    /// Conclude a gathering.
     Conclude {
         project: u32,
         task: u64,
@@ -99,7 +99,7 @@ pub enum Ask {
     ReadLists {
         provider: u32,
     },
-    /// Propose the settings as a revision left them, against the newest (domain/engine/settings.md, 10).
+    /// Propose the settings as a revision left them, against the newest.
     Restore {
         revision: u32,
         reason: Text,
@@ -113,7 +113,7 @@ pub enum Ask {
         project: u32,
         tasks: List<super::NewTask>,
     },
-    /// Make a batch beneath a task (jig/docs/design/domain/tasks/README.md, 4).
+    /// Make a batch beneath a task.
     Delegate {
         project: u32,
         task: u64,
@@ -253,17 +253,17 @@ pub enum Ask {
         name: Text,
         role: HeldRole,
     },
-    /// Rename a project as its owner (client/domain/contract/requests.md, 2).
+    /// Rename a project as its owner.
     Rename {
         project: u32,
         name: Text,
     },
-    /// Remove a project as its owner (jig/docs/design/domain/people/acts.md, 2).
+    /// Remove a project as its owner.
     RemoveProject {
         project: u32,
         grace: Option<Duration>,
     },
-    /// Make a project in the deployment scope (client/domain/contract/watches.md, 1.5).
+    /// Make a project in the deployment scope.
     MakeProject {
         name: Text,
         policy: u32,
@@ -289,7 +289,7 @@ pub enum Ask {
         holder: AskAccountHolder,
         source: u32,
     },
-    /// Set the project visibility (jig/docs/design/client/domain/contract/requests.md, 2; jig/docs/design/domain/people/public-reading.md, 2).
+    /// Set the project visibility.
     SetVisibility {
         project: u32,
         public: bool,
@@ -314,7 +314,7 @@ pub enum Outcome {
         worker: u32,
     },
     Account(super::AccountAnswer),
-    /// A restore proposed for review (domain/engine/settings.md, 10).
+    /// A restore proposed for review.
     Restored {
         proposal: u64,
         to: u32,
@@ -342,7 +342,7 @@ pub enum Made {
     PersonResult { task: u64 },
     /// A note in its scope.
     Note { note: u64, scope: NoteScope },
-    /// An account record delivered once (client/domain/client/requests.md).
+    /// An account record delivered once.
     MovingOut { account: u32, number: u32, record: skein_lib::Secret },
     /// A service whose credential was replaced.
     Reissued { party: u64 },
@@ -357,7 +357,7 @@ pub enum Answer {
     Refused { refusal: Refusal, at: Option<u32> },
 }
 
-/// Holder changes to LLM accounts (domain/accounts.md, section 5).
+/// Holder changes to LLM accounts.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum AccountChange {
     LoginProgram {
@@ -419,7 +419,7 @@ pub enum AccountChange {
     MoveIn {
         digest: [u8; 32],
     },
-    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is (domain/accounts.md, section 5).
+    /// Finish the party's sign-in under `source`, carrying its browser's address as a key is.
     FinishSignIn {
         source: u32,
         digest: [u8; 32],

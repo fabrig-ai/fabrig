@@ -1,4 +1,4 @@
-//! Checked words for exact batch member facts (client/domain/view.md, 7).
+//! Checked words for exact batch member facts.
 //! IDs 5000–5026 are reserved for this closed vocabulary.
 use crate::Owner;
 use alloc::boxed::Box;

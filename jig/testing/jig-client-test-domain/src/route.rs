@@ -1,5 +1,5 @@
 //! Exhaustive wrapping and synchronous hand-offs. The root never interprets
-//! child answers or application documents (client/domain/root.md, section 5).
+//! child answers or application documents.
 use crate::{
     Action, Address, Domain, Event, Fact, Limits, Place, Request, first,
     store::{Key, Record},

@@ -1,4 +1,4 @@
-//! Committed people request results (client/domain/contract/answers.md, 1).
+//! Committed people request results.
 //! Keeps only the owner's supplied numbers, choices and clocks. Retry,
 //! signed-out, refusal and connector answers are separate boundary routes.
 use super::{ProposalKey, Revision, SeenThrough};
@@ -148,7 +148,7 @@ pub enum DocumentOutcome {
     Renamed {
         project: u32,
     },
-    /// The project was removed (jig/docs/design/domain/people/acts.md, 2).
+    /// The project was removed.
     ProjectRemoved {
         project: u32,
     },
@@ -181,7 +181,7 @@ pub enum DocumentOutcome {
         number: u32,
     },
     AccountChanged,
-    /// A moved account was adopted or renewed (domain/accounts.md, 6).
+    /// A moved account was adopted or renewed.
     AccountMovedIn {
         account: u32,
         renewed: bool,
@@ -199,7 +199,7 @@ pub enum DocumentOutcome {
         confirmed: bool,
         failed_hosts: Box<[AccountHostFailure]>,
     },
-    /// The project is public or private from this decision (jig/docs/design/domain/people/public-reading.md, 2).
+    /// The project is public or private from this decision.
     VisibilitySet {
         project: u32,
         public: bool,

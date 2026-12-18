@@ -1,4 +1,4 @@
-//! Wire projections of me facts (client/domain/testing.md, 4).
+//! Wire projections of me facts.
 use super::super::{c, list, pieces, try_pieces, w};
 use super::{
     wire_authority_document, wire_beyond, wire_count, wire_document_text, wire_held_role, wire_llm_choice,

@@ -1,4 +1,4 @@
-//! Document parts (jig/docs/design/client/domain/view.md, 4 and 7).
+//! Document parts.
 pub(crate) mod account_catalogue;
 pub(crate) mod activity;
 pub(crate) mod amendment;

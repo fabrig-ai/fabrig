@@ -60,7 +60,7 @@ impl Delegate for Process {
         }
     }
 }
-// The world plays the application calendar child (service.md, 7).
+// The world plays the application calendar child.
 struct PeriodSource {
     supplied: bool,
 }

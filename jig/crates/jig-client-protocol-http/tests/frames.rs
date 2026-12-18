@@ -1,4 +1,4 @@
-//! Random byte peers for the batch's client end (jig/docs/design/protocol/client/default-http.md, 6).
+//! Random byte peers for the batch's client end.
 #[cfg(test)]
 mod fuzzy {
     use core::convert::Infallible;

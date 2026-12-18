@@ -1,4 +1,4 @@
-//! People use project roles (jig/docs/design/client/domain/testing.md, 4–6).
+//! People use project roles.
 use super::a_person::{finish, sign_in_if_needed};
 use crate::{
     ClientId, Front, Test, World,
@@ -258,7 +258,7 @@ pub fn a_delegate_s_escalation_record_names_the_person_who_asked<F: Front<Test>>
         ],
     );
     finish(world);
-    // An application names the object and gives its card a slot (jig/docs/design/client/domain/root.md, 7).
+    // An application names the object and gives its card a slot.
     let address = jig_client_test_domain::first::Address { project: 1, item: 1 };
     world.event(
         client,

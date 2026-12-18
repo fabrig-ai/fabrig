@@ -1,4 +1,4 @@
-//! A scripted job host in the client protocol world (jig/docs/design/client/domain/contract/output.md, 7).
+//! A scripted job host in the client protocol world.
 use super::{Story, fixtures};
 use crate::engine::Engine;
 use jig_client_kit::joint::engine::Driver;

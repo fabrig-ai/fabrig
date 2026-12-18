@@ -1,4 +1,4 @@
-//! Calls fold only input/result detail; made objects stay live as cards (view.md, 9).
+//! Calls fold only input/result detail; made objects stay live as cards.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, tree::cards};

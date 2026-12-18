@@ -1,4 +1,4 @@
-//! Fixture facts and scripts (jig/docs/design/client/domain/testing.md, 4–6).
+//! Fixture facts and scripts.
 #![cfg_attr(
     not(test),
     expect(clippy::wildcard_imports, reason = "story fixtures share the complete client vocabulary")

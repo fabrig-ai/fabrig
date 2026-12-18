@@ -1,4 +1,4 @@
-//! Whole authentic Project presentation and supported settings forms; pages.md, 6.
+//! Whole authentic Project presentation and supported settings forms.
 //! Source order, independent loss and optional ledgers remain the owner's facts.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

@@ -1,4 +1,4 @@
-//! Client-owned handles over shared engine watches (client/domain/client/watches.md, 1).
+//! Client-owned handles over shared engine watches.
 use crate::{
     Document, Down, Event, Handle, Limits, Request, State, Told, Watchable, Why,
     watches::{Held, Previous, Watch},

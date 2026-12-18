@@ -1,4 +1,4 @@
-//! Checked chip metadata sayings (client/domain/view.md, 7).
+//! Checked chip metadata sayings.
 //! Coordinated append-only owner sayings, starting at ID 7000.
 use crate::Owner;
 use alloc::boxed::Box;

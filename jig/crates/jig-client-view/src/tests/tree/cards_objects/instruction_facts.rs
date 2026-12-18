@@ -1,4 +1,4 @@
-//! Instruction source presence and independent amendment choices (objects.md, 11).
+//! Instruction source presence and independent amendment choices.
 use crate::state::{
     address::{Address, TaskSection},
     objects::Body,

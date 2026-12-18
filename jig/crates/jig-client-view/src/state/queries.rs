@@ -1,4 +1,4 @@
-//! The reference UI's task lists (client/domain/pages.md, 12.5).
+//! The reference UI's task lists.
 use jig_client::contract::{QueryOrder, Requester, TaskQuery};
 /// The person's live chats, by their last activity.
 #[must_use]

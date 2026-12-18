@@ -1,4 +1,4 @@
-//! Watch subjects and terminal reasons (protocol/client/README.md, 5).
+//! Watch subjects and terminal reasons.
 use super::{documents, live, objects, pages};
 use crate::generated::client;
 use crate::{Limits, Undecodable};

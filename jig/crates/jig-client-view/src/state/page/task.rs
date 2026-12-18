@@ -2,7 +2,7 @@
 //! bounded tree context. Executor facts decide which sections have content. Parts
 //! are references handed to the root with the page generation, never their values.
 //! History and ended subtrees are read on demand; live plans are watched. Agent
-//! activity is the conversation owner's state, never copied here. See client/domain/pages.md, 5.
+//! activity is the conversation owner's state, never copied here.
 //!
 //! | Page | Event | Next | Emits |
 //! |---|---|---|---|

@@ -1,4 +1,4 @@
-//! Jig's closed style vocabulary (client/domain/view.md, 13).
+//! Jig's closed style vocabulary.
 use crate::Owner;
 use skein_ui::Style;
 /// Appearance hints; roles, states and words carry all facts independently.

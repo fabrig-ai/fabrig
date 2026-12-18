@@ -1,4 +1,4 @@
-//! Closed source activity/message sayings (client/domain/view.md, 7).
+//! Closed source activity/message sayings.
 //! Allocated phrase numbers 7200 onward are independent of conversation rendering.
 use crate::Owner;
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! The application's scoped connector values (client/domain/root.md, 6–7).
+//! The application's scoped connector values.
 use crate::{
     connector_values::{ConnectorAnswer, ConnectorDocument, ConnectorLimits},
     family,

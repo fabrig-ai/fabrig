@@ -1,4 +1,4 @@
-//! Wire projections of owner chip facts (client/domain/testing.md, 4).
+//! Wire projections of owner chip facts.
 use super::super::{bytes, c, facts, list, pieces, w};
 use super::{
     wire_budget, wire_closing_stage, wire_document_text, wire_executor, wire_hold_category, wire_part,

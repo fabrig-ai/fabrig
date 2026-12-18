@@ -1,4 +1,4 @@
-//! Whole activity lines ordered newest first (jig/docs/design/client/domain/client/conversations.md).
+//! Whole activity lines ordered newest first.
 use crate::contract::DecodedActivityLine;
 use skein_lib::{List, Map};
 

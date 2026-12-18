@@ -1,4 +1,4 @@
-//! People decide a proposal from their inbox (jig/docs/design/client/domain/testing.md, 4–6).
+//! People decide a proposal from their inbox.
 use super::{
     b_conversations::{WAIT, finish, sign_in},
     b_seed::Facts,

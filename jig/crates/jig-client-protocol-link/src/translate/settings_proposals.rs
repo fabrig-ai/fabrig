@@ -1,4 +1,4 @@
-//! Settings proposal and review facts (client/domain/contract/requests.md, 2, and client/domain/contract/documents.md, 1).
+//! Settings proposal and review facts.
 use super::settings::{restore_revision_item_head, restore_setting_item, wire_setting_item};
 use crate::{Limits, generated::client};
 use alloc::boxed::Box;

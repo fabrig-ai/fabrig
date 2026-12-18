@@ -1,4 +1,4 @@
-//! A bounded question and its one answer (client/domain/objects.md, section 6).
+//! A bounded question and its one answer.
 use crate::{
     JigBindings,
     words::{Words, phrases::jig::JigPhrase},

@@ -1,10 +1,10 @@
-//! Run-end metadata on activity lines (jig/docs/design/domain/tasks/lifecycle.md, 12.1).
+//! Run-end metadata on activity lines.
 use super::fixtures;
 use crate::*;
 use skein_lib::{Duration, List, Reader};
 
 const ATTEMPT: u64 = 3;
-// The two description bounds in jig/docs/design/domain/tasks/lifecycle.md, 12.1.
+// The two description bounds of a run's stop.
 const COMMANDS: u32 = 16;
 const DESCRIPTION_BYTES: u32 = 256;
 

@@ -1,4 +1,4 @@
-//! Whole specification presentation (client/domain/contract/documents.md, 2; view.md, 10).
+//! Whole specification presentation.
 use super::document_text::{preview, preview_loss};
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

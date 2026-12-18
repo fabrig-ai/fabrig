@@ -1,4 +1,4 @@
-//! Whole host, account and capacity facts, with connector slots (pages.md, 7).
+//! Whole host, account and capacity facts, with connector slots.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

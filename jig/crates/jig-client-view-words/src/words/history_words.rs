@@ -1,4 +1,4 @@
-//! Closed immutable-history sayings (client/domain/view.md, 7).
+//! Closed immutable-history sayings.
 //! Phrase IDs 7600..7658 name history facts, independent of request editing.
 use crate::Owner;
 use alloc::boxed::Box;

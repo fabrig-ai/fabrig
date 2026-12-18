@@ -1,4 +1,4 @@
-//! Field-for-field document values (client/domain/contract/documents.md and client/domain/contract/reads.md, 1, and client/domain/contract/watches.md, 1).
+//! Field-for-field document values.
 use super::{Limits, List, Reader, Wall, c, too_large, w};
 use crate::generated::client;
 use jig_client_protocol_wire::Record as _;

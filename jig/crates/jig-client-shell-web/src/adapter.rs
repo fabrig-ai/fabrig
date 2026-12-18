@@ -1,4 +1,4 @@
-//! The mapping's calls carried by skein's transport (protocol/browser/README.md, 10).
+//! The mapping's calls carried by skein's transport.
 use jig_client_protocol_http::Call;
 use skein_ui_web::{fetch, store, transport};
 
@@ -42,7 +42,7 @@ pub enum Heard {
     Stored { key: Box<[u8]> },
     NotStored { key: Box<[u8]> },
 }
-/// Live exchange answers, cut by the mapping (jig/docs/design/protocol/client/default-http.md, 6).
+/// Live exchange answers, cut by the mapping.
 #[derive(Default)]
 pub struct Exchanges {
     flights: std::collections::BTreeMap<u32, Answer>,
@@ -161,7 +161,7 @@ fn headers(headers: skein_lib::List<skein_http::Header>) -> Vec<transport::Heade
 fn text(bytes: Box<[u8]>) -> String {
     String::from_utf8(bytes.into_vec()).expect("the HTTP mapping gives UTF-8")
 }
-/// The next exchange read is asked after its opening or piece has been stepped (protocol/browser/loop.md, 1.2).
+/// The next exchange read is asked after its opening or piece has been stepped.
 #[must_use]
 pub fn read_on_exchange(report: &fetch::Report) -> Option<u32> {
     match report {

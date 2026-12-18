@@ -1,4 +1,4 @@
-//! Family phrases are checked data beside jig's phrasebook (view.md, section 7).
+//! Family phrases are checked data beside jig's phrasebook.
 use alloc::boxed::Box;
 use jig_client_view::Owner;
 use skein_ui::phrases::{

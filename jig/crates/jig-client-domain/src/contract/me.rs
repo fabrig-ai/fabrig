@@ -1,4 +1,4 @@
-//! The signed-in party document (client/domain/contract/documents.md, 1).
+//! The signed-in party document.
 use super::{
     Beyond, Count, DocumentText, HeldRole, Needs, PartyKind, PoolLedger, TaskContractDocument, TaskFlags,
     TemplateBudget, TemplateDeadline, TemplateExecutor,
@@ -57,7 +57,7 @@ pub struct MeCharter {
     pub name: Box<[u8]>,
 }
 
-/// Project membership, retained pool and public identifier (jig/docs/design/client/domain/contract/documents.md, 1; jig/docs/design/domain/people/public-reading.md, 8).
+/// Project membership, retained pool and public identifier.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MeProject {
     pub left_out: u32,
@@ -77,14 +77,13 @@ pub struct MeProject {
 }
 
 /// One actual procedure alternative supplied for the fixed goal form.
-/// See domain/people/acts.md, 1, and client/domain/contract/requests.md, 2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CreateProcedure {
     pub connector: u16,
     pub code: u32,
 }
 
-/// The first creating bound and the project ceiling (client/domain/contract/documents.md, 3).
+/// The first creating bound and the project ceiling.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CreateBounds {
     pub authority: Box<super::AuthorityDocument>,
@@ -102,7 +101,7 @@ pub struct Creating {
     pub within: CreateBounds,
     pub beyond: Beyond,
 }
-/// A configured template merged with its project's overrides (protocol/configuration-templates.md, 1).
+/// A configured template merged with its project's overrides.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Template {
     pub name: Option<Box<[u8]>>,
@@ -123,7 +122,7 @@ pub struct Template {
     pub cadence: Option<super::Cadence>,
 }
 
-/// A template's preview, separate from its configured LLM intent (client/domain/contract/documents.md, 1).
+/// A template's preview, separate from its configured LLM intent.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct MeDefault {
     pub template: u32,

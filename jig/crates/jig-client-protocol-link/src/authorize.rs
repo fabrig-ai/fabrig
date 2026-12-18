@@ -1,4 +1,4 @@
-//! One authorization in flight; no retained request (protocol/client/openid.md).
+//! One authorization in flight; no retained request.
 use crate::{
     Authorized, Link, Message, Request,
     component::{Attempt, ExchangeKind},

@@ -1,4 +1,4 @@
-//! A stream's name and silence deadline (protocol/client/README.md, 5).
+//! A stream's name and silence deadline.
 use crate::Undecodable;
 use jig_client_protocol_wire as w;
 use skein_lib::{Duration, Time};

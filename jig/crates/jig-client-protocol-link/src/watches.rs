@@ -1,4 +1,4 @@
-//! Fresh wire names and one terminal per watch (protocol/client/README.md, 5).
+//! Fresh wire names and one terminal per watch.
 use crate::{Limits, Request};
 use jig_client_domain::Family;
 use jig_client_domain::contract::{Delivery, WatchEnd, WatchEvent};
@@ -15,7 +15,7 @@ pub(crate) struct Opening {
     pub(crate) live: bool,
     pub(crate) admitted: bool,
     pub(crate) closing: bool,
-    // The request's order, without reserving an exchange (protocol/client/README.md, 10).
+    // The request's order, without reserving an exchange.
     pub(crate) held: Option<Token>,
 }
 #[derive(Debug)]

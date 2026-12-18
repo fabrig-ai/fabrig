@@ -1,4 +1,4 @@
-//! Inbox groups reuse the same cards and their context (client/domain/pages.md, 3).
+//! Inbox groups reuse the same cards and their context.
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, tree::cards};

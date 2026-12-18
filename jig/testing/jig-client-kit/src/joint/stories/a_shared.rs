@@ -1,4 +1,4 @@
-//! Shared journeys on the joint front (jig/docs/design/client/domain/testing.md, 5).
+//! Shared journeys on the joint front.
 use super::{bounded_world, turn, world};
 use crate::{Test, World, joint::Joint};
 

@@ -1,4 +1,4 @@
-//! Exhaustive routing between the domain and link (jig/docs/design/client/domain/client/README.md, 3 and 6).
+//! Exhaustive routing between the domain and link.
 use crate::{
     Approval, ApprovalCode, Ask, AskedLink, Document, DomainLimits, Handle, Key, Limits, Link, Message, NotAsked,
     Pending, Readable, Record, Streamed, Taking, Told, Unusable, Watchable, With,
@@ -24,7 +24,7 @@ pub enum Event {
     Unwatch { handle: Handle },
     Read { handle: Handle, read: Readable },
     Send { key: Key, name: Option<skein_lib::RequestKey>, request: Ask },
-    // A value carried either way: sent once under its name, never kept (client/domain/client/requests.md).
+    // A value carried either way: sent once under its name, never kept.
     Carry { key: Key, name: skein_lib::RequestKey, request: Ask, value: Option<Secret> },
     Reply { exchange: Token, message: Box<[u8]> },
     Part { exchange: Token, message: Box<[u8]> },
@@ -69,7 +69,7 @@ pub enum Request {
         credential: Secret,
     },
 }
-/// What an unlinked client asks of its host (client/domain/client/vocabulary.md, 1.4).
+/// What an unlinked client asks of its host.
 #[derive(Debug, PartialEq, Eq)]
 pub enum UnlinkedRequest {
     ApprovalAct(ApprovalAct),
@@ -80,7 +80,7 @@ pub enum UnlinkedRequest {
     Down { down: Down },
     SignOut,
 }
-/// Why the last sign-in installed no credential (jig/docs/design/client/domain/client/sign-in.md, 1).
+/// Why the last sign-in installed no credential.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotSignedIn {
     Approval(Taking),
@@ -157,7 +157,7 @@ pub struct Admission {
     pub deferred_reads: u32,
 }
 impl Client {
-    /// Receiving and retention bounds used by the client (client/domain/client/README.md, 11).
+    /// Receiving and retention bounds used by the client.
     #[must_use]
     pub const fn domain_limits(&self) -> &domain::Limits {
         &self.limits.domain
@@ -351,7 +351,7 @@ impl Client {
         }
         self.drain(&env, out);
     }
-    /// Hand out transport work once the root's iteration is routed (client/domain/root.md, 3).
+    /// Hand out transport work once the root's iteration is routed.
     pub fn settle(&mut self, now: Time, wall: Wall, out: &mut Queue<Request>) {
         if let Some(link) = &mut self.link {
             link.settle(&mut self.link_out);
@@ -359,14 +359,14 @@ impl Client {
             self.drain(&env, out);
         }
     }
-    /// Step an unlinked client (client/domain/client/vocabulary.md, 1.4).
+    /// Step an unlinked client.
     pub fn step_unlinked(&mut self, now: Time, wall: Wall, event: Event, out: &mut Queue<UnlinkedRequest>) {
         assert!(self.link.is_none(), "a linked client steps with step");
         let env = Env { now, wall, limits: self.limits.domain };
         self.unlinked_event(&env, event, out);
         self.drain_unlinked(out);
     }
-    /// Fire an unlinked client's deadlines (client/domain/client/vocabulary.md, 1.4).
+    /// Fire an unlinked client's deadlines.
     pub fn fire_unlinked(&mut self, now: Time, wall: Wall, out: &mut Queue<UnlinkedRequest>) {
         assert!(self.link.is_none(), "a linked client steps with step");
         let env = Env { now, wall, limits: self.limits.domain };
@@ -876,7 +876,7 @@ impl Client {
         }
     }
 }
-/// What retries promptly after a stream loss (jig/docs/design/client/domain/client/watches.md, 2).
+/// What retries promptly after a stream loss.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PromptRetry {
     Stream,
@@ -895,10 +895,10 @@ fn down_event(down: Down) -> link::Event {
     }
 }
 
-/// The interval between approval takes answered waiting (jig/docs/design/client/domain/client/sign-in.md, 1).
+/// The interval between approval takes answered waiting.
 pub const APPROVAL_AGAIN: Duration = Duration::from_secs(1);
 
-/// What an unlinked client's host carries for approval (jig/docs/design/client/domain/client/vocabulary.md, 1.4).
+/// What an unlinked client's host carries for approval.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApprovalAct {
     Ask { port: Option<u16> },
@@ -906,7 +906,7 @@ pub enum ApprovalAct {
     Decide { code: ApprovalCode, approve: bool },
 }
 
-// Replies can carry credentials (jig/docs/design/protocol/client/sign-in.md).
+// Replies can carry credentials.
 impl core::fmt::Debug for Event {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

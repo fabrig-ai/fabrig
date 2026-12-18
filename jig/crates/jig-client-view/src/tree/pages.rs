@@ -1,4 +1,4 @@
-//! Page composition over domain-owned ordering and windows (client/domain/pages.md).
+//! Page composition over domain-owned ordering and windows.
 //! Objects stay in their shared cards; connector values stay in owner slots.
 use crate::words::phrases::jig::JigPhrase;
 use crate::{JigBindings, words::Words};

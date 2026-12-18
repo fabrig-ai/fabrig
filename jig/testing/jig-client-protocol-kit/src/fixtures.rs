@@ -395,8 +395,7 @@ pub fn large_turn() -> Box<[u8]> {
     turn_with_blocks(blocks)
 }
 
-/// Public reading's figures, used only by the public HTTP story
-/// (jig/docs/design/protocol/client/public-reads.md).
+/// Public reading's figures, used only by the public HTTP story.
 #[must_use]
 pub fn public_service_limits() -> jig_test_service::limits::Limits {
     let mut limits = jig_test_service::limits::small(&jig_protocol_config_fixtures::small());

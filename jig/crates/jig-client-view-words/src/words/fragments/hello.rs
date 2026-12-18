@@ -1,5 +1,4 @@
-//! The hello refusal a `Words` method draws beyond its own text
-//! (jig/docs/design/client/domain/view-crates.md, 3.1).
+//! The hello refusal a `Words` method draws beyond its own text.
 use crate::words::Words;
 use crate::words::deployment_words::DeploymentPhrase as P;
 use jig_client::contract::HelloRefusal;

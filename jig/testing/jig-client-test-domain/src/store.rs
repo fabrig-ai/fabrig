@@ -1,4 +1,4 @@
-//! Each child's own records, wrapped by the root (root.md, 8).
+//! Each child's own records, wrapped by the root.
 use alloc::boxed::Box;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Record {

@@ -1,4 +1,4 @@
-//! Wire projections of documents facts (client/domain/testing.md, 4).
+//! Wire projections of documents facts.
 use super::super::{bytes, c, empty_pieces, facts, list, pieces, problem, try_list, try_pieces, turn_bytes, w};
 use super::{
     wire_active_run, wire_activity_line, wire_authority_document, wire_bounds_create, wire_budget, wire_chip_executor,

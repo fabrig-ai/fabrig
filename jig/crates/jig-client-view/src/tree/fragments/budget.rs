@@ -1,4 +1,4 @@
-//! Owner budget and ledger fragments (client/domain/view.md, sections 7 and 10).
+//! Owner budget and ledger fragments.
 //! All accounting and period facts are supplied by the owner; this view copies
 //! them into the selected language, without deriving availability or a calendar.
 use crate::tree::fragments::proposed_task;

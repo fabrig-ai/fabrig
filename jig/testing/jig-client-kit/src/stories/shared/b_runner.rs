@@ -1,4 +1,4 @@
-//! One person-story inventory on every front (jig/docs/design/client/domain/testing.md, 4–5).
+//! One person-story inventory on every front.
 /// Run the person stories, with each front's explicitly named differences.
 #[macro_export]
 macro_rules! person_story_suite {

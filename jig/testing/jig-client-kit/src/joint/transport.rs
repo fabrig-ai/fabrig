@@ -1,4 +1,4 @@
-//! Protocol correlation for the real Front (testing.md, 5; root.md, 4).
+//! Protocol correlation for the real Front.
 //! These routes retain original shell tokens and authenticated session numbers.
 //! They do not inspect engine tasks, choose outcomes, or own request durability.
 use crate::harness::ClientId;
@@ -81,7 +81,7 @@ pub struct Transport {
     documents: BTreeSet<Token>,
     streams: BTreeSet<Token>,
     // The secrets' store's stand-in: each carried value under the number this
-    // transport drew for it, from 2^63 up, never reused (protocol/store/secrets.md).
+    // transport drew for it, from 2^63 up, never reused.
     carried: BTreeMap<u64, Secret>,
     next_carried: u64,
 }

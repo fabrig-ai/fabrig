@@ -1,4 +1,4 @@
-//! Live task identity and phase words (client/domain/objects.md, section 3).
+//! Live task identity and phase words.
 //! Every chip carries whole bounded phase facts. Dependency chips are visited
 //! once through a bounded work list; neither the carrier nor traversal is recursive.
 use crate::JigBindings;

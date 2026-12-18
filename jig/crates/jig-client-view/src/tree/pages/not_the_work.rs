@@ -1,4 +1,4 @@
-//! Pages independent of work (client/domain/pages.md, 8).
+//! Pages independent of work.
 use crate::regions::JigRegion;
 use crate::{
     JigBindings,

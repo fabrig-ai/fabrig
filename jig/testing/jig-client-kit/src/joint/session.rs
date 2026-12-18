@@ -1,5 +1,5 @@
-//! The core and client joined through the clients' component and link
-//! (client/domain/testing.md, 5). The component owns encoding and acknowledgements;
+//! The core and client joined through the clients' component and link.
+//! The component owns encoding and acknowledgements;
 //! the session supplies clocks, transport faults and external observations.
 use super::{
     component::Composition,
@@ -150,9 +150,9 @@ impl Session {
         self.card_offers = Some(BTreeMap::new());
     }
 
-    /// Supply the protocol stream's comment interval (protocol/client/wire.md, 2).
-    /// Its two-span tolerance must fit the client's configured silence timeout
-    /// (client/domain/client/watches.md, 1); neither configured duration is changed.
+    /// Supply the protocol stream's comment interval.
+    /// Its two-span tolerance must fit the client's configured silence timeout;
+    /// neither configured duration is changed.
     pub fn stream_heartbeat(&mut self, span: Duration) {
         assert!(span != Duration::ZERO && span.as_nanos() <= self.limits.client.domain.heartbeat.as_nanos() / 2);
         self.stream_heartbeat = Some(span);
@@ -192,8 +192,7 @@ impl Session {
     }
 
     /// Bind a client whose protocol has no authenticated secret. Identity is
-    /// retained for the provider exchange; it does not create a core session
-    /// (protocol/client/README.md, section 5 and protocol/client/sign-in.md).
+    /// retained for the provider exchange; it does not create a core session.
     pub fn bind_unsigned(&mut self, client: ClientId, party: u64, identity: people::Identity, now: Time, wall: Wall) {
         self.stopping().expect("whole original stopped routes");
         if self.driver.transport.is_bound(client) {

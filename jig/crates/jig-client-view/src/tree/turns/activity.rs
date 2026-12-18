@@ -1,4 +1,4 @@
-//! Activity's own facts; objects are shown by their shared cards (objects.md, 10).
+//! Activity's own facts; objects are shown by their shared cards.
 use crate::JigBindings;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;

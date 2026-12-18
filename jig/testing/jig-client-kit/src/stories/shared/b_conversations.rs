@@ -1,4 +1,4 @@
-//! Conversation actions and visible results (jig/docs/design/client/domain/testing.md, 4–6).
+//! Conversation actions and visible results.
 use crate::{ClientId, Front, FrontFault, SIGNING_PARTY, Test, Until, World, harness::Seed};
 use jig_client_test_domain::Address;
 use jig_client_view::address::{Address as Page, TaskSection};

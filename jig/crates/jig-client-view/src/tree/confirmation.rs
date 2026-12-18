@@ -1,5 +1,5 @@
-//! The one named review dialog, from recalled facts (client/domain/view-state.md, 5; objects.md, 2).
-//! Adoption belongs to the application slot rather than this jig form (client/domain/pages.md, 6.5).
+//! The one named review dialog, from recalled facts.
+//! Adoption belongs to the application slot rather than this jig form.
 use crate::tree::cards::common;
 use crate::words::Words;
 use crate::words::phrases::jig::JigPhrase;
@@ -377,8 +377,8 @@ fn release_object(b: &mut Builder, object: &Object, words: &Words, bindings: &mu
         | None => {}
     }
 }
-/// Release follows the supplied prior lifecycle and resets all failure counts
-/// (domain/tasks/proposals.md); only an uncertain entry needs the person's repeat choice.
+/// Release follows the supplied prior lifecycle and resets all failure counts;
+/// only an uncertain entry needs the person's repeat choice.
 fn release_owner(b: &mut Builder, facts: &ChipHold, words: &Words, bindings: &mut JigBindings) {
     crate::tree::fragments::chip::hold(b, facts, words, bindings);
     words.text(b, JigPhrase::HoldRelease, &[]);

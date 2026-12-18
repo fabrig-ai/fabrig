@@ -1,4 +1,4 @@
-//! Wire projections of owner outcome facts (client/domain/testing.md, 4).
+//! Wire projections of owner outcome facts.
 use super::super::{bytes, c, list, w};
 use super::{wire_created_given, wire_proposal_key, wire_revision, wire_seen_through};
 pub(in crate::codec) fn wire_proposal_choice(value: &c::ProposalChoice) -> w::ProposalChoice {

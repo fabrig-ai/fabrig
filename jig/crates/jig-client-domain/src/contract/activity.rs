@@ -1,5 +1,5 @@
-//! Whole immutable activity and admitted words (domain/engine/decisions.md, 1.4, and domain/engine/executors-transcripts.md, 1;
-//! client/domain/contract/documents.md and client/domain/contract/watches.md, 1). Commit position orders lines; wall time
+//! Whole immutable activity and admitted words.
+//! Commit position orders lines; wall time
 //! is supplied metadata. Turns here are archive references, never decoded content.
 use super::{FailureTries, HoldFailure, Requester, ResultField, Text};
 use alloc::boxed::Box;
@@ -29,7 +29,7 @@ pub enum Activity {
     SessionEnded { attempt: u64, end: SessionEnd },
     Kept { attempt: u64, pending: List<u64>, question: Option<u64> },
 }
-/// The end of a standing session (jig/docs/design/domain/tasks/standing.md, 7).
+/// The end of a standing session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SessionEnd {
     Quiet,
@@ -85,13 +85,13 @@ pub enum RunBound {
     Time(Duration),
     Spend(u64),
 }
-/// Why the attempt was suspended (domain/engine/executors.md, 6.2).
+/// Why the attempt was suspended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SuspendWhy {
     Stopped,
     Restarted,
 }
-/// Public cause of an invalid run result (protocol/client/wire.md, 1).
+/// Public cause of an invalid run result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InvalidReason {
     /// The result used a different contract form.
@@ -224,7 +224,7 @@ pub enum WordResult {
     },
     Failed,
     Cancelled,
-    /// A job delegate's result: empty words; its bytes are its procedure's (contract/documents.md, 7).
+    /// A job delegate's result: empty words; its bytes are its procedure's.
     Job,
 }
 

@@ -1,4 +1,4 @@
-//! Whole allocation envelopes (programming-model.md, 6.3; root.md, 6–7).
+//! Whole allocation envelopes (programming-model.md, 6.3).
 use crate::connector_values::ConnectorLimits as Bounds;
 use crate::connector_values::{ConnectorAnswer, ConnectorDocument};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Checked lifecycle pending proposal sayings (client/domain/view.md, 7).
+//! Checked lifecycle pending proposal sayings.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

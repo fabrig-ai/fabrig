@@ -1,4 +1,4 @@
-//! Reference client UI words, owner, regions and styles (jig/docs/design/client/domain/view-crates.md, 2.4).
+//! Reference client UI words, owner, regions and styles.
 
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
@@ -10,7 +10,7 @@ pub mod regions;
 pub mod styles;
 
 pub mod words {
-    //! Phrases and each part's vocabulary (jig/docs/design/client/domain/view.md, 7).
+    //! Phrases and each part's vocabulary.
     pub mod activity_words;
     pub mod amendment_words;
     pub mod authority_words;
@@ -35,7 +35,7 @@ pub mod words {
     pub mod result_words;
     pub mod tree_words;
     pub mod wake_words;
-    #[expect(clippy::module_inception, reason = "words.rs keeps its role inside the words namespace (view.md, 2)")]
+    #[expect(clippy::module_inception, reason = "words.rs keeps its role inside the words namespace")]
     pub(crate) mod words;
     pub use words::{Words, name};
 }

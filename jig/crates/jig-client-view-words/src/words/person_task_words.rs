@@ -1,4 +1,4 @@
-//! Pending person work sayings (client/domain/view.md, 7).
+//! Pending person work sayings.
 use crate::Owner;
 use alloc::boxed::Box;
 use skein_lib::{List, bytes::copy_of};

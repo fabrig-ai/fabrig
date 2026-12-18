@@ -86,7 +86,7 @@ impl Host {
     fn client(&mut self, event: jig_client::Event) {
         self.event(Event::Client { event });
     }
-    /// Tab reports reach the client before the turn draws (jig/docs/design/protocol/browser/loop.md, 1.2).
+    /// Tab reports reach the client before the turn draws.
     pub fn visibility(&mut self, report: hidden::Report) {
         match report {
             hidden::Report::Hidden => self.hidden = true,

@@ -1,4 +1,4 @@
-//! Accounts watch decoding and shared deployment source facts (client/domain/contract/documents.md, 1).
+//! Accounts watch decoding and shared deployment source facts.
 use super::{Limits, List, Reader, Wall, c, chip_piece, piece_problem, too_large, w};
 use crate::generated::client;
 use alloc::boxed::Box;
@@ -137,7 +137,7 @@ pub(crate) fn terminal_login(
     }))
 }
 /// The bytes a decoded account list may hold, with the record that holds it. The client bounds a
-/// document by its bytes and account counts (client/domain/client/README.md, 11), and its domain prices
+/// document by its bytes and account counts, and its domain prices
 /// each document it holds at twice its byte limit (`jig_client_domain::limits`).
 pub(crate) fn document_room(limits: &Limits) -> u64 {
     limits.document_room()
