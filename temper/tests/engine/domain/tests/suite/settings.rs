@@ -23,7 +23,6 @@ const SETTINGS_TEMPLATE: u32 = 12;
 // Restoration keeps two archived revisions; pruning keeps one (jig's domain/engine/settings-store.md, 1).
 const HISTORY: u32 = 2;
 const PRUNED_HISTORY: u32 = 1;
-const OWNER_PERSON: u64 = 1;
 // Holds stock charter 5's shared instructions and four parts through restoration.
 const STOCK_RUN_BYTES: u32 = 32_768;
 const POLICY_CAP: u64 = 16_384;
