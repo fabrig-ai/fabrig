@@ -1,96 +1,173 @@
+Contract: the keys of jig's store, their encoding, owner tags and families' prefixes; every store holds its rows under them, so old stores, checkpoints and the previous and next releases of jig read them.
+
 # The store: keys
 
-## 1. Keys
+`jig-protocol-store` writes and reads every key: `keys.rs` (the owner
+tags, the families' prefixes and their census names, `KEYSPACES`),
+`keys/own.rs` (the component's own rows), and `keys/core.rs`,
+`keys/settings.rs`, `keys/tasks.rs`, `keys/people.rs`, `keys/notes.rs`
+and `keys/accounts.rs` (jig's children's), each over the typed keys of
+the domain's children. `intervals.rs` maps the domain's ranges to
+intervals. The values under these keys are [`records.md`](records.md)'s.
 
-### 1.1 The encoding
+## The encoding
 
 - **Bytes sort as the domain's keys do.** Every key is written with
-  skein-kv's key writer (skein's `data/kv.md`, 2.1) so that byte order equals
-  the order Rust derives for it: a variant's index as a tag, then its
-  fields in order; numbers big-endian at fixed width, narrower ones
-  widened; an absent option before a present one; a byte string escaped
-  and terminated, so a shorter one sorts before its extensions; a list of
-  byte strings as each string marked, then an end mark.
+  skein-kv's `KeyWriter` (skein's kv store,
+  [`skein/docs/design/data/README.md`](../../../../../skein/docs/design/data/README.md)),
+  so that byte order equals the order Rust derives for the typed key: a
+  variant's index as a tag byte, then its fields in order; numbers
+  big-endian at fixed width, narrower ones widened to a `u64`; a byte
+  string escaped and terminated, so a shorter one sorts before its
+  extensions. A `u16` or `u32` written as raw tag bytes (a layout's
+  family number and id, an output log's process) is big-endian too.
 - **Keys never hold payload:** numbers, small fixed identities, and
   names within their limits.
-- **Written out, not generated.** skein's generator writes values, whose
-  length-prefixed bytes do not sort (skein's `data/codec/README.md`, section 3), so
-  each family's key has a small encoder and decoder of its own, beside
-  its codec. A property test holds each encoder to the derived order on
-  generated keys, and each decoder to the encoder.
+- **Newest first by complement.** An index read newest first keeps its
+  time or number as its bitwise complement (`Newest` in
+  `jig-domain-tasks`), so ascending bytes are descending times.
+- **Written out, not generated.** skein's codec generator writes values,
+  whose length-prefixed bytes do not sort, so each family's key has an
+  encoder and a decoder of its own beside its codec. A key that decodes
+  to no known variant, or leaves bytes over, is no key of that family.
 
-### 1.2 Tags
+## Owner tags
 
 The first byte of every key names its owner:
 
 | Tag | Owner | Then |
 |---|---|---|
-| 0 | the component's own rows | its family: the format row (`records.md`, 3), transcripts' places (`transcripts.md`, 1), task logs' extents and places (`logs.md`, 1) |
-| 1 | jig | the child's tag, in the order of the core's key: the core's own, then each child's; then the family's key; and one row of the component's, the installation's identifier, at its reserved key (1.4) |
+| 0 | the component's own rows | the row's tag (below) |
+| 1 | jig | the child's tag: 0 the core, 1 tasks, 2 people, 3 notes, 4 accounts; then the family's tag and key |
 | 2 | the application | its own key bytes, which it encodes by the same rule, so that bytes sort as its keys do |
 
-- **The application's bytes stay under its tag.** The component prefixes
-  them, and refuses an application's key or interval it would have to
-  write outside it, which is a bug, as a contract break.
+- **The application's bytes stay under its tag.** The component takes
+  the application's keys, intervals and reads relative to tag 2 and
+  prefixes them itself, so no application key lies outside it.
 - **A child's keys are one interval,** and each family one interval
-  within it, since the encoding follows the keys' nesting.
+  within it, since the encoding follows the keys' nesting. Within each
+  child, the families a restart loads come first and history after
+  them, so each child's live part is one interval.
 
-### 1.3 Ranges to intervals
+## The component's rows
+
+| Prefix | Census name | Key after it | Row |
+|---|---|---|---|
+| `00 00` | `component.format` | none | the format row ([`records.md`](records.md)) |
+| `00 01` | `component.transcripts` | task | a task's transcript: its committed length and current window's start ([`transcripts.md`](transcripts.md)) |
+| `00 02` | `component.attempts` | task, attempt | an attempt's first turn in its transcript |
+| `00 03` | — | — | reserved: an older build's layouts row, never read |
+| `00 04` | `component.wires` | none | the wires row |
+| `00 05` | `component.openings` | worker name (bytes) | a worker's opening ([`opening.md`](opening.md)) |
+| `00 06` | `component.registry-layouts` | family (bytes), family number (`u16`), id (`u16`) | a layout of a value type ([`layouts.md`](layouts.md)) |
+| `00 07` | `component.registry-texts` | SHA-256 digest (32 bytes) | a schema text a layout names |
+| `00 08` | `component.jobs` | owner byte (0 skein, 1 smith, 2 jig, 3 the application), job name (bytes) | a job done |
+| `00 09` | `component.logs` | log number (`u64`, big-endian) | skein-kv's extent row of a payload log ([`logs.md`](logs.md)) |
+| `00 0a` | `component.histories` | task | a task's history log's place |
+| `00 0b` | `component.turn-logs` | task | a task's turns log's place |
+| `00 0c` | `component.log-attempts` | task, attempt | an attempt's first turn in the turns log |
+| `00 0d` | `component.floor` | none | the floor row ([`records.md`](records.md)) |
+| `00 0e` | `component.registry-orders` | family (bytes), family number (`u16`) | a value type's order of layouts ([`layouts.md`](layouts.md)) |
+| `00 0f` | `component.output-places` | task, attempt, process (`u32`) | a process's place in its task's output log ([`logs.md`](logs.md)) |
+| `01 04 03` | `component.installation` | none | the installation's identifier, kept by the store's first commit; each later start's draw is ignored |
+
+The installation's identifier sits in the accounts child's range, after
+the domain's accounts tags 0 to 2, but it is the component's row: it is
+read at open and handed up as the store opens, never by the restart's
+ranges.
+
+## jig's families
+
+Each prefix is jig's tag, the child's and the family's; the key after it
+is the typed key's fields in order. Census names are those `KEYSPACES`
+gives.
+
+| Prefix | Census name | Key after it |
+|---|---|---|
+| `01 00 00` | `core.deployment` | none: one row |
+| `01 00 01` | `core.projections` | 0 goal; 1 goal, task; 2 goal, task, position; 3 goal, task, revision; 4 goal (its words); 5 goal, task (a plan task's words) |
+| `01 00 02` | `core.run-proofs` | task |
+| `01 00 03` | `core.calls` | task, attempt, completion, position |
+| `01 00 04` | `core.turns` | task, attempt, turn |
+| `01 00 05` | `core.terminals` | task, attempt |
+| `01 00 06` | `core.proposal-decisions` | proposer (0 a task, 1 a party; then its number), proposal |
+| `01 00 07` | `core.escalation-decisions` | task, revision |
+| `01 00 08` | `core.settings` | 0 a default and 1 a change, each by its setting; 2 a held revision; 3 charter, revision; 4 proposer, proposal; 5 the extent; 6 project, revision (a project's held charter sets) |
+| `01 00 09` | `core.settings-history` | revision |
+| `01 00 0a` | `core.parts` | task, attempt, number |
+| `01 01 00` | `tasks.live` | task: a live task's hot part |
+| `01 01 01` | `tasks.stubs` | task |
+| `01 01 02` | `tasks.ledgers` | funder |
+| `01 01 03` | `tasks.writers` | slot |
+| `01 01 04` | `tasks.pools` | slot |
+| `01 01 05` | `tasks.person-proposals` | proposal |
+| `01 01 06` | `tasks.ended` | task |
+| `01 01 07` | `tasks.closed-ledgers` | funder |
+| `01 01 08` | `tasks.decided-proposals` | proposal |
+| `01 01 09` | `tasks.history` | task, revision |
+| `01 01 0a` | `tasks.milestones` | none: retired, no writer puts it |
+| `01 01 0b` | `tasks.activity` | task, position |
+| `01 01 0c` | `tasks.updates` | party, newest at, newest task, object |
+| `01 01 0d` | `tasks.results` | party, position |
+| `01 01 11` | `tasks.ended-delegates` | requester, task |
+| `01 01 12` | `tasks.delegates` | requester, task |
+| `01 01 13` | `tasks.ended-by-party` | party, label, newest ended at, task |
+| `01 01 14` | `tasks.ended-by-project` | project, label, newest ended at, task |
+| `01 01 15` | `tasks.placed-holds` | hold |
+| `01 01 16` | `tasks.attempts` | task, attempt |
+| `01 01 17` | `tasks.holds` | task, position |
+| `01 01 18` | `tasks.live-cold` | task: a live task's cold part |
+| `01 01 1e` | `tasks.summaries` | task |
+| `01 01 1f` | `tasks.retention` | stage, since (wall nanoseconds), number |
+| `01 01 20` | — | work root |
+| `01 01 21` | `tasks.ended-work-by-project` | project, newest ended at, task |
+| `01 01 22` | `tasks.ended-tracked-by-project` | project, newest ended at, task |
+| `01 01 23` | `tasks.timeline` | task, newest at, source, number |
+| `01 02 00` | `people.people` | party |
+| `01 02 01` | `people.read-results` | party |
+| `01 02 02` | `people.read-conversations` | party, task |
+| `01 02 03` | `people.sign-ins` | sign-in |
+| `01 02 04` | `people.roles` | project |
+| `01 02 05` | `people.policies` | project |
+| `01 02 06` | `people.answers` | person, the request's key bytes |
+| `01 02 07` | `people.ended-reads` | task, party |
+| `01 02 08` | `people.acted` | connector, the act's key bytes |
+| `01 02 09` | `people.deletions` | project |
+| `01 02 0a` | `people.public` | project |
+| `01 02 0b` | `people.deleted` | project |
+| `01 03 00` | `notes.entries` | name |
+| `01 03 01` | `notes.lines` | scope (0 the deployment; 1 project; 2 project, goal; 3 project, connector, pattern; 4 party), name |
+| `01 04 00` | `accounts.next` | none: one row |
+| `01 04 01` | `accounts.accounts` | account |
+| `01 04 02` | `accounts.sources` | account, source |
+| `01 04 04` | `accounts.issued` | issued name's number |
+| `01 04 05` | `accounts.facts` | account |
+
+- **Logged ranges.** A task's terminals, its proposal decisions as a
+  task's proposer, its escalation decisions, its ended record, its
+  history, milestones and activity, and its attempts and holds are kept
+  in its history log, not the map ([`logs.md`](logs.md)); their keys
+  still name them, the task's number the first field after the prefix.
+  A party's proposals' decisions, past periods and decided proposals
+  stay in the map.
+- **What has no family:** children that keep nothing durable (the views,
+  the fleet, authority, briefs); what a run reports as it goes, since
+  each committed turn holds what it said and did; a program's login on a
+  host; a sign-in under way. An account's secret values are in the
+  secrets' store ([`secrets.md`](secrets.md)).
+
+## Ranges to intervals
 
 The domain asks for ranges as predicates over its keys; the store reads
-intervals. So:
+intervals:
 
-- **each range maps to a short, fixed, ordered list of intervals,** in the
-  component, and a page that exhausts one interval with room left goes on
-  into the next in the same step, since skein-kv answers loads at once;
-- **families loaded together are adjacent:** within each child, the
-  families a restart loads come first, and history after them
-  (`../../domain/engine/decisions.md`, 1.5), so each child's live part is one interval;
-- **a test checks each mapping** against the range's predicate over
-  generated keys: every key the predicate admits lies in an interval, and
-  every key in an interval is admitted; and a restart's key's place
-  (`loads.md`, 2), the domain's over its typed key and the component's over its
-  bytes, names the interval that holds it, over a request of several
-  ranges as over one.
-
-### 1.4 jig's families
-
-What the store keeps of jig, by owner. "At start" families are read by
-the restart (`opening.md`), the others by a load, a read or a get when
-wanted. The families' keys are the children's; the order within each
-child puts live first.
-
-| Owner | Family | Key | Loaded |
-|---|---|---|---|
-| component | the format row | none: one row | at open |
-| component | the installation's identifier, at its reserved key in the accounts' family (01 04 03): drawn by the shell at each start (`../configuration.md`, section 7) and kept by the store's first commit, beside the format row (`records.md`, 3), so that each later start's draw is ignored | none: one row | at open, handed up as the store opens, never by the restart's ranges (`loads.md`, 2) |
-| component | transcripts' places: each task's committed length and its current window's start; each attempt's first turn | task; task, attempt | at open, the run proofs' tasks' lengths (`transcripts.md`, 4); the rest when read |
-| component | output logs' places (`output.md`, 1): each process's first and end offsets in its task's output log, its committed length, the bytes its gaps left out, its label, when it began and how it ended, `00 0f`, named `component.output-places` in the census, kept until the task's history log is dropped | task, attempt, process | when read |
-| component | the registry: each layout of the registered families' value types, the schema texts they name, the jobs done, and each value type's order of layouts (`layouts.md`, 3 and 5.6; `jobs.md`, 2) | family, value type, id; a text's digest; owner, job; family, value type | at open, whole |
-| component | the floor: the oldest store the build's code serves and the build that wrote the row (`records.md`, 3), `00 0d`, named `component.floor` in the census (`growth.md`, 1.3) | none: one row | at open |
-| core | the deployment: its id, its numbers (the next project's among them, past every project seeded or made), the last commit, whether its budgets are on (`../../domain/authority-budgets.md`, section 2; on in a row written before it) | none: one row | at start |
-| core | settings (`../../domain/engine/settings-store.md`, 1): the defaults the newest revision was made with, a record per setting; the changes over them, a record per setting changed (its value whole, or its removal, with the revision that made it); the held revisions' records; the charter versions held revisions read and the newest does not; pending proposals' sets; of an application's kinds, each setting's state and size and each item's edit and size, never the value, which its connector's family keeps (`../../domain/engine/settings-application.md`, 1) | under the core's family tag 8: kind, then scope (0 for the deployment, a project's number), then number, for defaults and changes; revision; charter, then the revision that made it; proposal | at start, after the deployment's row, before every other family of the core's |
-| core | each project's held charter sets (`../../domain/engine/project-charters.md`, 3 and 8): one row for the source and charters | under settings' tag 8, subtag 6 (`01 00 08 06`): project, then revision | at start, with settings |
-| core | settings' history: the records of revisions no longer held, each with its number, the revision it was made against, when, who decided it, the proposal it came from, whether it moved running work, and its items with the values they set and what each replaced (`../../domain/engine/settings.md`, 10), an application's with their sizes alone (`../../domain/engine/settings-application.md`, 1); within the history limit, the oldest erased by the decision that makes a newer one | under the core's family tag 9: revision | on demand |
-| core | goals' projections (feed, plan rows, pending milestones, their words apart: `parts.md`, 3), run proofs, calls committed since a live task's last turn, live agent tasks' conversations (their first attempt, their current window's start) | a goal's, then its own; task; task, attempt, completion, position; task | at start |
-| core | turns (in turns logs or transcripts' files), terminals, decisions on proposals and escalations, each a task's in its history log but a party's proposals' (`logs.md`, 2) | task, attempt, turn; task, attempt; proposer, proposal; task, revision | on demand |
-| tasks | live tasks, each with its revision and its claim's (`../../domain/engine/settings.md`, 3), each in a hot and a cold part (`parts.md`, 2), stubs naming ended results, the funders' live periods, writer slots, pools' slots, pending proposals | task; task; funder; slot; proposal | at start |
-| tasks | placed holds (`../../domain/tasks/lifecycle-holds.md`, 2): each one's owner, mode, scope, reason, what lifts it and its subscription, its revision and the tasks it exempts; a lifted one kept while a task it held is still held by it, erased with the last one's release | hold | at start, with the live tasks |
-| tasks | ended tasks, past periods, decided proposals, history, attempts, holds and activity (`../../domain/tasks/lifecycle.md`, 12), each in its task's history log but past periods and decided proposals (`logs.md`, 2) | task, then a position, an attempt or a revision; funder, period; proposal | on demand |
-| tasks | ended tasks' summaries, and retention's rows, one per ended task or decided person proposal naming its next stage (`retention.md`, 3 and 4) | task; stage, since, number | on demand, by retention's passes |
-| tasks | ended work by project (`loads.md`, 4), `01 01 21`, named `tasks.ended-work-by-project` in the census; its own value type, 25 of `jig-store-tasks`, after `Work` whose range ends here | project, ended at reversed, task | on demand |
-| tasks | ended tracked by project (`loads.md`, 4), `01 01 22`, named `tasks.ended-tracked-by-project` in the census; its own value type, 27 of `jig-store-tasks` | project, ended at reversed, task | on demand |
-| people | parties, sign-ins (no secret), roles, projects' names, whether each is public (`../../domain/people/public-reading.md`, 2), and whole policies (their ceilings, escalation roles and overrides of templates among them), seeded and made alike, read positions over results and over live conversations, answered keys within the retention, a party's or, for the deployment's acts, a connector's (`../../domain/people/acts.md`, 3), including typed policy-ceiling refusals (holder, dimension and optional scalar bound and requested values), program declarations and checks, their declared names, and sign-out/removal answers naming unconfirmed configured workers with their original failure reasons; each project being deleted, with the step its deletion has reached and the grace it gives its conversations (`../../domain/people/acts.md`, 2), at most one per project the deployment has room for, erased with the deletion's last step; each deleted project's mark, its number alone, kept past its deletion, at most as many as the projects the deployment has room for, the lowest number's erased to make room (`../../domain/people/acts.md`, 2, *Marked deleted*) | as the people child keys them; a live conversation's position by party, then task; a deletion by its project; a mark by its project | at start |
-| people | ended conversations' read positions (`loads.md`, 4) | task, then party | at start, by the census, every row (`loads.md`, 2); otherwise on demand |
-| accounts | issued program names, including retired ones, with their source number and original holder and desired sign-out (key tag 4, after the installation's reserved tag); the next number the accounts child gives, below which it gives none again; LLM accounts: each one's holder, LLM provider, subject and display name, its uses, and what its last list reads gave, where it has any: the catalogue's numbers as a bit each, when its last good read was, when its last attempt ended, why that failed, and how many names took no number (`../../domain/accounts-lists.md`, 1); their sources, each at its place in its holder's order, with its kind, its name for a program's, and its hold: limited, with its reset as a wall time where it has one, refused, or moving (a signed-in source whose record is out with a move, or back and not yet refreshed: `../../domain/accounts.md`, section 6). The rest of a source's state is heard again at each start, and none is kept per host (`../../domain/accounts-sources.md`, 2); what each account's LLM provider says of it, a record per account of at most 24 facts (key tag 5, after the issued names; `../../domain/accounts-lists.md`, 1) | source for an issued name; none: one row; account; account, source; account for its facts | at start, issued names before live account/source records, an account's facts after them |
-| notes | entries, and an index line per entry, under its scope | name; scope, name | when a scope is in use; entries on demand |
-| tasks | the results' index, the inbox's census's (`loads.md`, 2): a row per result of a task a party requested, at its position among that party's results, past the tasks child's live families | party, position | at start, by the census, past each party's read position over results |
-| tasks, people | indexes for parties' reads (`loads.md`, 4): each party's inbox by time; ended tasks by requester party and by project; ended delegates; a subtree's delegates | the index's own, newest first where it reads so: an ended index's by party or project, then label, ended at reversed and task | on demand |
-
-Children that keep nothing durable (the views, the fleet, authority,
-briefs) have no family. What a run reports as it goes (its text, its
-activity) is not stored: each committed turn holds what the run said
-and did. Nor is a program's login on a host, which its host reports
-(`../llm.md`, 5.5), or a sign-in under way, which a restart ends
-(`../../domain/accounts.md`, section 5). An account's values are in the
-secrets' store (`secrets.md`).
+- **each range maps to a short, fixed, ordered list of intervals,** and a
+  page that exhausts one interval with room left goes on into the next in
+  the same step, since skein-kv answers loads at once;
+- **families loaded together are adjacent,** so each child's restart is
+  one interval;
+- **each mapping is checked** against the range's predicate over
+  generated keys: every key the predicate admits lies in an interval,
+  every key in an interval is admitted, and a restart's key's place, the
+  domain's over its typed key and the component's over its bytes, names
+  the interval that holds it.

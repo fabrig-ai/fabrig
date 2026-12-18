@@ -1,327 +1,209 @@
-# Task logs
+Contract: a task's history, turns and output logs in jig's store, their numbers, records, places, and how they are written, read, dropped and carried across generations; old stores, checkpoints and the previous and next releases of jig read them.
 
-2026-11-15. Where a task's history is kept: not in the map, but in two
-of skein-kv's payload logs per task (skein's `data/kv.md`, section 6),
-in the store's generation, compressed, read when asked and dropped
-whole (temper's `draft/store-shape.md`, section 2, milestone S7 of
-`draft/store-shape.execution.md`). The map then holds state: live work,
-indexes, summaries, and a few rows per task saying where its logs are.
+# The store: task logs
 
-- **Two logs per task** (1): its history log, the rows of section 2's
-  families, and its turns log, its turns from S7 on.
-- **What moves** (2): the families a task appends to and never changes,
-  each row kept by its key as the map kept it.
-- **Written before the commit** (3): a decision's rows of a task are one
-  record of its history log, appended and synced before the commit
-  that records its extent.
-- **Read through a view** (4): every read of the map's families reads
-  these keys from the map and the task's history log, fetching the
-  log's rows a read needs and running the read again with them.
-- **Turns** (5): a task's turns go to its turns log, but where the task
-  already has a transcript file, which it keeps writing until it ends.
-- **Generations, layouts, retention** (7 to 9): the logs are linked into
-  a new generation, their value types' layouts never retire, and a task's
-  logs go whole at its horizons.
+A task's history is kept not in the map but in skein-kv's payload logs
+(skein's kv store,
+[`skein/docs/design/data/README.md`](../../../../../skein/docs/design/data/README.md)),
+in the store's generation, compressed, read when asked and dropped whole.
+The map holds state: live work, indexes, summaries, and a few rows per
+task saying where its logs are. `jig-protocol-store` builds it: `logs.rs`,
+`logs/record.rs` and `logs/write.rs` (history records), `output.rs` and
+`output/` (output logs), `view.rs` and `view/` (reading through a view),
+and `transcripts/log.rs` (turns). The places are the component's
+`HistoryLog`, `TurnLog`, `LogAttempt` and `OutputPlace` in
+`jig/crates/jig-protocol-store-families/schema/component-v3.schema`; an
+output record is the core's `OutputRecord` in
+`jig/crates/jig-protocol-store-core/schema/core-v6.schema`.
 
-## 1. A task's logs
+## Three logs per task
 
-- **Named by the task:** its history log is skein-kv's log `2 × task`,
-  its turns log `2 × task + 1` (skein's `data/kv.md`, 6.1, which puts
-  them in the store's `logs/`), and its output log `2^63 + task`, the
-  output of the processes its jobs run (`output.md`). A task number of
-  2^62 or more has no log, so no two logs share a number, and a commit
-  that would make one fails `Check(Capacity)` (`commits.md`, section 1).
+- **Numbered by the task:** its history log is skein-kv's log
+  `2 × task`, its turns log `2 × task + 1`, its output log
+  `2^63 + task`, all in the store's `logs/`. A task number of 2^62 or
+  more has no log, so no two logs share a number; a commit that would
+  write or drop such a task's log fails `Check(Capacity)`.
 - **Their extents** are skein-kv's rows under the log rule the component
-  gives its store at every open, the prefix `00 09`: so `00 09 <log>`,
-  eight bytes big-endian, holds that log's length. The component never
-  writes them; their presence is how it knows a task has a log. The
-  secrets' store has no log rule.
-- **Their places,** the component's own rows (`records.md`, 1), added to
-  its family in place as its rows are:
+  gives its store at every open, prefix `00 09`: `00 09 <log>`, the
+  log's number big-endian, holds its length. The component never writes
+  them; their presence is how it knows a task has a log. The secrets'
+  store has no log rule.
+- **Their places,** the component's rows ([`keys.md`](keys.md)):
+  - `00 0a <task>`, `HistoryLog { record }`: the start of the frame
+    holding the task's ended record, while it has one; every task with a
+    history log has this row;
+  - `00 0b <task>`, `TurnLog { window }`: the start of its current
+    window's first turn;
+  - `00 0c <task> <attempt>`, `LogAttempt { first }`: an attempt's first
+    turn in the turns log;
+  - `00 0f <task> <attempt> <process>`, `OutputPlace`: a process of its
+    task's output log (below).
 
-```
-# 00 0a <task>: a task's history log, from its first record
-record HistoryLog { record: option u64 }          # the start of the frame holding its ended record, while it has one
-# 00 0b <task>: a task's turns log, from its first turn
-record TurnLog { window: option u64 }             # the start of its current window's first turn
-# 00 0c <task> <attempt>: an attempt's first turn in the turns log
-record LogAttempt { first: u64 }
-```
+## What the history log holds
 
-- **The census** names them `component.logs`, `component.histories`,
-  `component.turn-logs` and `component.log-attempts` (`growth.md`, 1.3).
-
-## 2. What moves
-
-A **log-held key** is a key of one of these families, its task the
-key's first field after the family's tag:
+A **log-held key** is a key of these families, its task the first field
+after the family's tag:
 
 | Family | Key | Range |
 |---|---|---|
 | `core.terminals` | task, attempt | `01 00 05` |
-| `core.proposal-decisions`, a task's proposals | `Task(task)`, proposal | `01 00 06 00` |
+| `core.proposal-decisions`, a task's proposals | task proposer, proposal | `01 00 06 00` |
 | `core.escalation-decisions` | task, revision | `01 00 07` |
 | `tasks.ended`, an ended task's full record | task | `01 01 06` |
 | `tasks.history` | task, revision | `01 01 09` |
-| `tasks.milestones`, which no writer puts | task, position | `01 01 0a` |
+| `tasks.milestones`, retired, which no writer puts | task | `01 01 0a` |
 | `tasks.activity` | task, position | `01 01 0b` |
 | `tasks.attempts` | task, attempt | `01 01 16` |
 | `tasks.holds` | task, position | `01 01 17` |
 
-- **Turns** are not rows: they go to the turns log (5).
-- **What stays in the map:** a person's proposals and their decisions
-  (`tasks.decided-proposals`, a party proposer's `core.proposal-decisions`),
-  which are no task's and have a horizon of their own (`retention.md`,
-  6.5); past funding periods (`tasks.closed-ledgers`), keyed by funder
-  and read by spend pages; parties' updates, the summaries, retention's
-  rows and every index (`keys.md`, 1.4); and the application's records,
-  temper's change records among them, which go with the full record by
-  temper's own rules (temper's `protocol/store.md`).
-- **One function says it:** `keys::logged(key) -> Option<u64>`, the
-  task whose history log holds a key, none for a key the map holds. A
-  test holds it to this table over generated keys of every family.
+`keys::logged(key)` names the task whose history log holds a key, none
+for a key the map holds. Everything else stays in the map: a person's
+proposals and their decisions, past funding periods, parties' updates,
+the summaries, retention's rows, every index, and the application's
+records.
 
-## 3. Written before the commit
+## A history record
 
-- **A history record** is one commit's rows of one task: after a
-  commit's writes become operations (`commits.md`, section 1, one per
-  key, its last write), its log-held keys are taken out, grouped by
-  task, and each task's written as one record in key order:
+One commit's rows of one task, format 1, big-endian:
 
-| A history record's field | Bytes |
+| Field | Bytes |
 |---|---|
 | format, 1 | 1 |
-| then each row: its key's length | 2 |
+| then each row, in strictly increasing key order: its key's length | 2 |
 | its key, the map's key whole | as long |
 | kind: 1 put, 2 erase | 1 |
 | for a put: its value's length, then its value | 4, as long |
 
-  Big-endian; the value as the map would hold it, its head the binary's
-  layout id (`layouts.md`, 4). A record holds at least one row, and a
-  format past 1 is a record the component cannot read. Its golden bytes
-  are kept as the transcripts' framing's are (`testing.md`, section 1).
-- **Appended in the commit:** the record framed by skein-kv
-  (`Store::frame`) and appended to the task's history log
-  (`Op::Append`), placed at `log_end` (skein's `data/kv.md`, 6.2); the
-  commit is answered once skein-kv has written and synced the log and
-  then the commit. A record past skein-kv's `Limits::record` fails the
-  commit `Check(Encoding)`.
-- **The map's own row goes with it:** where the map holds a log-held key
-  the commit writes, the commit also erases it from the map, so the map and a log
-  never hold one key.
-- **The ended record's place:** a record that puts a task's
-  `tasks.ended` key puts `HistoryLog { record }` at `00 0a <task>`, the
-  start of that frame; one that erases it puts `HistoryLog { record:
-  none }`. A task's first record with neither puts `HistoryLog { record:
-  none }`, so that each task with a history log has its row.
-- **An erase of a log-held key** erases the map's row where the map
-  holds it, and is an erase row in the task's record where the task has
-  a history log: the rows before it in the log no longer hold the key.
-  An erase of a key neither holds writes nothing. A forgotten
-  task's record is erased so (`retention.md`, 6.4, below 9), and so are
-  the rows the walks that end a task's history erase before its drop
-  (9).
-- **`Write::DropHistory { task }`** drops the task's history log
-  (`Op::Drop`) and erases its `00 0a` row, and the task's output places
-  go after it as orphans (`output.md`, 5). A commit that drops a log
-  and puts one of its keys fails `Check(Capacity)`: a writer's fault.
-  An erase of one of its keys in that commit (the ended record or
-  summary the drop goes with, 9) erases the map's row where the map
-  holds it and appends nothing: the log goes whole.
-- **Bounds:** a commit's operations grow by an append, an extent and a
-  place per task it writes history of; its bounds count them
-  (`Check(Capacity)`).
-- **Every commit routes so,** a job's pages' included: every store at
-  the floor (temper's `draft/archive/store-floor.md`, section 3) keeps its
-  history in its tasks' logs, and an empty store's first commit is
-  routed as any other.
+The value is as the map would hold it, its head the binary's layout id
+([`layouts.md`](layouts.md)). A record holds at least one row; a format
+past 1, an unknown kind or rows out of order is a record the component
+cannot read.
 
-## 4. Read through a view
+- **Appended in the commit:** after a commit's writes become operations,
+  its log-held keys are taken out, grouped by task, each task's written
+  as one record, framed by skein-kv (compressed) and appended to the
+  task's history log. The commit is answered once skein-kv has written
+  and synced the log and then the commit. A record past skein-kv's
+  record bound fails the commit `Check(Encoding)`.
+- **The map and a log never hold one key:** where the map holds a
+  log-held key the commit writes, the commit also erases it from the
+  map.
+- **The ended record's place:** a record that puts the task's
+  `tasks.ended` key puts `HistoryLog { record }` at that frame's start;
+  one that erases it puts `record` none; a task's first record with
+  neither puts `record` none.
+- **An erase of a log-held key** erases the map's row where it holds
+  one, and is an erase row in the task's record where the task has a
+  history log, so the rows before it no longer hold the key.
+- **`Write::DropHistory { task }`** drops the history log and erases its
+  `00 0a` row; the task's output places become orphans. A commit that
+  drops a log and puts one of its keys fails `Check(Capacity)`.
+- **Every commit routes so,** a job's pages' and an empty store's first
+  included: every store at the floor keeps its history in task logs.
 
-Every read the component answers over the map (a restart's page, a
-child's load page, a party's read and its joins, a get, and the
-erasure's pages) reads through one **view**: the map, and the rows of
-task logs this read has fetched. The jobs' pages read the map alone
-(`jobs.md`, 3). Transcripts are read as 5 says.
+## Read through a view
 
-- **A log-held key** is answered from the map's rows and, where its
-  task has a history log (`00 09 <2 × task>` holds an extent), from the
-  rows this read fetched of it. A key the two held would be a fault the
-  writes of 3 never make.
-- **A miss:** a get or an interval of a task's log-held keys whose log
-  this read has not fetched, its task having a history log, answers
-  **missing**. The run goes on without those rows where it can, so that
-  one run names every task it misses, and then answers nothing.
-- **A fetch,** for each task a run missed: the task's history log read
-  forwards from its start to its extent (`ReadLog`, a page of records
-  at a time), each record's rows decoded, and the rows of the intervals
-  the run asked of that task kept, the newest record's row for a key, an
-  erase removing it. The ended record is not walked for: a get of
-  `tasks.ended` reads the one frame its `HistoryLog.record` names, and
-  a task whose row names none has no ended record in its log. Fetched
-  values pass the read edge (`layouts.md`, 4) as the map's do.
-- **Run again:** once its fetches are read, the read runs again from
-  its start with the fetched rows in its view; a run that misses
-  nothing answers. A run may miss a task the last one could not see (a
-  join found by a fetched row), or an interval of a task it fetched
-  that the last run could not name (a task's terminal key or activity
-  window, known once its ended record is read), and fetches again: a
-  task fetched before is read again for the intervals newly asked of
-  it, its kept rows those of every interval asked so far. Each round
-  fetches at least one task or interval more than the rounds before
-  it, so a read ends within its own join bound.
-- **Commits wait:** while a read fetches, the component holds its
-  commits, as it holds them behind a transcript read (`transcripts.md`,
-  6), so the map and the logs are as the read's runs found them.
-- **Bounds:** a read's fetched rows are bounded by the component's
-  `Limits::fetch` bytes (`README.md`, section 8), each row its key and
-  value. A fetch past it answers a party's read with an empty page and
-  no continuation, refuses a restore page with `RowPastPage` (bytes
-  needed and the bound), and answers a get or load as corrupt. A history
-  page's or an activity page's intervals are narrow (positions
-  from its own, `loads.md`, 4), so only a task's whole rows read at once
-  (the erasure's pages) can meet it.
-- **A frame the log cannot give** (`LogUnread`) fails the read as a row
-  that does not decode does (`loads.md`, 1).
-- **A failed fetch names its task:** a restore page whose fetch fails is
-  refused at the task's history place row (`00 0a <task>`, 1) as its
-  row, with a cause of its own saying which check failed: the task's
-  extent or place missing or malformed, a frame the log cannot give, a
-  frame past the fetch's page or past the extent, or a record that does
-  not parse (3). It is never a rowless undecodable value. A party's
-  read, a get and a load page fail as before.
-- **What reads differ:** none of the scopes of `loads.md`, 3, nor the
-  restart's census and question lines (`loads.md`, 2), changes what it
-  answers. Two scans change their source: a project's deletion finds
-  its ended tasks by their summaries (9), and no read walks the ended
-  records of every task.
+Every read over the map (a restart's page, a load, a party's read and its
+joins, a get, the erasure's pages) reads through a view: the map, and the
+rows of task logs this read has fetched.
 
-## 5. Turns
+- **A miss:** a log-held key whose task has a history log this read has
+  not fetched answers missing; the run goes on to name every task it
+  misses.
+- **A fetch** reads the task's history log forwards to its extent, a page
+  of records at a time, keeping the newest record's row for each key the
+  run asked, an erase removing it. A get of `tasks.ended` reads the one
+  frame `HistoryLog.record` names. Fetched values pass the read edge as
+  the map's do.
+- **Run again** with the fetched rows, until a run misses nothing; each
+  round fetches more than those before it, so a read ends within its
+  join bound. Commits wait while a read fetches.
+- **Bounded** by the component's fetch bytes: past it a party's read
+  answers an empty page with no continuation, a restore page is refused
+  `RowPastPage`, a get or load corrupt. A frame the log cannot give
+  fails the read as a row that does not decode; a restore page's failed
+  fetch is refused at the task's `00 0a` row with a cause saying which
+  check failed.
 
-- **New turns go to the turns log:** a turn's save (`commits.md`,
-  section 1) of a task with no transcript place (`00 01 <task>`,
-  `transcripts.md`, 1) is a record of its turns log, the record a
-  transcript frame's body (`transcripts.md`, 1), appended in its
-  commit; `TurnLog { window }` moves to it where it opens a window, and
-  `LogAttempt { first }` is put where its attempt has none. The frame's
-  framing is skein-kv's, compressed, not the transcript file's.
-- **A task with a transcript file keeps it:** where the task already
-  has a transcript place, written before S7, its turns go on to its file
-  as `transcripts.md`, 2 says, until it ends. No transcript is
-  converted; the files go by retention (9).
-- **Read as a file's frames are:** every read kind of `transcripts.md`,
-  3 (resuming, a turn, a page's turns, a page of turns, a tail) walks a
-  turns log's records by `ReadLog` from its places as it walks a file's
-  frames, each record a frame's body, converted as read alike
-  (`transcripts.md`, 6). A record past what is left of a page is read
-  whole alone, its fields kept and its bytes left out, as a cut turn is.
-  A record skein-kv cannot give is a frame unread.
-- **One record per demand:** forwards and backwards, the reader asks
-  `ReadLog` for at most one record, so skein-kv checks and inflates no
-  later record before this one's body is consumed; the next record
-  is demanded only after the frame completes. A record returned cut
-  is retried alone under the whole-page byte bound.
-- **No cut at open:** skein-kv's extent leaves a torn tail as garbage
-  (skein's `data/kv.md`, 6.2), so a turns log needs none of
-  `transcripts.md`, 4.
-- **`Write::DropTranscript { task }`** drops both: the file as
-  `transcripts.md`, 5 says, and the turns log (`Op::Drop`) with its `00
-  0b` row; its attempts' `00 0c` rows are orphans gone in the commits
-  that follow, as the file's attempts' places are. It drops the task's
-  output log with them (`output.md`, 5).
+## Turns
 
-## 6. History at the floor
+- **A task with no transcript place** (`00 01 <task>`) appends each turn
+  to its turns log: the record a transcript frame's body
+  ([`transcripts.md`](transcripts.md)), framed by skein-kv, compressed,
+  in its commit; `TurnLog { window }` moves to a turn that opens a window,
+  and `LogAttempt { first }` is put where its attempt has none.
+- **A task with a transcript file keeps writing it** until it ends; no
+  file is converted.
+- **Read as a file's frames are,** every read kind of a transcript
+  walking the records from their places, one record per demand; a record
+  past a page's room is read whole alone, its fields kept and its bytes
+  left out. A turns log needs no cut at open: skein-kv's extent leaves a
+  torn tail as garbage.
+- **`Write::DropTranscript { task }`** drops the transcript file, the
+  turns log with its `00 0b` row, and the output log; the attempts'
+  `00 0c` rows are orphans erased in later commits.
 
-Every store at the floor keeps its history in task logs (temper's
-`draft/archive/store-floor.md`, section 3). No backfill job runs at open;
-every commit routes as 3 says.
+## Output logs
 
-## 7. Generations
+A task's output log holds the output of the processes its jobs run, as
+the engine keeps each chunk a worker sends.
 
-The logs are in the store's `logs/`, so in its generation (`README.md`,
-section 2):
+- **Its records** are the core's `OutputRecord { attempt, process, at,
+  part }`, its part a process's begin (its label, at most 256 bytes, and
+  its start in wall milliseconds), a chunk (at most 1,048,576 bytes in at
+  most 65,536 runs, each run a pipe, stdout or stderr, and its length),
+  a gap (output the worker left out, by its count) or its end (how it
+  ended, exited with a code, signalled, deadline or cancelled; when; the
+  bytes read and dropped). A process's output is one stream, both pipes
+  in the order read; `at` is an offset in it, a begin at 0 and an end at
+  the stream's length, so every gap is stated and no byte read twice.
+  A process's records are in order (begin, its chunks and gaps, end);
+  processes' records may interleave.
+- **Its place,** `OutputPlace` at `00 0f <task> <attempt> <process>`
+  (the process numbered from 1 within its attempt): the log offsets of
+  its begin and just past its last record, its committed length, the
+  bytes its gaps left out, its label, its start, and its end once kept.
+  A list of a task's processes reads the places alone. The row was added
+  at the component's version 3; a build before it keeps `00 0f` rows as
+  any key outside its ranges.
+- **Appended in the commit** (`Write::Output`): framed by skein-kv and
+  appended, durable before the commit that moves its place; the place is
+  put once per process the commit writes. A record out of its process's
+  order fails the commit `Check(Output)`: a begin of a process with a
+  place or not at 0; a chunk, gap or end with no place, after its end,
+  or at another offset than its length; an empty chunk, a run of
+  length 0, runs not adding up to the chunk's bytes, a gap of 0. During
+  a rehearsal or a pending switch it fails `Check(Switching)`; a commit
+  that appends to and drops one log fails `Check(Capacity)`.
+- **Read** a page at a time from either end or a cursor the component
+  gave, never past what is committed, each record converted at its
+  layout; a dropped log answers `Gone`, an unknown process `Missing`, a
+  record that cannot be read or converted `Unread`.
+- **Dropped** with the turns by `Write::DropTranscript`; its places stay
+  while the task's record does, listing its processes as gone, and go as
+  orphans after `Write::DropHistory`. An open queues again each task
+  whose `00 0f` rows outlive its `00 0a` row.
 
-- **Linked into a new generation** with the snapshot and the sealed
-  segments (`opening.md`, 2): `logs/` and each directory in it made in
-  `A + 1`'s `store/`, each log file given a second name there, each
-  directory synced after its links. A shared log stays readable from
-  `A` up to `A`'s extent, since `A + 1` writes it only past that (skein's
-  `data/kv.md`, 6.4).
-- **A rehearsal copies them** file by file, as it copies the maps
-  (`opening-rehearsal.md`, 1).
-- **A generation dropped or a stray removed** takes its `logs/` with
-  it, directory by directory; a file another generation names stays.
+## Generations and checkpoints
 
-## 8. Layouts
+- **Linked into a new generation:** `logs/` and each directory in it
+  made in `A + 1`'s `store/`, each log file given a second name, each
+  directory synced after its links ([`opening.md`](opening.md)). A shared
+  log stays readable from `A` up to `A`'s extent, since `A + 1` appends
+  only past it and `A` reads what lies past its extent as garbage.
+- **A rehearsal copies them** file by file. A generation dropped or a
+  stray removed takes its `logs/`; a file another generation names
+  stays.
+- **A checkpoint** links an ended task's turns log and copies every
+  other log up to its extent ([`checkpoints.md`](checkpoints.md)).
 
-A value in a log keeps the layout it was written at, and is converted
-as it is read (temper's `draft/store-shape.md`, section 3):
+## Layouts
 
-- **A log-held value type's layouts never retire** by the census
-  (`layouts.md`, 5.4): the census counts the map alone, and a log may
-  hold any of them until retention drops it.
-- **The open's check** takes each of them as held (`layouts.md`, 5.3):
-  one with no plan to the binary's layout refuses the open, since no
-  written job converts what a log holds. A change to a log-held value
-  type is therefore one a plan derives.
-- **A later layout** (`layouts.md`, 5.6), one a build after the
-  binary's wrote, is planned in Read mode: no record of a log is
-  written again, so the log keeps what the binary skips, and the open's
-  check of later layouts walks the map alone. Nor does settling
-  (`settling.md`) put a log-held value.
-
-## 9. Retention
-
-- **Turns** (`retention.md`, 6.1): `Write::DropTranscript` drops the
-  turns log, any transcript file and the output log (5; `output.md`,
-  5).
-- **The full record** (`retention.md`, 6.2), **a deleted project's
-  task** (`growth.md`, 1.1) and **a forgotten task's remains**
-  (`retention.md`, 6.4): the walk reads and erases a task's rows a page
-  at a time as it always has, through the view, each erase of a
-  log-held row an erase row of its log (3), the activity lines naming
-  the replies' updates it erases with them; `Write::DropHistory` goes
-  in the decision that erases what the walk keeps last: the task's ended
-  record for the first two, its summary for the remains. A forgotten
-  task's record is erased at once by its forgetting, as an erase row (3),
-  so nothing reads it from then on.
-- **A project's deletion finds its ended tasks by their summaries**
-  (`tasks.summaries`, written for every ended task since S6), not by
-  walking ended records, which no read walks across tasks.
-
-## 10. Tests
-
-- **Step tests,** in `jig-protocol-store`: `keys::logged` against
-  section 2's table; a history record's bytes both ways, with golden
-  bytes; a commit with history of two tasks appends one record to each,
-  places the ended record, and leaves the map without the keys; an
-  erase row hides a key; `DropHistory` drops the log and its row; each
-  read kind of `loads.md`, 3 over a task whose history is in its log
-  answers as over the map, a run missing then fetching then answering;
-  a fetch past `Limits::fetch` failing its read; each failed fetch
-  of a restore page refused at its task's place row with its cause
-  (4); a turn of a task with no transcript file in its turns log, one
-  of a task with one in its file; every read kind of `transcripts.md`, 3
-  over a turns log.
-- **The store's world,** `jig-store-world`: commits with history and
-  turns crashed at every file operation, the referee finding each
-  task's history and turns exactly as the acknowledged commits left
-  them; a new generation's logs linked, read from both up to each
-  extent; a drop, a rehearsal and a going back with logs.
-- **The domain worlds** run as they are, over skein-kv's in-memory logs
-  (skein's `data/kv.md`, 6.5): every story reads its history through the
-  view, and the restart oracle reads back what it wrote.
-
-## 11. Open questions
-
-- **Reading a long log:** a fetch reads a task's whole history log, so a
-  page of a task with tens of thousands of lines reads them all. An
-  index of positions to frames, kept in the log, would read a page's
-  frames alone.
-- **A rehearsal's copy** grows with the logs; linking them, with a copy
-  made only of a log the rehearsal appends to, would spare it.
-- **The logs' bytes in the census** (skein's `data/kv.md`, section 12).
-- **The walks' erase rows:** a walk that ends a task's history erases
-  its log-held rows one by one before the log goes whole, so the log
-  grows by an erase row per row first. Leaving them would need the
-  domain to know which of its families a log holds.
+A value in a log keeps the layout it was written at and is converted as
+it is read. The history log's values are their families' value types;
+the output record is a value type of its own with no key range, jig's
+core family's `output` (number 10). None of these layouts retires by the
+census, which counts the map alone; the open's check takes each as held,
+so one with no plan to the binary's refuses the open, and a change to a
+log-held value type is one a plan derives. A later layout is planned in
+Read mode: no record of a log is written again, and settling puts none.

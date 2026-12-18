@@ -1,358 +1,220 @@
-# Opening and restart
+Contract: the deployment directory's layout, its generations, how a build opens, upgrades, switches and goes back, and the commit numbering every store keeps; old stores and the previous and next releases of jig open the same directory.
 
-1. **The shell opens the deployment's directory,** and the component
-   finds the active generation (1) and opens both its stores;
-   skein-kv recovers each: the snapshot, then the log's longest valid
-   prefix (skein's `data/kv.md`, section 3). A store the open must write
-   before serving (`layouts.md`, 5.5: a binary layout to register, a job
-   pending) is upgraded in a
-   new generation, and the open goes on over it, pending, which becomes
-   the active generation once the root has restored from it (2).
-2. **The component reads its own rows,** and the core's that it checks:
-   the format row, refusing another version, another level or another
-   deployment (`records.md`, 3); the
-   deployment's header, refusing a last commit other than skein-kv's
-   recovered one (`commits.md`, section 1); the run proofs' tasks' committed lengths,
-   cutting each file to its length (`transcripts.md`, 4); and the installation's
-   identifier, which replaces the one the shell drew (`keys.md`, 1.4). An empty
-   store gets its format row and the installation's identifier in the
-   root's first commit, with the deployment's header.
-3. **The root starts** (`../service.md`, section 3): the core's restart
-   script asks for one step at a time, and the store serves each step's
-   ranges (`loads.md`, 2). The accounts child's want saves its never-reused
-   counter when it advances, and the ordinary account/source rows it
-   makes for providers whose source is none. A first start with no
-   accounts needs no such commit. Restarts retain those same numbers.
-4. **Secrets are served** to the protocol layer's other components once
-   the start's wires are durable, at its switch step (`records.md`, 3;
-   `../../domain/engine/restart.md`), at every start and never before:
-   each signed-in source's record to make
-   skein's driver with, and each key to the accounts' table, when the
-   accounts child names the restored sources. After all are named, the
-   component sweeps unnamed source secrets (`../llm.md`, 5.1).
+# The store: opening and generations
 
-## 1. Generations at open
+`jig-protocol-store` builds it: `open.rs` (the checks at open),
+`generations.rs` and `directory.rs` (the directory, `active`, strays, the
+first start), `upgrade.rs` and `upgrade/` (the copy, the registry's
+commit and the jobs, the check, the switch), `rehearsal.rs` and
+`rehearsal/`, `back.rs`, `commits.rs`, and `owners.rs` and
+`owner_set.rs` (the owner sets). The manifest is the component's
+`Manifest` in
+`jig/crates/jig-protocol-store-families/schema/component-v3.schema`. The
+words each refusal carries are
+[`jig/crates/jig-protocol-store/refusals.md`](../../../../crates/jig-protocol-store/refusals.md).
 
-Before a map opens, the component reads the deployment's directory
-(`README.md`, section 2). Except for resolving an outstanding restore intent
-(1.1), nothing is removed or made until the active generation has
-opened and nothing refuses. The shell seeds each of the store's file
-drivers before the open, through `seed`, whose `Seeded` witness
-`on_directory` takes: io names a `Store`'s temporaries from a driver's
-randomness (skein's `runtime/io/files.md`), and an unseeded driver refuses every
-`Store`, a first start's write of `active` among them, so a shell that
-seeds none does not build. The witness proves that three drivers were
-seeded, not that they are the three the shell serves the store with.
+## The directory
 
-### 1.1 The lock
+The deployment's directory, which nothing but the store writes:
 
-io's `Lock` on the deployment's root, held as long as the process
-(skein's `runtime/io/files.md`). `Busy` refuses, `Generations::Busy`: another
-process has the deployment open, and two starts never copy, remove or
-switch beside each other. Once locked, an outstanding `restore` intent is
-rolled forward before `active` is read, or refused `Generations::Unmatched`
-(`restoring.md`, 5).
-
-### 1.2 `active`
-
-A whole-file load of at most 21 bytes: a generation's number in decimal,
-with no leading zero, and a newline; anything else refuses,
-`Generations::Unreadable`. With none, the directory is a first start's,
-or refused as the layout before generations (`Older::Directory`) or as
-generations no `active` names (`Generations::Unnamed`), as `README.md`, section 2
-says.
-
-### 1.3 The active generation's maps
-
-Its `store/` and `secrets/` must stand, or the start refuses,
-`Generations::Missing { generation }`.
-
-### 1.4 The stores open
-
-The stores open (step 1), and the format row, the floor, the layouts and the
-deployment's header are read and checked (step 2, `records.md`, 3). Every refusal of
-the levels, the floor, versions, layouts and deployment comes here, and nothing has
-been written but skein-kv's recovery of the active generation's maps
-(its next segment, a leftover snapshot's removal, and the snapshot a torn
-tail or a replay past its bound starts; skein's `data/kv.md`, sections 3 and
-5).
-
-### 1.5 The strays removed
-
-Every entry of `generations/` but the active generation and its
-previous, and any temporary io's durable replace left beside `active`.
-io has no recursive removal: each directory is listed from its first
-page, each file in it removed, and listed again until it is empty (a
-removal moves what a later page would show), then removed itself,
-deepest first; then `generations/` is synced. A start never removes the
-active generation or its previous. Then each checkpoint temporary in
-`checkpoints/`, the same way, and `checkpoints/` synced: never a
-checkpoint (`checkpoints.md`, 7). With no intent standing, the restore's
-`transcripts.staged/`, `transcripts.aside/` and `restore.skein-<16 hex>`
-are removed too, each tree deepest first, then the top synced
-(`restoring.md`, 5).
-
-### 1.6 `transcripts/`
-
-`transcripts/` is made where it is missing.
-
-### 1.7 At the binary's levels
-
-At the binary's levels, the open reads the registry and plans its
-layouts (`layouts.md`, 5.3), refusing a layout it cannot read before
-anything is written. It reads it only once the format row's versions
-are those its levels want (`records.md`, 3): a store at another version
-is refused first. With nothing to write (`layouts.md`, 5.5), it goes
-on with the rest of step 2 (the run proofs' cuts, the installation's
-identifier), its read edge converting each value (`layouts.md`, 4).
-With something to write, it upgrades in a new generation (2). A store
-behind them, or holding values and no registry, is refused (1.8): the
-refusals name `FLOOR_BRIDGE`, the build that brings it to them
-(`records.md`, 3).
-
-### 1.8 Its refusals
-
-Each refusal names the deployment's directory and what to do: another
-process holding the lock is stopped first; an unreadable or missing
-generation is restored from a backup, or `active` written again to name
-one that stands; an older build's is moved aside (`README.md`, section 2).
-The refusal text, as `OpenRefusal::words` gives it (the deployment's
-directory where `<deployment>` stands), is in
-`jig/crates/jig-protocol-store/refusals.md`, section 3.
-
-- `Checkpoints`: A first start beside checkpoints (`checkpoints.md`, 7).
-- `OlderBuild { why: Floor }` (`records.md`, 3).
-- `OlderBuild { why: Unregistered }` (`layouts.md`, 5.1).
-
-`<bridge>` is `FLOOR_BRIDGE` (`records.md`, 3) in every refusal of a store
-older than the build, and only there.
-
-- `Layout`: The shell names the family, the value type, the layout's id,
-  why and how many values hold it after it (`layouts.md`, 5.3).
-  For a retired value type's value
-  (`Retired`), why is "the value type is retired, and its keys hold a
-  value".
-- `Layout { why: Unkept }` (`layouts.md`, 5.6): The shell names the
-  family, the value type, the layout's id, how many of its values this
-  build cannot keep, and the first one's declaration, part and why,
-  after it.
-- `Layout { why: Unread }` (`layouts.md`, 5.6): The shell names the
-  family, the value type, the layout's id, how many of its values this
-  build cannot read, and the first one's declaration, part and why,
-  after it.
-- `Job`: The shell names the owner, the job, the key and why after it
-  (`jobs.md`, 3).
-
-The refusals at open, beside `README.md`, section 3's others:
-
-```rust
-pub enum OpenRefusal {
-    Format { family: Family, found: u32, wanted: u32 },
-    Deployment,
-    Numbers { store: u64, header: u64 },
-    Failed,
-    OlderBuild { why: Older },                                 // a store this build does not translate
-    Ahead { owner: Owner, found: Option<u32>, wanted: Option<u32> }, // no level runs backwards
-    Generations { why: Generations },
-    Set { owner: Owner },                                      // an owner set that does not check (3)
-    Check { why: Check },                                      // the check before the switch (2, step 5)
-    Layout { family: Box<str>, value_type: u16, id: u16, values: Option<u64>, why: Unplanned }, // layouts.md, 5.3; the family as its row's key names it, which may be one the binary lacks
-    Job { owner: Owner, job: Box<str>, key: Option<Box<[u8]>>, why: Box<str> },   // jobs.md, 3
-}
-pub enum Unplanned { Underived(skein_codec::layout::Underived), Text, Undeclared, Retired, Unkept(Refusals), Unread(Refusals) } // no plan; a text missing or unparsed; a value type the binary lacks, in a family it declares or one it does not; a retired value type's keys holding a value (layouts.md, 2); a later layout's values its Keep plan refuses, an older layout's values its Read plan refuses (layouts.md, 5.6)
-pub struct Refusals { pub refused: u64, pub why: skein_codec::layout::Refused, pub declaration: Box<str>, pub part: Box<str> } // how many it refused; the first refusal, by the stored text's names
-pub enum Older { Layout(Family), Directory, Unleveled, Floor, Behind, Unregistered }
-pub enum Generations { Busy, Unreadable, Unnamed, Checkpoints, Unmatched, Unfinished, Missing { generation: u64 } }
-pub enum Check { Load { key }, Private { name } }
+```
+<deployment>/
+├── active          the active generation's number: decimal digits, no leading zero, and a newline
+├── restore         an outstanding restore's intent, resolved before active (checkpoints.md)
+├── generations/
+│   ├── 7/          the previous generation, kept until the next switch
+│   │   ├── store/      skein-kv: snapshot, log segments, task logs in logs/
+│   │   ├── secrets/    the secrets' store: the directory 0o700, its files 0o600
+│   │   └── manifest    what made this generation
+│   └── 8/          the active one, as 7
+├── checkpoints/    checkpoints, each laid out as this directory (checkpoints.md)
+└── transcripts/    one file per task, in directories by the task's number
 ```
 
-`Older::Layout` is the component's own row at the binary's version that
-does not decode (`records.md`, 3), the only family it names now;
-`Unleveled` a level none where the binary's is set, the baseline's
-among them; `Floor` a missing floor row or one below `FLOOR`, before a plan or
-rehearsal decoding; `Behind` a level behind the binary's; `Unregistered`
-a store holding values and no registry (`layouts.md`, 5.1). These three
-name `FLOOR_BRIDGE`, the build that brings such a store to this one
-(temper's `draft/archive/store-floor.md`, section 3); `Check` names what
-failed: a row that does not load, by its key; a secrets' file
-that is not private, by its name. A job's write too large for a commit
-alone is the job's refusal (`jobs.md`, 3). There is no eager map
-conversion whose output needs a separate size check.
+- **Generations.** The two maps live in numbered generations; `active`
+  names the one a start opens. At most the active generation and its
+  previous (`active` less one) stand; every other entry of
+  `generations/` is a stray. Two generations may share a file under two
+  names, which neither writes again. Transcripts sit outside the
+  generations: an upgrade keeps their tree, a restore replaces it.
+- **`active`** is read whole, at most 21 bytes; anything but a
+  generation's number and a newline refuses, `Generations::Unreadable`.
+  It is replaced by io's durable replace only, expecting the digest of
+  the `active` the open read, so only the start that planned from a
+  generation switches from it. No `active` names a generation before it
+  is whole: its maps, their directories and its manifest are synced
+  before the rename.
+- **The manifest,** a file per generation, written by io's durable
+  replace into the generation's directory before `active` names it, and
+  never changed. It names the generation and the one it was upgraded
+  from (none for a first start's or a restored generation's); each
+  owner's levels before and after; each kept family's count of records
+  before and after the registry's commit and the jobs, by name, in the
+  owner sets' order (reported, never judged); the last commit of each
+  map when it was written; and the wall time it was written. An ordinary
+  open reads none; going back and resolving a restore do. It is the
+  operator's record of what an upgrade did.
+- **A first start** is a directory with no `active`, and none of
+  `store/`, `secrets/` and `transcripts/` at its top. A `generations/`
+  holding only a `1/` whose `store/` and `secrets/` hold no file (beside
+  at most its manifest or the manifest's temporary) is a first start a
+  cut stopped before `active` named it: it is removed, with any
+  temporary left beside `active`. A `generations/` holding anything else
+  with no `active` is refused, `Generations::Unnamed`, and left as it
+  is; a `checkpoints/` holding anything is refused,
+  `Generations::Checkpoints`. The start makes `generations/1/` with its
+  empty `store/` and `secrets/` and its manifest, writes `active` as
+  `1` expecting no file there, then makes `transcripts/`. The maps are
+  empty: the root's first commit writes the format and floor rows
+  ([`records.md`](records.md)).
+- **The layout before generations** (`store/`, `secrets/` or
+  `transcripts/` at the top, and no `active`) is a store from an older
+  build. It is refused, `OlderBuild` with `Older::Directory`, before
+  anything is written, and left untouched; its words tell the operator
+  to move the three out together and start again, a first start.
 
-## 2. Upgrading a copy
+## An open
 
-The component's own phase, before the root starts, when the open must
-write before serving (`layouts.md`, 5.5): a binary layout is not
-registered, or a job is pending (`jobs.md`, 2). The store is at the
-binary's levels, or 1 has refused it (`records.md`, 3). No record is
-rewritten but by a job or the seal: the copy is
-upgraded by the registry's commit and the jobs alone (temper's
-`draft/archive/store-floor.md`, 4.2). From the active generation `A` to
-`A + 1`:
+1. **The lock:** io's `Lock` on the deployment's root, held as long as
+   the process. `Busy` refuses, `Generations::Busy`: two starts never
+   copy, remove or switch beside each other. Once locked, an
+   outstanding restore intent is rolled forward before `active` is read
+   ([`checkpoints.md`](checkpoints.md)).
+2. **`active`** is read; with none, a first start, or a refusal as
+   above. The active generation's `store/` and `secrets/` must stand, or
+   `Generations::Missing { generation }`.
+3. **The stores open** and skein-kv recovers each: the snapshot, then
+   the log's longest valid prefix. The format row, the floor, the
+   registry and the deployment's header are read and checked
+   ([`records.md`](records.md), [`layouts.md`](layouts.md)). Every
+   refusal of levels, floor, versions, layouts and deployment comes
+   here, and nothing has been written but skein-kv's recovery.
+4. **The strays are removed,** only once the active generation has
+   opened and nothing refuses: every entry of `generations/` but the
+   active and its previous, any temporary beside `active`, each
+   checkpoint temporary in `checkpoints/` (never a checkpoint), and,
+   with no intent standing, a restore's leftover trees. A directory is
+   emptied deepest first, then its parent synced. A start never removes
+   the active generation or its previous.
+5. **`transcripts/`** is made where it is missing.
+6. **The rest of the open** cuts each run proof's transcript to its
+   committed length ([`transcripts.md`](transcripts.md)) and takes the
+   installation's identifier the store holds in place of the one the
+   shell drew. A store the open must write before serving (a binary
+   layout to register, an order to write, a job pending) is upgraded in
+   a new generation instead (below).
+7. **Secrets are served** to the protocol layer's other components only
+   once the start's wires commit is durable, at every start, never
+   before.
 
-1. **Plan,** over `A` as 1 opened it: the layouts planned, each held
-   layout's, refused before anything is written where one has no plan
-   (`layouts.md`, 5.3); the owner sets checked (3); the header decoded
-   through its registry plan, then by the binary's codec and checked,
-   as is the deployment; the room
-   (below) against the limits. Every refusal of
-   `records.md`, 3 comes here. Then `A`'s stores
-   close: no transcript has been cut, which the open over the copy
-   does (step 7). Then `A - 1`, where one stands, is dropped, since once `A + 1`
-   exists going back is to `A`, which nothing here changes: renamed out
-   of the numbers (`generations/dropped`), `generations/` synced, then
-   removed as 1 removes a stray, so that a cut never leaves part of
-   a generation where the previous stands. Removing a name removes no
-   file another generation names: a file `A - 1` shares with `A` stays
-   `A`'s.
+## Commits and their numbers
+
+- **Numbers are shared.** The journal numbers the root's commits, and
+  skein-kv numbers its own from one, across restarts. Every root commit
+  is one skein-kv commit with the same number. Nothing else writes the
+  store but the upgrade, before the root starts, whose last commit
+  writes the header with its own number, and a host's last commit, after
+  the root has drained, numbered next after the root's last, whose
+  writes save the header with that number. The component checks the
+  numbers as it submits, and stops on a mismatch.
+- **The deployment's header names the last commit:** every writing
+  decision saves it. At open, skein-kv's recovered last commit must
+  equal it, or the open refuses, `Numbers`.
+- **A commit is whole:** a key written more than once in one commit
+  becomes its last write, and skein-kv applies a commit whole. A copy
+  puts under its second key the bytes the map holds under its first as
+  the commit found it; a first key the map does not hold fails the
+  commit. A turn's save becomes a frame in its task's file, synced
+  before the commit that names it.
+- **A failed or refused commit stops the engine;** the next process
+  opens the store, which recovers. The engine never carries on over a
+  store that recovered beneath it.
+
+## Upgrading a copy
+
+When the open must write before serving, from the active generation
+`A` to `A + 1`. No record is rewritten but by the registry's commit, a
+job or the last commit.
+
+1. **Plan** over `A`: layouts planned, owner sets checked, header
+   decoded and checked, room against the limits; every refusal comes
+   here. Then `A`'s stores close, and `A - 1`, where one stands, is
+   dropped: renamed to `generations/dropped`, `generations/` synced,
+   then removed as a stray. Removing a name removes no file `A` shares.
 2. **Link and copy** `A`'s `store/` and `secrets/` into
-   `generations/A + 1/` (temper's `draft/store-shape.md`, section 5),
-   its `store/` and `secrets/` made 0o700, each directory made durable
-   as io makes it. `A` is only read, and the two generations may share
-   a file because neither writes one again once a later open has
-   started: skein-kv replaces its `snapshot` by a rename and starts a
-   new segment at every open, never appending to an older one, cutting
-   it or writing it in place (skein's `data/kv.md`, sections 3 and 5), so a shared
-   file stays as `A` left it, whatever `A + 1` commits, snapshots or
-   removes. A task log is the one shared file `A + 1` writes again, and
-   only past `A`'s extent of it, which `A` reads as garbage (skein's
-   `data/kv.md`, 6.4; `logs.md`, 7).
-   - **Linked:** `A`'s `snapshot` and each of its log segments but the
-     newest (`log-<20 digits>`, the newest the one whose number is
-     largest), each given a second name in `A + 1`'s `store/` by io's
-     `HardLink` (skein's `runtime/io/files.md`; `skein/docs/design/runtime/kernel-files.md`,
-     2). The newest is found over every page of `A`'s `store/`
-     before the first link is made. So is each task log in `A`'s
-     `store/logs/`: `logs/` and each directory in it made in `A + 1`'s
-     `store/`, each log file linked there, and each such directory
-     synced once its links are made (`logs.md`, 7).
-   - **Copied,** file by file, each read and written in bounded chunks
-     through the file driver (io has no copy), each file created
-     exclusively 0o600 and synced: the newest segment, which the draft
-     keeps unshared (its section 5) though skein-kv writes it no more
-     than the others; any other file of `A`'s `store/`; and the whole
-     of `secrets/`, small, whose files step 5 requires private with
-     one link. The copy's `secrets/` is opened private (`OpenPrivate`:
-     0o700) and its files made 0o600, as `secrets.md`'s are.
-   - **A link the file system refuses,** answered `Permission` (a file
-     system with no hard links, or Linux's `protected_hardlinks`),
-     `TooManyLinks` or `Other` (`EXDEV` among them), is that file
-     copied instead, and the start goes on: a deployment on a file
-     system without hard links upgrades as before, its maps twice on
-     disk. Any other failure is a file's fault, as a copy's is.
-   - Then `A + 1`'s `store/` and `secrets/` are synced, which makes
-     their links and new names durable (skein's `runtime/kernel-files.md`,
-     2), then `generations/`. This document calls `A + 1` the copy,
-     however its files were made.
-3. **Open the copy:** both its stores recovered, and its format row,
-   layouts and header read and checked at the copy's own levels, as
-   1 (step 4) reads `A`'s; no transcript is cut.
-4. **The registry and the jobs:** the registry's commit (`layouts.md`,
-   5.5: the binary's new layouts, the retirements), from which the
-   edges map heads (`layouts.md`, 4); then each pending job, in order,
-   its pages committed through the component's own path, within
-   skein-kv's bounds (`records.md`, 4; `jobs.md`, 3). Nothing else is
-   written, and no transcript.
-   The store's
-   last commit, one of its own after the last page's and the last job's, writes the format
-   row's levels and versions and the layouts, the binary's (`records.md`, 3), and
-   the deployment's header as upgraded, naming that commit's number
-   (`commits.md`, section 1). The commits before it leave the header naming `A`'s
-   last, which nothing reads: a cut removes `A + 1` (4), and the
-   check runs after the last. The numbering carries on from `A`'s, and
-   the journal's next commit follows the upgrade's last. Each job
-   answers its counts as `jobs.md`, 3 says, for the shell's line.
-5. **Open,** before anything switches (temper's `draft/upgrades.md`,
-   6.4), over the copy as upgraded and still open (skein-kv has no
-   read-only open), writing nothing; the first failure refuses, `Check`:
-   every row of the core's live ranges and of the census's ended read
-   positions (`loads.md`, 2), which the restart reads whole, decodes by the
-   binary's codecs within the deployment's limits, its key its
-   record's; and each file of the copy's secrets' store is a regular
-   file, private to the service's user, with one link. Nothing is
-   judged: each kept family's counts before and after go into the
-   manifest (step 6), which the tests compare, and the records' links,
-   an ended read position's task among them, are the domain's, made by
-   the restart over the copy (step 7; `../../domain/engine/restart.md`).
-6. **The manifest,** written into `A + 1` (`README.md`, section 2) by io's durable
-   replace expecting no file there, once the root asks for the switch
-   (step 7): each kept family's counts before and after the registry's
-   commit and the jobs, taken as the copy opened and as step 5 read it,
-   and the commit position then,
-   which commits of the restore's may have moved past the upgrade's last.
-7. **Switch, once the root has restored from the copy.** The open
-   goes on over the copy, still open, as 1's step 7 goes on over an
-   active generation (the run proofs' cuts, which cut the shared
-   transcripts to the copy's committed lengths, `A`'s, since the upgrade
-   writes no frame; the installation's identifier). The model catalogue
-   overlay (`records.md`) is read by the binary's serving codec here,
-   after the registry's commit and the jobs. The open answers
-   `Opened` with `pending`: an upgraded generation awaits its switch. The
-   root's restart restores from it as from any store, and asks for the
-   switch (`Request::Switch`) once its restores are whole
-   (`../../domain/engine/restart.md`). Until then what it commits lands
-   in `A + 1`'s maps alone, and nothing leaves the process: no secret
-   is served (`opening.md`, step 4) and no source swept, no run adopted
-   or placed, no connector reads or writes its system, and no
-   transcript is written or dropped. Once every commit before the ask
-   is durable (`Committed`), the manifest (step 6), then
-   `active` replaced by io's durable replace, expecting the digest of
-   the `active` 1 read, so that only the start that planned from
-   `A` switches from it; the component answers `Switched` and takes
-   the generation it switched to as its active one. One rename, never
-   two standing for one. A restart that refuses before it ends the
-   start with `A` active and unchanged, and `A + 1` a stray; a switch
-   that fails ends it as a failed commit does, and the next start opens
-   whichever generation `active` names.
-8. **The restart goes on** over `A + 1`, now active, as any restart:
-   nothing reopens, since the copy's open made every check a later
-   start makes. `A + 1`'s first commit of its own, which ends going
-   back (temper's `draft/upgrades.md`, 3.2; 5), is the start's wires
-   (`records.md`, 3), at once after the switch and before anything leaves the
-   process.
+   `generations/A + 1/`, each directory 0o700 and durable as io makes
+   it. `A`'s `snapshot`, each log segment but the newest, and each task
+   log are given a second name by a hard link; the newest segment, any
+   other file of `store/` and the whole of `secrets/` are copied, each
+   file created exclusively 0o600 and synced. A link the file system
+   refuses (`Permission`, `TooManyLinks`, `Reach` or `Other`) is that
+   file copied instead. Then `A + 1`'s `store/`, `secrets/` and
+   `generations/` are synced. The generations may share files because
+   skein-kv replaces its `snapshot` by a rename and starts a new segment
+   at every open, never writing an older one again; a task log is the one
+   shared file `A + 1` writes again, only past `A`'s extent of it, which
+   `A` reads as garbage.
+3. **Open the copy** and check it as step 3 of an open does; no
+   transcript is cut.
+4. **The registry's commit, then each pending job** in order, then one
+   last commit of the store's own, which writes the format row's levels
+   and versions at the binary's and the deployment's header naming that
+   commit's number. The numbering carries on from `A`'s. Nothing else
+   is written, and no transcript.
+5. **The check,** writing nothing: every row of the core's live ranges
+   and of the census's ended read positions decodes by the binary's
+   codecs within the deployment's limits, its key its record's, and
+   each file of the copy's secrets' store is a regular file, private to
+   the service's user, with one link. The first failure refuses,
+   `Check`.
+6. **The open answers `Opened` with `pending`.** The root restores from
+   the copy and asks for the switch once its restores are whole; until
+   then nothing leaves the process (no secret served, no run adopted, no
+   connector reaching its system, no transcript written or dropped).
+7. **The switch,** once every commit before the ask is durable: the
+   manifest written, expecting no file there, then `active` replaced to
+   name `A + 1`. One rename, never two standing for one. The start's
+   wires commit follows at once: `A + 1`'s first commit of its own,
+   past the manifest's position.
 
-```rust
-Event::Opened { owner: Token, last: u64, installation: [u8; 16], pending: bool }
-Request::Switch { owner: Token }   // once, and only when `pending`
-Event::Switched { owner: Token }   // or `OpenRefused`, or `Failed` with the rename's fault
-```
+A refusal or failure before the switch's rename leaves `A` active and
+unchanged and `A + 1` a stray; the next start begins again from a fresh
+copy. A switch that failed after its rename may leave `A + 1` active,
+whole and checked, which the next start opens.
 
-- **A refusal or a failure** at any step (a job's refusal, a check
-  failed, a file's fault) stops the start, answering `OpenRefused`
-  with why: the job and its key, or the check and what
-  failed; so does a restore the root refuses before it asks for the
-  switch, which the root names as any restart's refusal. Before the
-  switch's rename, `A` stays active and unchanged,
-  and the next start removes `A + 1` and begins again from a fresh
-  copy. A switch answered `Failed` with its rename made (`committed`:
-  skein's `runtime/io/files.md`, 10) may leave `A + 1` active, whole and checked,
-  which the next start opens.
-- **Room.** On disk, what the two generations do not share, never the
-  transcripts (temper's `draft/store-shape.md`, section 5): at the
-  switch, `A + 1`'s newest segment and secrets' store, copied, and the
-  log of the registry's and the jobs' commits, each record a job puts
-  once. As
-  `A + 1` moves on, what it writes is its own: once its snapshot has
-  replaced the linked one and dropped the linked segments, the maps
-  are on disk twice, `A`'s as they were and `A + 1`'s, until the next
-  upgrade drops `A` (temper's `draft/upgrades.md`, 6.1). A file system that refuses
-  links copies, and needs the maps twice from the start. A disk that
-  cannot hold them fails the copy with a file's fault, and every start
-  fails again until there is room: checking the free space before the
-  copy is open (`README.md`, section 11). In memory: one map at a time (`A`'s closed before the
-  copy's opens) and a job's page and room (`jobs.md`, 3). `README.md`, section 8's worst case
-  counts the larger of the upgrade's peak and serving's, never both. A
-  cold restart's page workspace (`loads.md`, 1) is held the same way: only before
-  the engine serves, so the restart's peak counts it, never a message's
-  or a retained answer's bound, since no message carries it.
-- **The domain sees** the copy as any restart's store, pending until it
-  asks for the switch (step 7).
+## Going back
 
-## 4. Power loss
+- **To the previous generation:** `Store::back` takes the lock, rolls an
+  outstanding restore forward, reads `active` and `A + 1`'s manifest,
+  opens `A + 1`'s store (skein-kv's recovery alone writes) and compares
+  its last commit with the manifest's. Equal, it replaces `active` to
+  name `A`; `A + 1` is then a stray, and the next start opens `A` as it
+  was, cutting the transcripts to `A`'s lengths. Past it, or with no
+  previous generation or no manifest, it refuses (`Committed`,
+  `NoPrevious`, `Unreadable`, or `Busy`) and changes nothing: the
+  upgraded generation has made commits of its own, which may have acted
+  beyond the store. A restored generation names no predecessor, so going
+  back refuses it `NoPrevious`.
+- **Past the first commit,** the previous build is started over the
+  store as it stands: it plans the newer build's layouts to keep their
+  values, or refuses by value type and count, changing nothing
+  ([`layouts.md`](layouts.md)); a checkpoint taken before the newer build
+  started is then the way back.
+- **A rehearsal** never writes the directory it is given: it refuses a
+  directory holding `restore` (`Generations::Unfinished`), copies
+  `active`'s generation into a scratch file by file (or, for the
+  openings alone, links what it can), and opens the scratch as a start
+  does, with its owner sets, never cutting a transcript, running the
+  plan, the copy, the registry's commit, the jobs and the restores. It
+  decodes every record of the store and every frame by its layout's
+  text, naming the first that does not decode, and answers the wires and
+  workers' openings `A` keeps.
 
-Every write, sync and rename above is a cut point. After each, the
-next start opens one whole generation: the old, untouched, with the
-partial one removed, or the new.
+## Power loss
+
+Every write, sync, link and rename is a cut point. After each, the next
+start opens one whole generation: the old, untouched, with the partial
+one removed, or the new.
 
 | Cut during | What the next start finds | What it does |
 |---|---|---|
@@ -361,18 +223,37 @@ partial one removed, or the new.
 | removing strays | part of a stray | removes the rest |
 | the drop of `A - 1`, before its rename | `active` is `A`; `A - 1` whole | upgrades again, its plan dropping `A - 1` |
 | the drop, after its rename | `active` is `A`; part of `generations/dropped` | removes the rest as a stray; upgrades again |
-| a link or a file copied, the registry's commit, a job's commit, the last commit, the check, the manifest, the restore before the switch | `active` is `A`; `A + 1` partial or whole | removes `A + 1`, whose names alone go, every file it shares staying `A`'s as `A` left it; upgrades again from a fresh copy |
+| a link or copy, the registry's commit, a job's commit, the last commit, the check, the manifest, the restores before the switch | `active` is `A`; `A + 1` partial or whole | removes `A + 1`, whose names alone go; upgrades again from a fresh copy |
 | the switch, before its rename | `active` is `A` | as above |
 | the switch, after its rename | `active` is `A`, or `A + 1` whole | as above, or opens `A + 1` |
 
-- **A cut per write, sync, link and rename,** each run from its own start in
-  the store's world (`testing.md`, section 1), not their product. A link
-  is kept past a cut once its directory is synced, as a new file's name
-  is (skein's `runtime/kernel-files.md`, 2).
-- **No `active` names a generation before it is whole:** its maps,
-  their directories and its manifest are synced before the rename that
-  names it, and nothing writes a generation once a later one is
-  active.
-- **A read writes nothing,** converted or not (`transcripts.md`, 6): a cut anywhere in a
-  read leaves every file as it was, and the next read converts the same
-  frame the same way.
+A read writes nothing, converted or not: a cut anywhere in a read leaves
+every file as it was.
+
+## Owner sets and levels
+
+- **Owner sets are data** the shell hands the component's open, beside
+  its limits and its build's name: for each owner whose records the
+  store keeps (`Owner`: skein, smith, jig, the application, upstream
+  first), its families, their value types, its jobs and its level, the
+  generated modules' constants and no function.
+- **The real sets:** `SKEIN_SET` (skein's OAuth records, in the secrets'
+  store) and `SMITH_SET` (smith's transcript turns, in the frames), each
+  at level 0; jig's `JIG_SET` at level 6, which `jig-protocol-accounts`
+  builds from the store's `JIG_STORE_SET` by appending its
+  `jig-accounts` family; and the application's own (temper's at 14).
+  No binary moves a level.
+- **Checked where admitted,** at every open, before the levels are
+  compared, a failure refused `Set { owner }` before anything is
+  written: one set per owner; at most 64 families in all, each name at
+  most 64 bytes, since the manifest counts each; each family's key
+  ranges ordered, non-empty, disjoint from every other family's in the
+  same map and from the component's rows, within its owner's tag (the
+  application's relative to it, and in the secrets' map relative to its
+  prefix `[2, 0]`), each range's root a declaration of the family's
+  `current`; the frames' families in jig's and smith's slots alone; at
+  most one job spec family; the value types and jobs
+  ([`layouts.md`](layouts.md)); and no cycle among the families' held
+  texts.
+- **A shell with no sets** writes no level and registers nothing;
+  `Opened`'s `pending` is then false.
