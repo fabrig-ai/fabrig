@@ -16,6 +16,7 @@ mod trials;
 mod unreleased;
 
 pub(crate) mod fixtures;
+mod forge_address;
 mod forge_ways;
 mod forges;
 mod form;

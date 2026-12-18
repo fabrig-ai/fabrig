@@ -7,7 +7,7 @@ use skein_lib::Duration;
 use skein_ui::{Act, Role, State};
 use skein_world::domain::Verdict;
 use temper_client_domain::ChatsFilter;
-use temper_client_domain::{Address, Choice, Place, Step, address};
+use temper_client_domain::{Address, Choice, Step};
 use temper_client_view::look;
 use temper_client_world::{app::Temper, fixtures as f, front::Joint};
 use temper_engine_domain as engine;
@@ -19,7 +19,6 @@ const OWNED: u16 = 1;
 const GITHUB: u16 = 2;
 const REMOTE: u16 = 3;
 const FAKE: u16 = 4;
-const UNKNOWN: u16 = 65535;
 // walking::config gives each fake writer user 1.
 const BOT_ID: u64 = 1;
 // Enough for several 1–3 ms shell deliveries; below the 2 s request obligation.
@@ -299,203 +298,6 @@ fn node<'a>(world: &'a Pages, client: ClientId, role: Role, name: &[u8]) -> &'a 
         .unwrap_or_else(|| panic!("missing {role:?} {}: {}", String::from_utf8_lossy(name), text(world, client)))
 }
 
-#[test]
-fn forge_queries_canonicalize_good_bad_and_repeated_values() {
-    for (query, choice, canonical) in [
-        ("", None, ""),
-        ("?forge=1", Some(Choice::Forge(OWNED)), "?forge=1"),
-        ("?forge=65535", Some(Choice::Forge(UNKNOWN)), "?forge=65535"),
-        ("?forge=elsewhere", Some(Choice::Elsewhere), "?forge=elsewhere"),
-        ("?forge=1&forge=2", Some(Choice::Forge(OWNED)), "?forge=1"),
-        ("?forge=elsewhere&forge=1", Some(Choice::Elsewhere), "?forge=elsewhere"),
-        ("?forge=01", None, ""),
-        ("?forge=65536", None, ""),
-        ("?forge=-1", None, ""),
-        ("?forge=garbage", None, ""),
-        ("?forge=", None, ""),
-        ("?forge=1=2", None, ""),
-        ("?x=1&forge=3&at=ready", Some(Choice::Forge(REMOTE)), "?forge=3"),
-    ] {
-        let path = format!("/forges/connect{query}");
-        assert_eq!(address::parse(path.as_bytes()), Place::Address(flow(choice)), "{path}");
-        assert_eq!(
-            address::print(&flow(choice), None).expect("fixed page path").as_ref(),
-            format!("/forges/connect{canonical}").as_bytes()
-        );
-        let fields = query.trim_start_matches('?');
-        let welcome = format!("/welcome?at=forge&{fields}");
-        let step = Step::Forge { forge: choice };
-        assert_eq!(address::parse(welcome.as_bytes()), Place::Address(Address::Welcome { step }), "{welcome}");
-    }
-}
-
-#[test]
-fn malformed_first_forge_does_not_shadow_a_readable_repeat() {
-    for path in ["/forges/connect?forge=garbage&forge=1", "/welcome?at=forge&forge=&forge=1"] {
-        let expected = if path.starts_with("/welcome") {
-            Address::Welcome { step: Step::Forge { forge: Some(Choice::Forge(OWNED)) } }
-        } else {
-            at(OWNED)
-        };
-        assert_eq!(address::parse(path.as_bytes()), Place::Address(expected), "client/web/addresses.md 1: {path}");
-    }
-}
-
-#[test]
-fn choose_orders_owned_github_and_elsewhere_and_omits_fakes() {
-    let mut world = configured_accounts(true, true, &[], true);
-    let client = open(&mut world, flow(None));
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Role::Region, b"GitHub"),
-            see(Role::Region, b"Local"),
-            see(Role::Link, b"Connect your Forgejo"),
-            gone(Role::Region, b"Playground forge"),
-        ],
-    );
-    let names = world
-        .tree(client)
-        .nodes()
-        .iter()
-        .filter(|node| node.role == Role::Region)
-        .filter_map(|node| node.name.as_deref())
-        .collect::<Vec<_>>();
-    let github = names.iter().position(|name| *name == b"GitHub").expect("GitHub card");
-    let owned = names.iter().position(|name| *name == b"Local").expect("owned card");
-    assert!(owned < github, "forge/deployment.md: {names:?}");
-}
-
-#[test]
-fn unknown_and_fake_choices_fall_back_to_choose() {
-    for number in [UNKNOWN, FAKE] {
-        let mut world = world_for(number);
-        let client = open(&mut world, at(number));
-        follow(&mut world, client, vec![see(Role::Link, b"Connect your Forgejo"), gone(Role::Link, b"Other forges")]);
-    }
-}
-
-#[test]
-fn owned_details_offer_one_setup_and_name_its_costs() {
-    let mut world = world();
-    connection(&mut world, OWNED, forge::Connection::NotSetUp);
-    let client = open(&mut world, at(OWNED));
-    follow(&mut world, client, vec![see(Role::Button, b"Set up a Forgejo here"), see(Role::Link, b"Other forges")]);
-    let words = text(&world, client);
-    for expected in [
-        "Its CI jobs run on this machine, as you, with no isolation.",
-        "Forgejo stops when temper box stops. Its repositories are kept in temper’s data directory.",
-    ] {
-        assert!(words.contains(expected), "missing {expected}: {words}");
-    }
-}
-
-#[test]
-fn not_under_box_says_to_start_temper_with_the_box_without_action() {
-    let mut world = configured(true, false, forge::Mode::Owned);
-    connection(&mut world, OWNED, forge::Connection::NotSetUp);
-    let client = open(&mut world, at(OWNED));
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Role::Heading { level: 2 }, b"Set it up under temper box"),
-            gone(Role::Button, b"Set up a Forgejo here"),
-        ],
-    );
-    let words = text(&world, client);
-    for expected in [
-        "temper was not started by temper box, so it does not start a Forgejo itself.",
-        "Start temper with temper box to set one up here.",
-    ] {
-        assert!(words.contains(expected), "missing {expected}: {words}");
-    }
-    assert!(!words.contains("temper forge fetch"));
-    follow(&mut world, client, vec![PersonStep::Go { address: flow(None) }, see(Role::Button, b"Start over")]);
-    assert!(text(&world, client).contains("not finished"));
-}
-
-#[test]
-fn unoffered_forge_has_no_owned_choose_card() {
-    for (mode, asked, state) in [
-        (forge::Mode::Managed, false, forge::Connection::NotConnected),
-        (forge::Mode::Owned, false, forge::Connection::NotSetUp),
-    ] {
-        let mut world = configured_with(
-            true,
-            true,
-            &[
-                forge::Configured {
-                    admin_connect: false,
-                    bot: Box::new([]),
-                    owned: None,
-                    git: Box::new([]),
-                    web: None,
-                    read_only: false,
-                    number: OWNED,
-                    kind: forge::Kind::Forgejo,
-                    mode,
-                    asked,
-                },
-                forge::Configured {
-                    admin_connect: false,
-                    bot: Box::new([]),
-                    owned: None,
-                    git: Box::new([]),
-                    web: None,
-                    read_only: false,
-                    number: GITHUB,
-                    kind: forge::Kind::GitHub,
-                    mode: forge::Mode::Connected,
-                    asked: false,
-                },
-            ],
-        );
-        connection(&mut world, OWNED, state);
-        let client = open(&mut world, flow(None));
-        follow(
-            &mut world,
-            client,
-            vec![see(Role::Button, b"Start over"), gone(Role::Region, b"Forgejo on this machine")],
-        );
-    }
-}
-
-#[test]
-fn github_details_offer_only_the_app_of_ones_own_with_a_masked_key() {
-    let mut world = world();
-    let client =
-        world.client_with(f::PARTY, Address::Chats { filter: ChatsFilter::All }, f::domain_limits(), browser_client);
-    follow(
-        &mut world,
-        client,
-        vec![
-            see(Role::Heading { level: 1 }, b"Talk to an agent."),
-            PersonStep::Go { address: at(GITHUB) },
-            see(Role::Button, b"Connect the App"),
-        ],
-    );
-    let words = text(&world, client);
-    assert!(!words.contains("organization"), "{words}");
-    assert!(!words.contains("Connect GitHub"), "{words}");
-    assert!(!words.contains("not available yet"), "{words}");
-    node(&world, client, Role::Heading { level: 2 }, b"An App of your own");
-    follow(
-        &mut world,
-        client,
-        vec![gone(Role::Heading { level: 2 }, b"GitHub"), gone(Role::Heading { level: 3 }, b"An App of your own")],
-    );
-    node(&world, client, Role::TextField, b"App id");
-    assert!(!node(&world, client, Role::Button, b"Connect the App").states.as_slice().contains(&State::Disabled));
-    assert_eq!(node(&world, client, Role::TextField, b"Private key").entry, Some(skein_ui::EntryKind::Secret));
-    let mut fresh = configured_accounts(true, true, &[], true);
-    let client = open(&mut fresh, flow(None));
-    follow(&mut fresh, client, vec![see(Role::Button, b"Connect GitHub")]);
-    assert!(!node(&fresh, client, Role::Button, b"Connect GitHub").states.as_slice().contains(&State::Disabled));
-    assert!(text(&fresh, client).contains("Your repositories on GitHub. temper makes its own App there; you choose the account and the repositories it may use."));
-}
-
 const ADMIN_TOKEN: &[u8] = b"admin-token-placeholder-0123";
 pub(super) fn admin_world(mode: forge::Mode) -> Pages {
     // The original deployment's durable store is cold-restored with the new
@@ -568,25 +370,9 @@ fn admin_private(world: &mut Pages, client: ClientId) {
 #[test]
 fn elsewhere_welcome_after_restart_connects_retries_and_leaves_the_repository_unadopted() {
     let mut world = admin_world(forge::Mode::Managed);
-    let client = open(&mut world, Address::Welcome { step: Step::Forge { forge: None } });
-    follow(&mut world, client, vec![see(Role::Button, b"Start over"), gone(Role::Region, b"GitHub")]);
-    let names = world
-        .tree(client)
-        .nodes()
-        .iter()
-        .filter(|n| n.role == Role::Region)
-        .filter_map(|n| n.name.as_deref())
-        .collect::<Vec<_>>();
-    assert!(!names.contains(&b"Forgejo at https://git.example.org".as_slice()));
     // Enter by address: the welcome draws no admin card (client/forge/deployment.md).
-    follow(
-        &mut world,
-        client,
-        vec![
-            PersonStep::Go { address: Address::Welcome { step: Step::Forge { forge: Some(Choice::Forge(OWNED)) } } },
-            see(Role::TextField, "The site admin’s token".as_bytes()),
-        ],
-    );
+    let client = open(&mut world, Address::Welcome { step: Step::Forge { forge: Some(Choice::Forge(OWNED)) } });
+    follow(&mut world, client, vec![see(Role::TextField, "The site admin’s token".as_bytes())]);
     admin_input(&mut world, client, b"Runner label", b"linux-arm");
     admin_input(&mut world, client, "The site admin’s token".as_bytes(), ADMIN_TOKEN);
     admin_private(&mut world, client);
@@ -1141,22 +927,6 @@ fn failed_setup_flow_keeps_reason_and_offers_one_retry() {
     assert!(node(&world, client, Role::Button, b"Try again").states.as_slice().contains(&State::Disabled));
     answer_setup(&mut world, forge::SetUpAnswer::Refused(forge::SetUpRefusal::Busy));
     follow(&mut world, client, vec![see(Role::Button, b"Try again")]);
-}
-
-fn browser_client(seed: u64) -> (temper_client_world::app::Root, temper_client_world::app::View) {
-    use temper_client_world::app::{Root, View};
-    let limits = f::domain_limits();
-    let words = temper_client_view::words::Words::english(
-        f::FORGE,
-        limits.client.domain.text,
-        temper_client_view::words::Shell::Browser,
-    )
-    .expect("browser words fit the client bounds");
-    let bounds = f::view_bounds(&limits, &words);
-    (
-        Root::Person(Box::new(temper_client_domain::unlinked(&limits, seed))),
-        View::Person(Box::new(temper_client_view::View::new(&bounds, &limits, words, f::FORGE))),
-    )
 }
 
 #[test]

@@ -20,6 +20,7 @@ mod cards;
 mod change;
 mod chat;
 mod chat_sheet;
+mod connect_choose;
 mod connect_forge;
 mod connect_model;
 mod deployment;
