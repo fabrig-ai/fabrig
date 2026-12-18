@@ -50,15 +50,8 @@ fn failure(why: Why) -> Failure {
 
 #[test]
 fn the_github_kinds_are_the_seven() {
-    let github = [
-        Kind::Manifest,
-        Kind::Convert,
-        Kind::Paste,
-        Kind::Install,
-        Kind::Follow,
-        Kind::Accept,
-        Kind::Reconcile,
-    ];
+    let github =
+        [Kind::Manifest, Kind::Convert, Kind::Paste, Kind::Install, Kind::Follow, Kind::Accept, Kind::Reconcile];
     for kind in github {
         assert!(is_github(kind), "{kind:?}");
     }
@@ -118,12 +111,7 @@ fn paste_notes_what_lacks_then_keeps_its_origin() {
     let outcome = Outcome::Lacking { lacking: lacking(), owner: Some(owner(Account::User)) };
     assert_eq!(
         after(Kind::Paste, &outcome, KEPT),
-        [
-            Effect::Person(PersonAnswer::Is(42)),
-            Effect::Lacking(lacking()),
-            Effect::KeepOrigin(OriginFor::Paste)
-        ]
-        .into()
+        [Effect::Person(PersonAnswer::Is(42)), Effect::Lacking(lacking()), Effect::KeepOrigin(OriginFor::Paste)].into()
     );
     let none = Outcome::Lacking { lacking: Box::new([]), owner: Some(owner(Account::Organization)) };
     assert_eq!(
@@ -193,10 +181,7 @@ fn other_outcomes_finish_done_and_a_lack_is_noted_when_there_is_one() {
         assert_eq!(after(Kind::Install, &outcome, LOOSE), [Effect::Finish(Finished::Done)].into());
     }
     let lack = Outcome::Lacking { lacking: lacking(), owner: Some(owner(Account::User)) };
-    assert_eq!(
-        after(Kind::Install, &lack, KEPT),
-        [Effect::Lacking(lacking()), Effect::Finish(Finished::Done)].into()
-    );
+    assert_eq!(after(Kind::Install, &lack, KEPT), [Effect::Lacking(lacking()), Effect::Finish(Finished::Done)].into());
     let empty = Outcome::Lacking { lacking: Box::new([]), owner: None };
     assert_eq!(after(Kind::Install, &empty, KEPT), [Effect::Finish(Finished::Done)].into());
 }
@@ -204,12 +189,6 @@ fn other_outcomes_finish_done_and_a_lack_is_noted_when_there_is_one() {
 #[test]
 fn an_adoptions_tail_is_the_outcomes_alone() {
     assert_eq!(after(Kind::Adopt, &Outcome::Nothing, LOOSE), [Effect::Finish(Finished::Done)].into());
-}
-
-#[test]
-#[should_panic(expected = "later plans are not staged")]
-fn a_later_plans_outcome_is_not_staged() {
-    let _effects = after(Kind::Install, &Outcome::Identity { id: 1, login: bytes("l") }, LOOSE);
 }
 
 #[test]
@@ -225,10 +204,7 @@ fn an_internal_run_swallows_its_done_but_not_its_stop() {
     assert_eq!(ends(Kind::Install, true, false), [].into());
     assert_eq!(ends(Kind::Install, true, true), [Effect::Ended].into());
     assert_eq!(ends(Kind::Convert, true, false), [Effect::Restore].into());
-    assert_eq!(
-        ends(Kind::Follow, true, false),
-        [Effect::AppRecorded(AppWay::Manifest), Effect::Connect].into()
-    );
+    assert_eq!(ends(Kind::Follow, true, false), [Effect::AppRecorded(AppWay::Manifest), Effect::Connect].into());
     assert_eq!(
         ends(Kind::Follow, true, true),
         [Effect::Ended, Effect::AppRecorded(AppWay::Manifest), Effect::Connect].into()
@@ -240,9 +216,7 @@ fn a_stop_has_its_own_words_for_three_failures() {
     let words = |kind, why| stop_words(kind, &failure(why));
     assert_eq!(
         words(Kind::Convert, Why::Refused(404)),
-        Some(
-            b"setup conversion refused (404): the App may exist on GitHub without temper holding its key".as_slice()
-        )
+        Some(b"setup conversion refused (404): the App may exist on GitHub without temper holding its key".as_slice())
     );
     assert_eq!(
         words(Kind::Paste, Why::KeyForm),

@@ -1,6 +1,9 @@
 //! Reconcile: what is lacking, the pruned set and the repaired hook.
 use super::world::{FORGE, World, done, fail, stopped};
-use skein_fake_forge_domain::{self as fake, apps::{Access, Reach}};
+use skein_fake_forge_domain::{
+    self as fake,
+    apps::{Access, Reach},
+};
 use skein_forge::github::{document::Account, document::AppOwner, setup};
 use skein_forge_setup::{
     github::Lacking,

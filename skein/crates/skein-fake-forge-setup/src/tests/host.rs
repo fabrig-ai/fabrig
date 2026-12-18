@@ -44,10 +44,12 @@ fn a_finished_run_frees_the_forge() {
 #[test]
 fn a_plan_for_a_forgejo_or_an_unknown_forge_stops_unexpected() {
     let mut world = World::new();
-    let failure = stopped(world.play(Plan::Reachable { forge: 9, installation: None, page: 1.try_into().expect("nonzero") }));
+    let failure =
+        stopped(world.play(Plan::Reachable { forge: 9, installation: None, page: 1.try_into().expect("nonzero") }));
     assert_eq!(failure.step, Stage::Admin);
     assert_eq!(failure.why, Why::Unexpected);
-    let failure = stopped(world.play(Plan::Reachable { forge: FORGE, installation: None, page: 1.try_into().expect("nonzero") }));
+    let failure =
+        stopped(world.play(Plan::Reachable { forge: FORGE, installation: None, page: 1.try_into().expect("nonzero") }));
     assert_eq!(failure, fail(Stage::Installation, b"none", Why::Unexpected));
     let check = Plan::Check { forge: FORGE };
     assert_eq!(stopped(world.play(check)), fail(Stage::App, b"check", Why::Unexpected));

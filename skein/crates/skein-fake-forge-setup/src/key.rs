@@ -55,7 +55,7 @@ pub(crate) fn pasted(text: Secret) -> Secret {
 fn wrap(der: &[u8], begin: &[u8], end: &[u8]) -> Secret {
     let size = base64::encoded_len(Alphabet::Standard, u32::try_from(der.len()).expect("a short key"))
         .expect("a short encoding");
-    let mut text = Writer::new(usize::try_from(size).expect("a short encoding"));
+    let mut text = Writer::new(skein_lib::length::usize_of(size));
     base64::encode(Alphabet::Standard, der, &mut text).expect("room for the encoding");
     let text: Box<[u8]> = text.finish();
     Secret::new(bytes::concat(&[begin, &text, end]))

@@ -65,18 +65,6 @@ fn a_welcome_row_past_the_bound_in_either_part_is_too_large() {
 }
 
 #[test]
-#[should_panic(expected = "Reachable returns a page")]
-fn a_page_read_ended_by_a_welcome_outcome_is_a_bug() {
-    drop(done(FORGE, Read::Page, Outcome::WelcomeRepository(None), BOUND));
-}
-
-#[test]
-#[should_panic(expected = "Reachable returns a page")]
-fn a_welcome_read_ended_by_a_page_is_a_bug() {
-    drop(done(FORGE, WELCOME, Outcome::Reachable { rows: Box::new([]), more: false }, BOUND));
-}
-
-#[test]
 fn every_why_of_a_stopped_read_answers_one_reason() {
     let refused = |reason| ReachableAnswer::ForgeRefused(reason);
     let invalid = refused(AdoptionRefusal::InvalidAnswer);

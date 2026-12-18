@@ -10,15 +10,8 @@ use skein_fake_forge_domain::{self as fake, apps};
 use skein_forge::github::setup::{self, Access};
 use skein_forge_setup::{
     github::{
-        accept::Accept,
-        convert::Convert,
-        given::Given,
-        install::Install,
-        limits::STATE_LIFE_MAX,
-        manifest::Manifest,
-        paste::Paste,
-        reachable::Reachable,
-        reconcile::Reconcile,
+        accept::Accept, convert::Convert, given::Given, install::Install, limits::STATE_LIFE_MAX, manifest::Manifest,
+        paste::Paste, reachable::Reachable, reconcile::Reconcile,
     },
     host::{self, Answer, Event, Forge, Plan, Request},
     item::{self, Bounds},
@@ -88,7 +81,7 @@ impl FakeHost {
         fake::set_hook(domain, id, Some(hook))?;
         let mut random = [0_u8; 16];
         self.fill(&mut random);
-        let code = hex(&random);
+        let code = hex_text(&random);
         let life = match self.first_github() {
             Some(given) => given.limits.state_life,
             None => STATE_LIFE_MAX,
@@ -184,7 +177,14 @@ impl FakeHost {
     }
 
     /// Admits the plan as the real host does, then plays its machine.
-    fn start(&mut self, env: &Env<host::Limits>, domain: &mut fake::Domain, token: Token, plan: Plan, up: &mut Queue<Event>) {
+    fn start(
+        &mut self,
+        env: &Env<host::Limits>,
+        domain: &mut fake::Domain,
+        token: Token,
+        plan: Plan,
+        up: &mut Queue<Event>,
+    ) {
         let number = plan_forge(&plan);
         let name = run::name(&plan);
         let Some(forge) = self.configured(number) else {
@@ -237,12 +237,7 @@ impl FakeHost {
     }
 
     /// The plan's machine, with the state it drew and whether it proves Welcome.
-    fn machine(
-        &mut self,
-        env: &Env<host::Limits>,
-        given: &Given,
-        plan: Plan,
-    ) -> Result<Started, Failure> {
+    fn machine(&mut self, env: &Env<host::Limits>, given: &Given, plan: Plan) -> Result<Started, Failure> {
         let forge = given.forge;
         let now = env.now;
         let name = run::name(&plan);
@@ -253,7 +248,11 @@ impl FakeHost {
                 let mut draw = [0_u8; 3];
                 self.fill(&mut draw);
                 if let Ok(machine) = Manifest::new(given, &target, &state, draw) {
-                    return Ok(Started { machine: Machine::Manifest(machine), drawn: Some((Purpose::Convert, state)), welcome: false });
+                    return Ok(Started {
+                        machine: Machine::Manifest(machine),
+                        drawn: Some((Purpose::Convert, state)),
+                        welcome: false,
+                    });
                 }
                 let _taken = self.states.take(forge, Purpose::Convert, &state, now);
                 Err(unexpected)
@@ -272,7 +271,11 @@ impl FakeHost {
             Plan::Install { .. } => {
                 let state = self.draw_state(given, Purpose::Accept, now, name)?;
                 if let Ok(machine) = Install::new(given, &state) {
-                    return Ok(Started { machine: Machine::Install(machine), drawn: Some((Purpose::Accept, state)), welcome: false });
+                    return Ok(Started {
+                        machine: Machine::Install(machine),
+                        drawn: Some((Purpose::Accept, state)),
+                        welcome: false,
+                    });
                 }
                 let _taken = self.states.take(forge, Purpose::Accept, &state, now);
                 Err(unexpected)
@@ -291,7 +294,9 @@ impl FakeHost {
                     return Err(unexpected);
                 }
                 match Reconcile::new(given, env.wall) {
-                    Ok(machine) => Ok(Started { machine: Machine::Reconcile(Box::new(machine)), drawn: None, welcome: false }),
+                    Ok(machine) => {
+                        Ok(Started { machine: Machine::Reconcile(Box::new(machine)), drawn: None, welcome: false })
+                    }
                     Err(_) => Err(unexpected),
                 }
             }
@@ -319,13 +324,7 @@ impl FakeHost {
         }
     }
 
-    fn draw_state(
-        &mut self,
-        given: &Given,
-        purpose: Purpose,
-        now: Time,
-        subject: &[u8],
-    ) -> Result<Box<[u8]>, Failure> {
+    fn draw_state(&mut self, given: &Given, purpose: Purpose, now: Time, subject: &[u8]) -> Result<Box<[u8]>, Failure> {
         let mut random = [0_u8; 16];
         self.fill(&mut random);
         self.states.issue(given.forge, purpose, &random, now, given.limits.state_life, subject)
@@ -460,7 +459,7 @@ fn supported(plan: &Plan) -> bool {
     }
 }
 
-fn hex(random: &[u8; 16]) -> Box<[u8]> {
+fn hex_text(random: &[u8; 16]) -> Box<[u8]> {
     let mut text = [0_u8; 32];
     for ([high, low], byte) in text.as_chunks_mut::<2>().0.iter_mut().zip(random) {
         *high = bytes::hex_digit(byte.wrapping_shr(4));
@@ -468,4 +467,3 @@ fn hex(random: &[u8; 16]) -> Box<[u8]> {
     }
     text.into()
 }
-

@@ -51,10 +51,7 @@ fn reachable_pages_hold_what_the_limits_allow() {
     fake::install(&mut world.domain, 1, 1, Reach::All).expect("installed");
     world.set(Item::Accepted, item::accepted_item(&[1]).expose());
     let outcome = done(page(&mut world, 1, 1));
-    assert_eq!(
-        outcome,
-        Outcome::Reachable { rows: Box::new([reached(2, b"kit"), reached(3, b"other")]), more: false }
-    );
+    assert_eq!(outcome, Outcome::Reachable { rows: Box::new([reached(2, b"kit"), reached(3, b"other")]), more: false });
 }
 
 #[test]

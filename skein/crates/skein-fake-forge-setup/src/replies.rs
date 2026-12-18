@@ -68,7 +68,10 @@ pub(crate) struct Peer<'a> {
 }
 impl Peer<'_> {
     /// The answer to `request` as `auth` makes it; Welcome's proof asks for the raw row.
-    #[expect(clippy::wildcard_enum_match_arm, reason = "setup sends a few of the dialect's requests; the rest are no route")]
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "setup sends a few of the dialect's requests; the rest are no route"
+    )]
     pub(crate) fn answer(&mut self, request: Request, auth: &Auth, welcome: bool) -> Reply {
         match request {
             Request::Conversion { code } => self.conversion(&code),
@@ -85,7 +88,10 @@ impl Peer<'_> {
         }
     }
 
-    #[expect(clippy::wildcard_enum_match_arm, reason = "setup sends a few of the dialect's requests; the rest are no route")]
+    #[expect(
+        clippy::wildcard_enum_match_arm,
+        reason = "setup sends a few of the dialect's requests; the rest are no route"
+    )]
     fn as_app(&mut self, app: u64, request: Request, welcome: bool) -> Reply {
         match request {
             Request::App => match self.domain.app(app) {

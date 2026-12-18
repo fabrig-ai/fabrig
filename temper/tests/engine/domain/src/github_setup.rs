@@ -192,7 +192,7 @@ fn facts(world: &World) -> Facts {
         };
         forges.insert(number, fact).expect("one fact per forge");
     }
-    Facts { open: true, figure: 4, forges }
+    Facts { open: true, advancing: true, figure: 4, forges }
 }
 
 /// Step the coordinator on each event, and on the events its requests bring, until none is left.
@@ -238,7 +238,7 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
             world.events.push_back(engine::Event::Forge(event));
         }
         Request::Setup { run, end } => world.events.push_back(engine::Event::Setup { run, end }),
-        Request::TokenRemoved { .. } | Request::Note(_) => {}
+        Request::TokenRemoved { .. } | Request::Note(_) | Request::Browser { .. } => {}
     }
 }
 

@@ -1,6 +1,10 @@
 //! A world to run plans in: a domain with Apps, a fake host and an owner answering from records.
 use crate::FakeHost;
-use skein_fake_forge_domain::{self as fake, api::{Checks, Setup}, apps};
+use skein_fake_forge_domain::{
+    self as fake,
+    api::{Checks, Setup},
+    apps,
+};
 use skein_forge_setup::{
     github::{given::Given, limits::Limits as Github},
     host::{self, Answer, Event, Forge, Kind, Need, Plan, Request, Transport},
@@ -119,7 +123,15 @@ impl World {
         let mut domain = fake::Domain::new(&config, 1);
         fake::enable(
             &mut domain,
-            apps::Limits { accounts: 4, apps: 4, installations: 6, listed: 4, news: 16, permissions: 16, name_bytes: 32 },
+            apps::Limits {
+                accounts: 4,
+                apps: 4,
+                installations: 6,
+                listed: 4,
+                news: 16,
+                permissions: 16,
+                name_bytes: 32,
+            },
         )
         .expect("apps");
         assert_eq!(fake::account(&mut domain, b"ai", true), Ok(1));
