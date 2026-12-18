@@ -34,11 +34,12 @@ read, proposed and applied, and a proposal card names it
 `template-goal N` (`temper-client-tools`' tables
 `forge_setting_commands_join_inventory_state_and_the_forges_value_in_text_and_json`
 and `forge_setting_commands_print_removed_and_unset_values_and_preserve_refusals`;
-`tests/client`'s `each_kind_through_ctl_proposed_shown_accepted_and_restored`).
+`tests/engine/kit`'s `a_policy_and_a_charter_the_owner_set_are_kept_and_a_restore_returns_them`).
 
 `testing.md`, section 2's joined story of a settings file of each kind proposed,
-shown, accepted and restored (`tests/client`'s `settings_tools.rs`,
-`each_kind_through_ctl_proposed_shown_accepted_and_restored`) runs
+shown, accepted and restored (its engine half in `tests/engine/kit`'s
+`a_policy_and_a_charter_the_owner_set_are_kept_and_a_restore_returns_them`,
+its ctl half in `temper-client-tools`' settings tests) runs
 through its restart: a project's rule 1 reset to the every-project
 default keeps its retained state (`../../protocol/configuration/settings-kinds.status.md`, 1 and `../../protocol/configuration/stock.status.md`
 ).

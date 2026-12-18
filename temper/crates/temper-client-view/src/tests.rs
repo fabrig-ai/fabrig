@@ -55,7 +55,9 @@ mod toast;
 mod told;
 mod views;
 mod welcome;
+mod welcome_check_layout;
 mod welcome_copy;
+mod welcome_settled;
 mod words;
 mod work;
 

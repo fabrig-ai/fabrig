@@ -24,6 +24,8 @@ pub mod proposal;
 pub mod provenance;
 pub mod providers;
 pub mod render;
+#[cfg(test)]
+mod settings_lists_tests;
 mod text;
 pub mod values;
 pub mod view;

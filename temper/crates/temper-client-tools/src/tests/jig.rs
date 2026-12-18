@@ -36,6 +36,7 @@ mod task_words;
 mod amend_controls;
 
 mod settings;
+mod settings_review_groups;
 
 mod task_settings;
 

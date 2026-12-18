@@ -14,3 +14,4 @@ mod public;
 mod question;
 mod status;
 mod views;
+mod welcome_address;

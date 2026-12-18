@@ -1533,6 +1533,34 @@ fn a_stock_chat_create_from_the_client_keeps_its_complete_offer() {
 }
 
 #[test]
+fn the_full_stock_policy_fits_settings_and_the_client_preset() {
+    let config = config();
+    let policy = config.core.defaults.policies.get(&1).expect("stock policy 1");
+    let count = u32::try_from(policy.policy.ceiling.delegation.kinds.len()).expect("stock executor count");
+    let document = core::reads::SettingDocument {
+        project: None,
+        overlay: None,
+        setting: s::Setting::Policy(1),
+        revision: 1,
+        value: Some(s::Value::Policy(Box::new(policy.clone()))),
+        application: None,
+        proposed: None,
+    };
+    // Host rendering restores this document through the neutral form's standard limits.
+    temper_engine_smith::settings_text(&core::SettingsAnswer::Setting(document.clone()), None, &[])
+        .expect("full stock policy fits the standard settings form");
+
+    let preset = temper_client_tools::limits::client().client;
+    let limits = jig_client_protocol_link::Limits::new(preset.domain, preset.exchanges).expect("client limits");
+    let wire = jig_protocol_engine_clients::translate::settings::setting_document(&document, &[], limits.wire())
+        .expect("full stock policy fits the client wire limits");
+    let restored = jig_client_protocol_link::translate::settings::restore_setting_document(&wire, &limits)
+        .expect("full stock policy fits the client preset");
+    let Some(jig_client::contract::SettingValue::Policy(restored)) = restored.value else { panic!("stock policy") };
+    assert_eq!(restored.ceiling.delegation.kinds.len(), count, "the stock delegation fits whole");
+}
+
+#[test]
 fn a_chat_is_offered_no_settings_tools() {
     let config = config();
     let policy = &config.core.defaults.policies.get(&1).expect("stock policy 1").policy;
@@ -2755,6 +2783,85 @@ fn project_area_owners_are_judged_from_the_core() {
                 key,
                 Box::new([s::Item { setting: s::Setting::Application { kind, scope: PROJECT, number: 1 }, edit }]),
             );
+        }
+    }
+}
+
+#[test]
+fn an_owner_can_change_and_reset_welcome_through_the_runs_named_tools() {
+    use serde_json::json;
+    for under_box in [true, false] {
+        let mut config = config();
+        config.under_box = under_box;
+        config.kinds_stock = temper_engine_service_stock::stock::with_welcome(config.kinds_stock, under_box);
+        let mut world = World::new(config);
+        let run = world.chat(ASK_TEMPLATE, world.owner, 20);
+        assert_eq!(world.driver.root.welcome(), under_box);
+        assert_eq!(
+            settings_value(&mut world.driver, &run, 1, json!({"setting":{"kind":"welcome"}})),
+            json!({"shown":under_box})
+        );
+        assert_eq!(see_value(&mut world.driver, &run, 2, "settings welcome"), json!({"shown":under_box}));
+        let items = json!([{"setting":{"kind":"welcome"},"set":{"shown":!under_box}}]);
+        let proposal = propose(&mut world.driver, &run, 3, 1, &items);
+        assert_eq!(world.driver.root.welcome(), under_box, "a proposal changes nothing");
+        let core::documents::ProposalAction::Settings { review: Some(review), .. } =
+            world.review(&run, proposal).action
+        else {
+            panic!("welcome review")
+        };
+        assert_eq!(review.items.get(0).unwrap().setting, s::Setting::Application { kind: 20, scope: 0, number: 1 });
+        world.decide(&run, proposal, 21, people::ProposalDecision::Accept, people::Running::Stays);
+        assert_eq!(world.head().number, 2);
+        assert_eq!(world.driver.root.welcome(), !under_box);
+        assert_eq!(see_value(&mut world.driver, &run, 4, "settings welcome"), json!({"shown":!under_box}));
+        let reset = json!([{"setting":{"kind":"welcome"},"edit":"reset"}]);
+        let proposal = propose(&mut world.driver, &run, 5, 2, &reset);
+        world.decide(&run, proposal, 22, people::ProposalDecision::Accept, people::Running::Stays);
+        assert_eq!(world.head().number, 3);
+        assert_eq!(world.driver.root.welcome(), under_box);
+        assert_eq!(
+            settings_value(&mut world.driver, &run, 6, json!({"setting":{"kind":"welcome"}})),
+            json!({"shown":under_box})
+        );
+
+        let setting = s::Setting::Application { kind: 20, scope: 0, number: 1 };
+        world.driver.send(Event::Party({
+            let change = Box::new(s::Change {
+                against: 3,
+                running: s::Running::Stays,
+                items: Box::new([s::Item { setting, edit: s::Edit::Set(s::Value::Application(Box::new([255]))) }]),
+            });
+            PartyInput::Act {
+                act: Box::new(jig_domain_contract::ops::Act::one(
+                    jig_domain_contract::ops::Actor::Party {
+                        reply: ReplyTo::new(Token::new(23)),
+                        sign_in: world.owner,
+                        key: [23; 16],
+                    },
+                    jig_domain_contract::requests::ApplicationScope::Deployment,
+                    jig_domain_contract::ops::Op::ChangeSettings {
+                        against: change.against,
+                        digest: [23; 32],
+                        projects: jig_domain_core::settings::application::projects(&change.items),
+                    },
+                )),
+                carrying: Some(jig_domain_core::Carrying::Settings(change)),
+                models: Box::new([]),
+                kinds: Box::new([]),
+            }
+        }));
+        world.driver.settle();
+        assert!(matches!(
+            world.reply(23),
+            people::Reply::Outcome(people::Outcome::Refused(people::Refused {
+                at: None,
+                why: people::Why::Refusal(people::Refusal::Judged { .. })
+            }))
+        ));
+        assert_eq!(world.head().number, 3, "a nondecoding value cannot be accepted");
+        for (key, edit) in [(24, s::Edit::Removed), (25, s::Edit::Reset)] {
+            world.change(world.head().number, key, Box::new([s::Item { setting, edit }]));
         }
     }
 }
