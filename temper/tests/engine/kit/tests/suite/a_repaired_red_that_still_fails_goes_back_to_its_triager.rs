@@ -1,5 +1,5 @@
 //! A red the triager sent to a repair goal comes back to it when the goal ends and a run still fails.
-//! A port of `red_findings.rs`'s `a_claimed_red_that_still_fails_goes_back_to_its_owner` and
+//! A port of `red_findings.rs`'s `a_claimed_red_that_still_fails_goes_back_to_its_owner` (deleted from the world) and
 //! `a_landed_goal_returns_its_red_after_the_next_judgment`.
 //!
 //! The port drops the claim a change makes by naming the finding, the words of the finding's `Back:` line and

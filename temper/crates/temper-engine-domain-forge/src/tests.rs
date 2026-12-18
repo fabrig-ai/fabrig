@@ -37,6 +37,7 @@ mod execution;
 mod findings;
 pub(crate) mod fixtures;
 mod flight;
+mod follow_acts;
 pub(crate) mod follow_check;
 mod follows_waits;
 mod goal_branch;

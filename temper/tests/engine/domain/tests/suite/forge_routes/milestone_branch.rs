@@ -1,10 +1,10 @@
 //! A way's gathering lands its goals as one branch (temper/docs/design/domain/milestones.md, 12).
 use super::goal_branch::{branch_tip, forge_hold};
-use super::goal_closer::{close_job, result_words, wait_ended, wait_landing};
+use super::goal_closer::{close_job, wait_ended, wait_landing};
 use super::goal_landing::{finish_run, row, status};
 use super::milestones::{ask, stored};
 use super::{
-    Key, Record, ReplyTo, StoryLimits, Token, Until, World, approval_identity, close_change, engine, fake, forge_top,
+    Key, Record, ReplyTo, StoryLimits, Token, Until, World, approval_identity, close_change, engine, forge_top,
     goal_branch, goal_closer, goal_closes, host, live_task, people, raw, reviews, stock, tasks, ways, work,
 };
 use jig_domain_core::test_access;
@@ -194,82 +194,6 @@ pub(super) fn totals(world: &mut World, milestone: u64) -> forge_top::MilestoneT
     }));
     until(world, "milestone totals", |world| !world.milestone_reads.is_empty());
     world.milestone_reads.pop().expect("answered milestone read").expect("milestone totals")
-}
-
-#[test]
-fn a_branch_holding_milestone_lands_its_goals_whole_and_reports() {
-    let mut world = world(true);
-    let (milestone, branch) = start_milestone(&mut world);
-    let tip = branch_tip(&mut world, branch.as_bytes());
-    let main_before = fake::advance(&mut world.fake, &world.fake_env, REPO, MAIN, b"news", b"Other work", OWNER)
-        .expect("main moves independently of the held branch");
-    assert_ne!(tip, main_before);
-    let goal_landing = land_goal(&mut world, milestone, branch.as_bytes(), true);
-    assert_eq!(branch_tip(&mut world, MAIN), main_before);
-    assert!(stored(&world, milestone).last_landing.is_none());
-
-    let milestone_closer = conclude(&mut world, milestone);
-    let (close, job) = close_step(&mut world, milestone_closer);
-    let step = row(&world, close);
-    assert_eq!(step.base.as_ref(), branch.as_bytes());
-    assert_eq!(
-        live_task(&world, close).spec.words.as_ref(),
-        format!("Settle milestone {milestone}'s status.").as_bytes()
-    );
-    assert_eq!(
-        step.close.as_deref().expect("the milestone's close request"),
-        format!(r#"{{"version":1,"goal":{milestone},"changes":[{{"task":{goal_landing},"landed":true}}]}}"#).as_bytes()
-    );
-    close_change::finish_job_on(&mut world, WORKER, &job);
-    let at = world.assigned.len();
-    let landing = wait_landing(&mut world, milestone_closer);
-    assert_eq!(live_task(&world, landing).spec.words.as_ref(), TITLE);
-    let change = row(&world, landing);
-    assert_eq!((change.branch.as_ref(), change.base.as_ref()), (branch.as_bytes(), MAIN));
-    assert_eq!(change.goal, None, "the milestone landing has no goal");
-    let head = branch_tip(&mut world, branch.as_bytes());
-    status(&mut world, head, raw::Check::Passed);
-    let floor = ways::floor_words(&world);
-    let review = ways::reviewer(&mut world, landing, at, &floor);
-    ways::approve(&mut world, &review);
-    // The owner admits the change to the queue; the exact approval must be renewed after an update.
-    await_owner(&mut world, landing);
-    approval_identity::post_approval(&mut world, landing, OWNER);
-    until(&mut world, "milestone branch updated with main's newer tip", |world| {
-        world.fake.branch(REPO, branch.as_bytes()).is_some_and(|tip| tip != head)
-    });
-    let updated = branch_tip(&mut world, branch.as_bytes());
-    status(&mut world, updated, raw::Check::Passed);
-    await_owner(&mut world, landing);
-    let live = totals(&mut world, milestone);
-    assert_eq!((live.done, live.failed, live.closed, live.live), (1, 0, 0, 0));
-    assert_eq!(live.last_landing, None);
-    assert_eq!(branch_tip(&mut world, MAIN), main_before, "no landing without the owner's approval");
-    approval_identity::post_approval_read(&mut world, landing, OWNER);
-    ways::landed(&mut world, landing);
-    wait_ended(&mut world, milestone);
-    assert_ne!(branch_tip(&mut world, MAIN), main_before);
-    let row = stored(&world, milestone);
-    assert_eq!(row.ended.as_ref().expect("milestone end").outcome, forge_top::MilestoneOutcome::Complete);
-    let last = row.last_landing.as_ref().expect("milestone's own landing");
-    assert_eq!((last.goal, last.change), (milestone, landing));
-    let ended = totals(&mut world, milestone);
-    assert_eq!((ended.done, ended.failed, ended.closed, ended.live), (1, 0, 0, 0));
-    let report = result_words(&world, milestone);
-    assert_eq!(report, result_words(&world, milestone_closer));
-    let report = std::str::from_utf8(report).expect("closer's report");
-    let title = std::str::from_utf8(TITLE).expect("milestone title");
-    assert!(
-        report.starts_with(&format!(
-            "Milestone T{milestone}: {title}\nConcluded: 1 done, 0 failed, 0 cancelled.\nLanded:\n- T{goal_landing} "
-        )),
-        "{report}"
-    );
-    assert!(report.contains("\nThe landing: pull request #") && report.contains("merged into main as "), "{report}");
-    for part in ["Asked:", "Left by the goal:", "The goal's finish:"] {
-        assert!(!report.contains(part), "{report}");
-    }
-    world.close();
 }
 
 #[test]

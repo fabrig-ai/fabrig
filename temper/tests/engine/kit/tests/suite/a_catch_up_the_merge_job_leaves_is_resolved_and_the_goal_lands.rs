@@ -1,5 +1,7 @@
 //! A catch-up whose merge job leaves a conflict goes to a resolution run, and the goal lands.
-//! A port of `catch_up.rs`'s `a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution`.
+//! A port of `catch_up.rs`'s `a_catch_up_the_merge_job_cannot_settle_goes_to_a_resolution` and `squash_in.rs`'s
+//! `a_conflicting_catch_up_resolves_then_lands_merged_on_the_goals_turn` (deleted from the world; the turn's merge
+//! parents stay with the world's `a_clean_catch_up_lands_merged_on_the_goals_turn`).
 //!
 //! The port drops the job's words as the resolution's spec and its checkout's merge start. It keeps what a person sees: main and the goal each add a file, the
 //! catch-up is a delegate of the goal, a run of its own resolves what the job left, and the goal ends done

@@ -41,6 +41,12 @@ pub enum Act {
     Wait,
     /// An implementer ends with its change but has pushed no head for the change to use.
     NoPush,
+    /// An implementer pushes its head, reports it checked and parks, as a producer that has more to do does: a
+    /// change waiting for this one starts from the head. It finishes, as by default, when it is told to go on.
+    PushChecked,
+    /// The run of a change that started early from its dependency's head cannot take that head: it conflicts with
+    /// the change's base. Only for `Who::Task(change)` of a change waiting for another.
+    Conflicted,
     /// The run ends failed, in these words.
     Fail(&'static str),
     /// An implementer pushes its head, as it does by default, and then ends failed, in these words.
@@ -69,6 +75,13 @@ pub enum Act {
     Escalate { findings: &'static [&'static str], question: &'static str, choices: &'static [&'static str] },
     /// The standing triager names a repair of these findings on the person's answer to its last question.
     RepairAnswered(&'static [&'static str]),
+    /// A standing role's run starts work by its `start` tool, in this way or its first granted way, and parks
+    /// (`D::called`).
+    Start { way: Option<&'static str>, words: &'static str },
+    /// A standing role's run proposes a goal in this way by its `goal` tool, and parks (`D::called`).
+    Propose { way: &'static str, words: &'static str },
+    /// A standing role's run answers the questions it heard, in these words, and parks.
+    Answer(&'static str),
     /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
     Return { finding: u32, why: &'static str },
 }
@@ -164,7 +177,7 @@ impl D {
         let heard = run.messages.iter().any(|word| word.kind == tasks::MessageKind::Question);
         let at = self.script.iter().position(|(who, act)| {
             // A decision is for the run that heard a question; the runs before it have nothing to decide.
-            (heard || !matches!(act, Act::Decide { .. }))
+            (heard || !matches!(act, Act::Decide { .. } | Act::Answer(_)))
                 && !matches!(act, Act::Leave)
                 && match who {
                     Who::Task(task) => self.within(run.task, *task),
@@ -179,7 +192,7 @@ impl D {
             Act::Decide { kind, question, options } => self.decide(run, name == b"chat", kind, question, options),
             Act::Deliver(files) if !matches!(run.requester, tasks::Party::Task(_)) => {
                 // A chat's run keeps the files for its offer and reports as it does by default.
-                self.chat_files(run.task, files);
+                self.chat_edits(run.task, &files);
                 self.finish(run, tasks::TaskResult::Report { raised: Box::new([]), words: b"Done".as_slice().into() });
             }
             Act::Offer { way, title } => self.offer(run, way, title),
@@ -204,6 +217,8 @@ impl D {
             ),
             Act::Wait => {}
             Act::NoPush => self.finish_with_change(run),
+            Act::PushChecked => self.push_checked(run),
+            Act::Conflicted => self.conflicted(run),
             Act::Fail(reason) => self.finish(run, tasks::TaskResult::Failure { reason: reason.as_bytes().into() }),
             Act::FailAfterPush(reason) => {
                 self.push_files(run);
@@ -231,6 +246,9 @@ impl D {
                 }
             }
             Act::Return { finding, why } => self.name_return(run, finding, why),
+            Act::Answer(words) => self.answer_heard(run, words),
+            Act::Start { way, words } => self.call_start(run, way, words),
+            Act::Propose { way, words } => self.call_propose(run, way, words),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }
         true
@@ -358,8 +376,8 @@ impl D {
         self.needs_in(HOME)
     }
 
-    /// What Needs you shows for the project `project`.
-    pub fn needs_in(&mut self, project: u32) -> Vec<Need> {
+    /// What Needs you shows for one project.
+    pub(crate) fn needs_in(&mut self, project: u32) -> Vec<Need> {
         let page = self.world.party_read(Read::Inbox {
             group: Group::Needs,
             filter: Filter { project: Some(project), goal: None },

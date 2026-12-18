@@ -69,6 +69,13 @@ impl D {
         }
     }
 
+    /// The instructions of the charters the runs matching `who` act by, in order: what the charter's file says.
+    #[must_use]
+    pub fn instructed(&self, who: Who) -> Vec<Box<[u8]>> {
+        let runs = self.world.assigned[..self.agents.runs].iter();
+        runs.filter(|run| self.is_for(run, who)).map(|run| run.run.policy.instructions.clone()).collect()
+    }
+
     /// The words the runs matching `who` were handed, in order: for each run its brief's text, the messages it
     /// was offered with, then the messages that reached it live and are still unread.
     #[must_use]

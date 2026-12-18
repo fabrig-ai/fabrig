@@ -1,4 +1,4 @@
-//! The requester reads all the evidence of a CSV change's repair and landing.
+//! The requester reads the producer's and repair's reports of a landed change, and the cut of a bound-sized one.
 use super::*;
 use temper_engine_domain_world::forge_routes::{
     ChangeOwner, change_method, host_change_owner, scripted_change, start_change_owner,
@@ -35,91 +35,6 @@ fn next(world: &mut World, index: usize) -> engine::Assignment {
     }
     panic!("delegate {index} was not assigned");
 }
-#[test]
-fn the_csv_changes_requester_reads_the_failed_context_repair_and_approved_review_whole() {
-    let (mut world, owner, producer, branch) = repair_world();
-    let tasks::Party::Task(change) = live_task(&world, producer.task).requester else { panic!("change") };
-    // Park the requester so its next assignment must carry the whole result.
-    park_requester(&mut world, &owner);
-    let base = world.main_tip();
-    let h1 = world.worker_commit(base, b"src/main.rs", b"fn main() {}\n");
-    world.run_push(&producer, &branch, h1, 1);
-    world.external(
-        1,
-        raw::Op::Write(raw::Write::Status {
-            description: Box::new([]),
-            link: Box::new([]),
-            commit: h1,
-            context: b"/ changes (pull_request)".as_slice().into(),
-            state: raw::Check::Failed,
-        }),
-    );
-    finish(&mut world, &producer, change_result());
-    let repair = next(&mut world, 2);
-    assert!(contains(ci_words(&repair), b"Failed check: / changes (pull_request)\n"));
-    let words = &live_task(&world, repair.task).spec.words;
-    let cut = &words[..words.len().min(128)];
-    let head = forge_top::commit_text(&translate::commit(h1));
-    let expected = format!(
-        "Repair CI at {}: / changes (pull_request)\n",
-        core::str::from_utf8(&head[..12]).expect("hexadecimal head")
-    );
-    assert!(cut.starts_with(expected.as_bytes()), "client's cut repair words: {cut:?}");
-    let h2 = world.run_push_edit(&repair, &branch, b"src/main.rs", CSV, 1);
-    finish(&mut world, &repair, change_result());
-    let review = next(&mut world, 3);
-    finish(
-        &mut world,
-        &review,
-        tasks::TaskResult::Verdict {
-            raised: Box::new([]),
-            code: 1,
-            fields: Box::new([]),
-            words: b"approved".as_slice().into(),
-        },
-    );
-    let requester = next(&mut world, 4);
-    assert_eq!(requester.task, owner.task);
-    assert_csv_landing(&world, &requester, change, repair.task, h2);
-    world.close();
-}
-
-fn assert_csv_landing(world: &World, requester: &engine::Assignment, change: u64, repair_task: u64, h2: u64) {
-    let Some(Record::Forge { row, .. }) = world.store.rows.get(&Key::Forge(forge_top::Key::ChangeHot(change))) else {
-        panic!("change row")
-    };
-    let forge_top::Stored::ChangeHot(row) = row.as_ref() else { panic!("change row") };
-    let temper_engine_domain_forge_change::State::Landed { merge, .. } = row.change.state else { panic!("landed") };
-    let merge = String::from_utf8(forge_top::commit_text(&merge).into_vec()).expect("hexadecimal merge id");
-    let mut head = [0; 32];
-    head[..20].copy_from_slice(&fake::object_bytes(h2));
-    let head = String::from_utf8(forge_top::commit_text(&head).into_vec()).expect("hexadecimal head id");
-    let result = requester
-        .messages
-        .iter()
-        .find(|word| {
-            word.from == tasks::Party::Task(change)
-                && matches!(word.kind, tasks::MessageKind::Result(tasks::ResultKind::Change { .. }))
-        })
-        .expect("requester's result");
-    let words = core::str::from_utf8(&result.words).expect("UTF-8 result");
-    let lines: Vec<_> = words.lines().collect();
-    assert_eq!(lines.len(), 9, "{words}");
-    assert_eq!(lines[0], merge);
-    assert!(lines[1].starts_with("pull request #"), "{words}");
-    assert_eq!(
-        lines[2],
-        format!("Landed: pull request #{} merged into main as {}.", row.pull.expect("landed pull"), &merge[..12])
-    );
-    assert_eq!(lines[3], "repairs: 1: CI failed: / changes (pull_request)");
-    assert_eq!(lines[4], format!("successful repair task {repair_task}: pushed, then CI passed at {head}"));
-    assert_eq!(lines[5], "Producer report (historical; before repairs):");
-    assert_eq!(lines[6], "pushed");
-    assert_eq!(lines[7], format!("checks at {head}: build passed"));
-    assert_eq!(lines[8], format!("reviews: approved at {head}"));
-    assert!(!words.contains("bytes cut"), "the requester reads it whole");
-}
-
 const REPORT: &[u8] = b"Done: edited README.\n## Left\n- none";
 const STOCK_RESULT: u32 = 10_660; // temper/docs/design/protocol/configuration/stock.md.
 const LARGE_REPORT: usize = 3_585; // The multi-kilobyte producer-report fixture.

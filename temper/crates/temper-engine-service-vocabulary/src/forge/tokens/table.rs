@@ -53,7 +53,10 @@ impl Forge {
                     token: entry.token.clone(),
                 })
                 .expect("bounded entries");
-            expires = Some(expires.map_or(entry.expires, |previous| entry.expires.min(previous)));
+            expires = Some(match expires {
+                Some(previous) => entry.expires.min(previous),
+                None => entry.expires,
+            });
         }
         Fold { entries, expires }
     }
