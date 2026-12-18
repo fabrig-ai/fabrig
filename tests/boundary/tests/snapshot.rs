@@ -1,4 +1,4 @@
-//! Fixtures for one tree's reads (tools/repository-step/design.md, 2.1).
+//! Fixtures for one tree's reads.
 
 use fabrig_boundary::snapshot::{Snapshot, Stored};
 use skein_scratch::Scratch;

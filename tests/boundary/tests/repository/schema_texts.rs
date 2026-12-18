@@ -1,4 +1,4 @@
-//! The repository step's `schema_texts` checks (tools/repository-step/design.md, 2).
+//! The repository step's `schema_texts` checks.
 
 use fabrig_boundary::schema_texts::findings;
 

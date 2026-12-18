@@ -1,4 +1,4 @@
-//! Every test binary's layer, by rule or by table (tools/tiers/layers.md, 7).
+//! Every test binary's layer, by rule or by table.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -10,7 +10,7 @@ const NON_REPLAYING_LAYERS: [&str; 2] = ["real-loop", "end-to-end"];
 const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "cdylib", "dylib", "staticlib", "proc-macro"];
 type Binaries = BTreeMap<String, (Option<String>, bool)>;
 
-/// The gate's list of inputs and their path readers (tools/pre-pr/design.md, 3).
+/// The gate's list of inputs and their path readers.
 pub const READ_BY_TESTS: &str = ".config/gate/read-by-tests.txt";
 
 fn binary_id(package: &str, target: &Target) -> Result<(String, bool), String> {
@@ -99,7 +99,7 @@ fn layer_names<'a>(table: &'a toml::Table, findings: &mut Vec<String>) -> BTreeS
     names
 }
 
-/// The binaries the slow tiers own by name, which a real pair names but its clause leaves out (section 9.2).
+/// The binaries the slow tiers own by name, which a real pair names but its clause leaves out.
 fn another_tiers(id: &str) -> bool {
     let name = id.split_once("::").map_or("", |(_, name)| name);
     ["browser_", "conformance_", "recorded_"].iter().any(|prefix| name.starts_with(prefix))
@@ -130,7 +130,7 @@ fn real_packages(name: &str, lines: &BTreeSet<&str>, packages: &toml::Table, fin
 }
 
 /// Each pair's prerequisite binaries in the order the tier runner requires, sorted and unique by package then
-/// binary (tools/tiers/design.md, 2.1), so a list the runner would refuse reddens the gate, not after landing.
+/// binary, so a list the runner would refuse reddens the gate, not after landing.
 fn binary_lists(packages: &toml::Table, findings: &mut Vec<String>) {
     let Some(lists) = packages.get("binaries").and_then(toml::Value::as_table) else { return };
     for (pair, list) in lists {

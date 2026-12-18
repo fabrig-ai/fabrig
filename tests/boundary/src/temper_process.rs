@@ -1,4 +1,4 @@
-//! Temper's process and file lock boundary (tools/repository-step/design.md, 3).
+//! Temper's process and file lock boundary.
 
 use std::path::Path;
 

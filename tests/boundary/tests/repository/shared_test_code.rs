@@ -1,4 +1,4 @@
-//! The repository step's `shared_test_code` checks (tools/repository-step/design.md, 2).
+//! The repository step's `shared_test_code` checks.
 
 use fabrig_boundary::packages;
 use fabrig_boundary::shared_test_code::{Exception, covers, findings, measure};
@@ -8,17 +8,17 @@ const EXCEPTIONS: &[Exception] = &[
     Exception {
         package: "jig-protocol-worker-wire",
         path: "jig/crates/jig-protocol-worker-wire/src/tests/layout_samples.rs",
-        until: "the library's tests that use the samples move into a suite, or only one copy is kept (tools/crates/design.md, 3.2)",
+        until: "the library's tests that use the samples move into a suite, or only one copy is kept",
     },
     Exception {
         package: "temper-client-shell-terminal",
         path: "temper/crates/temper-client-shell-terminal/tests/support/world.rs",
-        until: "its area, when it next works on its library's tests (tools/crates/design.md, 3.2)",
+        until: "its area, when it next works on its library's tests",
     },
     Exception {
         package: "temper-engine-domain-ways",
         path: "temper/crates/temper-engine-domain-ways/src/tests/invariants.rs",
-        until: "its area, when it next works on its library's tests (tools/crates/design.md, 3.2)",
+        until: "its area, when it next works on its library's tests",
     },
 ];
 

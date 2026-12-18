@@ -1,4 +1,4 @@
-//! Hearth's decoder sweep inventory and its rules (tools/repository-step/design.md, 3).
+//! Hearth's decoder sweep inventory and its rules.
 
 use std::{collections::BTreeSet, io, path::Path};
 

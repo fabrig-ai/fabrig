@@ -1,4 +1,4 @@
-"""Focused fixtures and fake tools for tools/crates/design.md, 4."""
+"""Focused fixtures and fake tools for the crate figure."""
 import contextlib
 import importlib.util
 import json

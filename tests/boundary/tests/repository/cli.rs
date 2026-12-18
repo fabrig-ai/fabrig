@@ -1,6 +1,6 @@
 //! The command line's layout, main.rs's size and no features
 //! (skein/docs/foundation/cli.md, 2, 3 and 9, checks 1 to 3), and the gate
-//! on jig's core access (tools/repository-step/design.md, 3).
+//! on jig's core access.
 //! A binary is its own package at <tree>/bin/<name>/main.rs, with no
 //! library or other binary, and its source is at most 30 lines, unless
 //! excepted. No member has a feature form. External crates choose features

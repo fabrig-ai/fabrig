@@ -1,5 +1,4 @@
-//! Generated records hold no tests, and codec libraries build no test target
-//! (tools/crates/design.md, 2.2, 2.4 and 3.4).
+//! Generated records hold no tests, and codec libraries build no test target.
 //! Exceptions name one record file or the library target, never source-reading
 //! failures. An exception that covers no finding fails the check too.
 

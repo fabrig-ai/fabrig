@@ -1,4 +1,4 @@
-//! Scratch workspaces for the outside-reads guard (tools/repository-step/design.md, 4).
+//! Scratch workspaces for the outside-reads guard.
 
 use std::{fs, path::Path};
 

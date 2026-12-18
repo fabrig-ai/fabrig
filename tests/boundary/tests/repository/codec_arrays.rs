@@ -1,4 +1,4 @@
-//! The repository step's `codec_arrays` checks (tools/repository-step/design.md, 2).
+//! The repository step's `codec_arrays` checks.
 
 use fabrig_boundary::codec_arrays::findings;
 

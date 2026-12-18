@@ -1,4 +1,4 @@
-//! The repository step's smith design checks (tools/repository-step/design.md, 3).
+//! The repository step's smith design checks.
 
 use fabrig_boundary::smith;
 

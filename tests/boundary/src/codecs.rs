@@ -1,11 +1,11 @@
-//! Codec crate dependencies and one version per family (tools/crates/design.md, 2.2 and 3.2).
+//! Codec crate dependencies and one version per family.
 //! Cargo metadata selects workspace packages and their normal dependencies under
 //! every target. Packages holding generated records depend on no workspace crate
 //! but skein-lib, skein-codec and the recorded allowances. Glue alone is free.
 //! Allowances and exceptions only shrink: unmatched entries fail the check too.
 //! Metadata, generated or schema directories the check cannot read always fail it.
 //! Schema files directly under `schema/` must name their family and version.
-//! The workspace graph also checks the box's dependencies (tools/repository-step/design.md, 3).
+//! The workspace graph also checks the box's dependencies.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -154,7 +154,7 @@ fn versioned_module(path: &Path) -> bool {
     version.is_some_and(|version| !version.is_empty() && version.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
-/// Current texts, including split texts (tools/crates/design.md, 3.2).
+/// Current texts, including split texts.
 fn text_family(path: &Path) -> Option<(&str, u32)> {
     let stem = path.file_name()?.to_str()?.strip_suffix(".schema")?;
     for (index, _) in stem.match_indices("-v") {

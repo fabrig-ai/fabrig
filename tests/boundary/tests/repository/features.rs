@@ -1,4 +1,4 @@
-//! External entries carry their resolved feature union (tools/crates/design.md, 3.3).
+//! External entries carry their resolved feature union.
 //! Each of the three fixed contexts includes dev-dependencies and every occurrence,
 //! including the host's build scripts and procedural macros. Members inherit one
 //! request per entry; rustls's two entries are named only on their platforms.

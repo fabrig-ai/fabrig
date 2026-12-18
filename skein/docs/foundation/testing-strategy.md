@@ -663,7 +663,7 @@ prevents sharing a test executable between worktrees or machines. A library that
 finds its files from its tree's root, since the running package is
 theirs. A library that another repository's tests use keeps its
 compile-time path, named with this reason among the repository step's
-exceptions (`tools/repository-step/design.md`, 3): at run time it could
+exceptions (`tools/repository-step/README.md`): at run time it could
 not find its own checkout, and cargo's checkout of the pinned revision
 has the same path in every worktree.
 

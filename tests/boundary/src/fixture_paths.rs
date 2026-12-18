@@ -1,4 +1,4 @@
-//! Code finds its paths when it runs (tools/repository-step/design.md, 3).
+//! Code finds its paths when it runs.
 //! Codec golden bytes stay with every (skein's data/codec/golden.md, 1).
 
 use std::{

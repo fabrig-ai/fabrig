@@ -1,4 +1,4 @@
-//! The repository step's codecs checks (tools/repository-step/design.md, 2).
+//! The repository step's codecs checks.
 
 use fabrig_boundary::codecs::{Allowance, Exception, Package, VersionAllowance, findings, packages, version_findings};
 

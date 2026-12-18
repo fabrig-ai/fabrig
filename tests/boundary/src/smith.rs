@@ -1,4 +1,4 @@
-//! Authored benchmark guards resolve in smith's design (tools/repository-step/design.md, 3).
+//! Authored benchmark guards resolve in smith's design.
 
 use std::io;
 use std::path::{Component, Path};

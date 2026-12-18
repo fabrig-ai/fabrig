@@ -1,4 +1,4 @@
-//! Shared metadata and module-tree readers (tools/crates/design.md, 2.1 and 3).
+//! Shared metadata and module-tree readers.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
@@ -54,7 +54,7 @@ pub fn gate_landing_base() -> Option<String> {
     Some(commit)
 }
 
-/// One Cargo target, including whether Cargo builds its test binary (section 2.4).
+/// One Cargo target, including whether Cargo builds its test binary.
 #[derive(Debug)]
 pub struct Target {
     pub name: String,
@@ -398,7 +398,7 @@ pub fn may_have_counted_arrays(source: &str) -> bool {
 }
 
 /// A record module's family stem, distinguished from glue by the generator's
-/// header (tools/crates/design.md, 2.2). Non-Rust files and directories are not records.
+/// header. Non-Rust files and directories are not records.
 ///
 /// # Errors
 /// Returns an error when a Rust file's metadata or source cannot be read.
@@ -424,7 +424,7 @@ pub fn record_source<'a>(snapshot: &'a Snapshot, path: &Path) -> Result<Option<&
 }
 
 /// Whether generated record code holds `cfg(test)` or `#[test]` outside
-/// comments and literals (tools/crates/design.md, 3.4). Whitespace and comments
+/// comments and literals. Whitespace and comments
 /// between the tokens do not change the finding.
 #[must_use]
 pub fn has_test_code(source: &str) -> bool {
@@ -607,7 +607,7 @@ pub struct Tree {
     pub failures: Vec<String>,
 }
 
-/// Read a target's sources by tools/crates/design.md, 2.1, including test modules.
+/// Read a target's sources, including test modules.
 /// Unreadable sources and unsupported includes are recorded in `Tree::failures`.
 #[must_use]
 pub fn module_tree(snapshot: &Snapshot, package: &Path, root: &Path) -> Tree {
@@ -620,7 +620,7 @@ struct Scan {
     failures: Vec<String>,
 }
 
-/// One run's module-tree reader (tools/crates/design.md, 3). The snapshot
+/// One run's module-tree reader. The snapshot
 /// keeps the texts; this reader shares scans by file, root role and package.
 /// Read failures remain findings in every tree that reaches the file.
 pub struct Trees<'a> {
@@ -658,7 +658,7 @@ impl<'a> Trees<'a> {
         })
     }
 
-    /// Read one target's tree by section 2.1, sharing reads and scans with the run.
+    /// Read one target's tree, sharing reads and scans with the run.
     /// Unreadable sources and unsupported includes are recorded in `Tree::failures`.
     #[must_use]
     pub fn tree(&mut self, package: &Path, root: &Path) -> Tree {

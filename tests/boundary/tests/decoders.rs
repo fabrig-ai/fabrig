@@ -1,4 +1,4 @@
-//! Scratch hearth trees checked against small decoder inventories (tools/repository-step/design.md, 3).
+//! Scratch hearth trees checked against small decoder inventories.
 
 use fabrig_boundary::decoders::{
     Row, every_decoder_has_a_seeded_sweep_that_exists, every_fuzzy_file_is_a_row_or_a_domain_reference,

@@ -1,4 +1,4 @@
-//! The snapshot shared by the repository step's rules (tools/repository-step/design.md, 2.1).
+//! The snapshot shared by the repository step's rules.
 
 use fabrig_boundary::snapshot::Snapshot;
 use std::sync::OnceLock;
@@ -9,7 +9,7 @@ pub(crate) fn snapshot() -> &'static Snapshot {
     SNAPSHOT.get_or_init(|| Snapshot::tracked(&skein_scratch::paths::workspace()).unwrap_or_else(|why| panic!("{why}")))
 }
 
-/// The scan cache shared by the tree rules (tools/repository-step/design.md, 2.2).
+/// The scan cache shared by the tree rules.
 pub(crate) fn trees() -> std::sync::MutexGuard<'static, fabrig_boundary::Trees<'static>> {
     use fabrig_boundary::Trees;
     use std::sync::Mutex;

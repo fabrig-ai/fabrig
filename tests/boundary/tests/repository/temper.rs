@@ -1,4 +1,4 @@
-//! The repository step's temper checks (tools/repository-step/design.md, 2).
+//! The repository step's temper checks.
 
 use std::path::{Path, PathBuf};
 
