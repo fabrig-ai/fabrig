@@ -55,6 +55,14 @@ pub enum Act {
     Offer { way: &'static str, title: &'static str },
     /// The standing triager names a repair of these findings, by their numbers ("1", "2"), and parks.
     Repair(&'static [&'static str]),
+    /// The standing triager tries to name a repair of these findings and takes the answer, whichever it is: the
+    /// goal made or the refusal's words (`D::repairs_named`).
+    TryRepair(&'static [&'static str]),
+    /// The standing triager asks its person about these findings, by their numbers: the question, and the choices
+    /// with the recommended first, whose first starts a repair. It parks until the answer.
+    Escalate { findings: &'static [&'static str], question: &'static str, choices: &'static [&'static str] },
+    /// The standing triager names a repair of these findings on the person's answer to its last question.
+    RepairAnswered(&'static [&'static str]),
     /// A goal's run hands the finding routed to it back to its owner, in these words, and parks.
     Return { finding: u32, why: &'static str },
 }
@@ -198,7 +206,22 @@ impl D {
             Act::NoChange(words) => {
                 self.finish(run, tasks::TaskResult::NoChange { raised: Box::new([]), words: words.as_bytes().into() });
             }
-            Act::Repair(ids) => self.name_repair(run, ids),
+            Act::Repair(ids) => {
+                if let Err(why) = self.name_repair(run, ids, None) {
+                    panic!("the repair was refused: {why}");
+                }
+            }
+            Act::TryRepair(ids) => {
+                let named = self.name_repair(run, ids, None);
+                self.named.push(named);
+            }
+            Act::Escalate { findings, question, choices } => self.escalate(run, findings, question, choices),
+            Act::RepairAnswered(ids) => {
+                let asked = self.escalated.last().copied().expect("the triager asked its person first");
+                if let Err(why) = self.name_repair(run, ids, Some(asked)) {
+                    panic!("the repair was refused: {why}");
+                }
+            }
             Act::Return { finding, why } => self.name_return(run, finding, why),
             Act::Leave => unreachable!("a merge job's act is never taken by a run"),
         }

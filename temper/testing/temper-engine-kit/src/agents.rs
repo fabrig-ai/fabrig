@@ -147,13 +147,23 @@ impl D {
                 self.report_goal(run);
                 return;
             }
+            // A goal asked to repair findings names them in each change, as the words it was given say.
+            let mut claims = String::new();
+            for line in String::from_utf8_lossy(&live(&self.world, run.task).spec.words).lines() {
+                if line.starts_with("Fixes-finding: ") {
+                    claims.push('\n');
+                    claims.push_str(line);
+                }
+            }
             let batch = files
                 .iter()
                 .map(|(path, _)| {
-                    let mut call = engine::ChangeCall::words(
-                        format!("Add {}", String::from_utf8_lossy(path)).into_bytes().into_boxed_slice(),
-                        None,
-                    );
+                    let words = if claims.is_empty() {
+                        format!("Add {}", String::from_utf8_lossy(path))
+                    } else {
+                        format!("Add {}\n{claims}", String::from_utf8_lossy(path))
+                    };
+                    let mut call = engine::ChangeCall::words(words.into_bytes().into_boxed_slice(), None);
                     call.recipe = Some(b"change".as_slice().into());
                     engine::StartCall { call, advisor: None, agree: None, wake_mark: false }
                 })

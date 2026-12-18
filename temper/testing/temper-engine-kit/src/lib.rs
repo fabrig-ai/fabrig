@@ -118,6 +118,10 @@ pub struct D {
     reports: BTreeMap<u64, String>,
     /// The file a goal's repair commits when a held task escalates to it.
     repairs: BTreeMap<u64, (String, String, bool)>,
+    /// What the triager's tries at a repair were answered, in order: the goal made, or the refusal's words.
+    named: Vec<Result<u64, String>>,
+    /// The person tasks the triager's questions made, in order.
+    escalated: Vec<u64>,
     /// The plan documents goals save before they start their changes, as (name, text).
     plans: BTreeMap<u64, (String, String)>,
 }
@@ -295,6 +299,8 @@ impl D {
             refusals: Vec::new(),
             reports: BTreeMap::new(),
             repairs: BTreeMap::new(),
+            named: Vec::new(),
+            escalated: Vec::new(),
             plans: BTreeMap::new(),
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));

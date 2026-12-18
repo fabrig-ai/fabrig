@@ -206,28 +206,121 @@ impl D {
         self.park(run);
     }
 
+    /// The owner names a repair of these findings by the stock way `way` ("goal"), in these words, as the
+    /// findings page offers it: the goal it made, whose change commits `failures` empty.
+    pub fn repair_findings(&mut self, numbers: &[u32], words: &str, way: &str) -> u64 {
+        let (first, more) = numbers.split_first().expect("a repair names a finding");
+        let key = self.next_key();
+        let before = self.world.finding_triages.len();
+        self.world.send(engine::Event::Party(engine::PartyInput::Application {
+            reply_to: ReplyTo::new(Token::new(u64::from(key))),
+            sign_in: self.world.signed_in.expect("deployment owner signed in"),
+            scope: ApplicationScope::Project(HOME),
+            key: [key; 16],
+            digest: [key; 32],
+            carried: None,
+            request: engine::Application::TriageFinding(forge::TriageFinding {
+                project: HOME,
+                number: *first,
+                act: forge::Triage::Repair(forge::RepairAct {
+                    more: more.into(),
+                    words: words.as_bytes().into(),
+                    way: Some(way.as_bytes().into()),
+                    answered: None,
+                }),
+            }),
+        }));
+        // The goal's files are set before its agents act, as the triager's repair does.
+        for _ in 0..TICKS {
+            if self.world.finding_triages.len() > before {
+                break;
+            }
+            self.world.tick();
+        }
+        let Some(forge::TriageFindingAnswer::Repaired(goal)) = self.world.finding_triages.get(before) else {
+            panic!("the repair was not made: {:?}", self.world.finding_triages.get(before..));
+        };
+        let goal = *goal;
+        self.files.insert(goal, vec![(b"failures".as_slice().into(), crate::tiers::PASSING.as_bytes().into())]);
+        self.run_until_quiet();
+        goal
+    }
+
+    /// What the triager's tries at a repair (`Act::TryRepair`) were answered, in order: the goal made, or the
+    /// words that refused it.
+    #[must_use]
+    pub fn repairs_named(&self) -> &[Result<u64, String>] {
+        &self.named
+    }
+
     /// The triager's run names a repair of these findings by its tool, and parks: one goal, funded by the
     /// triager's budget, whose change commits `failures` empty, as a repair does (a test says otherwise with
-    /// `Act::Deliver` for `Who::Charter("implementer")`).
-    pub(crate) fn name_repair(&mut self, run: &engine::Assignment, ids: &[&str]) {
-        let numbers: Vec<u32> = ids.iter().map(|id| id.parse().expect("a finding's number")).collect();
-        let (first, more) = numbers.split_first().expect("a repair names a finding");
+    /// `Act::Deliver` for `Who::Charter("implementer")`). The goal, or the words that refused it.
+    pub(crate) fn name_repair(
+        &mut self,
+        run: &engine::Assignment,
+        ids: &[&str],
+        answered: Option<u64>,
+    ) -> Result<u64, String> {
+        let (first, more) = numbers(ids);
         let act = forge::Triage::Repair(forge::RepairAct {
-            more: more.into(),
+            more,
             words: b"Repair the failing tests\n\nMake them pass again.".as_slice().into(),
             way: None,
-            answered: None,
+            answered,
         });
         let number = self.call_number();
         let answer = self.world.scripted_call(
             run,
             number,
-            engine::Tool::Finding(engine::FindingCall::Triage { number: *first, act }),
+            engine::Tool::Finding(engine::FindingCall::Triage { number: first, act }),
         );
         let engine::CallAnswer::Finding(answer) = answer else { panic!("the repair's answer: {answer:?}") };
         let engine::FindingToolAnswer::Write(reply) = *answer else { panic!("the repair's answer is no write") };
-        let Ok(forge::FindingDone::Repaired(goal)) = reply.result else { panic!("the repair was refused: {reply:?}") };
-        self.files.insert(goal, vec![(b"failures".as_slice().into(), crate::tiers::PASSING.as_bytes().into())]);
+        let named = match reply.result {
+            Ok(forge::FindingDone::Repaired(goal)) => {
+                self.files.insert(goal, vec![(b"failures".as_slice().into(), crate::tiers::PASSING.as_bytes().into())]);
+                Ok(goal)
+            }
+            Err(forge::FindingRefusal::Words(words)) => Err(String::from_utf8_lossy(&words).into_owned()),
+            other => panic!("the repair's answer: {other:?}"),
+        };
+        self.park(run);
+        named
+    }
+
+    /// The triager's run asks its person about these findings by its tool, and parks until they answer.
+    pub(crate) fn escalate(&mut self, run: &engine::Assignment, ids: &[&str], question: &str, choices: &[&str]) {
+        let (first, more) = numbers(ids);
+        let act = forge::Triage::Escalate(forge::EscalateAct {
+            more,
+            question: question.as_bytes().into(),
+            context: Box::default(),
+            choices: choices.iter().map(|choice| choice.as_bytes().into()).collect(),
+            noun: b"reds".as_slice().into(),
+            phrase: Box::default(),
+            repair: Some(0),
+            because: forge::Because::Decision,
+        });
+        let number = self.call_number();
+        let answer = self.world.scripted_call(
+            run,
+            number,
+            engine::Tool::Finding(engine::FindingCall::Triage { number: first, act }),
+        );
+        let engine::CallAnswer::Finding(answer) = answer else { panic!("the question's answer: {answer:?}") };
+        let engine::FindingToolAnswer::Write(reply) = *answer else { panic!("the question's answer is no write") };
+        let Ok(forge::FindingDone::Escalated(task)) = reply.result else {
+            panic!("the question was refused: {reply:?}")
+        };
+        self.escalated.push(task);
         self.park(run);
     }
+}
+
+/// A finding's number and those named with it.
+fn numbers(ids: &[&str]) -> (u32, Box<[u32]>) {
+    let numbers: Vec<u32> = ids.iter().map(|id| id.parse().expect("a finding's number")).collect();
+    let (first, more) = numbers.split_first().expect("an act names a finding");
+    (*first, more.into())
 }
