@@ -341,8 +341,7 @@ fn perform(world: &mut World, request: Request, todo: &mut VecDeque<Event>) {
         Request::TokenRemoved { .. }
         | Request::Note(_)
         | Request::ReadHandover { .. }
-        | Request::RemoveHandover { .. }
-        | Request::AfterReconcile { .. } => {}
+        | Request::RemoveHandover { .. } => {}
     }
 }
 

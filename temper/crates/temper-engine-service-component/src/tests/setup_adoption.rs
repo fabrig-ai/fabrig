@@ -120,7 +120,7 @@ fn records_fake_takes_over_reconciles_adopts_in_order_then_connects_from_records
     for hooks in [false, true] {
         let (mut service, secret) = records_reconciled(hooks, true);
         for id in [1, 2] {
-            assert_eq!(service.engine.as_ref().unwrap().setup.lifecycle.adoptions.get(&1).unwrap().next.get(), id);
+            assert_eq!(service.engine.as_ref().unwrap().setup.core.local(1).unwrap().adopting, Some(id));
             let (run, plan) = Plays::next(&mut service);
             let host::Plan::Adopt { forge: 1, repository: host::Repository::Id(repository) } = plan else {
                 panic!("an adoption: {plan:?}")
@@ -136,7 +136,7 @@ fn records_fake_takes_over_reconciles_adopts_in_order_then_connects_from_records
             Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
         }
         let engine = service.engine.as_ref().unwrap();
-        assert!(engine.setup.lifecycle.adoptions.is_empty());
+        assert!(!engine.setup.core.local_adopting(1));
         let (_, access) = engine.forge.starts.get(0).expect("Connect after every Adopt");
         assert_eq!(access.user, 42);
         assert_eq!(
@@ -162,7 +162,7 @@ fn records_fake_stops_at_adopt_without_connecting_or_starting_the_next_repositor
     };
     Plays::end(&mut service, host::Event::Stop { run, failure });
     let engine = service.engine.as_ref().unwrap();
-    assert!(engine.setup.lifecycle.adoptions.is_empty());
+    assert!(!engine.setup.core.local_adopting(1));
     assert!(engine.setup.core.runs().is_empty());
     assert!(engine.forge.starts.is_empty());
     assert!(engine.setup.script.as_ref().unwrap().is_empty(), "the next repository is not started");
@@ -228,7 +228,7 @@ fn records_fake_restart_reconciles_restored_repositories_and_adopts_only_the_mis
             Plays::end(&mut service, host::Event::Done { run, outcome: reconcile::Outcome::Nothing });
         }
         assert_eq!(service.engine.as_ref().unwrap().forge.starts.len(), 1);
-        assert!(service.engine.as_ref().unwrap().setup.lifecycle.adoptions.is_empty());
+        assert!(!service.engine.as_ref().unwrap().setup.core.local_adopting(1));
         assert!(service.engine.as_ref().unwrap().setup.core.runs().is_empty());
     }
 }

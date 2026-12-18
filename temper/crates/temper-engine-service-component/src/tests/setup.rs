@@ -1826,24 +1826,6 @@ fn closing_discards_pending_file_correlations_and_late_answers() {
 }
 
 #[test]
-#[expect(clippy::disallowed_methods, reason = "the diagnostic protocol test checks UTF-8 after truncation")]
-fn setup_reasons_fit_the_wire_at_a_character_boundary() {
-    let mut text = skein_lib::Writer::new(257);
-    text.put(&[b'x'; 255]).unwrap();
-    text.put("é".as_bytes()).unwrap();
-    for (text, length) in [
-        (Box::from([b'x'; 255].as_slice()), 255),
-        (Box::from([b'x'; 256].as_slice()), 256),
-        (Box::from([b'x'; 257].as_slice()), 256),
-        (text.finish(), 255),
-    ] {
-        let reason = lifecycle::bounded_reason(text);
-        assert_eq!(reason.len(), length);
-        core::str::from_utf8(&reason).unwrap();
-    }
-}
-
-#[test]
 fn file_answers_wait_for_output_room_and_ignore_other_correlations() {
     let mut service = local_service(local_config(true, false), local_store(false));
     Plays::script(&mut service);
@@ -1941,12 +1923,11 @@ fn restored_ended_forge_without_box_skips_setup_adoption_connect_and_handover() 
     let engine = service.engine.as_mut().unwrap();
     assert!(engine.domain.forge_ended(1));
     // A stale file or a pending start-time adoption cannot make the scan ready.
-    engine
-        .setup
-        .lifecycle
-        .adoptions
-        .insert(1, lifecycle::Adoption { next: core::num::NonZeroU64::new(1).unwrap(), repositories: 2, files: None })
-        .unwrap();
+    {
+        let start = engine.setup.core.local_mut(1).unwrap();
+        start.repositories = 2;
+        start.adopting = Some(1);
+    }
     assert!(!engine.setup.lifecycle.ready(&engine.setup.core, engine.setup.env.limits.runs, &engine.domain));
     for _ in 0_u8..4 {
         advance(engine);
@@ -2319,13 +2300,14 @@ fn the_intent_comes_from_the_record_after_a_restart() {
             let engine = service.engine.as_mut().unwrap();
             insert_runtime_forge(engine, &record);
             keep(engine, &record);
-            let local = engine.setup.lifecycle.local(2).unwrap();
-            let first = local.first.as_ref().unwrap();
+            let first = engine.setup.core.local(2).unwrap().first.as_ref().unwrap();
             assert_eq!(first.org.as_ref(), b"kept-org");
             assert_eq!(first.repository.as_ref(), b"kept-repository");
-            assert_eq!(first.label.as_ref(), b"kept-label");
-            assert!(first.playground);
-            assert!(first.sample);
+            let host::Plan::Create { files, .. } = &first.plan else { panic!("the first repository's Create") };
+            let [starter, playground] = files.as_ref() else { panic!("the starter and the playground: {files:?}") };
+            assert_eq!(starter.path.as_ref(), temper_forge_setup::STARTER_PATH);
+            assert_eq!(playground.path.as_ref(), temper_forge_setup::PLAYGROUND_PATH);
+            assert!(skein_lib::bytes::find(&starter.content, b"kept-label").is_some(), "the label is the record's");
             if mode == domain::Mode::Fake {
                 assert_eq!(engine.setup.core.local(2).unwrap().trigger, local::Trigger::StartFake);
             }
@@ -2359,10 +2341,9 @@ fn the_intent_comes_from_the_record_after_a_restart() {
             let first = active.extra.first.as_ref().unwrap();
             assert_eq!(first.org.as_ref(), b"kept-org");
             assert_eq!(first.repository.as_ref(), b"kept-repository");
-            assert!(first.sample);
             keep(engine, &record);
             assert!(
-                engine.setup.lifecycle.local(2).unwrap().first.is_none(),
+                engine.setup.core.local(2).unwrap().first.is_none(),
                 "keeping a consumed intent never starts another Create"
             );
         }

@@ -53,12 +53,9 @@ pub fn kind(plan: &host::Plan) -> Kind {
     }
 }
 
-/// What a first set-up carries to its end: the playground's or the person's own first repository.
+/// The names of the first repository a Create makes, for the words of its stop.
 #[derive(Debug)]
-pub struct Intent {
-    pub playground: bool,
-    pub sample: bool,
-    pub label: Box<[u8]>,
+pub struct Names {
     pub org: Box<[u8]>,
     pub repository: Box<[u8]>,
 }
@@ -68,7 +65,7 @@ pub struct Intent {
 pub struct Extra {
     pub making: Option<MakingKey>,
     pub words: Option<Box<[u8]>>,
-    pub first: Option<Intent>,
+    pub first: Option<Names>,
     /// The connection to put back when a conversion stops.
     pub previous: Connection,
 }

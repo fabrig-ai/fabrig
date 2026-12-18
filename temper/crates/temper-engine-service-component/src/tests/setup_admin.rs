@@ -340,32 +340,10 @@ fn restart_without_an_admin_record_offers_connect_and_sweeps_a_crashed_carry() {
 }
 
 #[test]
-fn both_admin_plans_read_the_paste_even_with_different_records_and_adoptions() {
+fn both_admin_plans_read_the_paste_even_with_different_records() {
     let mut service = service();
     let engine = service.engine.as_mut().unwrap();
     row_placeholder(engine);
-    engine
-        .setup
-        .lifecycle
-        .adoptions
-        .insert(
-            1,
-            lifecycle::Adoption {
-                next: core::num::NonZeroU64::new(1).unwrap(),
-                repositories: 1,
-                files: Some(lifecycle::AdoptionFiles {
-                    admin_token: Secret::new(b"different-adoption-token".as_slice().into()),
-                    access: skein_forge_connection::Access {
-                        credential: skein_forge::credential::Credential::Token(Secret::new(
-                            b"different-api-token".as_slice().into(),
-                        )),
-                        user: 3,
-                        webhook_secret: None,
-                    },
-                }),
-            },
-        )
-        .unwrap();
     let carried = {
         let value = bundle(1, ADMIN);
         let digest = skein_lib::sha256::digest(value.expose());

@@ -105,7 +105,6 @@ fn name(request: &Request) -> &'static str {
         Request::Note(Note::ForgeNotConnected { .. }) => "not connected",
         Request::ReadHandover { .. } => "read handover",
         Request::RemoveHandover { .. } => "remove handover",
-        Request::AfterReconcile { .. } => "after reconcile",
         Request::Forge(event) => match event.as_ref() {
             vocabulary::Event::ConnectAnswered { answer: ConnectAnswer::Connecting, .. } => "connecting",
             vocabulary::Event::ConnectAnswered { answer: ConnectAnswer::Link(_), .. } => "link",
