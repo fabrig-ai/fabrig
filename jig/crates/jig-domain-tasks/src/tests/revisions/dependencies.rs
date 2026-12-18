@@ -273,7 +273,13 @@ fn amended(test: &mut Harness, by: Party, dependencies: Vec<u64>) -> Vec<Request
     change.dependencies = Some(dependencies.into_boxed_slice());
     test.send(Event::Amend {
         reads_project: false,
-        operation: crate::Amend { funder: None, task: TARGET, message: 1, stop_run: false, amendment: Box::new(change) },
+        operation: crate::Amend {
+            funder: None,
+            task: TARGET,
+            message: 1,
+            stop_run: false,
+            amendment: Box::new(change),
+        },
         places: Box::new([]),
         reply_to: to(),
         by,
@@ -289,7 +295,13 @@ fn a_list_at_the_dependency_bound_is_admitted_and_each_name_is_waited_on() {
         test.make(vec![task(*number, &[])]);
     }
     let out = amended(&mut test, Party::Person(PERSON), names.clone());
-    assert!(out.iter().any(|request| matches!(request, Request::Done { .. })), "{out:?}");
+    assert!(
+        out.iter().any(|request| match request {
+            Request::Done { .. } => true,
+            _ => false,
+        }),
+        "{out:?}"
+    );
     let row = test.domain.task(TARGET).unwrap();
     assert_eq!(row.dependencies.as_ref(), names);
     assert_eq!(row.waiting_on.as_ref(), names);
