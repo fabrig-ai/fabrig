@@ -1084,8 +1084,8 @@ The helpers and generated code keep 10.1's guarantees: bounded execution,
 checked arithmetic, no panic a peer can trigger, no hidden state. The
 workspace's lints run over them as over lib, with scoped
 `#[expect(..., reason = "...")]` only where a module says why, never
-`#[allow]`. Generated translation (skein's ../design/data/codec/maps.md,
-4.1) is ordinary subset code, with no part in this exception.
+`#[allow]`. Generated translation (skein's ../design/data/codec/maps.md)
+is ordinary subset code, with no part in this exception.
 
 Generated codec code holds each module's bounds table and its ceilings in
 immutable `static` items of plain data, the one `static` the subset admits:
