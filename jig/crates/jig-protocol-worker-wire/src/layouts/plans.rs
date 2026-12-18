@@ -1,4 +1,4 @@
-//! Per-wire opening checks and text cache (jig/docs/design/protocol/channel/layouts.md, 3).
+//! Per-wire opening checks and text cache.
 use super::{MAX_TEXTS, Nested, Pass, Passing, Peer, Texts, Theirs, Value, table, words};
 use crate::{Root, Written, v22, wire};
 use alloc::boxed::Box;
@@ -231,8 +231,7 @@ impl Plans {
         Ok(table)
     }
 
-    /// Checks a worker's wires in the engine's order and fits the channel's conversions
-    /// (jig/docs/design/protocol/channel/wires.md, 3).
+    /// Checks a worker's wires in the engine's order and fits the channel's conversions.
     pub fn judge(&mut self, theirs: &[Theirs<'_>]) -> Result<Peer, Box<[u8]>> {
         for (index, wire) in theirs.iter().enumerate() {
             for earlier in theirs.iter().take(index) {

@@ -1,4 +1,4 @@
-//! Ended erasure pages find logged tasks by their summaries (protocol/store/logs.md, 4 and 9).
+//! Ended erasure pages find logged tasks by their summaries.
 use super::{Failure, Spent, erasure, point};
 use crate::{Store, intervals, keys, pages};
 use alloc::boxed::Box;

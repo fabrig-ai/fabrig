@@ -1,4 +1,4 @@
-//! Volatile links for the asking person's party (protocol/client/sign-in.md, The asked link).
+//! Volatile links for the asking person's party: the asked link.
 use super::{Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, people, routes, sign_in, w};
 use crate::sign_in::{AskedLink, LinkKind, Past, Reservation};
 use alloc::boxed::Box;

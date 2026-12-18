@@ -1,4 +1,4 @@
-//! A checkpoint's independent reader lock and removal by name (checkpoints.md, 6).
+//! A checkpoint's independent reader lock and removal by name.
 use super::{CheckpointName, files};
 use crate::{Arrived, Below, CheckpointRefusal, Event, Root, Store, directory, generations};
 use alloc::boxed::Box;

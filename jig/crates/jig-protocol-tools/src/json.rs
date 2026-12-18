@@ -1,4 +1,4 @@
-//! Tool argument reads over compact JSON documents (jig/docs/design/domain/engine/executors-tools.md, 1).
+//! Tool argument reads over compact JSON documents.
 //! The borrowed views live only while one call is decoded.
 
 use alloc::boxed::Box;

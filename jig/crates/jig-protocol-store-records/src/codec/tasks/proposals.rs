@@ -1,4 +1,4 @@
-//! Proposals and immutable task history (protocol/store/records.md, 1, None).
+//! Proposals and immutable task history.
 use super::Context;
 use super::value;
 use crate::generated::tasks as mapped;

@@ -1,4 +1,4 @@
-//! The current texts each side speaks (jig/docs/design/protocol/channel/layouts.md, 7).
+//! The current texts each side speaks.
 use skein_codec::schema::Schema;
 use skein_lib::List;
 use smith_channel::pieces;

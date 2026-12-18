@@ -1,4 +1,4 @@
-//! Written jobs over every underived layout (protocol/store/jobs.md, 4 and 6).
+//! Written jobs over every underived layout.
 use super::*;
 use crate::{Converts, Job, JobAnswer, JobWrite, Layouts, Refusals};
 use jig_test_layouts::layouts::WIDE;

@@ -1,4 +1,4 @@
-//! Ordered intervals for domain loads (protocol/store/keys.md, 1.3, and protocol/store/loads.md, 1 and 2).
+//! Ordered intervals for domain loads.
 use crate::keys;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::notes;
@@ -6,7 +6,7 @@ use jig_domain_core_vocabulary::{self as core, RestoreRange};
 use skein_kv::{KeyWriter, Range};
 use skein_lib::List;
 
-/// Concatenate a restart request's intervals in the order walked (protocol/store/loads.md, 2).
+/// Concatenate a restart request's intervals in the order walked.
 #[must_use]
 #[expect(clippy::panic, reason = "the public builder requires bounded census cardinalities")]
 pub fn intervals(ranges: &[RestoreRange]) -> Option<Box<[Range]>> {
@@ -43,7 +43,7 @@ pub(crate) fn collect(ranges: &[RestoreRange]) -> Result<Box<[Range]>, CountFail
     Ok(all.into_boxed())
 }
 
-/// A key's place in the restart walk, from the walk's own intervals (protocol/store/loads.md, 2).
+/// A key's place in the restart walk, from the walk's own intervals.
 /// A key outside the requested intervals has no cursor.
 #[must_use]
 pub fn cursor(ranges: &[RestoreRange], key: &[u8]) -> Option<crate::Cursor> {
@@ -327,7 +327,7 @@ pub(crate) fn numbered_prefix(prefix: &[u8], number: u64) -> Range {
     Range::prefix(&bytes)
 }
 
-/// Direct delegate edges used to collect one bounded subtree (protocol/store/loads.md, 3).
+/// Direct delegate edges used to collect one bounded subtree.
 #[must_use]
 pub fn delegates(requester: u64) -> Range {
     numbered_prefix(&[keys::JIG, 1, 18], requester)
@@ -354,8 +354,7 @@ fn ended_tasks(query: &core::documents::TaskQuery) -> Box<[Range]> {
     Box::new([Range::prefix(&writer.finish().expect("fixed-width ended prefix"))])
 }
 
-/// The task-numbered families are shared by deletion and retention
-/// (jig/docs/design/protocol/store/retention.md, 6.2).
+/// The task-numbered families are shared by deletion and retention.
 fn task_rows(task: u64, broad: bool) -> Box<[Range]> {
     let mut ranges = List::with_capacity(13);
     for range in [

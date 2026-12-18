@@ -1,4 +1,4 @@
-//! The protocol routing's vocabulary (protocol/client/README.md, section 2 and protocol/client/sign-in.md).
+//! The protocol routing's vocabulary.
 use alloc::boxed::Box;
 use jig_client_protocol_wire as w;
 use jig_domain_core_vocabulary as core;
@@ -7,7 +7,7 @@ use jig_domain_core_vocabulary::views;
 use skein_lib::{Duration, List, ReplyTo, Secret, Time, Token, Wall};
 #[derive(Debug)]
 pub enum Event {
-    /// Replace the catalogue before its commit (domain/engine/settings-catalogue.md, 1).
+    /// Replace the catalogue before its commit.
     Catalogue {
         models: Box<[Model]>,
     },
@@ -57,7 +57,7 @@ pub enum Event {
         exchange: Token,
         identity: people::Identity,
     },
-    /// The application's runtime registration request (protocol/client/openid.md).
+    /// The application's runtime registration request.
     ProviderClient {
         reply: ReplyTo,
         change: ProviderClientChange,
@@ -113,11 +113,11 @@ pub enum Request {
         secret: Secret,
     },
     /// The local link's one-time secret, each time one is drawn: kept for the
-    /// person's own clients on the machine, never printed (protocol/client/sign-in.md).
+    /// person's own clients on the machine, never printed.
     LocalLink {
         secret: Secret,
     },
-    /// The printed link signed a person in, made or kept, each time (protocol/client/sign-in.md).
+    /// The printed link signed a person in, made or kept, each time.
     LinkSignedIn,
     TakeMoved {
         exchange: Token,
@@ -149,7 +149,7 @@ pub enum ToApplication {
         record: Box<[u8]>,
         digest: [u8; 32],
         /// The value the request carried, by its number and digest: kept in
-        /// the secrets' store before this request (protocol/client/README.md, 3).
+        /// the secrets' store before this request.
         carried: Option<core::Carried>,
     },
     Read {
@@ -206,7 +206,7 @@ pub enum FromApplication {
         to: ReplyTo,
     },
     // The core left a carried value unused (`party::Out::CarriedUnused`):
-    // erased when this component's own decode kept it (protocol/store/secrets.md).
+    // erased when this component's own decode kept it.
     Unused {
         number: u64,
     },
@@ -217,13 +217,13 @@ pub enum SecretsRequest {
     Erase { owner: SecretOwner },
     Get { owner: SecretOwner },
     // Keep the value `exchange`'s request carried, under a number the store
-    // draws itself (protocol/store/secrets.md): answered `Carried`.
+    // draws itself: answered `Carried`.
     Carry { exchange: Token, value: Secret, kind: CarriedKind },
-    // Hold `exchange`'s value in memory, never written (protocol/store/secrets.md):
+    // Hold `exchange`'s value in memory, never written:
     // answered `Carried` as a carry is.
     Hold { exchange: Token, value: Secret },
 }
-/// The kind of a persistent request value (protocol/store/secrets.md).
+/// The kind of a persistent request value.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CarriedKind {
     Key,
@@ -253,7 +253,7 @@ pub struct Kept {
     pub digest: Secret,
     pub expires: Wall,
 }
-/// Why an application's mint made no credential (protocol/client/sign-in.md).
+/// Why an application's mint made no credential.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MintRefusal {
     NotApplication,
@@ -262,7 +262,7 @@ pub enum MintRefusal {
     Busy,
     Full(people::TableFull),
 }
-/// Whether startup provides or draws a printed link (protocol/client/sign-in.md).
+/// Whether startup provides or draws a printed link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FirstLink {
     Drawn,
@@ -270,16 +270,16 @@ pub enum FirstLink {
 }
 #[derive(Debug)]
 pub struct Settings {
-    /// Turn parts shown to their requester alone (domain/engine/briefs.md, 2.1).
+    /// Turn parts shown to their requester alone.
     pub private: jig_protocol_transcript::Private,
     pub provider: Option<skein_oauth_issuer::Issuer>,
     pub addresses: Box<[u16]>,
     pub link: Option<people::Identity>,
     pub first_link: FirstLink,
     pub link_secret: Option<Secret>,
-    /// The local link's first secret, drawn by startup (protocol/client/sign-in.md, *A secret given*).
+    /// The local link's first secret, drawn by startup.
     pub local_secret: Option<Secret>,
-    /// Whether the component holds sign-ins approved by a browser (protocol/client/sign-in.md).
+    /// Whether the component holds sign-ins approved by a browser.
     pub approval: bool,
     pub deployment_provider: u16,
     pub heartbeat: Duration,
@@ -291,7 +291,7 @@ pub struct Settings {
     pub seed: Secret,
     pub stream: u64,
     /// The configured models in configuration's order: the client names a model and its effort
-    /// by their names, which the component maps to the core's indices (client/domain/contract/requests.md, 2, and client/domain/contract/documents.md, 1).
+    /// by their names, which the component maps to the core's indices.
     pub models: Box<[Model]>,
     /// The key bound advertised by me, independent of the moved file bound.
     pub key_bytes: u32,
@@ -302,7 +302,7 @@ pub struct Settings {
     pub public: List<crate::public::PublicKind>,
     pub public_bounds: jig_client_protocol_wire::PublicIndexBounds,
 }
-/// A configured model as the client protocol names and shows it (protocol/configuration-engine.md, 1).
+/// A configured model as the client protocol names and shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {
     pub new_until: Option<Wall>,
@@ -327,7 +327,7 @@ pub struct Model {
     pub speed: Option<Box<[u8]>>,
 }
 /// Configured amounts per `unit` tokens in the deployment's spend unit; absent cache writes
-/// are priced at input (protocol/configuration-engine.md, 1; domain/authority.md, 1).
+/// are priced at input.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Prices {
     pub input: u64,
@@ -336,7 +336,7 @@ pub struct Prices {
     pub output: u64,
     pub unit: u32,
 }
-/// The version and layout served for one client owner (protocol/client/versions.md, 1).
+/// The version and layout served for one client owner.
 #[derive(Clone, Copy, Debug)]
 pub struct Served {
     pub family: Option<u16>,
@@ -344,20 +344,20 @@ pub struct Served {
     pub layout: [u8; 32],
 }
 
-/// How an exchange came, decided by its `Host` alone (protocol/client/default-http.md, 3).
+/// How an exchange came, decided by its `Host` alone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Via {
     Public,
     Listener,
 }
 
-/// Messages from an opaque transport (protocol/client/wire.md, 2.2).
+/// Messages from an opaque transport.
 #[derive(Debug, PartialEq)]
 pub enum FromTransport {
     Exchange {
         exchange: Token,
         credential: Option<Secret>,
-        /// Whether the transport carried the credential itself, as a browser's cookie (protocol/client/default-http.md, 3).
+        /// Whether the transport carried the credential itself, as a browser's cookie.
         browser: bool,
         via: Via,
         source: Option<::core::net::IpAddr>,
@@ -375,7 +375,7 @@ pub enum FromTransport {
     StreamGone {
         stream: Token,
     },
-    /// An exchange's connection ended before its reply (protocol/client/wire.md, 2.2).
+    /// An exchange's connection ended before its reply.
     ExchangeGone {
         exchange: Token,
     },
@@ -411,7 +411,7 @@ pub enum ToTransport {
     StreamEnded { stream: Token, why: Ended },
     Public { exchange: Token, reply: PublicReply },
 }
-/// Encoded replies may carry a secret (jig/docs/design/protocol/client/sign-in.md).
+/// Encoded replies may carry a secret.
 pub enum Reply {
     Record(Box<[u8]>),
     NotARecord,
@@ -430,7 +430,7 @@ pub enum Ended {
     Busy,
 }
 
-/// A provider endpoint answer (protocol/client/openid.md); a body may contain bearer tokens.
+/// A provider endpoint answer; a body may contain bearer tokens.
 #[derive(Debug)]
 pub struct ProviderAnswer {
     pub status: u16,
@@ -438,7 +438,7 @@ pub struct ProviderAnswer {
     pub body: Secret,
 }
 
-/// A credential-free public read (jig/docs/design/protocol/client/public-reads.md).
+/// A credential-free public read.
 #[derive(Debug, PartialEq)]
 pub struct PublicRead {
     pub owner: u16,
@@ -446,7 +446,7 @@ pub struct PublicRead {
     pub kind: u16,
     pub ids: Box<[u64]>,
 }
-/// One terminal public answer (jig/docs/design/protocol/client/public-reads.md).
+/// One terminal public answer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum PublicReply {
     Document { bytes: Box<[u8]>, decided: Time },
@@ -466,8 +466,7 @@ impl ::core::fmt::Debug for Reply {
     }
 }
 
-/// Why an engine stream cannot carry its next record
-/// (jig/docs/design/protocol/client/README.md, 5).
+/// Why an engine stream cannot carry its next record.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StreamFailure {
     QueueBound { queued_bytes: u32 },

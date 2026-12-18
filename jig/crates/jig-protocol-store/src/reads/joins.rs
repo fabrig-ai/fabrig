@@ -1,4 +1,4 @@
-//! Same-step joins, each get and owned byte charged to the page (protocol/store/loads.md, 3).
+//! Same-step joins, each get and owned byte charged to the page.
 use super::{Failure, Spent, point};
 use crate::Store;
 use alloc::boxed::Box;
@@ -66,8 +66,7 @@ pub(super) fn owner(
     Ok(None)
 }
 
-/// Ended indexes alone fall back to a summary, within the owner's one join
-/// (jig/docs/design/protocol/store/retention.md, 7).
+/// Ended indexes alone fall back to a summary, within the owner's one join.
 pub(super) fn summary(store: &mut Store, number: u64) -> Result<Option<Box<tasks::TaskSummary>>, Failure> {
     let Some(value) = point::record(store, &core::Key::Tasks(tasks::Key::Summary(number)))? else { return Ok(None) };
     let core::Record::Tasks(tasks::Stored::Summary(summary)) = value else { return Err(Failure::Corrupt) };

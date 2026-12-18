@@ -1,4 +1,4 @@
-//! The durable intent's four matching states (protocol/store/restoring.md, 4.7 and 5).
+//! The durable intent's four matching states.
 use crate::{Arrived, CheckpointName, Root, component_v3 as wire, generations};
 use alloc::boxed::Box;
 use skein_codec::Record as _;

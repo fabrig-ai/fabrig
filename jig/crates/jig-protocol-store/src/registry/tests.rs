@@ -1,5 +1,5 @@
 //! Each text parsed, layout computed and text's held texts found once in planning,
-//! then dropped when the plans are made (jig/docs/design/protocol/store/layouts.md, 7 and 8).
+//! then dropped when the plans are made.
 use super::{Layouts, Text, counting, texts};
 use crate::tests::fixtures::{self, disk::Disk};
 use crate::{KeptFamily, KeptMap, KeyRange, Keys, Owner, OwnerSet, OwnerSets, Store, ValueType};

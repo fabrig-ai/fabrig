@@ -1,4 +1,4 @@
-//! Task log names and history records (jig/docs/design/protocol/store/logs.md, 1–3).
+//! Task log names and history records.
 use alloc::boxed::Box;
 use skein_lib::{Reader, Writer};
 
@@ -40,7 +40,7 @@ pub(crate) fn extent(bytes: &[u8]) -> Option<u64> {
     Some(length)
 }
 
-/// Skein-kv's extent row has no component-family head (logs.md, 1).
+/// Skein-kv's extent row has no component-family head.
 pub(crate) fn extent_row(key: &[u8], value: &[u8]) -> Option<(u64, u64)> {
     let mut reader = Reader::new(key);
     if reader.u16()? != 9 {

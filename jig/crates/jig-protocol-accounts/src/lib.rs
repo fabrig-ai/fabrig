@@ -1,5 +1,5 @@
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]
-//! Accounts at the protocol boundary (protocol/llm.md, sections 5 and 6).
+//! Accounts at the protocol boundary.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 extern crate alloc;

@@ -1,4 +1,4 @@
-//! Handles and single-terminal asks owned by an open (protocol/store/opening-rehearsal.md, 1).
+//! Handles and single-terminal asks owned by an open.
 use crate::{Below, Io, host::Lane};
 use skein_io::file;
 use skein_lib::{List, Token};

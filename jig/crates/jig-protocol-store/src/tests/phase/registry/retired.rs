@@ -1,4 +1,4 @@
-//! Retired ranges are probed even without registry rows (protocol/store/layouts.md, 8).
+//! Retired ranges are probed even without registry rows.
 use super::*;
 use crate::{Job, Retired};
 

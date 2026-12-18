@@ -1,4 +1,4 @@
-//! Opening and converting worker layouts (jig/docs/design/protocol/channel/layouts.md, 8).
+//! Opening and converting worker layouts.
 use crate as wire;
 use crate::layouts::{Cause, MAX_TEXTS, Nested, Peer, Plans, Site, Theirs};
 use crate::{Carried, KINDS, Kind, Record, Root, v22};

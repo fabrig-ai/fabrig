@@ -1,4 +1,4 @@
-//! Backfill ended project indexes from summaries and Forgotten rows (jig/docs/design/protocol/store/jobs.md, 3).
+//! Backfill ended project indexes from summaries and Forgotten rows.
 use super::{JobAnswer, JobPage, JobRefusal, JobRow, JobWrite, KeyRange};
 use crate::{Store, codec, keys};
 use alloc::boxed::Box;

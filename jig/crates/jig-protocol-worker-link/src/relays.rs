@@ -1,4 +1,4 @@
-//! Calls retained across channels (protocol/channel/worker-link.md, 1.1).
+//! Calls retained across channels.
 use crate::Limits;
 use alloc::boxed::Box;
 use skein_channel::{Frame, frame_writer};

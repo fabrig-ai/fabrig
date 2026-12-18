@@ -1,4 +1,4 @@
-//! Core durable rows translated exhaustively (protocol/store/records.md, 1).
+//! Core durable rows translated exhaustively.
 use super::{Context, View, domain, maps, phase_bytes_to_domain, phase_bytes_to_record, too_large, wire};
 use alloc::boxed::Box;
 use skein_lib::List;

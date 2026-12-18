@@ -1,5 +1,5 @@
 //! LLM providers: each one's number, its name for showing, the configured models it serves and
-//! the sources it offers (protocol/configuration-engine.md, 1, and protocol/configuration.md, 6; domain/accounts-sources.md, 1). No account, key or record.
+//! the sources it offers. No account, key or record.
 use crate::{Directories, Path, Problems, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::CatalogueModel;
@@ -203,7 +203,7 @@ fn manage_usage(
     }
 }
 
-/// Bounded whole-name patterns (jig/docs/design/protocol/configuration-engine.md, 1).
+/// Bounded whole-name patterns.
 fn patterns(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> Option<Box<[Box<[u8]>]>> {
     let items = match read::list(document, at, 16) {
         Ok(items) => items,
@@ -327,8 +327,7 @@ fn sources(
     Some(Sources { sign_in, keys, programs: programs.into_boxed() })
 }
 
-/// A public registration: a client secret makes it confidential, which is refused
-/// (configuration.md, 6).
+/// A public registration: a client secret makes it confidential, which is refused.
 fn registration(
     document: &Document,
     at: u32,

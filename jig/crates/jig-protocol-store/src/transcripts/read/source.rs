@@ -1,4 +1,4 @@
-//! File places win; otherwise read durable turns-log records (protocol/store/logs.md, 5).
+//! File places win; otherwise read durable turns-log records.
 use super::{Below, Event, Queue, Read, Step, Store, Token, frame, keys, next, settle};
 use crate::{codec, logs, open};
 use alloc::boxed::Box;

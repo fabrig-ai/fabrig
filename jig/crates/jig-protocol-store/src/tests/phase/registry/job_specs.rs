@@ -1,4 +1,4 @@
-//! Job spec ids and conversion across opens (protocol/store/job-specs.md, 8).
+//! Job spec ids and conversion across opens.
 use super::*;
 use crate::codec::job_specs::JobSpecs;
 use crate::{JobSpecRoot, Restore, tasks_v13 as wire};

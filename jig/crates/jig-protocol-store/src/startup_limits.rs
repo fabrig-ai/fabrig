@@ -1,5 +1,5 @@
 //! Runtime codecs installed after the setting reads and before restore
-//! (protocol/store/README.md, 8; an application's limit settings).
+//! (an application's limit settings).
 use crate::{Get, Phase, Request, Row, Store, sizes};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{self as core, settings};

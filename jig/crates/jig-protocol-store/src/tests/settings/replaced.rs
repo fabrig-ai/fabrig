@@ -1,4 +1,4 @@
-//! Revisions preserve replaced values and restore addresses (domain/engine/settings.md, 10).
+//! Revisions preserve replaced values and restore addresses.
 use super::{a, catalogue_name, charter, codec, core, fixtures, people, policy, rules, s, template};
 use crate::{keys, settings_v3 as wire};
 use s::application;

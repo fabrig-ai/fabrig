@@ -1,4 +1,4 @@
-//! Bounded process and output pages (jig/docs/design/client/domain/contract/output.md, 3, 4 and 6).
+//! Bounded process and output pages.
 use super::{cursor, pages::wire_cursor, w};
 use crate::generated::client as mapped;
 use jig_domain_core_vocabulary::{OutputProcess, reads};

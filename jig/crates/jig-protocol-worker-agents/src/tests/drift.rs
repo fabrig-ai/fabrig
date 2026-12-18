@@ -1,4 +1,4 @@
-//! Channel translation drift (jig/docs/design/protocol/channel/testing.md, 1).
+//! Channel translation drift.
 
 use alloc::collections::BTreeSet;
 use skein_codegen::{drift, translate, values};

@@ -1,4 +1,4 @@
-//! Jobs are checked with their sets, before the open writes (protocol/store/jobs.md, 1).
+//! Jobs are checked with their sets, before the open writes.
 use crate::{Job, KeptMap, KeyRange, Layouts, Owner, OwnerSet, OwnerSets};
 
 pub(crate) fn check(sets: &OwnerSets) -> Result<(), Owner> {

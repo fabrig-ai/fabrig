@@ -1,4 +1,4 @@
-//! Summary-only owners serve ended lists, never their other reads (protocol/store/retention.md, 7).
+//! Summary-only owners serve ended lists, never their other reads.
 use super::*;
 use fixtures::PROJECT;
 use jig_domain_core_vocabulary::documents;

@@ -1,4 +1,4 @@
-//! Readability and census-safe retirement, before writing (protocol/store/layouts.md, 5.3–5.4).
+//! Readability and census-safe retirement, before writing.
 use super::{Frame, Layouts, Row, RowKey, Unkeyed, texts};
 use crate::{OpenRefusal, OwnerSets, Store, Unplanned, ValueType};
 use alloc::boxed::Box;

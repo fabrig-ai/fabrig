@@ -1,9 +1,9 @@
-//! Bounded scratch space for converting stored values (jig/docs/design/protocol/store/layouts.md, 7).
+//! Bounded scratch space for converting stored values.
 use skein_codec::layout::{Misconverted, Plan, Workspace};
 use skein_lib::Buffer;
 
 /// Workspace fitted at open beside the plans; the buffer grows only on
-/// converted reads, up to the value bound (protocol/store/layouts.md, 7).
+/// converted reads, up to the value bound.
 #[derive(Debug)]
 pub struct ReadWork {
     workspace: Workspace,

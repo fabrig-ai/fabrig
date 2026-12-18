@@ -1,4 +1,4 @@
-//! Whole frames between the engine's and worker's layouts (jig/docs/design/protocol/channel/layouts.md, 4 and 6).
+//! Whole frames between the engine's and worker's layouts.
 use crate::layouts::{Cause, Peer, Sides, Unconverted, Value};
 use crate::{KINDS, Kind, sizes, v22};
 use alloc::boxed::Box;

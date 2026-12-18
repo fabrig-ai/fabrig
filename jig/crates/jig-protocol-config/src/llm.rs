@@ -1,4 +1,4 @@
-//! Engine endpoint, model values (llm.md, 4 and 5).
+//! Engine endpoint, model values.
 use crate::{Address, Directories, Directory, Path, Problems, Segment, What, check, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{
@@ -7,21 +7,18 @@ use jig_domain_core_vocabulary::{
 };
 use skein_json::Document;
 use skein_lib::List;
-/// The most models configuration names: authority keeps a party's models one bit each
-/// (protocol/limits.md).
+/// The most models configuration names: authority keeps a party's models one bit each.
 pub(crate) const MODELS: u32 = 64;
-/// The engine's endpoints, providers and default catalogue
-/// (jig/docs/design/protocol/configuration-engine.md, 1).
+/// The engine's endpoints, providers and default catalogue.
 #[derive(Clone, Debug)]
 pub struct Llm {
     pub endpoints: Box<[Endpoint]>,
     pub models: Box<[CatalogueModel]>,
-    /// Every model belongs to one numbered provider (protocol/configuration-engine.md, 1).
+    /// Every model belongs to one numbered provider.
     pub providers: Box<[Provider]>,
 }
 impl Llm {
-    /// The catalogue's run models, with a row at each number's position
-    /// (jig/docs/design/domain/engine/settings-catalogue.md, 1).
+    /// The catalogue's run models, with a row at each number's position.
     #[must_use]
     pub fn models(&self) -> Box<[Model]> {
         let mut highest = 0;
@@ -141,7 +138,7 @@ pub(crate) fn parse(
     }
     Some(value)
 }
-/// A direct way speaks the program endpoint's dialect and accepts credentials (protocol/configuration-engine.md, 1).
+/// A direct way speaks the program endpoint's dialect and accepts credentials.
 fn direct_binding(provider: &Provider, endpoints: &[Endpoint], path: &Path, problems: &mut Problems) {
     if !jig_domain_core_vocabulary::settings::providers::direct(provider, endpoints) {
         problems.push(path.member(b"direct"), What::Refers);
@@ -385,7 +382,7 @@ fn model(
     speeds?.apply(&mut model, path, problems);
     Some(ParsedModel { model, description, shown, picker })
 }
-/// The efforts a model takes, by name in order, none when absent (protocol/configuration-engine.md, 1).
+/// The efforts a model takes, by name in order, none when absent.
 fn model_efforts(document: &Document, at: u32, path: &Path, problems: &mut Problems) -> Option<Box<[Box<[u8]>]>> {
     let items = match read::list(document, at, jig_domain_core_vocabulary::EFFORTS) {
         Ok(items) => items,

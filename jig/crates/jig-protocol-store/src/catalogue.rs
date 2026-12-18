@@ -1,4 +1,4 @@
-//! The open-time name table (jig/docs/design/protocol/store/records.md, 1).
+//! The open-time name table.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::settings::{Key, ModelName, Record, Setting, Value};
 use skein_lib::List;

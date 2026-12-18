@@ -1,4 +1,4 @@
-//! A new build restores the source's format and registry (restoring.md, 4.3 and 8).
+//! A new build restores the source's format and registry.
 use super::*;
 use crate::codec::component::Format;
 
@@ -18,7 +18,7 @@ fn format(store: &mut Store) -> Format {
     Format::decode(&fixtures::get_kv(store, &key).unwrap()).unwrap()
 }
 fn registry(store: &mut Store) -> Vec<skein_kv::Row> {
-    // Layouts, texts and completed jobs are the registry (records.md, 3).
+    // Layouts, texts and completed jobs are the registry.
     let ranges = [skein_kv::Range { start: Box::from([0, 6]), end: Some(Box::from([0, 9])) }];
     let mut rows = Vec::new();
     let mut after = None;

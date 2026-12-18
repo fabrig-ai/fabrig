@@ -1,4 +1,4 @@
-//! Deployment generations and independent stores (protocol/store/README.md, 2, and protocol/store/opening.md, 1).
+//! Deployment generations and independent stores.
 use crate::generations::{self, Active, Manifesting, Map, PAGE, Progress, Removing};
 use crate::upgrade::phase::{self, Upgrading};
 use crate::{Arrived, Below, Event, Generations, Io, Limits, Older, OpenRefusal, Phase, Root, Store, open, secrets};
@@ -88,7 +88,7 @@ pub(crate) struct Swept {
 }
 #[derive(Debug)]
 pub(crate) struct Directory {
-    /// The open's verdict survives the copy and its reopen (protocol/store/opening-owners.md, 1).
+    /// The open's verdict survives the copy and its reopen.
     pub checked: Option<Result<(), crate::Owner>>,
     /// Current texts parsed by admission, moved into this open's layout planning.
     pub admitted_schemas: Option<skein_lib::List<skein_codec::schema::Schema>>,
@@ -373,7 +373,7 @@ fn survey_page(store: &mut Store, kind: Survey, root: Root, entries: Box<[file::
         list(root, &mut below.store);
     }
 }
-/// The one file a cut first start can leave beside its empty maps (protocol/store/README.md 2).
+/// The one file a cut first start can leave beside its empty maps.
 fn first_manifest(name: &[u8]) -> bool {
     if name == b"manifest" {
         return true;

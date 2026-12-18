@@ -1,4 +1,4 @@
-//! Prepared and fresh schemas over independent copies of the same store (protocol/store/layouts.md, 8).
+//! Prepared and fresh schemas over independent copies of the same store.
 use super::*;
 
 type OpenedAnswer = (Token, u64, [u8; 16], bool);

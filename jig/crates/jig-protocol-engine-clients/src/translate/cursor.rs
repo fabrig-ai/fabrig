@@ -1,4 +1,4 @@
-//! Held engine cursors, with owner keys carried by the store codec (jig/docs/design/protocol/client/README.md, 4).
+//! Held engine cursors, with owner keys carried by the store codec.
 use crate::cursor_v2::{self as c, CEILINGS as C};
 use crate::generated::cursor as map;
 use alloc::boxed::Box;

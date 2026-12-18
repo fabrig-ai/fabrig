@@ -1,4 +1,4 @@
-//! The example browser guards (protocol/browser/serving.md, 1.2).
+//! The example browser guards.
 use alloc::boxed::Box;
 use skein_http::{Method, server::Call};
 use skein_lib::List;

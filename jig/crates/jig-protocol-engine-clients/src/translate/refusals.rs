@@ -1,4 +1,4 @@
-//! Sparse entrance facts without invented names, words or bounds (client/domain/contract/answers.md, 1).
+//! Sparse entrance facts without invented names, words or bounds.
 use crate::generated::client as mapped;
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;

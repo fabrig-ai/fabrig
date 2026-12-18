@@ -1,4 +1,4 @@
-//! Volatile browser approvals and reserved takes (jig/docs/design/protocol/client/sign-in.md).
+//! Volatile browser approvals and reserved takes.
 use super::{Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, people, routes, sign_in, w};
 use crate::{Reply, Via, exchange::Exchange, routes::Route};
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Root commits, numbered with skein-kv's (protocol/store/commits.md, 1, and protocol/store/growth.md, 1.2).
+//! Root commits, numbered with skein-kv's.
 use crate::transcripts::frame;
 use crate::{CommitCheck, CommitFailure, Event, Store, Write, codec, format, keys};
 use alloc::boxed::Box;
@@ -283,7 +283,7 @@ fn operation(store: &mut Store, write: Write) -> Result<skein_kv::Op, CommitChec
             key: keys::encode_own(&keys::Own::History { task }, limit).ok_or(CommitCheck::Encoding)?,
         }),
         Write::DropTranscript { task } => {
-            // A task keeps turns in its old transcript file or its turns log, never both (logs.md, 5).
+            // A task keeps turns in its old transcript file or its turns log, never both.
             let place = if crate::transcripts::log::file(store, task)? {
                 keys::Own::Transcript { task }
             } else {

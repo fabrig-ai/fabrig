@@ -1,4 +1,4 @@
-//! The frame and its carried layouts cross together (jig/docs/design/protocol/channel/layouts.md, 8).
+//! The frame and its carried layouts cross together.
 use crate::layouts::{Cause, Gap, Peer, Plans, Site, Unconverted};
 use crate::{KINDS, Kind, convert, v22 as wire};
 use skein_channel::{Frame, frame_writer};

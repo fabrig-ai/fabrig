@@ -1,4 +1,4 @@
-//! Opening refusals (jig/docs/design/protocol/channel/wires.md, 3).
+//! Opening refusals.
 use super::Cause;
 use alloc::boxed::Box;
 use skein_codec::layout::{Mode, Why};

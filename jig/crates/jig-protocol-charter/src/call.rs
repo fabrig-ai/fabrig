@@ -1,5 +1,4 @@
-//! Smith's call name, read at the engine's protocol boundary
-//! (protocol/channel/README.md, section 6).
+//! Smith's call name, read at the engine's protocol boundary.
 use crate::generated::channel;
 use alloc::boxed::Box;
 use skein_lib::Reader;
@@ -23,7 +22,7 @@ pub fn call_key(name: &[u8], attempt: u64) -> Option<CallKey> {
     Some(channel::call_name_to_domain(value))
 }
 
-/// Smith's call name for a settled call, from its key (protocol/store/records.md, 1):
+/// Smith's call name for a settled call, from its key:
 /// sent again in a replay or through the in-process hub.
 #[must_use]
 pub fn call_name(key: &CallKey) -> Box<[u8]> {

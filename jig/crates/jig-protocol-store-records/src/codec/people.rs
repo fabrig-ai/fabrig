@@ -1,5 +1,4 @@
-//! People rows translated exhaustively (protocol/store/records.md, 1).
-//! Durable deletion steps follow jig/docs/design/protocol/store/growth.md, 1.1.
+//! People rows translated exhaustively.
 use crate::generated::people as mapped;
 use crate::people_v17 as wire;
 use alloc::boxed::Box;
@@ -35,8 +34,7 @@ pub fn limits(domain: &core::Limits) -> Option<wire::Limits> {
 /// `None` means the derivation's checked arithmetic cannot represent a bound.
 /// A returned value may exceed `people_v17::CEILINGS`; callers must use
 /// `people_v17::check_limits` before using it to encode or decode records.
-/// Configuration uses this diagnostic seam to explain an envelope refusal
-/// (protocol/limits.md).
+/// Configuration uses this diagnostic seam to explain an envelope refusal.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one table derives each people-family limit from domain limits")]
 pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
@@ -54,8 +52,7 @@ pub fn derived_limits(domain: &core::Limits) -> Option<wire::Limits> {
         refusal_judged_why: people.words,
         ask_change_settings_projects: jig_domain_core_vocabulary::tasks::SETTINGS_ITEMS,
         ask_restore_reason: people.words,
-        // A restore leaves out at most a proposal's application items and one project's policy
-        // (domain/engine/settings.md, 10, Bounded).
+        // A restore leaves out at most a proposal's application items and one project's policy.
         outcome_restored_left_out: jig_domain_core_vocabulary::tasks::SETTINGS_ITEMS.checked_add(1)?,
         refusal_live_tasks_tasks: domain::NAMED_TASKS,
         refusal_circle_tasks: domain.tasks.circle,
@@ -168,7 +165,7 @@ fn derive_verdicts(amendment_bytes: u32, limits: &mut wire::Limits) -> Option<()
 }
 
 /// Encode a people row; `names` are the configured models' names in configuration's order, which
-/// a policy row keeps beside its roles' models (protocol/store/records.md, 1).
+/// a policy row keeps beside its roles' models.
 pub fn encode(
     row: &domain::Stored,
     limits: &wire::Limits,
@@ -229,7 +226,7 @@ pub fn encode(
     Ok(writer)
 }
 /// Decode a people row; a policy row's roles' models move to today's `names`, and a name no
-/// longer configured drops out (protocol/store/records.md, 1).
+/// longer configured drops out.
 #[expect(clippy::disallowed_methods, reason = "store protocol converts validated UTF-8 into the domain name")]
 pub fn decode(
     bytes: &[u8],

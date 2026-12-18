@@ -1,4 +1,4 @@
-//! Busy notices name the hub's retained copies (protocol/channel/records.md, 2; output.md, 4).
+//! Busy notices name the hub's retained copies.
 use crate::Limits;
 use skein_lib::{Deadlines, Duration, Map, Rng, Time, Token};
 type Key = (Token, Token, u32);
@@ -19,7 +19,7 @@ impl Busy {
             rng: Rng::new(seed),
         }
     }
-    /// Only the next add takes the span (protocol/channel/figures.md, 4).
+    /// Only the next add takes the span.
     pub(crate) fn retime(&mut self, span: Duration) {
         self.span = span;
     }

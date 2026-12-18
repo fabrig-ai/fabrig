@@ -1,4 +1,4 @@
-//! One serving checkpoint lifecycle (protocol/store/checkpoints.md, 4).
+//! One serving checkpoint lifecycle.
 use super::{CheckpointName, FILES, files, selection::Selection, sweep};
 use crate::{
     Arrived, Below, CheckpointRefusal, Checkpointed, Event, Limits, Phase, Root, Store,

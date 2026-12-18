@@ -1,4 +1,4 @@
-//! Restore intent matching and record-driven staging (restoring.md, 4–5 and 8).
+//! Restore intent matching and record-driven staging.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

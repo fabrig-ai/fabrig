@@ -1,6 +1,6 @@
-//! Named override limits (jig/docs/design/protocol/limits.md).
+//! Named override limits.
 
-/// What a named limit counts (protocol/limits.md).
+/// What a named limit counts.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Unit {
     Count,
@@ -8,7 +8,7 @@ pub enum Unit {
     Milliseconds,
 }
 
-/// When a change of a limit applies (jig/docs/design/protocol/limits.md).
+/// When a change of a limit applies.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Applies {
     AtOnce,

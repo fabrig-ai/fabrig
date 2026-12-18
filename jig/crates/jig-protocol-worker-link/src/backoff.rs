@@ -1,4 +1,4 @@
-//! Jittered redials (protocol/channel/worker-link.md, 1.1).
+//! Jittered redials.
 use crate::Limits;
 use skein_lib::{Duration, Rng};
 #[derive(Debug)]
@@ -12,7 +12,7 @@ impl Backoff {
     pub(crate) fn new(limits: &Limits, seed: u64) -> Self {
         Self { first: limits.backoff, ceiling: limits.ceiling, current: limits.backoff, rng: Rng::new(seed) }
     }
-    /// The next redial starts at the new backoff (protocol/channel/figures.md, 4).
+    /// The next redial starts at the new backoff.
     pub(crate) fn retime(&mut self, first: Duration, ceiling: Duration) {
         self.first = first;
         self.ceiling = ceiling;

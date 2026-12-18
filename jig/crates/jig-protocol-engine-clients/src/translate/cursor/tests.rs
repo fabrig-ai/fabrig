@@ -1,4 +1,4 @@
-//! Opaque cursor headers (jig/docs/design/protocol/client/README.md, 4).
+//! Opaque cursor headers.
 
 use super::{CURSOR_VERSION, c, decode, decode_window, encode, encode_tree};
 use crate::translate::encode_window;

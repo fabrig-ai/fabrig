@@ -1,5 +1,5 @@
-//! Translation of a core-owned charter into Smith's run vocabulary
-//! (domain/hosts/charters.md). The application's root supplies its
+//! Translation of a core-owned charter into Smith's run vocabulary.
+//! The application's root supplies its
 //! tools, endpoints, deployment and bounds. This crate owns jig's contract text ceiling,
 //! required checks and the application of core-decided workspace tool grants.
 
@@ -46,13 +46,13 @@ pub use result::{Field, RunResult, Unreadable, result};
 pub use room::{Room, Unfit};
 pub use smith_domain_run::Mode;
 
-/// The encoding ceilings already owned by this kit (protocol/channel/owners.md, 1.1).
+/// The encoding ceilings already owned by this kit.
 #[must_use]
 pub const fn limits() -> smith_charter::v5::Limits {
     smith_charter::v5::CEILINGS
 }
 
-/// The encoded bound of one standalone `Llm` at the charter ceilings (jig/docs/design/protocol/channel/README.md, 10).
+/// The encoded bound of one standalone `Llm` at the charter ceilings.
 #[must_use]
 pub fn model_record_bound() -> Option<u64> {
     smith_charter::Llm::encoded_bound(&limits())

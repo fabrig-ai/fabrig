@@ -1,4 +1,4 @@
-//! Stored rejection kind repair (protocol/store/jobs.md, 1 and 3).
+//! Stored rejection kind repair.
 use super::*;
 use crate::{JobPage, JobRoom, JobRow, JobWrite, OwnerSet, jobs};
 use jig_domain_core_vocabulary::Record;

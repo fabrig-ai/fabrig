@@ -1,4 +1,4 @@
-//! Registered transcript reads over real file drivers and a fake disk (protocol/store/transcripts.md 6).
+//! Registered transcript reads over real file drivers and a fake disk.
 #![expect(clippy::disallowed_methods, reason = "test cases use ordinary Rust collections (programming-model.md 10.2)")]
 use super::fixtures::{self, ALICE, disk::Disk};
 use crate::{Event, KeptFamily, KeptMap, Owner, OwnerSet, OwnerSets, Request, Store, TranscriptRead, codec, keys};

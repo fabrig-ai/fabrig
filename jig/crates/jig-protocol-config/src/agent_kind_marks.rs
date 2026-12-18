@@ -1,4 +1,4 @@
-//! Startup marks for a project's running names (jig/docs/design/protocol/configuration-engine.md, 1).
+//! Startup marks for a project's running names.
 use crate::{Path, Problems, What, read};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::{

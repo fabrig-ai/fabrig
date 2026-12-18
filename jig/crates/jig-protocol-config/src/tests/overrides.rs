@@ -46,7 +46,7 @@ fn restart_wait_defaults_and_overrides_are_bounded_by_name() {
 
 type WaitFigure = (&'static str, fn(&mut Figures) -> &mut skein_lib::Duration, u64);
 
-// Stock durations from jig/docs/design/domain/engine/waits.md, 5.
+// Stock durations.
 const WAIT_FIGURES: [WaitFigure; 8] = [
     ("waits.question_ms", |figures| &mut figures.question, 7_200_000),
     ("waits.party_ms", |figures| &mut figures.party, 28_800_000),

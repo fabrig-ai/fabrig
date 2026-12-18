@@ -1,4 +1,4 @@
-//! Bounded diagnostics at paths from the whole document root (configuration.md, 2).
+//! Bounded diagnostics at paths from the whole document root.
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer, bytes};
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -49,7 +49,7 @@ pub enum What {
     Unknown,
     /// This member's setting lives in the store when the application passes defaults.
     Stored,
-    /// The application fixes this member (protocol/configuration-templates.md, 4).
+    /// The application fixes this member.
     Fixed,
     Missing,
     Duplicate,
@@ -100,7 +100,7 @@ pub enum What {
         delegates: u32,
         goals: u32,
     },
-    /// A configured capacity requires a larger dependent capacity (protocol/limits.md).
+    /// A configured capacity requires a larger dependent capacity.
     Capacity {
         member: &'static [u8],
         configured: u32,
@@ -110,7 +110,7 @@ pub enum What {
     Message,
     Silence,
     StopBound,
-    /// Policy bytes exceed the effective people codec envelope (protocol/limits.md).
+    /// Policy bytes exceed the effective people codec envelope.
     PolicyEnvelope {
         value: u64,
         maximum: u64,
@@ -133,7 +133,7 @@ pub enum What {
     StoreCodec,
     Override,
     Unreadable,
-    /// A relative path that is empty or has a `..` component (configuration.md, 9).
+    /// A relative path that is empty or has a `..` component.
     Relative,
 }
 #[derive(Clone, PartialEq, Eq, Debug)]

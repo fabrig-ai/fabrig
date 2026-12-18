@@ -1,4 +1,4 @@
-//! One history record per task per commit (protocol/store/logs.md, 3).
+//! One history record per task per commit.
 use crate::{CommitCheck, Store, codec, keys, logs, view};
 use alloc::boxed::Box;
 use skein_lib::{List, Map, Set};

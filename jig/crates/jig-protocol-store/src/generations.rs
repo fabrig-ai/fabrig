@@ -1,4 +1,4 @@
-//! The deployment's generations on disk (protocol/store/README.md, 2, and protocol/store/opening.md, 1, 2 and 4).
+//! The deployment's generations on disk.
 use crate::{Arrived, Root, directory::OWNER};
 use alloc::boxed::Box;
 use skein_io::{
@@ -11,9 +11,9 @@ use skein_lib::{Decimal, List, Queue, Stack, Writer};
 pub(crate) const ACTIVE: &[u8] = b"active";
 pub(crate) const GENERATIONS: &[u8] = b"generations";
 pub(crate) const TRANSCRIPTS: &[u8] = b"transcripts";
-/// A first start's generation (protocol/store/README.md 2).
+/// A first start's generation.
 pub(crate) const FIRST: u64 = 1;
-/// Twenty digits and a newline (protocol/store/opening.md 1).
+/// Twenty digits and a newline.
 pub(crate) const ACTIVE_BYTES: u32 = 21;
 /// Both the world and service drivers accept 32 entries per page.
 pub(crate) const PAGE: u32 = 32;
@@ -22,7 +22,7 @@ pub(crate) const DEPTH: u32 = 4;
 /// Deployment, scratch and transcript roots, store/logs/shard pairs, and two copy files.
 pub(crate) const COPY_HANDLES: u32 = 11;
 
-/// The digest is kept only in memory for the switch's `Expect::Digest` (protocol/store/opening.md 2).
+/// The digest is kept only in memory for the switch's `Expect::Digest`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) struct Active {
     pub number: u64,
@@ -54,7 +54,7 @@ pub(crate) fn number(name: &[u8]) -> Option<u64> {
     }
     Some(number)
 }
-/// Immutable account of the generation, at the wall clock of its write (protocol/store/README.md 2).
+/// Immutable account of the generation, at the wall clock of its write.
 pub(crate) fn manifest(
     generation: u64,
     from: Option<u64>,
@@ -145,7 +145,7 @@ enum Step {
 }
 /// A bounded stack; a page belongs to each level until its children are removed.
 /// Every nonempty page is followed by a fresh open, so moving directory cursors
-/// cannot hide entries (protocol/store/opening.md 1). Failure drains every opened directory too.
+/// cannot hide entries. Failure drains every opened directory too.
 #[derive(Debug)]
 pub(crate) struct Removing {
     levels: List<Level>,
@@ -156,7 +156,7 @@ pub(crate) struct Removing {
 pub(crate) fn remove(parent: Root, name: Box<[u8]>, queue: &mut Queue<file::Request>) -> Removing {
     removing(parent, name, DEPTH, OWNER, queue)
 }
-/// Temporary, generations, generation, store, logs and shard (checkpoints.md, 7).
+/// Temporary, generations, generation, store, logs and shard.
 pub(crate) fn remove_checkpoint(parent: Root, name: Box<[u8]>, queue: &mut Queue<file::Request>) -> Removing {
     removing(parent, name, 6, OWNER, queue)
 }
@@ -181,7 +181,7 @@ fn removing(
     levels.push(Level { parent, name, root: None, entries: Box::new([]), next: 0 }).expect("first level fits");
     Removing { levels, step: Step::Opening, keep_root: false, owner }
 }
-/// Empty a caller-owned scratch root, without removing the root itself (protocol/store/opening-rehearsal.md 1).
+/// Empty a caller-owned scratch root, without removing the root itself.
 pub(crate) fn empty(root: Root, queue: &mut Queue<file::Request>) -> Removing {
     let name: Box<[u8]> = Box::from(b".".as_slice());
     let mut levels = List::with_capacity(DEPTH.checked_add(2).expect("scratch and generations levels"));
@@ -369,7 +369,7 @@ struct CopyParent {
     next: usize,
     last: bool,
 }
-/// Generation `from`'s maps linked and copied (protocol/store/opening.md 2, step 2).
+/// Generation `from`'s maps linked and copied.
 /// An upgrade links the snapshot and all but the newest log segment, found over every
 /// page first, and every task log in logs/shard. A Whole rehearsal copies everything;
 /// an Openings rehearsal links as an upgrade does, but skips store/logs.
@@ -624,10 +624,7 @@ pub(crate) fn copied(copying: &mut Copying, arrived: Arrived, below: &mut crate:
     copying.progress = progress;
     progress
 }
-#[expect(
-    clippy::too_many_lines,
-    reason = "exhaustive copy transitions, one file request in flight (protocol/store/opening.md 2)"
-)]
+#[expect(clippy::too_many_lines, reason = "exhaustive copy transitions, one file request in flight")]
 fn copy_arrived(copying: &mut Copying, arrived: Arrived, queue: &mut Queue<file::Request>) -> Progress {
     match core::mem::replace(&mut copying.step, CopyStep::Finished) {
         CopyStep::Generation => {
@@ -991,8 +988,8 @@ fn copy_arrived(copying: &mut Copying, arrived: Arrived, queue: &mut Queue<file:
     Progress::Pending
 }
 
-/// `active` replaced by io's durable replace, conditional on what open read
-/// (protocol/store/opening.md 2, step 7). After `Done`, `active` holds the new number and digest.
+/// `active` replaced by io's durable replace, conditional on what open read.
+/// After `Done`, `active` holds the new number and digest.
 /// A `Conflict` or `Failed` (including committed) stops this start.
 #[derive(Debug)]
 pub(crate) struct Switching {
@@ -1038,7 +1035,7 @@ enum DropStep {
     Finished,
 }
 /// The previous generation renamed to `dropped`, generations synced, removed as
-/// a stray, and generations synced again (protocol/store/opening.md 2, step 1). Active 1 and a
+/// a stray, and generations synced again. Active 1 and a
 /// `NotFound` rename finish successfully. All handles use the transcripts driver.
 #[derive(Debug)]
 pub(crate) struct Dropping {
@@ -1172,7 +1169,7 @@ impl Switching {
     }
 }
 
-/// A generation's manifest stored once by durable replace (protocol/store/README.md, 2, and protocol/store/opening.md, 2).
+/// A generation's manifest stored once by durable replace.
 #[derive(Debug)]
 pub(crate) struct Manifesting {
     progress: Progress,

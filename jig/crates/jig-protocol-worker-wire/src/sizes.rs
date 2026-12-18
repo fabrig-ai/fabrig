@@ -1,4 +1,4 @@
-//! Channel bounds from the owners' numbers (protocol/channel/liveness.md, 1, and protocol/channel/README.md, 10).
+//! Channel bounds from the owners' numbers.
 use crate::Record;
 use crate::{Kind, v22};
 
@@ -7,15 +7,15 @@ use crate::{Kind, v22};
 pub struct Sizes {
     /// Whole program sources per worker, independent of run slots.
     pub program_sources: u32,
-    /// Bytes in one live piece (protocol/channel/owners.md, 1.4, and protocol/channel/README.md, 10).
+    /// Bytes in one live piece.
     pub piece: u32,
     pub charter: u32,
     /// The whole resumed window, including each turn's four-byte length.
     pub transcript: u32,
     pub turn: u32,
-    /// Bytes in one process output chunk (protocol/channel/output.md, 2).
+    /// Bytes in one process output chunk.
     pub output_chunk: u32,
-    /// Retained output room per job (protocol/channel/output.md, 4).
+    /// Retained output room per job.
     pub output_room: u32,
     pub message: u32,
     pub sender: u32,
@@ -170,7 +170,7 @@ pub fn largest_body(sizes: &Sizes, kind: Kind) -> Option<u32> {
     body(&limits(sizes)?, kind)
 }
 
-/// The smallest resumed start's frame, its header included (jig/docs/design/protocol/channel/README.md, 10).
+/// The smallest resumed start's frame, its header included.
 #[must_use]
 pub fn smallest_resumed(calls: u32, name: u32, tool: u32, answer: u32) -> Option<u32> {
     let call = 14_u64
@@ -182,7 +182,7 @@ pub fn smallest_resumed(calls: u32, name: u32, tool: u32, answer: u32) -> Option
 }
 
 /// The optional guide report uses the same shape as an application ask answer,
-/// not its configured byte limit (protocol/channel/records.md, 1).
+/// not its configured byte limit.
 #[must_use]
 pub fn guides(limits: &v22::Limits) -> v22::Limits {
     v22::Limits { ask_bytes_bytes: 65_536, ..*limits }
@@ -242,7 +242,7 @@ fn frame(limits: &v22::Limits, kind: Kind) -> Option<u32> {
     body(limits, kind)?.checked_add(8)
 }
 
-// protocol/channel/output.md, 4: a frame per 64 bytes of room, and one extra
+// A frame per 64 bytes of room, and one extra
 // for a record taken past the room. The hub charges at least this much.
 fn output_frames(room: u32) -> Option<u32> {
     (room / 64).checked_add(1)

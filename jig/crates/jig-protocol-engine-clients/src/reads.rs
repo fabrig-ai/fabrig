@@ -1,4 +1,4 @@
-//! Read exchanges remain pending until the core's held answer is released (protocol/client/README.md, 4).
+//! Read exchanges remain pending until the core's held answer is released.
 use super::{Box, Component, Env, Limits, Queue, ReplyTo, Request, Token, Waiting, core, routes, w};
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{Reader, Wall};

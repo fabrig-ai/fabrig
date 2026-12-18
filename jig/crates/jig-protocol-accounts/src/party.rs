@@ -1,4 +1,4 @@
-//! A party's public LLM account sign-in registration (llm.md 5.2, 5.4).
+//! A party's public LLM account sign-in registration.
 use crate::installation;
 use alloc::boxed::Box;
 use skein_lib::{Decimal, List, Writer};

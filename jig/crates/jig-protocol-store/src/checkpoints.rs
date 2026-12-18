@@ -1,4 +1,4 @@
-//! Checkpoint names and bounds (protocol/store/checkpoints.md, 2.1, 2.3 and 7).
+//! Checkpoint names and bounds.
 pub(crate) mod files;
 pub(crate) mod named;
 pub(crate) mod retention;
@@ -8,20 +8,20 @@ pub(crate) mod taking;
 pub(crate) mod transfer;
 use skein_lib::{Decimal, bytes};
 
-/// The checkpoint copy chunk bound (protocol/store/checkpoints.md, 4.5).
+/// The checkpoint copy chunk bound.
 pub use files::CHUNK;
 
-/// The checkpoint record's file-list ceiling (protocol/store/checkpoints.md, 2.3).
+/// The checkpoint record's file-list ceiling.
 pub const FILES: u32 = 65_536;
 pub(crate) const DIRECTORY: &[u8] = b"checkpoints";
 
-/// Retention of completed checkpoints (protocol/limits.md, Checkpoints kept).
+/// Retention of completed checkpoints.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Checkpoints {
     pub keep: u32,
 }
 
-/// A commit and the first half of its draw (protocol/store/checkpoints.md, 2.1).
+/// A commit and the first half of its draw.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct CheckpointName {
     pub store: u64,

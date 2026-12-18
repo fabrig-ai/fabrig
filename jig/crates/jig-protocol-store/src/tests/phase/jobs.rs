@@ -1,4 +1,4 @@
-//! The shell drives job pages and observes commits over a copy (protocol/store/jobs.md, 3 and 6).
+//! The shell drives job pages and observes commits over a copy.
 #![expect(clippy::arithmetic_side_effects, reason = "small fixed counts in disk step tests")]
 use super::*;
 use crate::{Converts, Job, JobAnswer, JobPage, JobRefusal, JobWrite, KeyRange, Owner, OwnerSet, OwnerSets};

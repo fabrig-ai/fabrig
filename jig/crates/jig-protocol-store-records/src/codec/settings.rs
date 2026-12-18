@@ -1,4 +1,4 @@
-//! Typed settings records (protocol/store/keys.md, section 1.4 and protocol/store/records.md).
+//! Typed settings records.
 #![expect(
     clippy::trivially_copy_pass_by_ref,
     reason = "typed encoders uniformly borrow the domain values they translate"
@@ -872,7 +872,7 @@ fn decode_names(names: List<wire::ModelName>) -> Box<[settings::ModelName]> {
     kept.into_boxed()
 }
 
-// One root per charter-version range (protocol/store/layouts.md, 2).
+// One root per charter-version range.
 fn encode_version(value: &settings::CharterVersion, limits: &wire::Limits) -> Result<Box<[u8]>, wire::Problem> {
     let value = maps::charter_version_to_record(value, limits)?;
     value.encode(limits)

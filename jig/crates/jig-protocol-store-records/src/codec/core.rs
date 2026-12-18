@@ -1,4 +1,4 @@
-//! Core rows carried by their generated family (protocol/store/records.md, 1).
+//! Core rows carried by their generated family.
 //! Translation ownership: skein/docs/design/data/codec/maps.md, 4.2.
 use crate::core_v6::{self as wire, Record};
 use crate::generated::core as maps;
@@ -168,7 +168,7 @@ pub(crate) use projections::{
     decode_projection_record as projection_record_to_domain, encode_projection_record as projection_record_to_record,
 };
 
-/// The versioned body stored in a transcript frame (protocol/store/transcripts.md, 3).
+/// The versioned body stored in a transcript frame.
 pub fn turn(value: &domain::TurnRecord, limits: &View) -> Result<Box<[u8]>, wire::Problem> {
     maps::turn_record_to_record(value).encode(&limits.core)
 }
@@ -177,7 +177,7 @@ pub fn read_turn(bytes: &[u8], limits: &View) -> Result<domain::TurnRecord, wire
     Ok(maps::turn_record_to_domain(wire::TurnRecord::decode(&limits.core, &mut Reader::new(bytes))?))
 }
 
-/// The versioned record stored in a task's output log (protocol/store/output.md, 2).
+/// The versioned record stored in a task's output log.
 pub fn output(value: &domain::OutputRecord, limits: &View) -> Result<Box<[u8]>, wire::Problem> {
     maps::output_record_to_record(value)?.encode(&limits.core)
 }
@@ -187,7 +187,7 @@ pub fn read_output(bytes: &[u8], limits: &View) -> Result<domain::OutputRecord, 
     maps::output_record_to_domain(wire::OutputRecord::decode(&limits.core, &mut Reader::new(bytes))?)
 }
 
-// Output records count wall milliseconds (protocol/store/output.md, 2).
+// Output records count wall milliseconds.
 #[cfg_attr(
     target_pointer_width = "64",
     expect(clippy::trivially_copy_pass_by_ref, reason = "the generated map borrows Wall even on 64-bit targets")

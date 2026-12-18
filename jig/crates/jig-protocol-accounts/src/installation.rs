@@ -1,5 +1,4 @@
-//! The installation's identifier where the provider takes it (protocol/llm.md,
-//! 5.4 "The registration's parts"; domain/providers.md, 2.2): a `urn:uuid:`
+//! The installation's identifier where the provider takes it: a `urn:uuid:`
 //! sent as `ext_agent_host_id` on every sign-in, new registration or not.
 use alloc::boxed::Box;
 use skein_lib::Writer;

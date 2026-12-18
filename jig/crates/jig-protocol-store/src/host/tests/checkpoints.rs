@@ -1,4 +1,4 @@
-//! Stopped checkpoint and named adoptions use the production host (checkpoints.md, 5–6).
+//! Stopped checkpoint and named adoptions use the production host.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

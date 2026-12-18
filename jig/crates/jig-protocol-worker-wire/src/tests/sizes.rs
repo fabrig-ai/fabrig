@@ -42,7 +42,7 @@ fn full_output_chunk(bytes: u32, runs: u32) -> OutputPart {
 #[test]
 fn each_output_frame_fits_its_hub_charge() {
     const HEADER: u32 = 8;
-    // The hub charge (protocol/channel/output.md, 4), including the largest end.
+    // The hub charge, including the largest end.
     const OVERHEAD: u32 = 67;
     const RUN_CHARGE: u32 = 8;
     let sizes = Sizes { output_chunk: 65_536, ..SIZES_ONE_SLOT };
@@ -272,7 +272,7 @@ fn the_facts_reserve_that_overflows_the_cap_is_refused() {
     assert_eq!(worker_cap(&sizes), None);
 }
 
-/// Job body bounds use the deployment's limits (jig/docs/design/protocol/channel/records.md, 4).
+/// Job body bounds use the deployment's limits.
 #[test]
 fn job_body_bounds_follow_the_supplied_limits() {
     // Job: task16 + kind4 + spec20 + deadline8 + workspace29 + grants118.

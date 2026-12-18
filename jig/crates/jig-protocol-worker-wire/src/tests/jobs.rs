@@ -1,4 +1,4 @@
-//! Jobs retain their own records (jig/docs/design/protocol/channel/records.md, 4).
+//! Jobs retain their own records.
 use super::{fixtures, records::through_bytes};
 use crate::v22::Record;
 use crate::{self as wire, v22};
@@ -43,7 +43,7 @@ fn endings() -> [wire::JobEnding; 3] {
     [wire::JobEnding::Finished(finished), wire::JobEnding::Failed(failed), wire::JobEnding::Refused(refused)]
 }
 
-/// The spec holds at its byte bound (jig/docs/design/protocol/channel/records.md, 4).
+/// The spec holds at its byte bound.
 #[test]
 fn a_job_at_its_spec_bound_round_trips() {
     let job = job_parts(&[b's'; SPEC_BYTES]);
@@ -51,14 +51,14 @@ fn a_job_at_its_spec_bound_round_trips() {
     assert_eq!(decoded, job);
 }
 
-/// One byte past the spec bound is refused (jig/docs/design/protocol/channel/records.md, 4).
+/// One byte past the spec bound is refused.
 #[test]
 fn a_job_one_byte_past_its_spec_bound_is_refused() {
     let problem = (job_parts(&[b's'; SPEC_BYTES + 1])).encode(&fixtures::LIMITS).expect_err("spec past bound");
     assert_eq!(problem, v22::Problem { path: v22::paths::JOB_SPEC, reason: skein_codec::Reason::Bound });
 }
 
-/// Finished, failed and refused answers keep their payloads (jig/docs/design/protocol/channel/records.md, 4).
+/// Finished, failed and refused answers keep their payloads.
 #[test]
 fn job_answers_keep_their_endings_through_bytes() {
     for ending in endings() {
@@ -78,7 +78,7 @@ fn hello_parts(kinds: &[u32]) -> wire::Hello {
     parts
 }
 
-/// Two declared kinds hold at the list bound (jig/docs/design/protocol/channel/README.md, 4.3, and jig/docs/design/protocol/channel/records.md, 4).
+/// Two declared kinds hold at the list bound.
 #[test]
 fn a_hello_with_two_job_kinds_round_trips() {
     let hello = hello_parts(&[FIRST_KIND, SECOND_KIND]);
@@ -86,7 +86,7 @@ fn a_hello_with_two_job_kinds_round_trips() {
     assert_eq!(decoded, hello);
 }
 
-/// A third kind exceeds the fixture's list bound (jig/docs/design/protocol/channel/records.md, 4).
+/// A third kind exceeds the fixture's list bound.
 #[test]
 fn a_hello_one_job_kind_past_its_bound_is_refused() {
     const THIRD_KIND: u32 = 19;

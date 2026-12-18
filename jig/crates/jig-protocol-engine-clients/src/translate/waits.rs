@@ -1,4 +1,4 @@
-//! Carry the core's wait records without reordering or recomputing them (jig/docs/design/domain/engine/waits.md, 4).
+//! Carry the core's wait records without reordering or recomputing them.
 use super::{chips, pages::wire_cursor, task_wait, w};
 use crate::generated::client as mapped;
 use jig_client_protocol_wire::Record as _;

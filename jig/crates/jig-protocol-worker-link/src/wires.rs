@@ -1,4 +1,4 @@
-//! Construction checks and the initiator's terms (jig/docs/design/protocol/channel/wires.md, 5).
+//! Construction checks and the initiator's terms.
 use jig_protocol_worker_wire::{Kind, Root, Spoken};
 use skein_channel::{Direction, Kind as ChannelKind, Term};
 use skein_lib::List;

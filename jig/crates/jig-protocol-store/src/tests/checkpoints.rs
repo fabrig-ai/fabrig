@@ -1,4 +1,4 @@
-//! Names and kept checkpoint bytes (protocol/store/checkpoints.md, 2).
+//! Names and kept checkpoint bytes.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

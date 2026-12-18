@@ -1,4 +1,4 @@
-//! Serving a point load from the engine's store port (jig/docs/design/protocol/store/README.md, 3).
+//! Serving a point load from the engine's store port.
 use crate::{Get, Request, Row};
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;

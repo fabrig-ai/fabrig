@@ -1,4 +1,4 @@
-//! Store requests and terminals (protocol/store/README.md, section 3 and protocol/store/loads.md and protocol/store/transcripts.md and protocol/store/secrets.md and protocol/store/opening.md).
+//! Store requests and terminals.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::engine::store as engine_store;
 use jig_domain_core_vocabulary::notes;
@@ -7,7 +7,7 @@ use skein_io::file;
 use skein_io::kernel::Fd;
 use skein_lib::{Queue, Secret, Token};
 
-/// How far a scratch start runs (protocol/store/opening-rehearsal.md, 1).
+/// How far a scratch start runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
     Whole,
@@ -18,85 +18,85 @@ pub enum Reach {
 /// `Commit` names its asker's token; each has one terminal event.
 #[derive(Debug)]
 pub enum Request {
-    /// Take a serving checkpoint at its ordered cut (protocol/store/checkpoints.md, 3).
+    /// Take a serving checkpoint at its ordered cut.
     Checkpoint { owner: Token, draw: [u8; 16] },
-    /// Hold a checkpoint's directory lock until Close (checkpoints.md, 6).
+    /// Hold a checkpoint's directory lock until Close.
     HoldCheckpoint { owner: Token, root: Root, name: crate::CheckpointName },
     /// Remove a checkpoint under its lock, without opening the deployment.
     RemoveCheckpoint { owner: Token, root: Root, name: crate::CheckpointName },
-    /// Rehearse a stopped deployment over a caller-owned scratch root (protocol/store/opening-rehearsal.md 1).
+    /// Rehearse a stopped deployment over a caller-owned scratch root.
     Rehearse { owner: Token, directory: Root, scratch: Root, installation: [u8; 16], reach: Reach },
     /// Name the previous generation again, before the active one's first own commit.
     Back { owner: Token, root: Root },
     /// End a rehearsal and empty its scratch root, close a checkpoint-only open,
     /// or release this owner's checkpoint reader lock.
     Close { owner: Token },
-    /// Open both stores in the deployment's directory (protocol/store/opening.md); the
+    /// Open both stores in the deployment's directory; the
     /// component's own rows and the core's header are checked before
     /// `Opened`. In skein-kv's memory mode, the worlds' component needs none.
-    /// `installation` is the identifier the shell drew for this start
-    /// (configuration.md 7): an empty store keeps it in its first commit; a
+    /// `installation` is the identifier the shell drew for this start:
+    /// an empty store keeps it in its first commit; a
     /// store that holds one answers its own instead.
     Open { owner: Token, root: Root, installation: [u8; 16], purpose: Purpose },
-    /// Activate the copy opened pending, once every earlier commit is durable
-    /// (protocol/store/opening.md 2, step 7). Once, after `Opened`; terminal `Switched` or `OpenRefused`.
+    /// Activate the copy opened pending, once every earlier commit is durable.
+    /// Once, after `Opened`; terminal `Switched` or `OpenRefused`.
     Switch { owner: Token },
-    /// The owner's answer to one page handed out at open (protocol/store/jobs.md, 3).
+    /// The owner's answer to one page handed out at open.
     Job { owner: Token, answer: Result<crate::JobAnswer, crate::JobRefusal> },
-    /// Commit `number` (protocol/store/commits.md 1): its writes, in order, one skein-kv
+    /// Commit `number`: its writes, in order, one skein-kv
     /// commit with the same number. Terminal: `Committed`, `Failed` or
     /// `FrameTooLarge`; a refusal stops the engine.
     Commit { number: u64, writes: Box<[Write]> },
-    /// A page of one restart step's ranges (protocol/store/loads.md 2), from `after`.
+    /// A page of one restart step's ranges, from `after`.
     Restore { owner: Token, range: Restore, after: Option<Cursor>, rows: u32, bytes: u64 },
-    /// A page of a child's range (protocol/store/loads.md 1), from `after`.
+    /// A page of a child's range, from `after`.
     Load { owner: Token, range: Load, after: Option<Cursor>, rows: u32, bytes: u64 },
-    /// A party's read (protocol/store/loads.md 3): its scope, position, direction and bounds.
+    /// A party's read: its scope, position, direction and bounds.
     Read { owner: Token, range: reads::Range },
     /// One record by key.
     Get { owner: Token, key: Get },
-    /// A transcript's turns (protocol/store/transcripts.md 3).
+    /// A transcript's turns.
     Transcript { owner: Token, read: TranscriptRead, rows: u32, bytes: u64 },
-    /// A task's output log (protocol/store/output.md, 4); page admission can refuse with `Event::Read` (busy).
+    /// A task's output log; page admission can refuse with `Event::Read` (busy).
     Output { owner: Token, read: OutputRead, rows: u32, bytes: u64 },
-    /// The secrets' store (protocol/store/secrets.md).
+    /// The secrets' store.
     Secrets { owner: Token, request: Secrets },
 }
 
-/// Whether open may upgrade or make a deployment (protocol/store/checkpoints.md, 5).
+/// Whether open may upgrade or make a deployment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose {
     Serve,
     Checkpoint,
 }
 
-/// Why a stopped deployment cannot be checkpointed by this build (checkpoints.md, 5).
+/// Why a stopped deployment cannot be checkpointed by this build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unready {
     Empty,
     Upgrade,
 }
 
-/// One write of a commit (protocol/store/commits.md 1).
+/// One write of a commit.
 #[derive(Debug)]
 pub enum Write {
-    /// The start's component-owned wires row, from `Store::wires` (protocol/store/records.md 3).
+    /// The start's component-owned wires row, from `Store::wires`.
     Wires,
-    /// The worker's last accepted opening (protocol/store/records.md 3).
+    /// The worker's last accepted opening.
     Opening(WorkerOpening),
-    /// Copy the bytes the map holds under `from` to `to` in this commit (protocol/store/commits.md 1).
+    /// Copy the bytes the map holds under `from` to `to` in this commit.
     Copy { from: core::Key, to: core::Key },
     /// jig's save: a put of its encoded key and record; a turn's save
     /// becomes a frame in its task's transcript and puts of its places.
     Save(core::Record),
     /// jig's erase.
     Erase(core::Key),
-    /// A task's transcript dropped whole (protocol/store/transcripts.md 5): its places erased,
+    /// A task's transcript dropped whole: its places erased,
     /// its file removed before the commit is submitted.
     DropTranscript { task: u64 },
-    /// Drop a task history log whole (jig/docs/design/protocol/store/logs.md, 3 and 9).
+    /// Drop a task history log whole.
     DropHistory { task: u64 },
-    /// A record of a task's output log (protocol/store/output.md, 3).
+    /// A record of a task's output log.
     Output { task: u64, record: core::OutputRecord },
     /// The application's put: its key's bytes (without the tag) and its value's.
     Put { key: Box<[u8]>, value: Box<[u8]> },
@@ -132,7 +132,7 @@ pub enum Get {
     Application(Box<[u8]>),
 }
 
-/// A transcript read (protocol/store/transcripts.md 3). Offsets are the component's, given
+/// A transcript read. Offsets are the component's, given
 /// and taken back; none reads past what is committed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TranscriptRead {
@@ -148,7 +148,7 @@ pub enum TranscriptRead {
 
 pub use jig_domain_core_vocabulary::engine::store::{OutputAnswer, OutputRead};
 
-/// Additional decoded page bounds for an engine window (jig/docs/design/protocol/store/README.md, 3).
+/// Additional decoded page bounds for an engine window.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct WindowPage {
     pub row_bytes: u32,
@@ -156,7 +156,7 @@ pub struct WindowPage {
     pub turn_overhead: u32,
 }
 
-/// Whose secret (protocol/store/secrets.md).
+/// Whose secret.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum SecretOwner {
     /// A sign-in's digest, by the sign-in's number.
@@ -167,19 +167,19 @@ pub enum SecretOwner {
     Application,
     /// A signed-in source's record or an LLM key's value, by the source's number.
     Source,
-    /// The deployment's 32-byte public identifiers' key, at number 0 (protocol/store/secrets.md).
+    /// The deployment's 32-byte public identifiers' key, at number 0.
     PublicNames,
 }
 
 /// The first number of the application's range that jig numbers itself,
-/// for the values clients' requests carry (protocol/store/secrets.md); the application
+/// for the values clients' requests carry; the application
 /// numbers its own values below it.
 pub const CARRIED: u64 = 1 << 63;
 
-/// The first number of values held in memory for this run alone (protocol/store/secrets.md).
+/// The first number of values held in memory for this run alone.
 pub const HELD: u64 = CARRIED + (1 << 62);
 
-/// What a secrets row holds, as its owner gives it and gets it back (protocol/store/secrets.md).
+/// What a secrets row holds, as its owner gives it and gets it back.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum SecretValue {
     /// A credential digest; a service's expiry is `u64::MAX`.
@@ -199,7 +199,7 @@ pub enum SecretValue {
     /// A value held for this run alone, never written.
     Held(Secret),
 }
-/// What a request's carried value is (protocol/store/secrets.md).
+/// What a request's carried value is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CarriedKind {
     Key,
@@ -207,7 +207,7 @@ pub enum CarriedKind {
     Moved,
 }
 
-/// A request to the secrets' store (protocol/store/secrets.md).
+/// A request to the secrets' store.
 #[derive(Debug)]
 pub enum Secrets {
     Keep {
@@ -233,7 +233,7 @@ pub enum Secrets {
         replaces: Option<[u8; 32]>,
     },
     /// Adopt a decoded value, conditional on both the carried file's digest
-    /// and the destination's digest. Both rows change in one commit (protocol/store/secrets.md).
+    /// and the destination's digest. Both rows change in one commit.
     AdoptValue {
         carried: u64,
         holds: [u8; 32],
@@ -242,13 +242,13 @@ pub enum Secrets {
         value: SecretValue,
         replaces: Option<[u8; 32]>,
     },
-    /// Hold in memory, never written, under the next number from HELD (protocol/store/secrets.md).
+    /// Hold in memory, never written, under the next number from HELD.
     /// Carried at once, nothing committed; Stale at the held-values bound.
     Hold {
         value: Secret,
     },
     /// Keep a value a client's request carried, under the next number of
-    /// the application's carried range, from [`CARRIED`] up (protocol/store/secrets.md):
+    /// the application's carried range, from [`CARRIED`] up:
     /// `Carried` once durable, the next number moved in the same commit;
     /// `Stale`, nothing written, when that number already holds a value.
     Carry {
@@ -277,7 +277,7 @@ pub struct SecretRow {
 }
 
 /// Where a page stopped: the interval of the request's list, and the last
-/// key it returned (protocol/store/loads.md 1: the next page starts just past it).
+/// key it returned: the next page starts just past it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Cursor {
     pub interval: u32,
@@ -294,7 +294,7 @@ pub enum Row {
     Application { key: Box<[u8]>, value: Box<[u8]> },
 }
 
-/// Whose stored version or layout disagrees with this build (protocol/store/records.md 3).
+/// Whose stored version or layout disagrees with this build.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Family {
     Settings,
@@ -310,7 +310,7 @@ pub enum Family {
     Application,
 }
 
-/// What the check before the switch found (protocol/store/opening.md 2, step 5).
+/// What the check before the switch found.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Check {
     /// A row of the restart's ranges that does not load within the deployment's limits.
@@ -320,7 +320,7 @@ pub enum Check {
 }
 impl Check {
     /// Its refusal's words, in pieces with the deployment's directory between
-    /// them, as `OpenRefusal::words` gives every refusal's (protocol/store/opening.md 1).
+    /// them, as `OpenRefusal::words` gives every refusal's.
     fn words(&self) -> &'static [&'static str] {
         match self {
             Self::Load { .. } => &[
@@ -336,12 +336,12 @@ impl Check {
     }
 }
 
-/// Why a store refuses to open, saying which (protocol/store/records.md, 3, protocol/store/commits.md, 1, protocol/store/opening.md).
+/// Why a store refuses to open, saying which.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum OpenRefusal {
-    /// This open would make or upgrade a deployment (checkpoints.md, 5).
+    /// This open would make or upgrade a deployment.
     Unready { why: Unready },
-    /// A held layout cannot be read by this binary (protocol/store/layouts.md, 5.3).
+    /// A held layout cannot be read by this binary.
     Layout { family: Box<str>, value_type: u16, id: u16, values: Option<u64>, why: Unplanned },
     /// The format row names another version of `family`.
     Format { family: Family, found: u32, wanted: u32 },
@@ -351,22 +351,22 @@ pub enum OpenRefusal {
     Numbers { store: u64, header: u64 },
     /// A file failed, or a store did not recover.
     Failed,
-    /// A store from an older build is left untouched (protocol/store/README.md, 2, and protocol/store/opening.md, 1).
+    /// A store from an older build is left untouched.
     OlderBuild { why: Older },
-    /// The deployment's generations refuse (protocol/store/opening.md 1).
+    /// The deployment's generations refuse.
     Generations { why: Generations },
     /// A level past the binary's (5.3); `found: None` for a component
     /// version past the binary's, its levels unread.
     Ahead { owner: crate::Owner, found: Option<u32>, wanted: Option<u32> },
-    /// The binary's owner sets do not check (protocol/store/opening-owners.md, 1).
+    /// The binary's owner sets do not check.
     Set { owner: crate::Owner },
-    /// A job refused its page or answered outside its bounds (protocol/store/jobs.md, 3).
+    /// A job refused its page or answered outside its bounds.
     Job { owner: crate::Owner, job: Box<str>, key: Option<Box<[u8]>>, why: Box<str> },
     /// The check before the switch failed (10.2, step 5); the generation
     /// upgraded from stays active, unchanged.
     Check { why: Check },
 }
-/// Why a layout cannot be read or kept (protocol/store/opening.md, 1.8).
+/// Why a layout cannot be read or kept.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Unplanned {
     Underived(skein_codec::layout::Underived),
@@ -377,7 +377,7 @@ pub enum Unplanned {
     Unread(Refusals),
 }
 
-/// A layout's refusals, with the first one's names (protocol/store/opening.md, 1.8).
+/// A layout's refusals, with the first one's names.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Refusals {
     pub refused: u64,
@@ -415,7 +415,7 @@ macro_rules! bridge_words {
     }};
 }
 
-/// A refusal whose fix moves the generations (protocol/store/README.md 2), `why` saying
+/// A refusal whose fix moves the generations, `why` saying
 /// which version or build.
 macro_rules! older {
     ($why:literal) => {
@@ -616,23 +616,23 @@ impl OpenRefusal {
         }
     }
 }
-/// Which older build (protocol/store/records.md, 3, and protocol/store/opening.md, 1).
+/// Which older build.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Older {
-    /// A store before an owner's baseline, which records no level (protocol/store/records.md, 3).
+    /// A store before an owner's baseline, which records no level.
     Unleveled,
-    /// No floor row, or one below this build's floor (protocol/store/opening.md, 1.8).
+    /// No floor row, or one below this build's floor.
     Floor,
-    /// A level behind the binary's (protocol/store/records.md, 3).
+    /// A level behind the binary's.
     Behind,
-    /// A store holding values and no registry (protocol/store/layouts.md, 5.1).
+    /// A store holding values and no registry.
     Unregistered,
-    /// The component's own row does not decode at its version (protocol/store/records.md, 3).
+    /// The component's own row does not decode at its version.
     Layout(Family),
-    /// The layout before generations, with no active file (protocol/store/README.md 2).
+    /// The layout before generations, with no active file.
     Directory,
 }
-/// A refusal while finding the deployment's generation (protocol/store/opening.md 1).
+/// A refusal while finding the deployment's generation.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Generations {
     /// Another open holds the deployment lock.
@@ -651,14 +651,14 @@ pub enum Generations {
     Missing { generation: u64 },
 }
 
-/// The first record refused by a rehearsal's kept text (protocol/store/opening-rehearsal.md, 1).
+/// The first record refused by a rehearsal's kept text.
 #[derive(Debug)]
 pub enum Undecoded {
     Record { map: crate::KeptMap, key: Box<[u8]> },
     Frame { transcript: Box<str>, offset: u64 },
 }
 
-/// Why a commit failed (protocol/store/commits.md, 1).
+/// Why a commit failed.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CommitFailure {
     /// skein-kv refused it at its entrance, carrying its refusal whole.
@@ -675,7 +675,7 @@ pub enum CommitFailure {
     Stopped,
 }
 
-/// The store's check that refused a commit (protocol/store/commits.md, 1).
+/// The store's check that refused a commit.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CommitCheck {
     /// Not the store's next number, or at or before its last durable one.
@@ -698,7 +698,7 @@ pub enum CommitCheck {
     Capacity,
     /// Operations past the store's commit bytes, `Limits::commit`.
     Bytes,
-    /// An output record out of its process's order (protocol/store/output.md, 3).
+    /// An output record out of its process's order.
     Output,
 }
 
@@ -758,7 +758,7 @@ pub enum Event {
         removed: bool,
     },
     /// Both stores are open and checked; `last` is the last durable commit.
-    /// `installation` is the installation's identifier (protocol/store/keys.md 1.4): the
+    /// `installation` is the installation's identifier: the
     /// kept one, or, in an empty store, the drawn one its first commit keeps.
     Opened {
         owner: Token,
@@ -780,24 +780,24 @@ pub enum Event {
         number: u64,
         fill: u64,
     },
-    /// The map's named census, after Opened or a commit's answer (protocol/store/growth.md, 1.3).
+    /// The map's named census, after Opened or a commit's answer.
     Census {
         census: Box<jig_domain_core_vocabulary::documents::StoreCensus>,
     },
-    /// Commit `number` failed or was refused; the engine stops (protocol/store/commits.md 1).
+    /// Commit `number` failed or was refused; the engine stops.
     Failed {
         number: u64,
         why: CommitFailure,
     },
     /// Commit refused before any of its data IO: this turn's complete encoded
-    /// frame exceeds the page byte bound (protocol/store/commits.md, 1, and protocol/store/transcripts.md, 2). In-process only.
+    /// frame exceeds the page byte bound. In-process only.
     FrameTooLarge {
         number: u64,
         task: u64,
         bytes: u32,
         limit: u32,
     },
-    /// A start's page (protocol/store/loads.md 1, 2): rows typed, an owner missing from the
+    /// A start's page: rows typed, an owner missing from the
     /// map handed up as a link to make; `next` is none once the step's ranges are done.
     Page {
         owner: Token,
@@ -825,24 +825,24 @@ pub enum Event {
         row: Option<Row>,
     },
     /// A transcript's turns; `next` is the offset to continue from after
-    /// a nonempty prefix. An empty page is terminal (protocol/store/transcripts.md 3).
+    /// a nonempty prefix. An empty page is terminal.
     Turns {
         owner: Token,
         turns: Box<[core::TurnRecord]>,
         next: Option<u64>,
-        /// A window's page whose one turn is past the read's room (protocol/store/transcripts.md, 3):
+        /// A window's page whose one turn is past the read's room:
         /// `turns` holds that turn alone, its fields read and its `transcript`
         /// empty, and this is its transcript's length.
         cut: Option<u32>,
     },
-    /// A task's output log (protocol/store/output.md, 4); page admission can refuse with `Event::Read` (busy).
+    /// A task's output log; page admission can refuse with `Event::Read` (busy).
     Output {
         owner: Token,
         answer: OutputAnswer,
     },
     /// A transcript read failed: a frame's checksum, a window at another
     /// turn, a dropped transcript, or no complete turn fitting the direct
-    /// read's room while committed bytes remain (protocol/store/transcripts.md 3, 5).
+    /// read's room while committed bytes remain.
     Unread {
         owner: Token,
     },
@@ -850,7 +850,7 @@ pub enum Event {
     WindowFailed {
         owner: Token,
     },
-    /// A secrets request refused until this start's mark is durable (protocol/store/records.md 3).
+    /// A secrets request refused until this start's mark is durable.
     SecretsNotReady {
         owner: Token,
     },
@@ -880,11 +880,11 @@ pub enum Event {
         next: Option<u64>,
     },
     /// A stored row did not decode: the request's terminal; the engine
-    /// stops (protocol/store/loads.md 1).
+    /// stops.
     Corrupt {
         owner: Token,
     },
-    /// A job page, routed to its owner (protocol/store/jobs.md, 3).
+    /// A job page, routed to its owner.
     Job {
         owner: Token,
         of: crate::Owner,
@@ -902,14 +902,14 @@ pub enum Event {
     },
 }
 
-/// A wire the deployment's last start kept (protocol/store/opening-rehearsal.md 1).
+/// A wire the deployment's last start kept.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct KeptWire {
     pub name: Box<str>,
     pub version: u32,
 }
 
-/// An opening kept for rehearsal (protocol/store/opening-rehearsal.md, 1).
+/// An opening kept for rehearsal.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum KeptOpening {
     Current(WorkerOpening),
@@ -917,7 +917,7 @@ pub enum KeptOpening {
     BeforeJobs { worker: Box<str> },
 }
 
-/// A stored change of the worker setting (protocol/store/opening-rehearsal.md, 1).
+/// A stored change of the worker setting.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct KeptWorker {
     pub number: u32,
@@ -925,7 +925,7 @@ pub struct KeptWorker {
     pub withdrawn: bool,
 }
 
-/// A worker's last authenticated opening (protocol/store/opening-rehearsal.md 1).
+/// A worker's last authenticated opening.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct WorkerOpening {
     pub worker: Box<str>,
@@ -936,7 +936,7 @@ pub struct WorkerOpening {
     pub at: skein_lib::Wall,
 }
 
-/// A wire as stated in the worker's credential (protocol/store/records.md, 3).
+/// A wire as stated in the worker's credential.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OpenedWire {
     pub name: Box<str>,
@@ -944,14 +944,14 @@ pub struct OpenedWire {
     pub text: Box<[u8]>,
 }
 
-/// An opening term's largest supported value (protocol/store/opening-rehearsal.md 1).
+/// An opening term's largest supported value.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OpenedTerm {
     pub kind: u16,
     pub largest: u32,
 }
 
-/// Why the active generation cannot go back (protocol/store/opening-rehearsal.md 1).
+/// Why the active generation cannot go back.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BackRefusal {
     Busy,
@@ -967,7 +967,7 @@ pub struct Root {
     pub fd: Fd,
 }
 
-/// The result of taking a checkpoint (protocol/store/checkpoints.md, 3).
+/// The result of taking a checkpoint.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Checkpointed {
     pub name: crate::CheckpointName,
@@ -982,7 +982,7 @@ pub struct Checkpointed {
     pub skipped: u32,
 }
 
-/// Checkpoint refusals do not stop the serving store (protocol/store/checkpoints.md, 3).
+/// Checkpoint refusals do not stop the serving store.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum CheckpointRefusal {
     InProgress,
@@ -1016,7 +1016,7 @@ impl CheckpointRefusal {
     }
 }
 
-/// A stopped deployment restored from a checkpoint (protocol/store/restoring.md, 3).
+/// A stopped deployment restored from a checkpoint.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Restored {
     pub name: crate::CheckpointName,
@@ -1028,7 +1028,7 @@ pub struct Restored {
     pub took: u64,
 }
 
-/// A restore's terminal refusal (protocol/store/restoring.md, 3).
+/// A restore's terminal refusal.
 #[derive(Debug)]
 pub enum RestoreRefusal {
     Busy,
@@ -1073,7 +1073,7 @@ impl RestoreRefusal {
     }
 }
 
-/// Independent file drivers (protocol/store/README.md, section 8).
+/// Independent file drivers.
 #[derive(Debug)]
 pub struct Below {
     pub store: Queue<file::Request>,

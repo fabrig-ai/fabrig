@@ -1,4 +1,4 @@
-//! The words a run reads of a relayed message (domain/hosts/README.md, 7).
+//! The words a run reads of a relayed message.
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::tasks;
 use skein_lib::{Decimal, Writer};

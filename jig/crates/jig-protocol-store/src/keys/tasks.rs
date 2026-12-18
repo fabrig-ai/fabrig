@@ -1,4 +1,4 @@
-//! Task and funding addresses (protocol/store/keys.md, section 1.1).
+//! Task and funding addresses.
 use jig_domain_core_vocabulary::tasks::{Funder, Key, Newest, RetentionStage, UpdateObject};
 use skein_kv::{KeyReader, KeyWriter};
 use skein_lib::Wall;

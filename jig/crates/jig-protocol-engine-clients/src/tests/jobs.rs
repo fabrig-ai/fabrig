@@ -1,11 +1,11 @@
-//! Jobs are not party-created executors (jig/docs/design/client/domain/contract/documents.md, 7).
+//! Jobs are not party-created executors.
 use super::fixtures as f;
 use crate::translate::{asks, operations};
 use jig_client_protocol_wire as w;
 use jig_client_protocol_wire::Record as _;
 use skein_lib::{List, Reader, Writer};
 
-/// Create refuses a job as an executor not offered (jig/docs/design/client/domain/contract/documents.md, 7).
+/// Create refuses a job as an executor not offered.
 #[test]
 fn create_naming_a_job_is_refused_as_not_offered() {
     let limits = f::wire();

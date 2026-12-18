@@ -1,4 +1,4 @@
-//! A worker's startup values and its bounded end (configuration.md, 4; protocol/channel/worker-link.md, 1.1).
+//! A worker's startup values and its bounded end.
 use crate::{Address, Directories, Directory, Limits, Path, Problems, What, check, overrides, read, stock};
 use alloc::boxed::Box;
 use skein_json::Document;
@@ -19,7 +19,7 @@ pub struct Worker {
     pub limits: Option<Limits>,
     pub memory: Option<u64>,
 }
-/// Members an application fixes (protocol/configuration-templates.md, 4).
+/// Members an application fixes.
 #[derive(Clone, Copy, Debug)]
 pub struct FixedWorker {
     pub graces: Option<Graces>,
@@ -32,7 +32,7 @@ const DEFAULT_DRAIN: Duration = Duration::from_millis(180_000);
 /// Calls in flight at a drained answer get ten seconds unless configured otherwise.
 pub const DEFAULT_DRAIN_GRACE: Duration = Duration::from_millis(10_000);
 
-/// Worker stop deadlines (jig/docs/design/domain/hosts/hub.md, 6 and 7).
+/// Worker stop deadlines.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Graces {
     pub grace: Duration,
@@ -70,7 +70,7 @@ pub fn worker(
     worker_over(document, at, directories, fixed, &stock())
 }
 
-/// Parse jig's worker member over an application's base (protocol/limits.md, the stock).
+/// Parse jig's worker member over an application's base.
 pub fn worker_over(
     document: &Document,
     at: u32,

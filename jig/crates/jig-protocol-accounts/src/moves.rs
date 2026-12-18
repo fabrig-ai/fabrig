@@ -1,5 +1,4 @@
-//! Moved records stay here until taken or adopted (protocol/llm.md, 5.6;
-//! protocol/store/secrets.md). Owners route the steps without inspecting values.
+//! Moved records stay here until taken or adopted. Owners route the steps without inspecting values.
 use crate::moved;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::accounts as child;
@@ -82,7 +81,7 @@ impl Moves {
         };
         match &mut account {
             driver::Account::SignIn { keeper: driver::Keeper::Owner { kept: Some(record) }, .. } if refresh => {
-                // llm.md 5.6: a copy left the owner, so disown its access token.
+                // A copy left the owner, so disown its access token.
                 // Mark only the driver's copy: Grant refreshes before lending,
                 // without the stored record's earliest-refresh floor deferring it.
                 record.expires_at = Wall::from_nanos(0);

@@ -1,4 +1,4 @@
-//! Configuration document members by shape (jig/docs/design/protocol/configuration-engine.md, 1, and jig/docs/design/protocol/configuration.md, 4 and 9).
+//! Configuration document members by shape.
 use skein_lib::List;
 
 /// A shape of the configuration document, and every path it is read at.
@@ -514,9 +514,9 @@ pub static MEMBERS: [Member; 298] = [
         shape: "limits",
         name: "profile",
         kind: "text",
-        bound: "small or standard",
+        bound: "standard",
         required: false,
-        line: "Reads the base when absent or standard, or selects small's limits.",
+        line: "Reads the base when absent or standard; any other name refuses the start.",
         gone: None,
     },
     Member {
@@ -595,7 +595,7 @@ pub static MEMBERS: [Member; 298] = [
         shape: "act",
         name: "may",
         kind: "list of text",
-        bound: "close, add_key, remove_account, adopt, make_project, remove_project",
+        bound: "close, add_key, remove_account, adopt, make_project, remove_project, make_standing, amend_standing",
         required: true,
         line: "Lists the deployment acts the connector may make, each at most once.",
         gone: None,
@@ -1342,7 +1342,7 @@ pub static MEMBERS: [Member; 298] = [
         shape: "client-provider",
         name: "clients",
         kind: "list of provider-client",
-        bound: "at least one",
+        bound: "0 to 256, the issuer's limit",
         required: true,
         line: "Lists clients allowed to use the provider, with unique identifiers.",
         gone: None,
@@ -1802,8 +1802,8 @@ pub static MEMBERS: [Member; 298] = [
         name: "shown",
         kind: "text",
         bound: "documents.text_bytes",
-        required: true,
-        line: "Gives the template's name for showing; required unless given as the earlier form.",
+        required: false,
+        line: "Gives the template's name for showing; the earlier form gives it as name alone.",
         gone: None,
     },
     Member {
@@ -2063,7 +2063,7 @@ pub static MEMBERS: [Member; 298] = [
         name: "main",
         kind: "model-effort",
         bound: "",
-        required: true,
+        required: false,
         line: "Chooses the main model, its effort and optionally its speed.",
         gone: None,
     },
@@ -2072,7 +2072,7 @@ pub static MEMBERS: [Member; 298] = [
         name: "sub_agents",
         kind: "list of model-effort",
         bound: "64 models; no model twice",
-        required: true,
+        required: false,
         line: "Chooses the models, efforts and optional speeds the run's sub-agents may use.",
         gone: None,
     },
@@ -2090,7 +2090,7 @@ pub static MEMBERS: [Member; 298] = [
         name: "main",
         kind: "model-effort",
         bound: "",
-        required: true,
+        required: false,
         line: "Names the main model, its effort and optionally its speed for later runs.",
         gone: None,
     },
@@ -2099,7 +2099,7 @@ pub static MEMBERS: [Member; 298] = [
         name: "sub_agents",
         kind: "list of model-effort",
         bound: "64; each model once",
-        required: true,
+        required: false,
         line: "Names each model later runs may delegate to, with its effort and optional speed.",
         gone: None,
     },

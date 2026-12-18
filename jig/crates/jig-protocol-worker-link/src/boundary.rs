@@ -1,4 +1,4 @@
-//! Streams belong to the layer; the dial policy belongs here (protocol/channel/worker-link.md, 1.1).
+//! Streams belong to the layer; the dial policy belongs here.
 use alloc::boxed::Box;
 use jig_domain_host as host;
 pub use jig_protocol_worker_wire::Loss;
@@ -25,7 +25,7 @@ pub enum GrantValue {
     Credential { scheme: Scheme, token: Secret },
     Application { secret: Secret },
 }
-/// How a credential is presented (protocol/channel/README.md, 7).
+/// How a credential is presented.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scheme {
     Bearer,
@@ -33,7 +33,7 @@ pub enum Scheme {
 }
 #[derive(Debug)]
 pub enum Request {
-    /// Each whole engine figure record (protocol/channel/figures.md, 4).
+    /// Each whole engine figure record.
     Figures {
         figures: jig_protocol_worker_wire::Figures,
     },
@@ -66,7 +66,7 @@ pub enum Request {
     },
     Lost,
     GracePassed,
-    /// Each restart word, kept with its channel (protocol/channel/restart.md, 4).
+    /// Each restart word, kept with its channel.
     Restarting {
         wait: Duration,
     },

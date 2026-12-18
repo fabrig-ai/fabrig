@@ -1,4 +1,4 @@
-//! Renewal by use and repair of a stale digest expiry (jig/docs/design/protocol/client/sign-in.md, section 7).
+//! Renewal by use and repair of a stale digest expiry.
 use super::{
     Box, Component, Env, Kept, Limits, Queue, ReplyTo, Request, Route, SecretOwner, SecretsRequest, Time, Token,
     Waiting, people,

@@ -1,4 +1,4 @@
-//! Map-only process lists and held, single-frame demands (jig/docs/design/protocol/store/output.md, 4).
+//! Map-only process lists and held, single-frame demands.
 use super::{place_key, places};
 use crate::{
     Below, Event, OutputAnswer, OutputProcess, OutputRead, Store, codec::component::OutputPlace, keys, logs, pages,

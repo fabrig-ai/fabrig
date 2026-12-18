@@ -1,4 +1,4 @@
-//! Frame capacities measured independently of the maps (protocol/store/transcripts.md, 6, protocol/store/README.md, 8).
+//! Frame capacities measured independently of the maps.
 use skein_codec::{Record, schema};
 const REAL: &str = smith_transcript::SCHEMA;
 

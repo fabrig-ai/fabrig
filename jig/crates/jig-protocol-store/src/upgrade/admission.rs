@@ -1,4 +1,4 @@
-//! Owner-set admission and binary levels (protocol/store/opening-owners.md, 1).
+//! Owner-set admission and binary levels.
 use super::{
     schemas,
     sets::{Owner, OwnerSet, OwnerSets},
@@ -39,7 +39,7 @@ pub(crate) fn set(sets: &OwnerSets, owner: Owner) -> Option<&OwnerSet> {
     }
     None
 }
-/// One check per open (protocol/store/opening-owners.md, 1).
+/// One check per open.
 pub(crate) fn checked(store: &mut crate::Store) -> Result<(), Owner> {
     if let Some(verdict) = store.directory.checked {
         return verdict;
@@ -55,7 +55,7 @@ pub(crate) fn checked(store: &mut crate::Store) -> Result<(), Owner> {
     verdict
 }
 
-/// The manifest counts each kept family by its name (protocol/store/README.md, 2, protocol/store/opening-owners.md, 1): the
+/// The manifest counts each kept family by its name: the
 /// set where the families pass its bounds, in number or a name's bytes, is
 /// refused before a first start writes.
 pub(crate) fn bounds(sets: &OwnerSets, prepared: &[Schema]) -> Result<List<Schema>, Owner> {
@@ -322,7 +322,7 @@ fn holds(sets: &OwnerSets, prepared: &[Schema], current: &[Schema]) -> Result<()
 pub(crate) mod counting;
 
 /// Each range belongs to a declaration in the binary's text, and no two
-/// families claim the same key (protocol/store/opening-owners.md, 1).
+/// families claim the same key.
 fn keys(sets: &OwnerSets, prepared: &[Schema], current: &mut List<Schema>) -> Result<(), Owner> {
     for set in sets.sets {
         let refusal = set.owner;

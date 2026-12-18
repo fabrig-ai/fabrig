@@ -1,4 +1,4 @@
-//! New turns and their reserved places (protocol/store/logs.md, 5).
+//! New turns and their reserved places.
 use super::LogPlace;
 use crate::{CommitCheck, Store, codec, keys, logs, open};
 use jig_domain_core_vocabulary::TurnRecord;

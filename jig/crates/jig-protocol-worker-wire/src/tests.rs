@@ -1,4 +1,4 @@
-//! Records retain their bounds across bytes (protocol/channel/testing.md, 1).
+//! Records retain their bounds across bytes.
 mod drift;
 pub(crate) mod fixtures;
 mod records;

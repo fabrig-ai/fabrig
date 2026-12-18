@@ -1,4 +1,4 @@
-//! Routing (protocol/channel/README.md, section 4, and protocol/channel/worker-link.md, section 1.2); Debug (jig/docs/design/protocol/service-parts.md, 1.3).
+//! Routing; Debug.
 pub(crate) mod conversion;
 
 use crate::{
@@ -220,8 +220,7 @@ impl Component {
         &self.codec
     }
 
-    /// Takes timers for the next operation without moving an armed deadline
-    /// (protocol/channel/figures.md, 3).
+    /// Takes timers for the next operation without moving an armed deadline.
     #[must_use]
     pub fn retime(&mut self, timers: crate::Timers) -> bool {
         let limits = Limits { handshake: timers.handshake, hello: timers.hello, stall: timers.stall, ..self.limits };
@@ -324,7 +323,7 @@ impl Component {
         }
         self.completed(out);
     }
-    /// The word goes only where the worker's layout holds it (protocol/channel/restart.md, 3).
+    /// The word goes only where the worker's layout holds it.
     fn restarting(&mut self, now: Time, wait: Duration, out: &mut Queue<Request>) {
         let mut channels = List::uncapped();
         for (connection, state) in &self.connections {
@@ -385,7 +384,7 @@ impl Component {
                 }
                 let reply = match &down {
                     jig_domain_host::LinkDown::Pause { mode } => {
-                        // A pause is best effort at the worker's layout (protocol/channel/pause.md, 3).
+                        // A pause is best effort at the worker's layout.
                         let state = self.connections.get(&connection).expect("heard channel exists");
                         if state.omits(wire::Kind::Pause) {
                             let worker = self
@@ -542,8 +541,7 @@ impl Component {
                 return;
             }
         }
-        // Fit the translated record before encoding the frame the room measures
-        // (jig/docs/design/protocol/channel/liveness.md, 1, and jig/docs/design/protocol/channel/README.md, 10).
+        // Fit the translated record before encoding the frame the room measures.
         let (record, past) = match record {
             crate::translate::Down::Assign(record) => {
                 let (record, fitted) = match jig_protocol_worker_wire::fit::fit(record, &self.codec, self.limits.room) {
@@ -598,7 +596,7 @@ impl Component {
         }
         self.keep(connection, state);
     }
-    /// Whole owner input and each ready channel (protocol/channel/figures.md, 3).
+    /// Whole owner input and each ready channel.
     fn give_figures(&mut self, now: Time, figures: wire::Figures, out: &mut Queue<Request>) {
         self.figures = Some(figures);
         let mut channels = List::uncapped();
@@ -724,8 +722,7 @@ impl Component {
         assert!(replaced.is_none(), "one state per connection");
     }
     fn progress(&mut self, now: Time, connection: Token, state: &mut Connection, out: &mut Queue<Request>) {
-        // The settings restore resumes an opening, never extending its handshake deadline
-        // (domain/engine/workers.md, 4).
+        // The settings restore resumes an opening, never extending its handshake deadline.
         if self.workers_ready
             && state.phase == Phase::Opening
             && !expired(state.deadline, now)
@@ -1182,7 +1179,7 @@ fn terminate(connection: Token, state: &mut Connection, out: &mut Queue<Request>
     out.push(Request::Abort { connection });
 }
 
-/// ASCII diagnostics for an unsent start (jig/docs/design/protocol/channel/records.md, 2, and jig/docs/design/protocol/channel/liveness.md, 1).
+/// ASCII diagnostics for an unsent start.
 fn unsent_words(name: &[u8], bytes: u32, bound: &Bound) -> Box<[u8]> {
     let count = Decimal::of(u64::from(bytes));
     let room = match bound {

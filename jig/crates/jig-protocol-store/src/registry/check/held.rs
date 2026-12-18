@@ -1,4 +1,4 @@
-//! Held rows' judgments, without a map census (protocol/store/layouts.md, 5.3 and 7).
+//! Held rows' judgments, without a map census.
 use super::{conversion, derive, history_type, unkeyed_type};
 use crate::registry::{Digest, Layouts, Row, Text, texts, variant};
 use crate::{JobLayout, OwnerSets, Unplanned, ValueType};
@@ -33,7 +33,7 @@ impl HeldLayouts {
     }
 
     /// [`Self::new`] reading each text some supplied schema equals byte for byte from it
-    /// and parsing the rest, as an open does (protocol/store/opening-owners.md, 1). The
+    /// and parsing the rest, as an open does. The
     /// schemas hold no verdict: a judge given them answers as one given none.
     #[must_use]
     pub fn with_prepared(sets: &OwnerSets, prepared: &'static [Schema]) -> Self {

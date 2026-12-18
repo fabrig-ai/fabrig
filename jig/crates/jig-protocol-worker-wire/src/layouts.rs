@@ -1,4 +1,4 @@
-//! Engine-side conversion between worker layouts (jig/docs/design/protocol/channel/layouts.md, 2–5).
+//! Engine-side conversion between worker layouts.
 use crate::{Carried, KINDS, Kind, v22};
 use alloc::boxed::Box;
 use skein_channel::{Direction, Kind as ChannelKind};
@@ -18,7 +18,7 @@ pub use plans::Plans;
 /// Worker texts kept per wire.
 pub const MAX_TEXTS: u32 = 8;
 
-/// One wire as the worker's credential states it (jig/docs/design/protocol/channel/wires.md, 2).
+/// One wire as the worker's credential states it.
 #[derive(Clone, Copy, Debug)]
 pub struct Theirs<'a> {
     pub name: &'a str,
@@ -140,8 +140,7 @@ impl Unconverted {
     }
 }
 
-/// One channel's conversions and their fitted workspace
-/// (jig/docs/design/protocol/channel/layouts.md, 3 and 4).
+/// One channel's conversions and their fitted workspace.
 #[derive(Clone, Debug)]
 pub struct Peer {
     same: bool,

@@ -1,6 +1,5 @@
 //! A keyed request's carried value: kept before the application sees the
-//! request, which names it by number and digest only (protocol/client/README.md, 3;
-//! protocol/store/secrets.md).
+//! request, which names it by number and digest only.
 use super::fixtures::{self as f, Exchange};
 use crate::{Event, FromApplication, Request, SecretOwner, SecretsAnswer, SecretsRequest, ToApplication};
 use jig_client_protocol_wire as w;
@@ -83,7 +82,7 @@ fn a_carried_value_is_kept_before_the_application_sees_its_request() {
     assert!(exchange.out.is_empty(), "a used value stays kept");
     assert!(exchange.component.pending.carried.is_empty());
 }
-// 2 * the two configured exchanges (protocol/client/README.md, section 10).
+// 2 * the two configured exchanges.
 const CARRIED_ROOM: u32 = 4;
 #[test]
 fn a_value_past_carried_room_names_the_full_table() {

@@ -1,4 +1,4 @@
-//! Jig's records to the store's generated families and back (jig/docs/design/protocol/store/crates.md, 2).
+//! Jig's records to the store's generated families and back.
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 #![expect(clippy::manual_map, reason = "step code matches optional fields without closures")]

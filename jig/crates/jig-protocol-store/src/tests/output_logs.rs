@@ -1,4 +1,4 @@
-//! Atomic output appends, read pages and retention (jig/docs/design/protocol/store/output.md, 8).
+//! Atomic output appends, read pages and retention.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,

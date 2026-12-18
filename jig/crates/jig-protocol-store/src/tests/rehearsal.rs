@@ -1,4 +1,4 @@
-//! Openings reads the recovered verdict rows, never the task logs (protocol/store/opening-rehearsal.md, 1).
+//! Openings reads the recovered verdict rows, never the task logs.
 #![expect(
     clippy::disallowed_methods,
     clippy::disallowed_macros,

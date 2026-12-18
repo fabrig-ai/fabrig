@@ -1,5 +1,4 @@
-//! Opening, admission, loss and redial transitions
-//! (jig/docs/design/protocol/channel/README.md, 4, and jig/docs/design/protocol/channel/worker-link.md, 1.1).
+//! Opening, admission, loss and redial transitions.
 use crate::{
     Event, Limits, Loss, REFUSED_FRAMING, REFUSED_LIMITS, Request,
     backoff::Backoff,
@@ -24,7 +23,7 @@ pub struct Credential {
     pub name: Box<[u8]>,
     pub secret: Secret,
     pub application: wire::Application,
-    /// Figures alone reports Figures and closes; Link keeps hosting (protocol/channel/figures.md, 4).
+    /// Figures alone reports Figures and closes; Link keeps hosting.
     pub opening: wire::Opening,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,8 +68,7 @@ impl Component {
         Self::with_schema(limits, jig, credential, seed, full_schema)
     }
 
-    /// Reads the full channel table prepared for this service
-    /// (jig/docs/design/protocol/channel/wires.md, 4).
+    /// Reads the full channel table prepared for this service.
     pub fn with_schema(
         limits: &Limits,
         jig: List<wire::Spoken>,
@@ -135,8 +133,7 @@ impl Component {
             fresh: true,
         })
     }
-    /// Takes timers for the next operation without moving an armed deadline
-    /// (protocol/channel/figures.md, 4).
+    /// Takes timers for the next operation without moving an armed deadline.
     #[must_use]
     pub fn retime(&mut self, timers: crate::Timers) -> bool {
         let limits = Limits {

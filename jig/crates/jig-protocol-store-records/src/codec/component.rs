@@ -1,11 +1,11 @@
-//! The component's own durable rows (protocol/store/records.md, section 3, and protocol/store/transcripts.md, section 1).
+//! The component's own durable rows.
 use crate::component_v3::{self as wire, Record};
 use crate::generated::component as maps;
 use alloc::boxed::Box;
 use skein_lib::{List, Reader};
 pub use wire::{CheckpointFile, Count};
 
-/// A process's durable place (protocol/store/output.md, 1).
+/// A process's durable place.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct OutputPlace {
     pub first: u64,
@@ -28,7 +28,7 @@ impl OutputPlace {
     }
 }
 
-/// Each owner's level (protocol/store/records.md, 3).
+/// Each owner's level.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Levels {
     pub skein: Option<u32>,
@@ -72,7 +72,7 @@ impl Format {
     }
 }
 
-/// A generation's immutable manifest (protocol/store/README.md 2).
+/// A generation's immutable manifest.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Manifest {
     pub generation: u64,
@@ -96,7 +96,7 @@ impl Manifest {
     }
 }
 
-/// A checkpoint's immutable record (protocol/store/checkpoints.md, 2.3).
+/// A checkpoint's immutable record.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Checkpoint {
     pub store: u64,
@@ -159,7 +159,7 @@ impl Attempt {
     }
 }
 
-/// A task log's place (protocol/store/logs.md, 1).
+/// A task log's place.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct HistoryLog {
     pub record: Option<u64>,
@@ -175,7 +175,7 @@ impl HistoryLog {
     }
 }
 
-/// A task log's place (protocol/store/logs.md, 1).
+/// A task log's place.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct TurnLog {
     pub window: Option<u64>,
@@ -191,7 +191,7 @@ impl TurnLog {
     }
 }
 
-/// A task log's place (protocol/store/logs.md, 1).
+/// A task log's place.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct LogAttempt {
     pub first: u64,

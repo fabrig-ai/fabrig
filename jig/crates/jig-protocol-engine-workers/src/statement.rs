@@ -1,4 +1,4 @@
-//! The statement handed up whole and its checks (jig/docs/design/protocol/channel/wires.md, 2 and 3).
+//! The statement handed up whole and its checks.
 use crate::generated::worker_wire as mapped;
 use alloc::boxed::Box;
 use jig_protocol_worker_wire::{

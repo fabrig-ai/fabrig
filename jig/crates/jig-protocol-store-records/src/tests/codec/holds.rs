@@ -1,4 +1,4 @@
-//! Each holds/pieces word reads the bytes its owner wrote (protocol/store/records.md, 1).
+//! Each holds/pieces word reads the bytes its owner wrote.
 use super::fixtures;
 use crate::tasks_v13::Record;
 use crate::{codec, core_v6 as core, people_v17 as people, tasks_v13 as tasks};

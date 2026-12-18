@@ -1,4 +1,4 @@
-//! Total vocabulary translation (protocol/llm.md, section 5.2).
+//! Total vocabulary translation.
 use crate::table;
 use alloc::boxed::Box;
 use jig_domain_core_vocabulary::accounts;
@@ -54,7 +54,7 @@ pub enum Up {
         source: u32,
     },
     /// A renewed record for the secrets' store; nothing new is lent until
-    /// the store's answer goes back as `Kept` (llm.md 5.2).
+    /// the store's answer goes back as `Kept`.
     Keep {
         account: u32,
         record: Candidate,

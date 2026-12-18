@@ -1,4 +1,4 @@
-//! Notes rows and their bounded resource patterns (protocol/store/records.md, 1).
+//! Notes rows and their bounded resource patterns.
 use crate::generated::notes as maps;
 use crate::notes_v1::{self as wire, Record};
 use alloc::boxed::Box;

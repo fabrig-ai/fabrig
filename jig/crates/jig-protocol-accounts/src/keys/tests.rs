@@ -2,7 +2,7 @@ use super::{Keys, Next, Store};
 use jig_domain_accounts::{FromComponent, FullTable, KeyFailure, TableFull};
 use skein_lib::Secret;
 
-// Both key tables use the driver's accounts limit (protocol/llm.md, 5.1).
+// Both key tables use the driver's accounts limit.
 const ACCOUNTS: u32 = 1;
 const KEY_BYTES: u32 = 1;
 const SOURCE: u32 = 7;

@@ -1,4 +1,4 @@
-//! Publication's retention and named reader locks (checkpoints.md, 4.7 and 6).
+//! Publication's retention and named reader locks.
 use super::*;
 use crate::{OpenRefusal, Purpose, Store, Unready};
 use fixtures::disk::Disk;

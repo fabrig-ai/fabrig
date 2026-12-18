@@ -1,4 +1,4 @@
-//! Party batch values (protocol/store/records.md, 1).
+//! Party batch values.
 use crate::generated::people as mapped;
 pub(crate) mod parts;
 use super::pieces::{decode_spec_parameters, encode_spec_parameters, shared_sum, split};

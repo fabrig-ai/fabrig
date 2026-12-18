@@ -1,4 +1,4 @@
-//! A staged generation is removed under its opened parent, as a stray is (restoring.md, 4.4 and 4.8).
+//! A staged generation is removed under its opened parent, as a stray is.
 use crate::{
     Arrived, Root,
     generations::{self, Progress, Removing},

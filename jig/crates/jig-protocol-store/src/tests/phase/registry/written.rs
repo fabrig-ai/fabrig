@@ -1,4 +1,4 @@
-//! Store pages through the shared written fixture (jig/docs/design/protocol/store/jobs.md, 6).
+//! Store pages through the shared written fixture.
 use super::*;
 use crate::{Converts, Job, JobAnswer, JobPage, JobRefusal, JobWrite, Layouts};
 use jig_test_layouts::layouts::{WRITTEN_NUMBER, WRITTEN_TEXT};

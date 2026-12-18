@@ -1,5 +1,4 @@
-//! Room for a hosted charter's fixed parts and its brief
-//! (jig/docs/design/domain/engine/decoding.md, 8).
+//! Room for a hosted charter's fixed parts and its brief.
 use crate::{assignment::NO_CHANGE, hosted};
 use jig_domain_core_vocabulary::{self as core, settings};
 use settings::charter_room::{self, ModelSize, ToolSize};

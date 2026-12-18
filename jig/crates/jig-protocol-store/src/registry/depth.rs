@@ -1,4 +1,4 @@
-//! A conservative depth proof for identical inputs (protocol/store/layouts.md, 5.3).
+//! A conservative depth proof for identical inputs.
 //! Heights include declarations, containers and resolved contents, as in codec's
 //! `layout/derive.rs::finish`. Unknown heights fall back to derivation; no plan is built.
 use skein_codec::{

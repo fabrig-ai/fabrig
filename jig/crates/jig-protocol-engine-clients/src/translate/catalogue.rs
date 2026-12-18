@@ -1,4 +1,4 @@
-//! Public configured offers and volatile payer facts (client/domain/contract/documents.md, 1).
+//! Public configured offers and volatile payer facts.
 use super::{pieces, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;

@@ -1,4 +1,4 @@
-//! Public reading's startup contract (jig/docs/design/protocol/limits.md).
+//! Public reading's startup contract.
 #![expect(
     clippy::disallowed_types,
     clippy::disallowed_methods,
@@ -10,7 +10,7 @@ use crate::{Limits, Path, Problems, What, overrides};
 use jig_domain_core_vocabulary::PublicIndexLimits;
 use jig_protocol_engine_clients::PublicLimits;
 
-// Example deployment figures from domain/people/public-reading.md, 5 and 9; off in profiles.
+// Example deployment figures; off in profiles.
 const PUBLIC: PublicLimits = PublicLimits {
     reads: 8,
     rate: 20,

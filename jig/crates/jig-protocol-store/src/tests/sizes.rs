@@ -1,4 +1,4 @@
-//! Restart request bytes follow the store writer bounds (protocol/store/loads.md, 2).
+//! Restart request bytes follow the store writer bounds.
 use super::fixtures;
 use crate::tasks_v13::Record as _;
 

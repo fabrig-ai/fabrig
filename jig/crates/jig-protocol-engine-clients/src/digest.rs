@@ -1,4 +1,4 @@
-//! Whole-document and held part digests (jig/docs/design/protocol/client/README.md, 5).
+//! Whole-document and held part digests.
 use alloc::boxed::Box;
 use jig_client_protocol_wire::{self as w, Record as _};
 use skein_lib::{

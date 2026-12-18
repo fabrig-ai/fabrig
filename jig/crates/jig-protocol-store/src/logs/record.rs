@@ -1,4 +1,4 @@
-//! History record format 1 (jig/docs/design/protocol/store/logs.md, 3).
+//! History record format 1.
 use alloc::boxed::Box;
 use skein_lib::{List, Reader, Writer};
 

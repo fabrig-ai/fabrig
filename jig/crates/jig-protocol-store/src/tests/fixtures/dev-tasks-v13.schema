@@ -410,7 +410,7 @@ enum HoldMode { stop, drain }
 record SubtreeScope { task: u64 }
 enum HoldScope { subtree: SubtreeScope, project }
 record PlacedHold { number: u64 project: u32 owner: HoldOwner mode: HoldMode scope: HoldScope reason: bytes 524288 placed_at: u64 revision: u64 exempt: list 4096 u64 lifted: bool }
-# Ended task summaries and next stages (protocol/store/retention.md, 3–4).
+# Ended task summaries and next stages.
 record SummaryCancelled { by: Party at: u64 }
 enum SummaryEnding { done, failed, cancelled: SummaryCancelled }
 record SummaryVerdict { code: u32 }

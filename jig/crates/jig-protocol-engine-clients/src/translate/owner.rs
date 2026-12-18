@@ -1,4 +1,4 @@
-//! Whole owner facts encoded without clipping (protocol/client/wire.md, 1).
+//! Whole owner facts encoded without clipping.
 use super::{pieces, problem, w};
 use crate::generated::client as mapped;
 use alloc::boxed::Box;
@@ -95,7 +95,7 @@ pub fn frame(
 ) -> Result<w::Me, w::Problem> {
     frame_named(value, expires, models, None, limits)
 }
-/// The component supplies its held public key (jig/docs/design/domain/people/public-reading.md, 8).
+/// The component supplies its held public key.
 pub(crate) fn frame_named(
     value: &d::Frame,
     expires: Wall,

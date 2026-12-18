@@ -1,4 +1,4 @@
-//! One verdict belongs to one open, through its copy and reopen (protocol/store/opening-owners.md, 1).
+//! One verdict belongs to one open, through its copy and reopen.
 use super::*;
 use crate::{Owner, OwnerSets};
 

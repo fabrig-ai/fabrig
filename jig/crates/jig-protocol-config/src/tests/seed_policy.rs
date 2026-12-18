@@ -1,4 +1,4 @@
-//! Seed references copy the same three parts as `MakeProject` (domain/people/acts.md, 2).
+//! Seed references copy the same three parts as `MakeProject`.
 use super::{defaults, fixtures, policies};
 use crate::{Defaults, Path, Problem, Segment, What};
 
@@ -142,7 +142,7 @@ fn passed_agent_needs_name_their_bytes_and_limit() {
     }
 }
 
-// jig/docs/design/protocol/configuration-engine.md, 1: the copied policy is checked whole.
+// The copied policy is checked whole.
 #[test]
 fn a_copied_seed_names_its_executor_count_and_limit() {
     let document = document(br#""projects": [{"number":1,"policy":1}]"#);

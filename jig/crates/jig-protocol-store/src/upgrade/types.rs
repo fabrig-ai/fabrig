@@ -1,4 +1,4 @@
-//! Value types checked at set admission (protocol/store/layouts.md, 2).
+//! Value types checked at set admission.
 use crate::{KeptFamily, KeptMap, Owner, OwnerSets};
 use skein_codec::schema;
 use skein_lib::Map;
