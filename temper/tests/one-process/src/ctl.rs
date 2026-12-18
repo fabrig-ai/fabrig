@@ -173,6 +173,27 @@ impl Caller {
         caller.expected = Some(Exit::Code(0));
         caller
     }
+    /// Ask the walk's change directly, on the sign-in the person's client already saved.
+    pub(crate) fn start_change(root: Fd, words: &[u8]) -> Self {
+        let mut caller = Self::scripted(root);
+        caller.commands.push_back(Command::new(&[
+            b"work",
+            b"start",
+            b"--project",
+            b"1",
+            b"--way",
+            b"change",
+            b"--as-allowed",
+            b"--key",
+            b"walk-change",
+            words,
+            b"--json",
+        ]));
+        caller.closed = true;
+        caller.close_root = None;
+        caller.expected = Some(Exit::Code(0));
+        caller
+    }
     pub(crate) fn setup_forge(&mut self, link: &[u8], adopt: bool) {
         self.setup(link, !adopt);
         if adopt {
@@ -196,8 +217,6 @@ impl Caller {
     fn setup(&mut self, link: &[u8], hooked: bool) {
         let words: &[&[u8]] = if crate::stories::held_change() && !crate::stories::first_start() {
             &[b"settings", b"show", b"--json"]
-        } else if crate::stories::held_change() {
-            &[b"forge", b"list", b"--until", b"connected:1"]
         } else {
             &[b"settings", b"apply", b"/setup/settings.json", b"--against", b"1", b"--key", b"world-settings"]
         };
@@ -225,7 +244,8 @@ impl Caller {
             ]));
             self.commands.push_back(Command::new(&[b"forge", b"list", b"--until", b"connected:1"]));
         }
-        if crate::stories::needs_settings() || crate::stories::held_change() {
+        // The first start's forge list above already waited for the connection.
+        if crate::stories::needs_settings() || crate::stories::held_change() && !crate::stories::first_start() {
             self.commands.push_back(Command::new(words));
         }
     }
@@ -441,7 +461,11 @@ impl Host for Caller {
         if self.finished
             && let Some(expected) = self.expected
         {
-            assert!(self.answers.iter().all(|answer| answer.exit == expected), "ctl setup accepted");
+            assert!(
+                self.answers.iter().all(|answer| answer.exit == expected),
+                "ctl setup accepted: {:?}",
+                self.answers
+            );
         }
         self.finished && self.submissions.is_empty() && self.completions.is_empty()
     }
