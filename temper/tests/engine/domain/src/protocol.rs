@@ -251,6 +251,8 @@ pub struct Protocol {
     /// Decode and render opaque worker calls with the application's protocol adapter.
     pub host_calls: bool,
     pub host_replies: Vec<HostReply>,
+    /// The `see` answers the root gave, as the root gave them, before they were rendered.
+    pub seen: Vec<Box<engine::SeeAnswer>>,
     pub pending_renders: Vec<(ReplyTo, Box<[u8]>)>,
     /// Each account component request the root made.
     pub accounts: Vec<accounts::Request>,
@@ -669,10 +671,12 @@ impl Protocol {
                             4096,
                             temper_engine_smith::ForgeReadBounds::STOCK,
                         );
-                        Ok(vec![engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
+                        let event = engine::Event::Worker(engine::WorkerInput::RenderedHostCall {
                             to,
                             answer: core::SettledAnswer::Host { error: rendered.error(), body: rendered.text().into() },
-                        })])
+                        });
+                        self.seen.push(answer);
+                        Ok(vec![event])
                     }
                     engine::HostDelivery::Ways { to, from, room, answer } if self.host_calls => {
                         Ok(vec![temper_engine_service_vocabulary::tools::render_ways(to, &answer, from, room)])

@@ -54,6 +54,25 @@ fn application_facts_distinguish_person_and_deployment_reads() {
 }
 
 #[test]
+fn a_persons_only_account_is_the_default_choice() {
+    let (mut core, env) = fixture();
+    person_account(&mut core, &env, 1, 1, accounts::Kind::Key, None);
+    host_accounts(&mut core, &env, &[1]);
+    core.lifecycle.set_opened_for_test(true);
+    let mut engine = Engine::from_core(core);
+    let Facts::PersonAccount(AccountChoice::Default) =
+        held_facts(&mut engine, &env, Read::PersonAccount { party: PERSON, account: 1, charter: 1 })
+    else {
+        panic!("the only account is the default, naming no llm");
+    };
+    let Facts::PersonAccount(AccountChoice::NotTheirs) =
+        held_facts(&mut engine, &env, Read::PersonAccount { party: PERSON, account: 9, charter: 1 })
+    else {
+        panic!("an account nobody holds is not theirs");
+    };
+}
+
+#[test]
 fn deployment_charter_base_reads_follow_current_settings_without_overlay_words() {
     use crate::settings::{Changed, Overlay, Setting, Value};
     use jig_domain_contract::{ops::Reasons, settings::CharterPart};

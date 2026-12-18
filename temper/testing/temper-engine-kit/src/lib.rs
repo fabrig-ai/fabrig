@@ -21,6 +21,7 @@ use temper_engine_service_vocabulary::limits::land_bound;
 mod accepts;
 mod agents;
 mod approval;
+mod asking;
 mod authority;
 mod calls;
 mod cancel;
@@ -48,7 +49,10 @@ mod making;
 mod offers;
 mod owners;
 mod palette;
+mod parts;
+mod persons;
 mod plans;
+mod proofs;
 mod questions;
 mod rules;
 mod script;
@@ -60,6 +64,7 @@ mod ways;
 mod words;
 mod written;
 
+pub use asking::{Facts, Member, Repository};
 pub use authority::Allow;
 pub use calls::{Called, ChatDocument};
 pub use catch_up::{HELD, PLAIN, deploy_catching_up};
@@ -77,6 +82,9 @@ pub use local::LOCAL;
 pub use making::{MakeAsk, Making};
 pub use offers::Offer;
 pub use palette::{Ask, CHANGE, CHAT, GOAL, LAND, MILESTONE, Starts, Way};
+pub use parts::{Attention, Named, NeedNames, Part};
+pub use persons::Decided;
+pub use proofs::{FindingKind, FindingProof, file_call, finding_refusal, proof_call, show_call, shown_proof};
 pub use raw::{Permission, Pull};
 pub use script::{Act, Asked, Need, NeedKind, QuestionView, Who};
 pub use skein_forge::api::Error as ForgeError;
@@ -154,6 +162,8 @@ pub struct D {
     granted: Vec<Granted>,
     /// The host calls the runs made by `Act::Call`.
     called: Vec<Called>,
+    /// The facts the runs' reads were told, by `Act::Call` of a `See`.
+    reads: Vec<Facts>,
     /// The way the next follow offered starts its changes in.
     follow_way: Option<Box<[u8]>>,
 }
@@ -330,6 +340,7 @@ impl D {
             steered: Vec::new(),
             granted: Vec::new(),
             called: Vec::new(),
+            reads: Vec::new(),
             follow_way: None,
         };
         d.judged.extend(d.world.fake.branches(b"org/repo").iter().map(|(_, head)| *head));

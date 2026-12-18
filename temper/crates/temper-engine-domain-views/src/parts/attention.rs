@@ -585,4 +585,52 @@ mod tests {
             Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Gate(w::GateReason { gate: GATE }) }))
         );
     }
+
+    #[test]
+    fn placed_holds_choose_wall_then_task() {
+        let forge = changes(PROJECT, PRODUCING, PRODUCING);
+        for (lower_at, expected) in [(LATER, HIGHER), (EARLIER, LOWER)] {
+            let mut joined = Joined::new();
+            joined.held(EARLIER, HIGHER, Hold::Task(tasks::Hold::Placed { hold: 1 }));
+            joined.held(lower_at, LOWER, Hold::Task(tasks::Hold::Placed { hold: 2 }));
+            let Some(w::Attention::Held(held)) = joined.attention(&forge, None, 0) else { panic!("a held piece") };
+            assert_eq!((held.task, held.since), (expected, EARLIER.as_nanos()));
+        }
+    }
+
+    #[test]
+    fn a_repairing_change_outranks_the_reds_owed() {
+        let forge = changes(PROJECT, PRODUCING, PRODUCING);
+        let mut joined = Joined::new();
+        joined.change(LOWER, Some(ChangeFact::Repairing { since: EARLIER, why: change::Repair::Ci }));
+        assert_eq!(
+            joined.attention(&forge, None, OWED),
+            Some(w::Attention::Repairing(w::AttentionRepairing { why: w::Reason::Ci }))
+        );
+    }
+
+    #[test]
+    fn a_failed_goal_shows_its_end_whatever_its_milestone() {
+        const ENDED_AT: Wall = Wall::from_nanos(121);
+        let (_, mut row) = crate::parts::milestones::tests::lines();
+        let (forge, _) = crate::parts::milestones::tests::forge();
+        let (_, facts) = crate::parts::milestones::tests::facts(0, &row, &[]);
+        row.ended_at = Some(ENDED_AT);
+        row.chip.details.ending = Some(d::Ending::Failed(jig_domain_contract::parts::Text {
+            bytes: b"No result".as_slice().into(),
+            cut: false,
+        }));
+        assert_eq!(
+            goal(&forge, &row, &facts, 0),
+            Some(w::Attention::Failed(w::AttentionFailed { at: Some(ENDED_AT.as_nanos()) }))
+        );
+    }
+
+    #[test]
+    fn an_ordinary_task_has_no_change_attention() {
+        let (_, row) = crate::parts::milestones::tests::lines();
+        let (forge, _) = crate::parts::milestones::tests::forge();
+        let (_, facts) = crate::parts::milestones::tests::facts(0, &row, &[]);
+        assert_eq!(change(&forge, &row, &facts), None);
+    }
 }

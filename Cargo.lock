@@ -7905,6 +7905,7 @@ dependencies = [
  "skein-fake-forge-setup",
  "skein-forge",
  "skein-lib",
+ "temper-client-protocol-wire",
  "temper-engine-domain",
  "temper-engine-domain-boundary",
  "temper-engine-domain-forge",

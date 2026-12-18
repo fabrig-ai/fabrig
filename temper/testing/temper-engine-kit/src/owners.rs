@@ -93,7 +93,7 @@ impl D {
     }
 
     /// The form of a person's task, as its page shows it.
-    fn ask_form(&mut self, task: u64) -> Box<PersonTask> {
+    pub(crate) fn ask_form(&mut self, task: u64) -> Box<PersonTask> {
         let Answer::Document(document) = self.world.party_read(Read::PersonTask { task }) else {
             panic!("no form for task {task}")
         };
