@@ -26,6 +26,8 @@ pub enum Who {
 /// What a run does in place of its default.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Act {
+    /// Park the run with no work in hand: words or an amendment wake it again, as a new run.
+    Rest,
     /// Ask the task that requested it, in these words, and park.
     Ask(&'static str),
     /// The next run that heard a question judges it by `decided`, then puts it to its person as a card and
@@ -149,6 +151,7 @@ impl D {
         let Some(at) = at else { return false };
         let (_, act) = self.script.remove(at);
         match act {
+            Act::Rest => self.rest(run),
             Act::Ask(words) => self.ask(run, words),
             Act::Decide { kind, question, options } => self.decide(run, kind, question, options),
             Act::Deliver(files) => {

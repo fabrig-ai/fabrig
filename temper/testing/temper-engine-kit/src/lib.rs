@@ -31,6 +31,7 @@ mod making;
 mod palette;
 mod questions;
 mod script;
+mod words;
 
 pub use github::{App, Browser, ForgeView};
 pub use jig_domain_contract::settings::Budgets;
