@@ -605,37 +605,10 @@ pub(super) fn first_of(
     limits: &skein_forge_setup::limits::Limits,
     string_bytes: u32,
 ) -> First {
-    let label = &intent.label;
-    let starter = host::File {
-        path: temper_forge_setup::STARTER_PATH.into(),
-        content: temper_forge_setup::starter_workflow(label).expect("admitted runner label"),
-    };
-    let files: Box<[host::File]> = if intent.playground {
-        Box::new([
-            starter,
-            host::File {
-                path: temper_forge_setup::PLAYGROUND_PATH.into(),
-                content: temper_forge_setup::PLAYGROUND_MAIN.into(),
-            },
-        ])
-    } else if intent.sample {
-        Box::new([
-            host::File {
-                path: temper_forge_setup::SAMPLE_HELLO_PATH.into(),
-                content: temper_forge_setup::SAMPLE_HELLO.into(),
-            },
-            host::File {
-                path: temper_forge_setup::SAMPLE_TEST_PATH.into(),
-                content: temper_forge_setup::SAMPLE_TEST.into(),
-            },
-            host::File {
-                path: temper_forge_setup::STARTER_PATH.into(),
-                content: temper_forge_setup::sample_workflow(label).expect("admitted runner label"),
-            },
-        ])
-    } else {
-        Box::new([starter])
-    };
+    let first = temper_forge_setup::first_files(&intent.label, intent.playground, intent.sample)
+        .expect("admitted runner label");
+    let Ok(files) =
+        List::try_map_boxed(first, |(path, content)| Ok::<_, core::convert::Infallible>(host::File { path, content }));
     let plan = host::Plan::Create { forge, org: intent.org.clone(), repository: intent.repository.clone(), files };
     assert!(
         skein_forge_setup::given::check_create(limits, string_bytes, &plan).is_ok(),

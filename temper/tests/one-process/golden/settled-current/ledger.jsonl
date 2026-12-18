@@ -14,4 +14,4 @@
 {"observation":"reported","repository":"playground/widget","commit":10,"context":"check","state":"pending","by":0}
 {"observation":"deleted","repository":"playground/widget","branch":"temper/2/c2","at":9,"by":2}
 {"observation":"reported","repository":"playground/widget","commit":10,"context":"check","state":"passed","by":0}
-{"observation":"opened","repository":"playground/widget","number":2,"kind":"issue","title":"VXBncmFkZSBvbmNl","body":"PCEtLSB0ZW1wZXI6a2V5IDAxMDAxMDA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDEwMDAwMDAwMDAwMDAwMDA2MDAwMDAwMDAwMDAwMDAwNTAwMDAwMDAyMDAwMDAwMDEgLS0+CmtlcHQgYWNyb3NzIHN0YXJ0cw==","labels":[],"branches":null,"by":2}
+{"observation":"opened","repository":"playground/widget","number":2,"kind":"issue","title":"VXBncmFkZSBvbmNl","body":"PCEtLSB0ZW1wZXI6a2V5IDAxMDAxMDA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDcwNzA3MDEwMDAwMDAwMDAwMDAwMDA1MDAwMDAwMDAwMDAwMDAwNDAwMDAwMDAyMDAwMDAwMDEgLS0+CmtlcHQgYWNyb3NzIHN0YXJ0cw==","labels":[],"branches":null,"by":2}

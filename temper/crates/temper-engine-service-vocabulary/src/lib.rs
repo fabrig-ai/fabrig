@@ -10,6 +10,7 @@ pub mod family;
 pub mod figures;
 pub mod forge;
 pub mod forges;
+pub mod hello_words;
 #[rustfmt::skip]
 mod generated {
     #[expect(
@@ -23,6 +24,7 @@ pub mod laying;
 pub use laying::{Laid, Lay, Refusal as LayRefusal};
 pub mod limits;
 pub mod settings;
+pub mod start_words;
 pub mod startup;
 pub mod store;
 pub mod system;

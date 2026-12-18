@@ -7,7 +7,7 @@ d 700 1000 state/generations/1/secrets
 f 600 1000 state/generations/1/secrets/log-00000000000000000013
 f 600 1000 state/generations/1/secrets/snapshot
 d 700 1000 state/generations/1/store
-f 600 1000 state/generations/1/store/log-00000000000000000125
+f 600 1000 state/generations/1/store/log-00000000000000000115
 d 700 1000 state/generations/1/store/logs
 d 700 1000 state/generations/1/store/logs/0000000000000000
 f 600 1000 state/generations/1/store/logs/0000000000000000/0000000000000002
@@ -19,11 +19,10 @@ f 600 1000 state/generations/1/store/logs/0000000000000000/0000000000000008
 f 600 1000 state/generations/1/store/logs/0000000000000000/0000000000000009
 f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000a
 f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000b
-f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000c
-f 600 1000 state/generations/1/store/logs/0000000000000000/000000000000000d
 f 600 1000 state/generations/1/store/snapshot
 d 700 1000 state/transcripts
 d 755 1000 worker
+d 700 1000 worker/bases
 d 700 1000 worker/gitdirs
 d 700 1000 worker/gitdirs/0
 d 700 1000 worker/gitdirs/0/widget
@@ -84,6 +83,7 @@ d 700 1000 worker/stores/6378476534640461380/refs/temper/0
 f 600 1000 worker/stores/6378476534640461380/refs/temper/0/fetched
 f 600 1000 worker/stores/6378476534640461380/remote
 d 755 1000 worker/trash
+d 700 1000 worker/warming
 d 755 1000 worker/workspaces
 d 700 1000 worker/workspaces/0
 d 700 1000 worker/workspaces/0/widget

@@ -151,7 +151,8 @@ fn limits_held_never_takes_a_raise() {
     let start = lowered();
     let in_force = forced(&inputs, &start);
     let durable = with(&start, &[item(REMOTE, 600_000), item(b"transcript_memory", 2048)]);
-    assert!(startup::take(&inputs, &in_force, (&[], &start), (&[], &durable), false).is_some());
+    let took = startup::take(&inputs, &in_force, (&[], &start), (&[], &durable), false).unwrap();
+    assert!(took.worker_live, "a live worker figure moved");
     assert!(startup::take(&inputs, &in_force, (&[], &start), (&[], &durable), true).is_none());
 }
 
@@ -170,6 +171,7 @@ fn durable_forge_caps_are_taken_in_both_directions() {
         let durable = [item(name, value)];
         let took = taking(&inputs, &in_force, &taken, &durable).unwrap();
         assert_eq!(took.temper_taken.as_ref(), durable.as_slice());
+        assert!(!took.worker_live, "a forge cap alone is the engine's, no worker figure moved");
         let mut expected = stock;
         expected.forge.hook_timeout_max_ms = hook_ms;
         expected.forge.live_copies_per_person = copies;

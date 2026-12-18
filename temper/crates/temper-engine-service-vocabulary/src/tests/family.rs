@@ -6742,3 +6742,79 @@ fn piece_findings_require_the_exact_picked_project() {
         }
     }
 }
+
+fn demo() -> crate::settings::Demo {
+    crate::settings::Demo {
+        provider: 3,
+        key_file: b"demo/llm.key".as_slice().into(),
+        story: forge::playground_story::Story::widget(),
+        cues: Box::new([
+            b"Add CSV export to widget".as_slice().into(),
+            b"Fix widget's empty search state".as_slice().into(),
+        ]),
+    }
+}
+
+fn playground_read(row: Option<&forge::Playground>, demo: Option<&crate::settings::Demo>) -> Option<Box<[u8]>> {
+    let Err(answer) = family::to_root(
+        &jig_protocol_config::Directories::working(),
+        read_input(people::ApplicationScope::Deployment),
+        &fixtures::forge_table(&[]),
+        demo,
+        &family::Deployment { welcome: false, owned: false, program_login: None, push: None },
+        row,
+        &w::CEILINGS,
+    ) else {
+        panic!("playground read")
+    };
+    let kit::Event::Application(kit::FromApplication::Read { reply, family, record }) = *answer else {
+        panic!("playground answer")
+    };
+    assert_eq!((reply, family), (REPLY, wire::FORGE));
+    record
+}
+
+#[test]
+fn the_playground_read_answers_from_the_row_and_the_settings() {
+    let mut demo = demo();
+    demo.story.owner = b"studio".as_slice().into();
+    demo.story.name = b"canvas".as_slice().into();
+    for (state, project, expected) in [
+        (forge::PlaygroundState::Starting, None, w::PlaygroundState::Starting),
+        (forge::PlaygroundState::Laid, Some(13), w::PlaygroundState::Starting),
+        (forge::PlaygroundState::Running, Some(13), w::PlaygroundState::Running),
+        (forge::PlaygroundState::Resetting(forge::ResetStep::Project), Some(13), w::PlaygroundState::Resetting),
+        (forge::PlaygroundState::Resetting(forge::ResetStep::Forge), Some(13), w::PlaygroundState::Resetting),
+        (forge::PlaygroundState::Resetting(forge::ResetStep::Account), Some(13), w::PlaygroundState::Resetting),
+    ] {
+        let row = forge::Playground { forge: 9, project, account: Some(7), state };
+        let record = playground_read(Some(&row), Some(&demo)).unwrap();
+        let answer = wire::decode_playground_answer(&record, &w::CEILINGS).unwrap();
+        assert_eq!((answer.forge, answer.project, answer.provider), (9, project, demo.provider));
+        assert_eq!(&answer.state, &expected);
+        assert_eq!(answer.owner.as_ref(), b"studio");
+        assert_eq!(answer.name.as_ref(), b"canvas");
+        assert_eq!(answer.cues.as_slice(), demo.cues.as_ref());
+    }
+}
+
+#[test]
+fn no_row_is_the_empty_answer() {
+    assert!(playground_read(None, Some(&demo())).is_none());
+    assert!(playground_read(None, None).is_none());
+}
+
+#[test]
+fn playground_config_is_ready_whenever_demo_is_configured() {
+    let demo = demo();
+    let deadline = skein_lib::Duration::from_secs(10);
+    for (demo, offered) in [(None, false), (Some(&demo), true)] {
+        let config = crate::system::playground_config(demo, deadline);
+        assert_eq!(config.is_some(), offered);
+        if let Some(config) = config {
+            assert_eq!(config.provider, demo.unwrap().provider);
+            assert_eq!(config.deadline, deadline);
+            assert_eq!(config.story, demo.unwrap().story);
+        }
+    }
+}

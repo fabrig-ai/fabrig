@@ -691,9 +691,11 @@ fn release_authority(value: &mut jig_protocol_store::settings_v3::Value) {
             "the kept default already holds the write job before the roles"
         );
         let mut missing = Vec::new();
-        for number in [8, 9] {
+        for (number, kind) in
+            [(8, 8), (9, 9), (temper_engine_domain_forge::WARM_CODE, temper_engine_domain_forge::WARM_KIND)]
+        {
             let procedure = wire::Executor::Procedure(wire::ExecutorProcedure { number });
-            let job = wire::Executor::Job(wire::ExecutorJob { kind: number });
+            let job = wire::Executor::Job(wire::ExecutorJob { kind });
             assert_eq!(old.contains(&procedure), old.contains(&job), "procedure {number} and its job join together");
             if !old.contains(&procedure) {
                 missing.extend([procedure, job]);

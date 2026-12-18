@@ -1199,8 +1199,9 @@ pub(crate) fn drain_run(
     restart: bool,
     run: &Rc<RefCell<referee::Run>>,
 ) -> Outcome {
-    let (mut outcome, disk, store) =
-        run_phase(settings, scenario, Phase::Drain, machine::fresh(), Store::new(), run.clone());
+    let first = || run_phase(settings, scenario, Phase::Drain, machine::fresh(), Store::new(), run.clone());
+    // The restart's phase checks the same disk once more, so a restarted drain checks it only there.
+    let (mut outcome, disk, store) = if restart { unchecked_first(first) } else { first() };
     if restart {
         let (next, _, _) = run_phase(settings, scenario, Phase::Restart, disk, store, run.clone());
         if scenario.reads_then_waits() {
@@ -1443,12 +1444,21 @@ fn forge_for_run(run: &Rc<RefCell<referee::Run>>, scenario: Story, phase: Phase)
     }
     transport
 }
+/// Run a restarted story's first phase without a store check: its restart checks the same disk once.
+fn unchecked_first<R>(first: impl FnOnce() -> R) -> R {
+    crate::store_check::with_policy(
+        jig_conformance::store_check::StoreChecks::none("the restart's phase checks the same disk"),
+        first,
+    )
+}
+
 /// Restart over the held change on the same disk, store and fake forge, then sign in again.
 #[must_use]
 pub fn restart_held_change(settings: Settings) -> Outcome {
     let run = Rc::new(RefCell::new(referee::Run::default()));
-    let (_, disk, store) =
-        run_phase(settings, Story::HeldChange, Phase::Story, machine::fresh(), Store::new(), run.clone());
+    let (_, disk, store) = unchecked_first(|| {
+        run_phase(settings, Story::HeldChange, Phase::Story, machine::fresh(), Store::new(), run.clone())
+    });
     let (outcome, _, restored) = run_phase(settings, Story::HeldChange, Phase::SignIn, disk, store, run);
     assert!(stories::change_held(&restored.rows), "the accepted change is still held after sign-in");
     outcome
