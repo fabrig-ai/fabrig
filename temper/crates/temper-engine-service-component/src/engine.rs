@@ -427,13 +427,16 @@ impl Engine {
             self.settings_warned = true;
             let unnamed = self.domain.settings_unnamed();
             if !kept.is_empty() || !unnamed.is_empty() {
-                self.notes
-                    .push(crate::Note::StartupWarning { line: crate::core_wait::settings_warning(&kept, unnamed) });
+                self.notes.push(crate::Note::StartupWarning {
+                    line: temper_engine_service_vocabulary::start_words::settings_warning(&kept, unnamed),
+                });
             }
         }
         if !self.settings_brought_noted && self.notes.room() != 0 {
             self.settings_brought_noted = true;
-            if let Some(line) = crate::core_wait::settings_brought(self.domain.settings_brought()) {
+            if let Some(line) =
+                temper_engine_service_vocabulary::start_words::settings_brought(self.domain.settings_brought())
+            {
                 self.notes.push(crate::Note::StartupWarning { line });
             }
         }
@@ -474,7 +477,7 @@ impl Engine {
                 self.notes.push(crate::Note::StartWaiting {
                     line: skein_lib::bytes::concat(&[
                         b"starting: ",
-                        crate::core_wait::starting(Some(step)),
+                        temper_engine_service_vocabulary::start_words::starting(Some(step)),
                         b" for ",
                         &temper_engine_domain_forge::age_words(age),
                         b": ",

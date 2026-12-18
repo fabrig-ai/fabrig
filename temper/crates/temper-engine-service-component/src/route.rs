@@ -4,7 +4,6 @@ use alloc::boxed::Box;
 use temper_engine_domain as root;
 
 pub(crate) mod box_link;
-mod refusal;
 
 #[expect(clippy::too_many_lines, reason = "one exhaustive dispatcher routes root outputs to their components")]
 pub(crate) fn request(engine: &mut Engine, request: root::Request) {
@@ -653,7 +652,7 @@ pub(crate) fn refuse(
     channel: skein_lib::Token,
     hello: Option<jig_domain_core::fleet::HelloRefused>,
 ) -> jig_protocol_engine_workers::Event {
-    let text = refusal::text(hello);
+    let text = temper_engine_service_vocabulary::hello_words::text(hello);
     if engine.last_hello_refusal.as_deref() != Some(text.as_ref()) {
         engine.last_hello_refusal = Some(text.clone());
         engine.notes.push(crate::Note::HelloRefused { channel: channel.raw(), text: text.clone() });
