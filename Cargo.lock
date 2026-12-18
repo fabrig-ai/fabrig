@@ -7095,6 +7095,7 @@ dependencies = [
  "temper-engine-service-vocabulary",
  "temper-engine-smith",
  "temper-landing-fixtures",
+ "temper-limits-fixtures",
  "temper-protocol-reaches",
  "temper-protocol-worker-wire",
  "temper-service",

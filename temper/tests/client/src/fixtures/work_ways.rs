@@ -52,6 +52,17 @@ producer = 'handed'
 into = 'base'
 ";
 
+pub(super) const PANEL_WAY: &[u8] = br"headline = 'Change'
+start = 'change'
+[tasks.change]
+executor = 'change'
+producer = 'build'
+gates = []
+[tasks.build]
+executor = { agent = 'scripted' }
+contract = 'change'
+";
+
 pub(super) const PRODUCED_WAY: &[u8] = br"headline = 'Change'
 start = 'change'
 takes = ['words']

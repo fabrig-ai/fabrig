@@ -23,8 +23,6 @@ mod tab;
 mod tasks;
 #[path = "host_tests_viewport.rs"]
 mod viewport;
-#[path = "host_tests_welcome.rs"]
-mod welcome;
 const KEY: &[u8] = b"private-host-key";
 const ADDRESS: &[u8] = b"http://127.0.0.1:9/authorize?state=test";
 fn fixture() -> Host {

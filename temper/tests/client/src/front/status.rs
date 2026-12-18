@@ -1,13 +1,41 @@
 //! Home's looks through the joined roots (temper/docs/design/testing/tiers.md, 1.1).
-use super::{HostAnswer, Joint, LandingMode, client, engine, fixtures};
+use super::{HostAnswer, Joint, LandingMode, client, engine, engine_limits, fixtures, walking};
 use jig_client_kit::harness::ClientId;
 use skein_lib::Duration;
 use temper_engine_domain::{Parts, Record};
+use temper_engine_domain_world::store::Store;
 
 const SESSION: Duration = Duration::from_secs(2 * 60 * 60);
 const REPOSITORY: u32 = 7; // The shop in fixtures::REPOSITORIES.
 
 impl Joint {
+    /// The person's session spans two sittings of Home's fake clock.
+    #[must_use]
+    pub fn with_status_people(seed: u64, limits: client::Limits, status_agent_on: bool) -> Self {
+        let mut bounds = engine_limits();
+        bounds.people.sign_in_lifetime = SESSION;
+        let configs = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            fixtures::declare_status_agent(&mut config, &bounds);
+            // As in dismissed.rs, reserve watches for the people's facts rather than goals.
+            config.core.defaults.templates = config
+                .core
+                .defaults
+                .templates
+                .into_vec()
+                .into_iter()
+                .filter(|template| template.number != jig_client::shapes::GOAL)
+                .collect();
+            config
+        });
+        let mut front = Self::with_engine(seed, &limits, Store::new(), configs, &bounds, 1);
+        if status_agent_on {
+            fixtures::enable_status_agent(&mut front, &[1]);
+        }
+        front
+    }
+
     /// Home and a pushed change share the forge's real CI, review and landing path.
     #[must_use]
     pub fn with_status_landing(seed: u64, limits: client::Limits) -> Self {
@@ -272,4 +300,134 @@ impl Joint {
     }
 }
 
-impl Joint {}
+impl Joint {
+    /// Stock funding and delegation beside the landing stand; the person adds their plan by sign-in
+    /// (temper/docs/design/domain/forge/status-agent.md, 1; temper/docs/design/protocol/configuration/stock.md).
+    #[must_use]
+    pub fn with_plan_status(seed: u64, limits: client::Limits) -> Self {
+        let mut bounds = temper_engine_domain_world::forge_routes::box_limits();
+        bounds.people.sign_in_lifetime = SESSION;
+        bounds.tasks.run_inbox = temper_engine_domain_world::protocol::bounds().inbox;
+        let configs = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            let models = config
+                .core
+                .settings
+                .models
+                .iter()
+                .enumerate()
+                .map(|(at, model)| jig_domain_core::settings::CatalogueModel {
+                    first_read: None,
+                    number: u32::try_from(at).expect("fixture model number") + 1,
+                    model: model.clone(),
+                    shown: None,
+                    description: None,
+                    picker: true,
+                    withdrawn: false,
+                    source: jig_domain_core::settings::ModelSource::Stock,
+                    estimated: false,
+                })
+                .collect();
+            let mut defaults = temper_engine_service_stock::stock::with_models(models, bounds.tasks.result_bytes);
+            // Scripted workers need the world's small run bounds, with stock policy and delegation.
+            for charter in &mut defaults.charters {
+                let number = charter.number;
+                *charter = walking::charter();
+                charter.number = number;
+            }
+            config.core.seed_projects[0].policy = defaults.policies.get(&1).expect("stock policy 1").clone();
+            defaults.workers.clone_from(&config.core.defaults.workers);
+            defaults.providers.clone_from(&config.core.defaults.providers);
+            config.core.defaults = defaults;
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            let provider = &mut config.core.settings.llm_providers.providers[0];
+            provider.name = b"openai".as_slice().into();
+            provider.signed_in_plan = true;
+            let landing = temper_engine_domain::LandingRule {
+                sets: Box::new([]),
+                connector: fixtures::FORGE,
+                kind: 4,
+                enforce: true,
+                pattern: jig_domain_authority::Pattern {
+                    segments: [b"forge".as_slice(), fixtures::FORGE_HOST, b"acme", b"shop", b"branch"]
+                        .map(Box::from)
+                        .into(),
+                    last: jig_domain_authority::Last::Exact(b"main".as_slice().into()),
+                },
+                ci: true,
+                up_to_date: true,
+                pull_request: true,
+                gates: Box::new([temper_engine_domain::Gate {
+                    number: 1,
+                    blocking: true,
+                    freshness: temper_engine_domain::Freshness::Exact,
+                }]),
+                approvals: Box::new([]),
+            };
+            let scripted = config.core.defaults.charters[0].number;
+            config.kinds_stock =
+                temper_engine_domain::landing_stock(&[landing], &skein_lib::Map::with_capacity(0), scripted, 4);
+            fixtures::declare_status_agent(&mut config, &bounds);
+            fixtures::configure_copy_work(&mut config, &mut bounds);
+            config.core.defaults.charters.iter_mut().find(|row| row.number == 4).expect("reviewer").name =
+                Some(b"reviewer".as_slice().into());
+            config
+        });
+        let bootstrap = temper_engine_domain_world::oracle::config::copy(&configs[0]);
+        // Start with production's durable rows and no deployment account sources.
+        let mut driver =
+            temper_engine_domain_world::direct::Driver::cold(Store::with_limits(&bounds), bootstrap, &bounds);
+        driver.period_sent = true;
+        driver.settle();
+        driver.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Period {
+            project: 1,
+            period: 1,
+            budget: configs[1].core.defaults.rules.period_spend,
+            next: None,
+        }));
+        driver.settle();
+        let mut store = driver.take_store();
+        store.seed(plan_status_forge(&configs[1].forges[0]), Box::new([]));
+        let mut front = Self::with_engine(seed, &limits, store, configs, &bounds, 1);
+        // The story answers assigned workers while their run deadlines remain armed.
+        front.settles_with_a_deadline_armed = true;
+        let files = fixtures::landing_way_files();
+        let mut stand = temper_engine_domain_world::forge_stand::ForgeStand::with_checks_and_files(
+            fixtures::REPOSITORIES,
+            &[b"build"],
+            &files,
+        );
+        stand.grant(b"acme/shop", 2, skein_fake_forge_domain::api::Permission::None);
+        front.engine.forge = Some(stand);
+        fixtures::adopt_change_repository(&mut front);
+        fixtures::enable_status_agent(&mut front, &[1]);
+        front
+    }
+}
+
+fn plan_status_forge(configured: &temper_engine_domain_forge::Configured) -> Box<[Record]> {
+    use temper_engine_domain_forge::{Address, Bot, ForgeRecord, ForgeState, Place, Stored};
+    Box::new([
+        Record::Forge {
+            row: Box::new(Stored::Forge(ForgeRecord {
+                person: None,
+                git_program: None,
+                link_client: None,
+                number: configured.number,
+                kind: configured.kind,
+                mode: configured.mode,
+                state: ForgeState::Kept,
+                place: Place {
+                    api: Address { host: fixtures::FORGE_HOST.into(), port: 443, tls: None },
+                    git: configured.git.clone(),
+                    web: configured.web.clone(),
+                },
+                read_only: configured.read_only,
+                bot: Bot { login: configured.bot.clone(), name: Box::new([]), email: Box::new([]) },
+                asked: configured.asked,
+                first: None,
+            })),
+        },
+        Record::Forge { row: Box::new(Stored::ForgeNumber { last: configured.number }) },
+    ])
+}

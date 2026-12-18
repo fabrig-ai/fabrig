@@ -4,6 +4,7 @@ mod agent;
 mod asking_chat;
 mod chat;
 mod chat_accept;
+mod clearing;
 mod connect_forge;
 mod connect_model;
 mod dashboard;
@@ -25,6 +26,7 @@ mod push;
 mod quiet_chat;
 mod reading;
 mod recovery;
+mod remembered_page;
 mod status;
 mod stories;
 mod task;
@@ -49,8 +51,17 @@ mod github_connect;
 mod live_text;
 mod question;
 mod task_pages;
+mod welcome_edges;
+mod welcome_m3_owned;
 
 mod person_task_tools;
 mod service_party;
 
 mod ways;
+
+fn need_link(question: &[u8]) -> skein_fake_person::Find {
+    use skein_fake_person::{Find, Target};
+    use skein_ui::Role;
+    Find::named(Role::Link, question)
+        .within(Box::new([Target::Role { role: Role::Region, name: "Needs you · ".as_bytes().into() }]))
+}

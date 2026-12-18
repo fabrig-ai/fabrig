@@ -4,7 +4,7 @@ use crate::{
     app::{Event, Root, Temper},
     fixtures,
 };
-use jig_client_kit::harness::{App, ClientId, Duty, Front};
+use jig_client_kit::harness::{App, ClientId, Duty, Front, FrontFault};
 use jig_domain_accounts as a;
 use jig_domain_link::{Form, Scheme, SourceName};
 use skein_lib::{Duration, Env, Queue, Wall};
@@ -55,11 +55,31 @@ pub fn signed_in_plan(seed: u64) -> (Joint, Root, u32) {
     event(&mut front, &mut root, Temper::went(Address::Accounts));
     (front, root, source)
 }
+/// The amendment fixture uses the same ctl client with two goals started in a way.
+#[must_use]
+pub fn amendment_tools_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::Amend, 2, None, false, WelcomeForge::None, false)
+}
+#[must_use]
+pub fn tools_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::On, 2, None, false, WelcomeForge::None, false)
+}
+/// Anthropic's key and Claude Code offers, as init configures provider 2.
+#[must_use]
+pub fn anthropic_tools_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::Anthropic, 3, None, false, WelcomeForge::None, false)
+}
 /// A report way and a gathering, with two models that declare efforts.
 #[must_use]
 pub fn goal_choice_fixture(seed: u64) -> (Joint, Root) {
     fixture_root(seed, Tools::GoalChoice, 2, None, false, WelcomeForge::None, false)
 }
+/// The goal-choice fixture for scenarios whose milestone funding must be judged.
+#[must_use]
+pub fn goal_choice_fixture_with_budgets_on(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::GoalChoiceFunded, 2, None, false, WelcomeForge::None, false)
+}
+
 /// A party request made as the fixture's ctl client, through the same engine pump.
 pub fn party_ask(front: &mut Joint, key: u8, ask: jig_domain_people::PartyIntent) -> jig_domain_people::Outcome {
     use skein_lib::{ReplyTo, Token};
@@ -107,13 +127,24 @@ pub fn tools_fixture_with_spend(seed: u64, spend: u64) -> (Joint, Root) {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tools {
     Off,
+    On,
     Amend,
     Anthropic,
     GoalChoice,
+    GoalChoiceFunded,
     Spend(u64),
+    Trial,
     TrialSelection,
     TwoSignIns,
     Lending,
+}
+#[must_use]
+pub fn small_rows_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::Off, 3, Some(SMALL_ROWS), false, WelcomeForge::None, false)
+}
+#[must_use]
+pub fn welcome_fixture(seed: u64) -> (Joint, Root) {
+    fixture_root(seed, Tools::Off, 2, None, false, WelcomeForge::Connected, false)
 }
 /// A deployment with no kept forge; model usability is supplied by the engine fixture.
 #[must_use]
@@ -139,6 +170,19 @@ pub fn tui_lending_front(seed: u64) -> Joint {
     front
 }
 
+/// An empty first run offers a real provider but holds no account yet.
+#[must_use]
+pub fn empty_welcome_fixture(seed: u64) -> (Joint, Root) {
+    let (mut front, mut root) = fresh_fixture(seed);
+    event(&mut front, &mut root, Temper::went(temper_client_domain::Address::Accounts));
+    let (mut front, mut root) = without_deployment_account((front, root));
+    event(
+        &mut front,
+        &mut root,
+        Temper::went(temper_client_domain::Address::Welcome { step: temper_client_domain::Step::Welcome }),
+    );
+    (front, root)
+}
 /// The first-run forge is owned by the box; the test scripts its connection rows.
 #[must_use]
 pub fn forge_fixture(seed: u64) -> (Joint, Root) {
@@ -156,6 +200,7 @@ enum WelcomeForge {
     None,
     Empty,
     FirstRun,
+    Connected,
     Owned,
     Playground { running: bool, printed: bool },
 }
@@ -168,6 +213,98 @@ pub fn program_fixture(seed: u64) -> (Joint, Root) {
 pub fn empty_program_fixture(seed: u64) -> (Joint, Root) {
     without_deployment_account(program_fixture(seed))
 }
+/// Claude's welcome trial, with a connected forge and room for Create's project.
+#[must_use]
+pub fn trial_fixture(seed: u64) -> (Joint, Root) {
+    trial_root(seed, Tools::Trial)
+}
+/// Two program models with distinct providers, in the chat's selection order.
+#[must_use]
+pub fn trial_selection_fixture(seed: u64) -> (Joint, Root) {
+    trial_root(seed, Tools::TrialSelection)
+}
+fn trial_root(seed: u64, tools: Tools) -> (Joint, Root) {
+    let (mut front, mut root) = fixture_root(seed, tools, 2, None, false, WelcomeForge::Connected, true);
+    event(&mut front, &mut root, Temper::went(temper_client_domain::Address::Accounts));
+    let (mut front, mut root) = without_deployment_account((front, root));
+    front.deployment = (true, true);
+    front.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Connection {
+        forge: 1,
+        state: temper_engine_domain_forge::Connection::Connected { id: 1, login: b"temper".as_slice().into() },
+    })));
+    settle(&mut front, &mut root);
+    (front, root)
+}
+
+/// Cold restart on the account world's configuration and committed store.
+pub fn restart_trial(front: &mut Joint, root: &mut Root) {
+    let logins: Box<[_]> = temper_client_domain::pages::accounts::document(root.person().client())
+        .expect("account fixture document")
+        .accounts
+        .iter()
+        .flat_map(|account| account.sources.iter())
+        .filter(|source| source.kind == jig_client::contract::AccountKind::Program)
+        .map(|source| jig_domain_link::Login {
+            name: jig_domain_link::SourceName::new(source.name.as_deref().expect("program name")).expect("source name"),
+            state: jig_domain_link::LoginState::Usable,
+            email: None,
+        })
+        .collect();
+    let config = front.trial_config.take().expect("trial fixture configuration");
+    front.trial_config = Some(temper_engine_domain_world::oracle::config::copy(&config));
+    // The standalone worker dies with its engine.
+    front.hosting.clear();
+    let limits = front.engine.env.limits;
+    let mut hello = Joint::worker_hello(&config, &limits, limits.fleet.slots, false);
+    let channel = skein_lib::Token::new(8);
+    if let engine::Event::Worker(engine::WorkerInput::Link { channel: at, .. }) = &mut hello {
+        *at = channel;
+    }
+    let store = front.engine.take_store();
+    front.engine = temper_engine_domain_world::direct::Driver::with_repositories(
+        store,
+        [temper_engine_domain_world::oracle::config::copy(&config), config],
+        &limits,
+        fixtures::REPOSITORIES,
+    );
+    front.engine.pump();
+    front.engine.send(hello);
+    // The direct world's default worker has no logins. This story's restarted
+    // worker answers each source inventory with the private logins it still holds.
+    for _ in 0..200 {
+        for event in &mut front.engine.events {
+            if let engine::Event::Worker(engine::WorkerInput::Link {
+                link: engine::Link::Up { up: jig_domain_host::LinkUp::Logins { logins: observed }, .. },
+                ..
+            }) = event
+            {
+                observed.clone_from(&logins);
+            }
+        }
+        front.engine.advance(true);
+    }
+    front.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Connection {
+        forge: 1,
+        state: temper_engine_domain_forge::Connection::Connected { id: 1, login: b"temper".as_slice().into() },
+    })));
+    front.settle();
+    front.reads = 0;
+    front.read_loads.clear();
+    front.drop_watches();
+    settle(front, root);
+    elapse(front, root, Duration::from_millis(100));
+}
+
+/// Advance the world's clock and deliver the client's due continuations.
+pub fn elapse(front: &mut Joint, root: &mut Root, span: Duration) {
+    front.advance(front.now.saturating_add(span));
+    let env = Env { now: front.now, wall: front.engine.env.wall, limits: front.limits };
+    let mut out = Queue::uncapped();
+    Temper::fire(root, &env, &mut out);
+    flush(front, root, &env, &mut out, &mut Vec::new());
+    settle(front, root);
+}
+
 /// Supply the configured worker's observation of the explicit check it received.
 pub fn program_checked(front: &mut Joint, root: &mut Root, usable: bool) {
     use jig_domain_host::LinkUp;
@@ -206,6 +343,20 @@ pub fn program_checked(front: &mut Joint, root: &mut Root, usable: bool) {
     settle(front, root);
 }
 
+/// Answer a program sign-out through the configured worker's link.
+pub fn program_signed_out(front: &mut Joint, root: &mut Root, name: &[u8]) {
+    front.engine.send(temper_engine_domain_world::protocol::up(
+        fixtures::QUESTION_WORKER,
+        jig_domain_host::LinkUp::SignedOut {
+            name: SourceName::new(name).expect("declared login name"),
+            result: jig_domain_link::SignOutResult::SignedOut,
+        },
+        engine::Parts::none(),
+    ));
+    front.engine.settle();
+    settle(front, root);
+}
+
 /// Settle the welcome's trial before a story scripts its own worker attempt
 /// (temper/docs/design/domain/trial.md, 2; temper/docs/design/testing/checks.md, 3).
 pub fn answer_trial(front: &mut Joint, root: &mut Root) {
@@ -225,10 +376,21 @@ pub fn answer_trial(front: &mut Joint, root: &mut Root) {
         settle(front, root);
     }
 }
+#[must_use]
+pub fn empty_fixture(seed: u64) -> (Joint, Root) {
+    without_deployment_account(fixture(seed))
+}
 /// An empty first run offering a `ChatGPT` sign-in, with no kept forge or usable model.
 #[must_use]
 pub fn empty_plan_fixture(seed: u64) -> (Joint, Root) {
     let (mut front, mut root) = fixture_root(seed, Tools::Off, 2, None, true, WelcomeForge::Empty, false);
+    event(&mut front, &mut root, Temper::went(temper_client_domain::Address::Accounts));
+    without_deployment_account((front, root))
+}
+/// `empty_plan_fixture`, with a second provider offering a sign-in: `playground_providers`' `other`.
+#[must_use]
+pub fn two_sign_ins_fixture(seed: u64) -> (Joint, Root) {
+    let (mut front, mut root) = fixture_root(seed, Tools::TwoSignIns, 2, None, true, WelcomeForge::Empty, false);
     event(&mut front, &mut root, Temper::went(temper_client_domain::Address::Accounts));
     without_deployment_account((front, root))
 }
@@ -306,23 +468,29 @@ fn fixture_root(
     let spend = match tools {
         Tools::Spend(spend) => Some(spend),
         Tools::Off
+        | Tools::On
         | Tools::Amend
         | Tools::Anthropic
         | Tools::GoalChoice
+        | Tools::GoalChoiceFunded
+        | Tools::Trial
         | Tools::TrialSelection
         | Tools::TwoSignIns
         | Tools::Lending => None,
     };
-    let copyless = matches!(tools, Tools::Spend(_));
+    let copyless = matches!(tools, Tools::On | Tools::Spend(_));
     let two_sign_ins = tools == Tools::TwoSignIns;
     let lending_story = tools == Tools::Lending;
     let selection_story = tools == Tools::TrialSelection;
-    let trial_story = tools == Tools::TrialSelection;
-    let goal_choice = tools == Tools::GoalChoice;
-    let budgets_on = matches!(tools, Tools::Spend(_));
+    let trial_story = matches!(tools, Tools::Trial | Tools::TrialSelection);
+    let goal_choice = matches!(tools, Tools::GoalChoice | Tools::GoalChoiceFunded);
+    let budgets_on = matches!(tools, Tools::Spend(_) | Tools::GoalChoiceFunded);
     let amendments = tools == Tools::Amend;
     let anthropic = tools == Tools::Anthropic;
-    let tools = matches!(tools, Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::Spend(_));
+    let tools = matches!(
+        tools,
+        Tools::On | Tools::Amend | Tools::Anthropic | Tools::GoalChoice | Tools::GoalChoiceFunded | Tools::Spend(_)
+    );
     let welcome = forge != WelcomeForge::None;
     let forge_setup = matches!(forge, WelcomeForge::Owned | WelcomeForge::Playground { .. });
     let mut limits = if tools { temper_client_tools::limits::client() } else { fixtures::domain_limits() };
@@ -611,6 +779,13 @@ fn fixture_root(
 pub fn event(front: &mut Joint, root: &mut Root, event: Event) {
     event_traced(front, root, event);
 }
+/// Carry one press without delivering any engine callbacks.
+pub fn press_turn(front: &mut Joint, root: &mut Root, event: Event) {
+    let env = Env { now: front.now, wall: Wall::EPOCH, limits: front.limits };
+    let mut out = Queue::uncapped();
+    Temper::step(root, &env, event, &mut out);
+    flush(front, root, &env, &mut out, &mut Vec::new());
+}
 /// Account requests in transport order, including sends chained from an answer.
 pub fn event_traced(front: &mut Joint, root: &mut Root, event: Event) -> Vec<jig_client::contract::Ask> {
     let env = Env { now: front.now, wall: Wall::EPOCH, limits: front.limits };
@@ -682,6 +857,9 @@ fn settle_traced(front: &mut Joint, root: &mut Root, sent: &mut Vec<jig_client::
         root.person().forge().trials()
     );
 }
+pub fn lose_next(front: &mut Joint) {
+    front.fault(front.now, FrontFault::NoAnswer);
+}
 /// The root-only fixture plays the link's whole-answer loss under its actual attempt.
 pub fn lost(front: &mut Joint, root: &mut Root) {
     let (who, attempt) = front.lost_answer.take().expect("a whole answer was lost");
@@ -701,6 +879,44 @@ pub fn lost(front: &mut Joint, root: &mut Root) {
         }
         .into(),
     );
+}
+/// Refuse the fake transport's sign-in answer before the client reads it.
+pub fn refused_answer(front: &mut Joint, root: &mut Root) {
+    let callbacks = front.poll(front.now, Wall::EPOCH);
+    let mut replaced = 0;
+    for (who, mut event) in callbacks {
+        assert_eq!(who, CLIENT);
+        if let Event::Root(temper_client_domain::Event::Client {
+            event: jig_client::Event::Up { up: jig_client::Up::Answer { answer, .. } },
+        }) = &mut event
+            && matches!(
+                answer,
+                Some(jig_client::Answered::Jig(jig_client::contract::Answer::Done(
+                    jig_client::contract::Outcome::Document(
+                        jig_client::contract::DocumentOutcome::AccountSignInStarted { .. }
+                    )
+                )))
+            )
+        {
+            *answer = Some(jig_client::Answered::Jig(jig_client::contract::Answer::Refused {
+                refusal: jig_client::contract::Refusal::NotOffered,
+                at: None,
+            }));
+            replaced += 1;
+        }
+        press_turn(front, root, event);
+    }
+    assert_eq!(replaced, 1, "one final sign-in answer refused");
+    settle(front, root);
+}
+/// A durable answer lost until its retention ends becomes unknown.
+pub fn expire_answer(front: &mut Joint, root: &mut Root) {
+    let retention = temper_client_domain::pages::accounts::current_me(root.person().client()).expect("me").retention;
+    front.now = front.now.saturating_add(retention);
+    let env = Env { now: front.now, wall: Wall::EPOCH, limits: front.limits };
+    let mut out = Queue::uncapped();
+    Temper::fire(root, &env, &mut out);
+    flush(front, root, &env, &mut out, &mut Vec::new());
 }
 /// The fake secrets store acknowledges the key under its source after moving the carrier.
 pub fn kept(front: &mut Joint) -> u32 {
@@ -742,6 +958,10 @@ pub fn signing(front: &Joint) -> u32 {
         })
         .expect("sign-in reached its component")
 }
+pub fn assert_no_carried(front: &Joint) {
+    assert!(front.component.carried.is_empty(), "adopted and unused carriers were released");
+}
+
 /// A chat explicitly funded by the account whose row the story exercises.
 pub fn account_chat(front: &mut Joint, account: u32) -> u64 {
     use jig_domain_people as people;
@@ -801,6 +1021,11 @@ pub fn account_chat(front: &mut Joint, account: u32) -> u64 {
 #[must_use]
 pub fn playground_fixture(seed: u64, running: bool) -> (Joint, Root) {
     playground_root(seed, running, false)
+}
+/// The same browser's playground with a local link for the TUI beside it.
+#[must_use]
+pub fn tui_playground_fixture(seed: u64) -> (Joint, Root) {
+    playground_root(seed, false, true)
 }
 fn playground_root(seed: u64, running: bool, printed: bool) -> (Joint, Root) {
     let (mut front, mut root) =

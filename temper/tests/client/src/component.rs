@@ -94,6 +94,17 @@ impl Composition {
         Self::build(configuration, limits, None, false, None, None, 0)
     }
 
+    /// One verified application identity provider, as a box's sign-in supplies it.
+    #[must_use]
+    pub fn with_provider(configuration: &root::Config, limits: jig_client::DomainLimits, provider: u16) -> Self {
+        Self::build(configuration, limits, None, false, None, None, provider)
+    }
+
+    #[must_use]
+    pub fn new_with_approval(configuration: &root::Config, limits: jig_client::DomainLimits) -> Self {
+        Self::build(configuration, limits, None, true, None, None, 0)
+    }
+
     #[must_use]
     pub fn with_printed_link(
         configuration: &root::Config,

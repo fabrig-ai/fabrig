@@ -90,6 +90,40 @@ pub struct Tui {
 }
 
 impl Tui {
+    /// A setup role's joint keeps its engine and gains the TUI's printed-link client.
+    pub fn role_launchpad(world: &mut World<Temper, Joint>, who: ClientId) -> Self {
+        world.front().offer_printed_link(&limits::tui().native.client);
+        world.client(crate::fixtures::PARTY, crate::fixtures::inbox());
+        Self::hello_launchpad(world, who)
+    }
+
+    /// Signs in on Hello's launchpad after naming the seeded project through the engine.
+    pub fn hello_launchpad(world: &mut World<Temper, Joint>, who: ClientId) -> Self {
+        let engine = &mut world.front().engine;
+        engine.sign_in();
+        engine.settle();
+        engine.send(temper_engine_domain::Event::Party(temper_engine_domain::PartyInput::Act {
+            act: Box::new(jig_domain_contract::ops::Act::one(
+                jig_domain_contract::ops::Actor::Party {
+                    reply: skein_lib::ReplyTo::new(skein_lib::Token::new(2_000)),
+                    sign_in: engine.session(),
+                    key: [42; 16],
+                },
+                jig_domain_contract::requests::ApplicationScope::Project(1),
+                jig_domain_contract::ops::Op::Rename { name: "Hello".into() },
+            )),
+            carrying: None,
+            models: Box::new([]),
+            kinds: Box::new([]),
+        }));
+        engine.settle();
+        let mut tui = Self::start(world, who, None);
+        tui.press(world, vec![Key::Paste(crate::front::printed_link()), Key::Enter]);
+        tui.run(world, crate::fixtures::WITHIN);
+        assert!(tui.status().starts_with("● Live · Hello"), "{}", tui.text());
+        tui
+    }
+
     /// Links `who` and starts the shipped host at 80 by 24 with no small-store records.
     pub fn start(world: &mut World<Temper, Joint>, who: ClientId, credential: Option<Secret>) -> Self {
         Self::with_file(world, who, credential, File::Absent, None)

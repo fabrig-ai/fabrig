@@ -1,6 +1,7 @@
 //! Real engine root on its direct store driver, with jig's protocol correlation.
 //! Forge records and playground scripts (temper/docs/design/client/forge/deployment.md; temper/docs/design/client/testing.md).
 pub mod account_acts;
+mod away;
 mod close_output;
 mod dismissed;
 mod status;
@@ -148,6 +149,7 @@ enum LandingMode {
     Work { second_subject: u64 },
     CopyChat,
     DelegatedChange,
+    Settings,
     StandingRule,
     Goal,
     GoalWithClose,
@@ -361,6 +363,97 @@ fn restored_forges(store: Store, bootstrap: engine::Config, config: &engine::Con
     store
 }
 impl Joint {
+    /// Shipped page watch sets beside a third client (temper/docs/design/protocol/configuration/limits.md).
+    #[must_use]
+    pub fn with_watch_room(seed: u64, limits: &client::Limits) -> Self {
+        Self::with_watch_room_streams(seed, limits, 8)
+    }
+
+    /// A bounded room for the Busy and recovery stories (protocol/configuration/limits.md).
+    #[must_use]
+    pub fn with_watch_room_streams(seed: u64, limits: &client::Limits, streams: u32) -> Self {
+        let delegates = fixtures::WATCH_ROOM_DELEGATES;
+        let tasks = delegates + 1;
+        let configs = std::array::from_fn(|_| {
+            use jig_domain_authority as authority;
+            let mut config = walking::config(seed);
+            config.core.defaults.rules.ceiling.delegation.tasks = tasks;
+            config.core.defaults.rules.ceiling.delegation.depth = 2;
+            let policy = &mut config.core.seed_projects[0].policy.policy;
+            policy.ceiling.delegation.tasks = tasks;
+            policy.ceiling.delegation.depth = 2;
+            policy.roles[0].authority.delegation.tasks = tasks;
+            policy.roles[0].authority.delegation.depth = 2;
+            let mut authority_limits = walking::limits().authority;
+            authority_limits.batch = delegates;
+            let mut domain = authority::Domain::new(config.core.defaults.rules.clone(), authority_limits)
+                .expect("watch-room authority");
+            let mut out = skein_lib::Queue::uncapped();
+            authority::step(
+                &mut domain,
+                authority::Event::Policy { project: fixtures::QUESTION_PROJECT, policy: policy.clone() },
+                &mut out,
+            );
+            assert_eq!(out.pop(), Some(authority::PolicyFact::Added { project: fixtures::QUESTION_PROJECT }));
+            config.core.seed_projects[0].policy.policy =
+                domain.policy(fixtures::QUESTION_PROJECT).expect("watch-room project policy").clone();
+            config.core.defaults.rules = domain.rules().clone();
+            config
+        });
+        let mut engine_limits = engine_limits();
+        engine_limits.streams = streams;
+        // The goal's driver and three independent client roots.
+        engine_limits.people.sign_ins = 4;
+        engine_limits.tasks.tasks = tasks;
+        engine_limits.tasks.project_tasks = tasks;
+        engine_limits.tasks.tree_tasks = tasks;
+        engine_limits.tasks.delegates = delegates;
+        engine_limits.tasks.batch = delegates;
+        engine_limits.tasks.inbox_messages = tasks;
+        engine_limits.tasks.inbox_bytes = engine_limits.tasks.message_bytes * tasks;
+        engine_limits.authority.batch = delegates;
+        engine_limits.people.inbox_tasks = tasks * 2;
+        engine_limits.people.inbox_recipients = tasks * 2 + engine_limits.authority.roles + 4;
+        engine_limits.documents.rows = limits.client.domain.rows;
+        // The delegated batch retains its writes and deliveries together.
+        engine_limits.journal.writes = 4096;
+        engine_limits.journal.deliveries = 64;
+        engine_limits.journal.held = 192;
+        // The delegated batch and dependency-bearing task row fit whole.
+        // This watch-only world keeps short report tasks, not forge delegates.
+        engine_limits.tasks.spec_bytes = temper_client_protocol_wire::CUE_BYTES;
+        let row = u32::try_from(engine::row_bound(&engine_limits).expect("watch-room row bound"))
+            .expect("watch-room row fits u32");
+        engine_limits.journal.transcript_bytes = 9_536.max(row);
+        engine_limits.fleet.slots = tasks;
+        engine_limits.fleet.attempts = tasks * 2;
+        let mut front =
+            Self::with_engine(seed, limits, Store::with_limits(&engine_limits), configs, &engine_limits, tasks);
+        // A reachable engine can refuse admission. This story checks readiness through
+        // its person's waits and tools call, rather than promising every link is admitted.
+        front.observed.clear();
+        front
+    }
+
+    /// The page retains its address and its unlinked `Start` supplies `SignedIn` itself.
+    pub fn resume_watch_room_page(&mut self, client: ClientId) {
+        self.callbacks.retain(|(owner, event)| {
+            *owner != client
+                || !matches!(
+                    event,
+                    Event::Root(
+                        RootEvent::Went { .. }
+                            | RootEvent::Client { event: jig_client::Event::Up { up: jig_client::Up::SignedIn } }
+                    )
+                )
+        });
+    }
+
+    /// Close the tab's transport and drain its engine watches.
+    pub fn close_client(&mut self, client: ClientId) {
+        self.detach(client);
+    }
+
     /// The Needs list's party-wide subscription (the rail's watch asks for no parts).
     #[must_use]
     pub fn needs_list_watch(&self, client: ClientId, window: u32) -> Option<Token> {
@@ -374,6 +467,12 @@ impl Joint {
         })
     }
 
+    /// Open protocol watches, leaving closing ones out (temper/docs/design/protocol/configuration/limits.md).
+    #[must_use]
+    pub fn open_watches(&self) -> usize {
+        self.transport.watches().len()
+    }
+
     pub fn finish_playground_reset(&mut self) {
         if !self.held_playground_end.is_empty() {
             self.playground = None;
@@ -381,6 +480,36 @@ impl Joint {
             self.publish_playground_forges();
         }
     }
+    /// Hold the next playground read's encoded answer, including its original client and read token.
+    /// Arming again lets a story hold a newer answer behind the older one.
+    pub fn hold_next_playground_read(&mut self) {
+        assert!(!self.hold_playground_read, "the next playground read is already armed");
+        self.hold_playground_read = true;
+    }
+
+    /// Queue the oldest held answer unchanged; the normal client pump delivers it.
+    pub fn release_playground_read(&mut self) -> bool {
+        let Some(answer) = self.held_playground_reads.pop_front() else { return false };
+        self.callbacks.push(answer);
+        true
+    }
+
+    /// The scripted setup host failed to create the requested first repository.
+    pub fn fail_first_repository(&mut self, forge: u16) {
+        assert!(self.set_ups.iter().any(|(number, _)| *number == forge), "setup must reach the host first");
+        self.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::FirstFailed {
+            forge,
+            step: temper_engine_domain_forge::CreateStep::Repository,
+        })));
+        self.engine.send(engine::Event::Forge(Box::new(temper_engine_domain_forge::Event::Connection {
+            forge,
+            state: temper_engine_domain_forge::Connection::SetUpFailed {
+                why: b"making the repository".as_slice().into(),
+            },
+        })));
+        self.engine.settle();
+    }
+
     /// The GitHub first run: real project/adoption engine, fixed reachable page.
     #[must_use]
     pub fn github_fixture(seed: u64) -> (Self, crate::app::Root) {
@@ -744,6 +873,15 @@ impl Joint {
         joint
     }
 
+    /// Four retained Ask temper chats sharing the fixture's allowance, with two-row
+    /// activity pages and the TUI's pasted-link sign-in (client/testing.md).
+    #[must_use]
+    pub fn with_asking_printed_link(seed: u64, limits: client::Limits) -> Self {
+        let mut joint = Self::asking_chats(seed, &limits, false, 1, 4, false);
+        joint.offer_printed_link(&limits);
+        joint
+    }
+
     /// Replaces the fixture's client component, ending its setup clients first.
     pub(crate) fn offer_printed_link(&mut self, limits: &client::Limits) {
         self.offer_printed_link_with(limits, &walking::config(self.seed));
@@ -839,6 +977,88 @@ impl Joint {
         let mut heard = std::mem::take(self.linked_heard.get_mut(&who).expect("linked client"));
         heard.extend(self.component.heard(who));
         heard
+    }
+    /// A chat with authority to write its document, read through the real client component.
+    #[must_use]
+    pub fn with_chat_draft(seed: u64, limits: client::Limits) -> Self {
+        let configs = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            config.core.connectors = Box::new([fixtures::FORGE]);
+            for permission in &mut config.core.seed_projects[0].policy.permissions {
+                permission.connector = fixtures::FORGE;
+            }
+            let kinds: Box<[jig_domain_authority::Executor]> =
+                Box::new([jig_domain_authority::Executor::Charter(1), jig_domain_authority::Executor::Role(0)]);
+            config.core.defaults.rules.ceiling.delegation.kinds.clone_from(&kinds);
+            config.core.defaults.rules.ceiling.delegation.depth = 2;
+            config.core.defaults.rules.ceiling.notes = jig_domain_authority::Scopes(1);
+            let policy = &mut config.core.seed_projects[0].policy.policy;
+            policy.ceiling.delegation.kinds.clone_from(&kinds);
+            policy.roles[0].authority.delegation.kinds = kinds;
+            policy.ceiling.delegation.depth = 2;
+            policy.roles[0].authority.delegation.depth = 2;
+            policy.ceiling.notes = jig_domain_authority::Scopes(1);
+            policy.roles[0].authority.notes = jig_domain_authority::Scopes(1);
+            for template in &mut config.core.defaults.templates {
+                if template.tracked.is_some() {
+                    template.deadline = jig_domain_people::TemplateDeadline::None;
+                }
+            }
+            config.core.defaults.charters[0].name = Some(b"scripted".as_slice().into());
+            fixtures::add_gathering_shape(&mut config);
+            config
+        });
+        // The chat snapshot includes its instructions, goal line and provenance.
+        let mut engine_limits = engine_limits();
+        fixtures::work_recipe_limits(&mut engine_limits);
+        // One slot for the chat and one for its goal.
+        engine_limits.fleet.slots = 2;
+        // The chat, its goal and one person answer; charter and role executors.
+        engine_limits.tasks.tasks = 3;
+        engine_limits.tasks.project_tasks = 3;
+        engine_limits.people.inbox_tasks = 6;
+        engine_limits.authority.executors = 2;
+        engine_limits.tasks.executor_kinds = 2;
+        engine_limits.documents.executors = 2;
+        // The goal asks with the report contract's 4096-byte answer bound.
+        engine_limits.tasks.result_bytes = 4096;
+        engine_limits.forge.client.op_bytes = engine_limits.forge.client.op_bytes.max(engine_limits.tasks.result_bytes);
+        engine_limits.journal.result_bytes = engine_limits.tasks.result_bytes;
+        engine_limits.journal.transcript_bytes = 32768;
+        engine_limits.tasks.spec_bytes = 1024;
+        engine_limits.people.words = 1024;
+        engine_limits.tasks.message_bytes = engine_limits.people.words;
+        // A tracked goal reserves its news beside the child's report.
+        engine_limits.tasks.inbox_bytes = engine_limits
+            .tasks
+            .result_bytes
+            .checked_add(engine_limits.tasks.message_bytes)
+            .expect("report and news fit");
+        engine_limits.journal.result_bytes = engine_limits.journal.result_bytes.max(engine_limits.people.words);
+        engine_limits.watermark = engine::default_watermark(&engine_limits.journal);
+        Self::with_engine(seed, &limits, Store::with_limits(&engine_limits), configs, &engine_limits, 2)
+    }
+    /// Temper's stock kinds through the joined client and engine roots.
+    #[must_use]
+    pub fn with_kinds(seed: u64, limits: client::Limits) -> Self {
+        let mut engine_limits = engine_limits();
+        let kinds_limits = temper_engine_domain_world::kinds::limits();
+        engine_limits.tasks.charters = kinds_limits.tasks.charters;
+        engine_limits.people.amendment_bytes = kinds_limits.people.amendment_bytes;
+        let [bootstrap, config, restart] = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            let kinds = temper_engine_domain_world::kinds::configuration(&engine_limits);
+            config.core.kinds = kinds.core.kinds;
+            config.core.defaults.charters = kinds.core.defaults.charters;
+            config.kinds_stock = kinds.kinds_stock;
+            config
+        });
+        // Stock kinds add their defaults during cold start. Transfer the real
+        // store without the generic fixture's fixed first-start commit count.
+        let mut driver = Driver::cold(Store::with_limits(&engine_limits), bootstrap, &engine_limits);
+        driver.settle();
+        let store = driver.take_store();
+        Self::with_engine(seed, &limits, store, [config, restart], &engine_limits, 1)
     }
     /// Ask temper's stock charter and template in the joined world
     /// (temper/docs/design/domain/agent/ask-temper.md).
@@ -1061,6 +1281,11 @@ impl Joint {
     pub fn open_chats(seed: u64, limits: client::Limits) -> Joint {
         Self::open_chats_with_refused_hello(seed, &limits, false)
     }
+    /// This worker names an unconfigured position, so the engine refuses its hello.
+    #[must_use]
+    pub fn open_chats_with_a_refused_hello(seed: u64, limits: client::Limits) -> Joint {
+        Self::open_chats_with_refused_hello(seed, &limits, true)
+    }
     fn open_chats_with_refused_hello(seed: u64, limits: &client::Limits, refuse_hello: bool) -> Joint {
         let mut engine_limits = engine_limits();
         let configs = std::array::from_fn(|_| {
@@ -1079,6 +1304,17 @@ impl Joint {
             1,
             EngineSetup { refuse_hello, ..EngineSetup::default() },
         )
+    }
+    /// The small profile carries a whole turn while an activity page can size it.
+    #[must_use]
+    pub fn with_large_turns(seed: u64, limits: &client::Limits) -> Self {
+        let profile = temper_limits_fixtures::small().root;
+        Self::with_turn_bytes(seed, limits, profile.journal.transcript_bytes, profile.loads.read_bytes, None)
+    }
+    /// A committed turn past jig small's cap, with a configured whole-read allowance.
+    #[must_use]
+    pub fn with_long_turns(seed: u64, limits: &client::Limits) -> Self {
+        Self::with_turn_bytes(seed, limits, 131_072, 262_144, None)
     }
     /// Whole display turns and three large tool results fit the stored transcript.
     #[must_use]
@@ -1113,8 +1349,58 @@ impl Joint {
             1,
         )
     }
+    #[must_use]
+    pub fn with_goal_proposals(seed: u64, limits: client::Limits) -> Self {
+        Self::with_two_conversations(seed, &limits, false)
+    }
+
+    /// Two copyless conversations, with the same templates offered after a cold restart.
+    #[must_use]
+    pub fn with_agent_recovery(seed: u64, limits: client::Limits) -> Self {
+        let mut joint = Self::with_two_conversations(seed, &limits, true);
+        joint.restart_with_same_settings = true;
+        joint
+    }
+
+    fn with_two_conversations(seed: u64, limits: &client::Limits, copyless_ask: bool) -> Self {
+        let [(bootstrap, engine_limits), (config, _)] = std::array::from_fn(|_| {
+            let mut config = walking::config(seed);
+            let rules = config.core.defaults.rules.clone();
+            let mut policy = config.core.seed_projects[0].policy.policy.clone();
+            policy.roles[0].authority.budget.spend = 150;
+            let mut domain =
+                jig_domain_authority::Domain::new(rules, temper_engine_domain_world::walking::limits().authority)
+                    .expect("goal authority");
+            let mut out = skein_lib::Queue::uncapped();
+            jig_domain_authority::step(
+                &mut domain,
+                jig_domain_authority::Event::Policy { project: 1, policy },
+                &mut out,
+            );
+            assert_eq!(out.pop(), Some(jig_domain_authority::PolicyFact::Added { project: 1 }));
+            config.core.seed_projects[0].policy.policy = domain.policy(1).expect("configured seed policy").clone();
+            config.core.defaults.rules = domain.rules().clone();
+            let mut engine_limits = engine_limits();
+            if copyless_ask {
+                with_copyless_ask(&mut config, &mut engine_limits);
+            }
+            engine_limits.fleet.slots = 2;
+            engine_limits.fleet.attempts = 4;
+            engine_limits.journal.writes = 4096;
+            engine_limits.journal.deliveries = 64;
+            engine_limits.journal.held = 192;
+            (config, engine_limits)
+        });
+        Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
+    }
+    pub(crate) fn with_questions(seed: u64, limits: &client::Limits) -> Self {
+        Self::with_question_text_bound(seed, limits, None, false)
+    }
     pub(crate) fn with_question_text_bound(seed: u64, limits: &client::Limits, text: Option<u32>, agree: bool) -> Self {
         Self::with_question_bounds(seed, limits, text, agree, None, None)
+    }
+    pub(crate) fn with_question_composer(seed: u64, limits: &client::Limits) -> Self {
+        Self::with_question_bounds(seed, limits, None, false, Some(8192), None)
     }
     pub(crate) fn with_agreed_question_wait(seed: u64, limits: &client::Limits, party_wait: Duration) -> Self {
         Self::with_question_bounds(seed, limits, None, true, None, Some(party_wait))
@@ -1273,6 +1559,18 @@ impl Joint {
         let make = if budgets_on { Self::with_engine_budgets_on } else { Self::with_engine };
         make(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, 2)
     }
+    /// A real forge procedure is admitted by this scenario's policy.
+    #[must_use]
+    pub(crate) fn with_procedures(seed: u64, limits: &client::Limits) -> Self {
+        const SLOTS: u32 = 1;
+        // The change way records its repository, base, title and recipe.
+        const PARAMETERS: u32 = 4;
+        let [(bootstrap, mut engine_limits), (config, _)] = std::array::from_fn(|_| Self::procedure_config(seed));
+        // One change occupies the connector's room; the second remains a core task.
+        engine_limits.forge.changes = 1;
+        engine_limits.tasks.parameters = engine_limits.tasks.parameters.max(PARAMETERS);
+        Self::with_engine(seed, limits, Store::with_limits(&engine_limits), [bootstrap, config], &engine_limits, SLOTS)
+    }
     fn procedure_config(seed: u64) -> (engine::Config, engine::Limits) {
         use jig_domain_authority as a;
         const PROJECT: u32 = 1;
@@ -1336,6 +1634,16 @@ impl Joint {
     pub fn with_delegated_change_landing(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::DelegatedChange, false, None, None)
     }
+    /// Hold-card stories can shorten execution's unknown grace below the fixture's sign-in lifetime.
+    #[must_use]
+    pub fn with_change_grace(seed: u64, limits: &client::Limits, grace: Duration) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::Change, false, None, Some(grace))
+    }
+    /// testing/checks.md, 3: the deployment also waits for the project's owner's review.
+    #[must_use]
+    pub fn with_change_approval(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::Change, true, None, None)
+    }
     /// The approval case with Work's parts and two authorized readers.
     #[must_use]
     pub fn with_work_approval(seed: u64, limits: &client::Limits, second_subject: u64) -> Self {
@@ -1346,10 +1654,20 @@ impl Joint {
     pub fn with_stock_change_work(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::StockChange, true, None, None)
     }
+    /// Settings and a following change through the same joined engine.
+    #[must_use]
+    pub fn with_settings_changes(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::Settings, false, None, None)
+    }
     /// A file-managed standing role can start and land a change of its charter.
     #[must_use]
     pub fn with_standing_rule_change(seed: u64, limits: &client::Limits) -> Self {
         Self::change_landing(seed, limits, None, LandingMode::StandingRule, false, None, None)
+    }
+    /// One Change record's room, so a settled row can be evicted while its history stays.
+    #[must_use]
+    pub fn with_change_eviction(seed: u64, limits: &client::Limits) -> Self {
+        Self::change_landing(seed, limits, None, LandingMode::Change, false, Some(1), None)
     }
     #[expect(
         clippy::too_many_lines,
@@ -1373,7 +1691,7 @@ impl Joint {
         const CHANGE_DESCENDANTS: u32 = 6;
         use jig_domain_authority as a;
         let role_rules = matches!(mode, LandingMode::StandingRule);
-        let settings = role_rules;
+        let settings = role_rules || matches!(mode, LandingMode::Settings);
         let close = matches!(mode, LandingMode::GoalWithClose);
         let goal = matches!(mode, LandingMode::Goal | LandingMode::GoalWithClose);
         let delegated = matches!(mode, LandingMode::DelegatedChange);
@@ -1887,6 +2205,51 @@ impl Joint {
         self.component.stream(client)
     }
 
+    /// Send a family's ask through the same component as a page, retaining its answer for the story.
+    /// The synchronous caller owns the reserved attempt, outside the page's request table.
+    pub fn family_request(
+        &mut self,
+        who: ClientId,
+        key: skein_lib::RequestKey,
+        request: jig_client::Ask,
+    ) -> jig_client::Family {
+        let attempt = Token::new(u64::MAX);
+        self.request(
+            who,
+            Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down {
+                    down: jig_client::Down::Send { attempt, key, request, value: None },
+                },
+            },
+        );
+        self.drain();
+        let position = self
+            .callbacks
+            .iter()
+            .position(|(client, event)| {
+                *client == who
+                    && matches!(event, Event::Root(RootEvent::Client {
+                    event: jig_client::Event::Up { up: jig_client::Up::Answer { attempt: answered, .. } },
+                }) if *answered == attempt)
+            })
+            .expect("family request answered");
+        let (_, event) = self.callbacks.remove(position);
+        let Event::Root(RootEvent::Client {
+            event:
+                jig_client::Event::Up {
+                    up:
+                        jig_client::Up::Answer {
+                            envelope: RequestEnvelope::Final,
+                            answer: Some(jig_client::Answered::Family(record)),
+                            ..
+                        },
+                },
+        }) = event
+        else {
+            panic!("family request: {event:?}")
+        };
+        record
+    }
     pub fn next_client_limits(&mut self, limits: client::Limits) {
         self.next_limits = Some(limits);
     }
