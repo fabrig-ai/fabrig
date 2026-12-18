@@ -1,14 +1,13 @@
 //! Owner sign-off through the root, jig and the fake forge (temper/docs/design/domain/forge/temper-dir.md, 7).
-use super::approval_identity::{adopt_with_identity, box_owner, post_approval, settle};
+use super::approval_identity::{adopt_with_identity, box_owner, settle};
 use super::goal_landing::ended;
-use super::light_rules::{change_row, pushed_path_change_after_adoption, pushed_path_change_before_result};
-use super::temper_dir::{before_adoption_sized, request_changes, restore_adoption};
+use super::light_rules::{change_row, pushed_path_change_after_adoption};
+use super::temper_dir::{before_adoption_sized, restore_adoption};
 use super::*;
 use jig_domain_contract::ops::{Act, Actor, Op};
 use jig_domain_core::{documents, reads};
 use skein_forge::api::{self, Commit};
-use temper_engine_domain_forge::change_way::way_gate_number;
-use temper_engine_domain_forge_change::{Delegate, Repair, State, Way};
+use temper_engine_domain_forge_change::{State, Way};
 
 const CI: &[u8] = b".temper/ci.toml";
 const CI_BEFORE: &[u8] = b"format = 1\n";
@@ -38,14 +37,6 @@ fn ci_change(world: World, content: &[u8]) -> (World, u64, Commit) {
 
 fn waiting_change() -> (World, u64, Commit) {
     ci_change(adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits::default()), CI_AFTER)
-}
-
-fn linked_waiting_change() -> (World, u64, Commit) {
-    let mut world = adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits::default());
-    approval_identity::seed_person_link(&mut world, &owner_key(), FORGE_OWNER);
-    world.restart_same();
-    settle(&mut world);
-    ci_change(world, CI_AFTER)
 }
 
 fn sign_in(world: &World) -> u64 {
@@ -193,22 +184,6 @@ pub(super) fn sign_off_wait(world: &mut World, change: u64, ask: u64) -> jig_dom
     wait.clone()
 }
 
-fn assert_sign_off_before_ask(world: &mut World, change: u64, ask: u64) {
-    use jig_domain_contract::ops::WaitKind;
-    let query = reads::WaitQuery { project: PROJECT, kind: None, party: None, due: None };
-    let read = world.party_read(reads::Read::Waits { query, after: None });
-    let reads::Answer::Waits(page) = read else { panic!("project waits: {read:?}") };
-    let sign_off = (change, WaitKind::SignOff);
-    let party = (ask, WaitKind::Party);
-    let pair: Vec<_> = page
-        .rows
-        .iter()
-        .map(|row| (row.wait.task, row.wait.kind))
-        .filter(|key| *key == sign_off || *key == party)
-        .collect();
-    assert_eq!(pair, [sign_off, party]);
-}
-
 fn assert_landed_by(world: &World, change: u64, owner: u64, head: Commit) {
     let row = change_row(world, change);
     assert!(matches!(row.change.state, State::Landed { .. }), "{row:?}");
@@ -234,84 +209,6 @@ pub(super) fn assert_withdrawn(world: &mut World, change: u64, form: &documents:
     );
 }
 
-fn watched_panel(world: &World, watcher: Token) -> &forge_top::Panel {
-    &world.panels.iter().rev().find(|(token, _)| *token == watcher).expect("watched change panel").1
-}
-
-#[test]
-fn a_queued_ci_edit_lands_with_the_owner_who_approved_its_ask() {
-    let identity = owner_key();
-    let mut world = before_adoption_sized(
-        &identity,
-        forge_top::Mode::Connected,
-        Some(false),
-        &[(CI, CI_BEFORE)],
-        StoryLimits { person_executor: true, ..StoryLimits::default() },
-    )
-    .with_sign_in_lifetime(Duration::from_secs(3600))
-    .with_settings_owner_configured(&identity, |config| {
-        // The project can ask its owner even if the change cannot make a person's task.
-        let owner = &mut config.core.seed_projects[0].policy.policy.roles[0].authority;
-        owner.delegation.kinds =
-            owner.delegation.kinds.iter().copied().filter(|kind| *kind != authority::Executor::Role(0)).collect();
-    });
-    adopt_with_identity(&mut world, identity);
-    let (mut world, change, head) = ci_change(restore_adoption(world), CI_AFTER);
-    let row = change_row(&world, change);
-    assert!(matches!(row.change.state, State::Queued { .. }) && !row.change.owns_turn, "{row:?}");
-    assert_eq!(world.merges, 0);
-    assert!(!live_task(&world, change).authority.delegation.kinds.contains(&tasks::AuthorityExecutor::Role(0)));
-    let owner = person(&world, sign_in(&world));
-    let form = needs(&mut world, change, head);
-    assert_eq!(asks(&world, change), [form.task.number]);
-    sign_off_wait(&mut world, change, form.task.number);
-    assert_sign_off_before_ask(&mut world, change, form.task.number);
-    let watcher = Token::new(394);
-    world.send(engine::Event::Party(engine::PartyInput::Watch {
-        watcher,
-        sign_in: sign_in(&world),
-        subject: documents::Watched::Application {
-            scope: people::ApplicationScope::Project(PROJECT),
-            connector: 0,
-            subject: Token::new(change),
-        },
-        window: documents::Window { rows: 0, after: None },
-    }));
-    world.advance_ticks(20);
-    assert!(watched_panel(&world, watcher).signed.is_empty());
-    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
-
-    world.held_merge_calls = Some(Vec::new());
-    approve(&mut world, form.task.number);
-    assert_eq!(world.held_merge_calls.as_ref().unwrap().len(), 1);
-    assert_eq!(world.merges, 0);
-    let at = change_row(&world, change).owner_signed.expect("recorded answer").at;
-    let signed = [forge_top::ChangesSigned { person: owner, head, at, name: None }];
-    assert_eq!(watched_panel(&world, watcher).signed.as_ref(), signed);
-    let mut delivered = world.panels.len();
-    world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
-
-    world.release_merge_calls();
-    // A watch sends no further panel until the current delivery is acknowledged.
-    for _ in 0..200 {
-        world.tick();
-        if world.panels.len() != delivered {
-            delivered = world.panels.len();
-            if matches!(watched_panel(&world, watcher).step, forge_top::PanelStep::Landed { .. }) {
-                break;
-            }
-            world.send(engine::Event::Party(engine::PartyInput::Delivered { watcher }));
-        }
-    }
-    settle(&mut world);
-    assert_landed_by(&world, change, owner, head);
-    let panel = watched_panel(&world, watcher);
-    assert!(matches!(panel.step, forge_top::PanelStep::Landed { .. }), "{panel:?}");
-    assert_eq!(panel.signed.as_ref(), signed);
-    world.send(engine::Event::Party(engine::PartyInput::Unwatch { watcher }));
-    world.close();
-}
-
 #[test]
 fn an_open_ask_keeps_its_identity_and_wait_since_through_restart() {
     let (mut world, change, head) = waiting_change();
@@ -329,63 +226,6 @@ fn an_open_ask_keeps_its_identity_and_wait_since_through_restart() {
     assert_eq!(asks(&world, change), [form.task.number]);
     assert_eq!(world.merges, 0);
     approve(&mut world, restored.task.number);
-    world.close();
-}
-
-#[test]
-fn a_forge_approval_withdraws_the_unanswered_owner_ask() {
-    let (mut world, change, head) = linked_waiting_change();
-    let form = needs(&mut world, change, head);
-    let owner = person(&world, sign_in(&world));
-    post_approval(&mut world, change, FORGE_OWNER);
-    assert_landed_by(&world, change, owner, head);
-    assert_withdrawn(&mut world, change, &form, "forge");
-    assert_eq!(asks(&world, change), [form.task.number]);
-    world.close();
-}
-
-fn finish_repair(world: &mut World, change: u64, run: &engine::Assignment) -> Commit {
-    let branch = change_row(world, change).branch.clone();
-    let head = world.run_push_edit(run, &branch, CI, b"format = 1\n# Revised after review.\n", 2);
-    reviews::finish_review(
-        world,
-        run,
-        tasks::TaskResult::Change {
-            raised: Box::new([]),
-            title: tasks::ChangeTitle::new(b"Small fix".as_slice().into()),
-            connector: 0,
-            kind: 2,
-            resource: forge_top::tag(forge_world::REPO.forge, forge_world::REPO.repository),
-            words: b"Addressed the review.".as_slice().into(),
-        },
-    );
-    settle(world);
-    let head = translate::commit(head);
-    let row = change_row(world, change);
-    assert!(
-        row.change.review_finished(way_gate_number(0), row.spec_revision, head),
-        "the named review stays finished at the repaired head"
-    );
-    head
-}
-
-#[test]
-fn a_repaired_head_replaces_the_unanswered_ask() {
-    let (mut world, change, head) = linked_waiting_change();
-    let original = needs(&mut world, change, head);
-    let assigned = world.assigned.len();
-    request_changes(&mut world, change);
-    let repair = reviews::next_assignment(&mut world, assigned);
-    assert_eq!(change_row(&world, change).delegate, Some((repair.task, Delegate::Repair(Repair::Review { head }))));
-    let new_head = finish_repair(&mut world, change, &repair);
-    assert_ne!(new_head, head);
-    let renewed = needs(&mut world, change, new_head);
-    assert_ne!(renewed.task.number, original.task.number);
-    assert_ne!(renewed.contract, original.contract);
-    assert_withdrawn(&mut world, change, &original, "head");
-    assert_eq!(world.merges, 0);
-    assert_eq!(asks(&world, change).len(), 2);
-    approve(&mut world, renewed.task.number);
     world.close();
 }
 
@@ -550,108 +390,8 @@ fn a_live_landing_keeps_alpha_while_the_next_takes_beta() {
     world.close();
 }
 
-fn sam_sign_in(world: &mut World) -> u64 {
-    let owner = world.signed_in.take().expect("owner session");
-    world.send(engine::Event::Party(engine::PartyInput::SignedIn {
-        until: None,
-        held: None,
-        reply_to: ReplyTo::new(Token::new(103)),
-        identity: people::Identity {
-            key: forge_top::user_key(1, 3),
-            login: b"sam".as_slice().into(),
-            name: b"Sam".as_slice().into(),
-        },
-    }));
-    world.until(Until::SignedIn);
-    world.signed_in.replace(owner).expect("Sam's session")
-}
-
 pub(super) fn set_roles(world: &mut World, session: u64, key: u8, holdings: Box<[people::Holding]>) {
     assert_eq!(act(world, session, key, Op::SetRoles { holdings }), people::Outcome::RolesSet { project: PROJECT });
-}
-
-fn seed_roles(world: &mut World, holdings: Box<[people::Holding]>) {
-    world.drain_cut();
-    world.store.seed(
-        Box::new([Record::Core(jig_domain_core::Record::People(people::Stored::Roles { project: PROJECT, holdings }))]),
-        Box::new([]),
-    );
-    world.restart_same();
-    settle(world);
-}
-
-#[test]
-fn a_maintainer_cannot_take_the_ask_and_the_owners_refusal_repairs() {
-    const WORDS: &[u8] = b"Retain the gate for releases, please.";
-    let mut world =
-        adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits { collaborator_roles: true, ..StoryLimits::default() });
-    let maintainer = sam_sign_in(&mut world);
-    let session = sign_in(&world);
-    let owner = person(&world, session);
-    let sam = person(&world, maintainer);
-    seed_roles(
-        &mut world,
-        Box::new([
-            people::Holding { person: owner, role: people::Role::Owner },
-            people::Holding { person: sam, role: people::Role::Maintainer },
-        ]),
-    );
-    assert_eq!(
-        jig_domain_core::test_access::core(world.root.test_engine()).people.role(sam, PROJECT),
-        Some(people::Role::Maintainer)
-    );
-    let (mut world, change, head) = ci_change(world, CI_AFTER);
-    let form = needs(&mut world, change, head);
-    let task = form.task.number;
-    let taken = act(&mut world, maintainer, 104, Op::TakePerson { task });
-    assert!(
-        matches!(
-            taken,
-            people::Outcome::Refused(people::Refused { why: people::Why::Refusal(people::Refusal::Unknown), .. })
-        ),
-        "maintainer's take: {taken:?}"
-    );
-    assert_eq!(person_form(&mut world, task).taken_by, None);
-    let form = take(&mut world, task, 108);
-    let before = world.assigned.len();
-    let sign_in = sign_in(&world);
-    let outcome = act(
-        &mut world,
-        sign_in,
-        105,
-        Op::AnswerPerson {
-            task,
-            revision: form.revision,
-            result: people::PersonResult::Failure { reason: WORDS.into() },
-        },
-    );
-    assert_eq!(outcome, people::Outcome::PersonAnswered { task });
-    let repair = reviews::next_assignment(&mut world, before);
-    assert_eq!(change_row(&world, change).delegate, Some((repair.task, Delegate::Repair(Repair::Owner { head }))));
-    let brief = repair
-        .sections
-        .iter()
-        .find(|section| section.kind == engine::BriefKind::Core(jig_domain_brief::Core::Task))
-        .expect("repair's task brief");
-    let engine::BriefBody::Text(brief) = &brief.body else { panic!("repair brief: {brief:?}") };
-    let brief = core::str::from_utf8(brief).expect("repair brief text");
-    let hex = engine::commit_text(&head);
-    let short = core::str::from_utf8(&hex[..12]).expect("short head");
-    let words = core::str::from_utf8(WORDS).expect("owner words");
-    assert!(
-        brief.contains(&format!(
-            "An owner of the project asked for changes to this landing in temper, at {short}:\n{words}\n"
-        )),
-        "{brief}"
-    );
-    let new_head = finish_repair(&mut world, change, &repair);
-    assert_ne!(new_head, head);
-    let renewed = needs(&mut world, change, new_head);
-    assert_ne!(renewed.task.number, task);
-    assert_eq!(asks(&world, change).len(), 2);
-    assert_eq!(world.merges, 0);
-    approve(&mut world, renewed.task.number);
-    world.close();
 }
 
 #[test]
@@ -676,44 +416,6 @@ fn a_turn_member_does_not_join_until_its_owner_approves() {
             .any(|member| member.change == change))
     );
     assert_eq!(world.merges, 1);
-    world.close();
-}
-
-#[test]
-fn a_project_without_an_owner_holds_until_a_person_owns_it_and_releases() {
-    let world =
-        adopted(&owner_key(), &[(CI, CI_BEFORE)], StoryLimits { collaborator_roles: true, ..StoryLimits::default() });
-    let (mut world, change, head, _, result) =
-        pushed_path_change_before_result(world, b"main", &[(CI, CI_AFTER)], None, None);
-    let head = translate::commit(head);
-    let owner = person(&world, sign_in(&world));
-    let session = sign_in(&world);
-    set_roles(&mut world, session, 107, Box::new([people::Holding { person: owner, role: people::Role::Maintainer }]));
-    world.send(result);
-    light_rules::approve_way_review(&mut world, change);
-    settle(&mut world);
-    let row = change_row(&world, change);
-    let State::Held { hold, .. } = row.change.state else { panic!("hold instead of an ask: {row:?}") };
-    let name =
-        jig_domain_core::test_access::core(world.root.test_engine()).project_name(PROJECT).expect("project name");
-    assert_eq!(hold.words.as_ref(), format!(
-        "no person owns project {name}, so no one can sign this change's landing, which touches {CI_WHAT}; make a person its owner, then release"
-    ).as_bytes());
-    assert_eq!(asks(&world, change), [] as [u64; 0]);
-    assert_eq!(world.merges, 0);
-    // Install the new roster at a committed cut, then release through the owner's real entrance.
-    seed_roles(&mut world, Box::new([people::Holding { person: owner, role: people::Role::Owner }]));
-    assert!(asks(&world, change).is_empty(), "making an owner alone does not release the hold");
-    let revision = live_task(&world, change).revisions.hold;
-    let sign_in = sign_in(&world);
-    assert_eq!(
-        act(&mut world, sign_in, 106, Op::Release { task: change, revision, again: None }),
-        people::Outcome::Released { task: change }
-    );
-    settle(&mut world);
-    let form = needs(&mut world, change, head);
-    assert_eq!(asks(&world, change), [form.task.number]);
-    approve(&mut world, form.task.number);
     world.close();
 }
 

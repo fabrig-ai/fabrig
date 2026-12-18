@@ -461,21 +461,6 @@ fn default_sign_off_waits_on_every_forge() {
 }
 
 #[test]
-fn owners_can_turn_off_sign_off_on_every_forge() {
-    for mode in FORGE_MODES {
-        let world =
-            no_forge_account(mode, &[(temper_protocol_temper_dir::LANDING_TOML, b"[landing]\nsign_off = false\n")]);
-        let (mut world, task, _, _) = pushed_path_change_after_adoption(world, b"main", METHOD, None);
-        settle(&mut world);
-        assert_landed(&world, task);
-        let row = change_row(&world, task);
-        assert!(row.owner_ask.is_none());
-        assert!(row.signed.is_empty());
-        world.close();
-    }
-}
-
-#[test]
 fn a_first_faulty_method_is_repaired_before_landing() {
     let (mut world, task, _, _) = pushed_path_change_after_adoption(
         connected(),
