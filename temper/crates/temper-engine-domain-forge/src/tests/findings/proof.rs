@@ -1,0 +1,99 @@
+//! Which proofs a finding's kind takes, at filing and at a change of proof
+//! (temper/docs/design/domain/finding-proofs.md, 2 and 7).
+use super::*;
+use crate::{FindingProof, ProofAct, ProofChoice};
+
+const KINDS: [FindingKind; 5] =
+    [FindingKind::Qa, FindingKind::Red, FindingKind::Flake, FindingKind::Review, FindingKind::Feedback];
+const PROOFS: [FindingProof; 3] = [FindingProof::Test, FindingProof::Person, FindingProof::Runs];
+
+/// What a kind is proved by, in the words its refusal gives; none where `proof` is one of them.
+fn kind_takes(kind: FindingKind, proof: FindingProof) -> Result<(), &'static str> {
+    match (kind, proof) {
+        (FindingKind::Red | FindingKind::Flake, FindingProof::Runs) => Ok(()),
+        (FindingKind::Red, _) => Err("a red finding is proved by runs"),
+        (FindingKind::Flake, _) => Err("a flake finding is proved by runs"),
+        (FindingKind::Qa | FindingKind::Review | FindingKind::Feedback, FindingProof::Test | FindingProof::Person) => {
+            Ok(())
+        }
+        (FindingKind::Qa, FindingProof::Runs) => Err("a qa finding is proved by test or person"),
+        (FindingKind::Review, FindingProof::Runs) => Err("a review finding is proved by test or person"),
+        (FindingKind::Feedback, FindingProof::Runs) => Err("a feedback finding is proved by person or test"),
+    }
+}
+
+fn words(text: &str) -> FindingRefusal {
+    FindingRefusal::Words(text.as_bytes().into())
+}
+
+fn filing(kind: FindingKind, proof: Option<FindingProof>, why: Option<&str>) -> Result<ProofChoice, FindingRefusal> {
+    let call = FileFinding { kind, proof, proof_why: why.map(|why| why.as_bytes().into()), ..call() };
+    domain().prepare_file_finding(&LIMITS, Wall::from_nanos(1), Filer::Party(7), call).map(|write| {
+        write.row.proof.expect("a filed finding keeps its proof")
+    })
+}
+
+fn changing(kind: FindingKind, proof: FindingProof, why: &str) -> Result<Option<ProofChoice>, FindingRefusal> {
+    let mut d = domain();
+    let mut row = blamed_red(1, FindingState::New);
+    row.kind = kind;
+    d.keep_finding_row(&LIMITS, row);
+    let act = Triage::Proof(ProofAct { proof, why: why.as_bytes().into() });
+    d.prepare_triage_finding(Filer::Party(7), TriageFinding { project: 1, number: 1, act }).map(|write| write.row.proof)
+}
+
+#[test]
+fn filing_takes_exactly_the_proofs_of_the_kind_and_a_departure_takes_a_why() {
+    for kind in KINDS {
+        let default = FindingProof::default_for(kind);
+        assert_eq!(filing(kind, None, None), Ok(ProofChoice { proof: default, why: None }), "{kind:?}");
+        for proof in PROOFS {
+            let expected = match kind_takes(kind, proof) {
+                Err(refusal) => Err(words(refusal)),
+                Ok(()) if proof == default => Ok(ProofChoice { proof, why: None }),
+                Ok(()) => Err(words(match kind {
+                    FindingKind::Qa => "a proof other than qa's default takes a why",
+                    FindingKind::Review => "a proof other than review's default takes a why",
+                    FindingKind::Feedback => "a proof other than feedback's default takes a why",
+                    FindingKind::Red | FindingKind::Flake => unreachable!("one proof, the default"),
+                })),
+            };
+            assert_eq!(filing(kind, Some(proof), None), expected, "{kind:?} by {proof:?}");
+            // A why that sits with the default proof is dropped; one that departs is kept.
+            if let Ok(choice) = filing(kind, Some(proof), Some("a reason")) {
+                let kept = (proof != default).then(|| b"a reason".as_slice().into());
+                assert_eq!(choice, ProofChoice { proof, why: kept }, "{kind:?} by {proof:?} with a why");
+            }
+        }
+    }
+}
+
+#[test]
+fn filing_refuses_a_why_that_is_not_one_short_line() {
+    let long = "x".repeat(201);
+    for why in ["", "two\nlines", "a\u{2028}separator", "a\u{2029}separator", long.as_str()] {
+        assert_eq!(
+            filing(FindingKind::Qa, Some(FindingProof::Person), Some(why)),
+            Err(words("proof_why: one line of 1 to 200 UTF-8 bytes")),
+            "{why:?}"
+        );
+    }
+}
+
+#[test]
+fn a_change_of_proof_takes_exactly_the_proofs_of_the_kind_and_keeps_its_why() {
+    for kind in KINDS {
+        for proof in PROOFS {
+            let expected = match kind_takes(kind, proof) {
+                Ok(()) => Ok(Some(ProofChoice { proof, why: Some(b"a reason".as_slice().into()) })),
+                Err(refusal) => Err(words(refusal)),
+            };
+            assert_eq!(changing(kind, proof, "a reason"), expected, "{kind:?} by {proof:?}");
+        }
+    }
+}
+
+#[test]
+fn a_change_of_proof_refuses_a_why_that_is_not_one_short_line() {
+    assert_eq!(changing(FindingKind::Qa, FindingProof::Person, "two\nlines"), Err(words("why")));
+}
