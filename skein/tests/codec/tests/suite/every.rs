@@ -1,4 +1,4 @@
-//! The byte pin's committed goldens (data/codec/golden.md, section 1).
+//! The byte pin's committed goldens.
 
 #[cfg(test)]
 mod tests {

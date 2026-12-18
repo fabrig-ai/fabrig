@@ -1,4 +1,4 @@
-//! The HTTP client stacked on the TLS client (net/tls.md, 5; http.md, 2), as a
+//! The HTTP client stacked on the TLS client, as a
 //! connection routes between them, against a rustls server in memory that
 //! answers one HTTP response: the handshake, then the call once `Ready`
 //! came, its body uploaded through TLS's room, the response read through
@@ -73,7 +73,7 @@ struct Connection {
 
 impl Connection {
     fn new(call: Call, upload: Vec<u8>) -> Connection {
-        // What whoever stacks the machines checks at startup (http.md, 2):
+        // What whoever stacks the machines checks at startup:
         // the HTTP client's largest demands within TLS's plaintext stream.
         assert!(http::largest_read(&HTTP) <= TLS.read && http::largest_room(&HTTP) <= TLS.send);
         let name = Name::new("skein.test").expect("a name");
@@ -209,7 +209,7 @@ impl Connection {
         }
     }
 
-    /// The next piece of the body, read by its framing (http.md, 3.3): what
+    /// The next piece of the body, read by its framing: what
     /// is left of a length, at most a thousand bytes at once; a chunked one
     /// reads what has arrived, and the client keeps it within the framing.
     fn demand_body(&mut self) {

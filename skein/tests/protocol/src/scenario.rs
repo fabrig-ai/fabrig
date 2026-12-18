@@ -3,7 +3,7 @@
 //! answers each with, all JSON the writer writes, with text of every kind
 //! in them, now and then an event with an id or a reconnection time; and
 //! what each end's user does, for each thing a protocol world aims at.
-//! The case's draws fit the world for every seed (skein/docs/design/testing/sweeps.md, 4.5).
+//! The case's draws fit the world for every seed.
 
 use skein_json::Token;
 use skein_lib::Rng;

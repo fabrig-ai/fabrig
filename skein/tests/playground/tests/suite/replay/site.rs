@@ -1,4 +1,4 @@
-//! The site's processes composed as a product world (skein/docs/design/playground.md, 8).
+//! The site's processes composed as a product world.
 
 #[path = "../../../src/site/server.rs"]
 mod server;

@@ -1,4 +1,4 @@
-//! The list, addresses and capacities (examples.md, 9.5).
+//! The list, addresses and capacities.
 mod adds;
 mod chart;
 mod fixtures;

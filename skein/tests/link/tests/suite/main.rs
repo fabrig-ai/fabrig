@@ -1,3 +1,3 @@
-//! A link's close stories (skein/docs/design/net/link.md, 4).
+//! A link's close stories.
 mod close;
 mod plain;

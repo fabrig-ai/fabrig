@@ -1,4 +1,4 @@
-//! The site's processes composed for a native client (skein/docs/design/playground.md, 5, 8).
+//! The site's processes composed for a native client.
 
 // The same scripted HTTP server runs under both world loops.
 #[expect(clippy::duplicate_mod, reason = "the site's private server is shared by the native composition")]

@@ -1,4 +1,4 @@
-//! Seeded reordering for startup-root ownership (skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! Seeded reordering for startup-root ownership.
 
 use std::convert::Infallible;
 

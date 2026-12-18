@@ -1,4 +1,4 @@
-//! The machine worlds of skein-http (testing-strategy.md, 2.4; http.md, 6):
+//! The machine worlds of skein-http (testing-strategy.md, 2.4):
 //! the client's and the server's, the event stream reader's and the
 //! writer's, and the client and the reader stacked.
 //!

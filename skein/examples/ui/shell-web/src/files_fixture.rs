@@ -1,4 +1,4 @@
-//! The test page for browser files (skein/docs/design/ui/web/testing.md, section 3).
+//! The test page for browser files.
 use skein_lib::Token;
 use skein_ui::{Binding, Builder, Owner, Role, Run};
 use skein_ui_web::{Look, files, inbox::Inbox};

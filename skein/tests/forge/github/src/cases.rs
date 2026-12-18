@@ -316,9 +316,7 @@ pub fn run(r: &mut Runner) -> Result<()> {
     r.next("signatures-push-gh013")?;
     r.facts.push(Fact {
         name: "signatures-push-gh013",
-        outcome: Outcome::Unchecked(
-            "required signatures are unbuilt in the fake (testing/fakes/github.md 1.2); live is not probed".into(),
-        ),
+        outcome: Outcome::Unchecked("required signatures are unbuilt in the fake; live is not probed".into()),
     });
     Ok(())
 }
@@ -1300,9 +1298,7 @@ fn setup(r: &mut Runner) -> Result<()> {
         if !r.fake() {
             r.facts.push(Fact {
                 name,
-                outcome: Outcome::Unchecked(
-                    "live App is read only; fake-only manifest fact (testing/fakes/github.md 2)".into(),
-                ),
+                outcome: Outcome::Unchecked("live App is read only; fake-only manifest fact".into()),
             });
             continue;
         }

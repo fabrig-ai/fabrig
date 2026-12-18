@@ -1,4 +1,4 @@
-//! Seeded pacing preserves the stepped world's run (skein/docs/design/testing/sweeps.md, 4.2–4.5).
+//! Seeded pacing preserves the stepped world's run.
 
 use std::convert::Infallible;
 

@@ -1,4 +1,4 @@
-//! The visitor against a scripted HTTP host (skein/docs/design/playground.md, 8).
+//! The visitor against a scripted HTTP host.
 mod server;
 pub mod tab;
 use server::Server;

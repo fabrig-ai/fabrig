@@ -1,4 +1,4 @@
-//! The echo's scenarios (examples.md, 7), each a world built from a seed and
+//! The echo's scenarios, each a world built from a seed and
 //! a simulator's configuration: the echo as process 0, listening on a port
 //! the simulator picks, and fake clients after it, under tiny limits (two
 //! sessions, three connections, five sockets, lines of sixteen bytes), so

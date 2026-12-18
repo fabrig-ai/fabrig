@@ -1,5 +1,4 @@
-//! Fragmented simulated loopback runs with seeded short sends and receives
-//! (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Fragmented simulated loopback runs with seeded short sends and receives.
 
 use skein_fake_peers::Transport;
 use skein_llm_connection_world::simulated::{assert_replay, run_with_input, scenario};

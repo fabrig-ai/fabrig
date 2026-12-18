@@ -1,4 +1,4 @@
-//! Questions answered from inside the Landlock domain (io/processes.md, 6).
+//! Questions answered from inside the Landlock domain.
 
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};

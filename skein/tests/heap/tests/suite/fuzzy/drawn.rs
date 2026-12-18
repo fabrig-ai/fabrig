@@ -1,4 +1,4 @@
-//! The heap meter against an exact account (testing/service-tiers.md, 1).
+//! The heap meter against an exact account.
 
 use core::hint::black_box;
 use skein_heap::Meter;

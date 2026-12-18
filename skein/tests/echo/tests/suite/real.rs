@@ -1,4 +1,4 @@
-//! The echo on the real loop (testing-strategy.md, 2.8; examples.md, 7): the
+//! The echo on the real loop (testing-strategy.md, 2.8): the
 //! echo as it ships and its fake clients, on one shared kernel, in one
 //! thread and one loop over the shell's kernel, on loopback, with the
 //! referee's deadlines on the real clock. It shows what only the real
@@ -18,7 +18,7 @@ use skein_lib::{Duration, Rng};
 use skein_shell::{Backend, Clock};
 use skein_world::{Deadline, Expired, real};
 
-// The echo's real loop on the ring (runtime/shell.md, 8).
+// The echo's real loop on the ring.
 #[cfg(target_os = "linux")]
 #[test]
 fn the_echo_answers_and_shuts_down_on_the_real_ring() {

@@ -1,4 +1,4 @@
-//! Each case replays its story at the case seed (skein/docs/design/testing/sweeps.md, 4.2).
+//! Each case replays its story at the case seed.
 
 use crate::support::{Story, run};
 use skein_world::sweep::{Case, cases};

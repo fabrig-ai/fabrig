@@ -1,4 +1,4 @@
-//! Forgejo cuts and accounting (skein/docs/design/testing/sweeps.md, 4.2 to 4.5).
+//! Forgejo cuts and accounting.
 
 use skein_fake_forge_forgejo::Faults;
 use skein_forge::api::{Error, Op, Read};

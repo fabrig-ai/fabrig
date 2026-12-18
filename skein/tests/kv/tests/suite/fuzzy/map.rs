@@ -1,4 +1,4 @@
-//! Seeded model checks for commit, get and ordered pages (skein/docs/design/testing/sweeps.md, 4).
+//! Seeded model checks for commit, get and ordered pages.
 
 use std::{collections::BTreeMap, convert::Infallible};
 

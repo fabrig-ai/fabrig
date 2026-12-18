@@ -1,7 +1,7 @@
 family every 3
 
-# The byte pin holds every construct (data/codec/golden.md, 1).
-# This and the older versions are layout-plan fixtures (data/codec/layouts.md, 6).
+# The byte pin holds every construct.
+# This and the older versions are layout-plan fixtures.
 
 versioned record Blank {}
 
@@ -58,9 +58,9 @@ versioned record Every {
     empty: Blank
     nest: Nest
     score: u32
-    # Holds Thing of every-other (data/codec/README.md 3).
+    # Holds Thing of every-other.
     held: bytes 8 holds every-other Thing
-    # Holds pieces of Numbers (data/codec/README.md 3).
+    # Holds pieces of Numbers.
     items: bytes 64 pieces Numbers
 }
 

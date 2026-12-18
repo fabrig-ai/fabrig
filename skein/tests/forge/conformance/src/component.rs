@@ -1,4 +1,4 @@
-//! The real component on io's ring against an isolated Forgejo (temper/docs/design/protocol/forge/README.md, 9).
+//! The real component on io's ring against an isolated Forgejo.
 pub(crate) mod hosted;
 mod reads;
 mod writes;

@@ -1,4 +1,4 @@
-//! Files retained for a copy (skein/docs/design/data/kv.md, 2.3 and 9).
+//! Files retained for a copy.
 
 use super::logs::{self, OWNER};
 use skein_io::file;

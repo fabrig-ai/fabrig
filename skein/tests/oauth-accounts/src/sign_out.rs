@@ -1,4 +1,4 @@
-//! Sign-out over the shared simulated and protocol worlds (oauth/accounts.md, section 8).
+//! Sign-out over the shared simulated and protocol worlds.
 use crate::{private, world};
 use skein_fake_oauth as fake;
 use skein_fake_peers::Transport;

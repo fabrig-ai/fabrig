@@ -1,4 +1,4 @@
-//! A scripted step waits for its inner run (skein/docs/design/testing/service-tiers.md, 1).
+//! A scripted step waits for its inner run.
 
 use skein_io::kernel::{Complete, Submit};
 use skein_lib::{Queue, Time, Wall};

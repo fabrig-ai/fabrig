@@ -1,4 +1,4 @@
-//! A laid forge across peer images (skein/docs/design/testing/fakes/forge-laid.md, 4 and 5).
+//! A laid forge across peer images.
 use super::fixtures::{REPOSITORY, SEED, USER, World, boxed};
 use skein_fake_forge_domain::api::{
     Answer, Check, Conclusion, File, JobWait, Kind, Order, Permission, Read, RunState, State, StepStatus,

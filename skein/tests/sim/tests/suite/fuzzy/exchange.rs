@@ -1,6 +1,5 @@
-//! A client and a server exchange bytes under chaos (skein/docs/design/testing/simulator.md, 6).
-//! Each case checks the exchange; the gate checks reach across its seeds
-//! (skein/docs/design/testing/sweeps.md, 4).
+//! A client and a server exchange bytes under chaos.
+//! Each case checks the exchange; the gate checks reach across its seeds.
 
 use std::collections::BTreeMap;
 use std::convert::Infallible;

@@ -1,6 +1,5 @@
-//! Deterministic arbitrary wire bytes for every top-level sample record
-//! (skein/docs/design/data/codec/golden.md, 1).
-//! One case keeps the stream across all draws (skein/docs/design/testing/sweeps.md, 4.2).
+//! Deterministic arbitrary wire bytes for every top-level sample record.
+//! One case keeps the stream across all draws.
 
 #[cfg(test)]
 mod tests {

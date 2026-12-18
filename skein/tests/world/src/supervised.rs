@@ -39,13 +39,13 @@ pub fn ready_descendant(stderr: &[u8]) -> Option<u32> {
 
 #[derive(Clone, Copy, Debug)]
 pub enum SupervisedTrigger {
-    // The detached-descendant cases use Linux's tree keeper (runtime/shell.md, 8).
+    // The detached-descendant cases use Linux's tree keeper.
     #[cfg(target_os = "linux")]
     Ready,
-    // The detached-descendant case uses Linux's tree keeper (runtime/shell.md, 8).
+    // The detached-descendant case uses Linux's tree keeper.
     #[cfg(target_os = "linux")]
     StderrOverflow,
-    // The detached-descendant cases use Linux's tree keeper (runtime/shell.md, 8).
+    // The detached-descendant cases use Linux's tree keeper.
     #[cfg(target_os = "linux")]
     LeaderExit,
     Bound,

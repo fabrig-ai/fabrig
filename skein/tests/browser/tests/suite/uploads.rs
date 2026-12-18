@@ -1,4 +1,4 @@
-//! File input over the scripted CDP pipe (skein/docs/design/testing/browser-operations.md, 1).
+//! File input over the scripted CDP pipe.
 
 use skein_browser::Limits;
 use skein_browser::boundary::{Event, Refusal, Request, Trouble, Upload};

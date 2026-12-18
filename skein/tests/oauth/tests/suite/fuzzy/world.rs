@@ -1,4 +1,4 @@
-//! Refresh scenarios vary by case seed (`skein/docs/design/testing/sweeps.md`, 4.2–4.5).
+//! Refresh scenarios vary by case seed.
 
 use core::convert::Infallible;
 use skein_fake_oauth as fake;
