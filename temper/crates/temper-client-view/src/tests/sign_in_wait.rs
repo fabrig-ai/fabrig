@@ -135,6 +135,16 @@ fn unrefused_press_keeps_the_new_tab_title_and_reopen_link() {
     }
 }
 
+#[test]
+fn the_terminals_wait_links_the_address_it_prints() {
+    for welcome in [false, true] {
+        let (mut root, _, attempt) = pressed(welcome);
+        answered(&mut root, attempt);
+        let view = fixtures::page_view(&root);
+        assert!(address_link(view.tree()).is_some(), "welcome={welcome}");
+    }
+}
+
 fn waiting_tree(root: &Domain, w: &Words, refused: bool, text_per_node: u32) -> skein_ui::Tree {
     let limits = fixtures::limits();
     let mut bindings = Bindings::new(limits.client.domain.accounts, limits.row_uses, limits.client.domain.rows);

@@ -931,6 +931,35 @@ fn account_acts_are_one_quiet_line_with_remove_last() {
     }
 }
 #[test]
+fn an_account_beyond_the_rows_keeps_its_own_remove_act() {
+    let (mut root, watch) = fixtures::account_root();
+    deliver(&mut root, watch, document(3));
+    let mut domain = fixtures::limits();
+    domain.client.domain.rows = 2;
+    let words = fixtures::words();
+    let bounds = crate::Limits::of(&domain, &words).unwrap();
+    let mut view = crate::View::new(&bounds, &domain, words, fixtures::FORGE);
+    let buttons: Vec<_> = fixtures::build(&mut view, &root)
+        .nodes()
+        .iter()
+        .filter(|n| n.role == Role::Button && n.name.as_deref() == Some(b"Remove account"))
+        .map(|n| n.id)
+        .collect();
+    let mut removed = Vec::new();
+    for node in buttons {
+        if let Some(d::Action::Pages(d::pages::Act::Accounts(A::Submit {
+            row,
+            operation: Operation::RemoveAccount,
+            ..
+        }))) = crate::act(&mut view, node, Act::Press)
+        {
+            removed.push(row.account);
+        }
+    }
+    removed.sort_unstable();
+    assert_eq!(removed, [1, 2, 3], "each account, the third too, offers its own removal");
+}
+#[test]
 fn moves_are_named_arrows_only_where_the_full_list_has_a_neighbour() {
     let (mut root, watch) = fixtures::account_root();
     let mut doc = quiet_document(2);
@@ -2379,4 +2408,86 @@ fn usage_warns_limits_and_disappears_when_no_window_is_held() {
     let view = fixtures::browser_page_view(&root);
     assert!(!view.tree().nodes().iter().any(|n| n.styles.as_slice().contains(&look::USAGE)));
     assert!(view.next_change().is_none());
+}
+
+/// Whether a sign-in that gave an account declined the plan's usage; none for a sign-in that failed.
+fn declined_plan(end: &c::AccountEnd) -> Option<bool> {
+    let (c::AccountEnd::Made { declined, .. } | c::AccountEnd::Renewed { declined, .. }) = end else {
+        return None;
+    };
+    Some(*declined)
+}
+
+fn row_sign_in_ended(end: c::AccountEnd) -> (d::Domain, crate::View) {
+    let (mut root, watch) = super::connect_model::flow_fixture_at(d::WayKind::SignIn, d::Address::Accounts);
+    let mut doc = card_document(b"openai", b"alice", c::AccountKind::SignIn);
+    doc.accounts.get_mut(0).unwrap().sources.get_mut(0).unwrap().state = c::AccountState::SignInAgain;
+    doc.signing.clear();
+    deliver(&mut root, watch, doc.clone());
+    let mut view = fixtures::view();
+    let node = fixtures::find(fixtures::build(&mut view, &root), Role::Button, b"Continue with ChatGPT")
+        .expect("the row offers sign-in");
+    let event = crate::event(&view, node, Act::Press).expect("sign-in decodes");
+    let out = trial_event(&mut root, event);
+    let stored = trial_event(&mut root, d::Event::Client { event: jig_client::Event::Stored });
+    let attempt = out
+        .iter()
+        .chain(stored.iter())
+        .find_map(|request| {
+            if let d::Request::Unlinked {
+                request: jig_client::UnlinkedRequest::Down { down: jig_client::Down::Send { attempt, .. } },
+            } = request
+            {
+                Some(*attempt)
+            } else {
+                None
+            }
+        })
+        .expect("the row sent its sign-in");
+    fixtures::root_event(
+        &mut root,
+        d::Event::Client {
+            event: jig_client::Event::Up {
+                up: jig_client::Up::Answer {
+                    attempt,
+                    envelope: skein_lib::RequestEnvelope::Final,
+                    answer: Some(jig_client::Answered::Jig(c::Answer::Done(c::Outcome::Document(
+                        c::DocumentOutcome::AccountSignInStarted { source: SOURCE, address: ADDRESS.into() },
+                    )))),
+                    why: None,
+                },
+            },
+        },
+    );
+    doc.usable = declined_plan(&end) == Some(false);
+    doc.last_end = Some(c::AccountLastEnd { source: SOURCE, end });
+    deliver(&mut root, watch, doc);
+    fixtures::build(&mut view, &root);
+    (root, view)
+}
+
+#[test]
+fn a_rows_sign_in_ends_with_its_words_and_offers_sign_in_again() {
+    use c::{AccountEnd as E, AccountFailure as F};
+    for (end, expected) in [
+        (E::Made { account: 1, declined: false }, "Added your ChatGPT plan"),
+        (E::Renewed { account: 1, declined: false }, "Added your ChatGPT plan"),
+        (E::Made { account: 1, declined: true }, "You signed in without plan usage."),
+        (E::Renewed { account: 1, declined: true }, "You signed in without plan usage."),
+        (
+            E::Failed { failure: F::Misconfigured },
+            "OpenAI refused temper’s sign-in. Check the configuration’s registration.",
+        ),
+        (E::Failed { failure: F::SignInAgain }, "Needs sign-in"),
+        (E::Failed { failure: F::Later { after: None } }, "Try later"),
+        (E::Failed { failure: F::MissingScope { scope: PROVIDER } }, "Missing required scope 17"),
+        (E::Failed { failure: F::Cancelled }, "Cancelled"),
+    ] {
+        let (_, view) = row_sign_in_ended(end);
+        let text = String::from_utf8(fixtures::text(view.tree()).into_vec()).unwrap();
+        assert!(text.contains(expected), "{end:?}: {text}");
+        assert!(fixtures::find(view.tree(), Role::Button, b"Continue with ChatGPT").is_some(), "{end:?}");
+        let key = view.tree().nodes().iter().any(|n| n.name.as_deref() == Some(b"Use an API key".as_slice()));
+        assert_eq!(key, declined_plan(&end) == Some(true), "{end:?}");
+    }
 }

@@ -868,6 +868,81 @@ fn a_rows_sign_in_sends_its_provider_and_follows_the_accounts_watch() {
     assert_eq!(page.request.sign_in_state(root.client()), accounts::SignInState::Ended { source: SOURCE });
     assert_eq!(page.request_row, Some(row));
 }
+fn row_sign_in(root: &mut crate::Domain) -> (Queue<Request>, jig_client::Key) {
+    let row = Row { holder: c::AskAccountHolder::Own, account: ACCOUNT };
+    let out = act(root, Act::Submit { name: NAME, row, operation: Operation::SignIn { provider: PROVIDER } });
+    let key = root.pages().accounts().unwrap().request.pending.as_ref().unwrap().key;
+    (out, key)
+}
+fn row_answer(root: &mut crate::Domain, key: jig_client::Key, outcome: c::Answer) -> Queue<Request> {
+    let told =
+        jig_client::Told::Answered { key, outcome: jig_client::Outcome::Answered(jig_client::Answered::Jig(outcome)) };
+    let mut out = Queue::uncapped();
+    crate::route::told(root, &fixtures::env(&fixtures::limits()), told, &mut out);
+    out
+}
+fn row_started() -> c::Answer {
+    c::Answer::Done(c::Outcome::Document(c::DocumentOutcome::AccountSignInStarted {
+        source: SOURCE,
+        address: b"https://issuer.test/start".as_slice().into(),
+    }))
+}
+const OPEN: Request = Request::Tab { tab: crate::Tab::Open { opening: crate::Opening::SignIn { provider: PROVIDER } } };
+#[test]
+fn a_rows_sign_in_opens_its_tab_before_the_answer_and_points_once_without_leaving() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    let (out, key) = row_sign_in(&mut root);
+    let mut opened = false;
+    for request in &out {
+        opened |= *request == OPEN;
+    }
+    assert!(opened, "the press opens the tab: {out:?}");
+    assert!(root.pages().accounts().unwrap().request.pending.as_ref().unwrap().outcome.is_none());
+    let mut told = row_answer(&mut root, key, row_started());
+    assert_eq!(
+        told.pop(),
+        Some(Request::Tab { tab: crate::Tab::Point { to: b"https://issuer.test/start".as_slice().into() } })
+    );
+    assert_eq!(
+        told.pop(),
+        Some(Request::KeepSignIn {
+            source: SOURCE,
+            address: b"https://issuer.test/start".as_slice().into(),
+            refused: false
+        })
+    );
+    assert!(told.is_empty(), "the row stays on the accounts page: {told:?}");
+    assert_eq!(root.pages().address(), &Address::Accounts);
+    assert!(row_answer(&mut root, key, row_started()).is_empty(), "the same answer never points twice");
+}
+#[test]
+fn a_rows_sign_in_refused_answer_closes_its_tab_without_leaving() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    let (_, key) = row_sign_in(&mut root);
+    let refused =
+        c::Answer::Refused { refusal: c::Refusal::SignInRedirect { why: c::SignInRedirectWhy::Address }, at: None };
+    let mut told = row_answer(&mut root, key, refused);
+    assert_eq!(told.pop(), Some(Request::Tab { tab: crate::Tab::Close }));
+    assert!(told.is_empty(), "{told:?}");
+    assert_eq!(root.pages().address(), &Address::Accounts);
+}
+#[test]
+fn a_rows_sign_in_in_a_refused_tab_keeps_its_link_without_pointing() {
+    let (mut root, _, _) = opened(c::HeldRole::Member);
+    let (_, key) = row_sign_in(&mut root);
+    event(&mut root, Event::TabRefused);
+    let mut told = row_answer(&mut root, key, row_started());
+    assert_eq!(
+        told.pop(),
+        Some(Request::KeepSignIn {
+            source: SOURCE,
+            address: b"https://issuer.test/start".as_slice().into(),
+            refused: true
+        })
+    );
+    assert!(told.is_empty(), "nothing points a tab the browser refused: {told:?}");
+    assert_eq!(root.pages().address(), &Address::Accounts);
+}
 #[test]
 fn a_deployment_row_cannot_sign_in() {
     let (mut root, _, _) = opened(c::HeldRole::Owner);

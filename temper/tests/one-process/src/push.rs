@@ -25,8 +25,7 @@ const DEADLINE: Time = Time::from_nanos(10_000_000_000);
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; }
 pub(crate) fn configure(document: &mut temper_playground::documents::Configuration) {
     if ACTIVE.with(Cell::get) {
-        // Each figure's resolution checks every family's codec bounds: give them together.
-        document.jig_over_all([
+        for (name, count) in [
             ("tasks.tasks", 8),
             ("tasks.project_tasks", 8),
             ("tasks.tree_tasks", 4),
@@ -36,7 +35,9 @@ pub(crate) fn configure(document: &mut temper_playground::documents::Configurati
             ("tasks.result_bytes", u64::from(jig_domain_tasks::REPORT_FLOOR)),
             ("people.inbox_tasks", 16),
             ("people.operations", 3),
-        ]);
+        ] {
+            document.jig_over(name, count);
+        }
         document["world_settings"]["empty_projects"] = true.into();
         document["application"]["push"] = serde_json::json!({
             "key":"push.key", "subject":"mailto:operator@example.test", "services":[ORIGIN]
@@ -326,15 +327,8 @@ impl skein_world::Referee<Proc> for Judge {
         }
 
         let Proc::Service(service) = &procs[0] else { return Err(String::from("service")) };
-        // The roots are formatted and scanned whole, dear in every commit: scan them with the device
-        // added, with the push received and at the end.
-        let due = match self.stage {
-            Stage::First => 1,
-            Stage::Devices => 2,
-            Stage::Done => 3,
-            Stage::Setup | Stage::Gone | Stage::Empty => 0,
-        };
-        if due != 0 && self.checked.replace(due) != due {
+        let applied = self.store.borrow().applied;
+        if self.checked.replace(applied) != applied {
             referee::Referee::check_roots(&service.service)?;
         }
 

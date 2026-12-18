@@ -38,7 +38,7 @@ const KEYS: [&[u8]; 3] = [b"open-geology", b"ask-obsidian", b"ask-pumice"];
 const HOLD: &[u8] = b"third-reply";
 const THIRD: u64 = 3;
 
-/// The five guards; `BoxStore` exercises the claimed boundary, then the settled chat it leaves.
+/// The five guards; `BoxStore` exercises both the settled and claimed boundaries.
 #[derive(Clone, Copy)]
 pub enum Case {
     Settled,
@@ -52,8 +52,6 @@ pub enum Case {
 enum Stop {
     Settled,
     Claimed,
-    /// A claimed chat after its retry settled: a second restart reads it whole.
-    Retried,
     Aborted,
     PowerLoss,
 }
@@ -61,18 +59,12 @@ impl Stop {
     fn retry(self) -> bool {
         matches!(self, Self::Claimed | Self::Aborted)
     }
-    /// The chat's fourth run began and ended.
-    fn reran(self) -> bool {
-        self.retry() || self == Self::Retried
-    }
 }
 
 #[derive(Clone, Copy, Debug)]
 enum Start {
     First,
     Cold(u64),
-    /// The cold client is still signed in: its second reading of the same chat.
-    Again(u64),
 }
 thread_local! {
     // The restart factories are functions. The referee switches these before a power cut.
@@ -293,10 +285,6 @@ impl skein_world::Referee<Proc> for Judge {
         match self.stage {
             Stage::Link(start) => {
                 assert!(service.service.end().is_none(), "service before sign-in: {:?}", service.service.end());
-                if let Start::Again(chat) = start {
-                    self.stage = Stage::Restored(chat);
-                    return;
-                }
                 let Some(link) = service.service.links().pop() else { return };
                 assert_eq!(service.service.engine_component().limits_in_force().is_some(), BOX_STORE.get());
                 caller.commands.push_back(Command::sign_in(&link));
@@ -319,7 +307,7 @@ impl skein_world::Referee<Proc> for Judge {
                         );
                         Stage::Created
                     }
-                    Start::Cold(chat) | Start::Again(chat) => Stage::Restored(chat),
+                    Start::Cold(chat) => Stage::Restored(chat),
                 };
                 self.target = caller.commands.len();
             }
@@ -329,9 +317,8 @@ impl skein_world::Referee<Proc> for Judge {
             }
             Stage::Turn { chat, attempt } => self.turn(caller, peer, chat, attempt),
             Stage::Restored(chat) => {
-                let attempt = THIRD + u64::from(self.stop.reran());
+                let attempt = THIRD + u64::from(self.stop.retry());
                 if parked(&self.store.borrow(), chat, attempt) {
-                    assert_eq!(service.service.engine_component().limits_in_force().is_some(), BOX_STORE.get());
                     command(caller, &[b"chat", b"show", chat.to_string().as_bytes(), b"--json"]);
                     self.target += 1;
                     self.stage = Stage::Read;
@@ -473,7 +460,7 @@ fn check_activity(chat: &Value, stop: Stop) {
         Words(WORDS[2]),
         Began(3),
     ];
-    let last = if stop.reran() {
+    let last = if stop.retry() {
         expected.extend([Ended(3), Began(4)]);
         4
     } else {
@@ -489,7 +476,7 @@ fn phase(
     start: Start,
     stop: Stop,
 ) -> (skein_fake_machine::Machine, u64) {
-    COLD.set(!matches!(start, Start::First));
+    COLD.set(matches!(start, Start::Cold(_)));
     let machine = Machine::new(disk);
     let scenario = Story::Chat { words: WORDS[0].as_bytes() };
     let mut parameters = world::parameters(&machine, stories::forge(scenario));
@@ -554,7 +541,7 @@ fn phase(
             check_requests(peer.bodies(), &[]);
             0 // This world already restarted after the power cut.
         }
-        Start::Cold(chat) | Start::Again(chat) => {
+        Start::Cold(chat) => {
             check_requests(peer.bodies(), if stop.retry() { &[2] } else { &[] });
             chat
         }
@@ -573,11 +560,7 @@ fn story(stop: Stop, box_store: bool) {
     let (disk, chat) = phase(disk, &store, Start::First, stop);
     if stop != Stop::PowerLoss {
         store.borrow_mut().recovering();
-        let (disk, _) = phase(disk, &store, Start::Cold(chat), stop);
-        if stop == Stop::Claimed && box_store {
-            store.borrow_mut().recovering();
-            let _ = phase(disk, &store, Start::Again(chat), Stop::Retried);
-        }
+        let _ = phase(disk, &store, Start::Cold(chat), stop);
     }
 }
 
@@ -586,8 +569,10 @@ pub fn run(case: Case) {
     match case {
         Case::Settled => story(Stop::Settled, false),
         Case::Claimed => story(Stop::Claimed, false),
-        // The interrupted chat's retry settles, then a second restart reads it whole.
-        Case::BoxStore => story(Stop::Claimed, true),
+        Case::BoxStore => {
+            story(Stop::Settled, true);
+            story(Stop::Claimed, true);
+        }
         Case::Aborted => story(Stop::Aborted, false),
         Case::PowerLoss => story(Stop::PowerLoss, false),
     }
